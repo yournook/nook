@@ -3,7 +3,6 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use nook_test_support::TempHome;
 
 use super::*;
-use crate::system::logging::logged;
 use crate::system::task_dir::take_in;
 
 struct Fixture {
@@ -92,6 +91,8 @@ fn only_what_nook_put_there_goes() {
 #[cfg(target_os = "macos")]
 #[test]
 fn what_cannot_be_deleted_is_not_taken_and_what_gets_so_later_is_logged_and_tried_again() {
+    use crate::system::logging::logged;
+
     let fixture = Fixture::new();
     let moved = fixture.moved();
     let locked = nook_test_support::Locked::new(fixture.home.path(), &moved.join("src/code"));

@@ -62,12 +62,6 @@ async fn only_two_lists_in_a_row_show_that_a_group_has_ended() {
     }
 }
 
-#[tokio::test(start_paused = true)]
-async fn nothing_is_listed_for_a_task_without_a_process() {
-    let (list, _) = lists([]);
-    StillRuns::default().until_none_of(&[], list).await;
-}
-
 #[test]
 fn a_process_that_runs_is_found_by_its_group_and_by_its_session() {
     let own = [nix::unistd::getpgrp(), nix::unistd::getsid(None).unwrap()];

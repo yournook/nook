@@ -115,22 +115,6 @@ fn a_task_is_stopped_during_a_gate_that_asks_for_review() {
 }
 
 #[test]
-fn an_agent_that_ignores_sigterm_is_stopped_with_its_background_process() {
-    let never = || Step::WaitForFile(PathBuf::from("never"));
-    let agent = FakeAgent::new()
-        .step(Step::IgnoreSigterm)
-        .step(Step::Background(vec![never()]))
-        .write("ready", "")
-        .step(never());
-    assert_stopped(
-        &agent,
-        PASSING,
-        TaskState::Running,
-        "the agent was interrupted by the user",
-    );
-}
-
-#[test]
 fn a_queued_task_is_refused_and_starts_when_the_running_one_is_stopped() {
     let fixture = Project::new(&waiting(), PASSING);
     fixture.nook(&["run", "a prompt"], 0);

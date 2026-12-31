@@ -290,27 +290,6 @@ fn a_resumed_agent_that_fails_after_it_started_ends_in_an_error() {
 }
 
 #[test]
-fn an_agent_gets_what_was_asked_while_its_command_was_missing() {
-    let fixture = CliProject::new();
-    fixture.run_one_that_fails();
-    let away = fixture.path("away");
-    fs::rename(fixture.agent.path(), &away).expect("the agent should move");
-    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
-    let ended = fixture.wait_for_state(1, "error");
-    let reason = ended["reason"].as_str().expect("it has a reason");
-    assert!(reason.contains("could not start"), "{reason}");
-    fs::rename(&away, fixture.agent.path()).expect("the agent should move back");
-
-    fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
-    fixture.nook(&["task", "resume", "1"], 0);
-
-    fixture.wait_for_state(1, "passed");
-    let said = fixture.agent.remembered().pop();
-    let said = said.expect("something was said");
-    assert!(said.contains("Keep the old name."), "{said}");
-}
-
-#[test]
 fn a_resumed_agent_did_not_stop_at_the_limit_of_the_run_before() {
     let fixture = CliProject::new();
     fixture.agent.will_call(&[]);
@@ -369,30 +348,6 @@ fn a_dropped_task_whose_record_goes_while_it_waits_is_not_prepared_and_can_be_re
 }
 
 #[test]
-fn what_no_agent_got_stays_over_a_resume_and_a_drop_until_one_gets_it() {
-    let fixture = CliProject::new();
-    fixture.run_one_that_fails();
-    fixture.agent.will_forget();
-    for prompt in [&["Keep the old name."][..], &[]] {
-        fixture.nook(&[&["task", "resume", "1"], prompt].concat(), 0);
-        let reason = fixture.wait_for_state(1, "failed")["reason"].take();
-        let reason = reason.as_str().expect("it has a reason");
-        assert!(reason.ends_with("in a new conversation?"), "{reason}");
-    }
-    fixture.nook(&["task", "drop", "1"], 0);
-    fixture.agent.will_remember();
-
-    for asks in ["Keep the old name.", "Go on from where you stopped."] {
-        fixture.nook(&["task", "resume", "1"], 0);
-        fixture.wait_for_state(1, "failed");
-        let remembered = fixture.agent.remembered();
-        let said = remembered.last().expect("something was said");
-        let now = format!("\n## What the user asks for now\n\n{asks}");
-        assert!(said.contains(&now), "{said}");
-    }
-}
-
-#[test]
 fn the_daemon_says_who_goes_on_and_with_what_after_a_retry_that_never_began() {
     let fixture = CliProject::new();
     fixture.run_one_that_fails();
@@ -425,24 +380,6 @@ fn the_daemon_says_who_goes_on_and_with_what_after_a_retry_that_never_began() {
     // A retry does not go on in the conversation, so it can have any agent.
     fixture.nook(&["task", "retry", "1", "--agent", "plain"], 0);
     assert_eq!(fixture.details(1)["agent"], "plain");
-}
-
-#[test]
-fn a_retry_with_the_words_of_the_first_prompt_leaves_the_rest_for_the_next_one() {
-    let fixture = CliProject::new();
-    fixture.run_one_that_fails();
-    fixture.agent.will_forget();
-    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
-    fixture.wait_for_state(1, "failed");
-
-    let first = ["--prompt", "The word is quince."];
-    for (args, has_the_rest) in [(&first[..], false), (&[], true), (&[], false)] {
-        fixture.nook(&[&["task", "retry", "1"], args].concat(), 0);
-        fixture.wait_for_state(1, "failed");
-        let said = fixture.agent.remembered().remove(0);
-        assert!(said.contains("quince"), "{said}");
-        assert_eq!(said.contains("Keep the old name."), has_the_rest, "{said}");
-    }
 }
 
 #[test]

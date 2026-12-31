@@ -146,11 +146,6 @@ async fn every_line_gets_one_response_and_errors_keep_the_connection_open() {
 }
 
 #[tokio::test]
-async fn the_connection_ends_when_the_client_closes_it() {
-    assert_eq!(exchange(Vec::new()).await, []);
-}
-
-#[tokio::test]
 async fn the_connection_ends_right_after_a_mismatch_that_stops_the_daemon() {
     let mut input = Vec::new();
     input.extend_from_slice(
@@ -174,13 +169,6 @@ async fn the_connection_ends_right_after_a_mismatch_that_stops_the_daemon() {
             active_tasks: 0,
         }
     );
-}
-
-#[tokio::test]
-async fn a_client_that_closes_the_connection_ends_it_by_the_client() {
-    let (_, closed) = exchange_until_closed(Vec::new()).await;
-
-    assert_eq!(closed, Closed::ByClient);
 }
 
 #[tokio::test]

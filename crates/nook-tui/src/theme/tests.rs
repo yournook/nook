@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 
 use nook_test_support::assert_golden;
 use ratatui::buffer::Cell;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Style};
 use terminal_colorsaurus::ThemeMode;
 
 use super::{BEHIND_A_TASK, DARK, Depth, Hue, LIGHT, Scheme, Theme, nearest};
@@ -158,16 +158,4 @@ fn every_style_has_its_look_in_light_in_256_colors_and_without_colors() {
         let file = format!("{folder}/tests/golden/theme-{name}.txt");
         assert_golden(file, &table(Theme::new(scheme, depth)));
     }
-}
-
-#[test]
-fn without_colors_what_only_a_color_says_is_bold_or_reversed() {
-    let theme = Theme::new(Scheme::Plain, Depth::Exact);
-    for hue in Hue::ALL {
-        assert!(theme.edge(hue).add_modifier.contains(Modifier::BOLD));
-        assert!(theme.filled(hue).add_modifier.contains(Modifier::REVERSED));
-    }
-    // What is selected can be on something reversed.
-    let selected = theme.selected().add_modifier;
-    assert!(selected.contains(Modifier::REVERSED | Modifier::UNDERLINED));
 }

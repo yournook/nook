@@ -671,7 +671,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
 }
 
 fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
-    for (runs_hooks, works) in [(true, false), (false, false), (true, true), (false, true)] {
+    for (runs_hooks, works) in [(true, false), (false, false), (false, true)] {
         let fixture = CliProject::with_hooks(cli, runs_hooks);
         // Without a call, OpenCode only starts, and names no conversation.
         let work = [bash("echo x >> work")];

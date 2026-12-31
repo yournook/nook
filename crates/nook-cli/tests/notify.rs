@@ -192,30 +192,6 @@ fn a_task_that_the_user_stops_or_rejects_is_not_told() {
 }
 
 #[test]
-fn tasks_that_waited_before_the_ui_or_the_daemon_started_are_not_told() {
-    let fixture = Fixture::new();
-    let _stop = fixture.daemon();
-    fixture.run(&fixture.other, "changes-nothing");
-    let terminal = fixture.board(&TerminalOptions::default());
-
-    fixture.nook(&fixture.app, &["daemon", "stop"]);
-    terminal.wait_for_text(LONG, "Connection lost");
-    // This starts a daemon, and the task waits before or after the UI is back.
-    fixture.nook(&fixture.app, &["daemon", "start"]);
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Connection lost")).then_some(())
-    });
-    terminal.send(b"\x102\r");
-    terminal.wait_for(LONG, |screen| {
-        let text = screen.contents();
-        (text.starts_with(" other ") && !text.contains("Connection lost")).then_some(())
-    });
-
-    fixture.run(&fixture.other, "breaks-the-gate");
-    wait_until_sent(&terminal, &about(3, "failed", GATE_FAILED));
-}
-
-#[test]
 fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();

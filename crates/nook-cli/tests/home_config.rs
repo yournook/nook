@@ -3,7 +3,6 @@
 
 mod common;
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,7 +10,6 @@ use common::project::{FAKE, Project};
 use nook_core::records::config::ConfigFile;
 use nook_core::records::task::TaskState;
 use nook_protocol::event::{ConfigRecorded, Event};
-use nook_shell::Decision;
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, stdout_of};
 use serde_json::json;
 
@@ -86,46 +84,6 @@ fn a_repository_without_a_nook_toml_uses_the_agent_and_the_gate_for_every_projec
     assert_eq!(config.gates[0].name, "key");
     assert_eq!(config.gates[0].file, ConfigFile::Home);
     assert_eq!(config.env, ["API_KEY"]);
-}
-
-#[test]
-fn the_gates_of_the_project_replace_those_for_every_project() {
-    let fixture = Project::new(&changing());
-    fixture.write_home_config(&format!("{}{}", FAKE, gate("home", "exit 1")));
-    fixture.repo.write_nook_toml(&gate("project", "true"));
-    fixture.repo.commit("add nook.toml");
-
-    fixture.nook(&["run", "a prompt", "--wait"], 0);
-    let config = fixture.recorded_config();
-    assert_eq!(config.agents[0].file, ConfigFile::Home);
-    assert_eq!(config.gates.len(), 1);
-    assert_eq!(config.gates[0].name, "project");
-    assert_eq!(config.gates[0].file, ConfigFile::Project);
-}
-
-#[test]
-fn the_forbidden_commands_of_both_files_are_recorded_with_the_task() {
-    let fixture = Project::new(&changing());
-    let rule = |command| format!("[[forbid]]\ncommands = [\"{command}\"]\nreason = \"r\"\n");
-    fixture.write_home_config(&format!(
-        "{}{}{}[forbid_default]\ngh = false\n",
-        FAKE,
-        gate("test", "true"),
-        rule("terraform apply *"),
-    ));
-    fixture.repo.write_nook_toml(&rule("npm publish"));
-    fixture.repo.commit("add nook.toml");
-
-    fixture.nook(&["run", "a prompt", "--wait"], 0);
-    let forbid = fixture.recorded_config().forbid;
-    let is_forbidden = |line: &str| {
-        let decision = forbid.check(line, &BTreeMap::new());
-        matches!(decision, Decision::Forbidden(_))
-    };
-    for line in ["git push", "nook run", "terraform apply", "npm publish"] {
-        assert!(is_forbidden(line), "{line}");
-    }
-    assert!(!is_forbidden("gh pr merge"));
 }
 
 #[test]

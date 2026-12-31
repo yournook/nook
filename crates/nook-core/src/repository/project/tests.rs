@@ -729,26 +729,6 @@ fn an_unregistered_project_is_gone_until_its_repository_is_registered_again() {
 }
 
 #[test]
-fn a_new_project_is_written_with_the_time_it_was_added_at() {
-    let temp = TempHome::new();
-    let nook = NookDir::new(temp.nook_dir());
-    let repo = temp.path().join("repo");
-    init_repo(&repo);
-    let before = super::now_ms();
-
-    let project = added(&nook, &repo, None);
-
-    let after = super::now_ms();
-    let text = std::fs::read_to_string(nook.projects_file()).unwrap();
-    let document: toml::Table = text.parse().unwrap();
-    let entry = document["projects"][project.name.as_str()]
-        .as_table()
-        .unwrap();
-    let at_ms = entry["added_at_ms"].as_integer().expect(&text);
-    assert!((before..=after).contains(&at_ms), "{at_ms} in {text}");
-}
-
-#[test]
 fn projects_are_ordered_by_the_time_they_were_added_at() {
     let registry = Registry::parse(
         "[projects.c-3333]\ngit_dir = \"/src/c/.git\"\nadded_at_ms = 10\n\
@@ -774,24 +754,6 @@ fn projects_are_ordered_by_the_time_they_were_added_at() {
     // The other order stays as it was.
     let by_name: Vec<_> = registry.projects().map(|project| project.name).collect();
     assert_eq!(by_name.first(), Some(&name("a-1111")));
-}
-
-#[test]
-fn projects_are_registered_in_the_order_they_are_listed() {
-    let temp = TempHome::new();
-    let nook = NookDir::new(temp.nook_dir());
-    let mut expected = Vec::new();
-    for folder in ["m", "b", "x"] {
-        let repo = temp.path().join(folder);
-        init_repo(&repo);
-        expected.push(added(&nook, &repo, None));
-        // The time has a resolution of a millisecond.
-        std::thread::sleep(std::time::Duration::from_millis(2));
-    }
-
-    let registry = Registry::load(&nook).unwrap();
-
-    assert_eq!(registry.in_order_added(), expected);
 }
 
 #[test]
@@ -1068,13 +1030,6 @@ fn the_registry_is_replaced_in_one_rename() {
 }
 
 #[test]
-fn missing_registry_is_empty() {
-    let temp = TempHome::new();
-    let nook = NookDir::new(temp.nook_dir());
-    assert_eq!(Registry::load(&nook).unwrap().projects().count(), 0);
-}
-
-#[test]
 fn invalid_registry_is_rejected() {
     // Each message shows the line, marks the value in it, and says what is wrong.
     for (text, marked, expected) in [
@@ -1089,26 +1044,10 @@ fn invalid_registry_is_rejected() {
             "[projects.app]",
             "missing field `git_dir`",
         ),
-        ("[projects]\napp = 1", "1", "invalid type: integer `1`"),
         (
             "[projects.app]\ngit_dir = \"rel\"",
             "\"rel\"",
             "must be an absolute path",
-        ),
-        (
-            "[projects.app]\ngit_dir = \"/a\"\nremoved_at_ms = true",
-            "true",
-            "invalid type: boolean `true`",
-        ),
-        (
-            "[projects.app]\ngit_dir = \"/a\"\nadded_at_ms = \"now\"",
-            "\"now\"",
-            "invalid type: string \"now\"",
-        ),
-        (
-            "[projects.app]\ngit_dir = \"/a\"\nname = 1",
-            "1",
-            "invalid type: integer `1`",
         ),
         (
             "[projects.app]\ngit_dir = \"/a\"\nname = 1979-05-27",

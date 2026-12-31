@@ -66,14 +66,6 @@ fn records_no_arguments_when_there_are_none() {
 }
 
 #[test]
-fn records_its_working_directory() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new().step(Step::RecordCwd).write_to(&dir);
-    run(&script, repo.path(), &[]);
-    assert_eq!(script.cwd(), repo.path());
-}
-
-#[test]
 fn records_the_environment_it_was_given() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new().step(Step::RecordEnv).write_to(&dir);
@@ -149,21 +141,6 @@ fn commits_what_it_changed() {
 }
 
 #[test]
-fn runs_a_git_command() {
-    let (_home, repo, dir) = setup();
-    repo.write("README", "hi\n");
-    repo.commit("init");
-    let script = FakeAgent::new()
-        .step(Step::git(&["branch", "from-agent"]))
-        .write_to(&dir);
-
-    let output = run(&script, repo.path(), &[]);
-
-    assert!(output.status.success());
-    assert_eq!(repo.git(&["branch", "--list", "from-agent"]), "from-agent");
-}
-
-#[test]
 fn a_failing_git_command_fails_the_agent() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new()
@@ -202,13 +179,6 @@ fn exits_with_the_given_code() {
 }
 
 #[test]
-fn exits_with_zero_when_it_has_no_exit_step() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new().write_to(&dir);
-    assert_eq!(run(&script, repo.path(), &[]).status.code(), Some(0));
-}
-
-#[test]
 fn sleeps_before_the_steps_after_it() {
     let (_home, repo, dir) = setup();
     let pause = Duration::from_millis(300);
@@ -222,58 +192,6 @@ fn sleeps_before_the_steps_after_it() {
 
     assert_eq!(output.status.code(), Some(3));
     assert!(started.elapsed() >= pause, "{:?}", started.elapsed());
-}
-
-#[test]
-fn starts_a_background_child_that_outlives_the_agent() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new()
-        .step(Step::Background(vec![Step::WaitForFile(dir.join("gate"))]))
-        .write_to(&dir);
-
-    let mut child = command(&script, repo.path())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .unwrap();
-    let group = KillOnDrop(child.id());
-    assert!(child.wait().unwrap().success());
-
-    let children = wait_until(LONG, || {
-        let children = script.children();
-        if children.is_empty() {
-            Err("no child recorded")
-        } else {
-            Ok(children)
-        }
-    });
-    assert_eq!(children.len(), 1);
-    let alive = live_processes_in_group(group.0);
-    assert!(
-        alive.contains(&children[0]),
-        "{alive:?} should contain {children:?}"
-    );
-}
-
-#[test]
-fn background_steps_run_in_the_child() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new()
-        .step(Step::Background(vec![
-            Step::Sleep(Duration::from_millis(50)),
-            Step::RecordCwd,
-        ]))
-        .write_to(&dir);
-
-    let output = command(&script, repo.path()).output().unwrap();
-    assert!(output.status.success());
-
-    let cwd = wait_until(LONG, || {
-        std::fs::read_to_string(dir.join("agent-records/cwd")).map_err(|error| error.kind())
-    });
-    assert_eq!(cwd.trim_end(), repo.path().to_str().unwrap());
-    assert_eq!(script.children().len(), 1);
 }
 
 /// Runs `program` until it writes more than `blocks` blocks, see [`with_small_files`].

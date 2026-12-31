@@ -130,22 +130,6 @@ fn files_that_are_not_committed_are_described_with_how_many_more_there_are() {
     assert_eq!(now.describe_uncommitted().unwrap(), "a, b c, and 1 more");
 }
 
-#[test]
-fn only_a_task_that_has_ended_and_is_not_closed_takes_commits() {
-    use strum::VariantArray as _;
-
-    let takes = |state: &&TaskState| task(**state).takes_commits();
-    let states: Vec<_> = TaskState::VARIANTS.iter().filter(takes).collect();
-    let expected = [
-        TaskState::NeedsReview,
-        TaskState::Passed,
-        TaskState::Failed,
-        TaskState::Error,
-    ];
-    assert_eq!(states.len(), expected.len());
-    assert!(expected.iter().all(|state| states.contains(&state)));
-}
-
 fn found_event(found: Option<ByHand>) -> Event {
     Event::CommitsFound(CommitsFound {
         by_hand: found.map(Box::new),

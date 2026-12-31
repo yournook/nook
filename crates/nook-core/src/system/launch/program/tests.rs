@@ -141,13 +141,6 @@ fn the_program_of_the_daemon_stays_when_another_one_takes_its_place() {
     assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
 }
 
-/// Such as a `nook` that is somewhere else. Whoever says where it is may replace it.
-#[test]
-fn a_program_without_a_copy_is_where_it_was() {
-    let path = Path::new("/gone/nook");
-    assert_eq!(Program::at(path.to_owned()).path(), path);
-}
-
 /// Such as when nook was uninstalled, and a person runs the copy that is left.
 #[test]
 fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {

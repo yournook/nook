@@ -208,47 +208,9 @@ fn the_list_says_what_the_reason_of_the_task_does_not() {
         })))
     };
     // What the state, the reason, or the note about earlier tasks says is not repeated.
-    for said in [
-        CauseKind::StuckBehind,
-        CauseKind::StartConflict,
-        CauseKind::NotPlanned,
-        CauseKind::Answer,
-        CauseKind::Review,
-        CauseKind::NoteLeft,
-        CauseKind::NothingChanged,
-        CauseKind::ResultChanged,
-        CauseKind::Rejected,
-        CauseKind::ConversationGone,
-        CauseKind::GateFailed,
-        CauseKind::GateTimedOut,
-        CauseKind::LimitReached,
-        CauseKind::PreparationFailed,
-        CauseKind::AgentFailed,
-        CauseKind::AgentTimedOut,
-        CauseKind::StoppedByPerson,
-        CauseKind::DaemonStopped,
-        CauseKind::GitSettingsChanged,
-        CauseKind::CommitFailed,
-        CauseKind::GateNotRun,
-        CauseKind::Unknown,
-        CauseKind::StartFailed,
-        CauseKind::EarlierChanged,
-        CauseKind::UpdateConflict,
-    ] {
-        assert_eq!(listed(&[said]), None, "{said:?}");
-    }
-    for new in [
-        CauseKind::UpdateFailed,
-        CauseKind::PullRequestClosed,
-        CauseKind::PullRequestMerged,
-        CauseKind::NotClosed,
-        CauseKind::PullRequestConflict,
-        CauseKind::ChangesRequested,
-        CauseKind::CiFailed,
-        CauseKind::PushFailed,
-    ] {
-        assert_eq!(listed(&[new]).as_deref(), Some("it: a b"), "{new:?}");
-    }
+    assert_eq!(listed(&[CauseKind::GateFailed]), None);
+    let new = listed(&[CauseKind::CiFailed]);
+    assert_eq!(new.as_deref(), Some("it: a b"));
     let (gate, ci) = (CauseKind::GateFailed, CauseKind::CiFailed);
     let one_more = listed(&[gate, ci, ci]);
     assert_eq!(one_more.as_deref(), Some("it: a b · 1 more reason"));

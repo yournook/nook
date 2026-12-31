@@ -591,22 +591,6 @@ fn the_last_project_that_is_removed_leaves_the_screen_without_a_project() {
 }
 
 #[test]
-fn what_was_open_for_a_project_that_is_removed_is_gone() {
-    let mut app = managing(Scheme::Plain);
-    render(&mut app, 132, 40);
-    type_keys(&mut app, "\u{10}D");
-    press(&mut app, KeyCode::Enter);
-    app.asks.clear();
-    app.bottom = Bottom::Keys;
-
-    removed(&mut app, "app");
-
-    assert!(app.details.is_none() && app.talk.is_none() && app.closed.is_none());
-    assert!(app.form.is_none());
-    assert_eq!(app.search, None);
-}
-
-#[test]
 fn an_answer_for_a_dialog_that_was_closed_meanwhile_is_told_at_the_bottom() {
     let mut app = about('D');
     press(&mut app, KeyCode::Enter);

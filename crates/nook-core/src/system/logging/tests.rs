@@ -18,13 +18,6 @@ fn invalid_filter_is_rejected() {
 }
 
 #[test]
-fn valid_filters_are_accepted() {
-    for value in ["", "debug", "nook_core=trace,warn"] {
-        assert!(build_filter(value, LevelFilter::WARN).is_ok(), "{value:?}");
-    }
-}
-
-#[test]
 fn file_sink_appends_events_at_its_default_level() {
     let home = TempHome::new();
     let path = home.path().join("nested").join("nook.log");

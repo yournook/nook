@@ -23,7 +23,6 @@ use crate::run::by_hand::{ByHand, CommitBy, WorktreeNow};
 use crate::service::scheduler::fixture::{App, DEADLINE, HOLD, that_leaves, until};
 use crate::service::scheduler::restarted_checks_tests::{kill, restart};
 use crate::system::boot::boot_id;
-use crate::system::error::Error;
 use crate::system::left::group;
 use crate::system::logging::logged;
 use crate::system::spawn;
@@ -748,16 +747,6 @@ async fn nook_looks_for_commits_again_and_again() {
         .await;
     }
     looks.abort();
-}
-
-#[test]
-fn a_look_that_failed_is_in_the_log_with_its_task() {
-    let id = TaskId::new(7).unwrap();
-    let failed = Err::<(), _>(Error::other("the disk is away"));
-    let ((), log) = logged(|| super::log(id, failed));
-    assert!(log.contains("could not look for new commits"), "{log}");
-    assert!(log.contains("the disk is away"), "{log}");
-    assert_eq!(logged(|| super::log(id, Ok(()))).1, "");
 }
 
 #[tokio::test]

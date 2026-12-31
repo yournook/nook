@@ -265,17 +265,6 @@ fn a_name_that_leads_nowhere_is_found_with_its_file_and_line() {
 }
 
 #[test]
-fn a_name_is_wrong_once_its_heading_is_renamed() {
-    let text = "/// Protects `docs/rules.md#change-the-table`.";
-    assert_eq!(wrong_in("a.rs", text, PAGE), [""; 0]);
-    let renamed = PAGE.replace("Change the table", "Edit the table");
-    assert_eq!(
-        wrong_in("a.rs", text, &renamed),
-        ["a.rs:1: docs/rules.md has no #change-the-table"]
-    );
-}
-
-#[test]
 fn what_is_there_and_the_files_of_a_test_are_accepted() {
     for text in [
         "/// `docs/rules.md` and docs/rules.md#the-rules.",

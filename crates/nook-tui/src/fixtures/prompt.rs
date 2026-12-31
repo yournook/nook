@@ -41,8 +41,8 @@ pub(crate) fn with_text(scheme: Scheme, size: (u16, u16), overview: Task, keys: 
     app
 }
 
-/// The dialog for a task that has not started, for one from an issue, for a conversation, for a
-/// task that Nook retries, and for one that started meanwhile. After that, the board and the
+/// The dialog for a task that has not started, for one from an issue, for a conversation, and
+/// for one that started meanwhile. After that, the board and the
 /// details with the key, and everything that a task was asked.
 pub(crate) fn prompt_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let shown = |overview, keys: &str| with_text(scheme, size, overview, keys);
@@ -78,7 +78,6 @@ pub(crate) fn prompt_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static 
         ("prompt-change", shown(unstarted(TaskState::Queued), "E")),
         ("prompt-issue", shown(from_issue, "E")),
         ("prompt-talk", shown(talks, "E")),
-        ("prompt-add", shown(waits_for_retry(), "EKeep the old name")),
         ("prompt-late", late),
         ("prompt-board", shown(unstarted(TaskState::Queued), "")),
         ("prompt-keys", shown(waits_for_retry(), " ")),

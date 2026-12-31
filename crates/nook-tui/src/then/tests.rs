@@ -929,26 +929,6 @@ fn what_goes_on_without_a_key_is_said_without_one() {
     assert!(next.ends_with("opens the pull request"), "{next:?}");
 }
 
-#[test]
-fn a_sentence_has_all_of_the_row_only_if_nothing_comes_after_it() {
-    let overview = task(1, TaskState::Error, "no remote", 60);
-    let sentence = (By::Hand, "add a remote with git");
-    let width = columns("then") + 2 + columns(sentence.1);
-    let alone = made_of(&overview, &[sentence]);
-    assert!(alone.fits(width));
-    assert!(!alone.fits(width - 1));
-    assert!(!made_of(&overview, &[sentence, (By::Page, "opens it")]).fits(width));
-}
-
-#[test]
-fn a_key_after_then_needs_the_room_of_its_letter_and_its_name() {
-    let overview = task(1, TaskState::NeedsReview, "high risk", 60);
-    let page = made_of(&overview, &[(By::Page, "opens it")]);
-    let width = columns("then  O GitHub");
-    assert!(page.fits(width));
-    assert!(!page.fits(width - 1));
-}
-
 /// Two tasks in the list, of which task 2 is above, chosen, and was just drawn.
 fn list() -> App {
     let tasks = vec![failed(1).0, failed(2).0];

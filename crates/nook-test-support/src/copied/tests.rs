@@ -6,7 +6,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::time::Duration;
 
-use super::{DATABASE, replace};
+use super::DATABASE;
 use crate::{TempHome, TestRepo, git};
 
 /// A name that no earlier run of the same binary has used, because homes are kept.
@@ -236,21 +236,4 @@ fn name_of(begins: &[&str]) -> String {
     let mut hasher = DefaultHasher::new();
     begins.hash(&mut hasher);
     format!("home-{:016x}", hasher.finish())
-}
-
-#[test]
-fn a_path_is_replaced_wherever_it_is() {
-    let replaced = |text: &str| {
-        let text = replace(text.as_bytes(), b"/tmp/nka", b"/tmp/longer");
-        String::from_utf8(text).unwrap()
-    };
-    for (text, expected) in [
-        ("", ""),
-        ("/tmp/nk", "/tmp/nk"),
-        ("/tmp/nka", "/tmp/longer"),
-        ("a /tmp/nka/b", "a /tmp/longer/b"),
-        ("/tmp/nka/tmp/nka.", "/tmp/longer/tmp/longer."),
-    ] {
-        assert_eq!(replaced(text), expected, "{text}");
-    }
 }

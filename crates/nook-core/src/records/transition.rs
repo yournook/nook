@@ -17,6 +17,3 @@ pub(crate) fn out_of_sight(change: StateChanged, logs: &Path) -> StateChanged {
         ..change
     }
 }
-
-#[cfg(test)]
-mod tests;

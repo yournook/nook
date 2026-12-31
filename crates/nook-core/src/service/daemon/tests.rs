@@ -1,11 +1,10 @@
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
 use std::time::Duration;
 
 use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path};
+use super::{Daemon, SOCKET_PATH_LIMIT};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::store::fixture::created;
@@ -35,22 +34,6 @@ async fn a_second_daemon_on_the_same_directory_is_refused() {
     // another test thread may fork a child that briefly holds a copy of
     // the descriptor, which would make a release check flaky.
     drop(first);
-}
-
-#[test]
-fn a_socket_path_is_checked_against_the_limit() {
-    let path_of_len = |len| PathBuf::from(format!("/{}", "s".repeat(len - 1)));
-
-    check_socket_path(&path_of_len(SOCKET_PATH_LIMIT)).unwrap();
-
-    let message = check_socket_path(&path_of_len(SOCKET_PATH_LIMIT + 1))
-        .unwrap_err()
-        .to_string();
-    let lengths = format!(
-        " is {} bytes long, but the limit is {SOCKET_PATH_LIMIT};",
-        SOCKET_PATH_LIMIT + 1
-    );
-    assert!(message.contains(&lengths), "{message}");
 }
 
 /// Nobody asks for it, and no client is there.

@@ -38,7 +38,6 @@ tempfile.workspace = true
 vt100.workspace = true
 
 [dev-dependencies]
-nook-shell.workspace = true
 nook-test-support.workspace = true
 proptest.workspace = true
 rusqlite.workspace = true

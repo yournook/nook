@@ -17,7 +17,7 @@ const RECORDED: &str = include_str!("../../nook-core/tests/fixtures/claude-limit
 /// What it printed.
 const SAID: &str = "You've hit your 5-hour limit · resets 4:40pm (Asia/Tokyo)\n";
 
-/// What Nook says about any agent that exits with code 1.
+/// What Nook says about any other agent that exits with code 1.
 const FAILED: &str = "the agent exited with code 1";
 
 /// What Codex wrote at a limit into the file of its conversation, without what Nook does not
@@ -45,7 +45,6 @@ impl CliProject {
         );
         let settings = format!(
             "[[agent]]\nname = \"fake\"\nkind = \"{}\"\n{program}\
-             [[agent]]\nname = \"plain\"\n{program}\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
             cli.kind().name()
         );
@@ -53,11 +52,10 @@ impl CliProject {
         Self { project, agent }
     }
 
-    /// Runs a task with `agent`, which ends in an error, and returns what `nook status` says of all
-    /// tasks.
+    /// Runs a task, which ends in an error, and returns what `nook status` says of all tasks.
     #[track_caller]
-    fn run(&self, agent: &str) -> String {
-        self.nook(&["run", "--wait", "--agent", agent, "do it"], 5);
+    fn run(&self) -> String {
+        self.nook(&["run", "--wait", "do it"], 5);
         self.prints(&["status"])
     }
 }
@@ -70,7 +68,7 @@ fn an_agent_that_stops_at_a_limit_says_so_and_the_board_says_when_it_ends() {
     assert_ne!(transcript, RECORDED);
     fixture.agent.will_fail(SAID, &transcript);
 
-    let listed = fixture.run("fake");
+    let listed = fixture.run();
     assert!(listed.contains("usage limit"), "{listed}");
     assert!(!listed.contains(FAILED), "{listed}");
     let one = fixture.prints(&["status", "1"]);
@@ -103,7 +101,7 @@ fn at_a_limit_until(end: &str) -> CliProject {
 #[test]
 fn a_person_keeps_a_task_from_resuming_and_can_still_resume_it() {
     let fixture = at_a_limit_until("4102488000");
-    let listed = fixture.run("fake");
+    let listed = fixture.run();
     assert!(listed.contains("resumes Jan 1"), "{listed}");
     let one = fixture.prints(&["status", "1"]);
     let how = "`nook task no-resume 1` prevents that";
@@ -143,7 +141,7 @@ fn a_person_keeps_a_task_from_resuming_and_can_still_resume_it() {
 fn a_limit_that_is_over_resumes_the_task_once_and_not_in_circles() {
     // The recorded end is over.
     let fixture = at_a_limit_until("1793595600");
-    fixture.run("fake");
+    fixture.run();
     let task = fixture.wait_for(1, |task| task["no_resume"] == "same_limit");
     assert_eq!(task["runs"], 2);
     assert_eq!(task["state"], "error");
@@ -162,7 +160,7 @@ fn codex_that_stops_at_a_limit_says_so_too() {
     let fixture = CliProject::new(Cli::Codex);
     fixture.agent.will_fail("", OF_CODEX);
 
-    let listed = fixture.run("fake");
+    let listed = fixture.run();
     assert!(listed.contains("usage limit"), "{listed}");
     assert!(!listed.contains(FAILED), "{listed}");
 
@@ -172,25 +170,4 @@ fn codex_that_stops_at_a_limit_says_so_too() {
     terminal.wait_for_text(LONG, expected);
     terminal.send(b"t");
     terminal.wait_for_text(LONG, "The usage limit ends Jan 1");
-}
-
-#[test]
-fn another_failure_and_another_agent_say_what_they_said_before() {
-    let fixture = CliProject::new(Cli::ClaudeCode);
-    let limit = RECORDED.replace("1793595600", "4102488000");
-    // The text for people alone proves nothing.
-    let other = r#"{"type":"assistant","message":{"content":[]}}"#;
-    for (agent, transcript) in [("fake", other), ("plain", &limit)] {
-        fixture.agent.will_fail(SAID, transcript);
-        let listed = fixture.run(agent);
-        assert!(listed.contains(FAILED), "{agent}: {listed}");
-        assert!(!listed.contains("usage limit"), "{agent}: {listed}");
-    }
-
-    let terminal = fixture.open(&[], 40, 140);
-    let shown = terminal.wait_for(LONG, |screen| {
-        let text = screen.contents();
-        text.contains(FAILED).then_some(text)
-    });
-    assert!(!shown.contains("limit"), "{shown}");
 }

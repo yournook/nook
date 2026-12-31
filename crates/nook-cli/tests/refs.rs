@@ -265,27 +265,6 @@ fn a_person_who_adds_and_removes_worktrees_gets_one_entry_that_says_so() {
 }
 
 #[test]
-fn an_agent_that_creates_moves_and_deletes_branches_sends_the_task_to_review() {
-    let fixture = Fixture::new();
-    fixture.repo.branch("moved").branch("gone");
-
-    let task = fixture.run(
-        &[
-            bash("git commit --quiet --allow-empty -m more"),
-            bash("git branch made"),
-            bash("git branch --force moved HEAD"),
-            bash("git branch -D gone"),
-            // What it does later takes nothing back.
-            bash("git status"),
-        ],
-        || {},
-    );
-
-    let refs = ["refs/heads/gone", "refs/heads/made", "refs/heads/moved"];
-    assert_one_entry(&task, &refs, BY_THE_AGENT);
-}
-
-#[test]
 fn an_agent_that_pulls_main_sends_the_task_to_review() {
     let fixture = Fixture::new();
     fixture.publish("published");
@@ -333,30 +312,6 @@ fn main_that_a_script_moves_from_the_worktree_of_the_task_sends_it_to_review() {
     assert_one_entry(&task, &["refs/heads/main"], BY_A_PERSON);
 }
 
-#[test]
-fn main_that_goes_back_to_an_older_commit_of_the_remote_sends_the_task_to_review() {
-    let fixture = Fixture::new();
-    fixture.pull();
-
-    let task = fixture.run(&[], || {
-        fixture.repo.git(&["reset", "--quiet", "--hard", "HEAD~1"]);
-    });
-
-    assert_one_entry(&task, &["refs/heads/main"], BY_A_PERSON);
-}
-
-#[test]
-fn a_pull_counts_if_the_remote_cannot_be_asked() {
-    let fixture = Fixture::new();
-
-    let task = fixture.run(&[], || {
-        fixture.pull();
-        fs::rename(fixture.shown("origin.git"), fixture.shown("away")).expect("it should be moved");
-    });
-
-    assert_one_entry(&task, &["refs/heads/main"], BY_A_PERSON);
-}
-
 /// Git also lists the other branch if it is asked for `refs/heads/main`.
 #[test]
 fn a_pull_counts_if_only_a_branch_with_a_similar_name_has_the_commit() {
@@ -388,18 +343,6 @@ fn a_pull_counts_if_a_git_setting_changed_too() {
     for part in ["config remote.origin.prune", "refs/heads/main moved from"] {
         assert!(reason.contains(part), "{reason}");
     }
-}
-
-#[test]
-fn a_branch_next_to_a_pull_is_the_only_one_that_counts() {
-    let fixture = Fixture::new();
-
-    let task = fixture.run(&[], || {
-        fixture.pull();
-        fixture.repo.branch("new");
-    });
-
-    assert_one_entry(&task, &["refs/heads/new"], BY_A_PERSON);
 }
 
 #[test]

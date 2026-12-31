@@ -50,23 +50,6 @@ fn every_case_without_a_real_agent_ends_as_expected_and_nothing_is_left() {
 }
 
 #[test]
-fn one_case_runs_alone() {
-    let home = TempHome::new();
-
-    let output = script(&home, nook()).arg("no-hooks").output();
-
-    let output = output.expect("the script should run");
-    let said = stdout_of(&output);
-    assert!(output.status.success(), "{said}{}", stderr_of(&output));
-    let ended: Vec<_> = { said.lines() }
-        .filter(|line| line.starts_with("ok "))
-        .collect();
-    assert_eq!(ended.len(), 1, "{said}");
-    assert!(ended[0].ends_with("  no-hooks"), "{said}");
-    assert_eq!(left_in(&home), [""; 0]);
-}
-
-#[test]
 fn a_case_that_does_not_end_as_expected_fails_the_script_and_leaves_nothing() {
     let home = TempHome::new();
     let programs = TempHome::new();

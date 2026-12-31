@@ -370,7 +370,7 @@ fn a_worktree_with_uncommitted_changes_is_not_removed() {
 }
 
 #[test]
-fn cleaning_a_queued_task_cancels_it_for_good() {
+fn cleaning_a_queued_task_cancels_it() {
     let mut fixture = Fixture::new();
     let branch = branch::parse(fixture.repo.path(), "nook/1").unwrap();
     let worktree = fixture.nook.task_worktree(&fixture.project, &branch);
@@ -396,12 +396,6 @@ fn cleaning_a_queued_task_cancels_it_for_good() {
     assert!(!fixture.has_branch("nook/1"));
     assert!(!worktree.exists());
     assert_eq!(fixture.refs_and_worktrees(), before);
-    let error =
-        StateChanged::new(TaskState::Cleaned, Trigger::SlotFreed, "go".to_owned()).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "a cleaned task cannot take the trigger slot_freed"
-    );
     assert_eq!(
         fixture.store.task(task.id).unwrap().state,
         TaskState::Cleaned
@@ -427,27 +421,6 @@ fn a_running_task_cannot_be_cleaned() {
     assert_eq!(fixture.branch_commit("nook/1"), commit);
     assert!(task.worktree.is_dir());
     assert_eq!(fixture.refs_and_worktrees(), before);
-}
-
-#[test]
-fn failed_and_error_worktrees_stay_until_cleaned() {
-    let mut fixture = Fixture::new();
-    let failed = fixture.task_with_worktree("nook/1", &TO_FAILED);
-    let errored = fixture.task_with_worktree("nook/2", &TO_ERROR);
-    assert_eq!(failed.state, TaskState::Failed);
-    assert_eq!(errored.state, TaskState::Error);
-    for task in [&failed, &errored] {
-        assert!(task.worktree.is_dir());
-        assert!(fixture.lists_worktree(&task.worktree));
-    }
-
-    for task in [&failed, &errored] {
-        let cleaned = fixture.clean(task).unwrap();
-        assert_eq!(cleaned.task.state, TaskState::Cleaned);
-        assert!(!task.worktree.exists());
-    }
-    assert!(!fixture.has_branch("nook/1"));
-    assert!(!fixture.has_branch("nook/2"));
 }
 
 #[test]

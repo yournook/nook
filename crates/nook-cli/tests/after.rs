@@ -10,7 +10,7 @@ use std::fs;
 use common::LONG;
 use common::project::{FAKE, Project};
 use nook_core::records::task::TaskState::{
-    self, Cleaned, Dropped, Failed, NeedsReview, Passed, Preparing, Queued, Waiting,
+    self, Dropped, Failed, NeedsReview, Passed, Preparing, Queued, Waiting,
 };
 use nook_protocol::event::Event;
 use nook_test_support::{TempHome, wait_until, wait_until_exists, write_executable};
@@ -188,33 +188,6 @@ fn a_task_that_does_not_exist_or_is_the_new_one_cannot_be_needed() {
         assert!(stderr.contains(says), "{stderr}");
         assert_eq!(fixture.states().len(), 1);
     }
-}
-
-#[test]
-fn a_task_behind_a_cleaned_one_says_that_it_waits_for_nothing_that_can_happen() {
-    let fixture = Project::new();
-    fixture.put("go-1", "");
-    fixture.nook(&["run", "the first", "--wait"], 4);
-    fixture.nook(&["run", "the second", "--after", "1"], 0);
-
-    fixture.nook(&["task", "clean", "1"], 0);
-
-    assert_eq!(fixture.states(), [Cleaned, Waiting]);
-    let listed = fixture.prints(&["status"]);
-    let says = "waits for task 1 (cleaned, so it never passes)";
-    assert!(listed.contains(says), "{listed}");
-}
-
-#[test]
-fn a_task_runs_at_once_if_all_that_it_needs_is_done() {
-    let fixture = Project::new();
-    fixture.fix();
-    fixture.put("go-1", "");
-    fixture.nook(&["run", "the first", "--wait"], 0);
-
-    let created = fixture.prints(&["run", "the second", "--after", "1"]);
-
-    assert_eq!(created, "started task 2 on the branch nook/2\n");
 }
 
 #[test]

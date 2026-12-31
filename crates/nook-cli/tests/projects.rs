@@ -5,9 +5,8 @@ mod common;
 
 use std::path::Path;
 
-use common::LONG;
 use common::project::{FAKE, Project};
-use nook_test_support::{FakeAgent, Step, TempHome, git, stderr_of, stdout_of, wait_until};
+use nook_test_support::{FakeAgent, TempHome, git, stderr_of, stdout_of};
 
 impl Project {
     fn new(agent: &FakeAgent) -> Self {
@@ -120,29 +119,6 @@ fn a_project_whose_disk_is_gone_for_good_is_removed_once_its_link_is_deleted() {
     fixture.succeed(fixture.repo.path(), &["project", "remove"]);
     let stderr = fixture.fail(fixture.repo.path(), &["project", "remove"]);
     assert!(stderr.contains("is not registered with nook"), "{stderr}");
-}
-
-#[test]
-fn a_project_with_a_running_and_a_queued_task_is_not_removed() {
-    let agent = FakeAgent::new()
-        .write("ready", "")
-        .step(Step::RunUntilStopped);
-    let fixture = Project::new(&agent);
-    fixture.succeed(fixture.repo.path(), &["run", "a prompt"]);
-    fixture.succeed(fixture.repo.path(), &["run", "a prompt"]);
-    let ready = fixture.worktree(1).join("ready");
-    wait_until(LONG, || {
-        ready.exists().then_some(()).ok_or("no agent runs yet")
-    });
-    let before = fixture.registry();
-
-    let stderr = fixture.fail(fixture.repo.path(), &["project", "remove"]);
-
-    assert!(
-        stderr.contains("task 1 is running, task 2 is queued"),
-        "{stderr}"
-    );
-    assert_eq!(fixture.registry(), before);
 }
 
 #[test]

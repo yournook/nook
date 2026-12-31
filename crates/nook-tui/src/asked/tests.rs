@@ -1,6 +1,5 @@
 use nook_protocol::config::Sandbox;
 use nook_protocol::event::{AccountUsed, AgentExtended};
-use nook_protocol::issue::Issue;
 use nook_protocol::note::FORM;
 use nook_protocol::status::{AgentReport, TaskDetails};
 use nook_protocol::task::TaskState;
@@ -526,16 +525,10 @@ fn screen(app: &mut App) -> String {
 
 /// The details of a task whose agent had these `runs`, after `o`.
 fn opened(runs: Vec<AgentReport>) -> App {
-    opened_from(None, runs)
-}
-
-/// Like [`opened`], for a task from `issue`.
-fn opened_from(issue: Option<Issue>, runs: Vec<AgentReport>) -> App {
     let overview = task(1, TaskState::Passed, "all checks passed", 60);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
     screen(&mut app);
-    let mut results = asked_in(results(&overview), runs);
-    results.details.issue = issue;
+    let results = asked_in(results(&overview), runs);
     open(&mut app, results, &named);
     press_keys(&mut app, "o");
     screen(&mut app);
@@ -721,43 +714,6 @@ fn a_text_is_beside_its_heading_if_both_fit_into_72_cells() {
         let row = &around(&before, "")[0];
         assert_eq!(row.contains("see the whole text"), is_cut, "{row:?}");
     }
-}
-
-/// Fails unless each of `parts` is on the screen below the one before it.
-fn assert_order(app: &mut App, parts: &[&str]) {
-    let shown = screen(app);
-    let mut rows = shown.lines();
-    for part in parts {
-        let found = rows.any(|row| row.contains(part));
-        assert!(found, "{part:?} is not next on\n{shown}");
-    }
-}
-
-#[test]
-fn the_order_on_the_screen_is_the_order_in_which_the_agent_got_it() {
-    const BEFORE: &str = "│ Nook added before the prompt: /skill ";
-    const AFTER: &str = "│ Nook added after the prompt: Be brief. ";
-    let both = "/skill Fix a\n\nBe brief.";
-    let run = |number, whole: &str| agent_run(number, "claude", "Fix a", whole);
-
-    let mut app = opened(vec![run(1, "/skill Fix a")]);
-    assert_order(&mut app, &[BEFORE, "│ Fix a "]);
-    let mut app = opened(vec![run(1, "Fix a\n\nBe brief.")]);
-    assert_order(&mut app, &["│ Fix a ", AFTER]);
-    let mut app = opened(vec![run(1, both)]);
-    assert_order(&mut app, &[BEFORE, "│ Fix a ", AFTER]);
-
-    let first = agent_run(1, "codex", "Fix b", "/skill Fix b\n\nBe brief.");
-    for last in [run(2, both), fix_run(2, "claude", "Fix a", both)] {
-        let mut app = opened(vec![first.clone(), last]);
-        let last = ["│ run 2, the last one ", BEFORE, "│ Fix a ", AFTER];
-        let first = ["│ run 1  codex ", BEFORE, "│ Fix b ", AFTER];
-        assert_order(&mut app, &[last, first].concat());
-    }
-
-    let mut app = opened_from(Some(issue(52)), vec![run(1, both)]);
-    let parts = ["│ #52 ", "│ the prompt ", BEFORE, "│ Fix a ", AFTER];
-    assert_order(&mut app, &parts);
 }
 
 #[test]

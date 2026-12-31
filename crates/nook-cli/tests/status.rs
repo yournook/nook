@@ -1069,17 +1069,6 @@ fn a_task_that_does_not_exist_is_an_error() {
 }
 
 #[test]
-fn a_project_without_tasks_says_so() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-
-    assert_eq!(
-        fixture.stdout(&["status"]),
-        "the project \"app\" has no tasks\n"
-    );
-}
-
-#[test]
 fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

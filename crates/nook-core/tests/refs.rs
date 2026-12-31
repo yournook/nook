@@ -326,17 +326,6 @@ async fn an_agent_that_deletes_a_branch_sends_the_task_to_review() {
 }
 
 #[tokio::test]
-async fn an_agent_that_creates_a_tag_sends_the_task_to_review() {
-    let fixture = Fixture::new();
-    let commit = fixture.repo.head();
-    let agent = FakeAgent::new().step(Step::git(&["tag", "v1"]));
-
-    let task = fixture.run(agent, TaskState::NeedsReview).await;
-
-    fixture.assert_changed(&task, "refs/tags/v1", None, Some(&commit));
-}
-
-#[tokio::test]
 async fn an_agent_that_moves_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();

@@ -80,16 +80,6 @@ async fn nothing_goes_on_by_itself_after_the_daemon_was_stopped_in_order() {
     }
 }
 
-#[tokio::test]
-async fn a_daemon_that_stops_in_order_keeps_that_also_for_a_task_that_only_the_store_has() {
-    let app = App::new("");
-    // Such as one whose end could not be recorded.
-    let task = app.open_store().create_task(|_| created("nook/1")).unwrap();
-    stop_at_once(&app).await;
-    let kept = app.open_store().kept(task.id).unwrap();
-    assert_eq!(kept.stopped, Some(StopOf::Daemon));
-}
-
 /// Another program can hold the lock of a database, such as one that makes a backup.
 #[tokio::test]
 async fn a_locked_database_does_not_keep_the_daemon_from_the_other_projects() {

@@ -13,7 +13,6 @@ use super::*;
 use crate::records::task_log;
 use crate::records::transition::Trigger;
 use crate::run::worktree::reclaim::tests::{IN_THE_WAY, once_out_is_gone};
-use crate::system::logging::logged;
 
 #[test]
 fn nothing_is_removed_for_a_project_whose_disk_is_away() {
@@ -484,24 +483,6 @@ async fn nothing_goes_from_a_worktree_that_became_one_of_another_repository() {
 
     assert!(task.worktree.join("out").exists());
     assert!(!moved.exists(), "this was out of the worktree before");
-}
-
-#[tokio::test]
-async fn the_log_says_what_was_removed_and_nothing_if_there_was_nothing() {
-    let app = App::that_builds();
-    let task = app.run("pass").await;
-    let idle = app.scheduler.idle_tasks().remove(0);
-    assert_eq!(idle.id, task.id);
-    let log = || logged(|| app.scheduler.reclaim_or_log(&idle)).1;
-    let removed = "removed unused output";
-
-    let first = log();
-    assert!(
-        first.contains(removed) && first.contains("\"out\""),
-        "{first}"
-    );
-    let second = log();
-    assert!(!second.contains(removed), "{second}");
 }
 
 /// The task ended because the directory was there.

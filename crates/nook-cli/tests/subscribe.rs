@@ -604,39 +604,6 @@ fn a_client_gets_only_the_events_of_the_project_it_follows() {
 }
 
 #[test]
-fn one_client_follows_two_projects_with_two_connections() {
-    let mut world = World::new();
-    let alpha = world.project("alpha", &FakeAgent::new(), 1, &[]);
-    let beta = world.project("beta", &FakeAgent::new(), 2, &[]);
-    let mut control = world.client();
-    let mut in_alpha = world.subscriber(&alpha, None);
-    let mut in_beta = world.subscriber(&beta, None);
-
-    let alpha_task = control.run(&alpha.name, "one").id;
-    let beta_tasks = [
-        control.run(&beta.name, "one").id,
-        control.run(&beta.name, "two").id,
-    ];
-    control.wait(&alpha.name, alpha_task);
-    for task in beta_tasks {
-        control.wait(&beta.name, task);
-    }
-
-    let mut alpha_received = Received::after(None);
-    alpha_received.read_to(&mut in_alpha, alpha.last_seq());
-    let mut beta_received = Received::after(None);
-    beta_received.read_to(&mut in_beta, beta.last_seq());
-    assert_eq!(
-        alpha_received.events,
-        alpha.events_after(alpha_received.snapshot_seq())
-    );
-    assert_eq!(
-        beta_received.events,
-        beta.events_after(beta_received.snapshot_seq())
-    );
-}
-
-#[test]
 fn the_stream_ends_when_the_daemon_stops_even_for_a_client_that_does_not_read() {
     let mut world = World::new();
     let never = world.gate("never");

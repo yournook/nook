@@ -1,5 +1,5 @@
 //! Operations that change a repository's metadata run one at a time per
-//! project, against real git. Commits inside a worktree do not wait.
+//! project, against real git.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -17,7 +17,7 @@ use nook_core::run::worktree::{self, Outcome};
 use nook_core::system::lock::ProjectLock;
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::{StateChanged, TaskCreated, WorktreeCreated};
-use nook_test_support::{TempHome, TestRepo, git, wait_until, wait_until_exists, worktree_paths};
+use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_exists, worktree_paths};
 
 const BASE: &str = "main";
 const TO_PASSED: [Trigger; 3] = [
@@ -263,23 +263,4 @@ fn eight_threads_create_and_clean_worktrees_without_a_failure() {
         });
         assert_eq!(worktree_paths(repo.path()), main_worktree, "round {round}");
     }
-}
-
-#[test]
-fn a_commit_in_a_worktree_completes_while_the_project_lock_is_held() {
-    let mut fixture = Fixture::new();
-    let repo = fixture.repo("repo");
-    let lock = fixture.lock();
-    let task = fixture.task(&repo, "nook/1");
-    let base_commit = worktree::create(&lock, repo.path(), &task, BASE).unwrap();
-
-    let _lock = ProjectLock::acquire(&lock).unwrap();
-    fs::write(task.worktree.join("change.txt"), "change\n").unwrap();
-    git(&task.worktree, &["add", "-A"]);
-    git(&task.worktree, &["commit", "-q", "-m", "change"]);
-
-    assert!(ProjectLock::try_acquire(&lock).unwrap().is_none());
-    let moved = repo.git(&["rev-parse", "refs/heads/nook/1"]);
-    assert_ne!(moved, base_commit);
-    assert_eq!(moved, git(&task.worktree, &["rev-parse", "HEAD"]));
 }

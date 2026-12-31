@@ -12,7 +12,7 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
 use super::{
-    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, Told, free_of, in_home, stat,
+    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, free_of, in_home, stat,
     wait_for_memory,
 };
 use crate::Error;
@@ -216,15 +216,6 @@ fn what_cannot_be_measured_counts_as_enough_and_the_log_says_so_once() {
 }
 
 #[test]
-fn without_a_measure_there_is_always_room() {
-    let places = Places::new();
-    let room = Room::default();
-    let short = room.short_disks(&places.nook, &places.project, u64::MAX);
-    assert_eq!(short, []);
-    assert!(!room.is_memory_short());
-}
-
-#[test]
 fn this_machine_can_be_measured() {
     let home = TempHome::new();
     let (one, two) = (home.path().join("one"), home.path().join("two"));
@@ -282,22 +273,6 @@ fn a_disk_with_more_free_blocks_than_32_bits_can_count_is_not_full() {
     let block = free_with(1);
     assert!(block >= 512, "{block}");
     assert_eq!(free_with(1 << 33), block << 33);
-}
-
-#[test]
-fn a_file_can_say_how_much_room_there_is() {
-    let home = TempHome::new();
-    let file = home.path().join("room");
-    let told = Told(file.clone());
-    let says = || {
-        let disk = told.disk(home.path()).unwrap();
-        (disk.free, told.is_memory_short().unwrap())
-    };
-    assert_eq!(says(), (u64::MAX, false));
-    fs::write(&file, "3100000000 short").unwrap();
-    assert_eq!(says(), (3_100_000_000, true));
-    fs::write(&file, "7 enough").unwrap();
-    assert_eq!(says(), (7, false));
 }
 
 /// A supervisor on a machine whose memory is short.

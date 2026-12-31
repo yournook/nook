@@ -272,7 +272,7 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/records/task/history.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
 
-The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
+The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They do random actions and check all five rules after each one. They do them to the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 
 ## What this does not say
 

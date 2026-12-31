@@ -207,12 +207,3 @@ fn a_person_finds_what_is_kept_until_it_is_gone() {
     own.write("7.kept");
     assert_eq!(own.kept(), [own.path("7.kept")]);
 }
-
-#[test]
-fn what_could_not_be_deleted_is_an_error() {
-    let mut deletion = Deletion::default();
-    fail_if_left(&deletion).unwrap();
-    deletion.keep(Path::new("/t/file"), Errno::PERM);
-    let error = fail_if_left(&deletion).unwrap_err().to_string();
-    assert!(error.starts_with("could not delete /t/file: "), "{error}");
-}

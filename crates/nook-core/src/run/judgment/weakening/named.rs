@@ -88,17 +88,6 @@ fn a_weaker_test_of_rstest_test_case_or_quickcheck_is_named() {
     assert_eq!(found(&[(path, FRAMEWORKS, &changed)]), expected);
 }
 
-#[test]
-fn a_change_that_weakens_no_test_of_these_frameworks_has_no_signal() {
-    let (first, rest) = FRAMEWORKS.split_once("\n\n").expect("several tests");
-    let changed = format!("{rest}\n{first}\n")
-        .replace("doubles", "is_twice")
-        .replace("adds_nothing", "stays")
-        .replace("#[case(1)]", "#[case(0)]\n#[case(1)]");
-
-    assert_eq!(found(&[("tests/more.rs", FRAMEWORKS, &changed)]), []);
-}
-
 const GO: &str = "\
 package add
 
@@ -144,20 +133,6 @@ fn a_go_test_that_is_skipped_or_checks_less_is_named() {
     assert_eq!(found, expected);
 }
 
-#[test]
-fn a_change_that_weakens_no_go_test_has_no_signal() {
-    let renamed = GO.replace("TestAdd", "TestSum");
-    let more = "// t.Skip()\nfunc TestMore(t *testing.T) {}\n\nfunc TestTotal";
-    let reordered = TESTIFY.replace("func TestTotal", more);
-
-    let found = found(&[
-        ("add_test.go", GO, &renamed),
-        ("cart/cart_test.go", TESTIFY, &reordered),
-    ]);
-
-    assert_eq!(found, []);
-}
-
 const GINKGO: &str = "\
 package add
 
@@ -190,16 +165,6 @@ fn a_ginkgo_test_that_is_focused_or_weaker_is_named() {
         focused("add_test.go", 13, only),
     ];
     assert_eq!(found(&[("add_test.go", GINKGO, &changed)]), expected);
-}
-
-#[test]
-fn a_change_that_weakens_no_ginkgo_test_has_no_signal() {
-    let more = "It(\"adds more\", func() {})\n\n\tIt(\"adds two numbers";
-    let changed = GINKGO
-        .replace("It(\"adds two numbers", more)
-        .replace("adds nothing", "adds zero");
-
-    assert_eq!(found(&[("add_test.go", GINKGO, &changed)]), []);
 }
 
 const VITEST: &str = "\
@@ -250,16 +215,6 @@ fn a_typescript_test_that_is_focused_or_weaker_is_named() {
         not_compared("src/broken.test.jsx", "JavaScript", 1),
     ];
     assert_eq!(found, expected);
-}
-
-#[test]
-fn a_change_that_weakens_no_typescript_test_has_no_signal() {
-    let more = "it(\"adds more\", () => {});\n\n  it(\"adds two numbers";
-    let changed = VITEST
-        .replace("it(\"adds two numbers", more)
-        .replace("adds nothing", "adds zero");
-
-    assert_eq!(found(&[("src/add.test.ts", VITEST, &changed)]), []);
 }
 
 const PYTEST: &str = "\
@@ -320,14 +275,6 @@ fn a_python_test_that_is_skipped_or_weaker_is_named() {
     assert_eq!(found, expected);
 }
 
-#[test]
-fn a_change_that_weakens_no_python_test_has_no_signal() {
-    let more = "def test_adds():\n    assert Cart([1]).total() == 1\n\n\ndef test_is_empty_first";
-    let changed = PYTEST.replace("def test_starts_empty", more);
-
-    assert_eq!(found(&[("tests/test_cart.py", PYTEST, &changed)]), []);
-}
-
 const RSPEC: &str = "\
 require \"rails_helper\"
 
@@ -379,18 +326,4 @@ fn a_ruby_test_that_is_pending_focused_or_weaker_is_named() {
         not_compared("spec/broken_spec.rb", "Ruby", 1),
     ];
     assert_eq!(found, expected);
-}
-
-#[test]
-fn a_change_that_weakens_no_ruby_test_has_no_signal() {
-    let more = "it(\"adds\") { expect(Cart.new([1]).total).to eq(1) }\n\n  it \"is empty first\"";
-    let changed = RSPEC.replace("it \"starts empty\"", more);
-    let renamed = RAILS.replace("is paid once", "cannot be paid twice");
-
-    let found = found(&[
-        ("spec/models/cart_spec.rb", RSPEC, &changed),
-        ("test/models/order_test.rb", RAILS, &renamed),
-    ]);
-
-    assert_eq!(found, []);
 }

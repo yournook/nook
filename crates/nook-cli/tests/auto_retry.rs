@@ -82,31 +82,22 @@ fn an_agent_that_a_killed_daemon_left_goes_on_by_itself_in_its_conversation() {
 
 #[test]
 fn a_retry_whose_conversation_is_gone_starts_a_new_one_without_asking() {
-    let gone = "rm -f \"$HOME\"/agent/conversation-*";
-    for forgets in [true, false] {
-        let fixture = CliProject::new();
-        let command = if forgets {
-            // The record is there, so only the agent finds out.
-            fixture.agent.will_forget();
-            BAD_THEN_GOOD.to_owned()
-        } else {
-            let gone = gone.replace("\"$HOME\"", &fixture.home.path().display().to_string());
-            format!("{BAD_THEN_GOOD}; {gone}")
-        };
-        fixture.agent.will_call(&[bash(&command)]);
+    let fixture = CliProject::new();
+    // The record is there, so only the agent finds out.
+    fixture.agent.will_forget();
+    fixture.agent.will_call(&[bash(BAD_THEN_GOOD)]);
 
-        fixture.nook(&["run", "The word is quince.", "--wait"], 4);
+    fixture.nook(&["run", "The word is quince.", "--wait"], 4);
 
-        let passed = fixture.wait_for_state(1, "passed");
-        assert_eq!(passed["runs"], 2);
-        let said = fixture.agent.remembered();
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert!(said[0].starts_with("Nook retries task 1 by itself, "));
-        for part in ["quince", "## Gates that did not pass", "> looked"] {
-            assert!(said[0].contains(part), "{part}: {said:?}");
-        }
-        assert!(!goes_on(&passed));
+    let passed = fixture.wait_for_state(1, "passed");
+    assert_eq!(passed["runs"], 2);
+    let said = fixture.agent.remembered();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("Nook retries task 1 by itself, "));
+    for part in ["quince", "## Gates that did not pass", "> looked"] {
+        assert!(said[0].contains(part), "{part}: {said:?}");
     }
+    assert!(!goes_on(&passed));
 }
 
 #[test]

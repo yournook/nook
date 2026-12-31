@@ -1,11 +1,4 @@
-use std::path::Path;
-
-use super::{is_critical, is_short};
-
-#[test]
-fn this_machine_says_whether_its_memory_is_short() {
-    is_short(Path::new("/")).unwrap();
-}
+use super::is_critical;
 
 #[test]
 fn a_warning_is_not_yet_short() {

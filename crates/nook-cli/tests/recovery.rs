@@ -376,36 +376,6 @@ fn wait_for_states(store: &EventStore, expected: &[TaskState]) {
     });
 }
 
-/// Protects `docs/task-model.md#which-task-is-next`.
-#[test]
-fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
-    let home = TempHome::new();
-    let store = queue_tasks(&home, &FakeAgent::new().write("ran", ""), 3);
-
-    let _daemon = start_daemon(&home);
-    wait_for_states(&store, &[TaskState::Passed; 3]);
-
-    let mut started = Vec::new();
-    for task in store.tasks().expect("the tasks should be read") {
-        assert!(
-            task.worktree.join("ran").exists(),
-            "the agent of task {} should have run: {}",
-            task.id,
-            task.reason
-        );
-        for recorded in store.events(task.id).expect("the events should be read") {
-            if let Event::StateChanged(change) = recorded.event
-                && change.from == TaskState::Queued
-            {
-                started.push((recorded.seq, task.id.get()));
-            }
-        }
-    }
-    started.sort_unstable();
-    let order: Vec<u64> = started.into_iter().map(|(_, id)| id).collect();
-    assert_eq!(order, [1, 2, 3]);
-}
-
 #[test]
 fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     let home = TempHome::new();

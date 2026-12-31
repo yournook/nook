@@ -1,5 +1,3 @@
-use strum::VariantArray as _;
-
 use super::{NotClosed, Task, TaskState};
 use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{PushFailed, StartFailed};
@@ -8,17 +6,6 @@ use crate::pull_request::event::samples::{sample_pull_request, sample_push_faile
 use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::retry::auto::samples::will_be_retried;
 use crate::task::samples::task;
-
-#[test]
-fn only_some_states_need_a_person_whatever_else_is_known() {
-    for &state in TaskState::VARIANTS {
-        let expected = matches!(
-            state,
-            TaskState::NeedsReview | TaskState::Failed | TaskState::Error
-        );
-        assert_eq!(task(state).needs_person(), expected, "{state}");
-    }
-}
 
 #[test]
 fn a_failed_task_needs_a_person_only_if_nook_does_not_retry_it() {

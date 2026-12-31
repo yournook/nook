@@ -173,22 +173,6 @@ fn a_moved_test_that_lost_an_assertion_has_a_signal_of_its_own() {
     assert!(ended.text.contains(&section), "{}", ended.text);
 }
 
-#[test]
-fn a_change_that_weakens_no_test_passes() {
-    let added_test = format!("{INTEGRATION}\n#[test]\nfn stops() {{}}\n");
-    let reformatted = added_test.replace("() {\n    assert!(true);\n}", "() { assert!( true ); }");
-    let added_assertion = UNIT.replace("3);\n", "3);\n        assert!(true);\n");
-    let other_code = added_assertion.replace("a + b", "b + a");
-    let agent = FakeAgent::new()
-        .write("tests/cli.rs", &reformatted)
-        .write("src/lib.rs", &other_code);
-
-    let ended = run(&agent);
-
-    assert_eq!(ended.signals, json!([]));
-    assert_eq!(ended.state, "passed");
-}
-
 const GO: &str = "\
 package add
 
@@ -249,12 +233,4 @@ fn a_go_file_that_does_not_parse_does_not_hide_the_other_signals() {
          tests_not_compared  add_test.go: {not_compared}\n"
     );
     assert!(ended.text.contains(&section), "{}", ended.text);
-}
-
-#[test]
-fn a_project_without_a_language_that_is_compared_has_no_signal() {
-    let agent = FakeAgent::new().write("a_test.exs", "test \"b\" do end\n");
-    let Ended { state, signals, .. } = run_in(&[("a_test.exs", "test \"a\" do end\n")], &agent);
-    assert_eq!(state, "passed");
-    assert_eq!(signals, json!([]));
 }

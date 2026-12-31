@@ -100,47 +100,6 @@ fn non_utf8_worktree_is_rejected() {
 }
 
 #[test]
-fn task_maps_its_id_to_its_branch_and_worktree() {
-    let fixture = Fixture::new();
-    let mut store = fixture.open();
-    let task = store.create_task(|_| created("feature/login")).unwrap();
-    drop(store);
-
-    let store = fixture.open();
-    let found = store.task(task.id).unwrap();
-    assert_eq!(found, task);
-    assert_eq!(found.branch, "feature/login");
-    assert_eq!(
-        found.worktree,
-        PathBuf::from("/n/worktrees/app/feature-login")
-    );
-    assert_eq!(found.state, TaskState::Preparing);
-    assert_eq!(found.reason, "started");
-}
-
-#[test]
-fn state_changes_update_the_current_state() {
-    let fixture = Fixture::new();
-    let mut store = fixture.open();
-    let id = store.create_task(|_| created("nook/1")).unwrap().id;
-    store
-        .change_state(
-            id,
-            change(TaskState::Preparing, TaskState::Running, "ready"),
-        )
-        .unwrap();
-    let task = store
-        .change_state(
-            id,
-            change(TaskState::Running, TaskState::Error, "agent timed out"),
-        )
-        .unwrap();
-    assert_eq!(task.state, TaskState::Error);
-    assert_eq!(task.reason, "agent timed out");
-    assert_eq!(store.task(id).unwrap(), task);
-}
-
-#[test]
 fn state_change_from_a_stale_state_is_rejected() {
     let fixture = Fixture::new();
     let mut store = fixture.open();

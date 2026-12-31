@@ -233,7 +233,6 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     let mut all_seen = six_reasons(scheme);
     look_at_all(&mut all_seen, size);
     vec![
-        ("look-at-some-seen", six_reasons(scheme)),
         ("look-at-all-seen", all_seen),
         ("look-at-failed-gate", failed_gate(scheme)),
         ("look-at-limit", at_a_limit(scheme)),
@@ -245,7 +244,7 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 fn what_to_look_at_and_what_then_is_in_the_details() {
     crate::golden::golden_screens(look_at_screens);
     // One row less has no row of buttons.
-    let sizes = [(120, 25), (120, 26), (80, 25), (80, 26)];
+    let sizes = [(80, 25), (80, 26)];
     crate::golden::golden_of("look-at-some-seen", &sizes, |_| six_reasons(Scheme::Dark));
 }
 

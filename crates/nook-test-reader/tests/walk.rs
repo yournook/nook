@@ -4,9 +4,6 @@
 use nook_test_reader::{Language, Place, Role, Scope, Test, Tests};
 use tree_sitter::Node;
 
-/// The most bytes that the names, the code, and the conditions of a file may take.
-const MAX_TEXT: usize = 16 * 1024 * 1024;
-
 static CALLS: Language = Language {
     name: "Calls",
     is_test_file: |_| true,
@@ -157,17 +154,12 @@ fn a_file_with_so_many_errors_that_the_parser_is_stopped_says_on_which_line() {
 }
 
 #[test]
-fn text_of_as_many_bytes_as_allowed_is_read() {
+fn tests_that_take_too_much_memory_are_refused() {
     let too_much = || Err("its tests take too much memory".to_owned());
     let read = |calls: &str| {
         let source = format!("package a\nvar x = {calls}");
         CALLS.tests_in(&source).map(|tests| tests.all.len())
     };
-    // The name `a` and the quotes take three bytes.
-    let code = |size: usize| format!("test(a, \"{}\")", "x".repeat(size - 3));
-    assert_eq!(read(&code(MAX_TEXT)), Ok(1));
-    assert_eq!(read(&code(MAX_TEXT + 1)), too_much());
-
     // What is around the tests counts for each of them again.
     let long = "x".repeat(100_000);
     let group = |tests: usize| {

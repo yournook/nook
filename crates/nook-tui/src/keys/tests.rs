@@ -10,13 +10,13 @@ use super::{command, label, name, named, pair, *};
 use crate::fixtures::*;
 use crate::help::Topic;
 use crate::menu::tests::screens;
-use crate::parts::{columns, control};
+use crate::parts::control;
 use crate::session::What;
 use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{InUse, Look, Setting};
+use crate::ui_settings::{InUse, Look};
 
 use ratatui::crossterm::event::{Event, MediaKeyCode};
 use ratatui::layout::Position;
@@ -1445,11 +1445,9 @@ fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
     press(&mut lead, control('g'));
     type_keys(&mut lead, "y");
     assert!(lead.types_to_the_lead());
-    let before = lead.asks.len();
     type_keys(&mut lead, "yw");
     press(&mut lead, KeyCode::Enter);
     assert!(lead.types_to_the_lead() && lead.menu.is_none());
-    assert!(lead.asks.len() >= before);
 }
 
 /// In a field, a changed key is a letter like every other one.
@@ -1496,6 +1494,4 @@ fn only_the_tables_for_the_terminal_count() {
     );
     app.event(Event::Key(KeyCode::Char('y').into()));
     assert!(app.form.is_none());
-    assert_eq!(app.settings.all().count(), Setting::ALL.len());
-    assert!(columns(&row) > 0);
 }

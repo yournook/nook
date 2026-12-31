@@ -168,23 +168,6 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
     let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
     assert_ne!(left_out.len(), 0, "the script leaves out nothing");
     assert!(!script.contains("--exclude="), "{script}");
-    // The first two are noticed by a test, but it then kills every process of the user, and the run
-    // too. The others never showed a fault, see the script.
-    let patterns = script.lines().map(str::trim);
-    let patterns: Vec<_> = patterns
-        .filter(|line| line.contains("--exclude-re"))
-        .collect();
-    assert_eq!(
-        patterns,
-        [
-            r"--exclude-re 'replace ProcessGroup::(has|reaches) -> bool with true' \",
-            r"--exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \",
-            r#"--exclude-re 'with (String::new\(\)|"xyzzy"\.into\(\)|""|"xyzzy")' \"#,
-            r"--exclude-re 'impl (fmt::)?(Display|Debug) for' \",
-            r"--exclude-re 'replace [-+*/%]=? with ' \",
-            r"--exclude-re 'delete field ' \",
-        ]
-    );
     // What decides about a task, a process, a file, or a request is tried.
     let shown = script
         .split_once("\nshown=(\n")

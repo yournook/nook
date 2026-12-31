@@ -54,13 +54,10 @@ fn after_keys(scheme: Scheme, size: (u16, u16), keys: &str) -> App {
 
 fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| after_keys(scheme, size, keys);
-    let mut stops = managing(scheme);
-    press_keys(&mut stops, "\u{10}s");
     vec![
         ("stopped-board", after("")),
         ("stopped-list", after("\u{10}")),
         ("stopped-by-nook", after("\u{10}2\n")),
-        ("stop-project", stops),
         ("start-project", after("\u{10}js")),
     ]
 }

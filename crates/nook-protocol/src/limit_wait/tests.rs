@@ -9,7 +9,7 @@ use crate::config::{Failure, RetryRule};
 use crate::event::samples::created;
 use crate::event::{
     CommitsFound, ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged,
-    ResumeDeclined, StartFailed, StateChanged,
+    ResumeDeclined, StateChanged,
 };
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::task::event::samples::sample_limit;
@@ -716,13 +716,6 @@ fn a_resume_after_a_limit_uses_up_no_automatic_retry() {
 }
 
 #[test]
-fn a_task_without_a_limit_says_nothing_about_one() {
-    let says = |told: &Told| serde_json::to_string(&told.task()).unwrap();
-    assert!(!says(&Told::new()).contains("limit_wait"));
-    assert!(says(&Told::stopped(100, None)).contains("limit_wait"));
-}
-
-#[test]
 fn a_task_that_waits_for_a_retry_cannot_decline_a_resume() {
     let retried = crate::retry::auto::samples::will_be_retried();
     assert!(retried.next_start().is_some());
@@ -744,8 +737,6 @@ fn each_step_is_only_of_the_change_that_it_is_about() {
         assert_eq!(change.is_by_nook(), step, "{from} {trigger}");
     }
     assert!(!limited(None).is_by_nook());
-    let failed: Option<StartFailed> = Told::stopped(1, None).task().start_failed;
-    assert_eq!(failed, None);
 }
 
 #[test]

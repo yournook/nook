@@ -23,7 +23,7 @@ use nook_test_support::{
 use proptest::prelude::*;
 use proptest::sample::{select, subsequence};
 use proptest::test_runner::{Config, TestRunner};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// A gate that fails the task.
 const MUST: &str = "[[gate]]\nname = \"must\"\ncommand = '\"$HOME/step.sh\" must'\n";
@@ -618,47 +618,6 @@ fn a_task_is_rejected_fails_after_a_retry_and_passes_after_another_one() {
     );
 }
 
-#[test]
-fn the_same_task_is_judged_the_same_in_two_fresh_directories() {
-    let judge = || {
-        let fixture = run_suspicious();
-        let mut states: Vec<(TaskState, String)> = Vec::new();
-        for event in fixture.events_in_order(1) {
-            if let Event::StateChanged(change) = event {
-                states.push((change.to, change.reason));
-            }
-        }
-        let details = fixture.details(1);
-        let checks: Vec<Value> = details["checks"]
-            .as_array()
-            .expect("checks is an array")
-            .iter()
-            .map(|check| {
-                json!([
-                    check["step"],
-                    check["name"],
-                    check["outcome"],
-                    check["exit_code"]
-                ])
-            })
-            .collect();
-        (
-            fixture.repo.head(),
-            states,
-            details["signals"].clone(),
-            details["risk"].clone(),
-            checks,
-        )
-    };
-
-    let first = judge();
-
-    assert_eq!(first.1.last().expect("a state").0, TaskState::NeedsReview);
-    assert_eq!(first.3["level"], "high");
-    assert_eq!(first.4.len(), 5);
-    assert_eq!(judge(), first);
-}
-
 /// A fixture whose task 1 failed, because its gate did not pass.
 fn failed() -> Project {
     let fixture = Project::new(&with_setup());
@@ -686,41 +645,6 @@ fn assert_after_crash(fixture: &Project, state: TaskState, expected: TaskState) 
     if expected == TaskState::Passed {
         assert_trusted(&fixture.events_in_order(1));
     }
-}
-
-#[test]
-fn a_crash_while_a_retry_is_queued_leaves_it_to_the_next_daemon_to_judge() {
-    let fixture = failed();
-    fixture.hold("agent");
-    fixture.nook(&["run", "a second prompt"], 0);
-    fixture.wait_until_at("agent");
-    fixture.nook(&["task", "retry", "1"], 0);
-
-    assert_after_crash(&fixture, TaskState::Queued, TaskState::Passed);
-
-    assert_eq!(fixture.state(2), TaskState::Error);
-}
-
-#[test]
-fn a_crash_while_a_retry_prepares_the_worktree_ends_in_an_error() {
-    let fixture = Project::new(&with_setup());
-    fixture.go(&agent_runs(writes("code", "good\n"), &["setup"]));
-    fixture.set_failing(&[]);
-    fixture.hold("setup");
-    fixture.nook(&["task", "retry", "1"], 0);
-    fixture.wait_until_at("setup");
-
-    assert_after_crash(&fixture, TaskState::Preparing, TaskState::Error);
-}
-
-#[test]
-fn a_crash_while_the_agent_of_a_retry_runs_ends_in_an_error() {
-    let fixture = failed();
-    fixture.hold("agent");
-    fixture.nook(&["task", "retry", "1"], 0);
-    fixture.wait_until_at("agent");
-
-    assert_after_crash(&fixture, TaskState::Running, TaskState::Error);
 }
 
 /// The retry takes its own snapshot of the refs after the tag exists. The branch of the

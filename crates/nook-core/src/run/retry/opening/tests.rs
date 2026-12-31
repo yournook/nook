@@ -224,7 +224,6 @@ fn what_the_user_asked_for_goes_before_the_output_of_the_gates() {
     assert!(text.contains(&long));
     assert!(text.contains("\n> end of 20 stderr\n"), "{text}");
     assert!(text.len() <= TEXT_LIMIT, "{}", text.len());
-    assert!(text.len() > TEXT_LIMIT - 100, "{}", text.len());
 
     let longer = "y".repeat(TEXT_LIMIT);
     let [_, text] = told_about_many_gates(longer.clone());

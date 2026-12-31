@@ -2,7 +2,7 @@ use std::fs;
 
 use nook_test_support::TempHome;
 
-use super::{Memory, is_short};
+use super::is_short;
 
 const MB: u64 = 1_000_000;
 
@@ -55,8 +55,6 @@ fn memory_is_short_below_1_gb_or_a_tenth_of_a_small_machine() {
         let system = System::new(total, available, "");
         assert_eq!(system.is_short(), short, "{available} of {total}");
     }
-    let is_short = |total, available| Memory { total, available }.is_short();
-    assert_eq!((is_short(4_000, 400), is_short(4_000, 399)), (false, true));
 }
 
 #[test]

@@ -26,6 +26,12 @@ use ratatui::style::Modifier;
 /// A narrow list, the list, and the columns with the list of projects beside them.
 const SIZES: [(u16, u16); 3] = [(60, 24), (80, 24), (120, 34)];
 
+/// For what is the same in every width.
+const NARROW: [(u16, u16); 1] = [SIZES[0]];
+
+/// For what is the same with and without the list of projects over the board.
+const NARROW_AND_WIDE: [(u16, u16); 2] = [SIZES[0], SIZES[2]];
+
 /// One symbol for each different thing that the mouse does, or for each look in the golden
 /// files of the screens. `.` is for nothing.
 pub(crate) const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\
@@ -317,13 +323,21 @@ fn lost(make: impl Fn((u16, u16)) -> App) -> impl Fn((u16, u16)) -> App {
 #[test]
 fn a_click_on_the_board_is_for_what_is_drawn_there() {
     map("board", board);
-    map("board-lost", lost(board));
-    map("board-empty", |_| app(Scheme::Plain, vec![]));
+    // It is said in the second row, which is empty above the columns of a wide board.
+    map_of("board-lost", &NARROW, state_of, lost(board));
+    map_of("board-empty", &NARROW_AND_WIDE, state_of, |_| {
+        app(Scheme::Plain, vec![])
+    });
 }
 
 #[test]
 fn a_click_on_a_long_board_is_not_for_what_is_scrolled_away() {
-    map("board-many", after(many, "jjjjjjjjj"));
+    map_of(
+        "board-many",
+        &NARROW_AND_WIDE,
+        state_of,
+        after(many, "jjjjjjjjj"),
+    );
 }
 
 #[test]
@@ -379,13 +393,13 @@ fn a_click_in_the_details_of_a_pull_request_is_for_what_is_drawn_there() {
 
 #[test]
 fn a_click_in_a_conversation_is_for_the_agent_the_changes_or_the_window() {
-    map("talk", talk);
+    map_of("talk", &NARROW_AND_WIDE, state_of, talk);
     map("talk-changes", changes);
 }
 
 #[test]
 fn a_click_in_the_terminal_of_an_agent_that_asks_for_the_mouse_is_for_the_agent() {
-    map("talk-mouse", |size| {
+    map_of("talk-mouse", &NARROW_AND_WIDE, state_of, |size| {
         let mut app = board(size);
         let talks = Task {
             interactive: true,
@@ -399,8 +413,10 @@ fn a_click_in_the_terminal_of_an_agent_that_asks_for_the_mouse_is_for_the_agent(
 
 #[test]
 fn a_click_in_the_closed_tasks_is_for_the_row_that_is_drawn_there() {
-    map(
+    map_of(
         "closed",
+        &NARROW_AND_WIDE,
+        state_of,
         after(many, "vjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjkkk"),
     );
 }
@@ -425,17 +441,22 @@ fn a_click_in_the_conversation_with_a_lead_is_for_the_lead_or_the_window() {
         }
     };
     for wanted in ["lead", "lead-beside", "lead-ended"] {
-        map_of(wanted, &SIZES, state, of(wanted));
+        map_of(wanted, &NARROW, state, of(wanted));
     }
     // Only a name in the last row answers, and every other click takes the question back.
-    map_of("lead-who", &SIZES, state, of("lead-who"));
+    map_of("lead-who", &NARROW_AND_WIDE, state, of("lead-who"));
 }
 
 #[test]
 fn a_click_is_never_for_what_is_behind_the_menu_the_help_or_the_usage() {
     map("menu-over-board", after(board, " "));
-    map("usage-over-board", after(board, "u"));
-    map("help-over-details", after(details, "?"));
+    map_of("usage-over-board", &NARROW, state_of, after(board, "u"));
+    map_of(
+        "help-over-details",
+        &NARROW_AND_WIDE,
+        state_of,
+        after(details, "?"),
+    );
 }
 
 #[test]
@@ -452,32 +473,41 @@ fn a_click_on_an_account_is_for_its_row() {
         all.push(format!("asks about an account: {is_asked}"));
         all
     };
-    for (name, keys) in [
-        ("accounts-over-board", "u"),
-        ("accounts-remove-over-board", "uD"),
-    ] {
-        map_of(name, &SIZES, state, after(with_accounts, keys));
-    }
+    let over_board = after(with_accounts, "u");
+    map_of("accounts-over-board", &SIZES, state, over_board);
+    let removing = after(with_accounts, "uD");
+    map_of("accounts-remove-over-board", &NARROW, state, removing);
 }
 
 #[test]
 fn a_click_is_never_for_what_is_behind_a_question() {
-    map("approve-over-details", after(details, "a"));
+    map_of(
+        "approve-over-details",
+        &NARROW_AND_WIDE,
+        state_of,
+        after(details, "a"),
+    );
 }
 
 #[test]
 fn a_click_on_the_line_about_the_issues_is_for_what_is_drawn_there() {
-    map("sync-board", |size| synced(Scheme::Plain, size));
+    map_of("sync-board", &NARROW_AND_WIDE, state_of, |size| {
+        synced(Scheme::Plain, size)
+    });
 }
 
 #[test]
 fn a_click_in_the_list_of_issues_that_wait_is_for_what_is_drawn_there() {
-    map("sync-list", |size| sync_list(Scheme::Plain, size));
+    map_of("sync-list", &NARROW, state_of, |size| {
+        sync_list(Scheme::Plain, size)
+    });
 }
 
 #[test]
 fn a_click_in_the_text_of_an_issue_that_waits_is_for_what_is_drawn_there() {
-    map("sync-text", |size| sync_text(Scheme::Plain, size));
+    map_of("sync-text", &NARROW, state_of, |size| {
+        sync_text(Scheme::Plain, size)
+    });
 }
 
 #[test]

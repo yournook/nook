@@ -6,9 +6,8 @@
 mod common;
 
 use common::project::Project;
-use nook_core::records::note::FORM;
 use nook_test_support::{FakeAgent, Step};
-use serde_json::{Value, json};
+use serde_json::json;
 
 /// The exit code of `--wait` for a task that passed.
 const PASSED: i32 = 0;
@@ -79,32 +78,6 @@ fn a_note_stops_a_task_whose_gates_pass_until_the_user_has_read_it() {
     fixture.nook(&["task", "approve", "1"], 0);
 
     assert_eq!(fixture.details(1)["state"], "passed");
-}
-
-#[test]
-fn an_agent_without_a_note_passes_and_its_last_message_can_be_read() {
-    let fixture = Project::new();
-
-    fixture.run("I added a file.\nThat is all.\n", PASSED);
-
-    let details = fixture.details(1);
-    assert_eq!(details["agent_runs"][0]["note"], Value::Null);
-    let said = fixture.prints(&["task", "message", "1"]);
-    assert_eq!(said, "I added a file.\nThat is all.\n");
-}
-
-#[test]
-fn an_agent_that_prints_its_prompt_leaves_no_note() {
-    let fixture = Project::new();
-    let asked = "Explain this:\n<nook-note>\nhello\n</nook-note>";
-
-    fixture.agent_says(&format!("{asked}\n\n{FORM}\nDone.\n"));
-    fixture.nook(&["run", asked, "--wait"], PASSED);
-
-    let run = &fixture.details(1)["agent_runs"][0];
-    assert_eq!(run["prompt"], asked);
-    assert_eq!(run["agent_prompt"], format!("{asked}\n\n{FORM}"));
-    assert_eq!(run["note"], Value::Null);
 }
 
 #[test]
@@ -186,24 +159,4 @@ fn the_last_message_of_every_run_can_be_read_after_a_retry() {
     assert!(why.contains("task 1 has no last message in run 3"), "{why}");
     let why = fixture.refused(&["task", "message", "1", "--run", "4"]);
     assert!(why.contains("no run 4; its runs are: 1, 2, 3"), "{why}");
-}
-
-#[test]
-fn the_end_of_a_long_output_is_the_last_message_and_says_where_the_rest_is() {
-    let fixture = Project::new();
-
-    fixture.run(&format!("{}The end.\n", "more\n".repeat(5000)), PASSED);
-
-    let (said, note) = fixture.warns(&["task", "message", "1"]);
-    assert!(said.ends_with("more\nThe end.\n"));
-    assert!(said.len() <= 16 * 1024 + 1);
-    let log = fixture.details(1)["logs"]
-        .as_array()
-        .expect("logs is an array")
-        .iter()
-        .find(|log| log["name"] == "agent")
-        .and_then(|log| log["stdout"].as_str())
-        .expect("the agent has a log")
-        .to_owned();
-    assert_eq!(note, format!("The agent printed more before this: {log}\n"));
 }

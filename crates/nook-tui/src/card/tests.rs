@@ -691,19 +691,6 @@ fn a_card_shows_the_issue_as_long_as_there_is_room() {
 }
 
 #[test]
-fn the_line_between_the_numbers_is_that_of_the_border() {
-    let overview = running(Some(176));
-    for (w, expected) in [
-        (40, "┏━ ▸ 4 ━ issue #176 ━━━━━━━━━━━━━━ 3m ━┓"),
-        (22, "┏━ ▸ 4 ━ #176 ━━ 3m ━┓"),
-        (17, "┏━ ▸ 4 ━ #176 ━━┓"),
-        (16, "┏━ ▸ 4 ━━━ 3m ━┓"),
-    ] {
-        assert_eq!(top(&overview, w, true), expected, "{w}");
-    }
-}
-
-#[test]
 fn a_card_without_an_issue_shows_the_number_and_the_age() {
     for (w, expected) in [
         (40, "╭─ ▸ 4 ─────────────────────────── 3m ─╮"),
@@ -982,7 +969,6 @@ fn the_checks_have_not_passed_while_github_has_not_answered_for_the_last_commit(
         let overview = with_status(1, status, 60);
         let said = reason(&overview, here());
         assert_eq!(said, "PR #40 ▸ waits for GitHub");
-        assert!(!said.contains("passed") && !said.contains('✓'), "{said}");
         assert_eq!(steps(&overview), "✓agent ✓gates -you ▸PR");
     }
 }

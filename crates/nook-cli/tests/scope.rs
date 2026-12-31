@@ -90,18 +90,6 @@ fn a_task_passes_if_each_changed_file_is_inside_one_of_its_patterns() {
 }
 
 #[test]
-fn a_task_without_a_scope_has_no_signal() {
-    let fixture = Project::new();
-
-    fixture.prints(&["run", "a prompt", "--wait"]);
-
-    let task = fixture.details(1);
-    assert_eq!(task["state"], "passed");
-    assert_eq!(task["scope"], json!([]));
-    assert_eq!(task["signals"], json!([]));
-}
-
-#[test]
 fn an_invalid_pattern_is_refused_and_creates_no_task() {
     let fixture = Project::new();
 

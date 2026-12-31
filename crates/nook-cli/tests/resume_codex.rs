@@ -283,27 +283,25 @@ fn a_text_is_kept_if_the_agent_in_place_of_one_that_lost_its_conversation_never_
 
 #[test]
 fn codex_that_failed_without_a_word_but_changed_something_got_its_text() {
-    for change in ["echo x > left", "git tag left"] {
-        for talks in [false, true] {
-            let fixture = CliProject::new(true, false);
-            if talks {
-                fixture.talk_until_it_fails();
-            } else {
-                fixture.run_one_that_fails();
-            }
-            fixture.agent.will_refuse_after(change);
-            fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
-            let failed = fixture.wait_for_run(2, "error");
-            assert_eq!(failed["reason"], "the agent exited with code 1");
-
-            fixture.nook(&["task", "resume", "1"], 0);
-
-            fixture.wait_for_run(3, "failed");
-            let remembered = fixture.agent.remembered();
-            // A conversation without a text begins in silence.
-            assert_eq!(remembered.len(), if talks { 1 } else { 2 }, "{change}");
-            let last = remembered.last().expect("something was said");
-            assert!(!last.contains("Keep the old name."), "{change}: {last}");
+    for (change, talks) in [("echo x > left", false), ("git tag left", true)] {
+        let fixture = CliProject::new(true, false);
+        if talks {
+            fixture.talk_until_it_fails();
+        } else {
+            fixture.run_one_that_fails();
         }
+        fixture.agent.will_refuse_after(change);
+        fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+        let failed = fixture.wait_for_run(2, "error");
+        assert_eq!(failed["reason"], "the agent exited with code 1");
+
+        fixture.nook(&["task", "resume", "1"], 0);
+
+        fixture.wait_for_run(3, "failed");
+        let remembered = fixture.agent.remembered();
+        // A conversation without a text begins in silence.
+        assert_eq!(remembered.len(), if talks { 1 } else { 2 }, "{change}");
+        let last = remembered.last().expect("something was said");
+        assert!(!last.contains("Keep the old name."), "{change}: {last}");
     }
 }

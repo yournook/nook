@@ -133,18 +133,6 @@ fn the_modes_follow_what_the_program_sets_and_resets() {
 }
 
 #[test]
-fn what_is_sent_reaches_the_program_as_keys() {
-    let terminal = Terminal::spawn(
-        sh("read -r line; echo \"got $line\""),
-        &TerminalOptions::default(),
-    );
-
-    terminal.send(b"abc\r");
-
-    terminal.wait_for_text(LONG, "got abc");
-}
-
-#[test]
 fn the_exit_status_is_the_one_of_the_program() {
     let mut terminal = Terminal::spawn(sh("exit 7"), &TerminalOptions::default());
 

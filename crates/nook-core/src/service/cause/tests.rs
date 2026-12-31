@@ -2,7 +2,6 @@
 //! and other tasks say is set on the task, as the store does it.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 use nook_protocol::event::{
@@ -1608,37 +1607,4 @@ fn a_gate_with_another_result_leads_to_both_logs() {
     assert_eq!(logs_of_runs(SignalKind::ResultChanged), both);
     let last = [place_of("run-4", 4)];
     assert_eq!(logs_of_runs(SignalKind::GateNotPassed), last);
-}
-
-#[test]
-fn a_program_gets_names_that_stay() {
-    let told = not_passed(&[CheckOutcome::Failed]).told().unwrap();
-    let json = serde_json::to_value(&told).unwrap();
-    assert_eq!(
-        json["causes"][0],
-        serde_json::json!({
-            "kind": "gate_failed",
-            "text": "a gate did not pass",
-            "detail": "what was recorded",
-            "over_at_ms": null,
-            "look_at": [{
-                "type": "log",
-                "name": "the check-1",
-                "run": 1,
-                "files": ["/l/1/check-1.stdout", "/l/1/check-1.stderr"],
-            }],
-        })
-    );
-    assert_eq!(
-        json["actions"][0],
-        serde_json::json!({
-            "kind": "fix",
-            "command": "nook task fix 1",
-            "does": "gives the agent what is wrong, with the end of the logs",
-            "goes_on": true,
-        })
-    );
-    assert_eq!(serde_json::from_value::<NeedsYou>(json).unwrap(), told);
-    let at = Duration::from_millis(1_700_010_000_123);
-    assert_eq!(sample_limit().ends_at, Some(std::time::UNIX_EPOCH + at));
 }

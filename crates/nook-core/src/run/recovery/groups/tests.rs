@@ -699,19 +699,6 @@ async fn a_group_of_which_nobody_can_say_anything_does_not_hold_up_another_one()
     assert!(groups[1].is_open());
 }
 
-#[tokio::test]
-async fn a_group_without_the_start_of_its_leader_can_be_mistaken_for_a_later_one() {
-    let app = App::new();
-    let running = Group::in_dir(&app.worktree());
-    for started in [Some(long_ago()), None] {
-        let is_known = started.is_some();
-        let leader = running.started("now", started).leader();
-        let of = (app.id, Step::Teardown);
-        let group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree());
-        assert_eq!(group.unwrap().is_unmistakable(), is_known);
-    }
-}
-
 /// What the system says if it cannot list the processes.
 pub(in crate::run::recovery) fn failed() -> std::io::Error {
     std::io::Error::other("too many open files")

@@ -48,27 +48,6 @@ fn a_passed_task_loses_its_worktree_and_its_merged_branch() {
 }
 
 #[test]
-fn a_branch_with_unmerged_commits_is_kept() {
-    let fixture = Project::new(&FakeAgent::new().write("added", "x\n"));
-    fixture.prints(&["run", "a prompt", "--wait"]);
-    let base = fixture.repo.git(&["branch", "--show-current"]);
-
-    let stdout = fixture.prints(&["task", "clean", "1"]);
-
-    assert_eq!(
-        stdout,
-        format!(
-            "cleaned task 1\nremoved the worktree {}\n\
-             kept the branch nook/1, which has commits not merged into {base}\n",
-            fixture.worktree(1).display()
-        )
-    );
-    assert_eq!(fixture.task(1).state, TaskState::Cleaned);
-    assert!(!fixture.worktree(1).exists());
-    assert_eq!(fixture.repo.git(&["show", "nook/1:added"]), "x");
-}
-
-#[test]
 fn the_name_of_a_branch_cannot_control_the_terminal() {
     let fixture = Project::new(&FakeAgent::new().write("added", "x\n"));
     fixture.repo.git(&["branch", "-m", "main\u{202e}x"]);

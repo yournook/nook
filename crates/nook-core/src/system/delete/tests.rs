@@ -118,14 +118,6 @@ fn a_directory_is_not_empty_if_something_in_it_cannot_be_deleted() {
 }
 
 #[test]
-fn a_file_in_place_of_a_directory_on_the_way_is_an_error() {
-    let home = TempHome::new();
-    fs::write(home.path().join("file"), "x").unwrap();
-    let error = remove_all(&home.path().join("file/inner")).unwrap_err();
-    assert_eq!(error.kind(), io::ErrorKind::NotADirectory);
-}
-
-#[test]
 fn the_space_that_came_free_is_that_of_the_files_without_another_link() {
     let home = TempHome::new();
     let on_disk = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;

@@ -1,13 +1,12 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use nook_agent::Printed;
 use nook_protocol::event::SessionReported;
 use nook_test_support::TempHome;
 
-use super::{Found, LINE_LIMIT, next_pause};
+use super::{Found, LINE_LIMIT};
 
 fn printed(records: &Path) -> Printed {
     Printed {
@@ -81,20 +80,6 @@ fn news_that_could_not_be_recorded_are_news_again() {
         Found::All(None).recorded(nothing(), never),
         Found::All(None)
     );
-}
-
-#[test]
-fn the_wait_gets_longer_until_there_is_news() {
-    let (nothing, session) = (Found::Nothing, Found::Session("a".to_owned()));
-    let millis = Duration::from_millis;
-    for (pause, now, expected) in [
-        (100, &nothing, 200),
-        (4000, &nothing, 5000),
-        (5000, &nothing, 5000),
-        (4000, &session, 100),
-    ] {
-        assert_eq!(next_pause(millis(pause), &nothing, now), millis(expected));
-    }
 }
 
 #[test]

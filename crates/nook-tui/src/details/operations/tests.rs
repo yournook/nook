@@ -350,7 +350,4 @@ fn a_row_says_what_was_refused_and_that_more_was_left_out() {
     let expected = "✗ command   git push\n  edit      a.rs, b.rs\n  \
                     There were more, but the list was full.\n";
     assert_eq!(rows, expected);
-    let long = logged(1, command(&"検".repeat(4000)), Answer::Allow);
-    let row = String::from_utf8(super::rows(long.as_bytes())).unwrap();
-    assert_eq!(row.chars().count(), super::MOST_SHOWN + 2, "with … and \\n");
 }

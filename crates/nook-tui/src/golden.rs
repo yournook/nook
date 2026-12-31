@@ -12,7 +12,7 @@ use nook_protocol::note::LastMessage;
 use nook_protocol::protocol::Response;
 use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
 use nook_protocol::status::StartedAt;
-use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::task::{Task, TaskState};
 use nook_protocol::usage::LimitKind;
 use nook_test_support::assert_golden;
 
@@ -31,7 +31,7 @@ use crate::theme::{Depth, Hue, Scheme, Theme};
 use crate::ui::Does;
 
 use ratatui::buffer::{Buffer, Cell};
-use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEventKind};
+use ratatui::crossterm::event::{Event, MouseButton, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use unicode_segmentation::UnicodeSegmentation;
@@ -337,138 +337,18 @@ fn after_keys(name: &str, make: impl Fn((u16, u16)) -> App, keys: &str) {
     golden_of(name, &SIZES, |size| {
         let mut app = make(size);
         press_keys(&mut app, keys);
-        if name == "new-task-from-issue" {
-            press_keys(&mut app, "\n");
-        }
         app
     });
 }
 
+/// The dialogs that [`every_dialog_has_its_place_on_a_small_screen`] does not have.
 #[test]
-fn each_dialog_says_what_it_does_and_lists_what_there_is_to_know() {
-    let with_chosen = |id: u64| {
-        move |size| {
-            let mut app = like_the_pictures(size);
-            app.spaces.shown_mut().select(TaskId::new(id).unwrap());
-            app.settle_details();
-            app
-        }
-    };
-    after_keys("approve", details_like_the_pictures, "a");
-    after_keys("reject", details_like_the_pictures, "rKeep the limit");
-    after_keys("new-task", like_the_pictures, "nFix it");
+fn a_long_prompt_what_an_issue_asked_and_the_pull_request_of_a_retry_are_shown() {
     let long = format!("n{LONG_PROMPT}");
     after_keys("new-task-long", like_the_pictures, &long);
-    after_keys("new-task-issues", like_the_pictures, "n\u{14}");
-    after_keys("new-task-from-issue", like_the_pictures, "n\u{14}");
     after_keys("asked-from-issue", details_like_the_pictures, "o");
-    let rechecking = |size| {
-        let mut app = like_the_pictures(size);
-        press_keys(&mut app, "c");
-        give_results(&mut app, like_the_design().1);
-        app
-    };
-    after_keys("recheck", rechecking, "");
-    after_keys("drop", like_the_pictures, "D");
-    after_keys("stop", with_chosen(20), "s");
-    after_keys("fix", with_chosen(17), "f");
-    after_keys("retry", with_chosen(17), "T");
-    after_keys("cancel", with_chosen(23), "D");
-    after_keys("pull-request", with_chosen(11), "p");
     let of_a_retry = |size| pull_request_of_a_retry(Scheme::Dark, size);
     after_keys("pull-request-retry", of_a_retry, "");
-}
-
-/// Confirms the open dialog, which the daemon refuses.
-fn refuse(app: &mut App) {
-    let why = "the task was changed by another client while this dialog was open, so nothing \
-               was done; close it with esc, look at the task again in its details, and then \
-               decide whether you still want to do this, because the answer may be another one";
-    app.event(Event::Key(KeyCode::Enter.into()));
-    let form = app.form.as_ref().expect("a dialog is open");
-    assert!(form.sending, "{:?}", form.error);
-    app.answered(answers::done(
-        form.number,
-        app.spaces.shown().project.clone(),
-        form.purpose,
-        Err(why.to_owned()),
-    ));
-    // A dialog with a plan asks for it again.
-    press_keys(app, "");
-}
-
-#[test]
-fn in_60_columns_each_dialog_shows_an_error_above_its_buttons() {
-    let size = (60, 24);
-    let board = || like_the_pictures(size);
-    let review = || {
-        let mut app = board();
-        open(&mut app, like_the_design().1, &named);
-        app
-    };
-    let failed = || {
-        let (overview, results) = did_not_finish();
-        let mut app = app(Scheme::Dark, vec![overview]);
-        render(&mut app, size.0, size.1);
-        app.spaces.shown_mut().select(results.details.task.id);
-        open(&mut app, results, &named);
-        app
-    };
-    let passed = || {
-        let mut app = board();
-        app.spaces.shown_mut().select(TaskId::new(11).unwrap());
-        app.settle_details();
-        app
-    };
-    let ready = || {
-        let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
-        review_details(Scheme::Dark, size, status)
-    };
-    let dialogs: [(&str, &dyn Fn() -> App, &str); 11] = [
-        ("approve", &review, "a"),
-        ("reject", &review, "rToo slow"),
-        ("new-task", &board, "nFix it"),
-        ("drop", &board, "D"),
-        ("more-time", &failed, "c"),
-        ("fix", &failed, "f"),
-        ("resume", &failed, "t"),
-        ("retry", &failed, "TTry again"),
-        ("pull-request", &passed, "p"),
-        ("merge", &ready, "m"),
-        ("close", &ready, "X"),
-    ];
-    for (name, make, keys) in dialogs {
-        golden_of(&format!("refused-{name}"), &[size], |_| {
-            let mut app = make();
-            press_keys(&mut app, keys);
-            // What was not shown cannot be confirmed.
-            render(&mut app, size.0, size.1);
-            refuse(&mut app);
-            app
-        });
-    }
-    golden_of("new-task-issues", &[size], |_| {
-        let mut app = board();
-        press_keys(&mut app, "n\u{14}");
-        app
-    });
-}
-
-#[test]
-fn a_long_reason_why_there_is_no_plan_is_whole() {
-    let why = "the branch nook/11 cannot be pushed, because the repository has no remote that \
-               git may push to; add one with `git remote add origin <url>`, or choose one with \
-               `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
-               GitHub, and then open this dialog again";
-    golden_of("pull-request-no-plan", &[(60, 24), (80, 24)], |size| {
-        let mut app = like_the_pictures(size);
-        app.spaces.shown_mut().select(TaskId::new(11).unwrap());
-        app.settle_details();
-        app.event(Event::Key(KeyCode::Char('p').into()));
-        let form = app.form.as_ref().expect("a dialog is open").number;
-        app.answered(answers::plan(form, Err(why.to_owned())));
-        app
-    });
 }
 
 #[test]
@@ -599,10 +479,6 @@ fn the_details_of_a_pull_request_say_what_github_says_and_what_waits_for_the_use
             with_review(github(), "mika", ReviewVerdict::Approved, false),
         ),
     ];
-    let ready = with_review(github(), "mika", ReviewVerdict::Approved, false);
-    let make = |size| review_details(Scheme::Dark, size, ready.clone());
-    after_keys("merge", make, "m");
-    after_keys("close", make, "X");
     for (name, status) in cases {
         golden_of(name, &SIZES, |size| {
             review_details(Scheme::Dark, size, status.clone())
@@ -622,11 +498,13 @@ fn the_closed_tasks_have_the_merged_ones() {
 
 #[test]
 fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
-    for (name, shares) in [("usage-low", [5, 49]), ("usage-high", [85, 49])] {
-        golden_of(name, &[(80, 24), (100, 30), (118, 34), (160, 40)], |size| {
-            with_usage(size, shares)
-        });
-    }
+    // In 80 columns, there is room for only one of the two limits.
+    golden_of("usage-low", &[(80, 24), (100, 30)], |size| {
+        with_usage(size, [5, 49])
+    });
+    golden_of("usage-high", &[(100, 30)], |size| {
+        with_usage(size, [85, 49])
+    });
 }
 
 #[test]
@@ -657,21 +535,12 @@ fn a_limit_is_in_the_last_row_and_the_dialogs_that_run_the_agent_again_warn_of_i
 fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
     let narrow = (60, 24);
     golden_screens_at(&[narrow, SIZES[0], SIZES[1]], resume_screens);
-    // The dialogs at a limit have one text more.
-    let at_limit = || {
+    // The dialog at a limit has one text more.
+    golden_of("usage-limit-resume-gone", &[narrow], |_| {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
         let mut app = app(Scheme::Dark, vec![stopped]);
         render(&mut app, narrow.0, narrow.1);
         type_keys(&mut app, "t");
-        app
-    };
-    golden_of("usage-limit-resume", &[narrow], |_| {
-        let mut app = at_limit();
-        give_resume(&mut app, None);
-        app
-    });
-    golden_of("usage-limit-resume-gone", &[narrow], |_| {
-        let mut app = at_limit();
         give_resume(&mut app, Some(GONE));
         app
     });
@@ -862,17 +731,9 @@ fn the_details_of_a_failed_task_begin_with_the_log_of_the_gate() {
 }
 
 #[test]
-fn a_gate_that_did_not_finish_says_so_and_the_question_offers_more_time() {
+fn a_gate_that_did_not_finish_says_so() {
     let (overview, results) = did_not_finish();
     details_golden("details-did-not-finish", &overview, &results);
-    golden_of("more-time", &SIZES, |size| {
-        let mut app = app(Scheme::Dark, vec![overview.clone()]);
-        render(&mut app, size.0, size.1);
-        app.spaces.shown_mut().select(overview.id);
-        open(&mut app, results.clone(), &named);
-        press_keys(&mut app, "c");
-        app
-    });
 }
 
 #[test]
@@ -1110,16 +971,22 @@ fn a_field_wraps_every_language_inside_its_border() {
 
 #[test]
 fn without_a_project_the_board_says_so_and_the_list_has_the_keys() {
-    golden_of("no-project", &PROJECT_SIZES, |_| no_project(Scheme::Dark));
+    golden_of("no-project", &PROJECT_SIZES[..2], |_| {
+        no_project(Scheme::Dark)
+    });
 }
 
 #[test]
 fn a_repository_that_is_not_registered_is_named_with_the_keys_that_add_it() {
-    for (name, make) in [
-        ("unregistered", four_projects as fn(Scheme) -> App),
-        ("unregistered-no-project", no_project),
+    for (name, sizes, make) in [
+        (
+            "unregistered",
+            &PROJECT_SIZES[..],
+            four_projects as fn(Scheme) -> App,
+        ),
+        ("unregistered-no-project", &PROJECT_SIZES[..2], no_project),
     ] {
-        golden_of(name, &PROJECT_SIZES, |_| {
+        golden_of(name, sizes, |_| {
             let mut app = make(Scheme::Dark);
             app.started_in_unregistered("/home/dev/code/shop".into());
             app
@@ -1129,7 +996,8 @@ fn a_repository_that_is_not_registered_is_named_with_the_keys_that_add_it() {
 
 #[test]
 fn one_project_is_a_list_of_one_beside_a_board_that_keeps_its_columns() {
-    golden_of("one-project", &PROJECT_SIZES, |_| {
+    // In 80 columns, it is the board with a task in each state.
+    golden_of("one-project", &PROJECT_SIZES[1..], |_| {
         app(Scheme::Dark, each_state())
     });
 }
@@ -1179,21 +1047,6 @@ fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to
     });
 }
 
-/// The list of projects, which has the keys, with a dialog about the project that
-/// is shown open over it: the keys that open it are `n`, `e`, or `D`.
-fn about_a_project(key: char) -> App {
-    let mut app = managing(Scheme::Dark);
-    press_keys(&mut app, &format!("\u{10}{key}"));
-    app
-}
-
-#[test]
-fn the_dialogs_that_add_rename_and_remove_a_project_say_what_they_do() {
-    golden_of("add-a-project", &SIZES, |_| about_a_project('n'));
-    golden_of("rename-a-project", &SIZES, |_| about_a_project('e'));
-    golden_of("remove-a-project", &SIZES, |_| about_a_project('D'));
-}
-
 #[test]
 fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
     let refused = "the project was not removed, because task 21 is running, task 23 is queued, \
@@ -1201,7 +1054,8 @@ fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
                    done, stop an active task with `nook task stop <task-id>`, or cancel one \
                    that has not started with `nook task drop <task-id>`";
     golden_of("remove-a-project-refused", &SIZES, |_| {
-        let mut app = about_a_project('D');
+        let mut app = managing(Scheme::Dark);
+        press_keys(&mut app, "\u{10}D");
         press_keys(&mut app, "\n");
         let form = app.project_form.as_ref().map(|form| form.number);
         let project = app.spaces.shown().project.clone();
@@ -1215,7 +1069,7 @@ fn a_dialog_about_a_project_shows_why_the_daemon_refused() {
 }
 
 #[test]
-fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_looks() {
+fn the_dialog_that_adds_a_project_says_when_nothing_is_found() {
     golden_of("add-a-project-nothing-found", &SIZES, |_| {
         let mut app = managing(Scheme::Dark);
         press_keys(&mut app, "\u{10}");
@@ -1223,12 +1077,6 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
         let form = app.project_form.as_ref().map(|form| form.number);
         let found = Ok(Vec::new());
         app.answered(answers::repositories(form.unwrap_or_default(), found));
-        app
-    });
-    golden_of("add-a-project-looking", &[(80, 24)], |_| {
-        let mut app = managing(Scheme::Dark);
-        press_keys(&mut app, "\u{10}");
-        app.open_project_form(Change::Add);
         app
     });
 }

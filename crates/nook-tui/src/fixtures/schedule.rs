@@ -73,7 +73,6 @@ pub(crate) fn schedule_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
         ("schedule_find", after(2, &["n", "x", TO_THE_LIST, "login"])),
         ("schedule_circle", after(5, &["C", "\t ", " "])),
         ("schedule_change", after(4, &["C"])),
-        ("schedule_given_up", after(6, &["C"])),
     ]
 }
 

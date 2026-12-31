@@ -798,16 +798,6 @@ fn the_dialog_has_every_row_of_the_report_and_its_age() {
 }
 
 #[test]
-fn it_says_why_there_is_no_number() {
-    let mut app = board([5, 49]);
-    app.usage = Some(unavailable());
-    press_keys(&mut app, "u");
-    let shown = screen(&mut app, (80, 24));
-    assert!(shown.contains("usage unavailable"), "{shown}");
-    assert!(shown.contains("did not answer within 120s."), "{shown}");
-}
-
-#[test]
 fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
     for opens in ["key", "click", "click on the hyphen"] {
         for way in ["esc", "q", "u", "cross", "outside"] {

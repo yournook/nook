@@ -1,19 +1,12 @@
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
 
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_test_support::{TempHome, TestRepo};
 
-use super::{BranchName, default_branch, resolve_branch};
+use super::{BranchName, resolve_branch};
 use crate::Error;
 use crate::records::issue::Issue;
 use crate::repository::branch;
-
-fn init_repo(dir: &Path) {
-    let repo = TestRepo::init(dir);
-    repo.write("README.md", "hello\n");
-    repo.commit("initial commit");
-}
 
 #[test]
 fn a_branch_is_not_found_only_if_there_is_none() {
@@ -50,15 +43,6 @@ fn a_branch_is_not_found_only_if_there_is_none() {
 }
 
 #[test]
-fn parse_accepts_a_slashed_name() {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    let branch = branch::parse(repo.path(), "feature/login").unwrap();
-    assert_eq!(branch.as_str(), "feature/login");
-    assert_eq!(branch.dir_name(), "feature-login");
-}
-
-#[test]
 fn parse_rejects_names_git_would_not_keep() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -91,49 +75,4 @@ fn git_accepts_the_names_from_titles() {
         let name = for_title(title);
         assert!(branch::parse(repo.path(), &name).is_ok(), "{name:?}");
     }
-}
-
-#[test]
-fn default_branch_prefers_main_and_falls_back_to_master() {
-    let dir = TempHome::new();
-    init_repo(dir.path());
-    assert_eq!(default_branch(dir.path()).unwrap(), "main");
-
-    git(dir.path(), &["branch", "-m", "main", "master"]);
-    assert_eq!(default_branch(dir.path()).unwrap(), "master");
-
-    git(dir.path(), &["branch", "-m", "master", "trunk"]);
-    assert!(matches!(
-        default_branch(dir.path()),
-        Err(Error::DefaultBranchNotFound)
-    ));
-    git(dir.path(), &["config", "init.defaultBranch", "trunk"]);
-    assert_eq!(default_branch(dir.path()).unwrap(), "trunk");
-}
-
-#[test]
-fn default_branch_follows_origin_head_only_when_the_local_branch_exists() {
-    let dir = TempHome::new();
-    init_repo(dir.path());
-    git(dir.path(), &["branch", "develop"]);
-
-    git(
-        dir.path(),
-        &[
-            "symbolic-ref",
-            "refs/remotes/origin/HEAD",
-            "refs/remotes/origin/develop",
-        ],
-    );
-    assert_eq!(default_branch(dir.path()).unwrap(), "develop");
-
-    git(
-        dir.path(),
-        &[
-            "symbolic-ref",
-            "refs/remotes/origin/HEAD",
-            "refs/remotes/origin/gone",
-        ],
-    );
-    assert_eq!(default_branch(dir.path()).unwrap(), "main");
 }

@@ -802,6 +802,3 @@ impl Reader {
             .ok()
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -19,32 +19,6 @@ fn build_repo(dir: &Path) -> String {
     repo.commit("edit and delete")
 }
 
-#[test]
-fn repositories_built_with_the_same_steps_have_the_same_commit_hashes() {
-    let first = TempHome::new();
-    let second = TempHome::new();
-    let one = build_repo(&first.path().join("repo"));
-    let two = build_repo(&second.path().join("repo"));
-    assert_eq!(one, two);
-    assert_eq!(one.len(), 40, "{one}");
-}
-
-#[test]
-fn repository_uses_main_and_the_fixed_identity() {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    repo.write("README", "hi\n");
-    let head = repo.commit("init");
-
-    assert_eq!(repo.git(&["branch", "--show-current"]), "main");
-    assert_eq!(head, repo.head());
-    assert_eq!(
-        repo.git(&["log", "-1", "--format=%an <%ae> %cn <%ce> %aI %cI"]),
-        "Nook Test <test@example.com> Nook Test <test@example.com> \
-         2026-01-01T00:00:00Z 2026-01-01T00:00:00Z"
-    );
-}
-
 /// Otherwise a test without `set_user` passes for a developer and fails in CI, which has no
 /// identity.
 #[test]

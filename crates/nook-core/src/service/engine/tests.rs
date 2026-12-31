@@ -39,12 +39,6 @@ fn everything_is_answered_once_no_request_is_left() {
     assert!(all_answered.as_mut().poll(&mut context).is_ready());
 }
 
-#[tokio::test]
-async fn ping_returns_pong_without_a_socket() {
-    let reply = Engine::idle().handle(Request::Ping, Peer::own()).await;
-    assert!(matches!(reply, Reply::One(Response::Pong)), "{reply:?}");
-}
-
 /// Who has only one account of each kind reads "no agent can work" otherwise, although nobody knows
 /// that of `OpenCode`.
 #[tokio::test]

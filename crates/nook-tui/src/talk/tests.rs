@@ -19,7 +19,7 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{KeyAction, Keys};
+use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
@@ -937,10 +937,8 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert_eq!(app.bottom, said);
     app.open_followed(id(5));
     assert!(app.talk.is_none());
-    assert_eq!(
-        app.bottom,
-        Bottom::Message(crate::app::choice::waits_for_you(id(5), &Keys::default()))
-    );
+    let waits = "The agent of task 5 waits for you. On the board, i t opens the conversation.";
+    assert_eq!(app.bottom, Bottom::Message(waits.to_owned()));
 }
 
 #[test]

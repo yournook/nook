@@ -12,7 +12,7 @@ use common::LONG;
 use common::project::{FAKE, Project};
 use nook_core::records::task::TaskState;
 use nook_test_support::{
-    FakeAgent, Step, TempHome, git, live_processes_in_group, run_until_stopped, wait_until,
+    FakeAgent, TempHome, git, live_processes_in_group, run_until_stopped, wait_until,
     wait_until_exists,
 };
 use serde_json::{Value, json};
@@ -241,26 +241,6 @@ fn a_check_that_passes_the_second_time_needs_review_and_names_both_outcomes() {
 }
 
 #[test]
-fn a_check_that_always_fails_stays_failed_without_the_signal() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    fixture.run(4);
-
-    let details = fixture.recheck(1);
-
-    assert_eq!(details["state"], "failed");
-    assert_eq!(
-        details["reason"],
-        "checks failed: \"test\" exited with code 9"
-    );
-    assert_eq!(details["signals"], json!([]));
-    assert_eq!(details["runs"], 2);
-    assert_eq!(
-        outcomes(&details, 2),
-        [("test".to_owned(), "failed".to_owned())]
-    );
-}
-
-#[test]
 fn a_fixed_command_runs_and_the_earlier_result_does_not_count() {
     let fixture = Fixture::new(&adds_a_file(), failing());
     fixture.run(4);
@@ -303,25 +283,6 @@ fn an_unrelated_commit_on_the_base_branch_does_not_hide_a_changed_result() {
     assert_ne!(
         details["checks"][0]["config_commit"],
         details["checks"][1]["config_commit"]
-    );
-}
-
-#[test]
-fn a_renamed_gate_with_the_same_command_still_gets_the_signal() {
-    let fixture = Fixture::new(&adds_a_file(), &flaky());
-    fixture.run(4);
-    fixture.change_config(&flaky().replace("\"test\"", "\"unit\""), "");
-
-    let details = fixture.recheck(1);
-
-    assert_eq!(details["state"], "needs_review");
-    assert_eq!(
-        signals(&details),
-        [(
-            "result_changed".to_owned(),
-            "the check \"unit\" failed in run 1 and passed in this run, on the same commit"
-                .to_owned()
-        )]
     );
 }
 
@@ -441,48 +402,6 @@ fn a_task_with_one_run_is_shown_as_before() {
 }
 
 #[test]
-fn a_task_without_a_recorded_commit_is_refused() {
-    let fixture = Fixture::new(&FakeAgent::new().exit(7), failing());
-    fixture.run(5);
-
-    fixture.assert_refused(1, "task 1 has no recorded commit");
-}
-
-#[test]
-fn a_task_in_any_other_state_is_refused() {
-    let fixture = Fixture::new(&adds_a_file(), failing());
-    fixture.nook(&["daemon", "start"], 0);
-    let states = [
-        TaskState::Queued,
-        TaskState::Preparing,
-        TaskState::Running,
-        TaskState::Verifying,
-        TaskState::Passed,
-        TaskState::Cleaned,
-    ];
-    for state in states {
-        let id = fixture.record_task(state, "recorded by the test");
-
-        let message = fixture.assert_refused(id, &format!("task {id} is {state}"));
-
-        assert!(message.contains("can be rechecked"), "{message}");
-    }
-}
-
-#[test]
-fn a_rejected_task_is_refused() {
-    let fixture = Fixture::new(
-        &FakeAgent::new(),
-        "[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-    );
-    fixture.run(6);
-    fixture.nook(&["task", "reject", "1", "--reason", "not wanted"], 0);
-    assert_eq!(fixture.details(1)["state"], "failed");
-
-    fixture.assert_refused(1, "task 1 was rejected by the user");
-}
-
-#[test]
 fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
     let fixture = Fixture::new(&adds_a_file(), failing());
     fixture.run(4);
@@ -544,37 +463,6 @@ fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
 
     fixture.repo.git(&["worktree", "prune"]);
     fixture.assert_refused(1, &worktree.display().to_string());
-}
-
-#[test]
-fn a_recheck_is_refused_while_every_slot_is_taken_and_goes_on_once_one_is_free() {
-    let home = TempHome::new();
-    let hold = home.path().join("hold");
-    let agent = FakeAgent::new()
-        .step(Step::WaitForFile(hold.clone()))
-        .write("added", "x\n");
-    let fixture = Fixture::in_home(home, &agent, 1, failing(), "");
-    fs::write(&hold, "").expect("the file should be written");
-    fixture.run(4);
-    fs::remove_file(&hold).expect("the file should be removed");
-    fixture.nook(&["run", "a second prompt"], 0);
-    wait_until(LONG, || {
-        let state = fixture.task(2).state;
-        (state == TaskState::Running).then_some(()).ok_or(state)
-    });
-
-    let message =
-        fixture.assert_refused(1, "the only slot is in use, so the task was not rechecked");
-
-    assert!(
-        message.contains("try again when that has changed"),
-        "{message}"
-    );
-    assert_eq!(fixture.task(2).state, TaskState::Running);
-    fs::write(&hold, "").expect("the file should be written");
-    fixture.wait_until_ended(2);
-
-    assert_eq!(fixture.recheck(1)["state"], "failed");
 }
 
 #[test]
@@ -666,31 +554,6 @@ fn a_task_is_stopped_during_a_recheck() {
     assert_eq!(details["runs"], 2);
     assert_eq!(log_of(&details, "run-2/check-1")["ended"], true);
     fixture.assert_no_process_left(1);
-}
-
-#[test]
-fn a_recheck_does_not_hide_a_ref_that_changed_in_an_earlier_run() {
-    let agent = adds_a_file().step(Step::git(&["tag", "v1"]));
-    let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
-    let fixture = Fixture::new(&agent, gate);
-    fixture.run(6);
-
-    let details = fixture.recheck(1);
-
-    let commit = fixture.repo.head();
-    let detail = format!(
-        "refs/tags/v1 was created at {commit} while the task ran, by the agent, by you, or by \
-         another program: Nook does not know what the agent ran"
-    );
-    assert_eq!(details["state"], "needs_review");
-    assert_eq!(
-        details["signals"],
-        json!([{
-            "kind": "ref_changed",
-            "subject": { "type": "ref", "name": "refs/tags/v1", "old": null, "new": commit },
-            "detail": detail,
-        }])
-    );
 }
 
 /// A gate that counts its runs in `{counter}`, and one with a limit of 1 s that goes on

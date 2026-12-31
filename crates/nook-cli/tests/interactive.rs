@@ -197,20 +197,6 @@ fn the_agent_reads_a_line_on_a_terminal_and_its_change_is_committed_and_checked(
 }
 
 #[test]
-fn the_scope_also_applies_to_a_task_with_an_interactive_agent() {
-    let fixture = Project::new("touch added\n", &format!("{INTERACTIVE}{PASSING}"));
-    let mut terminal = fixture.open_small(&["run", "--interactive", "--scope", "src/**"]);
-
-    terminal.wait_for_exit(LONG);
-
-    let reason = fixture.wait_for_end(TaskState::NeedsReview);
-    assert!(
-        reason.contains("added changed (outside the scope src/**)"),
-        "{reason}"
-    );
-}
-
-#[test]
 fn without_a_prompt_the_arguments_that_contain_it_are_left_out() {
     let script = "printf '%s\\n' \"$#\" \"$@\" > \"$records/args\"\ntouch added\n";
     let fixture = Project::new(script, &format!("{INTERACTIVE}{PASSING}"));
@@ -281,10 +267,6 @@ fn the_agent_gets_the_term_of_its_terminal_whatever_the_project_sets() {
                   touch added\n";
     for (env, expected) in [
         ("", "TERM=xterm-256color\n"),
-        (
-            "[env]\nFROM_PROJECT = \"yes\"\n",
-            "FROM_PROJECT=yes\nTERM=xterm-256color\n",
-        ),
         (
             "[env]\nFROM_PROJECT = \"yes\"\nTERM = \"dumb\"\n",
             "FROM_PROJECT=yes\nTERM=xterm-256color\n",

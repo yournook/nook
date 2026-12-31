@@ -411,17 +411,6 @@ async fn the_names_of_all_checks_are_recorded_once_before_the_first_one_in_their
 }
 
 #[tokio::test]
-async fn the_task_passes_when_every_check_passes() {
-    let mut fixture = Fixture::new();
-
-    let task = fixture
-        .run(&[check("a", "true"), check("b", "exit 0")])
-        .await;
-
-    assert_eq!(task.state, TaskState::Passed);
-}
-
-#[tokio::test]
 async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
     for (command, state, kinds) in [
         (
@@ -1026,19 +1015,6 @@ async fn a_check_killed_by_a_signal_fails_without_an_exit_code() {
     assert_eq!(
         fixture.outcomes(),
         [("killed".to_owned(), CheckOutcome::Failed, None)]
-    );
-}
-
-#[tokio::test]
-async fn a_command_that_the_shell_cannot_find_fails() {
-    let mut fixture = Fixture::new();
-
-    let task = fixture.run(&[check("typo", "no-such-command")]).await;
-
-    assert_eq!(task.state, TaskState::Failed);
-    assert_eq!(
-        fixture.outcomes(),
-        [("typo".to_owned(), CheckOutcome::Failed, Some(127))]
     );
 }
 

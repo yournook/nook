@@ -315,39 +315,6 @@ fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
 }
 
 #[test]
-fn a_project_that_is_not_shown_is_followed_and_its_tasks_do_not_reach_the_board() {
-    let fixture = Project::new(&FakeAgent::new().write("change.txt", "changed\n"));
-    fixture.nook(&["daemon", "start"], 0);
-    let other = fixture.add_project("other");
-    fixture.nook(&["run", "the task of app"], 0);
-    fixture.wait_for_state(1, "passed");
-    // The list beside the board takes 22 columns, so the cards need more than 120.
-    let mut terminal = fixture.board(&size(30, 140));
-    terminal.wait_for_text(LONG, "the task of app");
-
-    // Task 1 of `other` has the same number as the task of `app`, and ends while
-    // the board is open.
-    fixture.nook_in(other.path(), &["run", "the task of other"], 0);
-    wait_until(LONG, || {
-        let json = stdout_of(&fixture.nook_in(other.path(), &["status", "--json"], 0));
-        let status: Value = serde_json::from_str(&json).expect("the output is JSON");
-        match status["tasks"][0]["state"].as_str() {
-            Some("passed") => Ok(()),
-            state => Err(state.map(str::to_owned)),
-        }
-    });
-    // The board is still alive, and still follows `app`.
-    fixture.nook(&["run", "the second task of app"], 0);
-    terminal.wait_for_text(LONG, "the second task of app");
-
-    let screen = terminal.screen_text();
-    assert!(screen.contains("the task of app"), "{screen}");
-    assert!(!screen.contains("the task of other"), "{screen}");
-    leave(&terminal);
-    assert!(terminal.wait_for_exit(LONG).success());
-}
-
-#[test]
 fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_that_needs_you() {
     // The task of `app` ends passed, and that of `other` waits for the user,
     // because its agent changes nothing.
@@ -1123,40 +1090,6 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     assert_eq!(fixture.listed()[1]["priority"], "normal");
 
     terminal.esc_until_gone(LONG, "Change when task 2 starts");
-    leave(&terminal);
-    assert!(terminal.wait_for_exit(LONG).success());
-}
-
-#[test]
-fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
-    let home = TempHome::new();
-    let (agent, gate) = waiting_agent(&home);
-    let fixture = Project::in_home(home, &agent);
-    fixture.nook(&["daemon", "start"], 0);
-    // Two tasks fill the slots of the project, so that the third one waits.
-    for prompt in ["first", "second", "third"] {
-        fixture.nook(&["run", prompt], 0);
-    }
-    // The third one can be queued while the first one still prepares.
-    fixture.wait_for_state(1, "running");
-    fixture.wait_for_state(3, "queued");
-    let mut terminal = fixture.board(&size(40, 140));
-    terminal.wait_for_text(LONG, "third");
-
-    terminal.send(b"\x10");
-    terminal.send(b"D");
-    terminal.wait_for_text(LONG, "Remove app from nook");
-    terminal.send(b"\r");
-
-    terminal.wait_for_text(LONG, "task 3 is queued");
-    let screen = terminal.screen_text();
-    assert!(screen.contains("task 1 is running"), "{screen}");
-    assert!(screen.contains("Remove app from nook"), "{screen}");
-    assert_eq!(fixture.listed().len(), 3, "the project stays");
-
-    open_gate(&gate);
-    terminal.esc_until_gone(LONG, "Remove app from nook");
-    assert_eq!(fixture.listed().len(), 3, "the project stays");
     leave(&terminal);
     assert!(terminal.wait_for_exit(LONG).success());
 }

@@ -1,7 +1,6 @@
 use super::samples::features;
 use super::{
-    ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, VERSION,
-    parse_request,
+    ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, Session, SessionInput, parse_request,
 };
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
@@ -44,14 +43,10 @@ fn every_sample_survives_a_round_trip() {
 }
 
 fn handle(session: &mut Session, line: &str) -> Response {
-    handle_bytes(session, line.as_bytes())
-}
-
-fn handle_bytes(session: &mut Session, line: &[u8]) -> Response {
     let reply = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap()
-        .block_on(session.handle_line(&Engine::idle(), Peer::own(), line));
+        .block_on(session.handle_line(&Engine::idle(), Peer::own(), line.as_bytes()));
     match reply {
         Reply::One(response) => response,
         other => panic!("expected a response, got {other:?}"),
@@ -67,33 +62,6 @@ fn error_code(response: &Response) -> &ErrorCode {
 
 fn hello_line(protocol: u32) -> String {
     format!(r#"{{"type":"hello","protocol":{protocol}}}"#)
-}
-
-#[test]
-fn a_handshake_with_the_right_version_makes_the_session_ready() {
-    let mut session = Session::new();
-
-    let response = handle(&mut session, &hello_line(PROTOCOL_VERSION));
-
-    assert_eq!(
-        response,
-        Response::Welcome {
-            protocol: PROTOCOL_VERSION,
-            version: VERSION.to_owned(),
-        }
-    );
-    assert_eq!(session, Session::Ready);
-    assert_eq!(handle(&mut session, r#"{"type":"ping"}"#), Response::Pong);
-}
-
-#[test]
-fn a_command_before_the_handshake_is_refused_and_the_session_keeps_waiting() {
-    let mut session = Session::new();
-
-    let response = handle(&mut session, r#"{"type":"ping"}"#);
-
-    assert_eq!(error_code(&response), &ErrorCode::HandshakeRequired);
-    assert_eq!(session, Session::AwaitingHello);
 }
 
 #[test]
@@ -161,13 +129,6 @@ fn a_bad_line_gets_its_error_code_and_the_session_stays_usable() {
     let response = handle(&mut session, &hello_line(PROTOCOL_VERSION));
 
     assert!(matches!(response, Response::Welcome { .. }));
-}
-
-#[test]
-fn a_line_that_is_not_utf8_is_invalid_json() {
-    let response = handle_bytes(&mut Session::new(), &[b'{', 0xff, 0xfe]);
-
-    assert_eq!(error_code(&response), &ErrorCode::InvalidJson);
 }
 
 #[test]

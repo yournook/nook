@@ -5,9 +5,8 @@
 //! [`actions`] makes up what people and agents do, a [`Subject`] does it and says what happened,
 //! and [`keeps_the_rules`] fails with the first rule that this breaks.
 //!
-//! The tests run them for a small model and for the event store, which decides what starts and
-//! what waits, and refuses what would start in a [stopped](crate::records::stop) project. Which of
-//! the tasks that may start is first is tested in [`crate::records::queue`].
+//! The tests run them for the event store, which decides what starts and what waits, and refuses
+//! what would start in a [stopped](crate::records::stop) project. Which of the tasks that may start is first is tested in [`crate::records::queue`].
 
 mod tests;
 

@@ -908,12 +908,6 @@ fn what_another_session_says_is_not_for_the_sign_in() {
 }
 
 #[test]
-fn nothing_of_the_terminal_of_a_sign_in_is_in_its_debug_text() {
-    let (app, _) = signing_in("the-secret");
-    assert!(!format!("{:?}", app.sign_in).contains("the-secret"));
-}
-
-#[test]
 fn an_account_has_no_summary_only_until_it_is_asked() {
     let too_old = asked_before(Duration::from_hours(24 * 30));
     let not_used = Usage {

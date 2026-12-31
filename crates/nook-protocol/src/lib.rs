@@ -77,6 +77,3 @@ pub use error::Error;
 
 /// The version of nook, taken from the workspace package version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-
-#[cfg(test)]
-mod tests;

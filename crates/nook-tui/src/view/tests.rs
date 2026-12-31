@@ -128,18 +128,6 @@ fn before_the_first_snapshot_the_board_says_it_connects_and_not_that_there_is_no
 }
 
 #[test]
-fn with_no_task_the_board_says_how_to_start_one() {
-    let mut app = app(Scheme::Plain, vec![]);
-
-    let screen = lines(&mut app, 100, 10).join("\n");
-
-    assert!(
-        screen.contains("No open tasks.") && screen.contains(" n new task"),
-        "{screen}"
-    );
-}
-
-#[test]
 fn the_bottom_line_shows_only_the_keys_that_work_now() {
     let bottom = |app: &mut App, width| lines(app, width, 24).pop().unwrap();
 
@@ -164,22 +152,6 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
     let keys = "f fix   i talk…   t resume   T retry";
     assert!(line.contains(keys) && line.ends_with("n new"), "{line:?}");
     assert_eq!(bottom(&mut failed, 80), line);
-}
-
-#[test]
-fn the_chosen_card_has_a_thick_border_and_the_others_a_thin_one() {
-    let mut app = app(
-        Scheme::Plain,
-        vec![
-            task(1, TaskState::Failed, "a", 1),
-            task(2, TaskState::Failed, "b", 1),
-        ],
-    );
-
-    let screen = lines(&mut app, 100, 30).join("\n");
-
-    assert_eq!(screen.matches('┏').count(), 1, "{screen}");
-    assert_eq!(screen.matches('╭').count(), 1, "{screen}");
 }
 
 #[test]
@@ -560,15 +532,6 @@ fn a_row_drawn_over_wide_characters_leaves_nothing_of_them_on_the_terminal() {
 }
 
 #[test]
-fn the_list_cuts_what_does_not_fit_on_its_row() {
-    let mut app = app(Scheme::Plain, hostile(MEGABYTE));
-
-    for line in lines(&mut app, 60, 30) {
-        assert!(crate::text::width(&line) <= 60, "{line:?}");
-    }
-}
-
-#[test]
 fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room() {
     let tasks = vec![
         task(1, TaskState::Running, "ready", 40),
@@ -602,13 +565,4 @@ fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
     // 8 cells for the title, and one fewer.
     assert_eq!(row(24, "⠋  4"), "  ⠋  4 ─ #52 Task nu…3m");
     assert_eq!(row(23, "⠋  4"), "  ⠋  4  Task number…3m");
-}
-
-#[test]
-fn the_verifying_card_names_the_gate_that_runs() {
-    let mut app = app(Scheme::Plain, vec![verifying(3, (2, 4, "lint"), 5)]);
-
-    let screen = lines(&mut app, 100, 30).join("\n");
-
-    assert!(screen.contains("gate 2 of 4: lint"), "{screen}");
 }

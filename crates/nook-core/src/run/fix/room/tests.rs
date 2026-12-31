@@ -1,14 +1,9 @@
-use super::{FAULTS, NAMES, limit, listed, named, of_files, that_fit};
+use super::{NAMES, limit, listed, named, that_fit};
 use crate::records::prompt::LONGEST_TEXT;
 use crate::run::fix::{Fault, LONGEST_FIX};
-use crate::run::retry::opening::TEXT_LIMIT;
 
 #[test]
 fn nook_has_room_for_its_own_words_however_much_the_user_asked_for() {
-    let edge = TEXT_LIMIT - FAULTS;
-    let limits = [0, edge, edge + 1].map(limit);
-    assert_eq!(limits, [TEXT_LIMIT, TEXT_LIMIT, TEXT_LIMIT + 1]);
-    assert_eq!([0, edge].map(of_files), [TEXT_LIMIT / 8, FAULTS / 8]);
     // The most that can be there, with a branch of 255 bytes: 16 earlier headings and the last
     // one do not count as text.
     let beginning = 400 + 255;

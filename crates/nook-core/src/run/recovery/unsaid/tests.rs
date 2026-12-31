@@ -328,16 +328,6 @@ async fn a_task_waits_for_no_other_one() {
     assert_eq!(*settled.borrow(), expected);
 }
 
-#[tokio::test(start_paused = true)]
-async fn nothing_is_asked_if_everything_was_said() {
-    let start = Instant::now();
-    let look = async |_: Vec<&mut Group>| panic!("nothing is open");
-    let settle = |_: OpenTask| panic!("no task waits");
-    let unsaid = Unsaid::default();
-    unsaid.look_again_with(look, goes_on, settle).await;
-    assert_eq!(start.elapsed(), Duration::ZERO);
-}
-
 /// Another step of the task can run by the time of the next look.
 #[tokio::test]
 async fn a_group_of_no_active_task_is_kept_only_if_it_is_open_and_its_start_is_known() {

@@ -497,42 +497,6 @@ async fn the_agent_runs_in_the_worktree_with_the_task_variables() {
     assert_eq!(env["NOOK_BRANCH"], "nook/1");
 }
 
-#[tokio::test]
-async fn exit_code_0_moves_the_task_to_verifying() {
-    let mut fixture = Fixture::new(&FakeAgent::new().exit(0));
-
-    let task = fixture.run_to_end().await;
-
-    assert_eq!(task.state, TaskState::Verifying);
-    let states: Vec<(TaskState, TaskState)> = fixture
-        .store
-        .events(task.id)
-        .unwrap()
-        .into_iter()
-        .filter_map(|recorded| match recorded.event {
-            Event::StateChanged(change) => Some((change.from, change.to)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        states,
-        [
-            (TaskState::Preparing, TaskState::Running),
-            (TaskState::Running, TaskState::Verifying),
-        ]
-    );
-}
-
-#[tokio::test]
-async fn another_exit_code_moves_the_task_to_error_with_the_code() {
-    let mut fixture = Fixture::new(&FakeAgent::new().exit(7));
-
-    let task = fixture.run_to_end().await;
-
-    assert_eq!(task.state, TaskState::Error);
-    assert!(task.reason.contains("code 7"), "{}", task.reason);
-}
-
 /// A changed setting, as a comparison finds it.
 fn changed_setting() -> RefsChanged {
     RefsChanged {

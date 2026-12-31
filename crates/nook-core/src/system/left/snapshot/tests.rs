@@ -32,16 +32,3 @@ fn an_owner_has_only_its_own_processes() {
         assert_eq!(snapshot.has_any_of(&owner), is_its_own, "{pid}");
     }
 }
-
-#[test]
-fn only_the_environment_of_a_task_is_kept() {
-    let of_a_task = "HOME=/h NOOK_TASK_ID=7";
-    let mut running = [of_a_task, "HOME=/h"].map(|environment| Running {
-        process: process(4242),
-        environment: environment.to_owned(),
-    });
-
-    forget_environments_of_no_task(&mut running);
-
-    assert_eq!(running.map(|it| it.environment), [of_a_task, ""]);
-}

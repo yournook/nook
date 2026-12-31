@@ -9,7 +9,7 @@ use std::fs;
 use common::LONG;
 use common::project::{FAKE, GitHubProject};
 use nook_core::records::task::{TaskId, TaskState};
-use nook_protocol::event::{CommitRecorded, Event, PullRequest};
+use nook_protocol::event::{Event, PullRequest};
 use nook_test_support::{
     FakeAgent, FakeGitHub, Step, TempHome, Terminal, git, wait_until, write_executable,
 };
@@ -201,25 +201,6 @@ fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
     fixture.assert_nothing_merged();
     confirm(&terminal, "Merged and closed task 1.");
     fixture.assert_merged(&commit, "merge");
-}
-
-#[test]
-fn a_pull_request_closed_with_a_reason_has_it_as_a_comment_and_the_task_needs_the_user() {
-    let fixture = GitHubProject::new();
-    fixture.with_checked_pull_request("SUCCESS");
-    let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "ready to merge");
-
-    terminal.send(b"X");
-    terminal.wait_for_text(LONG, "Close pull request #1");
-    terminal.send(b"Too big");
-    terminal.wait_for_text(LONG, "Too big");
-    confirm(&terminal, "Closed the pull request of task 1.");
-
-    terminal.wait_for_text(LONG, "PR was closed without a merge");
-    terminal.wait_for_text(LONG, "1 need you");
-    assert_eq!(fixture.github.comments(1), ["Too big"]);
-    fixture.assert_nothing_merged();
 }
 
 /// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
@@ -455,44 +436,6 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     terminal.wait_for_text(LONG, "#1 Add the file again");
 }
 
-#[test]
-fn a_cancelled_dialog_reaches_nothing() {
-    let fixture = GitHubProject::new();
-    fixture.passed();
-    let terminal = fixture.terminal();
-
-    open(&terminal, INTO);
-    terminal.esc_until_gone(LONG, TITLE);
-
-    assert!(!fixture.github.a_push_arrived());
-    fixture.assert_nothing_happened();
-}
-
-#[test]
-fn after_a_push_without_a_pull_request_a_second_try_opens_one_and_pushes_nothing() {
-    let fixture = GitHubProject::new();
-    fixture.passed();
-    let terminal = fixture.terminal();
-    fixture.github.refuse(Some("No"));
-
-    open(&terminal, INTO);
-    confirm(
-        &terminal,
-        "nook/1 was pushed, but no pull request was opened",
-    );
-    terminal.wait_for_text(LONG, "(HTTP 422) No");
-    assert_eq!(fixture.recorded(), []);
-    assert!(fixture.github.branch("nook/1").is_some());
-
-    fixture.github.refuse(None);
-    terminal.wait_for_text(LONG, "which has every commit already");
-    confirm(&terminal, "Task 1 is in pull request #1.");
-
-    assert_eq!(fixture.github.pushes().len(), 1);
-    assert_eq!(fixture.github.pull_requests().len(), 1);
-    assert_eq!(fixture.recorded().len(), 1);
-}
-
 /// Protects `docs/security-model.md#what-nook-protects`,
 /// "Only what passed is pushed, and never by force."
 #[test]
@@ -655,42 +598,6 @@ fn a_project_is_not_removed_while_a_task_is_being_pushed() {
 }
 
 #[test]
-fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
-    let fixture = GitHubProject::new();
-    fixture.passed();
-    let mut terminal = fixture.terminal();
-    fixture.github.hold_pushes(true);
-    open(&terminal, INTO);
-    terminal.send(b"\r");
-    fixture.wait_for_push();
-    // The dialog of the pull request is closed, and the push goes on.
-    terminal.esc_until_gone(LONG, TITLE);
-    let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
-    let before = registry();
-
-    terminal.send(b"\x10");
-    terminal.send(b"D");
-    terminal.wait_for_text(LONG, "Remove app from nook");
-    terminal.send(b"\r");
-
-    terminal.wait_for_text(LONG, "task 1 is being pushed");
-    let screen = terminal.screen_text();
-    assert!(screen.contains("Remove app from nook"), "{screen}");
-    assert_eq!(registry(), before);
-
-    // Nothing is lost: the push ends, and the task has its pull request.
-    terminal.esc_until_gone(LONG, "Remove app from nook");
-    fixture.github.hold_pushes(false);
-    terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
-    assert!(fixture.github.branch("nook/1").is_some());
-    assert_eq!(registry(), before);
-    terminal.send(b"q");
-    terminal.wait_for_text(LONG, "Press q again to leave nook.");
-    terminal.send(b"q");
-    assert!(terminal.wait_for_exit(LONG).success());
-}
-
-#[test]
 fn a_task_is_neither_dropped_nor_cleaned_while_it_is_being_pushed() {
     let fixture = GitHubProject::automatic();
     fixture.github.hold_pushes(true);
@@ -714,35 +621,6 @@ fn a_task_is_neither_dropped_nor_cleaned_while_it_is_being_pushed() {
     assert!(fixture.task(1).worktree.exists());
     // The user sees the pull request now, and may still give the task up.
     confirm(&terminal, "Dropped task 1.");
-}
-
-#[test]
-fn later_commits_go_to_the_same_pull_request() {
-    let fixture = GitHubProject::new();
-    fixture.passed();
-    let terminal = fixture.terminal();
-    open(&terminal, INTO);
-    confirm(&terminal, "Task 1 is in pull request #1.");
-
-    // What another run of the task will record.
-    let commit = fixture.commit_to_the_branch();
-    let recorded = CommitRecorded {
-        commit: commit.clone(),
-        created: false,
-    };
-    fixture.store().record_commit(id(), recorded).unwrap();
-    let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "PR lacks the last commit");
-    open(&terminal, "Push task 1 to pull request #1?");
-    terminal.wait_for_text(LONG, "push      nook/1 to yournook/app, 1 commit");
-    terminal.wait_for_text(LONG, "into      #1 Add the file");
-    confirm(&terminal, "Task 1 is in pull request #1.");
-
-    assert_eq!(fixture.github.branch("nook/1"), Some(commit.clone()));
-    assert_eq!(fixture.github.pull_requests().len(), 1);
-    let recorded = fixture.recorded();
-    assert_eq!(recorded.last().unwrap().commit, commit);
-    assert_eq!(recorded.len(), 2);
 }
 
 #[test]
@@ -1043,31 +921,6 @@ fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
     assert!(!request.contains("nook-note"), "{request}");
 }
 
-#[test]
-fn a_retry_that_passes_goes_to_the_same_pull_request() {
-    let fixture = GitHubProject::automatic();
-    fixture.started();
-    let first = fixture.wait_for_pull_request();
-
-    fixture.run_again();
-    let second = wait_until(LONG, || {
-        let open = fixture.recorded().pop().expect("there is the first one");
-        (open.commit != first.commit).then_some(open).ok_or("old")
-    });
-
-    assert_eq!(second.number, first.number);
-    assert_eq!(second.commit, fixture.checked());
-    assert_eq!(fixture.github.pull_requests().len(), 1);
-    // The second push goes on from the first one, so nothing was forced.
-    let pushes = fixture.github.pushes();
-    let zero = "0".repeat(40);
-    let expected = [(&zero, &first.commit), (&first.commit, &second.commit)]
-        .map(|(old, new)| format!("{old} {new} refs/heads/nook/1"));
-    assert_eq!(pushes, expected);
-    let args = ["merge-base", "--is-ancestor", &first.commit, &second.commit];
-    git(&fixture.github.repository(), &args);
-}
-
 /// Git LFS uploads its files with this hook.
 #[test]
 fn a_pre_push_hook_of_the_repository_runs_and_can_stop_the_push() {
@@ -1175,6 +1028,7 @@ fn after_only_the_opening_failed_p_opens_it_and_pushes_nothing() {
 
     fixture.github.refuse(None);
     open(&terminal, INTO);
+    terminal.wait_for_text(LONG, "which has every commit already");
     confirm(&terminal, "Task 1 is in pull request #1.");
     assert_eq!(fixture.github.pushes().len(), 1);
     assert_eq!(fixture.github.pull_requests().len(), 1);

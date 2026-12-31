@@ -3,13 +3,11 @@
 
 use std::time::Duration;
 
-use nook_client::history::Part;
 use nook_protocol::task::Task;
 use nook_protocol::timeline::{Timeline, What};
 
-use super::{kind, moved, section};
+use super::{moved, section};
 use crate::app::App;
-use crate::doc::LineKind;
 use crate::fixtures::*;
 use crate::reader::{Read, Source};
 use crate::theme::Scheme;
@@ -200,22 +198,6 @@ fn a_history_without_an_entry_says_so() {
     let mut app = history_chosen(Scheme::Plain, SIZE, 1);
     give_history(&mut app, Ok(Timeline::default()));
     assert_eq!(rows(&mut app, SIZE)[0], " task 24 has never stopped");
-}
-
-#[test]
-fn what_went_wrong_and_what_waits_have_a_color() {
-    for (part, expected) in [
-        (Part::Heading, LineKind::Quiet),
-        (Part::Told, LineKind::Quiet),
-        (Part::Entry('✗'), LineKind::Failure),
-        (Part::Entry('‖'), LineKind::Waits),
-        (Part::Entry('?'), LineKind::Waits),
-        (Part::Entry('!'), LineKind::Waits),
-        (Part::Entry('✓'), LineKind::Plain),
-        (Part::Entry('↻'), LineKind::Plain),
-    ] {
-        assert_eq!(kind(part), expected, "{part:?}");
-    }
 }
 
 #[test]

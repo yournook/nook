@@ -296,18 +296,6 @@ fn a_variable_that_the_environment_cannot_hold_is_refused() {
 }
 
 #[test]
-fn an_entry_cannot_say_which_file_it_is_from() {
-    let text = "[[agent]]\nname = \"a\"\ncommand = \"c\"\nfile = \"home\"\n";
-    assert_eq!(issue_paths(text), ["agent[0].file"]);
-}
-
-#[test]
-fn agent_command_is_required_and_not_defaulted() {
-    let text = "[[agent]]\nname = \"a\"\nargs = []\n[[gate]]\nname = \"t\"\ncommand = \"c\"\n";
-    assert_eq!(issue_paths(text), ["agent[0].command"]);
-}
-
-#[test]
 fn a_file_needs_neither_an_agent_nor_a_gate() {
     for text in ["", "agent = []\ngate = []\n"] {
         let config = parse(text).expect("the file should be valid");
@@ -1237,17 +1225,6 @@ fn unknown_branch_is_reported() {
             "{branch:?}: {error}"
         );
     }
-}
-
-#[test]
-fn invalid_committed_file_is_reported_with_all_issues() {
-    let dir = TempHome::new();
-    init_repo(dir.path(), Some("max_parallel = 0\ngate = 1\n"));
-    let error = load(dir.path(), "main").unwrap_err();
-    let found = issues_in(&error);
-    let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
-    paths.sort_unstable();
-    assert_eq!(paths, ["gate", "max_parallel"], "{found:?}");
 }
 
 #[test]

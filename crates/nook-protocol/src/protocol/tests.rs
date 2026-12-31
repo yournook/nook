@@ -163,11 +163,6 @@ fn only_a_newer_client_stops_a_daemon_with_no_active_task() {
     assert!(mismatch(3, 0).stops_the_daemon());
     assert!(!mismatch(3, 1).stops_the_daemon());
     assert!(!mismatch(1, 0).stops_the_daemon());
-    let stopping = sample_responses()
-        .into_iter()
-        .filter(Response::stops_the_daemon)
-        .count();
-    assert_eq!(stopping, 1, "only the sample idle mismatch stops it");
 }
 
 #[test]

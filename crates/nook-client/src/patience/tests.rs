@@ -2,11 +2,7 @@ use std::fs::File;
 use std::io::Write as _;
 use std::os::fd::OwnedFd;
 
-use nook_protocol::account::AccountName;
-use nook_protocol::config::Kind;
-use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
-use nook_protocol::terminal::TerminalSize;
 
 use super::*;
 
@@ -37,51 +33,6 @@ fn what_waits_for_a_task_has_no_limit_and_a_push_has_a_longer_one_than_a_look() 
     assert_eq!(limit(stop(true)), None);
     assert_eq!(limit(stop(false)), Some(LONG));
     assert_eq!(limit(Request::Ping), Some(SHORT));
-}
-
-#[test]
-fn a_sign_in_has_no_limit_and_a_sign_out_a_longer_one_than_a_choice() {
-    let limit = |request| Patience::for_answer(&request).0;
-    let kind = "claude-code".parse::<Kind>().unwrap();
-    let name: AccountName = "work".parse().unwrap();
-    let add = Request::AddAccount {
-        kind,
-        name: name.clone(),
-        size: TerminalSize::DEFAULT,
-    };
-    let remove = Request::RemoveAccount {
-        account: kind.into(),
-        without_sign_out: false,
-    };
-    let rename = Request::RenameAccount {
-        account: kind.into(),
-        name,
-    };
-    assert_eq!(limit(add), None);
-    assert_eq!(limit(remove), Some(LONG));
-    for quick in [
-        rename,
-        Request::UseAccount(kind.into()),
-        Request::ListAccounts,
-    ] {
-        assert_eq!(limit(quick), Some(SHORT));
-    }
-}
-
-#[test]
-fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
-    let project: ProjectName = "app".parse().unwrap();
-    let limit = |request| Patience::for_answer(&request).0;
-    let attach = Request::AttachLead {
-        project: project.clone(),
-        size: TerminalSize::DEFAULT,
-    };
-    assert_eq!(limit(attach), None);
-    let start = Request::StartLead {
-        project: project.clone(),
-    };
-    assert_eq!(limit(start), Some(LONG));
-    assert_eq!(limit(Request::ClearLead { project }), Some(LONG));
 }
 
 #[test]

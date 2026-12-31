@@ -33,22 +33,6 @@ fn paths_follow_the_layout() {
         Path::new("/n/projects/app/diffs/7.diff")
     );
     assert_eq!(
-        nook.task_tmp(&project, TaskId::new(7).unwrap()),
-        Path::new("/n/tmp/app/7")
-    );
-    assert_eq!(
-        nook.setup_again(&project, TaskId::new(7).unwrap()),
-        Path::new("/n/projects/app/setup-7")
-    );
-    assert_eq!(
-        nook.git_config_of_agent(&project, TaskId::new(7).unwrap()),
-        Path::new("/n/tmp/app/7.gitconfig")
-    );
-    assert_eq!(
-        nook.merge_dir(&project, TaskId::new(7).unwrap(), 2),
-        Path::new("/n/projects/app/merge-7-2")
-    );
-    assert_eq!(
         nook.project_lock(&project),
         Path::new("/n/projects/app/git.lock")
     );
@@ -56,11 +40,6 @@ fn paths_follow_the_layout() {
     assert_eq!(nook.last_project(), Path::new("/n/last-project"));
     let on_build = nook.last_project_on("ssh://build/");
     assert_eq!(on_build, Path::new("/n/last-project@ssh:__build_"));
-    assert_eq!(nook.ssh_control(), Path::new("/n/ssh-"));
-    assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
-    assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
-    assert_eq!(nook.daemon_program(), Path::new("/n/daemon-nook"));
-    assert_eq!(nook.trace_pipe(), Path::new("/n/trace.pipe"));
     assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
     assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
     assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));

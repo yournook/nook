@@ -94,8 +94,8 @@ fn could_not_start() -> Task {
 }
 
 /// The board and the details of a task that waits for its limit, and of one whose agent did not say
-/// when that ends. After that, the list of the keys, and the dialogs that keep the task from
-/// resuming, that add to what it is told, and that resume it now.
+/// when that ends. After that, the list of the keys, and the dialogs that add to what the task
+/// is told, and that resume it now.
 pub(crate) fn limit_wait_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let shown = |overview, keys: &str| with_text(scheme, size, overview, keys);
     let waits = || resumes_after(Duration::from_hours(3));
@@ -113,7 +113,6 @@ pub(crate) fn limit_wait_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
         ("limit-unknown", shown(unknown(), "")),
         ("limit-unknown-details", details(unknown())),
         ("limit-keys", shown(waits(), " ")),
-        ("limit-no-resume", shown(waits(), "s")),
         ("limit-prompt", shown(waits(), "EKeep the old name")),
         ("limit-resume", resume),
     ]

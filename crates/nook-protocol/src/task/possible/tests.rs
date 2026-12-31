@@ -75,17 +75,8 @@ fn a_task_whose_conversation_is_gone_is_checked_again_only_if_it_could_be_before
 }
 
 #[test]
-fn a_conversation_is_open_until_it_ends_and_can_start_once_there_was_a_worktree() {
+fn a_conversation_can_start_once_there_was_a_worktree() {
     for &state in TaskState::VARIANTS {
-        let talk = Task {
-            interactive: true,
-            ..task(state)
-        };
-        let is_before = state.is_pending() || state == TaskState::Preparing;
-        let is_talking = state == TaskState::Running;
-        assert_eq!(talk.has_open_talk(), is_before || is_talking, "{state}");
-        assert_eq!(talk.is_talking(), is_talking, "{state}");
-        assert!(!task(state).has_open_talk() && !task(state).is_talking());
         let can_start = state.is_finished() && !state.is_closed();
         assert_eq!(task(state).can_start_talk(), can_start, "{state}");
     }

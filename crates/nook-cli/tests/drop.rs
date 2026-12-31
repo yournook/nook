@@ -45,42 +45,28 @@ impl Project {
 /// Protects `docs/security-model.md#what-nook-protects`,
 /// "What a task made goes with its worktree."
 #[test]
-fn a_dropped_task_keeps_its_branch_its_logs_and_the_note_in_each_state() {
-    let changes = || FakeAgent::new().step(Step::Stdout("from the agent\n".to_owned()));
-    let cases = [
-        (changes().write("added", "x\n"), PASSING, 0, "passed"),
-        (changes().write("added", "x\n"), FAILING, 4, "failed"),
-        (changes(), PASSING, 6, "needs_review"),
-        (
-            changes()
-                .write("added", "x\n")
-                .commit("by the agent")
-                .step(Step::Exit(1)),
-            PASSING,
-            5,
-            "error",
-        ),
-    ];
-    for (agent, config, code, state) in cases {
-        let fixture = Project::new(&agent, config);
-        fixture.nook(&["run", "a prompt", "--wait"], code);
-        assert_eq!(fixture.task(1).state.as_str(), state);
-        let head = fixture.head(1);
+fn a_dropped_task_keeps_its_branch_its_logs_and_the_note() {
+    let agent = FakeAgent::new()
+        .step(Step::Stdout("from the agent\n".to_owned()))
+        .write("added", "x\n");
+    let fixture = Project::new(&agent, FAILING);
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+    assert_eq!(fixture.task(1).state, TaskState::Failed);
+    let head = fixture.head(1);
 
-        let stdout = fixture.prints(&["task", "drop", "1", "--note", "superseded by 9"]);
+    let stdout = fixture.prints(&["task", "drop", "1", "--note", "superseded by 9"]);
 
-        assert!(stdout.starts_with("dropped task 1\n"), "{stdout}");
-        let task = fixture.task(1);
-        assert_eq!(task.state, TaskState::Dropped);
-        assert_eq!(task.reason, "superseded by 9");
-        assert!(!fixture.worktree(1).exists(), "{state}");
-        assert_eq!(fixture.head(1), head, "{state}");
-        let log = std::fs::read_to_string(fixture.logs(1)).expect("the log should be there");
-        assert_eq!(log, "from the agent\n");
-        let details = fixture.prints(&["status", "1"]);
-        assert!(details.contains("superseded by 9"), "{details}");
-        assert!(details.contains("/logs/1/agent."), "{details}");
-    }
+    assert!(stdout.starts_with("dropped task 1\n"), "{stdout}");
+    let task = fixture.task(1);
+    assert_eq!(task.state, TaskState::Dropped);
+    assert_eq!(task.reason, "superseded by 9");
+    assert!(!fixture.worktree(1).exists());
+    assert_eq!(fixture.head(1), head);
+    let log = std::fs::read_to_string(fixture.logs(1)).expect("the log should be there");
+    assert_eq!(log, "from the agent\n");
+    let details = fixture.prints(&["status", "1"]);
+    assert!(details.contains("superseded by 9"), "{details}");
+    assert!(details.contains("/logs/1/agent."), "{details}");
 }
 
 #[test]

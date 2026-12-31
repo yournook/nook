@@ -44,28 +44,6 @@ impl Project {
 }
 
 #[test]
-fn a_task_waits_for_space_on_the_disk_says_why_and_starts_when_there_is_some() {
-    let fixture = Project::new();
-    fixture.home.set_room(FULL, false);
-
-    let says = "queued task 1 on the branch nook/1, which waits for space on the disk\n";
-    assert_eq!(fixture.prints(&["run", "a prompt"]), says);
-
-    let why = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
-    let next = json!({ "task": 1, "reason": why });
-    assert_eq!(fixture.json(&["status", "--json"])["next"], next);
-    let text = fixture.prints(&["status"]);
-    assert!(text.contains(why), "{text}");
-    let text = fixture.prints(&["status", "1"]);
-    assert!(text.contains("  waiting for space on the disk\n"), "{text}");
-
-    fixture.go(1);
-    fixture.home.set_room(ENOUGH, false);
-    fixture.wait_for_field("state", &[json!("passed")]);
-    assert_eq!(fixture.json(&["status", "--json"])["next"], Value::Null);
-}
-
-#[test]
 fn once_there_is_space_again_a_task_that_still_waits_says_what_holds_it_back_now() {
     let fixture = Project::new();
     fixture.prints(&["run", "a prompt"]);

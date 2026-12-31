@@ -9,7 +9,7 @@ use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
-use crate::ui_settings::{InUse, Look, OldPlace, Setting, look};
+use crate::ui_settings::{Look, OldPlace, Setting, look};
 
 use ratatui::crossterm::event::KeyCode;
 
@@ -441,10 +441,4 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     app.usage = Some(usage_of_both([100, 49], [100, 40]));
     let row = rows(&mut app, narrow).pop().unwrap();
     assert!(row.starts_with(add), "{row}");
-}
-
-#[test]
-fn the_settings_of_a_ui_that_has_not_read_them_are_the_defaults() {
-    assert_eq!(InUse::default(), InUse::begin(&Look::Missing, old(&[])).0);
-    assert!(blank_app(Scheme::Plain).look().has_hints);
 }

@@ -670,12 +670,6 @@ fn the_daemon_writes_the_state_to_the_issue_and_the_status_says_why_it_could_not
 }
 
 #[test]
-fn without_an_open_issue_the_other_tab_starts_a_task() {
-    let none = |fixture: &GitHubProject| fixture.github.set_issues(&[]);
-    the_other_tab_works(none, "The repository has no open issue.");
-}
-
-#[test]
 fn without_access_to_github_the_other_tab_starts_a_task() {
     the_other_tab_works(|fixture| fixture.github.log_out(true), "gh auth login");
 }

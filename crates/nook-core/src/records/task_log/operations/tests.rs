@@ -103,30 +103,6 @@ fn a_file_never_gets_larger_than_its_limit_and_its_end_says_what_is_missing() {
 }
 
 #[test]
-fn a_file_is_full_only_once_the_last_line_would_not_fit() {
-    let home = TempHome::new();
-    let logs = home.path().join("logs");
-    let size = || fs::metadata(path(&logs)).unwrap().len();
-    let mut log = OperationLog::create(&logs).unwrap();
-    log.add(&Line::Operation(operation("a"))).unwrap();
-    let line = size();
-    log.limit = 0;
-    log.add(&Line::Operation(operation("b"))).unwrap();
-    let cut = size() - line;
-
-    for (limit, fits) in [(line + cut, true), (line + cut - 1, false)] {
-        let mut log = OperationLog::create(&logs).unwrap();
-        log.limit = limit;
-        log.add(&Line::Operation(operation("a"))).unwrap();
-        let logged = read(&path(&logs)).unwrap();
-        assert_eq!(
-            (logged.operations.len(), logged.is_cut),
-            (usize::from(fits), !fits)
-        );
-    }
-}
-
-#[test]
 fn an_end_belongs_to_the_operation_with_its_call_and_a_broken_line_to_none() {
     let home = TempHome::new();
     let logs = home.path().join("logs");

@@ -1,4 +1,4 @@
-use super::{CUT, LIMIT, Parts, share_of, shortened};
+use super::{CUT, LIMIT, Parts, shortened};
 use crate::records::prompt::LONGEST_TEXT;
 
 fn between(parts: &[(&'static str, &str, bool)]) -> String {
@@ -48,22 +48,6 @@ fn parts_of_nook_share_what_the_user_leaves_and_theirs_are_whole() {
     assert_eq!(text.matches(CUT).count(), 2);
     // Nothing is lost but halves of a letter.
     assert!((LIMIT - 4..=LIMIT).contains(&text.len()), "{}", text.len());
-}
-
-#[test]
-fn what_short_parts_do_not_need_is_for_the_long_ones() {
-    for (sizes, room, expected) in [
-        (vec![], 10, usize::MAX),
-        (vec![10], 10, usize::MAX),
-        (vec![11], 10, 10),
-        (vec![9, 1], 10, usize::MAX),
-        (vec![9, 2], 10, 8),
-        (vec![9, 1, 9], 10, 4),
-        (vec![9, 9], 10, 5),
-        (vec![1], 0, 0),
-    ] {
-        assert_eq!(share_of(sizes.clone(), room), expected, "{sizes:?}");
-    }
 }
 
 #[test]

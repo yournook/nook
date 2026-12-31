@@ -184,64 +184,51 @@ fn a_stopped_task_is_resumed_or_retried_in_one_step_and_it_says_which() {
 /// The user is not there anymore to answer whether to retry it.
 #[test]
 fn a_conversation_that_is_gone_only_at_the_start_leads_to_a_new_one_with_the_text() {
-    for is_dropped in [false, true] {
-        let fixture = CliProject::new();
-        fixture.run_one_that_fails();
-        if is_dropped {
-            // Its worktree is made again, before the agent starts.
-            fixture.nook(&["task", "drop", "1"], 0);
-        }
-        let go = fixture.take_the_slot();
-        let resume = ["task", "resume", "1", "Remove the file.", "--or-retry"];
-        let says = "queued task 1, which then goes on\n";
-        assert_eq!(fixture.prints(&resume), says);
+    let fixture = CliProject::new();
+    fixture.run_one_that_fails();
+    // Its worktree is made again, before the agent starts.
+    fixture.nook(&["task", "drop", "1"], 0);
+    let go = fixture.take_the_slot();
+    let resume = ["task", "resume", "1", "Remove the file.", "--or-retry"];
+    let says = "queued task 1, which then goes on\n";
+    assert_eq!(fixture.prints(&resume), says);
 
-        fixture.forget(1);
-        fs::write(go, "").expect("the task should end");
+    fixture.forget(1);
+    fs::write(go, "").expect("the task should end");
 
-        let passed = fixture.wait_for_state(1, "passed");
-        let first = asked("The word is quince.", Some(1));
-        let parts = json!([first, asked("Remove the file.", Some(2))]);
-        assert_eq!(passed["asked"], parts);
-        assert_eq!(passed["runs"], 2);
-        let said = fixture.agent.remembered();
-        let last = { said.iter() }.find(|said| said.contains("Remove the file."));
-        let last = last.expect("the agent got the text");
-        assert!(last.contains("quince"), "{last}");
-    }
+    let passed = fixture.wait_for_state(1, "passed");
+    let first = asked("The word is quince.", Some(1));
+    let parts = json!([first, asked("Remove the file.", Some(2))]);
+    assert_eq!(passed["asked"], parts);
+    assert_eq!(passed["runs"], 2);
+    let said = fixture.agent.remembered();
+    let last = { said.iter() }.find(|said| said.contains("Remove the file."));
+    let last = last.expect("the agent got the text");
+    assert!(last.contains("quince"), "{last}");
 }
 
 /// The agent that is gone got both texts, so neither is left for the next run by itself.
 #[test]
 fn a_new_conversation_gets_what_was_asked_later_also_without_a_new_text() {
-    for is_gone_at_once in [true, false] {
-        let fixture = CliProject::new();
-        fixture.run_one_that_fails();
-        fixture.agent.will_call(&[bash("echo x >> bad")]);
-        fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
-        fixture.wait_for(1, |task| task["runs"] == 2 && task["state"] == "failed");
+    let fixture = CliProject::new();
+    fixture.run_one_that_fails();
+    fixture.agent.will_call(&[bash("echo x >> bad")]);
+    fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
+    fixture.wait_for(1, |task| task["runs"] == 2 && task["state"] == "failed");
 
-        let resume = ["task", "resume", "1", "--or-retry"];
-        if is_gone_at_once {
-            fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
-            fixture.forget(1);
-            let says = "task 1 cannot be resumed; retrying it in a new conversation\n";
-            assert_eq!(fixture.prints(&resume), says);
-        } else {
-            let go = fixture.take_the_slot();
-            let says = "queued task 1, which then goes on\n";
-            assert_eq!(fixture.prints(&resume), says);
-            fixture.forget(1);
-            fs::write(go, "").expect("the task should end");
-        }
+    let resume = ["task", "resume", "1", "--or-retry"];
+    let go = fixture.take_the_slot();
+    let says = "queued task 1, which then goes on\n";
+    assert_eq!(fixture.prints(&resume), says);
+    fixture.forget(1);
+    fs::write(go, "").expect("the task should end");
 
-        let passed = fixture.wait_for_state(1, "passed");
-        assert_eq!(passed["runs"], 3);
-        let said = fixture.agent.remembered();
-        let last = said.last().expect("it was told something");
-        let at = ["quince", "Keep the name."].map(|text| last.find(text));
-        assert!(at[0].is_some() && at[0] < at[1], "{last}");
-    }
+    let passed = fixture.wait_for_state(1, "passed");
+    assert_eq!(passed["runs"], 3);
+    let said = fixture.agent.remembered();
+    let last = said.last().expect("it was told something");
+    let at = ["quince", "Keep the name."].map(|text| last.find(text));
+    assert!(at[0].is_some() && at[0] < at[1], "{last}");
 }
 
 /// How long the logs are is nothing that the user can do anything about.
@@ -290,40 +277,27 @@ fn a_conversation_that_cannot_be_read_now_is_not_given_up() {
 }
 
 #[test]
-fn a_task_that_waits_before_it_goes_on_also_says_whether_it_was_resumed() {
-    for (is_gone, queued, waits) in [
-        (
-            false,
-            "queued task 1, which then goes on\n",
-            "task 3 waits for task 1 (queued), and then goes on\n",
-        ),
-        (
-            true,
-            "task 1 cannot be resumed; queued it for a retry in a new conversation\n",
-            "task 3 cannot be resumed; it waits for task 1 (queued), and then runs again in a new \
-             conversation\n",
-        ),
-    ] {
-        let fixture = CliProject::new();
-        fixture.agent.will_call(&[bash("echo x >> added")]);
-        fixture.nook(&["run", "the first", "--wait"], 0);
-        fixture.nook(&["run", "beside it", "--wait"], 0);
-        fixture.nook(&["run", "the second", "--after", "1", "--wait"], 0);
-        for id in [1, 3] {
-            if is_gone {
-                fixture.forget(id);
-            }
-            fixture.nook(&["task", "drop", &id.to_string()], 0);
-        }
-        let go = fixture.take_the_slot();
-
-        let again = |id| fixture.prints(&["task", "resume", id, "--or-retry"]);
-        assert_eq!(again("1"), queued);
-        assert_eq!(again("3"), waits);
-
-        fs::write(go, "").expect("the task should end");
-        // Its gate ran, and the task that it is built on has another commit now.
-        let ended = fixture.wait_for_state(3, "needs_review");
-        assert_eq!(ended["signals"][0]["kind"], "earlier_task_changed");
+fn a_task_that_waits_before_it_is_retried_says_that_it_cannot_be_resumed() {
+    let fixture = CliProject::new();
+    fixture.agent.will_call(&[bash("echo x >> added")]);
+    fixture.nook(&["run", "the first", "--wait"], 0);
+    fixture.nook(&["run", "beside it", "--wait"], 0);
+    fixture.nook(&["run", "the second", "--after", "1", "--wait"], 0);
+    for id in [1, 3] {
+        fixture.forget(id);
+        fixture.nook(&["task", "drop", &id.to_string()], 0);
     }
+    let go = fixture.take_the_slot();
+
+    let again = |id| fixture.prints(&["task", "resume", id, "--or-retry"]);
+    let queued = "task 1 cannot be resumed; queued it for a retry in a new conversation\n";
+    assert_eq!(again("1"), queued);
+    let waits = "task 3 cannot be resumed; it waits for task 1 (queued), and then runs again in a \
+                 new conversation\n";
+    assert_eq!(again("3"), waits);
+
+    fs::write(go, "").expect("the task should end");
+    // Its gate ran, and the task that it is built on has another commit now.
+    let ended = fixture.wait_for_state(3, "needs_review");
+    assert_eq!(ended["signals"][0]["kind"], "earlier_task_changed");
 }

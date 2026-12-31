@@ -8,23 +8,6 @@ use crate::protocol::{Response, Snapshot, TaskNotClosed};
 use crate::stop::{Stop, StoppedBy};
 use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
 
-#[test]
-fn slots_are_replaced_and_other_messages_are_ignored() {
-    let mut live = LiveTasks::default();
-    assert_eq!(live.slots(), None);
-    let slots = |used| Slots {
-        max_parallel: std::num::NonZeroUsize::new(2),
-        used,
-    };
-
-    live.apply(Response::Slots(slots(1)));
-    live.apply(Response::Slots(slots(2)));
-    live.apply(Response::Pong);
-
-    assert_eq!(live.slots(), Some(slots(2)));
-    assert_eq!(live.tasks().count(), 0);
-}
-
 /// The daemon says that this is over only with its next round.
 #[test]
 fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {

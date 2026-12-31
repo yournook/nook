@@ -13,8 +13,6 @@ use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-use ratatui::crossterm::event::{Event, KeyCode};
-
 /// A note of an agent, complete and not cut.
 pub(crate) fn note(text: &str) -> AgentNote {
     AgentNote {
@@ -86,8 +84,8 @@ pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
 }
 
 /// The screens of [`with_a_note`], by the name of the picture: the board with its card,
-/// its details, the last message of the agent in them, the question before it is
-/// approved, and the dialog for an issue from the note.
+/// its details, the last message of the agent in them, and the question before it is
+/// approved.
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();
@@ -102,10 +100,6 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
     };
     let mut said = details("");
     go_down_to(&mut said, "last message");
-    let (mut issue, results) = board();
-    open(&mut issue, results.clone(), &text_like_the_design);
-    issue.event(Event::Key(KeyCode::Char('I').into()));
-    give_draft(&mut issue, Ok(note_draft(&results)));
     let (mut card, results) = board();
     give_results(&mut card, results);
     vec![
@@ -113,6 +107,5 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         ("details-note", details("")),
         ("details-last-message", said),
         ("approve-note", details("a")),
-        ("issue-note", issue),
     ]
 }

@@ -8,9 +8,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_protocol::event::WorktreePrepared;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{
-    Change, Changes, ChangesSoFar, Compared, Content, INTERVAL, MAX_FILE, MAX_PATCH, rest_after,
-};
+use super::{Change, Changes, ChangesSoFar, Compared, Content, MAX_FILE, MAX_PATCH};
 use crate::records::config;
 use crate::repository::bases::Bases;
 use crate::repository::prepared::made::{self, LeftOut};
@@ -344,12 +342,6 @@ fn an_edit_is_found_whatever_the_time_of_the_file_says() {
     write("two\n");
 
     assert_eq!(now(&mut changes).total, 1);
-}
-
-#[test]
-fn a_slow_computation_is_followed_by_a_longer_rest() {
-    assert_eq!(rest_after(Duration::ZERO), INTERVAL);
-    assert_eq!(rest_after(Duration::from_secs(3)), Duration::from_secs(12));
 }
 
 #[test]

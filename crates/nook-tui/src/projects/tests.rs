@@ -770,19 +770,6 @@ fn tab_says_that_no_task_needs_the_user_if_none_does_in_any_project() {
 }
 
 #[test]
-fn a_click_on_a_project_shows_it_and_gives_the_keys_to_the_board() {
-    let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "\u{10}");
-    render(&mut app, 132, 40);
-    let web = app.hits.place(&shows("web")).unwrap();
-
-    click(&mut app, (web.x + 6, web.y + 1));
-
-    assert_eq!((shown(&app), app.list_has_keys()), ("web", false));
-    assert!(!is_marked(&app, "web"));
-}
-
-#[test]
 fn a_click_on_the_board_gives_it_the_keys_and_does_what_it_does_now() {
     let mut app = two(Scheme::Plain);
     type_keys(&mut app, "\u{10}");

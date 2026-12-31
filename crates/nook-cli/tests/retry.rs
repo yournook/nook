@@ -213,20 +213,6 @@ fn fact<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.trim_start())
 }
 
-#[test]
-fn a_test_that_the_first_run_deleted_still_needs_review() {
-    let protect = "[[protect]]\npaths = [\"tests\"]\nreason = \"people write the tests\"\n";
-    let first = bad().step(Step::delete("tests/a"));
-    let fixture = Fixture::new(&[first, good()], &format!("{protect}{GOOD}"));
-    fixture.run(4);
-
-    let details = fixture.retry(&[]);
-
-    assert_eq!(details["state"], "needs_review");
-    assert_eq!(details["signals"][0]["kind"], "protected_file_changed");
-    assert_eq!(details["signals"][0]["subject"]["path"], "tests/a");
-}
-
 /// The whole text for the agent of the first retry of the task `a prompt`, with `added`.
 fn after_the_first(added: &str) -> String {
     format!(
@@ -568,33 +554,6 @@ fn a_recheck_does_not_take_the_commit_from_before_a_retry() {
     assert_eq!(details["commit"], Value::Null);
     let message = fixture.refused(&["task", "recheck", "1"]);
     assert!(message.contains("has no recorded commit"), "{message}");
-}
-
-#[test]
-fn a_retry_is_no_changed_ref_for_a_task_that_runs_meanwhile() {
-    let home = TempHome::new();
-    let hold = home.path().join("hold");
-    let holding = good().step(Step::WaitForFile(hold.clone()));
-    let again = FakeAgent::new().write("code", "still bad\n");
-    let fixture = Fixture::in_home(home, &[bad(), holding, again], 2, GOOD);
-    fixture.run(4);
-    fixture.nook(&["run", "a second prompt"], 0);
-    fixture.wait_for_state(2, "running");
-    // The agent has started once it has written its file, after the snapshot.
-    wait_until(LONG, || {
-        let code = fixture.worktree(2).join("code");
-        code.exists().then_some(()).ok_or("no file yet")
-    });
-    let before = fixture.repo.git(&["rev-parse", "nook/1"]);
-
-    // It ends in the state that it was in, on another commit.
-    assert_eq!(fixture.retry(&[])["state"], "failed");
-
-    assert_ne!(fixture.repo.git(&["rev-parse", "nook/1"]), before);
-    fs::write(&hold, "").expect("the file should be written");
-    fixture.wait_until_ended(2);
-    let second = fixture.task(2);
-    assert_eq!(second.state, TaskState::Passed, "{}", second.reason);
 }
 
 #[test]

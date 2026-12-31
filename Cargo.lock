@@ -776,7 +776,6 @@ dependencies = [
  "nook-client",
  "nook-core",
  "nook-protocol",
- "nook-shell",
  "nook-test-support",
  "nook-tui",
  "proptest",

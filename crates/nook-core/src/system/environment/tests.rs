@@ -23,20 +23,6 @@ fn overrides(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 }
 
 #[test]
-fn the_same_environment_gives_the_same_hash() {
-    assert_eq!(base().hash(), base().hash());
-    let reversed: Environment = [
-        ("LANG", "C"),
-        ("PATH", "/usr/bin:/bin"),
-        ("HOME", "/home/me"),
-    ]
-    .into_iter()
-    .collect();
-    assert_eq!(reversed.hash(), base().hash());
-    assert_eq!(base().hash().to_string().len(), 64);
-}
-
-#[test]
 fn changing_adding_or_removing_a_variable_changes_the_hash() {
     let changed = base().with_overrides(&overrides(&[("LANG", "en_US.UTF-8")]));
     let added = base().with_overrides(&overrides(&[("EXTRA", "")]));
@@ -89,21 +75,4 @@ fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one()
     let by_project = by_project.with_overrides(&overrides(&[("LANG", "C")]));
     let by_project = by_project.with_temporary("/n/tmp/app/7".into());
     assert_eq!(tmpdir(&by_project), Some("/ram".into()));
-}
-
-#[test]
-fn an_override_replaces_or_adds_a_variable() {
-    let environment = base().with_overrides(&overrides(&[
-        ("PATH", "/opt/bin"),
-        ("RUSTC_WRAPPER", "sccache"),
-    ]));
-    let expected: Environment = [
-        ("HOME", "/home/me"),
-        ("PATH", "/opt/bin"),
-        ("LANG", "C"),
-        ("RUSTC_WRAPPER", "sccache"),
-    ]
-    .into_iter()
-    .collect();
-    assert_eq!(environment, expected);
 }

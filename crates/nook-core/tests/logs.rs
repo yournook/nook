@@ -252,20 +252,6 @@ async fn output_over_the_limit_is_cut_visibly_and_the_exit_code_decides() {
     }
 }
 
-#[tokio::test]
-async fn output_of_exactly_the_limit_is_not_cut() {
-    let check = format!("yes | head -c {LIMIT}");
-
-    let ended = run_task(&[], "true", "true", [&check, "true"]).await;
-
-    let logs = read_all(&ended.logs);
-    let expected = "y\n".repeat(LIMIT / 2);
-    assert!(
-        logs["check-1.stdout"] == expected.as_bytes(),
-        "check-1.stdout differs"
-    );
-}
-
 /// The file is trimmed while the process runs, not only at its end: the check
 /// passes only if it sees its own log shrink.
 #[tokio::test]

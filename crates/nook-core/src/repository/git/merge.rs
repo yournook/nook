@@ -19,6 +19,24 @@ pub(crate) struct Merged {
     pub(crate) files: Vec<String>,
 }
 
+impl Merged {
+    /// What `git merge-tree` has `printed` with `--name-only` and `-z`, if that is whole. If the merge
+    /// is not `clean`, an empty entry ends the files, and what follows is for a person. Git ends with
+    /// status 1 as for every conflict if it could not write all of that, as on a full disk, and with
+    /// another one if the merge is clean.
+    fn read(clean: bool, printed: &[u8]) -> Option<Self> {
+        let printed = String::from_utf8_lossy(printed);
+        let mut entries = printed.split_terminator('\0').map(str::to_owned);
+        let tree = entries.next()?;
+        let mut files: Vec<String> = entries.collect();
+        if !clean {
+            let end = files.iter().position(String::is_empty)?;
+            files.truncate(end);
+        }
+        Some(Self { tree, files })
+    }
+}
+
 /// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
 ///
 /// The attributes come from `base`, a commit of the base branch. Without one, Git reads them where
@@ -30,13 +48,9 @@ pub(crate) fn merge(repo: &Path, base: &str, ours: &str, theirs: &str) -> Result
 
 /// Like [`merge`], but in the repository of what `git` returns.
 pub(crate) fn merge_with(git: impl Fn() -> Git, ours: &str, theirs: &str) -> Result<Merged, Error> {
-    let options = ["--name-only", "--no-messages", "-z"];
-    let output = merge_tree(git, &options, [ours, theirs])?;
-    let output = String::from_utf8_lossy(&output.stdout);
-    let mut entries = output.split('\0').filter(|entry| !entry.is_empty());
-    let tree = entries.next().unwrap_or_default().to_owned();
-    let files = entries.map(str::to_owned).collect();
-    Ok(Merged { tree, files })
+    let output = merge_tree(git, &["--name-only", "-z"], [ours, theirs])?;
+    Merged::read(output.status.success(), &output.stdout)
+        .ok_or_else(|| Error::git("merge-tree", "it could not write its whole answer"))
 }
 
 /// Whether `git merge-tree` could merge, also with a conflict. It also ends with 1 if it does not know

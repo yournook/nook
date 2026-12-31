@@ -614,7 +614,7 @@ impl Killed {
     fn before_the_move(&self) {
         self.git(&["reset", "-q", "--hard", &self.own]);
         self.has(OWN);
-        let note = format!("{} {}\0\0\0new\n", self.own, self.merged);
+        let note = format!("{} {}\0\0\0new\0end", self.own, self.merged);
         let git_dir = self.git(&["rev-parse", "--absolute-git-dir"]);
         fs::write(format!("{git_dir}/nook-index-is-from"), note).unwrap();
     }

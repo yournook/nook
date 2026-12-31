@@ -1,4 +1,6 @@
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::ffi::OsStringExt as _;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
@@ -6,6 +8,10 @@ use std::process::Command;
 use std::time::UNIX_EPOCH;
 
 use nook_test_support::{TempHome, TestRepo, isolate_git, kill_process_group, run_until_stopped};
+use proptest::collection::{btree_map, vec};
+use proptest::option;
+use proptest::prelude::*;
+use proptest::sample::{Index, select};
 
 use super::*;
 use crate::system::supervisor::Joining;
@@ -158,9 +164,8 @@ fn whoever_opens_the_worktree_after_a_move_without_the_index_brings_it_up_to_dat
     assert_eq!(fixture.status(), "M  mine", "what is staged stays");
     assert!(!fixture.home.path().join("index.own").exists());
 
-    // The daemon can also end between the index and the note, and an older one wrote it so.
-    let note = format!("{} {}\n", fixture.old, fixture.newer);
-    fs::write(fixture.in_git_dir(NOTE), note).unwrap();
+    // The daemon can also end between the index and the note.
+    fixture.note(&[], None);
     fixture.goes_on();
     assert_eq!(fixture.status(), "M  mine");
 }
@@ -269,15 +274,15 @@ fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
     let Fixture { old, newer, .. } = &fixture;
     for content in [
         "",
-        "\n",
-        &format!("{old}\n"),
-        &format!("{old} \n"),
-        &format!(" {newer}\n"),
+        &format!("{old}\0\0end"),
+        &format!("{old} \0\0end"),
+        &format!(" {newer}\0\0end"),
         &format!("{old} {newer}"),
-        &format!("{old} {newer}\0\0new"),
-        &format!("--help {newer}\n"),
-        &format!("{old} HEAD\n"),
-        &format!("{old} {newer} \u{e9}\n"),
+        // The path goes on after the line break.
+        &format!("{old} {newer}\0\0\0new\n"),
+        &format!("--help {newer}\0\0end"),
+        &format!("{old} HEAD\0\0end"),
+        &format!("{old} {newer} \u{e9}\0\0end"),
     ] {
         fs::write(fixture.in_git_dir(NOTE), content).unwrap();
         fixture.goes_on();
@@ -285,32 +290,43 @@ fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
     }
 }
 
-#[test]
-fn a_note_is_read_as_it_was_written() {
-    let note = Note {
-        old: "01d".to_owned(),
-        new: "4e3".to_owned(),
-        mover: Some(Mover {
-            group: 12,
-            boot: "boot".to_owned(),
-            started: Some("Fri Dec 5 09:01:02 2026".to_owned()),
-        }),
-        added: [
-            (" a b".into(), None),
-            ("c\nd".into(), Some((-1, 2, 3))),
-            ("e".into(), Some((4, 5, 6))),
-        ]
-        .into(),
-    };
-    assert_eq!(Note::read(&note.content()), Some(note));
-    let short = Note {
-        old: "01d".to_owned(),
-        new: "4e3".to_owned(),
-        mover: None,
-        added: Added::new(),
-    };
-    assert_eq!(Note::read(b"01d 4e3\n").as_ref(), Some(&short));
-    assert_eq!(Note::read(&short.content()), Some(short));
+/// Any name that a file can have. Many have a part of what is around it in a note.
+fn path() -> impl Strategy<Value = PathBuf> {
+    let of_a_note = select(vec!["\n", "end", " ", "1 2 3"]);
+    let part = prop_oneof![
+        of_a_note.prop_map(|part| part.as_bytes().to_vec()),
+        vec(1..=u8::MAX, 1..3),
+    ];
+    vec(part, 1..4).prop_map(|parts| OsString::from_vec(parts.concat()).into())
+}
+
+prop_compose! {
+    fn note()(
+        [old, new] in ["[0-9a-f]{1,3}", "[0-9a-f]{1,3}"],
+        mover in option::of((any::<u32>(), "[0-9A-F-]{1,3}", option::of("[A-Z0-9: ]{1,3}"))),
+        added in btree_map(path(), option::of(any::<Written>()), 0..3),
+    ) -> Note {
+        let mover = mover.map(|(group, boot, started)| Mover { group, boot, started });
+        Note { old, new, mover, added }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_note_is_read_as_it_was_written_and_only_if_it_is_whole(
+        note in note(),
+        at in any::<Index>(),
+        other in vec(any::<u8>(), 0..5),
+    ) {
+        let mut content = note.content();
+        for cut in 0..content.len() {
+            prop_assert_eq!(Note::read(&content[..cut]), None);
+        }
+        prop_assert_eq!(Note::read(&content), Some(note));
+        // An agent can write anything there, and that must not stop the daemon.
+        content.splice(at.index(content.len()).., other);
+        Note::read(&content);
+    }
 }
 
 #[test]

@@ -7,12 +7,16 @@ use std::process::Command;
 
 use nook_protocol::event::BuiltOn;
 use nook_test_support::{TempHome, TestRepo, isolate_git};
+use proptest::collection::vec;
+use proptest::prelude::*;
+use proptest::sample::select;
 
 use super::{
     Entry, MARKER, OpenConflict, Sides, Unmerged, files_left, left_unmerged, marked, not_changed,
     not_solved, note_never_text, unmerged, unsolved,
 };
 use crate::records::task::history::History;
+use crate::repository::git::git;
 use crate::repository::task_git::TaskGit;
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::earlier::event::samples::{sample_base_conflict, sample_built_on};
@@ -45,6 +49,11 @@ fn only_a_complete_block_at_the_beginning_of_lines_counts() {
             "<<<<<<<< a\n=======\n========\n>>>>>>> x\n>>>>>>>> b\n",
             vec!["<<<<<<<< a\n=======\n========\n>>>>>>> x\n>>>>>>>> b\n"],
         ),
+        // The second line is one of a side.
+        (
+            "<<<<<<< a\n<<<<<<<< x\n=======\n>>>>>>> b\n",
+            vec!["<<<<<<< a\n<<<<<<<< x\n=======\n>>>>>>> b\n"],
+        ),
         ("<<<<<< a\n======\n>>>>>> b\n", vec![]),
         // One part is missing, or the order is another one.
         ("<<<<<<< a\n>>>>>>> b\n", vec![]),
@@ -75,6 +84,47 @@ fn each_block_counts_also_one_in_another_one() {
     assert_eq!(blocks(open), ["<<<<<<< x\n=======\n>>>>>>> b\n"]);
     let open = "<<<<<<< a\n=======\n<<<<<<< x\n>>>>>>> b\n";
     assert_eq!(blocks(open), [open]);
+}
+
+/// A text in which many lines are like markers of this `length`, or of the next one.
+fn text(length: usize) -> impl Strategy<Value = String> {
+    let sign = select(vec!["<", "=", ">", "|"]);
+    let like_a_marker = (sign, length..=length + 1, select(vec!["", " a", "x"]));
+    let line = prop_oneof![
+        like_a_marker.prop_map(|(sign, length, rest)| sign.repeat(length) + rest),
+        "[ab]?",
+    ];
+    let end = select(vec!["\n", "\r\n"]);
+    (vec(line, 0..4), end, any::<bool>())
+        .prop_map(|(lines, end, is_ended)| lines.join(end) + if is_ended { end } else { "" })
+}
+
+proptest! {
+    // Each starts Git.
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn what_git_could_not_merge_has_a_block_that_no_side_had(
+        (length, texts) in (1..10_usize).prop_flat_map(|length| {
+            (Just(length), [text(length), text(length), text(length)])
+        }),
+    ) {
+        let home = TempHome::new();
+        let names = ["ours", "base", "theirs"];
+        for (name, text) in names.iter().zip(&texts) {
+            fs::write(home.path().join(name), text).unwrap();
+        }
+        let size = format!("--marker-size={length}");
+        let merged = git(home.path(), ["merge-file", "-p", &size]).args(names).output().unwrap();
+
+        // It ends with the number of conflicts, or with 255.
+        let conflicts = merged.status.code().unwrap();
+        prop_assert!(conflicts < 128, "{merged:?}");
+        let [ours, _, theirs] = texts.map(|text| marked(text.as_bytes(), length));
+        let mut found = marked(&merged.stdout, length);
+        found.retain(|block| !ours.contains(block) && !theirs.contains(block));
+        prop_assert!(conflicts == 0 || !found.is_empty(), "{merged:?}");
+    }
 }
 
 fn file(object: &str) -> Entry {

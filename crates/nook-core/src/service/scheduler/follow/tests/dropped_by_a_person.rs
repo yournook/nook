@@ -75,7 +75,7 @@ impl Fixture {
         let head = self.repo.git(&["rev-parse", "nook/1"]);
         let merged = self.repo.write("theirs", "theirs\n").commit("merge");
         let note = self.git_dir().join("nook-index-is-from");
-        fs::write(&note, format!("{head} {merged}\n")).unwrap();
+        fs::write(&note, format!("{head} {merged}\0\0end")).unwrap();
     }
 }
 
@@ -205,7 +205,7 @@ async fn a_drop_brings_an_index_from_before_an_update_up_to_date() {
     let head = fixture.repo.git(&["rev-parse", "nook/1"]);
     let before = fixture.repo.git(&["rev-parse", "nook/1^"]);
     let note = fixture.git_dir().join("nook-index-is-from");
-    fs::write(&note, format!("{before} {head}\n")).unwrap();
+    fs::write(&note, format!("{before} {head}\0\0end")).unwrap();
     fixture.drop_task_1().await;
     assert_eq!(fixture.on_the_branch("left"), "not committed");
     assert_eq!(fixture.on_the_branch("code"), "mine");

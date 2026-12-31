@@ -39,8 +39,7 @@ const NOTE: &str = "nook-index-is-from";
 const NEW_FILES: &str = "nook-new-files";
 
 /// What is noted before a move: `<old> <new>`, the [`Mover`], and each file that only the new commit
-/// has, after what it was before. A zero byte is between them, and a line break at the end. An older
-/// version of Nook wrote only the two commits.
+/// has, after what it was before. A zero byte is between them, and before the [`END`].
 #[derive(Debug, PartialEq, Eq)]
 struct Note {
     /// The commit that the index is from.
@@ -50,6 +49,10 @@ struct Note {
     mover: Option<Mover>,
     added: Added,
 }
+
+/// What the note ends with, where another file would begin with what it was before. No part of a path
+/// can be taken for that, because a path has no zero byte.
+const END: &[u8] = b"end";
 
 /// The files that only the new commit has. One that was in the worktree before the move is with what
 /// it was then. While it is still that, it is not from the move, but somebody's own, such as an
@@ -375,21 +378,22 @@ impl Note {
             content.extend(format!("\0{}\0", written.unwrap_or_default()).bytes());
             content.extend(path.as_os_str().as_bytes());
         }
-        content.push(b'\n');
+        content.push(0);
+        content.extend(END);
         content
     }
 
     /// What `content` says, if it is whole.
     fn read(content: &[u8]) -> Option<Self> {
-        let mut parts = content.strip_suffix(b"\n")?.split(|&byte| byte == 0);
+        let mut parts = content.split(|&byte| byte == 0);
         let (old, new) = str::from_utf8(parts.next()?).ok()?.split_once(' ')?;
         // An agent can write one too, and Git must not take it for an option.
         let is_commit = |it: &str| !it.is_empty() && it.chars().all(|it| it.is_ascii_hexdigit());
         if !is_commit(old) || !is_commit(new) {
             return None;
         }
-        let mover = parts.next().and_then(|mover| {
-            let mut mover = str::from_utf8(mover).ok()?.splitn(3, ' ');
+        let mover = str::from_utf8(parts.next()?).ok().and_then(|mover| {
+            let mut mover = mover.splitn(3, ' ');
             Some(Mover {
                 group: mover.next()?.parse().ok()?,
                 boot: mover.next()?.to_owned(),
@@ -397,7 +401,12 @@ impl Note {
             })
         });
         let mut added = Added::new();
-        while let (Some(written), Some(path)) = (parts.next(), parts.next()) {
+        loop {
+            let written = parts.next()?;
+            if written == END {
+                break;
+            }
+            let path = parts.next()?;
             let written = str::from_utf8(written).ok().and_then(|written| {
                 let mut numbers = written.split(' ');
                 Some((

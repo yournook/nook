@@ -2,6 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use nook_test_support::{TempHome, TestRepo, git as git_in};
+use proptest::collection::vec;
+use proptest::prelude::*;
 
 use super::super::git;
 use super::*;
@@ -272,4 +274,24 @@ fn a_commit_that_is_not_there_is_an_error_that_names_it() {
     let error = merged.unwrap_err().to_string();
     assert!(error.contains("merge-tree"), "{error}");
     assert!(error.contains(&missing), "{error}");
+}
+
+proptest! {
+    #[test]
+    fn a_conflict_is_only_read_if_all_its_files_are_there(
+        files in vec("[^\0]{1,3}", 0..4),
+        for_a_person in ".{0,9}",
+    ) {
+        let list: String = files.iter().flat_map(|file| [file.as_str(), "\0"]).collect();
+        let whole = format!("7ree\0{list}\0");
+        let printed = format!("{whole}{for_a_person}");
+
+        let merged = Merged::read(false, printed.as_bytes()).unwrap();
+        prop_assert_eq!(merged.tree, "7ree");
+        prop_assert_eq!(merged.files, files);
+        for cut in 0..whole.len() {
+            let merged = Merged::read(false, &whole.as_bytes()[..cut]);
+            prop_assert!(merged.is_none(), "{merged:?}");
+        }
+    }
 }

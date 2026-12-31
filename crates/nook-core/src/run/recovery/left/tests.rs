@@ -881,7 +881,7 @@ fn whether_a_merge_was_interrupted_is_left_to_the_checks() {
     let merged = fixture.repo.git(&merge);
     let git_dir = git(&fixture.worktree, &["rev-parse", "--absolute-git-dir"]);
     let note = PathBuf::from(git_dir).join("nook-index-is-from");
-    fs::write(&note, format!("{} {merged}\n", fixture.head)).unwrap();
+    fs::write(&note, format!("{} {merged}\0\0end", fixture.head)).unwrap();
     let file = fixture.worktree.join("code");
     fs::write(&file, "theirs\n").unwrap();
 

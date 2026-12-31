@@ -438,9 +438,8 @@ fn marked(text: &[u8], shortest: usize) -> BTreeSet<Vec<u8>> {
                 has_both: false,
             });
         } else if let Some(length) = marker(line, b'=').filter(|&length| length == line.len()) {
-            if let Some(last) = open.last_mut()
-                && last.length == length
-            {
+            // A line of a side can look like the beginning of a block with other markers.
+            if let Some(last) = open.iter_mut().rfind(|it| it.length == length) {
                 last.has_both = true;
             }
         } else if let Some(length) = marker(line, b'>')

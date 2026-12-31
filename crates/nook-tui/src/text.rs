@@ -70,12 +70,21 @@ pub(crate) fn fit_end(raw: &str, columns: usize) -> String {
 pub(crate) fn wrap(raw: &str, columns: usize, rows: usize) -> Vec<String> {
     let (text, mut is_cut) = start_of(raw, looked_at(columns.saturating_mul(rows)));
     let mut lines: Vec<String> = Vec::new();
+    // How wide the last line is. Measuring it again for each grapheme takes long.
+    let mut used = 0;
     for grapheme in text.graphemes(true) {
+        let more = width(grapheme);
         match lines.last_mut() {
             // Nothing of this width can be shown on a line.
-            _ if width(grapheme) > columns => is_cut = true,
-            Some(line) if width(line) + width(grapheme) <= columns => line.push_str(grapheme),
-            _ => lines.push(grapheme.to_owned()),
+            _ if more > columns => is_cut = true,
+            Some(line) if used + more <= columns => {
+                line.push_str(grapheme);
+                used += more;
+            }
+            _ => {
+                lines.push(grapheme.to_owned());
+                used = more;
+            }
         }
     }
     limited(lines, columns, rows, is_cut)

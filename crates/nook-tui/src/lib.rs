@@ -51,6 +51,7 @@ mod new_project_view;
 mod no_resume;
 mod notice;
 mod notify;
+mod pace;
 mod parts;
 mod patch;
 mod preview;
@@ -111,6 +112,7 @@ use crate::clipboard::Clipboard;
 use crate::daemon::Access;
 use crate::late_answer::{Events, next_event};
 use crate::notify::Notifier;
+use crate::pace::Pace;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
 use crate::space::{Spaces, ToFollow};
@@ -396,24 +398,37 @@ fn event_loop(
     followers: &Followers,
 ) -> anyhow::Result<()> {
     let mut asked = None;
+    let mut pace = Pace::new(Instant::now());
+    // How long the next drawing still waits for more output of an agent.
+    let mut held = Duration::ZERO;
     loop {
         if !is_taken() {
             bail!("the terminal was given back because a thread panicked");
         }
-        app.waits = followers.access.waits.notable(Instant::now());
-        terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
-        app.settle_talk();
-        app.settle_sign_in();
-        app.settle_selection();
-        pass_on(&mut app, &mut long, todo, followers);
+        if held.is_zero() {
+            app.waits = followers.access.waits.notable(Instant::now());
+            terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
+            pace.drawn(Instant::now());
+            app.settle_talk();
+            app.settle_sign_in();
+            app.settle_selection();
+            pass_on(&mut app, &mut long, todo, followers);
+        }
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
-        match receiver.recv_timeout(patience(&app, Instant::now())) {
+        let within = patience(&app, Instant::now());
+        let within = if held.is_zero() {
+            within
+        } else {
+            within.min(held)
+        };
+        match receiver.recv_timeout(within) {
             Ok(message) => messages.push(message),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),
         }
         messages.extend(receiver.try_iter());
+        held = pace.hold(&messages, Instant::now());
         app.clock = SystemTime::now();
         for message in messages {
             match message {

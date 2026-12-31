@@ -14,7 +14,7 @@ use super::Issue;
 pub use nook_protocol::issue::known::*;
 
 /// How many issues are asked for by their numbers at once. GitHub limits how much one may
-/// ask for, and the others have their turn a minute later.
+/// ask for, and the others have their turn in the next request.
 pub(crate) const NAMED: usize = 50;
 
 /// The text of an issue as of its change at `changed_at`.
@@ -110,7 +110,7 @@ impl KnownIssue {
 #[derive(Debug, Default)]
 pub(crate) struct KnownIssues {
     issues: BTreeMap<u64, KnownIssue>,
-    /// Those that are not as they were at first.
+    /// Those that are not as they were when they were saved last.
     changed: BTreeSet<u64>,
 }
 
@@ -192,9 +192,14 @@ impl KnownIssues {
             && known.is_some_and(|known| known.belongs_to(label) && !known.is_missing)
     }
 
-    /// The issues that have changed since [`KnownIssues::new`].
+    /// The issues that have changed since [`KnownIssues::new`] or [`KnownIssues::note_saved`].
     pub(crate) fn changed(&self) -> impl Iterator<Item = &KnownIssue> {
         self.changed.iter().map(|number| &self.issues[number])
+    }
+
+    /// Notes that what has [`changed`](KnownIssues::changed) is in the database.
+    pub(crate) fn note_saved(&mut self) {
+        self.changed.clear();
     }
 
     fn put(&mut self, issue: KnownIssue) {

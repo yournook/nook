@@ -1,8 +1,11 @@
-use nook_test_support::{FakeGitHub, TempHome, TestRepo};
+use std::fs;
+
+use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until_exists, write_executable};
+use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{Issue, NamedIssue, named_issue};
+use super::{Issue, NamedIssue, OpenIssues, named_issue, open_issues};
 use crate::records::store::fixture::{Fixture, created};
 use crate::system::environment::Environment;
 
@@ -37,6 +40,82 @@ fn named(
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     let found = runtime.block_on(async { spawn_blocking(work).await });
     found.unwrap().map_err(|error| error.to_string())
+}
+
+/// What nook lists if GitHub has these numbers on its pages, and `gh` runs `before` with the
+/// number of the page in `$page` before it answers. A page that is not there is an error.
+fn listed(pages: &[Vec<u64>], before: &str) -> Result<OpenIssues, String> {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
+    let dir = home.path().display();
+    for (page, numbers) in (1..).zip(pages) {
+        let entry = |number: &u64| {
+            json!({
+                "number": number, "html_url": "", "title": "", "body": null, "labels": [],
+                "state": "open",
+            })
+        };
+        let entries: Value = numbers.iter().map(entry).collect();
+        fs::write(home.path().join(page.to_string()), entries.to_string()).unwrap();
+    }
+    let gh = format!(
+        "#!/bin/sh\ncd '{dir}' || exit\npage=${{4##*=}}\n: > \"asked-$page\"\n{before}\n\
+         cat \"$page\"\n"
+    );
+    fs::create_dir(home.path().join("bin")).unwrap();
+    write_executable(&home.path().join("bin/gh"), &gh);
+    let path = format!("{dir}/bin:{}", std::env::var("PATH").unwrap());
+    let environment = Environment::from_iter([("PATH", path), ("HOME", dir.to_string())]);
+    let repo = repo.path().to_owned();
+    let work = move || open_issues(&repo, &environment);
+    let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+    let found = runtime.block_on(async { spawn_blocking(work).await });
+    fs::write(home.path().join("listed"), "").unwrap();
+    found.unwrap().map_err(|error| error.to_string())
+}
+
+fn numbers(listed: &OpenIssues) -> Vec<u64> {
+    let issues = listed.issues.iter();
+    issues.map(|listed| listed.issue.number).collect()
+}
+
+/// The first of the other pages is answered only once all of them were asked for.
+#[test]
+fn the_pages_after_a_full_one_are_asked_for_at_once_and_listed_in_order() {
+    // Somebody opened an issue after the first page was read, so the second one begins with the
+    // last issue of the first.
+    let page = |page: u64| {
+        let first = 2000 - 100 * page + u64::from(page > 0);
+        (first - 99..=first).rev().collect()
+    };
+    let pages: Vec<Vec<u64>> = (0..10).map(page).collect();
+    let all = (2..=10).map(|page| wait_until_exists(&format!("asked-{page}")));
+    let all = all.collect::<Vec<_>>().join("\n");
+    let before = format!("if [ \"$page\" = 2 ]; then\n{all}\nfi");
+    let listed = listed(&pages, &before).unwrap();
+    assert_eq!(numbers(&listed), (1002..=2000).rev().collect::<Vec<_>>());
+    assert!(listed.has_more);
+}
+
+#[test]
+fn pages_after_the_last_one_are_neither_waited_for_nor_an_error() {
+    let pages = [(51..=150).rev().collect(), (1..=50).rev().collect()];
+    // Page 3 has no answer before the list is there, and the later ones fail.
+    let before = format!(
+        "if [ \"$page\" = 3 ]; then {}; fi",
+        wait_until_exists("listed")
+    );
+    let listed = listed(&pages, &before).unwrap();
+    assert_eq!(numbers(&listed), (1..=150).rev().collect::<Vec<_>>());
+    assert!(!listed.has_more);
+}
+
+#[test]
+fn a_page_that_cannot_be_read_is_an_error_and_no_shorter_list() {
+    let pages = [101, 1].map(|first| (first..first + 100).collect());
+    let error = listed(&pages, "").unwrap_err();
+    assert!(error.contains("No such file"), "{error}");
 }
 
 #[test]

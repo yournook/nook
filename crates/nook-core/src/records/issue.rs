@@ -16,10 +16,13 @@
 //! them, see `service/scheduler/follow/label.rs`.
 
 use std::collections::HashSet;
+use std::panic::resume_unwind;
 use std::path::Path;
 
 use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
+use tokio::runtime::Handle;
+use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::repository::github::{GitHub, nullable, repository_of};
@@ -89,28 +92,42 @@ struct Label {
 /// Asks GitHub for the open issues of the repository that `repo` pushes to.
 pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<OpenIssues, Error> {
     let repository = repository_of(repo)?;
-    let github = GitHub {
-        environment,
-        repository: &repository,
+    let page = |page: usize| {
+        let (environment, repository) = (environment.clone(), repository.clone());
+        move || -> Result<Vec<Entry>, Error> {
+            let github = GitHub {
+                environment: &environment,
+                repository: &repository,
+            };
+            github.get(&format!("issues?state=open&per_page={PAGE}&page={page}"))
+        }
     };
+    let mut entries = page(1)()?;
+    let mut others = Vec::new();
+    if entries.len() == PAGE {
+        // All at once, because GitHub does not say how many there are.
+        others.extend((2..=PAGES).map(|number| spawn_blocking(page(number))));
+    }
+    let mut others = others.into_iter();
     let mut issues = Vec::new();
     // An issue that is opened meanwhile moves the last one of a page to the next page.
     let mut seen = HashSet::new();
-    let mut has_more = true;
-    for page in 1..=PAGES {
-        let path = format!("issues?state=open&per_page={PAGE}&page={page}");
-        let entries: Vec<Entry> = github.get(&path)?;
-        has_more = entries.len() == PAGE;
+    let has_more = loop {
+        let is_full = entries.len() == PAGE;
         issues.extend(
             entries
                 .into_iter()
                 .filter(|entry| entry.pull_request.is_none() && seen.insert(entry.number))
                 .map(OpenIssue::from),
         );
-        if !has_more {
-            break;
-        }
-    }
+        // What comes after the last page is not waited for, and an error there means nothing.
+        let next = others.next().filter(|_| is_full);
+        let Some(next) = next else {
+            break is_full;
+        };
+        let next = Handle::current().block_on(next);
+        entries = next.unwrap_or_else(|error| resume_unwind(error.into_panic()))?;
+    };
     Ok(OpenIssues { issues, has_more })
 }
 

@@ -865,8 +865,33 @@ async fn the_command_reads_the_texts_of_all_issues_at_once() {
     let (sync, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
     assert_eq!(sync.left_out.len(), 120);
     assert_eq!(tasks, []);
-    // One round for the list, and three for the texts, 50 at a time. The list has two pages.
-    assert_eq!(fixture.questions(), 4 * 2);
+    // Two for the pages of the list, and three for the texts, 50 at a time.
+    assert_eq!(fixture.questions(), 2 + 3);
+}
+
+#[tokio::test]
+async fn the_command_keeps_the_texts_that_it_read_before_a_failure() {
+    let fixture = Fixture::new();
+    let issues: Vec<_> = (1..=120)
+        .map(|number| LabeledIssue {
+            number,
+            ..of_a_stranger(OLD)
+        })
+        .collect();
+    fixture.github.set_labeled_issues(&issues);
+
+    fixture.github.break_issue(Some(60));
+    let (sync, _) = fixture.scheduler.sync_issues(project()).await.unwrap();
+    assert_eq!(sync.problem.as_deref(), Some("No access"));
+    let waiting: Vec<_> = sync.left_out.iter().map(|issue| issue.number).collect();
+    assert_eq!(waiting, (1..=50).collect::<Vec<_>>());
+
+    fixture.github.break_issue(None);
+    let asked = fixture.github.named_issues().len();
+    let (sync, _) = fixture.scheduler.sync_issues(project()).await.unwrap();
+    assert_eq!((sync.problem, sync.left_out.len()), (None, 120));
+    let again = &fixture.github.named_issues()[asked..];
+    assert_eq!(again, (51..=120).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -882,13 +907,13 @@ async fn the_command_ends_although_the_list_goes_on_lacking_an_open_issue() {
     fixture.scheduler.sync_issues(project()).await.unwrap();
 
     // The first answer of a round says what became of the issue, and then the second page
-    // of the list lacks it again. So no round settles it.
+    // of the list lacks it again.
     issues[101].is_listed = false;
     fixture.github.set_labeled_issues(&issues);
     let questions = fixture.questions();
     let synced = timeout(LONG, fixture.scheduler.sync_issues(project())).await;
     let (sync, _) = synced.expect("the command should end").unwrap();
     assert_eq!(sync.problem, None);
-    // Three rounds, and one more for each whole 50 of the 101 issues in the list.
-    assert_eq!(fixture.questions() - questions, 5 * 2);
+    // Two for the pages of the list, and one for that issue.
+    assert_eq!(fixture.questions() - questions, 2 + 1);
 }

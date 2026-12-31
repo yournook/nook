@@ -2,7 +2,8 @@
 //!
 //! The first request of a round has the first page of the list, and by their numbers the
 //! issues that the rounds before left open. So one request is enough unless more issues
-//! have the label than fit into a page. What an answer lacks changes nothing that is known.
+//! have the label than fit into a page, or many of them are new, see [`Round::finish`]. What an
+//! answer lacks changes nothing that is known.
 
 use std::collections::HashSet;
 use std::time::SystemTime;
@@ -11,7 +12,7 @@ use super::{Round, detail_of};
 use crate::Error;
 use crate::records::config::IssueLabels;
 use crate::records::issue::answer::{Page, list, named, read_list, read_named};
-use crate::records::issue::known::{IssueSync, KnownIssues};
+use crate::records::issue::known::{IssueSync, KnownIssues, NAMED};
 use crate::records::store::EventStore;
 use crate::repository::github::{Answers, GitHub, Part, repository_of};
 use crate::system::environment::Environment;
@@ -129,14 +130,18 @@ impl Reading {
         }
         // They are as new as the list and have the texts, so they come after it.
         if is_first {
-            match read_named(answers, &self.repository, &self.named) {
-                Ok(issues) => {
-                    for (number, issue) in issues {
-                        self.known.take_named(number, issue);
-                    }
+            self.take_named(answers);
+        }
+    }
+
+    fn take_named(&mut self, answers: &mut Answers) {
+        match read_named(answers, &self.repository, &self.named) {
+            Ok(issues) => {
+                for (number, issue) in issues {
+                    self.known.take_named(number, issue);
                 }
-                Err(error) => self.sync.problem = Some(detail_of(error)),
             }
+            Err(error) => self.sync.problem = Some(detail_of(error)),
         }
     }
 
@@ -176,14 +181,27 @@ impl Reading {
         }
     }
 
-    /// How many issues the list has.
-    pub(super) fn count(&self) -> usize {
-        self.listed.len()
+    /// Whether the first request asked for as many texts as it may, so there can be more.
+    pub(super) fn has_many_new(&self) -> bool {
+        self.named.len() == NAMED
     }
 
-    /// Whether another round has nothing to ask for by its number, or cannot.
-    pub(super) fn is_complete(&self) -> bool {
-        self.has_failed() || self.known.to_ask(&self.sync.label).is_empty()
+    /// Asks for texts that are still missing, some at a time, and not for the list again.
+    /// Returns whether there were any to ask for.
+    pub(super) fn read_more(&mut self, environment: &Environment) -> bool {
+        self.named = self.known.to_ask(&self.sync.label);
+        if self.has_failed() || self.named.is_empty() {
+            return false;
+        }
+        let github = GitHub {
+            environment,
+            repository: &self.repository,
+        };
+        match github.ask(&[named(&self.named)]) {
+            Ok(mut answers) => self.take_named(&mut answers),
+            Err(error) => self.fail(detail_of(error)),
+        }
+        true
     }
 
     /// Whether something could not be read.
@@ -192,7 +210,9 @@ impl Reading {
     }
 
     /// Keeps what was read.
-    pub(super) fn save(&self, store: &mut EventStore) -> Result<(), Error> {
-        store.save_issues(&self.sync, self.known.changed())
+    pub(super) fn save(&mut self, store: &mut EventStore) -> Result<(), Error> {
+        store.save_issues(&self.sync, self.known.changed())?;
+        self.known.note_saved();
+        Ok(())
     }
 }

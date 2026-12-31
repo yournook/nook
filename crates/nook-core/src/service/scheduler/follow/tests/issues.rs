@@ -300,17 +300,13 @@ async fn more_issues_than_fit_into_one_answer_are_all_read() {
     fixture.memory = Some(Memory::default());
     let questions = fixture.questions();
     fixture.round().await;
-    assert_eq!(fixture.questions() - questions, 3);
+    // The first of the three pages comes with 50 texts, and the other 151 need four requests.
+    assert_eq!(fixture.questions() - questions, 3 + 4);
     assert_eq!(fixture.issues().len(), 201);
     assert!(fixture.sync().last_read.is_some());
-    // Their texts come 50 at a time.
-    assert_eq!(fixture.github.named_issues(), (1..=50).collect::<Vec<_>>());
+    assert_eq!(fixture.github.named_issues(), (1..=201).collect::<Vec<_>>());
 
     // A part of a list says nothing about the issues that it lacks.
-    for _ in 0..4 {
-        fixture.round().await;
-    }
-    assert_eq!(fixture.github.named_issues().len(), 201);
     let issues = fixture.issues();
     for page in 1..=3 {
         fixture.memory = Some(Memory::default());

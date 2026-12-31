@@ -23,9 +23,7 @@ use crate::records::config::load_project;
 use crate::records::issue::Issue;
 use crate::records::issue::agreement;
 use crate::records::issue::agreement::Agreement;
-use crate::records::issue::known::{
-    IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED,
-};
+use crate::records::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut};
 use crate::records::prompt::ensure_fits;
 use crate::records::queue::Priority;
 use crate::records::task::{Task, TaskId};
@@ -59,17 +57,10 @@ impl Scheduler {
                 log_tries: &mut HashMap::new(),
             };
             let mut touched = BTreeSet::new();
-            // The texts of new issues come one round later, some at a time. The limit is for
-            // issues that change all the time.
-            for number in 1.. {
-                let Some(mut reading) = round.start_reading(Ok(Some(labels.clone())))? else {
-                    break;
-                };
+            if let Some(mut reading) = round.start_reading(Ok(Some(labels.clone())))? {
                 reading.read_all(&this.0.environment);
                 touched.extend(round.finish(&mut reading)?);
-                if reading.is_complete() || number > 2 + reading.count() / NAMED {
-                    break;
-                }
+                touched.extend(round.read_texts(&mut reading)?);
             }
             let sync = round.store.issue_sync()?;
             let tasks = touched.into_iter().map(|id| round.store.task(id));
@@ -100,9 +91,32 @@ impl Scheduler {
 }
 
 impl Round<'_> {
-    /// Does what follows from `reading` if it lacks nothing, and keeps it. Returns the tasks
-    /// that were made or changed.
+    /// Does what follows from `reading`, whose list is read. The texts of new issues come one
+    /// round later, but if there are more than fit into its first request, all of them come then.
+    /// Returns the tasks that were made or changed.
     pub(super) fn finish(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
+        let has_many_new = reading.has_many_new();
+        let mut touched = self.follow_and_save(reading)?;
+        if has_many_new {
+            touched.extend(self.read_texts(reading)?);
+        }
+        Ok(touched)
+    }
+
+    /// Reads all texts that are missing, and does what follows after each request, so that a
+    /// failure or a crash loses only the last one. It ends also if issues change all the time,
+    /// because an issue comes with its text and is not asked for again. A later change is for the
+    /// next list.
+    fn read_texts(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
+        let mut touched = Vec::new();
+        while reading.read_more(&self.scheduler.0.environment) {
+            touched.extend(self.follow_and_save(reading)?);
+        }
+        Ok(touched)
+    }
+
+    /// Does what follows from `reading` if it lacks nothing, and keeps it.
+    fn follow_and_save(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
         let touched = if reading.has_failed() {
             Ok(Vec::new())
         } else {

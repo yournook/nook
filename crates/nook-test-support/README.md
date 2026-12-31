@@ -13,6 +13,7 @@ Helpers that make nook's tests deterministic. The crate is used as a dev-depende
 - If a test reads a file while the script that writes it still runs, the script writes it under another name and renames it. Otherwise the test can read it empty or half written. `FakeAgent`, `FakeCli` and `FakeGitHub` do this for their files. The same holds for a file that a test writes while a script may read it. If a script adds lines to a file, the test leaves out a last line that has no newline yet.
 - Never write a loop that waits or a long `sleep` into a script by hand. See [How a script waits](#how-a-script-waits).
 - Run Git through `isolate_git`, `git` or `TestRepo`, never plain `git`, so the developer's Git setup cannot change the result.
+- Test at the lowest layer that makes the decision. If a decision depends on what Git found, give the function that decides these facts, and let one test show that Git finds them. A test that starts a scheduler and a repository for each case takes much longer, and says no more.
 
 ## How a script waits
 

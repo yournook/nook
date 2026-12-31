@@ -74,7 +74,8 @@ pub(super) fn left_commit(git: &TaskGit) -> Result<Option<String>, Error> {
         return Ok(None);
     }
     let nowhere = git.git(["rev-list", "--ignore-missing", "--max-count=1"]);
-    nowhere.args(left).args(["--not", "--all"]).line()
+    let nowhere = nowhere.args(left).args(["--not", "--all"]);
+    nowhere.reads_worktrees().line()
 }
 
 #[cfg(test)]

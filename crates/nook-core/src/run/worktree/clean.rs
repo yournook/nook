@@ -388,8 +388,9 @@ fn head_of_worktree(repo: &Path, task: &Task) -> Result<Option<Vec<u8>>, Error> 
 }
 
 /// What `git worktree list` says now.
-fn list_worktrees(repo: &Path) -> Result<Vec<u8>, Error> {
-    git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()
+pub(super) fn list_worktrees(repo: &Path) -> Result<Vec<u8>, Error> {
+    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]);
+    list.reads_worktrees().bytes()
 }
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.

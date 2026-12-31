@@ -549,7 +549,8 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
             // The lock would be made at a place that is not the one of the project.
             has_database?;
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
-            let output = git(&git_dir, ["worktree", "repair"]).output()?;
+            let repair = git(&git_dir, ["worktree", "repair"]);
+            let output = repair.reads_worktrees().output()?;
             if !output.status.success() {
                 unrepaired = Some(String::from_utf8_lossy(&output.stderr).trim().to_owned());
             }

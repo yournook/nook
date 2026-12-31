@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, File};
+use std::process::Command;
 use std::thread;
 use std::time::Duration;
 
@@ -8,6 +9,9 @@ use tokio::time::{advance, pause, resume, sleep};
 
 use super::*;
 use crate::records::store::fixture::{Fixture, created};
+use crate::records::task::TaskState;
+use crate::records::task::samples::task;
+use crate::repository::task_git::TaskGit;
 use crate::system::supervisor::Supervisor;
 
 #[test]
@@ -92,31 +96,66 @@ fn the_main_worktree_is_known_while_another_one_is_half_made() {
 }
 
 #[test]
-fn git_is_not_asked_for_the_main_worktree_while_another_one_is_half_made() {
+fn git_is_asked_for_the_main_worktree_only_under_the_lock() {
     let home = TempHome::new();
     let (repo, _) = with_another_worktree(&home);
     // Its place does not say where the main worktree is.
     let git_dir = home.path().join("elsewhere");
     let moved = ["init", "-q", "--separate-git-dir", "../elsewhere"];
     repo.git(&moved);
-    let half_made = git_dir.join("worktrees/other/commondir");
-    let whole = fs::read(&half_made).unwrap();
     let path = home.path().join("lock");
     let lock = ProjectLock::acquire(&path).unwrap();
-    fs::write(&half_made, "").unwrap();
-    let list = || git(&git_dir, ["worktree", "list", "--porcelain"]).text();
-    list().expect_err("Git does not read what is half made");
 
     let found = thread::scope(|scope| {
         let found = scope.spawn(|| main_worktree(&path, &git_dir));
-        // Without the lock, it would fail within this time.
+        // Without the lock, it would be known within this time.
         thread::sleep(Duration::from_millis(300));
         assert!(!found.is_finished());
-        fs::write(&half_made, whole).unwrap();
         drop(lock);
         found.join().unwrap()
     });
 
     let first = format!("worktree {}\n", found.unwrap().display());
-    assert!(list().unwrap().starts_with(&first), "{first}");
+    let listed = git(&git_dir, ["worktree", "list", "--porcelain"]).text();
+    assert!(listed.unwrap().starts_with(&first), "{first}");
+}
+
+/// No lock of nook keeps a person or an agent from adding one.
+#[test]
+fn what_reads_all_worktrees_goes_on_if_somebody_else_is_just_adding_one() {
+    let home = TempHome::new();
+    let (repo, half_made) = with_another_worktree(&home);
+    repo.git(&["switch", "-q", "--detach"]);
+    let left = repo.write("file", "y").commit("on no branch");
+    repo.git(&["switch", "-q", "main"]);
+    let whole = fs::read(&half_made).unwrap();
+    let meanwhile = |look: &dyn Fn()| {
+        // Git waits here for the writer, and then finds nothing.
+        fs::remove_file(&half_made).unwrap();
+        let mut pipe = Command::new("mkfifo");
+        let made = crate::system::spawn::output(pipe.arg(&half_made)).unwrap();
+        assert!(made.status.success());
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let writer = File::options().write(true).open(&half_made).unwrap();
+                let file = home.path().join("whole");
+                fs::write(&file, &whole).unwrap();
+                fs::rename(&file, &half_made).unwrap();
+                drop(writer);
+            });
+            look();
+        });
+    };
+
+    meanwhile(&|| assert_eq!(worktrees_on(repo.path(), "main").unwrap().len(), 1));
+    let index = home.path().join("index");
+    let git = TaskGit::open(repo.path(), index).unwrap();
+    meanwhile(&|| assert_eq!(unsaved::left_commit(&git).unwrap().as_ref(), Some(&left)));
+    let mut task = task(TaskState::Queued);
+    task.worktree = home.path().join("new");
+    let lock = home.path().join("lock");
+    meanwhile(&|| {
+        create(&lock, repo.path(), &task, "main").unwrap();
+    });
+    assert!(task.worktree.join("file").exists());
 }

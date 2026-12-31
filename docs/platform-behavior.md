@@ -215,6 +215,11 @@ operations, and varies a lot between Linux runs of the same code: from 20% to
   and the hook `post-checkout`. 480 worktrees made in this way, 16 at a time and with removals of
   others meanwhile, gave no error (macOS, Git 2.55.0). All of it runs in a process group that nook can
   stop: after a minute under the lock, after an hour for the files, or when you stop the task.
+- **A `git worktree add` by somebody else holds no lock of nook.** While the `commondir` of its entry is
+  empty, `git worktree list`, `add`, `remove`, and `repair`, `git fetch`, and `git rev-list --all` fail
+  with "failed to read ... commondir". While its `HEAD` is only zeros, the last two fail with "bad object
+  worktrees/X/HEAD" (macOS, Git 2.50.1 and 2.55.0). So nook runs these again, for up to about 4 seconds.
+  `git worktree add -b` makes the branch before it fails. So nook makes the branch by itself first.
 
 ## 6. Refs shared with worktrees (#34)
 

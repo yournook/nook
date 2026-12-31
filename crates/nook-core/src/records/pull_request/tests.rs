@@ -7,13 +7,12 @@ use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{
-    Error, FETCH_PAUSES, added_to, body_for, fetch, fetch_with, fetch_within, push_failure,
-};
+use super::{Error, added_to, body_for, fetch, fetch_with, fetch_within, push_failure};
 use crate::records::config::OnFail;
 use crate::records::issue::Issue;
 use crate::records::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
 use crate::records::task::{TaskId, TaskState};
+use crate::repository::git::half_made::PAUSES;
 use crate::repository::git::without_logins;
 use crate::run::fix::Fault;
 use crate::system::environment::Environment;
@@ -150,7 +149,7 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
             assert!(pauses.len() <= expected, "{pauses:?}");
             continue;
         }
-        assert_eq!(pauses, FETCH_PAUSES[..expected]);
+        assert_eq!(pauses, PAUSES[..expected]);
         if whole_after.is_some() {
             fetched.unwrap();
         } else {

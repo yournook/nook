@@ -45,7 +45,9 @@
 //! `prepare` and
 //! everything that happens inside a worktree do not take it.
 
+use std::ffi::OsStr;
 use std::future::pending;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -113,7 +115,7 @@ const LOCKED_LIMIT: Duration = Duration::from_mins(1);
 /// Fails if the project lock cannot be taken, if `base` is not a local branch, if
 /// anything exists at the worktree path, if the task's branch exists, if the worktree
 /// path is not UTF-8, if the parent directory cannot be created, and if git cannot be run
-/// or `git worktree add` fails.
+/// or fails.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire_to_create(lock)?;
     let base_commit = resolve_branch(repo, base)?;
@@ -183,13 +185,15 @@ fn register(repo: &Path, task: &Task, new: Option<&str>) -> Result<(), Error> {
     let worktree = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    Git::new(Hooks::On, None, repo)
-        .args(["worktree", "add", "--quiet", "--lock", "--no-checkout"])
+    let git = || Git::new(Hooks::On, None, repo);
+    // Not with `git worktree add -b`: that does the same, and could not be tried again then.
+    if let Some(commit) = new {
         // The commit hash, not the name of a branch, so the start point cannot move or be ambiguous.
-        .args(new.map_or(vec![worktree, &task.branch], |commit| {
-            vec!["-b", &task.branch, worktree, commit]
-        }))
-        .run()
+        git().args(["branch", &task.branch, commit]).run()?;
+    }
+    let add = ["worktree", "add", "--quiet", "--lock", "--no-checkout"];
+    let add = git().args(add).args([worktree, &task.branch]);
+    add.reads_worktrees().run()
 }
 
 /// Runs `git worktree remove` for `worktree` with `options`. The caller holds the
@@ -206,6 +210,7 @@ fn remove_listed(
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let was_listed = clean::is_listed(repo, worktree)?;
     let removal = git(repo, ["worktree", "remove"]).args(options).args([name]);
+    let removal = removal.reads_worktrees();
     let removed = match keeper {
         Some(keeper) => remove_within(worktree, keeper, || removal.run()),
         None => removal.run(),
@@ -252,7 +257,7 @@ fn remove_within(
 ///
 /// Usually its place says that, as it does to Git. Otherwise Git is asked, and `lock`, the lock file of
 /// the project, which the caller does not hold, is taken for that: Git reads the entries of all
-/// worktrees for the list, and fails while another one is half made or half removed.
+/// worktrees for the list, and nook may be making or removing one.
 ///
 /// # Errors
 ///
@@ -262,11 +267,11 @@ pub(crate) fn main_worktree(lock: &Path, git_dir: &Path) -> Result<PathBuf, Erro
         return Ok(folder.to_path_buf());
     }
     let _lock = ProjectLock::acquire(lock)?;
-    let list = git(git_dir, ["worktree", "list", "--porcelain", "-z"]).text()?;
-    list.split('\0')
+    let list = clean::list_worktrees(git_dir)?;
+    list.split(|&byte| byte == 0)
         .next()
-        .and_then(|field| field.strip_prefix("worktree "))
-        .map(PathBuf::from)
+        .and_then(|field| field.strip_prefix(b"worktree "))
+        .map(|path| OsStr::from_bytes(path).into())
         .ok_or_else(|| Error::git("worktree list", "unexpected output"))
 }
 

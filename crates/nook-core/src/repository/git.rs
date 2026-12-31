@@ -1,5 +1,6 @@
 //! Running git as a subprocess.
 
+pub(crate) mod half_made;
 mod merge;
 mod printed;
 mod program;
@@ -11,6 +12,7 @@ use std::fs::File;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::thread::sleep;
 
 use crate::Error;
 use crate::system::environment::Environment;
@@ -77,6 +79,7 @@ pub(crate) struct Git {
     set_up: usize,
     /// What git reads, if it reads anything.
     input: Option<File>,
+    reads_worktrees: bool,
 }
 
 /// Git in `dir` with `args`, without hooks.
@@ -139,6 +142,7 @@ impl Git {
             command,
             set_up: 0,
             input: None,
+            reads_worktrees: false,
         };
         let git = git.settings(&[
             // Said about each graft file, and it would be the reason of every failure.
@@ -183,6 +187,14 @@ impl Git {
         self
     }
 
+    /// Says that git reads every worktree of the repository for this, as it does to list, add, or
+    /// remove one, and with `--all` without `--single-worktree`. It is run again while one of them is
+    /// [`half_made`], so it must have changed nothing if it fails that way.
+    pub(crate) fn reads_worktrees(mut self) -> Self {
+        self.reads_worktrees = true;
+        self
+    }
+
     /// Takes the attributes of the files from `commit`, which can also be a tree, and not
     /// from the worktree, where the agent could change them.
     pub(crate) fn attributes_from(self, commit: &str) -> Self {
@@ -204,9 +216,18 @@ impl Git {
     /// Runs git and returns its output whatever its exit status. Fails only if git cannot
     /// be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
-        let input = self.input.take().map_or_else(Stdio::null, Stdio::from);
-        let output = git_group::output(&mut self.command, input);
-        output.map_err(|error| self.failed(error))
+        let reads_worktrees = self.reads_worktrees;
+        let run = || {
+            let input = self.input.take().map_or_else(Stdio::null, Stdio::from);
+            let output = git_group::output(&mut self.command, input);
+            output.map_err(|error| self.failed(error))
+        };
+        half_made::until_whole(run, |wait| {
+            if reads_worktrees {
+                sleep(wait);
+            }
+            reads_worktrees
+        })
     }
 
     /// What git prints.

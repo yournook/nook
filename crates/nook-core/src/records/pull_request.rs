@@ -35,6 +35,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::bases::{has_commit, is_ancestor};
 use crate::repository::branch::ensure_at;
+use crate::repository::git::half_made::until_whole;
 use crate::repository::git::{Hooks, git, git_with_remote, without_logins};
 use crate::repository::github::{
     GitHub, REMOTE, is_lost, parse_url, query_value, repository_of, run,
@@ -59,14 +60,6 @@ const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// How long getting the base branch from GitHub may take.
 const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
-
-/// How long a fetch waits before each new try while another worktree is being made.
-const FETCH_PAUSES: [Duration; 4] = [
-    Duration::from_millis(50),
-    Duration::from_millis(200),
-    Duration::from_millis(800),
-    Duration::from_millis(3200),
-];
 
 /// How many characters the text of a pull request can have. GitHub refuses a longer one.
 const LONGEST_BODY: usize = 65_536;
@@ -424,9 +417,8 @@ pub(crate) fn fetch_within(
 
 /// Like [`fetch_within`], but calls `pause` before each new try. The `limit` is for all of them.
 ///
-/// While `git worktree add` makes a worktree, its `HEAD` names no commit for a moment. Git looks
-/// at every worktree at the end of a fetch, and fails then. So a task that starts would let the
-/// fetch of another one fail.
+/// Git looks at every worktree at the end of a fetch, so a task that starts would otherwise let the
+/// fetch of another one [fail](until_whole).
 fn fetch_with(
     limit: Duration,
     repo: &Path,
@@ -450,29 +442,26 @@ fn fetch_with(
     let failed = |detail: String| Error::git("fetch", detail);
     let started = Instant::now();
     let left = || limit.saturating_sub(started.elapsed());
-    let mut pauses = FETCH_PAUSES.into_iter();
-    let output = loop {
+    let fetch = || {
         let git = git_with_remote(Hooks::Off, environment, repo, args);
-        let output = run(git, &[], left()).map_err(|error| match error.kind() {
+        run(git, &[], left()).map_err(|error| match error.kind() {
             io::ErrorKind::TimedOut => Error::NoAnswer {
                 what: "git fetch failed".to_owned(),
                 detail: error.to_string(),
             },
             _ => failed(error.to_string()),
-        })?;
-        if output.status.success() {
-            return Ok(());
-        }
-        let said = String::from_utf8_lossy(&output.stderr);
-        if !said.contains("bad object worktrees/") {
-            break output;
-        }
-        let has_time = |wait: &Duration| left().checked_sub(*wait).is_some();
-        match pauses.next().filter(has_time) {
-            Some(wait) => pause(wait),
-            None => break output,
-        }
+        })
     };
+    let output = until_whole(fetch, |wait| {
+        let has_time = left() >= wait;
+        if has_time {
+            pause(wait);
+        }
+        has_time
+    })?;
+    if output.status.success() {
+        return Ok(());
+    }
     // The remote writes some of it, and a task that cannot start tells its agent.
     let said = plain(&String::from_utf8_lossy(&output.stderr));
     let lines: Vec<&str> = said.lines().map(str::trim).collect();

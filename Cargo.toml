@@ -63,16 +63,15 @@ unicode-width = "0.2"
 [profile.dev]
 debug = 0
 
-# The tests of the terminal UI draw thousands of screens, and without optimization they
-# take twice as long. Only the terminal UI and the libraries that it draws with are
-# optimized, because with every library a clean build took 36 s instead of 22 s.
+# The tests of the terminal UI draw many screens, so the libraries that it draws with are optimized.
+# With the terminal UI itself, its tests take 6 s less, but a build of all tests a third more
+# processor time.
 [profile.dev.package]
 compact_str.opt-level = 1
 hashbrown.opt-level = 1
 itertools.opt-level = 1
 kasuari.opt-level = 1
 lru.opt-level = 1
-nook-tui.opt-level = 1
 ratatui.opt-level = 1
 ratatui-core.opt-level = 1
 ratatui-widgets.opt-level = 1

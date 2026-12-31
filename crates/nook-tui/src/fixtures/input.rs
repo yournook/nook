@@ -1,6 +1,5 @@
 //! What a user does with the keys and the mouse, and what they see then.
 
-use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
 
 use super::{render, text};
@@ -12,11 +11,14 @@ use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 
+use crate::machine::ProjectKey;
+
 pub(crate) fn id(number: u64) -> TaskId {
     TaskId::new(number).unwrap()
 }
 
-pub(crate) fn name(name: &str) -> ProjectName {
+/// The project called `name` of the only machine.
+pub(crate) fn name(name: &str) -> ProjectKey {
     name.parse().unwrap()
 }
 

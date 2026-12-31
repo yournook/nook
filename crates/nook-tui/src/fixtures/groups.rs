@@ -1,7 +1,6 @@
 //! Groups of projects: in the list, on the board that has the tasks of all their projects,
 //! and in the dialogs that change them.
 
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{ListedProject, Place, ProjectGroup, ProjectList};
 
 use super::*;
@@ -28,7 +27,7 @@ pub(crate) fn group(id: &str) -> Entry {
 pub(crate) fn tell_groups(app: &mut App, now: &[(&str, &str, &[&str])]) {
     let projects = app.spaces.iter().map(|space| space.project.clone());
     let projects: Vec<_> = projects.collect();
-    let projects: Vec<_> = projects.iter().map(ProjectName::as_str).collect();
+    let projects: Vec<_> = projects.iter().map(|it| it.name.as_str()).collect();
     tell_projects(app, &projects, now);
 }
 
@@ -38,12 +37,15 @@ pub(crate) fn tell_projects(app: &mut App, projects: &[&str], now: &[(&str, &str
         project: project(name),
         label: (*name).to_owned(),
     });
-    app.projects_told(&ProjectList {
-        projects: listed.collect(),
-        groups: groups(now),
-        place: Place::Elsewhere,
-        home: None,
-    });
+    app.projects_told(
+        MachineId::FIRST,
+        &ProjectList {
+            projects: listed.collect(),
+            groups: groups(now),
+            place: Place::Elsewhere,
+            home: None,
+        },
+    );
 }
 
 /// The projects of the design, of which `app` and `api` are in the group `shop`. The board
@@ -80,7 +82,7 @@ pub(crate) fn chosen_card(app: &App) -> String {
         return "none".to_owned();
     };
     let (space, _) = app.spaces.find(card).expect("it is on the board");
-    format!("{} {}", space.project, card.task)
+    format!("{} {}", space.project.name, card.task)
 }
 
 /// What the row above the last one says.
@@ -100,8 +102,8 @@ pub(crate) fn listed_rows(app: &App) -> Vec<String> {
             .map_or("-".to_owned(), |number| number.to_string());
         let indent = if row.is_member { " " } else { "" };
         match row.entry {
-            Entry::Project(project) => format!("{indent}{number} {project}"),
-            Entry::Group(id) => format!("{indent}{number} {id}"),
+            Entry::Project(project) => format!("{indent}{number} {}", project.name),
+            Entry::Group(id) => format!("{indent}{number} {}", id.id),
         }
     });
     rows.collect()

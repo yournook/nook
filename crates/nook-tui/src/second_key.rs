@@ -4,11 +4,10 @@
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
 //! limit, because the row says that it does.
 
-use nook_protocol::project::ProjectName;
-
 use crate::app::{App, Bottom};
 use crate::input::Top;
 use crate::keys::{Press, named};
+use crate::machine::ProjectKey;
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::talk_to::TalkTo;
@@ -43,7 +42,7 @@ pub(crate) struct FirstKey {
 struct Chosen {
     task: Option<Card>,
     shown: Entry,
-    lead: Option<ProjectName>,
+    lead: Option<ProjectKey>,
 }
 
 impl App {

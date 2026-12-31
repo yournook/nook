@@ -6,7 +6,6 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
 
@@ -15,6 +14,7 @@ use crate::asker::{Ask, Got, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::keys::{in_the_list, label as key_of};
+use crate::machine::ProjectKey;
 use crate::parts::control;
 use crate::project_group::Entry;
 use crate::select::Place;
@@ -73,7 +73,7 @@ enum Try {
 pub(crate) struct LeadTalk {
     /// What tells its messages and answers from those of an earlier one. Each start has its own.
     pub(crate) number: u64,
-    pub(crate) of: ProjectName,
+    pub(crate) of: ProjectKey,
     /// What a person reads for the project.
     pub(crate) label: String,
     pub(crate) phase: Phase,
@@ -129,7 +129,7 @@ pub(crate) enum Asked {
 }
 
 impl LeadTalk {
-    fn new(of: ProjectName, label: String) -> Self {
+    fn new(of: ProjectKey, label: String) -> Self {
         Self {
             number: 0,
             of,
@@ -198,12 +198,12 @@ impl App {
     }
 
     /// Opens the conversation with the lead `of` a project, and has the daemon start its program.
-    pub(crate) fn open_lead(&mut self, of: ProjectName) {
+    pub(crate) fn open_lead(&mut self, of: ProjectKey) {
         let Some(label) = self.name_of(&Entry::Project(of.clone())) else {
-            self.bottom = Bottom::Wrong(format!("The project {of} is not in nook anymore."));
+            self.bottom = Bottom::Wrong(format!("The project {} is not in nook anymore.", of.name));
             return;
         };
-        if let Err(why) = self.ensure_same_version() {
+        if let Err(why) = self.ensure_same_version(&of) {
             self.bottom = Bottom::Wrong(why);
             return;
         }
@@ -222,10 +222,10 @@ impl App {
         lead.parser = empty_terminal();
         lead.size = None;
         let request = Request::StartLead {
-            project: lead.of.clone(),
+            project: lead.of.name.clone(),
         };
         let then = lead.about(Asked::Start);
-        self.asks.push(Ask::daemon(request, then));
+        self.asks.push(Ask::daemon(lead.of.machine, request, then));
     }
 
     /// Takes in what the daemon answered about a lead.
@@ -603,10 +603,10 @@ impl App {
         }
         lead.is_clearing = true;
         let request = Request::ClearLead {
-            project: lead.of.clone(),
+            project: lead.of.name.clone(),
         };
         let then = lead.about(Asked::Clear);
-        self.asks.push(Ask::daemon(request, then));
+        self.asks.push(Ask::daemon(lead.of.machine, request, then));
     }
 
     /// Does what `mouse` does over the terminal of the lead, which is drawn in `area`.

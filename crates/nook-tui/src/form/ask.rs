@@ -9,6 +9,7 @@ use super::{Form, Known, Purpose, Row, fix, issue, merge, new_task, pull_request
 use crate::action::Action;
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
+use crate::machine::ProjectKey;
 use crate::project_group::Card;
 use crate::prompt_form;
 
@@ -16,9 +17,8 @@ impl App {
     /// Reads which agents there are, if `form` has a row for them, or will have one.
     pub(crate) fn ask_for_agents(&mut self, form: &Form) {
         if form.rows().contains(&Row::Agent) || form.purpose == Purpose::New {
-            let project = self.spaces.shown().project.clone();
             self.asks.push(Ask {
-                want: Want::Agents(project),
+                want: Want::Agents(form.project.clone()),
                 then: Then::Agents { form: form.number },
             });
         }
@@ -27,7 +27,7 @@ impl App {
     /// Finds out what a pull request, a merge, a fix, or an issue would
     /// be, or whether a task can be resumed, if `form` is for one.
     pub(super) fn ask_for_plan(&mut self, form: &mut Form) {
-        let project = self.spaces.shown().project.clone();
+        let project = form.project.name.clone();
         let request = match form.purpose {
             Purpose::Issue(task) => {
                 let run = form.issue.run;
@@ -51,19 +51,21 @@ impl App {
             Purpose::Act(Action::Merge, task) => Request::PlanMerge { project, task },
             Purpose::New | Purpose::Act(..) => return,
         };
-        let error = self.ensure_same_version().err();
+        let error = self.ensure_same_version(&form.project).err();
         let can_ask = error.is_none();
         if let Some(preview) = form.preview_mut() {
             preview.reset(error);
         }
         if can_ask {
             let then = Then::Plan { form: form.number };
-            self.asks.push(Ask::daemon(request, then));
+            let machine = form.project.machine;
+            self.asks.push(Ask::daemon(machine, request, then));
         }
     }
 
-    pub(crate) fn ensure_same_version(&self) -> Result<(), String> {
-        if self.spaces.shown().link == Link::OtherVersion {
+    pub(crate) fn ensure_same_version(&self, project: &ProjectKey) -> Result<(), String> {
+        let space = self.spaces.by_project(project);
+        if space.is_some_and(|space| space.link == Link::OtherVersion) {
             // A handshake with an idle daemon of an older version stops it.
             return Err(
                 "The daemon runs another version of nook. Leave and open nook again.".into(),
@@ -94,8 +96,11 @@ impl App {
         }
         match self.request(form) {
             Ok(request) => {
-                let (board, space) = (self.board(), self.spaces.shown().number);
-                let card = form.task().map(|task| Card { space, task });
+                let (board, space) = (self.board(), self.spaces.by_project(&form.project));
+                let card = form.task().zip(space).map(|(task, space)| Card {
+                    space: space.number,
+                    task,
+                });
                 let mut waiting = board.column(Group::NeedsYou).iter();
                 let at = waiting.position(|&waits| Some(waits) == card);
                 form.place = at.unwrap_or(0);
@@ -103,18 +108,19 @@ impl App {
                 form.sending = true;
                 let then = Then::Done {
                     form: form.number,
-                    project: self.spaces.shown().project.clone(),
+                    project: form.project.clone(),
                     purpose: form.purpose,
                 };
-                self.asks.push(Ask::daemon(request, then));
+                let machine = form.project.machine;
+                self.asks.push(Ask::daemon(machine, request, then));
             }
             Err(error) => form.error = Some(error),
         }
     }
 
     fn request(&self, form: &Form) -> Result<Request, String> {
-        self.ensure_same_version()?;
-        let project = self.spaces.shown().project.clone();
+        self.ensure_same_version(&form.project)?;
+        let project = form.project.name.clone();
         let text = form.text.text();
         let is_empty = text.trim().is_empty();
         let agent = || {

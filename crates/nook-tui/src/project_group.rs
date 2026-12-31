@@ -12,6 +12,7 @@ use nook_protocol::task::{Task, TaskId};
 use crate::app::{App, Bottom};
 use crate::keys::fill;
 use crate::last::Last;
+use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
 
@@ -37,8 +38,8 @@ pub(crate) struct Digits {
 /// What has a board: a project, or a group with the tasks of all its projects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Entry {
-    Project(ProjectName),
-    Group(GroupId),
+    Project(ProjectKey),
+    Group(MachineGroup),
 }
 
 /// A task of one of the projects. Two projects can both have a task 3.
@@ -54,10 +55,10 @@ pub(crate) struct Card {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupSpace {
     /// It stays the same if the group is renamed.
-    pub(crate) id: GroupId,
+    pub(crate) id: MachineGroup,
     pub(crate) name: GroupName,
     /// Its projects in their order. There is at least one.
-    pub(crate) members: Vec<ProjectName>,
+    pub(crate) members: Vec<ProjectKey>,
     /// Whether the list does not show its projects.
     is_folded: bool,
     selected: Option<Card>,
@@ -84,16 +85,16 @@ impl Spaces {
         &self.groups
     }
 
-    pub(crate) fn group(&self, id: &GroupId) -> Option<&GroupSpace> {
+    pub(crate) fn group(&self, id: &MachineGroup) -> Option<&GroupSpace> {
         self.groups.iter().find(|group| group.id == *id)
     }
 
-    fn group_mut(&mut self, id: &GroupId) -> Option<&mut GroupSpace> {
+    fn group_mut(&mut self, id: &MachineGroup) -> Option<&mut GroupSpace> {
         self.groups.iter_mut().find(|group| group.id == *id)
     }
 
     /// The group that `project` is in.
-    pub(crate) fn group_of(&self, project: &ProjectName) -> Option<&GroupSpace> {
+    pub(crate) fn group_of(&self, project: &ProjectKey) -> Option<&GroupSpace> {
         let mut groups = self.groups.iter();
         groups.find(|group| group.members.contains(project))
     }
@@ -255,19 +256,29 @@ impl Spaces {
     }
 
     /// Begins with the board of `here`, or else with what `last` says, or else with that of
-    /// the first project. What is gone is left out.
-    pub(crate) fn begin(&mut self, here: Option<&ProjectName>, last: Option<&Last>) {
+    /// the first project. Both are of `machine`. What is gone is left out.
+    pub(crate) fn begin(
+        &mut self,
+        machine: MachineId,
+        here: Option<&ProjectName>,
+        last: Option<&Last>,
+    ) {
+        let key = |name: &ProjectName| ProjectKey {
+            machine,
+            name: name.clone(),
+        };
         if let Some(last) = last {
-            self.show(&last.project);
-            if let Some(id) = &last.group {
-                self.show_entry(&Entry::Group(id.clone()));
+            self.show(&key(&last.project));
+            let group = |id| MachineGroup { machine, id };
+            if let Some(id) = last.group.clone().map(group) {
+                self.show_entry(&Entry::Group(id));
             }
-            for id in &last.folded {
-                self.fold(id, true);
+            for id in last.folded.iter().cloned().map(group) {
+                self.fold(&id, true);
             }
         }
         if let Some(project) = here {
-            self.show(project);
+            self.show(&key(project));
         }
     }
 
@@ -322,21 +333,27 @@ impl Spaces {
         (&mut group.scroll, &mut group.list_scroll)
     }
 
-    /// Takes in the groups that there are, once the projects are there. What stays keeps what
-    /// is remembered of it. Returns the name of the shown group if it is gone. The project of
-    /// its chosen card is shown then.
-    pub(crate) fn take_groups(&mut self, groups: &[ProjectGroup]) -> Option<GroupName> {
-        let mut before = std::mem::take(&mut self.groups);
+    /// Takes in the groups that there are on `machine`, once its projects are there. What stays
+    /// keeps what is remembered of it. Returns the name of the shown group if it is gone. The
+    /// project of its chosen card is shown then.
+    pub(crate) fn take_groups(
+        &mut self,
+        machine: MachineId,
+        groups: &[ProjectGroup],
+    ) -> Option<GroupName> {
+        let all = std::mem::take(&mut self.groups).into_iter();
+        let (mut before, others) = all.partition::<Vec<_>, _>(|it| it.id.machine == machine);
+        self.groups = others;
         for group in groups {
-            let members = group.projects.iter();
-            let members: Vec<_> = { members.filter(|it| self.by_project(it).is_some()) }
-                .cloned()
+            let names = group.projects.iter().cloned();
+            let members: Vec<_> = { names.map(|name| ProjectKey { machine, name }) }
+                .filter(|it| self.by_project(it).is_some())
                 .collect();
             if members.is_empty() {
                 continue;
             }
             let name = group.name.clone();
-            let known = before.iter().position(|it| it.id == group.id);
+            let known = before.iter().position(|it| it.id.id == group.id);
             self.groups.push(match known {
                 Some(at) => GroupSpace {
                     name,
@@ -344,7 +361,10 @@ impl Spaces {
                     ..before.remove(at)
                 },
                 None => GroupSpace {
-                    id: group.id.clone(),
+                    id: MachineGroup {
+                        machine,
+                        id: group.id.clone(),
+                    },
                     name,
                     members,
                     is_folded: false,
@@ -368,14 +388,15 @@ impl Spaces {
         is_shown || !group.is_folded
     }
 
-    /// The groups that the user folded.
-    pub(crate) fn folded(&self) -> Vec<GroupId> {
-        let folded = self.groups.iter().filter(|group| group.is_folded);
-        folded.map(|group| group.id.clone()).collect()
+    /// The groups of `machine` that the user folded.
+    pub(crate) fn folded(&self, machine: MachineId) -> Vec<GroupId> {
+        let groups = self.groups.iter().filter(|it| it.id.machine == machine);
+        let folded = groups.filter(|group| group.is_folded);
+        folded.map(|group| group.id.id.clone()).collect()
     }
 
     /// Hides the projects of the group `id` in the list, or shows them.
-    pub(crate) fn fold(&mut self, id: &GroupId, is_folded: bool) {
+    pub(crate) fn fold(&mut self, id: &MachineGroup, is_folded: bool) {
         if let Some(group) = self.group_mut(id) {
             group.is_folded = is_folded;
         }
@@ -511,23 +532,24 @@ impl App {
         }
     }
 
-    /// Makes the spaces and the groups fit what the registry has. A space that is new gets a
+    /// Makes the spaces and the groups fit what the registry of `machine` has. A space that is new gets a
     /// thread that follows its project. If what was shown is gone, what was open for it is
     /// gone too, and what takes its place is shown. Returns the name of the group whose board
     /// was shown, if the group is gone.
     pub(crate) fn fit_spaces(
         &mut self,
+        machine: MachineId,
         projects: &[(Project, String)],
         groups: &[ProjectGroup],
     ) -> Option<GroupName> {
-        let fitted = self.spaces.fit(projects);
+        let fitted = self.spaces.fit(machine, projects);
         self.to_follow.extend(fitted.added);
         if fitted.shown_is_gone {
             let started = self.form.as_ref().and_then(|form| form.group.started);
             self.leave_the_board();
             self.follow_started(started);
         }
-        let gone = self.spaces.take_groups(groups);
+        let gone = self.spaces.take_groups(machine, groups);
         let project = self.spaces.shown().project.clone();
         let entry = self.spaces.shown_entry();
         let on_the_board = self.spaces.on_the_board();
@@ -556,9 +578,9 @@ impl App {
         gone
     }
 
-    /// Takes in the projects and the groups that a client changed. Says so if that took away
+    /// Takes in the projects and the groups of `machine` that a client changed. Says so if that took away
     /// what was shown.
-    pub(crate) fn projects_told(&mut self, list: &ProjectList) {
+    pub(crate) fn projects_told(&mut self, machine: MachineId, list: &ProjectList) {
         let (project, label) = {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())
@@ -568,8 +590,9 @@ impl App {
         let projects: Vec<_> = { listed }
             .map(|it| (it.project.clone(), it.label.clone()))
             .collect();
-        let gone = self.fit_spaces(&projects, &list.groups);
-        if self.project_form.as_ref().is_some_and(|form| form.sending) {
+        let gone = self.fit_spaces(machine, &projects, &list.groups);
+        let form = self.project_form.as_ref();
+        if form.is_some_and(|form| form.sending && form.change.machine() == machine) {
             // It can be what the user asked for, and the answer says so.
             return;
         }
@@ -601,7 +624,7 @@ impl App {
     }
 
     /// A click on the mark of the group `id` hides its projects, or shows them.
-    pub(crate) fn switch_fold(&mut self, id: &GroupId) {
+    pub(crate) fn switch_fold(&mut self, id: &MachineGroup) {
         let Some(group) = self.spaces.group(id) else {
             return;
         };
@@ -613,7 +636,7 @@ impl App {
         self.spaces.fold(id, is_open);
     }
 
-    fn is_member_shown(&self, id: &GroupId) -> bool {
+    fn is_member_shown(&self, id: &MachineGroup) -> bool {
         let group = self.spaces.group_of(&self.spaces.shown().project);
         group.is_some_and(|group| group.id == *id)
     }

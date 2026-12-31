@@ -89,6 +89,7 @@ mod usage;
 mod view;
 mod waits;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -109,8 +110,9 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
-use crate::daemon::Access;
+use crate::daemon::{Access, Accesses};
 use crate::late_answer::{Events, next_event};
+use crate::machine::{MachineId, Machines};
 use crate::notify::Notifier;
 use crate::pace::Pace;
 use crate::reader::{Read, Wanted};
@@ -135,11 +137,11 @@ enum Message {
     Terminal(Event),
     /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
-    /// What the daemon knows of the usage of each account, and the accounts, or `None` if it is
-    /// gone.
-    Usage(Option<(Vec<Usage>, AccountList)>),
-    /// The projects and the groups that there are now.
-    Projects(ProjectList),
+    /// What the daemon of this machine knows of the usage of each account, and the accounts, or
+    /// `None` if it is gone.
+    Usage(MachineId, Option<(Vec<Usage>, AccountList)>),
+    /// The projects and the groups that there are now on this machine.
+    Projects(MachineId, ProjectList),
     /// Something that the details show was read.
     Read(Read),
     /// What the user asked for was done, or was refused.
@@ -194,32 +196,31 @@ pub fn run(
             std::process::exit(1);
         }
     });
-    let access = Access::new(address);
-    let (asks, asked) = mpsc::channel();
-    spawn("reader", &sender, {
-        let access = access.clone();
-        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
-    });
+    let mut machines = Machines::default();
+    let machine = machines.add(address.into(), list.home);
+    let access = Access::new(machine, address);
+    let accesses = Accesses::from([(machine, access.clone())]);
+    let readers = Readers::from([(machine, follow_machine(access, &sender))]);
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
-        let access = access.clone();
-        move |sender| asker::serve(&access, &work, &sender)
+        let accesses = accesses.clone();
+        move |sender| asker::serve(&accesses, &work, &sender)
     });
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(machine);
     for ListedProject { project, label } in list.projects {
-        spaces.insert(&project, label);
+        spaces.insert(machine, &project, label);
     }
-    spaces.take_groups(&list.groups);
+    spaces.take_groups(machine, &list.groups);
     let (here, unregistered) = match list.place {
         Place::Project(project) => (Some(project), None),
         Place::Unregistered(folder) => (None, Some(folder)),
         Place::Elsewhere => (None, None),
     };
     let saved = last::load(&shown_last);
-    spaces.begin(here.as_ref(), saved.as_ref());
+    spaces.begin(machine, here.as_ref(), saved.as_ref());
     let followers = Followers {
-        last: shown_last,
-        access: access.clone(),
+        last: BTreeMap::from([(machine, shown_last)]),
+        accesses: accesses.clone(),
         sender: sender.clone(),
     };
     let mut connection = Some(connection);
@@ -229,14 +230,6 @@ pub fn run(
         let first = connection.take_if(|_| space.number == spaces.shown().number);
         followers.start(space.to_follow(), first);
     }
-    spawn_to_end_for_good("usage", &sender, {
-        let access = access.clone();
-        move |sender| daemon::watch_usage(&access, &sender)
-    });
-    spawn_to_end_for_good("projects", &sender, {
-        let access = access.clone();
-        move |sender| daemon::watch_projects(&access, &sender)
-    });
     // The settings belong to the person in front of the screen, so they are from this machine, also
     // if the daemon is on another one.
     let look = ui_settings::look(nook);
@@ -254,18 +247,16 @@ pub fn run(
             }
         });
         let long = Long {
-            sessions: Sessions::new(access.clone(), sender.clone()),
-            sign_ins: Sessions::new(access, sender),
+            sessions: Sessions::new(accesses.clone(), sender.clone()),
+            sign_ins: Sessions::new(accesses, sender),
         };
-        let mut app = App::new(spaces, theme);
+        let mut app = App::new(spaces, machines, theme);
         // No card is chosen yet, so writing it again would lose whose card was chosen.
-        app.told_open = saved;
+        app.told_open = saved.map(|last| (machine, last));
         app.keyboard = keyboard;
-        app.home = list.home;
-        app.machine = address.into();
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
-            app.started_in_unregistered(folder);
+            app.started_in_unregistered(machine, folder);
         }
         let in_tmux = notify::is_tmux(
             std::env::var_os("TMUX").as_deref(),
@@ -274,8 +265,35 @@ pub fn run(
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
         app.begin_with_settings(&look);
-        event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
+        event_loop(
+            terminal,
+            app,
+            long,
+            &receiver,
+            (&readers, &todo),
+            &followers,
+        )
     })
+}
+
+/// What asks the thread of each machine that reads for the details.
+type Readers = BTreeMap<MachineId, Sender<Option<Wanted>>>;
+
+/// Starts the threads that there are once for each machine. Returns what asks the reader.
+fn follow_machine(access: Access, sender: &Sender<Message>) -> Sender<Option<Wanted>> {
+    let (asks, asked) = mpsc::channel();
+    spawn("reader", sender, {
+        let access = access.clone();
+        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
+    });
+    spawn_to_end_for_good("usage", sender, {
+        let access = access.clone();
+        move |sender| daemon::watch_usage(&access, &sender)
+    });
+    spawn_to_end_for_good("projects", sender, move |sender| {
+        daemon::watch_projects(&access, &sender);
+    });
+    asks
 }
 
 /// The connections that stay open while the user does something.
@@ -299,16 +317,16 @@ impl Long {
 /// What starts the thread that follows the project of a space, at the start and for
 /// each project that is added later.
 struct Followers {
-    /// The file with what was open last.
-    last: PathBuf,
-    access: Access,
+    /// The file with what was open last on each machine.
+    last: BTreeMap<MachineId, PathBuf>,
+    accesses: Accesses,
     sender: Sender<Message>,
 }
 
 impl Followers {
     /// Follows the project of `space` on `first`, or on a connection of its own.
     fn start(&self, space: ToFollow, first: Option<Connection>) {
-        let access = self.access.clone();
+        let access = self.accesses[&space.project.machine].clone();
         spawn_to_end_for_good("daemon", &self.sender, move |sender| {
             daemon::follow(&access, &space, first, &sender);
         });
@@ -394,7 +412,7 @@ fn event_loop(
     mut app: App,
     mut long: Long,
     receiver: &Receiver<Message>,
-    (asks, todo): (&Sender<Option<Wanted>>, &Sender<Ask>),
+    (readers, todo): (&Readers, &Sender<Ask>),
     followers: &Followers,
 ) -> anyhow::Result<()> {
     let mut asked = None;
@@ -406,7 +424,9 @@ fn event_loop(
             bail!("the terminal was given back because a thread panicked");
         }
         if held.is_zero() {
-            app.waits = followers.access.waits.notable(Instant::now());
+            for access in followers.accesses.values() {
+                app.machines[access.id].waits = access.waits.notable(Instant::now());
+            }
             terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
             pace.drawn(Instant::now());
             app.settle_talk();
@@ -434,13 +454,14 @@ fn event_loop(
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(number, update) => app.daemon(number, update),
-                Message::Usage(Some((usage, accounts))) => {
-                    (app.usage, app.accounts) = (Some(usage), accounts);
+                Message::Usage(machine, Some((usage, accounts))) => {
+                    let on = &mut app.machines[machine];
+                    (on.usage, on.accounts) = (Some(usage), accounts);
                     // They can say the account of each run now, or not anymore.
                     app.settle_details();
                 }
-                Message::Usage(None) => app.usage = None,
-                Message::Projects(list) => app.projects_told(&list),
+                Message::Usage(machine, None) => app.machines[machine].usage = None,
+                Message::Projects(machine, list) => app.projects_told(machine, &list),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
                 Message::Attached(number, line) => {
@@ -459,8 +480,8 @@ fn event_loop(
             if app.leave {
                 // What was typed before still reaches the agent.
                 pass_on(&mut app, &mut long, todo, followers);
-                if let Some((before, last)) = app.open_at_the_end() {
-                    last::replace(&followers.last, before, &last);
+                if let Some((machine, before, last)) = app.open_at_the_end() {
+                    last::replace(&followers.last[&machine], before, &last);
                 }
                 return Ok(());
             }
@@ -475,9 +496,21 @@ fn event_loop(
         }
         let wanted = app.wanted();
         if wanted != asked {
-            let _ = asks.send(wanted.clone());
+            ask_to_read(readers, asked.as_ref(), wanted.as_ref());
             asked = wanted;
         }
+    }
+}
+
+/// Asks the machine of `wanted` for it. If the one of `before` is another machine, nothing of that
+/// is wanted anymore.
+fn ask_to_read(readers: &Readers, before: Option<&Wanted>, wanted: Option<&Wanted>) {
+    let of = |it: Option<&Wanted>| it.map(|it| it.project.machine);
+    if let Some(machine) = of(before).filter(|_| of(before) != of(wanted)) {
+        let _ = readers[&machine].send(None);
+    }
+    if let Some(wanted) = wanted {
+        let _ = readers[&wanted.project.machine].send(Some(wanted.clone()));
     }
 }
 
@@ -488,8 +521,8 @@ mod golden;
 
 /// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
-    if let Some(last) = app.newly_open() {
-        last::save(&followers.last, &last);
+    if let Some((machine, last)) = app.newly_open() {
+        last::save(&followers.last[&machine], &last);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);

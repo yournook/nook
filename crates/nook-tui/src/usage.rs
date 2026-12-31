@@ -79,11 +79,13 @@ impl App {
                 }
             }
             KeyCode::Esc | KeyCode::Char('q' | 'u') if is_plain && !is_asked => {
-                self.shows_usage = false;
+                self.shows_usage = None;
             }
             KeyCode::Char('r') if is_plain && !is_asked => {
                 let then = Then::Tried;
-                self.asks.push(Ask::daemon(Request::RefreshUsage, then));
+                let machine = self.usage_on();
+                self.asks
+                    .push(Ask::daemon(machine, Request::RefreshUsage, then));
             }
             _ => self.account_key(key),
         }
@@ -94,7 +96,7 @@ impl App {
         if self.sign_in.is_some() {
             self.close_sign_in();
         } else if self.account_dialog.question.take().is_none() {
-            self.shows_usage = false;
+            self.shows_usage = None;
         }
     }
 }
@@ -162,7 +164,7 @@ fn parts(report: &Report, now: SystemTime, detail: Detail) -> Vec<Part> {
 
 /// What the daemon knows of the usage of the account `key`.
 pub(crate) fn usage_of(app: &App, key: AccountKey) -> Option<&Usage> {
-    let mut usages = app.usage.iter().flatten();
+    let mut usages = app.usages().into_iter().flatten();
     usages.find(|usage| usage.key() == key)
 }
 
@@ -192,7 +194,9 @@ pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
 /// stopped says it before the agent is asked again, whichever project it is of.
 fn reached_until(app: &App, key: AccountKey) -> Option<(SystemTime, String)> {
     let stops_all = |kind| kind != LimitKind::Other;
-    let tasks = app.spaces.iter().flat_map(|space| space.live.tasks());
+    // Another machine can have an account with the same key.
+    let spaces = { app.spaces.iter() }.filter(|it| it.project.machine == app.usage_on());
+    let tasks = spaces.flat_map(|space| space.live.tasks());
     let stopped = tasks
         .filter_map(|task| task.stopped_at_limit)
         .filter(|stop| account_of(stop) == key)
@@ -229,8 +233,8 @@ fn used(app: &App) -> Vec<Used<'_>> {
         let usage = usage_of(app, key);
         let until = reached_until(app, key);
         let is_used = until.is_some() || usage.is_some_and(Usage::is_used);
-        let account = app.accounts.find(key);
-        let account = account.filter(|_| app.accounts.has_several(kind));
+        let account = app.accounts().find(key);
+        let account = account.filter(|_| app.accounts().has_several(kind));
         is_used.then(|| Used {
             kind,
             name: account.map_or_else(
@@ -300,8 +304,8 @@ fn width_of(all: &[(String, Vec<Part>)]) -> u16 {
 fn on_a_row(app: &App, width: u16) -> Vec<(String, Vec<Part>)> {
     let used = used(app);
     // Nobody knows whether agents that cannot tell their usage can work.
-    let is_only_one = app.accounts.without_usage.is_empty()
-        && matches!(&used[..], [it] if !app.accounts.has_several(it.kind));
+    let is_only_one = app.accounts().without_usage.is_empty()
+        && matches!(&used[..], [it] if !app.accounts().has_several(it.kind));
     let says_something = |it: &&Used<'_>| !it.parts(app.clock, Detail::Both).is_empty();
     let shown: Vec<_> = used.iter().filter(says_something).collect();
     if shown.len() > 1 {
@@ -449,16 +453,16 @@ fn lines(
     let text = |text: &str| (0, Line::Text(text.to_owned(), theme.fg(Hue::Text)));
     let own = usize::from(INDENT);
     let mut all = Vec::new();
-    if let Some(problem) = &app.accounts.problem {
+    if let Some(problem) = &app.accounts().problem {
         let said = failure("accounts unavailable", problem, look, room);
         all.extend(said.into_iter().map(|line| (0, line)));
     }
-    if let Some(usages) = &app.usage {
+    if let Some(usages) = app.usages() {
         for kind in Kind::all().filter(|kind| app.shows_accounts_of(*kind)) {
             if !all.is_empty() {
                 all.push(text(""));
             }
-            let chosen = app.accounts.chosen(kind);
+            let chosen = app.accounts().chosen(kind);
             let usage = usage_of(app, chosen);
             let hint = if kind.usage().is_none() {
                 NOT_KNOWN.to_owned()
@@ -469,7 +473,7 @@ fn lines(
             let details = usage.filter(|_| is_detailed(kind));
             let mut details =
                 details.map_or_default(|it| details_of(it, app.clock, look, room - own));
-            for account in app.accounts.of(kind) {
+            for account in app.accounts().of(kind) {
                 let is_chosen = account.key == chosen;
                 let parts = if account.is_left_over {
                     vec![("! left over".to_owned(), true)]
@@ -482,7 +486,7 @@ fn lines(
                 }
             }
             all.extend(details.into_iter().map(|line| (INDENT, line)));
-            if app.accounts.of(kind).next().is_some() {
+            if app.accounts().of(kind).next().is_some() {
                 all.push((0, Line::Add(kind)));
             }
         }
@@ -501,9 +505,12 @@ fn lines(
     }
     // The numbers can be from before the limit. Of several accounts, the row of each says it.
     let used = used(app);
-    for it in used.iter().filter(|it| !app.accounts.has_several(it.kind)) {
+    for it in used
+        .iter()
+        .filter(|it| !app.accounts().has_several(it.kind))
+    {
         if let Some((_, until)) = &it.until {
-            let who = if used.len() == 1 && app.accounts.without_usage.is_empty() {
+            let who = if used.len() == 1 && app.accounts().without_usage.is_empty() {
                 "No agent".to_owned()
             } else {
                 format!("No agent of {}", it.kind.title())
@@ -584,9 +591,7 @@ fn below(app: &App, look: Look, room: usize, most: u16) -> (Vec<Said>, u16) {
 /// Draws the dialog in the middle of `screen`, if it is open, or the sign-in that is over it.
 /// Returns where the cursor is.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
-    if !app.shows_usage {
-        return None;
-    }
+    app.shows_usage?;
     if let Some(sign_in) = &app.sign_in {
         return sign_in::draw(sign_in, app.selection.as_mut(), ui, screen);
     }
@@ -634,7 +639,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     for ((text, style), row) in said.iter().zip(about.rows()) {
         ui.put(row, text, *style);
     }
-    let names = app.accounts.accounts.iter().map(|it| columns(&it.name));
+    let names = app.accounts().accounts.iter().map(|it| columns(&it.name));
     let parts_at = NAME_AT + names.max().unwrap_or(0) + 2;
     // The row with the keys is there also if not all of them fit.
     let has_keys = |(_, line): &(u16, Line<'_>)| choice.is_some() && line.choice() == choice;

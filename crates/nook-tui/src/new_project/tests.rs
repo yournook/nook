@@ -22,7 +22,7 @@ fn screen(app: &mut App) -> String {
 fn asked(app: &mut App) -> (u64, File) {
     let (form, asked) = answers::asked(app.asks.pop().expect("nothing was asked"));
     assert!(app.asks.is_empty(), "more was asked: {:?}", app.asks);
-    let Asked::Project(Work::Add(folder, file)) = asked else {
+    let Asked::Project(Work::Add(_, folder, file)) = asked else {
         panic!("{asked:?}");
     };
     assert_eq!(folder, Path::new(HOME).join("shop/api"));
@@ -156,7 +156,7 @@ fn the_file_can_be_left_out_and_the_message_says_how_to_create_one() {
     app.answered(answer);
 
     assert!(!is_open(&app));
-    assert_eq!(app.spaces.shown().project.as_str(), "shop");
+    assert_eq!(app.spaces.shown().project.name.as_str(), "shop");
     let said = "Added shop. It has no nook.toml. `nook init` creates one.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 }
@@ -194,7 +194,7 @@ fn a_refusal_is_said_in_the_dialog_and_it_can_be_tried_again() {
     let (form, file) = asked(&mut app);
     let refused = answers::refused(
         form,
-        Asked::Project(Work::Add("/".into(), file.clone())),
+        Asked::Project(Work::Add(MachineId::FIRST, "/".into(), file.clone())),
         "the disk is full",
     );
 
@@ -229,7 +229,7 @@ fn once_the_file_is_written_the_dialog_says_how_to_commit_it() {
     for close in [KeyCode::Enter, KeyCode::Esc] {
         let mut app = created(Scheme::Plain, &["rust"]);
 
-        assert_eq!(app.spaces.shown().project.as_str(), "shop");
+        assert_eq!(app.spaces.shown().project.name.as_str(), "shop");
         let shown = screen(&mut app);
         for part in ["Added shop.", "default branch", HOW_TO_COMMIT] {
             assert!(shown.contains(part), "{part}: {shown}");

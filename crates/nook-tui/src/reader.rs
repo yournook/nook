@@ -2,7 +2,8 @@
 //! commits and patches. All of it comes from the daemon, which may be on another machine.
 //!
 //! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
-//! a user who moves fast makes the thread skip what nobody sees anymore.
+//! a user who moves fast makes the thread skip what nobody sees anymore. Each machine has a thread
+//! of its own, so that one that does not answer holds up nothing of another.
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -10,7 +11,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::{Connection, NotWanted, Refusal, unexpected};
 use nook_protocol::commits::TaskCommit;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::TaskId;
@@ -20,6 +20,7 @@ use nook_protocol::timeline::Timeline;
 use crate::Message;
 use crate::daemon::Access;
 use crate::details::operations;
+use crate::machine::ProjectKey;
 use crate::patch;
 
 /// How often a log is looked at while its step runs. No test looks at how often that is.
@@ -33,7 +34,7 @@ pub(crate) const PAUSE: Duration = Duration::from_secs(3);
 /// What the UI wants to have read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Wanted {
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
     /// Another number than before if the results have to be read again.
     pub(crate) revision: u64,
@@ -75,7 +76,7 @@ pub(crate) enum Source {
 #[derive(Debug)]
 pub(crate) enum Read {
     Results {
-        project: ProjectName,
+        project: ProjectKey,
         task: TaskId,
         /// The one of the [`Wanted`] that asked for it.
         revision: u64,
@@ -97,7 +98,7 @@ pub(crate) enum Read {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Counted {
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) run: u32,
     pub(crate) count: (usize, bool),
@@ -421,10 +422,10 @@ struct Reader<'a> {
     /// The details that were read last, of which project and task, and for which revision.
     /// They stay for that revision, because a dialog takes what has the same one for what the
     /// user has seen.
-    details: Option<(ProjectName, TaskId, u64, TaskDetails)>,
+    details: Option<(ProjectKey, TaskId, u64, TaskDetails)>,
     /// The last commits that were listed, of which project, with the two ends they
     /// lie between.
-    commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
+    commits: Option<(ProjectKey, [String; 2], Vec<TaskCommit>)>,
 }
 
 impl<'a> Reader<'a> {
@@ -482,7 +483,7 @@ impl<'a> Reader<'a> {
         {
             return Ok(details.clone());
         }
-        let details = self.ask(|daemon| daemon.task_details(of.project.clone(), of.task))?;
+        let details = self.ask(|daemon| daemon.task_details(of.project.name.clone(), of.task))?;
         self.details = Some((of.project.clone(), of.task, of.revision, details.clone()));
         Ok(details)
     }
@@ -496,7 +497,7 @@ impl<'a> Reader<'a> {
             return Ok(commits.clone());
         }
         let request = Request::ListCommits {
-            project: of.project.clone(),
+            project: of.project.name.clone(),
             task: of.task,
         };
         let commits = self.ask(|daemon| match daemon.request(&request)? {
@@ -509,7 +510,7 @@ impl<'a> Reader<'a> {
 
     fn count(&mut self, of: &Wanted, run: u32) -> anyhow::Result<(usize, bool)> {
         let request = Request::CountOperations {
-            project: of.project.clone(),
+            project: of.project.name.clone(),
             task: of.task,
             run,
         };
@@ -522,7 +523,7 @@ impl<'a> Reader<'a> {
     fn history(&mut self, of: &Wanted) -> anyhow::Result<Timeline> {
         let orders = self.orders;
         let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
-        self.ask(|daemon| daemon.task_history(of.project.clone(), of.task, still_wanted))
+        self.ask(|daemon| daemon.task_history(of.project.name.clone(), of.task, still_wanted))
     }
 
     fn file(&mut self, of: &Wanted, path: &str) -> anyhow::Result<[Piece; 2]> {
@@ -590,7 +591,7 @@ impl<'a> Reader<'a> {
         let orders = self.orders;
         let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
         let (restarts, bytes) = self.ask(|daemon| {
-            daemon.whole_text(of.project.clone(), of.task, text.clone(), still_wanted)
+            daemon.whole_text(of.project.name.clone(), of.task, text.clone(), still_wanted)
         })?;
         Ok(Piece { restarts, bytes })
     }

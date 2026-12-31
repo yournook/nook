@@ -207,10 +207,13 @@ impl App {
     /// Goes on once `task` was started from the dialog `open`: to that task, or to what the
     /// user wrote for another project.
     pub(crate) fn go_on_after_new(&mut self, task: TaskId, open: Form) {
+        let Some(space) = self.spaces.by_project(&open.project) else {
+            return;
+        };
+        let space = space.number;
         self.details = None;
         self.close_talk();
         self.closed = None;
-        let space = self.spaces.shown().number;
         let new = (Card { space, task }, open.talks);
         // Only another conversation takes the place of one that the user began.
         let begun = open
@@ -269,6 +272,7 @@ impl App {
         form.group.behind = form.group.behind.or(open);
         // What was asked about the project before is not taken for an answer about this one.
         form.number = self.next_number();
+        form.project = self.spaces.shown().project.clone();
         form.error = None;
         form.agents = None;
         let mut aside = form.group.aside.remove(&number).unwrap_or_default();

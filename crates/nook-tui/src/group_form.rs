@@ -1,10 +1,10 @@
 //! The row in the dialog of a project that chooses its group.
 
 use nook_client::text::one_line;
-use nook_protocol::project::ProjectName;
 use nook_protocol::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGroup};
 
 use crate::field::Field;
+use crate::machine::ProjectKey;
 use crate::space::Spaces;
 use crate::text::fold;
 
@@ -35,7 +35,7 @@ pub(crate) struct GroupRow {
 }
 
 impl GroupRow {
-    pub(crate) fn new(spaces: &Spaces, project: &ProjectName) -> Self {
+    pub(crate) fn new(spaces: &Spaces, project: &ProjectKey) -> Self {
         let mut row = Self {
             find: Field::line(),
             groups: Vec::new(),
@@ -48,11 +48,14 @@ impl GroupRow {
         row
     }
 
-    /// Takes in the groups that there are now.
-    pub(crate) fn take_groups(&mut self, spaces: &Spaces, project: &ProjectName) {
+    /// Takes in the groups that there are now on the machine of `project`, which can go to no
+    /// other one.
+    pub(crate) fn take_groups(&mut self, spaces: &Spaces, project: &ProjectKey) {
         let groups = spaces.groups().iter();
-        self.groups = groups.map(|it| (it.id.clone(), it.name.clone())).collect();
-        self.current = spaces.group_of(project).map(|group| group.id.clone());
+        let groups = groups.filter(|it| it.id.machine == project.machine);
+        let groups = groups.map(|it| (it.id.id.clone(), it.name.clone()));
+        self.groups = groups.collect();
+        self.current = spaces.group_of(project).map(|group| group.id.id.clone());
     }
 
     /// The rows of the list: the groups that have what was typed, a new one with that name if

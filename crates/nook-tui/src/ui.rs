@@ -2,7 +2,6 @@
 //! a part and notes what a click or the wheel does there.
 
 use nook_protocol::board::Group;
-use nook_protocol::protocol::GroupId;
 use nook_protocol::pull_request::MergeMethod;
 use nook_protocol::queue::Priority;
 use nook_protocol::task::TaskId;
@@ -12,6 +11,7 @@ use crate::details::Pane;
 use crate::form::Row;
 use crate::help::Topic;
 use crate::keys::Press;
+use crate::machine::MachineGroup;
 use crate::parts::{Button, Look, columns};
 use crate::project_group::{Card, Entry};
 use crate::select::Place;
@@ -42,7 +42,7 @@ pub(crate) enum Does {
     /// Shows the board of a project or a group.
     Show(Entry),
     /// Hides the projects of a group in the list, or shows them.
-    Fold(GroupId),
+    Fold(MachineGroup),
     AddProject,
     /// Chooses a task, or opens the one that is chosen.
     Task(Card),

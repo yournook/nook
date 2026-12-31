@@ -145,7 +145,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     ui.put(add, "+ add a project", dim);
     let mut above = list.take_top(ABOVE_PROJECTS);
     above.take_left(NUMBER_AT);
-    if let Some(machine) = app.machine.name() {
+    if let Some(machine) = app.machine().name() {
         ui.put(above.row(0), &machine, theme.bold(Hue::Blue));
     }
     ui.put(above.row(1), "Projects", theme.bold(Hue::Mauve));
@@ -296,7 +296,8 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
         Some(_) => wrong.next().unwrap_or(&Link::Live),
         None => &space.link,
     };
-    say_counts(&mut ui.canvas, theme, area, (counts, link), &app.machine);
+    let machine = &app.machines[space.project.machine].machine;
+    say_counts(&mut ui.canvas, theme, area, (counts, link), machine);
 }
 
 /// How many tasks of a project or a group are in each group of the board, or why it cannot

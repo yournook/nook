@@ -5,13 +5,12 @@ use nook_client::text::one_line;
 use nook_protocol::cause::CauseKind;
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{CheckOutcome, Verdict};
-use nook_protocol::project::ProjectName;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{TaskId, TaskState};
 
 use crate::doc::{Doc, Kind, Pager};
 use crate::keys::fill;
-use crate::machine::Machine;
+use crate::machine::{Machine, ProjectKey};
 use crate::motion::Mark;
 use crate::reader::{Reading, Results, Wanted};
 use crate::ui_settings::Keys;
@@ -82,6 +81,8 @@ pub(crate) enum Pane {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Details {
+    /// The project of the task.
+    pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) reading: Reading,
     /// All of them. Those that are seldom needed come last.
@@ -105,10 +106,11 @@ pub(crate) struct Details {
 }
 
 impl Details {
-    pub(crate) fn new(reading: Reading) -> Self {
+    pub(crate) fn new(project: ProjectKey, reading: Reading) -> Self {
         let told = Told::default();
         let sections = { reading.results.as_ref() }.map(|it| sections(it, &told));
         let mut new = Self {
+            project,
             task: reading.task,
             sections: sections.unwrap_or_default(),
             more: None,
@@ -126,13 +128,13 @@ impl Details {
         new
     }
 
-    pub(crate) fn wanted(&self, project: ProjectName) -> Wanted {
+    pub(crate) fn wanted(&self) -> Wanted {
         let source = self.text.as_ref().and_then(|text| match &text.show {
             Show::Read(source) => Some(source.clone()),
             Show::Text(_) | Show::Styled(_) => None,
         });
         Wanted {
-            project,
+            project: self.project.clone(),
             task: self.task,
             revision: self.reading.revision,
             reading: self.text.as_ref().map_or(0, |text| text.id),

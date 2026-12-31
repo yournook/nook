@@ -124,9 +124,9 @@ fn a_drag_copies_the_text_once_when_the_button_is_released() {
 fn the_address_of_a_sign_in_is_copied_whole_and_nothing_behind_it_can_be() {
     let address = format!("https://example.com/login?code={}end", "x".repeat(150));
     let mut app = talking("behind it");
-    app.usage = Some(usage([5, 49]));
+    app.here().usage = Some(usage([5, 49]));
     app.begin_sign_in(codex(), "work".parse().unwrap());
-    app.shows_usage = true;
+    app.shows_usage = Some(MachineId::FIRST);
     sign_in_says(&mut app, SIZE, &address);
     app.to_sign_in.clear();
 

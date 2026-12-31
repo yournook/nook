@@ -2,12 +2,12 @@
 //! and where a task began to need the user.
 
 use nook_protocol::board::Group;
-use nook_protocol::project::ProjectName;
 
 use crate::app::choice::around;
 use crate::app::{App, Bottom};
 use crate::keys::fill;
 use crate::last::Last;
+use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
 use crate::terminal::Keyboard;
@@ -92,7 +92,7 @@ impl App {
     /// Whether the board with the tasks of `project` is open: it is shown, and the keys are
     /// on the board or on the list that was left from this board. A task that begins to
     /// need the user there is seen at once. A board that the user may only pass is not open.
-    pub(crate) fn is_open(&self, project: &ProjectName) -> bool {
+    pub(crate) fn is_open(&self, project: &ProjectKey) -> bool {
         if self.passes_the_board() {
             return false;
         }
@@ -102,55 +102,61 @@ impl App {
         is_shown && spaces.any(|space| space.project == *project)
     }
 
-    /// Whose board is open and which groups are folded, if that is not as it was the last
-    /// time. While the list has the keys, it is the board that was left for the list, so
+    /// Whose board is open and which groups of its machine are folded, if that is not as it was
+    /// the last time. While the list has the keys, it is the board that was left for the list, so
     /// that moving past a project does not count.
     ///
     /// Another card of the same group does not count either, so that moving over its board
     /// writes nothing. [`Self::open_at_the_end`] tells the last one.
-    pub(crate) fn newly_open(&mut self) -> Option<Last> {
+    pub(crate) fn newly_open(&mut self) -> Option<(MachineId, Last)> {
         if self.spaces.is_empty() {
             return None;
         }
         let open = { self.choosing.clone() }.unwrap_or_else(|| self.spaces.shown_entry());
         let spaces = self.spaces.spaces_of(&open);
+        let machine = spaces.first()?.project.machine;
         let chosen = self.spaces.project_chosen_in(&open);
         let group = match open {
-            Entry::Group(id) => Some(id),
+            Entry::Group(group) => Some(group.id),
             Entry::Project(_) => None,
         };
         // Before the tasks are there, no card is chosen, and the one from before still counts.
-        let told = self.told_open.as_ref().filter(|told| told.group == group);
-        let told = told.and_then(|told| { spaces.iter() }.find(|it| it.project == told.project));
+        let told_open = self.told_open.as_ref().filter(|(of, _)| *of == machine);
+        let told = told_open.filter(|(_, told)| told.group == group);
+        let told =
+            told.and_then(|(_, told)| { spaces.iter() }.find(|it| it.project.name == told.project));
         let project = chosen.or(told.or(spaces.first()).copied())?;
         let last = Last {
-            project: project.project.clone(),
+            project: project.project.name.clone(),
             group,
-            folded: self.spaces.folded(),
+            folded: self.spaces.folded(machine),
         };
-        let is_told = self.told_open.as_ref().is_some_and(|told| {
+        let is_told = told_open.is_some_and(|(_, told)| {
             (&told.group, &told.folded) == (&last.group, &last.folded)
-                && spaces.iter().any(|space| space.project == told.project)
+                && spaces
+                    .iter()
+                    .any(|space| space.project.name == told.project)
         });
         if is_told {
             return None;
         }
-        self.told_open = Some(last);
+        self.told_open = Some((machine, last));
         self.told_open.clone()
     }
 
     /// What [`Self::newly_open`] gave last, and the same with the project of the card that is
     /// chosen now on the board of the group, if that is another one.
-    pub(crate) fn open_at_the_end(&self) -> Option<(&Last, Last)> {
-        let told = self.told_open.as_ref()?;
-        let group = Entry::Group(told.group.clone()?);
-        let project = self.spaces.project_chosen_in(&group)?.project.clone();
+    pub(crate) fn open_at_the_end(&self) -> Option<(MachineId, &Last, Last)> {
+        let (machine, told) = self.told_open.as_ref()?;
+        let (machine, id) = (*machine, told.group.clone()?);
+        let group = Entry::Group(MachineGroup { machine, id });
+        let project = self.spaces.project_chosen_in(&group)?.project.name.clone();
         (project != told.project).then(|| {
             let last = Last {
                 project,
                 ..told.clone()
             };
-            (told, last)
+            (machine, told, last)
         })
     }
 
@@ -327,7 +333,10 @@ impl App {
                     self.bottom = Bottom::Message(said.to_owned());
                 }
             },
-            KeyAction::AddProject => self.open_project_form(Change::Add),
+            KeyAction::AddProject => {
+                let machine = self.spaces.shown().project.machine;
+                self.open_project_form(Change::Add(machine));
+            }
             // Without a project, no dialog opens about one.
             KeyAction::EditProject => {
                 let change = match self.spaces.shown_entry() {

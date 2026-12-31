@@ -36,7 +36,7 @@ fn notice(app: &App) -> Option<Notice<'_>> {
     let no_link = no_link.map(|space| Notice::NoLink(space));
     let stop = { spaces.iter() }.find_map(|space| Some(Notice::Stop(space, space.live.stop()?)));
     let issues = agree_view::has_news(app).then_some(Notice::Issues);
-    { no_link.or(app.waits.map(Notice::Waits)) }
+    { no_link.or(app.shown_machine().waits.map(Notice::Waits)) }
         .or(stop)
         .or(issues)
 }
@@ -52,15 +52,16 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
         return;
     };
     let room = row.width.saturating_sub(2);
+    let of = |space: &Space| &app.machines[space.project.machine].machine;
     let (notice, hue) = match notice {
         // The daemon is the same for all projects of a group.
         Notice::NoLink(space) => match &space.link {
-            Link::Lost(reason) => (app.machine.lost(reason, row.width.into()), Hue::Red),
+            Link::Lost(reason) => (of(space).lost(reason, row.width.into()), Hue::Red),
             Link::Refused(reason) => {
-                let refused = app.machine.refused(reason);
+                let refused = of(space).refused(reason);
                 (named(app, space, &refused), Hue::Red)
             }
-            _ => (app.machine.other_version_notice(), Hue::Red),
+            _ => (of(space).other_version_notice(), Hue::Red),
         },
         Notice::Waits(waits) => {
             let waits = waits.as_secs();

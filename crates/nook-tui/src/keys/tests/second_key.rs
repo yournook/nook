@@ -2,10 +2,9 @@
 
 use std::time::Duration;
 
-use nook_protocol::project::ProjectName;
-
 use super::*;
 use crate::input::LETTER_HINT;
+use crate::machine::ProjectKey;
 use crate::select::Place;
 
 use ratatui::crossterm::event::MouseEventKind;
@@ -20,7 +19,7 @@ fn waits(app: &App) -> bool {
     matches!(app.bottom, Bottom::Waits(_))
 }
 
-fn lead(app: &App) -> Option<&ProjectName> {
+fn lead(app: &App) -> Option<&ProjectKey> {
     app.lead.as_ref().map(|lead| &lead.of)
 }
 

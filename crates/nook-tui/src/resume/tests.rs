@@ -193,7 +193,7 @@ fn a_task_of_another_machine_names_the_command_for_it() {
         Scheme::Plain,
         vec![task(1, TaskState::NeedsReview, "why", 1)],
     );
-    app.machine = machine("build");
+    app.here().machine = machine("build");
     render(&mut app, 120, 34);
     type_keys(&mut app, "t");
     // The client has already changed what the daemon says.

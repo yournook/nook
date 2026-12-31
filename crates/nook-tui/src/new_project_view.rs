@@ -74,7 +74,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     };
     let width = WIDTH.min(screen.width.saturating_sub(4));
     let room = usize::from(width.saturating_sub(4));
-    let says = says(open, &app.machine, ui.theme(), room);
+    let says = says(open, &app.machines[open.machine].machine, ui.theme(), room);
     let len = |rows: usize| u16::try_from(rows).unwrap_or(u16::MAX);
     let kinds = u16::from(matches!(open.step, Step::File(_)));
     let text = says.text.as_ref();

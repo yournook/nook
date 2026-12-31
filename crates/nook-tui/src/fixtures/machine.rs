@@ -1,5 +1,7 @@
 //! The UI with the daemon of another machine.
 
+use std::str::FromStr;
+
 use nook_client::Address;
 use nook_client::ssh::Host;
 use nook_protocol::init::NookToml;
@@ -10,7 +12,7 @@ use nook_protocol::protocol::ErrorCode;
 use super::*;
 use crate::app::{App, Bottom, Update};
 use crate::golden::golden_screens_at;
-use crate::machine::Machine;
+use crate::machine::{Machine, MachineGroup, MachineId, MachineSpace, Machines, ProjectKey};
 use crate::theme::Scheme;
 
 /// The narrowest screen of the golden files, the usual one, the narrowest with the list of
@@ -23,6 +25,44 @@ const LONG_NAME: &str = "deploy@build-server-17.europe.example.com";
 const NO_NETWORK: &str = "could not reach nook on build: ssh: connect to host build port 22: \
                           Operation timed out";
 
+impl App {
+    /// The machine of the shown project, to say what is known of it.
+    pub(crate) fn here(&mut self) -> &mut MachineSpace {
+        &mut self.machines[self.spaces.shown().project.machine]
+    }
+}
+
+/// Only the machine that the UI runs on, which most tests have.
+pub(crate) fn machines() -> Machines {
+    let mut machines = Machines::default();
+    assert_eq!(machines.add(Machine::default(), None), MachineId::FIRST);
+    machines
+}
+
+impl FromStr for ProjectKey {
+    type Err = String;
+
+    /// The project with this name on the only machine.
+    fn from_str(name: &str) -> Result<Self, String> {
+        Ok(Self {
+            machine: MachineId::FIRST,
+            name: name.parse().map_err(|_| name.to_owned())?,
+        })
+    }
+}
+
+impl FromStr for MachineGroup {
+    type Err = String;
+
+    /// The group with this ID on the only machine.
+    fn from_str(id: &str) -> Result<Self, String> {
+        Ok(Self {
+            machine: MachineId::FIRST,
+            id: id.parse().map_err(|_| id.to_owned())?,
+        })
+    }
+}
+
 /// The machine that the user calls `name`.
 pub(crate) fn machine(name: &str) -> Machine {
     let host = Host::new(name, &NookDir::new("/home/me/.nook")).unwrap();
@@ -30,7 +70,7 @@ pub(crate) fn machine(name: &str) -> Machine {
 }
 
 fn on(name: &str, mut app: App) -> App {
-    app.machine = machine(name);
+    app.here().machine = machine(name);
     app
 }
 
@@ -129,7 +169,7 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
         assert!(menu.menu.is_some());
         let (mut closed, mut usage) = (opened(""), opened(""));
         closed.closed = Some(crate::closed::Closed::default());
-        usage.shows_usage = true;
+        usage.shows_usage = Some(MachineId::FIRST);
         let others = vec![
             ("menu", menu),
             ("closed", closed),
@@ -296,7 +336,7 @@ fn a_path_in_the_home_folder_is_one_of_the_other_machine() {
         let dialogs = dialogs().into_iter();
         let (_, issue) = { dialogs }.find(|(name, _)| *name == "issue").unwrap();
         let mut app = make(issue((100, 40)));
-        app.home = Some("/home/me".into());
+        app.here().home = Some("/home/me".into());
         app.form.as_mut().unwrap().text.insert(" /home/me/x ");
         text(&render(&mut app, 100, 40))
     };

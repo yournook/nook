@@ -11,6 +11,7 @@ use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::form_view::chips;
 use crate::form_view::says::{MISSING_ROWS, Says};
+use crate::machine::ProjectKey;
 use crate::preview::Preview;
 use crate::text::{fit, wrap_words};
 use crate::theme::{Hue, Theme};
@@ -54,7 +55,7 @@ impl App {
     /// What is said if the confirmed pull request went into a merge queue.
     pub(super) fn said_of_queue(
         &self,
-        project: &ProjectName,
+        project: &ProjectKey,
         purpose: Purpose,
         response: &Response,
     ) -> Option<Bottom> {

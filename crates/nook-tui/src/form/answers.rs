@@ -2,7 +2,6 @@
 
 use nook_client::text::one_line;
 use nook_protocol::board::Group;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Response;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::Task;
@@ -12,6 +11,7 @@ use super::{Form, Purpose, sentence};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Got, Then};
+use crate::machine::ProjectKey;
 use crate::project_group::{Card, Entry};
 use crate::prompt_form;
 
@@ -121,13 +121,7 @@ impl App {
 
     /// Takes in what the daemon did for the dialog `form`. The dialog closes if it is
     /// still open.
-    fn was_done(
-        &mut self,
-        form: u64,
-        project: &ProjectName,
-        purpose: Purpose,
-        response: &Response,
-    ) {
+    fn was_done(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, response: &Response) {
         let goes_on = self.can_be_pushed_after(project, purpose, response);
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
@@ -140,7 +134,7 @@ impl App {
 
     /// Says why the daemon did not do what the dialog `form` asked for: in the dialog,
     /// if it is still open, or else at the bottom.
-    fn was_refused(&mut self, form: u64, project: &ProjectName, purpose: Purpose, error: &str) {
+    fn was_refused(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, error: &str) {
         if let Some(mut open) = self.form.take_if(|open| open.number == form) {
             open.sending = false;
             open.error = Some(one_line(error));
@@ -149,7 +143,8 @@ impl App {
             self.ask_for_plan(&mut open);
             open.run = self.last_run(&open);
             // The user has read that the task is not as before.
-            let overview = open.task().and_then(|id| self.spaces.shown().live.task(id));
+            let space = self.spaces.by_project(&open.project);
+            let overview = open.task().and_then(|id| space?.live.task(id));
             if let Some(now) = overview.and_then(prompt_form::seen) {
                 open.expects = Some(now);
             }
@@ -173,7 +168,7 @@ impl App {
     /// task that needs the user is chosen in place of one that does not need them
     /// anymore, unless a pull request is offered for that.
     fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
-        let (purpose, place) = (open.purpose, open.place);
+        let (project, purpose, place) = (open.project.clone(), open.purpose, open.place);
         let task = match response {
             Response::Task(task) => task,
             Response::TaskDecided { task, .. } => task.as_ref(),
@@ -201,24 +196,28 @@ impl App {
             }
             // It is no longer among the closed tasks.
             Purpose::Act(Action::Resume | Action::Retry, _) if self.closed.take().is_some() => {
-                self.spaces.shown_mut().follow = Some((task.id, false));
+                if let Some(space) = self.spaces.by_project_mut(&project) {
+                    space.follow = Some((task.id, false));
+                }
                 self.sync();
                 return;
             }
             _ => {}
         }
-        let project = &self.spaces.shown().project;
         let needs_you = self
-            .told(project, task)
+            .told(&project, task)
             .is_some_and(|task| task.needs_person());
         if self.details.is_some() || goes_on || needs_you {
             return;
         }
-        let (board, space) = (self.board(), self.spaces.shown().number);
+        let Some(space) = self.spaces.by_project(&project) else {
+            return;
+        };
         let done = Card {
-            space,
+            space: space.number,
             task: task.id,
         };
+        let board = self.board();
         let waiting = board.column(Group::NeedsYou).iter().copied();
         let others: Vec<Card> = waiting.filter(|&card| card != done).collect();
         if let Some(last) = others.len().checked_sub(1) {
@@ -227,7 +226,7 @@ impl App {
     }
 
     /// The task of `project` as it is when it is in the state that `task` says.
-    pub(super) fn told(&self, project: &ProjectName, task: &TaskReport) -> Option<Task> {
+    pub(super) fn told(&self, project: &ProjectKey, task: &TaskReport) -> Option<Task> {
         let overview = self.spaces.by_project(project)?.live.task(task.id)?;
         Some(Task {
             state: task.state,
@@ -260,13 +259,13 @@ impl App {
     /// Says `what` as [`Self::tell`] does. If the board of `project` is not the one
     /// that is shown, or if that has other projects too, it begins with the label of the
     /// project, so that it is clear where it happened.
-    pub(crate) fn tell_about(&mut self, project: &ProjectName, what: Bottom) {
+    pub(crate) fn tell_about(&mut self, project: &ProjectKey, what: Bottom) {
         if self.spaces.shown_entry() == Entry::Project(project.clone()) {
             return self.tell(what);
         }
         let label = match self.spaces.by_project(project) {
             Some(space) => space.label.clone(),
-            None => project.to_string(),
+            None => project.name.to_string(),
         };
         self.tell(match what {
             Bottom::Message(text) => Bottom::Message(format!("{label}: {text}")),

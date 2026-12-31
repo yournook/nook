@@ -96,7 +96,7 @@ impl Drawn<'_> {
     fn before_the_end(self, stop: &LimitStop) -> String {
         let until = stop.limit.ends_at.and_then(|at| self.app.now().clock(at));
         let until = until.unwrap_or_else(|| "at an unknown time".to_owned());
-        let accounts = &self.app.accounts;
+        let accounts = self.app.accounts();
         let own = account_of(stop);
         let chosen = accounts.find(accounts.chosen(own.kind));
         let decider = self.app.decider(own.kind);
@@ -161,7 +161,7 @@ impl Drawn<'_> {
         let style = self.theme.bold(Hue::Yellow);
         // The commands in `why` are already those for the machine of the daemon.
         let (before, after) = refusal.split_once(why).unwrap_or((refusal, ""));
-        let after = self.app.machine.commands_in(after);
+        let after = self.app.machine().commands_in(after);
         let with = |columns| format!("{before}{}{after}", fit(why, columns));
         let all: Vec<usize> = (0..=self.room * rows).collect();
         let fitting = all.partition_point(|&columns| {

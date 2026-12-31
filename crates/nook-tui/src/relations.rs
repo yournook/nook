@@ -219,9 +219,11 @@ impl App {
     /// Opens the details of `task` over the ones that are open.
     fn open_related(&mut self, task: TaskId) {
         let number = self.next_number();
-        let before = self.details.take();
-        let next = Details::new(Reading::new(task, number));
-        self.details = Some(next.after(before));
+        let Some(before) = self.details.take() else {
+            return;
+        };
+        let next = Details::new(before.project.clone(), Reading::new(task, number));
+        self.details = Some(next.after(Some(before)));
     }
 
     /// Goes back to the details from which the open ones were opened, or closes them.

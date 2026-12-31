@@ -1,6 +1,5 @@
 //! The lead of a project: the row after `i`, and the conversation with it.
 
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
 
@@ -24,7 +23,7 @@ pub(crate) fn lead_asks(app: &mut App) -> Vec<(Then, Request)> {
         .asks
         .drain(..)
         .filter_map(|ask| match (ask.then, ask.want) {
-            (then @ Then::Lead(_), Want::Daemon(request)) => Some((then, *request)),
+            (then @ Then::Lead(_), Want::Daemon(_, request)) => Some((then, *request)),
             _ => None,
         });
     asks.collect()
@@ -75,7 +74,12 @@ pub(crate) fn attached(app: &mut App) -> Option<TerminalSize> {
 }
 
 /// Opens the conversation with the lead `of` a project, which prints `output`. The keys go to it.
-pub(crate) fn talk_to_lead(app: &mut App, of: ProjectName, size: (u16, u16), output: &str) {
+pub(crate) fn talk_to_lead(
+    app: &mut App,
+    of: crate::machine::ProjectKey,
+    size: (u16, u16),
+    output: &str,
+) {
     app.asks.clear();
     app.clock = now();
     app.open_lead(of);

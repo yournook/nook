@@ -23,6 +23,7 @@ use nook_protocol::transition::transitions;
 use crate::app::{App, Update};
 use crate::canvas::Canvas;
 use crate::fixtures::answers::Asked;
+pub(crate) use crate::machine::MachineId;
 use crate::parts::{Look, control};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::space::Spaces;
@@ -254,17 +255,21 @@ pub(crate) fn project(name: &str) -> Project {
 
 /// The spaces of projects with these `names`, the first one shown.
 pub(crate) fn spaces(names: &[&str]) -> Spaces {
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(MachineId::FIRST);
     for name in names {
-        spaces.insert(&project(name), (*name).to_owned());
+        spaces.insert(MachineId::FIRST, &project(name), (*name).to_owned());
     }
     spaces
 }
 
 /// An app that has one project, `app`, and no task and no message yet.
 pub(crate) fn blank_app(scheme: Scheme) -> App {
-    let mut app = App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact));
-    app.accounts = no_added_account();
+    let mut app = App::new(
+        spaces(&["app"]),
+        machines(),
+        Theme::new(scheme, Depth::Exact),
+    );
+    app.here().accounts = no_added_account();
     app
 }
 

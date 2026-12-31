@@ -8,12 +8,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_protocol::board::{Board, Group};
 use nook_protocol::project::{DisplayName, Project, ProjectName};
-use nook_protocol::protocol::{GroupId, Response};
+use nook_protocol::protocol::Response;
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
 
 use crate::app::Link;
 use crate::details::Looked;
+use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_group::GroupSpace;
 use crate::talk::Decided;
 
@@ -43,7 +44,7 @@ impl Clone for Gone {
 pub(crate) struct ToFollow {
     /// The number of the space, which marks everything that the thread tells.
     pub(crate) number: u64,
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     /// Whether the space is gone. A thread for which that is true ends and does
     /// not come back, also if the same project is added again: that is a new space.
     pub(crate) gone: Arc<AtomicBool>,
@@ -65,7 +66,7 @@ pub(crate) struct Space {
     /// a project that was removed and added again never gets what the thread of
     /// its first subscription tells.
     pub(crate) number: u64,
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     /// The name of the project, as shown to a person. It is the display name, and
     /// the folder after it if another project has the same one.
     pub(crate) label: String,
@@ -114,10 +115,11 @@ fn folder_of(project: &Project) -> PathBuf {
 }
 
 impl Space {
-    fn new(number: u64, project: &Project, label: String) -> Self {
+    fn new(number: u64, machine: MachineId, project: &Project, label: String) -> Self {
+        let name = project.name.clone();
         Self {
             number,
-            project: project.name.clone(),
+            project: ProjectKey { machine, name },
             label,
             display_name: project.display_name.to_string(),
             folder: folder_of(project),
@@ -292,7 +294,7 @@ pub(crate) struct Fitted {
     pub(crate) shown_is_gone: bool,
 }
 
-/// The projects in their order, and which one is shown.
+/// The projects in their order, those of each machine together, and which one is shown.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Spaces {
@@ -302,7 +304,7 @@ pub(crate) struct Spaces {
     pub(crate) shown: usize,
     pub(crate) groups: Vec<GroupSpace>,
     /// The group whose board is shown, if it is not that of one project.
-    pub(crate) shown_group: Option<GroupId>,
+    pub(crate) shown_group: Option<MachineGroup>,
     /// The last number that was given to a space.
     last_number: u64,
     /// Stands in for the shown one while there is no project, so that nothing has
@@ -312,8 +314,8 @@ pub(crate) struct Spaces {
 }
 
 impl Spaces {
-    /// No project yet.
-    pub(crate) fn new() -> Self {
+    /// No project yet. Until there is one, what the user does is for `machine`.
+    pub(crate) fn new(machine: MachineId) -> Self {
         let name: ProjectName = "none".parse().expect("the name is valid");
         let stand_in = Project {
             display_name: DisplayName::from(&name),
@@ -326,32 +328,45 @@ impl Spaces {
             groups: Vec::new(),
             shown_group: None,
             last_number: 0,
-            stand_in: Box::new(Space::new(0, &stand_in, String::new())),
+            stand_in: Box::new(Space::new(0, machine, &stand_in, String::new())),
         }
     }
 
-    /// Adds `project` after the others, with `label` as its name for a person.
+    /// Adds `project` after the others of `machine`, with `label` as its name for a person.
     /// Returns the number of its space.
-    pub(crate) fn insert(&mut self, project: &Project, label: String) -> u64 {
-        self.insert_at(self.all.len(), project, label)
+    pub(crate) fn insert(&mut self, machine: MachineId, project: &Project, label: String) -> u64 {
+        self.insert_at(usize::MAX, machine, project, label)
     }
 
-    /// Adds `project` at `place`, or after the others if there are fewer. The shown
-    /// project stays shown. Returns the number of its space.
-    fn insert_at(&mut self, place: usize, project: &Project, label: String) -> u64 {
+    /// Adds `project` at `place` among those of `machine`, or after them if there are fewer. The
+    /// shown project stays shown. Returns the number of its space.
+    fn insert_at(
+        &mut self,
+        place: usize,
+        machine: MachineId,
+        project: &Project,
+        label: String,
+    ) -> u64 {
         self.last_number += 1;
         let number = self.last_number;
-        let place = place.min(self.all.len());
+        let first = self
+            .all
+            .partition_point(|space| space.project.machine < machine);
+        let end = self
+            .all
+            .partition_point(|space| space.project.machine <= machine);
+        let place = first.saturating_add(place).min(end);
         if place <= self.shown && !self.all.is_empty() {
             self.shown += 1;
         }
-        self.all.insert(place, Space::new(number, project, label));
+        self.all
+            .insert(place, Space::new(number, machine, project, label));
         number
     }
 
     /// Removes the space of `project`, which ends the thread that follows it. If it
     /// was shown, the one that takes its place is. Returns whether it was shown.
-    pub(crate) fn remove(&mut self, project: &ProjectName) -> bool {
+    pub(crate) fn remove(&mut self, project: &ProjectKey) -> bool {
         let Some(at) = self.all.iter().position(|space| space.project == *project) else {
             return false;
         };
@@ -364,34 +379,36 @@ impl Spaces {
         was_shown
     }
 
-    /// Makes the spaces fit `projects`, which have their labels and are in their
+    /// Makes the spaces of `machine` fit `projects`, which have their labels and are in their
     /// order: the label of a project that stays is made again, because it changes
     /// when another project with the same name comes or goes, a project that is
     /// not here yet is inserted at its place, and one that is gone is removed. What
     /// stays keeps its state and its number.
-    pub(crate) fn fit(&mut self, projects: &[(Project, String)]) -> Fitted {
+    pub(crate) fn fit(&mut self, machine: MachineId, projects: &[(Project, String)]) -> Fitted {
         let is_listed =
             |name: &ProjectName| projects.iter().any(|(project, _)| project.name == *name);
-        let gone: Vec<ProjectName> = self
+        let gone: Vec<ProjectKey> = self
             .all
             .iter()
             .map(|space| space.project.clone())
-            .filter(|name| !is_listed(name))
+            .filter(|key| key.machine == machine && !is_listed(&key.name))
             .collect();
         let mut fitted = Fitted::default();
-        for name in &gone {
-            fitted.shown_is_gone |= self.remove(name);
+        for key in &gone {
+            fitted.shown_is_gone |= self.remove(key);
         }
         if fitted.shown_is_gone {
             // The board of another project can be shown now, without having been gone to.
             self.choose_what_was_put_aside();
         }
         for (place, (project, label)) in projects.iter().enumerate() {
-            if let Some(space) = self.by_project_mut(&project.name) {
+            let name = project.name.clone();
+            let key = ProjectKey { machine, name };
+            if let Some(space) = self.by_project_mut(&key) {
                 space.take_names(project, label);
             } else {
-                self.insert_at(place, project, label.clone());
-                let new = self.by_project(&project.name);
+                self.insert_at(place, machine, project, label.clone());
+                let new = self.by_project(&key);
                 fitted.added.extend(new.map(Space::to_follow));
             }
         }
@@ -399,7 +416,7 @@ impl Spaces {
     }
 
     /// Shows the board of `project` alone. Returns whether there is such a project.
-    pub(crate) fn show(&mut self, project: &ProjectName) -> bool {
+    pub(crate) fn show(&mut self, project: &ProjectKey) -> bool {
         let at = self.all.iter().position(|space| space.project == *project);
         if let Some(at) = at {
             self.choose_what_was_put_aside();
@@ -451,11 +468,11 @@ impl Spaces {
         self.all.iter_mut().find(|space| space.number == number)
     }
 
-    pub(crate) fn by_project(&self, project: &ProjectName) -> Option<&Space> {
+    pub(crate) fn by_project(&self, project: &ProjectKey) -> Option<&Space> {
         self.all.iter().find(|space| space.project == *project)
     }
 
-    pub(crate) fn by_project_mut(&mut self, project: &ProjectName) -> Option<&mut Space> {
+    pub(crate) fn by_project_mut(&mut self, project: &ProjectKey) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.project == *project)
     }
 

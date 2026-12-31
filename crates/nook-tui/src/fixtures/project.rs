@@ -8,17 +8,18 @@ use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::{App, Update};
+use crate::machine::MachineId;
 use crate::space::Spaces;
 use crate::theme::{Depth, Scheme, Theme};
 
 /// An app that follows several projects, `(name, label, tasks)` for each, in this
 /// order, with the first one shown. Each has its tasks as after a snapshot.
 pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)]) -> App {
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(MachineId::FIRST);
     for (name, label, _) in projects {
-        spaces.insert(&project(name), (*label).to_owned());
+        spaces.insert(MachineId::FIRST, &project(name), (*label).to_owned());
     }
-    let mut app = App::new(spaces, Theme::new(scheme, Depth::Exact));
+    let mut app = App::new(spaces, machines(), Theme::new(scheme, Depth::Exact));
     for (number, (_, _, tasks)) in (1..).zip(projects) {
         let tasks = tasks.clone();
         app.daemon(
@@ -36,8 +37,8 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)])
 
 /// An app without a project.
 pub(crate) fn no_project(scheme: Scheme) -> App {
-    let spaces = Spaces::new();
-    App::new(spaces, Theme::new(scheme, Depth::Exact))
+    let spaces = Spaces::new(MachineId::FIRST);
+    App::new(spaces, machines(), Theme::new(scheme, Depth::Exact))
 }
 
 /// The projects of the pictures in `docs/terminal-ui-design.md`. `app` is shown.
@@ -90,7 +91,7 @@ pub(crate) fn repositories() -> Vec<PathBuf> {
 /// directory is known, so that paths are shown with `~`.
 pub(crate) fn managing(scheme: Scheme) -> App {
     let mut app = four_projects(scheme);
-    app.home = Some(PathBuf::from(HOME));
+    app.here().home = Some(PathBuf::from(HOME));
     app
 }
 

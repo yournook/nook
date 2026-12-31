@@ -95,7 +95,8 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
     }
     if let Some(early) = &target.early {
         says.line("", text);
-        let whole = format!("It is too early: {}.", app.machine.commands_in(early));
+        let machine = &app.machines[form.project.machine].machine;
+        let whole = format!("It is too early: {}.", machine.commands_in(early));
         for row in wrap_words(&whole, room, MISSING_ROWS) {
             says.line(&row, theme.bold(Hue::Yellow));
         }

@@ -42,7 +42,7 @@ const ROWS_BESIDE_GROUPS: u16 = 15;
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.project_form.take()?;
     let cursor = match form.change {
-        Change::Add => draw_add(app, &mut form, ui, screen),
+        Change::Add(_) => draw_add(app, &mut form, ui, screen),
         Change::Rename(_)
         | Change::Remove(_)
         | Change::Stop(_)
@@ -66,7 +66,9 @@ fn draw_add(
     let mut finder = finder(ui, screen, "Add a project", rows, error)?;
     let (ui, mut rest) = (&mut finder.ui, finder.rest);
     let text = ui.theme().fg(Hue::Text);
-    let note = app.machine.repository(rest.width.into());
+    let note = app.machines[form.change.machine()]
+        .machine
+        .repository(rest.width.into());
     ui.put(rest.take_top(2).row(0), &note, text);
     let cursor = find_row(ui, rest.take_top(1), Hue::Text, &mut form.field, "");
     rest.take_top(1);
@@ -380,7 +382,7 @@ fn last_row(
 ) {
     if form.sending {
         let waits = match form.change {
-            Change::Add => "Adding the project…",
+            Change::Add(_) => "Adding the project…",
             Change::Rename(_) | Change::RenameGroup(_) => "Saving…",
             Change::Remove(_) | Change::Stop(_) | Change::Start(_) | Change::RemoveGroup(_) => {
                 "Asking the daemon…"

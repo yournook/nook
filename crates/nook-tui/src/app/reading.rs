@@ -10,7 +10,7 @@ use crate::reader::{Read, Reading, Results, Wanted};
 
 impl App {
     /// Takes in what the reader has read. What it read for another project than the
-    /// shown one is not wanted anymore.
+    /// shown one, or than that of the open details, is not wanted anymore.
     pub(crate) fn read(&mut self, read: Read) {
         let shown = &self.spaces.shown().project;
         if let Read::Results {
@@ -32,10 +32,12 @@ impl App {
                     task,
                     revision,
                     results,
-                } if project == *shown && task == details.task => {
+                } if project == details.project && task == details.task => {
                     details.take_results(revision, results);
                 }
-                Read::Counted(new) if new.project == *shown && new.task == details.task => {
+                Read::Counted(new)
+                    if new.project == details.project && new.task == details.task =>
+                {
                     details.take_count(new.run, new.count);
                 }
                 Read::Results { .. } | Read::Counted(_) => {}
@@ -51,9 +53,8 @@ impl App {
     /// the keys on the board. The list has more rows to go through, so it waits until the choice
     /// stands still.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
-        let project = &self.spaces.shown().project;
         if let Some(details) = &self.details {
-            let mut wanted = details.wanted(project.clone());
+            let mut wanted = details.wanted();
             if self.talk.is_some() {
                 // The text is not shown.
                 (wanted.source, wanted.grows, wanted.counts) = (None, false, None);
@@ -66,7 +67,7 @@ impl App {
                 is_shown || self.list_reads_in() == Some(Duration::ZERO)
             })
             .map(|glance| Wanted {
-                project: project.clone(),
+                project: self.spaces.shown().project.clone(),
                 task: glance.task,
                 revision: glance.revision,
                 reading: 0,

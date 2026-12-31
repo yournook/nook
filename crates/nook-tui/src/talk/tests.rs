@@ -237,7 +237,7 @@ fn questions(app: &mut App) -> Vec<Option<u64>> {
     let asks = app.asks.drain(..);
     asks.filter_map(|ask| match ask {
         Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             then: Then::Changes { .. },
         } => {
             let Request::ShowChanges {
@@ -516,7 +516,7 @@ fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
     let asks = std::mem::take(&mut app.asks);
     let [
         Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             then: Then::Finished { talk },
         },
     ] = &asks[..]
@@ -770,7 +770,7 @@ fn started(app: &mut App) -> Vec<TaskId> {
     let asks = app.asks.drain(..);
     let tasks = asks.filter_map(|ask| match ask {
         Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             then: Then::Started { task, .. },
         } => {
             let project = "app".parse().unwrap();

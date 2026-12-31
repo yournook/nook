@@ -2,15 +2,12 @@
 //! reads what it needs.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::clock::{Now, TimeZone};
-use nook_protocol::account::AccountList;
 use nook_protocol::event::Event;
 use nook_protocol::protocol::{Response, TaskActivity};
 use nook_protocol::task::{NotClosed, Task};
-use nook_protocol::usage::Usage;
 
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
@@ -24,7 +21,7 @@ use crate::form::Form;
 use crate::help::Topic;
 use crate::last::Last;
 use crate::lead_talk::LeadTalk;
-use crate::machine::Machine;
+use crate::machine::{MachineId, Machines};
 use crate::motion::Motion;
 use crate::new_project::NewProject;
 use crate::notify::Notifier;
@@ -179,16 +176,10 @@ pub(crate) struct App {
     /// The dialog about the `nook.toml` of a project that is added, which takes the place of
     /// [`Self::project_form`].
     pub(crate) new_project: Option<Box<NewProject>>,
-    /// The home directory, which the dialogs show as `~` and where they look for
-    /// repositories.
-    pub(crate) home: Option<PathBuf>,
-    /// Where the daemon is, and so everything that the screen shows.
-    pub(crate) machine: Machine,
-    /// The folder of the repository in which the user started the UI, if it was not
-    /// registered then. The dialog that adds a project offers it first.
-    pub(crate) started_in: Option<PathBuf>,
+    /// Everything that there is once for each daemon.
+    pub(crate) machines: Machines,
     /// What [`Self::newly_open`] gave last.
-    pub(crate) told_open: Option<Last>,
+    pub(crate) told_open: Option<(MachineId, Last)>,
     /// What each dialog about projects whose answer has not come was about, as the user knows
     /// it. It can be gone from the list before the answer.
     pub(crate) asked_about: BTreeMap<u64, String>,
@@ -201,13 +192,9 @@ pub(crate) struct App {
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
-    /// What the daemon knows of the usage of each kind of agent, or `None` without a
-    /// connection to it.
-    pub(crate) usage: Option<Vec<Usage>>,
-    /// The accounts, as the daemon told them last.
-    pub(crate) accounts: AccountList,
-    /// Whether the dialog with the usage and the accounts is open, over everything else.
-    pub(crate) shows_usage: bool,
+    /// The machine whose usage and accounts the dialog shows, if it is open, over everything
+    /// else. It stays the same if the project that is shown behind it goes away.
+    pub(crate) shows_usage: Option<MachineId>,
     /// What that dialog keeps while it is open.
     pub(crate) account_dialog: AccountsDialog,
     /// The sign-in to a new account, over that dialog. It is boxed, so that the state of the UI
@@ -254,15 +241,13 @@ pub(crate) struct App {
     /// The last press that can select, for a double and a triple click.
     pub(crate) last_press: Option<Press>,
     pub(crate) clipboard: Clipboard,
-    /// For how long the daemon has not answered, once that is worth a notice.
-    pub(crate) waits: Option<Duration>,
     /// Since when the open details say that the settings have to be corrected, after the last
     /// answer about them.
     pub(crate) settings_wrong_since: Option<SystemTime>,
 }
 
 impl App {
-    pub(crate) fn new(spaces: Spaces, theme: Theme) -> Self {
+    pub(crate) fn new(spaces: Spaces, machines: Machines, theme: Theme) -> Self {
         Self {
             spaces,
             choosing: None,
@@ -279,18 +264,13 @@ impl App {
             form: None,
             project_form: None,
             new_project: None,
-            waits: None,
-            home: None,
-            machine: Machine::default(),
-            started_in: None,
+            machines,
             told_open: None,
             asked_about: BTreeMap::new(),
             to_follow: Vec::new(),
             menu: None,
             help: None,
-            usage: None,
-            accounts: AccountList::default(),
-            shows_usage: false,
+            shows_usage: None,
             account_dialog: AccountsDialog::default(),
             sign_in: None,
             to_sign_in: Vec::new(),
@@ -337,7 +317,7 @@ impl App {
         self.has_dialog()
             || self.menu.is_some()
             || self.help.is_some()
-            || self.shows_usage
+            || self.shows_usage.is_some()
             || self.agree.is_some()
     }
 

@@ -89,7 +89,7 @@ impl App {
             return Top::Help(topic);
         }
         match self.bottom {
-            _ if self.shows_usage => Top::Usage,
+            _ if self.shows_usage.is_some() => Top::Usage,
             _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
             _ if self.project_form.is_some() => Top::ProjectForm,
@@ -395,7 +395,7 @@ impl App {
         if self.top() == Top::Waits {
             self.bottom = Bottom::Keys;
         }
-        if self.shows_usage {
+        if self.shows_usage.is_some() {
             self.paste_into_question(pasted);
         } else if self.form.is_some() {
             self.paste_into_form(pasted);
@@ -469,7 +469,10 @@ impl App {
                 self.give_the_board_the_keys();
             }
             Does::Fold(group) => self.switch_fold(&group),
-            Does::AddProject => self.open_project_form(Change::Add),
+            Does::AddProject => {
+                let machine = self.spaces.shown().project.machine;
+                self.open_project_form(Change::Add(machine));
+            }
             Does::Task(card) if self.chosen_card() == Some(card) => self.open_details(),
             Does::Task(card) if self.closed.is_some() => self.select_closed(card),
             Does::Task(card) => self.choose(card),

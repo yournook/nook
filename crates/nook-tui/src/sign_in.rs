@@ -11,6 +11,7 @@ use nook_protocol::terminal::TerminalSize;
 use crate::app::{App, Bottom};
 use crate::encode;
 use crate::input::LETTER_HINT;
+use crate::machine::MachineId;
 use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
 use crate::session::{Command, Update, What};
@@ -33,6 +34,8 @@ const FREE_ROWS: u16 = 3;
 
 pub(crate) struct SignIn {
     number: u64,
+    /// The machine that gets the account.
+    machine: MachineId,
     kind: Kind,
     name: AccountName,
     pub(crate) parser: Parser,
@@ -72,6 +75,7 @@ impl App {
         let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
         self.sign_in = Some(Box::new(SignIn {
             number: self.next_number(),
+            machine: self.usage_on(),
             kind,
             name,
             parser: Parser::new(rows, cols, 0),
@@ -163,6 +167,7 @@ impl App {
             Some(_) => Command::Resize(size),
             None => Command::SignIn {
                 number: sign_in.number,
+                machine: sign_in.machine,
                 kind: sign_in.kind,
                 name: sign_in.name.clone(),
                 size,

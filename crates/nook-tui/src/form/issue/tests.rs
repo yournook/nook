@@ -88,7 +88,7 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
 
         let sent = only_request(&mut app);
         let expected = Request::OpenIssue {
-            project: app.spaces.shown().project.clone(),
+            project: app.spaces.shown().project.name.clone(),
             task: id(11),
             confirmed: IssueDraft {
                 title: "Mailer retry hangs".to_owned(),
@@ -194,7 +194,7 @@ fn a_note_that_cannot_be_drafted_says_why_and_enter_drafts_again() {
 #[test]
 fn a_path_in_the_home_folder_is_pointed_out_and_can_still_be_sent() {
     let (mut app, results) = noting((80, 24));
-    app.home = Some("/Users/mika".into());
+    app.here().home = Some("/Users/mika".into());
     type_keys(&mut app, "I");
     give_draft(&mut app, Ok(note_draft(&results)));
     let warning = "! It names a path in your home folder: /Users/mika/app/log.txt.";

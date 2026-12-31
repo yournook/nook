@@ -230,7 +230,7 @@ fn a_list_grows_while_the_agent_works_and_its_end_stays_in_view() {
             count: (count, false),
         })
     };
-    let project = wanted.project.as_str();
+    let project = wanted.project.name.as_str();
     for of_another in [counted("other", 11, 7), counted(project, 12, 7)] {
         app.read(of_another);
         let shown = screen(&mut app);

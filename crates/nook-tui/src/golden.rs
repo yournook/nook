@@ -318,7 +318,7 @@ fn details_like_the_pictures(size: (u16, u16)) -> App {
 
 fn with_usage(size: (u16, u16), shares: [u32; 2]) -> App {
     let mut app = like_the_pictures(size);
-    app.usage = Some(usage(shares));
+    app.here().usage = Some(usage(shares));
     app
 }
 
@@ -511,8 +511,8 @@ fn the_usage_is_in_the_last_row_and_stands_out_from_80_percent_on() {
 fn the_usage_is_not_faded_while_a_task_is_open() {
     golden_of("details-usage", &[(60, 24), (80, 24), (120, 34)], |size| {
         let mut app = details_like_the_pictures(size);
-        app.accounts = with_work(work());
-        app.usage = Some(usage_with_work());
+        app.here().accounts = with_work(work());
+        app.here().usage = Some(usage_with_work());
         app
     });
 }
@@ -522,7 +522,7 @@ fn a_limit_is_in_the_last_row_and_the_dialogs_that_run_the_agent_again_warn_of_i
     let make = |size: (u16, u16)| {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
         let mut app = app(Scheme::Dark, vec![stopped]);
-        app.usage = Some(usage([97, 49]));
+        app.here().usage = Some(usage([97, 49]));
         render(&mut app, size.0, size.1);
         app
     };
@@ -550,7 +550,7 @@ fn a_resume_says_what_is_kept_and_why_a_task_cannot_be_resumed() {
 fn a_hyphen_is_in_the_place_of_the_usage_before_the_first_answer() {
     golden_of("usage-first-try", &SIZES, |size| {
         let mut app = like_the_pictures(size);
-        app.usage = Some(first_try());
+        app.here().usage = Some(first_try());
         app
     });
 }
@@ -564,13 +564,13 @@ fn the_dialog_of_the_usage_has_a_bar_for_each_limit_or_says_why_there_is_none() 
     });
     golden_of("usage-unavailable", &SIZES, |size| {
         let mut app = like_the_pictures(size);
-        app.usage = Some(no_plan());
+        app.here().usage = Some(no_plan());
         press_keys(&mut app, "u");
         app
     });
     golden_of("usage-failed", &SIZES, |size| {
         let mut app = like_the_pictures(size);
-        app.usage = Some(failed_after(Duration::from_mins(12), [5, 85]));
+        app.here().usage = Some(failed_after(Duration::from_mins(12), [5, 85]));
         press_keys(&mut app, "u");
         app
     });
@@ -988,7 +988,7 @@ fn a_repository_that_is_not_registered_is_named_with_the_keys_that_add_it() {
     ] {
         golden_of(name, sizes, |_| {
             let mut app = make(Scheme::Dark);
-            app.started_in_unregistered("/home/dev/code/shop".into());
+            app.started_in_unregistered(MachineId::FIRST, "/home/dev/code/shop".into());
             app
         });
     }
@@ -1073,7 +1073,7 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found() {
     golden_of("add-a-project-nothing-found", &SIZES, |_| {
         let mut app = managing(Scheme::Dark);
         press_keys(&mut app, "\u{10}");
-        app.open_project_form(Change::Add);
+        app.open_project_form(Change::Add(MachineId::FIRST));
         let form = app.project_form.as_ref().map(|form| form.number);
         let found = Ok(Vec::new());
         app.answered(answers::repositories(form.unwrap_or_default(), found));

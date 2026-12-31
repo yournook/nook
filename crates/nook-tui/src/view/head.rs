@@ -88,7 +88,7 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         rest.take_left(1);
     }
     let mut project_keeps = 2;
-    if let Some(machine) = app.machine.name_in(usize::from(row.width / 3)) {
+    if let Some(machine) = app.machine().name_in(usize::from(row.width / 3)) {
         // A dialog can cover the notice, but not this.
         let (mark, hue) = match app.spaces.shown().link {
             Link::Lost(_) => (" !", Hue::Red),

@@ -85,7 +85,8 @@ impl App {
                 return;
             }
         }
-        let mut form = Form::new(self.next_number(), Purpose::Issue(id), "", "");
+        let project = space.project.clone();
+        let mut form = Form::new(self.next_number(), project, Purpose::Issue(id), "", "");
         form.issue.run = run;
         self.ask_for_plan(&mut form);
         self.form = Some(form);
@@ -130,7 +131,8 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
     let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
     says.wrapped(&public, 2, dim);
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
-    let paths = match app.home.as_deref() {
+    let on = &app.machines[form.project.machine];
+    let paths = match on.home.as_deref() {
         Some(home) => nook_protocol::note_issue::home_paths(&sent, home),
         None => Vec::new(),
     };
@@ -139,7 +141,7 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
             1 => String::new(),
             count => format!(" and {} more", count - 1),
         };
-        let folder = app.machine.home_folder();
+        let folder = on.machine.home_folder();
         let warning =
             format!("! It names a path in {folder}: {first}{more}. Change it if it is private.");
         says.wrapped(&warning, 2, theme.bold(Hue::Yellow));

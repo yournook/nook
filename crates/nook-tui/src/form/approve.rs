@@ -1,7 +1,6 @@
 //! The dialog that approves a task, once the user has seen the reasons why it needs them.
 
 use nook_protocol::event::SignalKind;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Response;
 use nook_protocol::task::TaskId;
 
@@ -12,6 +11,7 @@ use crate::app::App;
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::form_view::says::Says;
 use crate::keys::fill;
+use crate::machine::ProjectKey;
 use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
 
@@ -36,7 +36,7 @@ impl App {
     /// answer before the event of the approval comes.
     pub(super) fn can_be_pushed_after(
         &self,
-        project: &ProjectName,
+        project: &ProjectKey,
         purpose: Purpose,
         response: &Response,
     ) -> bool {

@@ -18,7 +18,7 @@ use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 /// That the repository in `folder` is added once its `nook.toml` was shown.
 fn wanted(folder: PathBuf) -> Work {
-    Work::Add(folder, File::Show(None))
+    Work::Add(MachineId::FIRST, folder, File::Show(None))
 }
 
 fn erase(app: &mut App, count: usize) {
@@ -28,7 +28,7 @@ fn erase(app: &mut App, count: usize) {
 }
 
 fn shown(app: &App) -> &str {
-    app.spaces.shown().project.as_str()
+    app.spaces.shown().project.name.as_str()
 }
 
 fn form(app: &App) -> &ProjectForm {
@@ -80,12 +80,12 @@ fn work(app: &mut App) -> Work {
 /// not the project `without`. An empty `without` leaves none out.
 fn listed(app: &App, without: &str) -> Vec<(Project, String)> {
     let all = app.spaces.iter();
-    let all = all.filter(|space| space.project.as_str() != without);
+    let all = all.filter(|space| space.project.name.as_str() != without);
     all.map(|space| {
         let display_name = space.label.parse::<DisplayName>().unwrap();
         let project = Project {
             display_name,
-            ..project(space.project.as_str())
+            ..project(space.project.name.as_str())
         };
         (project, space.label.clone())
     })
@@ -153,7 +153,7 @@ fn the_choice_moves_with_the_arrows_and_stops_at_the_ends() {
     assert_eq!(form(&app).at(6), 5);
     press(&mut app, KeyCode::Enter);
 
-    let Work::Add(path, _) = work(&mut app) else {
+    let Work::Add(_, path, _) = work(&mut app) else {
         panic!("a repository was not added");
     };
     assert_eq!(path, Path::new(HOME).join("work/price-importer"));
@@ -448,7 +448,7 @@ fn a_click_on_a_repository_adds_it_and_the_wheel_moves_the_choice() {
 
     click(&mut app, (area.x + 2, area.y));
 
-    let Work::Add(path, _) = work(&mut app) else {
+    let Work::Add(_, path, _) = work(&mut app) else {
         panic!("a repository was not added");
     };
     assert_eq!(path, Path::new(HOME).join("src/billing"));
@@ -684,7 +684,7 @@ fn a_name_that_is_changed_shows_in_the_list_and_the_labels_of_the_others_follow(
 
 fn added(how: How, nook_toml: Result<NookToml, String>) -> Added {
     Added {
-        project: name("shop"),
+        project: name("shop").name,
         how,
         nook_toml,
         kind_hints: Vec::new(),
@@ -699,7 +699,7 @@ fn adds(app: &mut App, added: Added) {
         added: Some(added),
         ..Changed::default()
     };
-    answer(app, Change::Add, Ok(done));
+    answer(app, Change::Add(MachineId::FIRST), Ok(done));
 }
 
 #[test]
@@ -771,7 +771,7 @@ fn a_project_that_was_in_the_list_is_shown_and_not_added_twice() {
     let done = Changed {
         projects: listed(&app, ""),
         added: Some(Added {
-            project: name("docs"),
+            project: name("docs").name,
             how: How::Already,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -779,7 +779,7 @@ fn a_project_that_was_in_the_list_is_shown_and_not_added_twice() {
         ..Changed::default()
     };
 
-    answer(&mut app, Change::Add, Ok(done));
+    answer(&mut app, Change::Add(MachineId::FIRST), Ok(done));
 
     assert_eq!(shown(&app), "docs");
     assert!(!app.list_has_keys());
@@ -821,7 +821,11 @@ fn a_project_that_is_added_after_its_dialog_was_closed_is_told_and_the_keys_stay
         ..Changed::default()
     };
 
-    app.answered(answers::project_changed(number, Change::Add, Ok(done)));
+    app.answered(answers::project_changed(
+        number,
+        Change::Add(MachineId::FIRST),
+        Ok(done),
+    ));
 
     assert_eq!(shown(&app), "app");
     assert!(app.list_has_keys());
@@ -862,7 +866,7 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
     let done = Changed {
         projects,
         added: Some(Added {
-            project: name("docs"),
+            project: name("docs").name,
             how: How::Again,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -871,7 +875,7 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
     };
     type_keys(&mut app, "\u{10}n");
     app.asks.clear();
-    answer(&mut app, Change::Add, Ok(done));
+    answer(&mut app, Change::Add(MachineId::FIRST), Ok(done));
     let new = app.spaces.by_project(&name("docs")).unwrap().number;
     assert_ne!(new, old);
 
@@ -905,7 +909,10 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
 #[test]
 fn the_keys_that_add_the_repository_are_seen_in_80_columns_after_a_long_name() {
     let mut app = managing(Scheme::Plain);
-    app.started_in_unregistered(Path::new(HOME).join("a-long-name-".repeat(20)));
+    app.started_in_unregistered(
+        MachineId::FIRST,
+        Path::new(HOME).join("a-long-name-".repeat(20)),
+    );
 
     let screen = text(&render(&mut app, 80, 24));
 

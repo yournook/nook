@@ -15,6 +15,7 @@ use crate::asker::{Ask, Then, Want};
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
+use crate::machine::ProjectKey;
 use crate::project_group::Card;
 use crate::text::fold;
 
@@ -189,12 +190,12 @@ impl App {
         if matches!(form.picker.listing, Some(Listing::Reading)) {
             return;
         }
-        form.picker.listing = Some(match self.ensure_same_version() {
+        form.picker.listing = Some(match self.ensure_same_version(&form.project) {
             Ok(()) => {
-                let project = self.spaces.shown().project.clone();
-                let request = Request::ListIssues { project };
+                let ProjectKey { machine, name } = form.project.clone();
+                let request = Request::ListIssues { project: name };
                 let then = Then::Issues { form: form.number };
-                self.asks.push(Ask::daemon(request, then));
+                self.asks.push(Ask::daemon(machine, request, then));
                 Listing::Reading
             }
             Err(error) => Listing::Failed(error),

@@ -235,7 +235,7 @@ fn board((width, height): (u16, u16), has_hints: bool) -> App {
     let (tasks, results) = like_the_design();
     let mut app = app(Scheme::Plain, tasks);
     set_hints(&mut app, has_hints);
-    app.usage = Some(usage([5, 49]));
+    app.here().usage = Some(usage([5, 49]));
     app.spaces.shown_mut().select(results.details.task.id);
     app.settle_details();
     render(&mut app, width, height);
@@ -346,7 +346,7 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     // Usage that is too long for the room beside the list does not cover that.
     let narrow = (60, 20);
     let mut app = after(board(narrow, false), "\u{10}");
-    app.usage = Some(usage_of_both([100, 49], [100, 40]));
+    app.here().usage = Some(usage_of_both([100, 49], [100, 40]));
     let row = rows(&mut app, narrow).pop().unwrap();
     assert!(row.starts_with(add), "{row}");
 }

@@ -10,6 +10,7 @@ use nook_protocol::init::{Draft, PRESETS, Preset};
 use crate::app::App;
 use crate::asker::{Ask, File, Offer, Then, Want, Work};
 use crate::input::WHEEL_ROWS;
+use crate::machine::MachineId;
 use crate::project_form::{Change, shown_path};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -22,6 +23,8 @@ const PAGE_ROWS: isize = 10;
 pub(crate) struct NewProject {
     /// Which dialog an answer belongs to.
     pub(crate) number: u64,
+    /// The machine that the repository is on.
+    pub(crate) machine: MachineId,
     /// The folder of the repository.
     folder: PathBuf,
     /// The same as it is shown.
@@ -68,10 +71,11 @@ fn known(presets: Vec<&'static Preset>) -> Vec<&'static Preset> {
 }
 
 impl NewProject {
-    fn new(number: u64, offer: Offer, home: Option<&Path>) -> Self {
+    fn new(number: u64, machine: MachineId, offer: Offer, home: Option<&Path>) -> Self {
         let found = known(offer.presets);
         Self {
             number,
+            machine,
             shown_folder: shown_path(&offer.folder, home),
             folder: offer.folder,
             path: shown_path(&offer.path, home),
@@ -91,10 +95,10 @@ impl NewProject {
     /// Asks for the work `file` on the project.
     fn ask(&self, file: File) -> Ask {
         Ask {
-            want: Want::Projects(Work::Add(self.folder.clone(), file)),
+            want: Want::Projects(Work::Add(self.machine, self.folder.clone(), file)),
             then: Then::Project {
                 form: self.number,
-                change: Change::Add,
+                change: Change::Add(self.machine),
             },
         }
     }
@@ -139,8 +143,10 @@ impl App {
     pub(crate) fn offered(&mut self, form: u64, offer: Offer) {
         if let Some(open) = self.new_project.as_mut().filter(|it| it.number == form) {
             open.take_offer(offer);
-        } else if self.project_form.take_if(|it| it.number == form).is_some() {
-            let new = NewProject::new(form, offer, self.home.as_deref());
+        } else if let Some(open) = self.project_form.take_if(|it| it.number == form) {
+            let machine = open.change.machine();
+            let home = self.machines[machine].home.as_deref();
+            let new = NewProject::new(form, machine, offer, home);
             self.new_project = Some(Box::new(new));
         }
     }

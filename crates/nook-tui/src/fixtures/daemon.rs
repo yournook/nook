@@ -10,7 +10,8 @@ use nook_protocol::paths::NookDir;
 use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_test_support::TempHome;
 
-use crate::daemon::Access;
+use crate::daemon::{Access, Accesses};
+use crate::machine::MachineId;
 
 pub(crate) struct FakeDaemon {
     pub(crate) access: Access,
@@ -50,10 +51,15 @@ impl FakeDaemon {
             }
         });
         Self {
-            access: Access::new(nook),
+            access: Access::new(MachineId::FIRST, nook),
             connections,
             _home: home,
         }
+    }
+
+    /// The way to it, as the only machine.
+    pub(crate) fn accesses(&self) -> Accesses {
+        Accesses::from([(MachineId::FIRST, self.access.clone())])
     }
 
     /// How many connections there were.

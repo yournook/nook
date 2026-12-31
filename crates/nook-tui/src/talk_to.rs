@@ -1,10 +1,9 @@
 //! Who can be talked to from the board. `talk` waits there for [one more key](crate::second_key),
 //! and the last row names them.
 
-use nook_protocol::project::ProjectName;
-
 use crate::app::{App, Bottom};
 use crate::keys::Press;
+use crate::machine::ProjectKey;
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::text::fit;
@@ -17,7 +16,7 @@ pub(crate) struct TalkTo {
     /// The task that was chosen.
     card: Option<Card>,
     /// The project of that task, or the one whose board is shown.
-    project: Option<ProjectName>,
+    project: Option<ProjectKey>,
 }
 
 impl TalkTo {

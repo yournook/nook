@@ -118,7 +118,7 @@ fn the_details_name_the_accounts_as_soon_as_there_are_several() {
         (with_work(work()), true),
         (no_added_account(), false),
     ] {
-        app.accounts = accounts;
+        app.here().accounts = accounts;
         app.settle_details();
         let shown = screen(&mut app);
         assert_eq!(shown.contains(account), is_named, "{shown}");

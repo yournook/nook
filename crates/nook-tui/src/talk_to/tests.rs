@@ -1,9 +1,9 @@
-use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskState;
 
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::input::LETTER_HINT;
+use crate::machine::ProjectKey;
 use crate::parts::control;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -23,7 +23,7 @@ fn asks(app: &App) -> bool {
     matches!(app.bottom, Bottom::Waits(_))
 }
 
-fn lead(app: &App) -> Option<&ProjectName> {
+fn lead(app: &App) -> Option<&ProjectKey> {
     app.lead.as_ref().map(|lead| &lead.of)
 }
 

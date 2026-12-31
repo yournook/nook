@@ -12,7 +12,6 @@ use std::num::NonZeroU16;
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::terminal::TerminalSize;
@@ -26,6 +25,7 @@ use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::keys::fill;
+use crate::machine::ProjectKey;
 use crate::parts::{Button, control};
 use crate::project_group::Card;
 use crate::select::Place;
@@ -77,6 +77,8 @@ pub(crate) enum Phase {
 pub(crate) struct Talk {
     /// What tells its messages from those of an earlier one.
     pub(crate) number: u64,
+    /// The project of the task.
+    project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) phase: Phase,
     /// Set while the way to the agent is lost, although the session goes on. The phase stays,
@@ -116,6 +118,7 @@ pub(crate) enum Part {
 impl Clone for Talk {
     fn clone(&self) -> Self {
         Self {
+            project: self.project.clone(),
             lost: self.lost.clone(),
             parser: crate::fixtures::copy_of(&self.parser),
             turn: self.turn.clone(),
@@ -210,9 +213,10 @@ impl Part {
 }
 
 impl Talk {
-    fn new(number: u64, task: TaskId, now: SystemTime) -> Self {
+    fn new(number: u64, project: ProjectKey, task: TaskId, now: SystemTime) -> Self {
         Self {
             number,
+            project,
             task,
             phase: Phase::Waiting,
             lost: None,
@@ -453,7 +457,7 @@ impl App {
     /// Asks the daemon to start a conversation about task `id`, unless it was asked
     /// and has not answered.
     fn start_talk(&mut self, id: TaskId) {
-        if let Err(why) = self.ensure_same_version() {
+        if let Err(why) = self.ensure_same_version(&self.spaces.shown().project) {
             self.bottom = Bottom::Wrong(why);
             return;
         }
@@ -467,8 +471,12 @@ impl App {
             project: project.clone(),
             task: id,
         };
-        let request = Request::StartConversation { project, task: id };
-        self.asks.push(Ask::daemon(request, then));
+        let ProjectKey { machine, name } = project;
+        let request = Request::StartConversation {
+            project: name,
+            task: id,
+        };
+        self.asks.push(Ask::daemon(machine, request, then));
     }
 
     /// Takes in whether the daemon started a conversation about task `id` of
@@ -476,7 +484,7 @@ impl App {
     /// else, or to another project.
     pub(crate) fn talk_started(
         &mut self,
-        project: &ProjectName,
+        project: &ProjectKey,
         id: TaskId,
         result: Result<String, String>,
     ) {
@@ -515,11 +523,12 @@ impl App {
 
     /// Opens the conversation of task `id` over its details.
     pub(crate) fn open_talk(&mut self, id: TaskId) {
-        let space = self.spaces.shown().number;
+        let shown = self.spaces.shown();
+        let (space, project) = (shown.number, shown.project.clone());
         self.spaces.select(Card { space, task: id });
         self.open_details_of(id);
         self.notifier.forget(space, id);
-        self.talk = Some(Talk::new(self.next_number(), id, self.clock));
+        self.talk = Some(Talk::new(self.next_number(), project, id, self.clock));
     }
 
     /// Closes the conversation. An agent that runs goes on.
@@ -695,8 +704,9 @@ impl App {
         };
         talk.phase = Phase::Finishing;
         self.asks.push(Ask::daemon(
+            talk.project.machine,
             Request::FinishSession {
-                project: self.spaces.shown().project.clone(),
+                project: talk.project.name.clone(),
                 task: talk.task,
             },
             Then::Finished { talk: talk.number },
@@ -789,7 +799,9 @@ impl App {
         let Some(size) = size_of(screen).or(talk.size) else {
             return;
         };
-        let space = self.spaces.shown();
+        let Some(space) = self.spaces.by_project(&talk.project) else {
+            return;
+        };
         let overview = space.live.task(talk.task);
         let opens = match (&mut talk.lost, &space.link) {
             (None, _) => talk.size.is_none(),
@@ -805,7 +817,7 @@ impl App {
         if opens {
             self.to_session.push(Command::Open {
                 number: talk.number,
-                project: space.project.clone(),
+                project: talk.project.clone(),
                 task: talk.task,
                 size,
             });
@@ -822,8 +834,9 @@ impl App {
         });
         if talk.phase != Phase::Waiting && is_active && talk.changes.begin_to_ask(now) {
             self.asks.push(Ask::daemon(
+                talk.project.machine,
                 Request::ShowChanges {
-                    project: space.project.clone(),
+                    project: talk.project.name.clone(),
                     task: talk.task,
                     known: talk.changes.known(),
                 },

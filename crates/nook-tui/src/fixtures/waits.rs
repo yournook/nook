@@ -9,7 +9,7 @@ use crate::theme::Scheme;
 fn waits_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut app = managing(scheme);
     render(&mut app, size.0, size.1);
-    app.waits = Some(Duration::from_millis(12_900));
+    app.here().waits = Some(Duration::from_millis(12_900));
     vec![("waits", app)]
 }
 
@@ -26,11 +26,11 @@ fn the_notice_goes_with_the_answer_and_a_lost_connection_matters_more() {
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains(notice), "{screen}");
 
-    app.waits = None;
+    app.here().waits = None;
     let screen = text(&render(&mut app, 80, 24));
     assert!(!screen.contains("Waiting for the daemon"), "{screen}");
 
-    app.waits = Some(Duration::from_secs(12));
+    app.here().waits = Some(Duration::from_secs(12));
     app.daemon(1, Update::Lost("the daemon is gone".to_owned()));
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains("Connection lost"), "{screen}");

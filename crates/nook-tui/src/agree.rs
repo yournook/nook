@@ -7,7 +7,6 @@
 use nook_client::text::{everything, one_line};
 use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
 use nook_protocol::issue::known::{IssueSync, LeftOut};
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response};
 
 use crate::app::{App, Bottom};
@@ -16,7 +15,7 @@ use crate::asker::{Ask, Got, Then};
 use crate::doc::{Doc, LineKind, Pager};
 use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
-use crate::machine::Machine;
+use crate::machine::{Machine, ProjectKey};
 use crate::space::Space;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -31,13 +30,13 @@ const IS_OFF: &str = "Nook does not read the issues of this project. \
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum AboutSync {
     /// What came of reading the issues of the project.
-    Read(ProjectName),
+    Read(ProjectKey),
     /// The text of an issue to agree to.
     Text { ask: u64 },
     /// Whether it is recorded that the user agrees to `issue`.
     Agreed {
         ask: u64,
-        project: ProjectName,
+        project: ProjectKey,
         issue: u64,
     },
 }
@@ -59,15 +58,28 @@ pub(crate) fn waiting(sync: &IssueSync) -> Vec<Waiting> {
 }
 
 /// The dialog, while it is open.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct AgreeDialog {
+    /// The project that it was opened for.
+    pub(crate) project: ProjectKey,
     /// The place of the chosen row in the list.
     pub(crate) at: usize,
     /// The first row of the list that is in view.
     pub(crate) first: usize,
     /// The issue that is open over the list.
     pub(crate) open: Option<Opened>,
+}
+
+impl AgreeDialog {
+    fn new(project: ProjectKey) -> Self {
+        Self {
+            project,
+            at: 0,
+            first: 0,
+            open: None,
+        }
+    }
 }
 
 /// An issue that the user reads.
@@ -167,9 +179,11 @@ fn lines_of(plan: &AgreementPlan, machine: &Machine) -> Vec<(LineKind, String)> 
 }
 
 impl App {
-    /// What waits for a person in the issues of the shown project.
+    /// What waits for a person in the issues of the project of the open dialog, or else of the
+    /// shown one.
     pub(crate) fn waiting_issues(&self) -> Vec<Waiting> {
-        let sync = self.spaces.shown().live.issues();
+        let of_dialog = { self.agree.as_ref() }.and_then(|it| self.spaces.by_project(&it.project));
+        let sync = of_dialog.unwrap_or(self.spaces.shown()).live.issues();
         sync.map_or_default(waiting)
     }
 
@@ -178,8 +192,11 @@ impl App {
     /// task, or else one whose issues Nook reads. That of the chosen card comes first.
     pub(crate) fn space_with_issues(&self) -> &Space {
         let shown = self.spaces.shown();
-        // The dialog stays with the project that it was opened for.
-        if self.spaces.shown_group().is_none() || self.agree.is_some() {
+        if let Some(dialog) = &self.agree {
+            // The dialog stays with the project that it was opened for.
+            return self.spaces.by_project(&dialog.project).unwrap_or(shown);
+        }
+        if self.spaces.shown_group().is_none() {
             return shown;
         }
         let mut read = vec![shown];
@@ -196,7 +213,7 @@ impl App {
     }
 
     /// The project whose issues are shown, if Nook reads them. Says so if it does not.
-    fn ensure_sync(&mut self) -> Option<(u64, ProjectName)> {
+    fn ensure_sync(&mut self) -> Option<(u64, ProjectKey)> {
         let space = self.space_with_issues();
         if space.live.issues().is_some() {
             return Some((space.number, space.project.clone()));
@@ -212,10 +229,11 @@ impl App {
         };
         self.bottom = Bottom::Message("Reading the issues…".to_owned());
         let request = Request::SyncIssues {
-            project: project.clone(),
+            project: project.name.clone(),
         };
+        let machine = project.machine;
         let then = Then::Sync(AboutSync::Read(project));
-        self.asks.push(Ask::daemon(request, then));
+        self.asks.push(Ask::daemon(machine, request, then));
     }
 
     /// Takes in an answer about the sync. One of another kind than was asked for is said as
@@ -254,7 +272,7 @@ impl App {
 
     /// Takes in what came of reading the issues of `project`: how far they are read, and how
     /// many tasks changed.
-    fn issues_synced(&mut self, project: &ProjectName, result: Result<(IssueSync, usize), String>) {
+    fn issues_synced(&mut self, project: &ProjectKey, result: Result<(IssueSync, usize), String>) {
         let problem = match result {
             Ok((
                 IssueSync {
@@ -287,9 +305,9 @@ impl App {
 
     /// Opens the list of what waits for a person.
     pub(crate) fn open_waiting_issues(&mut self) {
-        if let Some((number, _)) = self.ensure_sync() {
+        if let Some((number, project)) = self.ensure_sync() {
             self.turn_to(number);
-            self.agree = Some(Box::default());
+            self.agree = Some(Box::new(AgreeDialog::new(project)));
         }
     }
 
@@ -306,10 +324,10 @@ impl App {
 
     fn ask_for_text(&mut self, issue: u64) {
         let ask = self.next_number();
-        let project = self.spaces.shown().project.clone();
         let Some(dialog) = &mut self.agree else {
             return;
         };
+        let ProjectKey { machine, name } = dialog.project.clone();
         let reading = (LineKind::Quiet, "Reading it on GitHub…".to_owned());
         dialog.open = Some(Opened {
             ask,
@@ -318,11 +336,11 @@ impl App {
             state: State::Asked,
         });
         let request = Request::PlanAgreement {
-            project,
+            project: name,
             number: issue,
         };
         let then = Then::Sync(AboutSync::Text { ask });
-        self.asks.push(Ask::daemon(request, then));
+        self.asks.push(Ask::daemon(machine, request, then));
     }
 
     /// The issue that was asked for with the number `ask`, if it is still open.
@@ -333,8 +351,12 @@ impl App {
 
     /// Takes in the text of an issue, or why there is none.
     fn agreement_read(&mut self, ask: u64, plan: Result<AgreementPlan, String>) {
+        let Some(dialog) = &self.agree else {
+            return;
+        };
+        let machine = &self.machines[dialog.project.machine].machine;
         let lines = match &plan {
-            Ok(plan) => lines_of(plan, &self.machine),
+            Ok(plan) => lines_of(plan, machine),
             Err(error) => vec![(LineKind::Failure, sentence(&one_line(error)))],
         };
         let Some(open) = self.opened(ask) else {
@@ -354,8 +376,9 @@ impl App {
 
     /// Agrees to the text that is shown, once its end was on the screen.
     fn agree_to_shown(&mut self) {
-        let project = self.spaces.shown().project.clone();
-        let open = self.agree.as_mut().and_then(|dialog| dialog.open.as_mut());
+        let Some(AgreeDialog { project, open, .. }) = self.agree.as_deref_mut() else {
+            return;
+        };
         let Some(Opened {
             ask,
             issue,
@@ -376,19 +399,20 @@ impl App {
         shown.is_sending = true;
         shown.error = None;
         let request = Request::AgreeToIssue {
-            project: project.clone(),
+            project: project.name.clone(),
             issue: shown.plan.issue.clone(),
         };
         let about = AboutSync::Agreed {
             ask: *ask,
-            project,
+            project: project.clone(),
             issue: *issue,
         };
-        self.asks.push(Ask::daemon(request, Then::Sync(about)));
+        let ask = Ask::daemon(project.machine, request, Then::Sync(about));
+        self.asks.push(ask);
     }
 
     /// Takes in whether the daemon recorded that the user agrees to `issue`.
-    fn agreed(&mut self, ask: u64, project: &ProjectName, issue: u64, result: Result<(), String>) {
+    fn agreed(&mut self, ask: u64, project: &ProjectKey, issue: u64, result: Result<(), String>) {
         let error = match result {
             Ok(()) => {
                 if self.opened(ask).is_some() {
@@ -396,7 +420,8 @@ impl App {
                     let is_other =
                         |row: &Waiting| !matches!(row, Waiting::Issue(it) if it.number == issue);
                     let others = self.waiting_issues().iter().any(is_other);
-                    self.agree = others.then(Box::default);
+                    let dialog = self.agree.take().filter(|_| others);
+                    self.agree = dialog.map(|it| Box::new(AgreeDialog::new(it.project)));
                 }
                 let said = format!("Agreed to the text of issue #{issue}. Its task follows.");
                 return self.tell_about(project, Bottom::done(said));

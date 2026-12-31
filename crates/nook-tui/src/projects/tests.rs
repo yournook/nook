@@ -40,7 +40,7 @@ fn two(scheme: Scheme) -> App {
 }
 
 fn shown(app: &App) -> &str {
-    app.spaces.shown().project.as_str()
+    app.spaces.shown().project.name.as_str()
 }
 
 /// What a click on the row of `project` does.
@@ -313,7 +313,7 @@ fn keys_of_a_task() -> Vec<KeyEvent> {
 /// for what is true of them now.
 fn asks_nothing_for_a_task(app: &App) -> bool {
     let is_of_accounts = |ask: &Ask| {
-        let Want::Daemon(request) = &ask.want else {
+        let Want::Daemon(_, request) = &ask.want else {
             return false;
         };
         matches!(**request, Request::ListAccounts | Request::RefreshUsage)
@@ -368,7 +368,7 @@ fn a_board_is_newly_open_once_and_not_while_the_list_moves_past_it() {
     let mut app = four_projects(Scheme::Plain);
     let mut open = |keys: &str| {
         press_keys(&mut app, keys);
-        app.newly_open().map(|last| last.project.to_string())
+        app.newly_open().map(|(_, last)| last.project.to_string())
     };
     assert_eq!(open("").as_deref(), Some("app"));
     assert_eq!(open(""), None);
@@ -565,7 +565,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
                 || app.project_form.is_some()
                 || app.help.is_some()
                 || app.lead.is_some()
-                || app.shows_usage;
+                || app.shows_usage.is_some();
             assert!(keys_of_the_board, "{}", entry.label);
         }
     }

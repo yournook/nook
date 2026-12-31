@@ -12,15 +12,16 @@ use std::time::Instant;
 use anyhow::anyhow;
 use nook_client::{Connection, unexpected};
 use nook_protocol::init::{Draft, Preset};
-use nook_protocol::project::{DisplayName, ProjectName};
-use nook_protocol::protocol::{GroupId, GroupKey, GroupName, Request, Response, ToGroup};
+use nook_protocol::project::DisplayName;
+use nook_protocol::protocol::{GroupKey, GroupName, Request, Response, ToGroup};
 use nook_protocol::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;
-use crate::daemon::Access;
+use crate::daemon::{Access, Accesses};
 use crate::form::Purpose;
 use crate::lead_talk::AboutLead;
+use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::{Change, Changed};
 
 /// What the UI wants, and what it does with the answer.
@@ -31,19 +32,24 @@ pub(crate) struct Ask {
     pub(crate) then: Then,
 }
 
+/// It names the machine that is asked: that of what it is about, and not the one that happens to be
+/// shown when it is asked.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Want {
-    /// What the daemon answers to this.
-    Daemon(Box<Request>),
+    /// What the daemon of this machine answers to this.
+    Daemon(MachineId, Box<Request>),
     /// The names of the agents of a project.
-    Agents(ProjectName),
+    Agents(ProjectKey),
     /// The Git repositories that can be added as projects. The one in the folder `first`
     /// is the first of them.
-    Repositories { first: Option<PathBuf> },
+    Repositories {
+        machine: MachineId,
+        first: Option<PathBuf>,
+    },
     /// The projects, once this is done to them.
     Projects(Work),
-    /// A page, opened in the browser.
+    /// A page, opened in the browser of the machine that the UI is on.
     Open(String),
 }
 
@@ -63,13 +69,13 @@ pub(crate) enum Then {
     /// What became of what the dialog had the daemon do for `purpose`.
     Done {
         form: u64,
-        project: ProjectName,
+        project: ProjectKey,
         purpose: Purpose,
     },
     /// What became of the projects that the dialog changed.
     Project { form: u64, change: Change },
     /// Whether a conversation about `task` has begun.
-    Started { project: ProjectName, task: TaskId },
+    Started { project: ProjectKey, task: TaskId },
     /// Whether the session of a conversation ends.
     Finished { talk: u64 },
     /// What the agent of a conversation has changed.
@@ -83,10 +89,10 @@ pub(crate) enum Then {
 }
 
 impl Ask {
-    /// Asks the daemon.
-    pub(crate) fn daemon(request: Request, then: Then) -> Self {
+    /// Asks the daemon of `machine`.
+    pub(crate) fn daemon(machine: MachineId, request: Request, then: Then) -> Self {
         Self {
-            want: Want::Daemon(Box::new(request)),
+            want: Want::Daemon(machine, Box::new(request)),
             then,
         }
     }
@@ -97,20 +103,20 @@ impl Ask {
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
-    /// Register the repository that has this folder.
-    Add(PathBuf, File),
+    /// Register the repository that has this folder on the machine.
+    Add(MachineId, PathBuf, File),
     /// Change the name that is shown for a project, the group that it is in, or both in one
     /// step.
-    Arrange(ProjectName, Option<DisplayName>, Option<ToGroup>),
-    RenameGroup(GroupId, GroupName),
+    Arrange(ProjectKey, Option<DisplayName>, Option<ToGroup>),
+    RenameGroup(MachineGroup, GroupName),
     /// Remove a group, and none of its projects.
-    RemoveGroup(GroupId),
+    RemoveGroup(MachineGroup),
     /// Make nook forget a project, if the daemon allows it.
-    Remove(ProjectName),
+    Remove(ProjectKey),
     /// Keep everything from starting in a project, for the reason that the user wrote.
-    Stop(ProjectName, String),
+    Stop(ProjectKey, String),
     /// Start a stopped project again.
-    Start(ProjectName),
+    Start(ProjectKey),
 }
 
 /// What happens to the `nook.toml` of a repository that is added without one.
@@ -141,7 +147,7 @@ impl Work {
     /// The dialog that this belongs to.
     pub(crate) fn change(&self) -> Change {
         match self {
-            Self::Add(..) => Change::Add,
+            Self::Add(machine, ..) => Change::Add(*machine),
             Self::Arrange(project, ..) => Change::Rename(project.clone()),
             Self::RenameGroup(group, _) => Change::RenameGroup(group.clone()),
             Self::RemoveGroup(group) => Change::RemoveGroup(group.clone()),
@@ -193,14 +199,23 @@ impl Got {
 }
 
 impl Want {
-    fn get(self, access: &Access) -> Result<Got, String> {
-        let request = match self {
-            Self::Daemon(request) => *request,
-            Self::Agents(project) => Request::ListAgents { project },
-            Self::Repositories { first } => Request::FindRepositories { first },
-            Self::Projects(work) => return change_projects(access, work).map_err(said),
+    fn get(self, accesses: &Accesses) -> Result<Got, String> {
+        let (machine, request) = match self {
+            Self::Daemon(machine, request) => (machine, *request),
+            Self::Agents(ProjectKey { machine, name }) => {
+                (machine, Request::ListAgents { project: name })
+            }
+            Self::Repositories { machine, first } => (machine, Request::FindRepositories { first }),
+            Self::Projects(work) => {
+                let access = &accesses[&work.change().machine()];
+                let _waiting = access.waits.begin(Instant::now());
+                return change_projects(access, work).map_err(said);
+            }
+            // A page is not the business of a daemon.
             Self::Open(url) => return open(&url).map(|()| Got::Nothing),
         };
+        let access = &accesses[&machine];
+        let _waiting = access.waits.begin(Instant::now());
         let response = { access.connect() }.and_then(|mut daemon| send(&mut daemon, &request));
         Ok(match response.map_err(said)? {
             Response::Agents { agents } => Got::Agents(agents),
@@ -211,15 +226,11 @@ impl Want {
 }
 
 /// Does what `asks` asks for until the UI is gone.
-pub(crate) fn serve(access: &Access, asks: &Receiver<Ask>, updates: &Sender<Message>) {
+pub(crate) fn serve(accesses: &Accesses, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for Ask { want, then } in asks {
-        let (access, updates) = (access.clone(), updates.clone());
+        let (accesses, updates) = (accesses.clone(), updates.clone());
         thread::spawn(move || {
-            // A page is not the business of the daemon.
-            let asks_the_daemon = !matches!(want, Want::Open(_));
-            let waiting = asks_the_daemon.then(|| access.waits.begin(Instant::now()));
-            let got = want.get(&access);
-            drop(waiting);
+            let got = want.get(&accesses);
             // The UI may be gone.
             let _ = updates.send(Message::Answer(Answer { then, got }));
         });
@@ -238,7 +249,7 @@ fn said(error: anyhow::Error) -> String {
 fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
     let mut daemon = access.connect()?;
     let request = match work {
-        Work::Add(dir, file) => {
+        Work::Add(_, dir, file) => {
             let nook_toml = match file {
                 File::Show(presets) => {
                     if let Some(offer) = offer(&mut daemon, &dir, presets.as_deref())? {
@@ -252,24 +263,28 @@ fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
             Request::AddProject { dir, nook_toml }
         }
         Work::Arrange(project, name, group) => Request::ArrangeProject {
-            project,
+            project: project.name,
             name,
             group,
         },
         Work::RenameGroup(group, name) => Request::RenameGroup {
-            group: GroupKey::Id(group),
+            group: GroupKey::Id(group.id),
             name,
         },
         Work::RemoveGroup(group) => Request::RemoveGroup {
-            group: GroupKey::Id(group),
+            group: GroupKey::Id(group.id),
         },
-        Work::Remove(project) => Request::RemoveProject { project },
+        Work::Remove(project) => Request::RemoveProject {
+            project: project.name,
+        },
         Work::Stop(project, reason) => Request::StopProject {
-            project,
+            project: project.name,
             reason: Some(reason),
             now: false,
         },
-        Work::Start(project) => Request::StartProject { project },
+        Work::Start(project) => Request::StartProject {
+            project: project.name,
+        },
     };
     let mut changed = Changed::default();
     match (&request, send(&mut daemon, &request)?) {

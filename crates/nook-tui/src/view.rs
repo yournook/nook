@@ -147,7 +147,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     }
     // The name of another machine is seen above each dialog. The others leave its row free.
     let mut below = area;
-    below.take_top(u16::from(app.machine.name().is_some()));
+    below.take_top(u16::from(app.machine().name().is_some()));
     let cursor = form_view::draw(app, ui, below);
     let cursor = cursor.or(project_form_view::draw(app, ui, below));
     new_project_view::draw(app, ui, below);
@@ -172,7 +172,7 @@ fn turns_in(board: &Board<Card>, canvas: &Canvas<'_>, motion: Motion) -> Option<
 fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
     let link = &app.spaces.shown().link;
-    let connecting = app.machine.connecting();
+    let connecting = app.machine().connecting();
     let adds = fill(&app.keys(), "No projects yet. <add_project> adds one.");
     let text = match link {
         _ if !has_projects => &adds,

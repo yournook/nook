@@ -153,7 +153,7 @@ pub(crate) fn usage_of_two_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
         app.settle_details();
         render(&mut app, size.0, size.1);
         give_results(&mut app, results);
-        app.usage = Some(usage);
+        app.here().usage = Some(usage);
         press_keys(&mut app, keys);
         app
     };

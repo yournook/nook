@@ -66,7 +66,7 @@ fn a_pull_request_is_sent_as_it_was_shown_with_the_title_and_draft_of_the_user()
     press(&mut app, KeyCode::Enter);
 
     let expected = Request::OpenPullRequest {
-        project: app.spaces.shown().project.clone(),
+        project: app.spaces.shown().project.name.clone(),
         task: id(1),
         target: plan(1, None).target,
         title: "Use the new logger in the mailer 2".to_owned(),

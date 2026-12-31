@@ -15,6 +15,7 @@ use crate::Message;
 use crate::app::Update;
 use crate::fixtures::{FakeDaemon, greet, machine, name, of_another_version, project, welcome};
 use crate::machine::Machine;
+use crate::machine::MachineId;
 use crate::space::ToFollow;
 use crate::waits::Rest;
 
@@ -30,7 +31,7 @@ fn silent_daemon() -> (TempHome, UnixListener, Access) {
     std::fs::create_dir_all(home.nook_dir()).unwrap();
     let nook = NookDir::new(home.nook_dir());
     let listener = UnixListener::bind(nook.socket()).unwrap();
-    let mut access = Access::new(nook);
+    let mut access = Access::new(MachineId::FIRST, nook);
     access.patience = LONG;
     (home, listener, access)
 }
@@ -334,7 +335,7 @@ fn the_projects_are_passed_on_again_after_a_lost_connection_until_nobody_listens
         for names in [&["app"][..], &["app", "web"]] {
             give(names);
             match updates.recv().unwrap() {
-                Message::Projects(list) => seen.push(list.projects.len()),
+                Message::Projects(_, list) => seen.push(list.projects.len()),
                 other => panic!("nothing else is told: {other:?}"),
             }
         }
@@ -359,12 +360,12 @@ fn a_project_is_removed_only_if_the_daemon_does_not_have_it() {
     ] {
         let said = answer.clone();
         let daemon = FakeDaemon::start(move |_| Some(said.clone()));
-        let removed = is_removed(&daemon.access, &name("app"));
+        let removed = is_removed(&daemon.access, &name("app").name);
         assert_eq!(removed, expected, "{answer:?}");
     }
     let home = TempHome::new();
-    let access = Access::new(NookDir::new(home.nook_dir()));
-    assert!(!is_removed(&access, &name("app")));
+    let access = Access::new(MachineId::FIRST, NookDir::new(home.nook_dir()));
+    assert!(!is_removed(&access, &name("app").name));
 }
 
 /// How often a thread follows the project `app` of a daemon that has the `projects` and
@@ -443,7 +444,7 @@ fn a_message_that_nobody_can_read_is_not_told_as_the_end_of_the_connection() {
     writeln!(stream, "{welcome}\nnonsense").unwrap();
     let connection = connecting.join().unwrap();
 
-    let end = super::read(connection, "it ended", &name("app"), &|_| true);
+    let end = super::read(connection, "it ended", &name("app").name, &|_| true);
 
     let Some(Update::Lost(why)) = end else {
         panic!("it goes on, or something else was told: {end:?}");
@@ -545,7 +546,7 @@ fn a_thread_whose_space_is_gone_ends_by_itself_and_says_nothing_more() {
 #[test]
 fn a_thread_whose_space_was_gone_before_it_began_does_not_try_the_daemon() {
     let home = TempHome::new();
-    let access = Access::new(NookDir::new(home.nook_dir()));
+    let access = Access::new(MachineId::FIRST, NookDir::new(home.nook_dir()));
     let gone = Arc::new(AtomicBool::new(true));
     let space = ToFollow {
         number: 7,

@@ -1,4 +1,3 @@
-use nook_protocol::project::ProjectName;
 use nook_protocol::project::group::{GroupKey, ToGroup};
 
 use super::GroupRow;
@@ -6,6 +5,7 @@ use crate::app::{App, Bottom};
 use crate::asker::Work;
 use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
+use crate::machine::ProjectKey;
 use crate::project_form::{Change, Changed};
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -52,7 +52,7 @@ fn listed(app: &App) -> Vec<String> {
 
 /// What enter asks for: another name, and another group.
 #[track_caller]
-fn saved(app: &mut App) -> (ProjectName, Option<String>, Option<ToGroup>) {
+fn saved(app: &mut App) -> (ProjectKey, Option<String>, Option<ToGroup>) {
     app.asks.clear();
     press(app, KeyCode::Enter);
     match app.asks.pop().map(answers::asked) {
@@ -368,7 +368,7 @@ fn the_answer_has_the_name_also_if_the_dialog_was_closed_and_the_group_is_gone_b
 /// What the registry has after a change:the projects of the app and these groups.
 fn now(app: &App, groups_now: &[(&str, &str, &[&str])]) -> Changed {
     let spaces = app.spaces.iter();
-    let projects = spaces.map(|space| (project(space.project.as_str()), space.label.clone()));
+    let projects = spaces.map(|space| (project(space.project.name.as_str()), space.label.clone()));
     Changed {
         projects: projects.collect(),
         groups: groups(groups_now),

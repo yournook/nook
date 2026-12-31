@@ -13,8 +13,9 @@ use nook_test_support::TempHome;
 
 use super::{Ask, File, Got, Then, Want, Work, open, serve};
 use crate::Message;
-use crate::daemon::Access;
+use crate::daemon::{Access, Accesses};
 use crate::fixtures::{FakeDaemon, name, now, project};
+use crate::machine::MachineId;
 
 fn draft() -> Draft {
     Draft {
@@ -29,7 +30,7 @@ fn all() -> ProjectGroup {
     ProjectGroup {
         id: "group-1".parse().unwrap(),
         name: "All".parse().unwrap(),
-        projects: vec![name("shop")],
+        projects: vec![name("shop").name],
     }
 }
 
@@ -54,7 +55,7 @@ fn agree(request: &Request) -> Response {
             }),
         },
         Request::AddProject { .. } => Response::ProjectAdded(AddedProject {
-            project: name("shop"),
+            project: name("shop").name,
             how: HowAdded::New,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -105,13 +106,13 @@ fn get(
         requests.lock().unwrap().push(request);
         Some(response)
     });
-    let got = want.get(&daemon.access);
+    let got = want.get(&daemon.accesses());
     let asked = asked.lock().unwrap().clone();
     (got, asked)
 }
 
 fn adding(file: File) -> Want {
-    Want::Projects(Work::Add("/code/shop".into(), file))
+    Want::Projects(Work::Add(MachineId::FIRST, "/code/shop".into(), file))
 }
 
 #[test]
@@ -123,12 +124,13 @@ fn a_request_counts_as_waiting_until_its_answer_is_there() {
         goes.recv().unwrap();
         Some(Response::Pong)
     });
-    let access = daemon.access.clone();
-    let waits = access.waits.clone();
+    let accesses = daemon.accesses();
+    let waits = daemon.access.waits.clone();
     let (ask, asks) = mpsc::channel();
     let (sender, told) = mpsc::channel();
-    thread::spawn(move || serve(&access, &asks, &sender));
-    ask.send(Ask::daemon(Request::Ping, Then::Tried)).unwrap();
+    thread::spawn(move || serve(&accesses, &asks, &sender));
+    ask.send(Ask::daemon(MachineId::FIRST, Request::Ping, Then::Tried))
+        .unwrap();
     comes.recv().unwrap();
     let later = || Instant::now() + Duration::from_secs(60);
     assert!(waits.notable(later()).is_some());
@@ -144,7 +146,13 @@ fn what_a_dialog_offers_comes_from_the_daemon() {
     assert!(matches!(agents, Ok(Got::Agents(agents)) if agents == ["claude"]));
 
     let first = Some("/code/blog".into());
-    let (found, _) = get(Want::Repositories { first }, agree);
+    let (found, _) = get(
+        Want::Repositories {
+            machine: MachineId::FIRST,
+            first,
+        },
+        agree,
+    );
     let Ok(Got::Repositories(found)) = found else {
         panic!("{found:?}");
     };
@@ -155,12 +163,12 @@ fn what_a_dialog_offers_comes_from_the_daemon() {
 fn the_list_is_read_again_after_each_change() {
     let shop = || name("shop");
     for work in [
-        Work::Add("/code/shop".into(), File::LeaveOut),
-        Work::Add("/code/shop".into(), File::Write(draft())),
+        Work::Add(MachineId::FIRST, "/code/shop".into(), File::LeaveOut),
+        Work::Add(MachineId::FIRST, "/code/shop".into(), File::Write(draft())),
         Work::Arrange(shop(), Some("Shop".parse().unwrap()), None),
         Work::Arrange(shop(), None, Some(ToGroup::None)),
-        Work::RenameGroup(all().id, "All".parse().unwrap()),
-        Work::RemoveGroup(all().id),
+        Work::RenameGroup("all".parse().unwrap(), "All".parse().unwrap()),
+        Work::RemoveGroup("all".parse().unwrap()),
         Work::Remove(shop()),
         Work::Stop(shop(), "why".to_owned()),
         Work::Start(shop()),
@@ -169,7 +177,7 @@ fn the_list_is_read_again_after_each_change() {
         let renames = matches!(work, Work::Arrange(_, Some(_), _));
         let regroups = matches!(work, Work::Arrange(_, _, Some(_)));
         let leaves = renames || regroups || matches!(work, Work::Remove(_));
-        let writes = matches!(work, Work::Add(_, File::Write(_)));
+        let writes = matches!(work, Work::Add(_, _, File::Write(_)));
         let (got, asked) = get(Want::Projects(work.clone()), agree);
         let Ok(Got::Projects(changed)) = got else {
             panic!("{work:?}: {got:?}");
@@ -230,8 +238,10 @@ fn what_goes_wrong_is_said() {
         assert_eq!(got.unwrap_err(), "it is busy");
 
         let home = TempHome::new();
-        let access = Access::new(NookDir::new(home.nook_dir()));
-        let error = want.get(&access).unwrap_err();
+        let access = Access::new(MachineId::FIRST, NookDir::new(home.nook_dir()));
+        let error = want
+            .get(&Accesses::from([(MachineId::FIRST, access)]))
+            .unwrap_err();
         assert_eq!(error, "the daemon does not run");
     }
     let (got, _) = get(adding(File::LeaveOut), |request| match request {
@@ -249,15 +259,21 @@ fn nothing_that_the_user_asks_for_connects_to_a_daemon_of_another_version_again(
     let daemon = FakeDaemon::of_another_version();
     let shop = || name("shop");
     for want in [
-        Want::Repositories { first: None },
+        Want::Repositories {
+            machine: MachineId::FIRST,
+            first: None,
+        },
         Want::Agents(shop()),
         adding(File::Show(None)),
         adding(File::LeaveOut),
-        Want::Projects(Work::RemoveGroup(all().id)),
+        Want::Projects(Work::RemoveGroup("all".parse().unwrap())),
         Want::Projects(Work::Remove(shop())),
-        Want::Daemon(Box::new(Request::ListProjects { dir: None })),
+        Want::Daemon(
+            MachineId::FIRST,
+            Box::new(Request::ListProjects { dir: None }),
+        ),
     ] {
-        let error = want.clone().get(&daemon.access.clone()).unwrap_err();
+        let error = want.clone().get(&daemon.accesses()).unwrap_err();
         let said = "nook was updated and the daemon runs another version; leave and open \
                     nook again";
         assert_eq!(error, said, "{want:?}");

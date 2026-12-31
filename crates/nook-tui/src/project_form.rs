@@ -12,7 +12,7 @@ use nook_client::text::one_line;
 use nook_protocol::Error;
 use nook_protocol::init::NookToml;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
-use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup};
+use nook_protocol::protocol::{GroupName, ProjectGroup};
 use nook_protocol::stop::Stop;
 
 use crate::app::{App, Bottom};
@@ -21,7 +21,7 @@ use crate::field::Field;
 use crate::form::sentence;
 use crate::group_form::GroupRow;
 use crate::keys::{fill, in_the_list};
-use crate::machine::Machine;
+use crate::machine::{Machine, MachineGroup, MachineId, ProjectKey};
 use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
@@ -41,14 +41,29 @@ const SAID_NAME: usize = 35;
 /// What a dialog about a project or a group is for, and which one it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Change {
-    Add,
+    /// Of this machine.
+    Add(MachineId),
     /// Its name, its group, or both.
-    Rename(ProjectName),
-    Remove(ProjectName),
-    Stop(ProjectName),
-    Start(ProjectName),
-    RenameGroup(GroupId),
-    RemoveGroup(GroupId),
+    Rename(ProjectKey),
+    Remove(ProjectKey),
+    Stop(ProjectKey),
+    Start(ProjectKey),
+    RenameGroup(MachineGroup),
+    RemoveGroup(MachineGroup),
+}
+
+impl Change {
+    /// The machine that has the project or the group.
+    pub(crate) fn machine(&self) -> MachineId {
+        match self {
+            Self::Add(machine) => *machine,
+            Self::Rename(project)
+            | Self::Remove(project)
+            | Self::Stop(project)
+            | Self::Start(project) => project.machine,
+            Self::RenameGroup(group) | Self::RemoveGroup(group) => group.machine,
+        }
+    }
 }
 
 /// What the registry has after a change.
@@ -182,7 +197,12 @@ impl ProjectForm {
     }
 
     /// The dialog about the group `id`, if there is one.
-    fn about_group(number: u64, change: Change, id: &GroupId, spaces: &Spaces) -> Option<Self> {
+    fn about_group(
+        number: u64,
+        change: Change,
+        id: &MachineGroup,
+        spaces: &Spaces,
+    ) -> Option<Self> {
         let name = spaces.group(id)?.name.as_str();
         let is_renamed = matches!(change, Change::RenameGroup(_));
         let field = Field::line().with(if is_renamed { name } else { "" });
@@ -286,7 +306,7 @@ impl ProjectForm {
             return self.open_group().map(|group| &mut group.find);
         }
         match self.change {
-            Change::Add | Change::Rename(_) | Change::Stop(_) | Change::RenameGroup(_) => {
+            Change::Add(_) | Change::Rename(_) | Change::Stop(_) | Change::RenameGroup(_) => {
                 Some(&mut self.field)
             }
             Change::Remove(_) | Change::Start(_) | Change::RemoveGroup(_) => None,
@@ -310,7 +330,7 @@ impl ProjectForm {
 
     /// Moves the choice in the list of the dialog, if it has one that is open.
     fn step_list(&mut self, steps: isize) {
-        if self.change == Change::Add {
+        if matches!(self.change, Change::Add(_)) {
             self.step(steps);
         } else if let Some(group) = self.open_group() {
             group.step(steps);
@@ -386,9 +406,9 @@ impl App {
         self.form.is_some() || self.project_form.is_some() || self.new_project.is_some()
     }
 
-    /// Says that the repository in `folder`, where the user started the UI, is not
-    /// registered, and which keys add it.
-    pub(crate) fn started_in_unregistered(&mut self, folder: PathBuf) {
+    /// Says that the repository in `folder` of `machine`, where the user started the UI, is
+    /// not registered, and which keys add it.
+    pub(crate) fn started_in_unregistered(&mut self, machine: MachineId, folder: PathBuf) {
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         let name = fit(&one_line(&name.to_string_lossy()), SAID_NAME);
         let keys = if self.list_has_keys() {
@@ -397,17 +417,20 @@ impl App {
             in_the_list(&self.keys(), KeyAction::AddProject, "adds it.")
         };
         self.bottom = Bottom::Message(format!("{name} is not in nook. {keys}"));
-        self.started_in = Some(folder);
+        self.machines[machine].started_in = Some(folder);
     }
 
     /// Opens the dialog that adds a project, or the one about the project of `change`.
     pub(crate) fn open_project_form(&mut self, change: Change) {
         let number = self.next_number();
+        let machine = change.machine();
+        let on = &self.machines[machine];
         let form = match &change {
-            Change::Add => {
+            Change::Add(_) => {
                 self.asks.push(Ask {
                     want: Want::Repositories {
-                        first: self.started_in.clone(),
+                        machine,
+                        first: on.started_in.clone(),
                     },
                     then: Then::Repositories { form: number },
                 });
@@ -421,7 +444,7 @@ impl App {
                     return;
                 };
                 let space = (&self.spaces, space);
-                ProjectForm::about(number, change, space, self.home.as_deref())
+                ProjectForm::about(number, change, space, on.home.as_deref())
             }
             Change::RenameGroup(id) | Change::RemoveGroup(id) => {
                 let form = ProjectForm::about_group(number, change.clone(), id, &self.spaces);
@@ -474,37 +497,44 @@ impl App {
         if form.sending {
             return false;
         }
+        // All projects of a group have the same daemon.
+        let asked = match &form.change {
+            Change::Add(_) => None,
+            Change::Rename(project)
+            | Change::Remove(project)
+            | Change::Stop(project)
+            | Change::Start(project) => Some(project),
+            Change::RenameGroup(group) | Change::RemoveGroup(group) => {
+                let group = Entry::Group(group.clone());
+                let members = self.spaces.spaces_of(&group);
+                members.first().map(|space| &space.project)
+            }
+        };
+        let ready = asked.map_or(Ok(()), |it| self.ensure_same_version(it));
         let work = match form.change.clone() {
-            Change::Add => self.work_to_add(form),
+            Change::Add(machine) => self.work_to_add(machine, form),
             Change::Rename(project) => {
                 let group = form.group.as_ref().and_then(GroupRow::change);
                 match form.new_name::<DisplayName>() {
                     Ok(None) if group.is_none() => return true,
                     name => name.and_then(|name| {
-                        self.ensure_same_version()?;
+                        ready?;
                         Ok(Work::Arrange(project, name, group))
                     }),
                 }
             }
             Change::RenameGroup(group) => match form.new_name() {
                 Ok(None) => return true,
-                Ok(Some(name)) => {
-                    let ready = self.ensure_same_version();
-                    ready.map(|()| Work::RenameGroup(group, name))
-                }
+                Ok(Some(name)) => ready.map(|()| Work::RenameGroup(group, name)),
                 Err(error) => Err(error),
             },
-            Change::RemoveGroup(group) => {
-                let ready = self.ensure_same_version();
-                ready.map(|()| Work::RemoveGroup(group))
-            }
-            Change::Remove(project) => self.ensure_same_version().map(|()| Work::Remove(project)),
+            Change::RemoveGroup(group) => ready.map(|()| Work::RemoveGroup(group)),
+            Change::Remove(project) => ready.map(|()| Work::Remove(project)),
             Change::Stop(project) => {
                 let reason = form.field.text().to_owned();
-                self.ensure_same_version()
-                    .map(|()| Work::Stop(project, reason))
+                ready.map(|()| Work::Stop(project, reason))
             }
-            Change::Start(project) => self.ensure_same_version().map(|()| Work::Start(project)),
+            Change::Start(project) => ready.map(|()| Work::Start(project)),
         };
         match work {
             Ok(work) => {
@@ -526,17 +556,20 @@ impl App {
     }
 
     /// Registers the chosen repository, after the user has seen the `nook.toml` that it gets.
-    fn work_to_add(&self, form: &ProjectForm) -> Result<Work, String> {
+    fn work_to_add(&self, machine: MachineId, form: &ProjectForm) -> Result<Work, String> {
         let found = match &form.found {
             Some(Ok(found)) => found.as_slice(),
             _ => &[],
         };
         let path = match form.chosen() {
             Some(Row::Found(at)) => found.get(at).map(|repository| repository.path.clone()),
-            Some(Row::Typed) => Some(path_of(form.field.text(), self.home.as_deref())?),
+            Some(Row::Typed) => {
+                let home = self.machines[machine].home.as_deref();
+                Some(path_of(form.field.text(), home)?)
+            }
             None => None,
         };
-        path.map(|path| Work::Add(path, File::Show(None)))
+        path.map(|path| Work::Add(machine, path, File::Show(None)))
             .ok_or_else(|| format!("Nothing is chosen. {PATH_HINT}"))
     }
 
@@ -587,13 +620,13 @@ impl App {
     /// Takes in the folders that were found for the dialog `form`, if it is still
     /// open.
     pub(crate) fn repositories_found(&mut self, form: u64, found: Result<Vec<PathBuf>, String>) {
-        let home = self.home.clone();
         if let Some(open) = self
             .project_form
             .as_mut()
             .filter(|open| open.number == form)
         {
-            open.take_found(found, home.as_deref());
+            let home = self.machines[open.change.machine()].home.as_deref();
+            open.take_found(found, home);
         }
     }
 
@@ -637,12 +670,13 @@ impl App {
             | Change::Stop(project)
             | Change::Start(project) => self.label_of(project),
             Change::RemoveGroup(id) => self.name_of_group(id),
-            Change::Add | Change::RenameGroup(_) => String::new(),
+            Change::Add(_) | Change::RenameGroup(_) => String::new(),
         });
         if is_open {
             self.project_form = None;
         }
-        self.fit_spaces(&done.projects, &done.groups);
+        let machine = change.machine();
+        self.fit_spaces(machine, &done.projects, &done.groups);
         let gone = done.removed_group.as_ref();
         let gone = gone.map_or_else(String::new, |group| {
             format!(
@@ -651,9 +685,10 @@ impl App {
             )
         });
         let said = match (change, &done.added) {
-            (Change::Add, Some(added)) => {
+            (Change::Add(_), Some(added)) => {
                 if is_open {
-                    self.show(&added.project);
+                    let name = added.project.clone();
+                    self.show(&ProjectKey { machine, name });
                     self.give_the_board_the_keys();
                 }
                 let start = added_as(added, &done.projects);
@@ -664,11 +699,12 @@ impl App {
                     self.new_project = Some(new);
                     return;
                 }
-                said_about_adding(added, &start, &self.machine)
+                said_about_adding(added, &start, &self.machines[machine].machine)
             }
-            (Change::Rename(project), _) => {
-                Bottom::done(format!("{}{gone}", arranged_as(project, &label, &done)))
-            }
+            (Change::Rename(project), _) => Bottom::done(format!(
+                "{}{gone}",
+                arranged_as(&project.name, &label, &done)
+            )),
             (Change::RenameGroup(id), _) => Bottom::done(match self.spaces.group(id) {
                 Some(group) => format!("The group is now called {}.", quoted(&group.name)),
                 None => "The group was renamed, and is gone meanwhile.".to_owned(),
@@ -682,7 +718,7 @@ impl App {
             )),
             (Change::Stop(_), _) => Bottom::done(format!("Stopped {label}.")),
             (Change::Start(_), _) => Bottom::done(format!("Started {label}.")),
-            (Change::Add, None) => return,
+            (Change::Add(_), None) => return,
         };
         self.tell(said);
     }
@@ -690,7 +726,7 @@ impl App {
     /// What is said when `change` was not done.
     fn not_done(&self, change: &Change) -> String {
         match change {
-            Change::Add => "No project was added".to_owned(),
+            Change::Add(_) => "No project was added".to_owned(),
             Change::Rename(project) => format!("{} was not changed", self.label_of(project)),
             Change::RenameGroup(_) => "The group was not renamed".to_owned(),
             Change::RemoveGroup(_) => "The group was not removed".to_owned(),
@@ -701,15 +737,15 @@ impl App {
     }
 
     /// The name of `project` for a person.
-    fn label_of(&self, project: &ProjectName) -> String {
+    fn label_of(&self, project: &ProjectKey) -> String {
         let space = self.spaces.by_project(project);
-        space.map_or_else(|| project.to_string(), |space| space.label.clone())
+        space.map_or_else(|| project.name.to_string(), |space| space.label.clone())
     }
 
     /// The name of the group `id`, or its internal one if it is gone.
-    fn name_of_group(&self, id: &GroupId) -> String {
+    fn name_of_group(&self, id: &MachineGroup) -> String {
         let group = self.spaces.group(id);
-        group.map_or_else(|| id.to_string(), |group| group.name.to_string())
+        group.map_or_else(|| id.id.to_string(), |group| group.name.to_string())
     }
 }
 

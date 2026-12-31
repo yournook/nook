@@ -43,7 +43,7 @@ fn form(app: &App) -> &Form {
 }
 
 fn goes_to(app: &App) -> &str {
-    app.spaces.shown().project.as_str()
+    app.spaces.shown().project.name.as_str()
 }
 
 /// Presses tab once, which gives the keys to the project of the new task.
@@ -67,7 +67,7 @@ fn asked_for_issues(app: &mut App) -> Vec<(String, u64)> {
     let asks = std::mem::take(&mut app.asks);
     let asked = asks.into_iter().filter_map(|ask| match ask {
         Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             then: Then::Issues { form },
         } => match *request {
             Request::ListIssues { project } => Some((project.to_string(), form)),
@@ -127,7 +127,7 @@ fn a_new_task_says_its_project_and_goes_to_the_one_that_is_chosen() {
     let Request::Run(task) = *request else {
         panic!("{request:?}");
     };
-    assert_eq!(task.project, name("web"));
+    assert_eq!(task.project, name("web").name);
     assert_eq!(task.work, Work::Prompt("Fix it".to_owned()));
 }
 

@@ -107,7 +107,7 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     assert_eq!(
         asked,
         [Request::StartLead {
-            project: project.clone()
+            project: project.name.clone()
         }]
     );
 
@@ -136,7 +136,7 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
 
 fn request(ask: &crate::asker::Ask) -> Request {
     match &ask.want {
-        crate::asker::Want::Daemon(request) => (**request).clone(),
+        crate::asker::Want::Daemon(_, request) => (**request).clone(),
         other => panic!("{other:?}"),
     }
 }

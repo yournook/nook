@@ -29,7 +29,7 @@ fn default() -> AccountKey {
 /// The board of a user with the account `work` too, where new agents use `chosen`.
 fn board(chosen: AccountKey) -> App {
     let mut app = app(Scheme::Plain, Vec::new());
-    (app.usage, app.accounts) = (Some(usage_with_work()), with_work(chosen));
+    (app.here().usage, app.here().accounts) = (Some(usage_with_work()), with_work(chosen));
     render(&mut app, SIZE.0, SIZE.1);
     app
 }
@@ -38,7 +38,7 @@ fn board(chosen: AccountKey) -> App {
 fn after(chosen: AccountKey, keys: &str) -> App {
     let mut app = board(chosen);
     type_keys(&mut app, keys);
-    let looks = |want: &Want| matches!(want, Want::Daemon(it) if **it == Request::ListAccounts);
+    let looks = |want: &Want| matches!(want, Want::Daemon(_, it) if **it == Request::ListAccounts);
     app.asks.retain(|ask| !looks(&ask.want));
     app
 }
@@ -47,7 +47,7 @@ fn after(chosen: AccountKey, keys: &str) -> App {
 fn requests(app: &mut App) -> Vec<Request> {
     let asks = app.asks.drain(..);
     let requests = asks.filter_map(|ask| match ask.want {
-        Want::Daemon(request) => Some(*request),
+        Want::Daemon(_, request) => Some(*request),
         _ => None,
     });
     requests.collect()
@@ -82,14 +82,14 @@ fn opening_the_dialog_asks_again_only_if_an_account_that_is_not_used_has_no_rece
     ] {
         let mut app = board(chosen);
         app.clock = now();
-        app.usage.as_mut().unwrap()[1] = of_work.clone();
+        app.here().usage.as_mut().unwrap()[1] = of_work.clone();
         type_keys(&mut app, "u");
         assert_eq!(requests(&mut app), [expected], "{chosen:?} {of_work:?}");
     }
     // Without a choice, there can still be a kind that cannot tell its usage.
     let mut app = board(default());
-    app.accounts = no_added_account();
-    app.usage.as_mut().unwrap().remove(1);
+    app.here().accounts = no_added_account();
+    app.here().usage.as_mut().unwrap().remove(1);
     type_keys(&mut app, "u");
     assert_eq!(requests(&mut app), [Request::ListAccounts]);
 }
@@ -97,8 +97,8 @@ fn opening_the_dialog_asks_again_only_if_an_account_that_is_not_used_has_no_rece
 #[test]
 fn a_kind_that_cannot_tell_its_usage_is_there_without_numbers_and_says_so() {
     let mut app = board(default());
-    app.accounts = with_opencode();
-    app.usage = Some(vec![usage([100, 61]).remove(0)]);
+    app.here().accounts = with_opencode();
+    app.here().usage = Some(vec![usage([100, 61]).remove(0)]);
     type_keys(&mut app, "u");
     let shown = screen(&mut app, SIZE);
     let rows: Vec<_> = shown.lines().map(str::trim_end).collect();
@@ -127,17 +127,20 @@ fn a_kind_that_cannot_tell_its_usage_is_there_without_numbers_and_says_so() {
     assert!(!shown.contains("no agent can work"), "{shown}");
 
     // It goes if no project uses it and there is nothing to choose.
-    app.accounts.accounts.retain(|it| it.name != "private");
+    app.here()
+        .accounts
+        .accounts
+        .retain(|it| it.name != "private");
     assert!(screen(&mut app, SIZE).contains("OpenCode"));
-    app.accounts.without_usage.clear();
+    app.here().accounts.without_usage.clear();
     assert!(!screen(&mut app, SIZE).contains("OpenCode"));
 }
 
 #[test]
 fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_valid() {
     let mut app = board(default());
-    app.accounts = with_opencode();
-    app.usage = Some(Vec::new());
+    app.here().accounts = with_opencode();
+    app.here().usage = Some(Vec::new());
     type_keys(&mut app, "ujD");
     let shown = screen(&mut app, SIZE);
     for says in ["Remove private?", "logins and conversations", "stay valid"] {
@@ -145,13 +148,13 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
     }
     assert!(!shown.contains("signs out of it"), "{shown}");
     assert!(!shown.contains("then use default"), "{shown}");
-    for account in &mut app.accounts.accounts {
+    for account in &mut app.here().accounts.accounts {
         account.is_chosen = account.name == "private" || account.key.kind != opencode();
     }
     assert!(screen(&mut app, SIZE).contains("then use default"));
 
     // What is left of one can have all of that.
-    for account in &mut app.accounts.accounts {
+    for account in &mut app.here().accounts.accounts {
         account.is_left_over = account.name == "private";
     }
     let shown = screen(&mut app, SIZE);
@@ -164,9 +167,9 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
 #[test]
 fn an_account_that_is_left_over_can_only_be_deleted() {
     let mut app = board(default());
-    app.accounts = left_over();
+    app.here().accounts = left_over();
     // It is there also if no project uses the kind.
-    app.usage = Some(Vec::new());
+    app.here().usage = Some(Vec::new());
     type_keys(&mut app, "uj");
     let why = "Adding or removing work did not come to its end, so no agent uses it. D deletes \
                what is left.";
@@ -234,7 +237,7 @@ fn the_keys_begin_at_the_account_that_is_used_and_stop_at_both_ends() {
 
     // The account with the keys was removed.
     type_keys(&mut app, "ukkkkkkuj");
-    app.accounts = no_added_account();
+    app.here().accounts = no_added_account();
     assert_eq!(app.account_choice(), Some(all[0]));
 }
 
@@ -242,7 +245,7 @@ fn the_keys_begin_at_the_account_that_is_used_and_stop_at_both_ends() {
 fn enter_uses_the_account_at_once_and_does_nothing_with_the_one_that_is_used() {
     let mut app = after(default(), "uj\n");
     assert_eq!(requests(&mut app), [Request::UseAccount(work())]);
-    assert!(app.shows_usage && app.account_dialog.question.is_none());
+    assert!(app.shows_usage.is_some() && app.account_dialog.question.is_none());
     let mut app = after(work(), "uk\n");
     assert_eq!(requests(&mut app), [Request::UseAccount(default())]);
     assert_eq!(requests(&mut after(work(), "u\n")), []);
@@ -291,7 +294,7 @@ fn removing_asks_first_and_is_not_possible_for_the_default_or_while_an_agent_run
     for keys in ["ujD\u{1b}", "ujDq"] {
         let mut app = after(default(), keys);
         assert!(
-            app.shows_usage && app.account_dialog.question.is_none(),
+            app.shows_usage.is_some() && app.account_dialog.question.is_none(),
             "{keys:?}"
         );
         assert_eq!(requests(&mut app), []);
@@ -303,7 +306,7 @@ fn removing_asks_first_and_is_not_possible_for_the_default_or_while_an_agent_run
     assert!(app.account_dialog.question.is_none());
 
     let mut app = after(default(), "uj");
-    app.accounts.accounts[1].running = 1;
+    app.here().accounts.accounts[1].running = 1;
     type_keys(&mut app, "D");
     assert!(wrong(&app).starts_with("work is used by a running agent."));
     assert!(app.account_dialog.question.is_none());
@@ -327,10 +330,10 @@ fn renaming_begins_with_the_name_of_today_and_refuses_that_of_another_account() 
     assert_eq!(requests(&mut app), [to("workshop2")]);
 
     let mut app = after(default(), "uj");
-    let mut private = app.accounts.accounts[1].clone();
+    let mut private = app.here().accounts.accounts[1].clone();
     private.name = "private".to_owned();
     private.key.id = Some("00000001".to_owned().try_into().unwrap());
-    app.accounts.accounts.insert(2, private);
+    app.here().accounts.accounts.insert(2, private);
     type_keys(&mut app, "je");
     press(&mut app, control('u'));
     type_keys(&mut app, "work\n");
@@ -361,10 +364,10 @@ fn a_new_account_needs_a_name_that_is_free_for_its_kind() {
 
     // Letters that are keys elsewhere are part of the name.
     let mut app = after(default(), "ujj\nqruD");
-    assert!(app.shows_usage);
+    assert!(app.shows_usage.is_some());
     assert!(screen(&mut app, SIZE).contains(" qruD "));
     type_keys(&mut app, "\u{1b}");
-    assert!(app.shows_usage && app.account_dialog.question.is_none());
+    assert!(app.shows_usage.is_some() && app.account_dialog.question.is_none());
 }
 
 #[test]
@@ -376,7 +379,7 @@ fn a_letter_of_another_script_says_why_nothing_happens() {
 /// The dialog with `running` agents of each account of Claude Code, and the keys at `choice`.
 fn said_with(running: [usize; 2], chosen: AccountKey, keys: &str) -> String {
     let mut app = board(chosen);
-    for (account, running) in app.accounts.accounts.iter_mut().zip(running) {
+    for (account, running) in app.here().accounts.accounts.iter_mut().zip(running) {
         account.running = running;
     }
     type_keys(&mut app, keys);
@@ -414,11 +417,11 @@ fn the_row_below_says_what_stays_and_what_changes() {
     }
 
     let mut app = board(default());
-    let mut third = app.accounts.accounts[1].clone();
+    let mut third = app.here().accounts.accounts[1].clone();
     third.key.id = Some("00000001".to_owned().try_into().unwrap());
-    app.accounts.accounts.insert(2, third);
-    app.accounts.accounts[0].running = 1;
-    app.accounts.accounts[2].running = 1;
+    app.here().accounts.accounts.insert(2, third);
+    app.here().accounts.accounts[0].running = 1;
+    app.here().accounts.accounts[2].running = 1;
     type_keys(&mut app, "uj");
     let shown = screen(&mut app, SIZE);
     let expected = " The running tasks keep their accounts. New ones will use work. ";
@@ -447,18 +450,18 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
         says.map(|says| shown.contains(says))
     };
     let mut app = after(default(), "u");
-    app.accounts.overrides.push(variable.clone());
+    app.here().accounts.overrides.push(variable.clone());
     assert_eq!(has(&mut app), [true, false]);
-    app.accounts.scripts.push(script.clone());
+    app.here().accounts.scripts.push(script.clone());
     assert_eq!(has(&mut app), [true, true]);
     // They are not about Codex.
     type_keys(&mut app, "jjj");
     assert_eq!(has(&mut app), [false, false]);
 
     let mut app = after(default(), "u");
-    app.accounts = no_added_account();
-    app.accounts.overrides.push(variable);
-    app.accounts.scripts.push(script);
+    app.here().accounts = no_added_account();
+    app.here().accounts.overrides.push(variable);
+    app.here().accounts.scripts.push(script);
     assert_eq!(has(&mut app), [false, false]);
 }
 
@@ -470,7 +473,7 @@ fn with_scripts(app: &mut App, count: usize) {
         command: format!("/own/script-{nr}"),
         projects: vec![format!("project-{nr}")],
     });
-    app.accounts.scripts = scripts.collect();
+    app.here().accounts.scripts = scripts.collect();
 }
 
 /// How many of the rows of the dialog are about scripts, and whether the last one of them says
@@ -512,14 +515,14 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
     ] {
         let mut app = after(default(), "uj");
         with_scripts(&mut app, count);
-        let work = app.accounts.accounts.remove(1);
+        let work = app.here().accounts.accounts.remove(1);
         for nr in (0..added).rev() {
             let mut account = work.clone();
             account.name = format!("added-{nr}");
             if nr > 0 {
                 account.key.id = Some(format!("0000000{nr}").try_into().unwrap());
             }
-            app.accounts.accounts.insert(1, account);
+            app.here().accounts.accounts.insert(1, account);
         }
         let shown = screen(&mut app, small);
         if added <= 6 {
@@ -536,7 +539,7 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
     // One sentence alone can need more.
     let mut app = after(default(), "uj");
     with_scripts(&mut app, 1);
-    app.accounts.scripts[0].projects = vec!["a project ".repeat(50)];
+    app.here().accounts.scripts[0].projects = vec!["a project ".repeat(50)];
     let shown = screen(&mut app, small);
     assert_eq!(rows_about_scripts(&shown), (6, true), "{shown}");
 
@@ -548,7 +551,7 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
         reason: long,
         earlier: None,
     };
-    let of_work = &mut app.usage.as_mut().unwrap()[1];
+    let of_work = &mut app.here().usage.as_mut().unwrap()[1];
     of_work.answer.as_mut().unwrap().finding = failed;
     let shown = screen(&mut app, small);
     assert!(shown.contains("usage unavailable"), "{shown}");
@@ -581,7 +584,7 @@ fn the_command_that_tells_the_rest_of_the_warnings_is_for_the_same_machine() {
         ),
     ] {
         let mut app = after(default(), "uj");
-        app.machine = machine(host);
+        app.here().machine = machine(host);
         with_scripts(&mut app, 40);
         let shown = screen(&mut app, (80, 24));
         assert!(shown.contains(command), "{shown}");
@@ -593,7 +596,7 @@ fn the_command_that_tells_the_rest_of_the_warnings_is_for_the_same_machine() {
 #[test]
 fn a_warning_cannot_change_the_screen() {
     let mut app = after(default(), "u");
-    app.accounts.scripts = vec![Script {
+    app.here().accounts.scripts = vec![Script {
         kind: claude_code(),
         command: "/own/\u{1b}[2Jit".to_owned(),
         projects: vec!["web\u{202e}".to_owned()],
@@ -635,7 +638,7 @@ fn why_an_account_has_no_numbers_is_said_once() {
         (work(), "u", 1),
     ] {
         let mut app = board(chosen);
-        app.usage.as_mut().unwrap()[1] = failed.clone();
+        app.here().usage.as_mut().unwrap()[1] = failed.clone();
         type_keys(&mut app, keys);
         let shown = screen(&mut app, SIZE);
         assert_eq!(shown.matches(reason).count(), count, "{keys}\n{shown}");
@@ -754,7 +757,7 @@ fn every_key_but_ctrl_g_goes_to_the_agent_that_signs_in() {
 
     press(&mut app, control('g'));
     assert!(app.sign_in.is_none() && is_cancelled(&app));
-    assert!(app.shows_usage, "the accounts are still there");
+    assert!(app.shows_usage.is_some(), "the accounts are still there");
     let said = format!("{:?}", app.bottom);
     assert!(said.contains("The sign-in was cancelled."), "{said}");
 }
@@ -774,7 +777,7 @@ fn a_click_on_cancel_cancels_the_sign_in() {
     let (mut app, _) = signing_in("");
     let at = place_of(&mut app, SIZE, "ctrl+g cancel");
     click(&mut app, at);
-    assert!(app.sign_in.is_none() && is_cancelled(&app) && app.shows_usage);
+    assert!(app.sign_in.is_none() && is_cancelled(&app) && app.shows_usage.is_some());
 }
 
 #[test]
@@ -804,12 +807,12 @@ fn the_wheel_over_a_sign_in_leaves_the_row_behind_it() {
 #[test]
 fn the_row_with_the_keys_is_there_also_if_not_all_accounts_fit() {
     let mut app = after(default(), "u");
-    let work = app.accounts.accounts[1].clone();
+    let work = app.here().accounts.accounts[1].clone();
     for number in 1..=20 {
         let mut more = work.clone();
         more.name = format!("more{number}");
         more.key.id = Some(format!("{number:08x}").try_into().unwrap());
-        app.accounts.accounts.insert(1 + number, more);
+        app.here().accounts.accounts.insert(1 + number, more);
     }
     let size = (80, 24);
     let shown = screen(&mut app, size);
@@ -843,13 +846,13 @@ fn the_cross_closes_only_what_is_on_top() {
         assert!(app.sign_in.is_some(), "{row}");
     }
     cross(&mut app);
-    assert!(app.sign_in.is_none() && is_cancelled(&app) && app.shows_usage);
+    assert!(app.sign_in.is_none() && is_cancelled(&app) && app.shows_usage.is_some());
     type_keys(&mut app, "\n");
     assert!(app.account_dialog.question.is_some());
     cross(&mut app);
-    assert!(app.account_dialog.question.is_none() && app.shows_usage);
+    assert!(app.account_dialog.question.is_none() && app.shows_usage.is_some());
     cross(&mut app);
-    assert!(!app.shows_usage);
+    assert!(app.shows_usage.is_none());
 }
 
 #[test]
@@ -860,7 +863,7 @@ fn an_account_that_was_added_gets_the_keys_but_is_not_used_yet() {
     added.key.id = Some("00000001".to_owned().try_into().unwrap());
     let what = What::Message(Response::AccountAdded(added.clone()));
     assert!(app.sign_in_said(Update { number, what }).is_none());
-    app.accounts.accounts.insert(2, added.clone());
+    app.here().accounts.accounts.insert(2, added.clone());
 
     assert!(app.sign_in.is_none());
     assert_eq!(app.account_choice(), Some(Choice::Account(added.key)));
@@ -888,7 +891,7 @@ fn a_sign_in_that_failed_says_why_until_a_key_closes_it() {
         assert!(app.sign_in.is_some() && app.to_sign_in.is_empty());
         app.bottom = Bottom::Keys;
         press(&mut app, key);
-        assert!(app.sign_in.is_none() && app.shows_usage);
+        assert!(app.sign_in.is_none() && app.shows_usage.is_some());
         let said = format!("{:?}", app.bottom);
         assert!(!said.contains("cancelled"), "{said}");
     }
@@ -935,25 +938,25 @@ fn an_account_has_no_summary_only_until_it_is_asked() {
         ),
     ] {
         let mut app = after(default(), "u");
-        app.usage.as_mut().unwrap()[1] = of_work;
+        app.here().usage.as_mut().unwrap()[1] = of_work;
         let shown = screen(&mut app, SIZE);
         assert!(shown.contains(expected), "{expected}\n{shown}");
     }
     let mut app = after(default(), "u");
-    app.usage.as_mut().unwrap().remove(1);
+    app.here().usage.as_mut().unwrap().remove(1);
     assert!(screen(&mut app, SIZE).contains("work                    "));
 }
 
 #[test]
 fn a_kind_with_several_accounts_is_there_also_if_no_project_uses_it() {
     let mut app = after(default(), "u");
-    app.usage = Some(vec![usage_of_codex([30, 12])]);
+    app.here().usage = Some(vec![usage_of_codex([30, 12])]);
     let shown = screen(&mut app, SIZE);
     assert!(
         shown.contains(" Claude Code ") && shown.contains(" work "),
         "{shown}"
     );
-    app.accounts = no_added_account();
+    app.here().accounts = no_added_account();
     let shown = screen(&mut app, SIZE);
     assert!(
         !shown.contains(" Claude Code ") && shown.contains(" Codex "),
@@ -985,7 +988,7 @@ fn a_small_window_shows_the_details_only_of_the_kind_with_the_keys_and_then_none
 #[test]
 fn a_file_with_the_accounts_that_cannot_be_read_says_so() {
     let mut app = after(default(), "u");
-    app.accounts.problem = Some("line 3 is wrong".to_owned());
+    app.here().accounts.problem = Some("line 3 is wrong".to_owned());
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains(" accounts unavailable "), "{shown}");
     assert!(shown.contains(" line 3 is wrong "), "{shown}");

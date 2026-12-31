@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use nook_protocol::account::{AccountKey, AccountName, AccountReport, Override};
+use nook_protocol::account::{AccountKey, AccountList, AccountName, AccountReport, Override};
 use nook_protocol::config::Kind;
 use nook_protocol::protocol::Request;
 use nook_protocol::usage::{Finding, Usage};
@@ -14,6 +14,7 @@ use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then};
 use crate::field::{Field, Typed};
 use crate::input::LETTER_HINT;
+use crate::machine::MachineId;
 use crate::parts::{Button, Look};
 use crate::text::wrap_words;
 use crate::theme::Hue;
@@ -85,11 +86,26 @@ pub(crate) enum Question {
 }
 
 impl App {
+    /// The machine that the usage and the accounts are of: that of the open dialog about them, or
+    /// else that of the shown project.
+    pub(crate) fn usage_on(&self) -> MachineId {
+        { self.shows_usage }.unwrap_or(self.spaces.shown().project.machine)
+    }
+
+    pub(crate) fn accounts(&self) -> &AccountList {
+        &self.machines[self.usage_on()].accounts
+    }
+
+    /// `None` without a connection to the daemon.
+    pub(crate) fn usages(&self) -> Option<&Vec<Usage>> {
+        self.machines[self.usage_on()].usage.as_ref()
+    }
+
     /// What decides in place of the choice about the login of a new agent of `kind` in the project
     /// that is shown.
     pub(crate) fn decider(&self, kind: Kind) -> Option<&Override> {
         let shown = &self.spaces.shown().label;
-        let mut overrides = self.accounts.overrides.iter();
+        let mut overrides = self.accounts().overrides.iter();
         overrides.find(|it| {
             let projects = it.projects.as_ref();
             it.kind == kind && projects.is_none_or(|projects| projects.contains(shown))
@@ -100,7 +116,7 @@ impl App {
     pub(crate) fn account_of_new(&self, kind: Kind) -> AccountKey {
         match self.decider(kind) {
             Some(_) => kind.into(),
-            None => self.accounts.chosen(kind),
+            None => self.accounts().chosen(kind),
         }
     }
 
@@ -108,14 +124,14 @@ impl App {
     /// daemon looks again for what decides in place of a choice, and for the kinds that the projects
     /// use and that cannot tell their usage.
     pub(crate) fn open_usage(&mut self) {
-        self.shows_usage = true;
+        self.shows_usage = Some(self.spaces.shown().project.machine);
         self.account_dialog = AccountsDialog::default();
         let is_old = |usage: &Usage| {
             let ago = { usage.answer.as_ref() }.map(|it| self.clock.duration_since(it.at));
             let is_recent = ago.is_some_and(|ago| ago.is_ok_and(|ago| ago < RECENT));
-            self.accounts.chosen(usage.kind) != usage.key() && !is_recent
+            self.accounts().chosen(usage.kind) != usage.key() && !is_recent
         };
-        let request = if self.usage.iter().flatten().any(is_old) {
+        let request = if self.usages().into_iter().flatten().any(is_old) {
             Request::RefreshUsage
         } else {
             Request::ListAccounts
@@ -125,18 +141,18 @@ impl App {
 
     /// Whether the accounts of `kind` are in the dialog: a project uses it, or the user added one.
     pub(crate) fn shows_accounts_of(&self, kind: Kind) -> bool {
-        let mut usages = self.usage.iter().flatten();
+        let mut usages = self.usages().into_iter().flatten();
         usages.any(|usage| usage.kind == kind && usage.is_used())
-            || self.accounts.without_usage.contains(&kind)
-            || self.accounts.of(kind).nth(1).is_some()
+            || self.accounts().without_usage.contains(&kind)
+            || self.accounts().of(kind).nth(1).is_some()
     }
 
     /// The rows that the user can choose, from above.
     pub(crate) fn account_choices(&self) -> Vec<Choice> {
         let kinds = Kind::all().filter(|kind| self.shows_accounts_of(*kind));
         let of = |kind| {
-            let accounts = self.accounts.of(kind).map(|it| Choice::Account(it.key));
-            let adds = self.accounts.of(kind).next().map(|_| Choice::Add(kind));
+            let accounts = self.accounts().of(kind).map(|it| Choice::Account(it.key));
+            let adds = self.accounts().of(kind).next().map(|_| Choice::Add(kind));
             accounts.chain(adds)
         };
         kinds.flat_map(of).collect()
@@ -146,7 +162,7 @@ impl App {
     pub(crate) fn account_choice(&self) -> Option<Choice> {
         let all = self.account_choices();
         let at = self.account_dialog.at.filter(|at| all.contains(at));
-        let used = |first: &Choice| Choice::Account(self.accounts.chosen(first.kind()));
+        let used = |first: &Choice| Choice::Account(self.accounts().chosen(first.kind()));
         at.or_else(|| all.first().map(used))
     }
 
@@ -185,7 +201,7 @@ impl App {
             Choice::Add(kind) => {
                 self.account_dialog.question = Some(Question::Add(kind, Field::line()));
             }
-            Choice::Account(key) if self.accounts.chosen(key.kind) == key => {}
+            Choice::Account(key) if self.accounts().chosen(key.kind) == key => {}
             Choice::Account(key) => {
                 if self.is_usable(key) {
                     self.asks_about_accounts(Request::UseAccount(key));
@@ -196,7 +212,7 @@ impl App {
 
     /// Whether the account `key` is complete. If not, the user is told what can be done with it.
     fn is_usable(&mut self, key: AccountKey) -> bool {
-        let account = self.accounts.find(key);
+        let account = self.accounts().find(key);
         let left = account
             .filter(|account| account.is_left_over)
             .map(about_left);
@@ -208,7 +224,8 @@ impl App {
     }
 
     fn asks_about_accounts(&mut self, request: Request) {
-        self.asks.push(Ask::daemon(request, Then::Tried));
+        let machine = self.usage_on();
+        self.asks.push(Ask::daemon(machine, request, Then::Tried));
     }
 
     /// Does what `key` does with the accounts.
@@ -253,7 +270,7 @@ impl App {
 
     /// The account `key`, or `None` after saying why it cannot be `changed`.
     fn own_account(&mut self, key: AccountKey, changed: &str) -> Option<AccountReport> {
-        let account = self.accounts.find(key).cloned();
+        let account = self.accounts().find(key).cloned();
         if key.id.is_none() {
             let why = "is your login without Nook, so it cannot be";
             self.bottom = Bottom::Wrong(format!("default {why} {changed}."));
@@ -296,7 +313,7 @@ impl App {
             }
         };
         let is_taken = |it: &AccountReport| Some(it.key) != own && it.name == name.as_str();
-        if self.accounts.of(kind).any(is_taken) {
+        if self.accounts().of(kind).any(is_taken) {
             let title = kind.title();
             let why = format!("There is an account {} of {title} already.", name.as_str());
             self.bottom = Bottom::Wrong(why);
@@ -338,13 +355,13 @@ impl App {
             }
             Choice::Account(key) => key,
         };
-        let account = self.accounts.find(key);
+        let account = self.accounts().find(key);
         if let Some(left) = account.filter(|account| account.is_left_over) {
             return text(&about_left(left));
         }
         let name = account.map_or("", |it| &it.name);
-        let is_chosen = self.accounts.chosen(key.kind) == key;
-        let others = self.accounts.of(key.kind).filter(|it| it.key != key);
+        let is_chosen = self.accounts().chosen(key.kind) == key;
+        let others = self.accounts().of(key.kind).filter(|it| it.key != key);
         let others: Vec<_> = others.filter(|it| it.running > 0).collect();
         let stays = match others[..] {
             [] => String::new(),
@@ -357,7 +374,7 @@ impl App {
         let new = if stays.is_empty() { "tasks" } else { "ones" };
         let will = if is_chosen { "use" } else { "will use" };
         let mut said = text(&format!("{stays}New {new} {will} {name}."));
-        if !self.accounts.has_several(key.kind) {
+        if !self.accounts().has_several(key.kind) {
             return said;
         }
         // The dialog says it of the one that new agents use anyway.
@@ -369,10 +386,12 @@ impl App {
             _ => Vec::new(),
         };
         let left = rows.saturating_sub(said.len() + why.len());
-        let doubts: Vec<_> = self.accounts.doubts(key.kind).collect();
+        let doubts: Vec<_> = self.accounts().doubts(key.kind).collect();
         let doubts = in_rows(
             &doubts,
-            &self.machine.commands_in(MORE_DOUBTS),
+            &self.machines[self.usage_on()]
+                .machine
+                .commands_in(MORE_DOUBTS),
             room,
             left.clamp(LEAST_DOUBT_ROWS, DOUBT_ROWS),
         );
@@ -384,7 +403,7 @@ impl App {
 
     /// What the question says above its field, if it has one.
     pub(crate) fn about_question(&self, question: &Question, look: Look, room: usize) -> Vec<Said> {
-        let name = |key| self.accounts.find(key).map_or("", |it| &it.name);
+        let name = |key| self.accounts().find(key).map_or("", |it| &it.name);
         let says = match question {
             Question::Add(kind, _) => format!("The name of the new account of {}:", kind.title()),
             Question::Rename(key, _) => format!("Another name of {}:", name(*key)),
@@ -397,7 +416,7 @@ impl App {
                 format!("Delete what is left of {}? {what}", name(*key))
             }
             Question::Remove(key) => {
-                let is_chosen = self.accounts.chosen(key.kind) == *key;
+                let is_chosen = self.accounts().chosen(key.kind) == *key;
                 let then = if is_chosen {
                     " New tasks then use default."
                 } else {
@@ -416,7 +435,7 @@ impl App {
     }
 
     fn is_left_over(&self, key: AccountKey) -> bool {
-        self.accounts.find(key).is_some_and(|it| it.is_left_over)
+        self.accounts().find(key).is_some_and(|it| it.is_left_over)
     }
 
     /// What can be done with the row `choice`.
@@ -428,7 +447,7 @@ impl App {
                 all.push(Button::new(KeyCode::Char('D'), "D", "delete"));
             }
             Some(Choice::Account(key)) => {
-                if self.accounts.chosen(key.kind) != key {
+                if self.accounts().chosen(key.kind) != key {
                     all.push(Button::new(KeyCode::Enter, "enter", "use"));
                 }
                 if key.id.is_some() {

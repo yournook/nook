@@ -13,6 +13,7 @@ use crate::by_hand::ForTakeOver;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
+use crate::machine::ProjectKey;
 use crate::preview::Answer;
 use crate::reader::Reading;
 use crate::resume::ForResume;
@@ -97,6 +98,9 @@ pub(crate) enum Row {
 pub(crate) struct Form {
     /// Which dialog an answer belongs to.
     pub(crate) number: u64,
+    /// The project of its task, or the one that a new task goes to. What the dialog asks for
+    /// goes there, whichever project is shown by then.
+    pub(crate) project: ProjectKey,
     pub(crate) purpose: Purpose,
     /// The row that has the keys, if the dialog has any.
     pub(crate) row: Option<Row>,
@@ -154,9 +158,10 @@ pub(crate) struct Form {
 impl Form {
     /// `first` is what Nook puts into the field, and `typed` is what the user wrote
     /// for it already, which replaces that.
-    fn new(number: u64, purpose: Purpose, first: &str, typed: &str) -> Self {
+    fn new(number: u64, project: ProjectKey, purpose: Purpose, first: &str, typed: &str) -> Self {
         let mut form = Self {
             number,
+            project,
             purpose,
             row: None,
             first: String::new(),
@@ -425,7 +430,8 @@ impl App {
     }
 
     pub(crate) fn open_form(&mut self, purpose: Purpose, first: &str, typed: &str) {
-        let mut form = Form::new(self.next_number(), purpose, first, typed);
+        let project = self.spaces.shown().project.clone();
+        let mut form = Form::new(self.next_number(), project, purpose, first, typed);
         form.group.has_projects = self.spaces.shown_group().is_some();
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
@@ -450,8 +456,8 @@ impl App {
 
     /// The last run of the task that the dialog is about.
     fn last_run(&self, form: &Form) -> Option<u32> {
-        let overview = self.spaces.shown().live.task(form.task()?)?;
-        Some(overview.runs)
+        let space = self.spaces.by_project(&form.project)?;
+        Some(space.live.task(form.task()?)?.runs)
     }
 
     /// The agent of the last run of the task that the dialog is about.

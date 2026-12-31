@@ -3,12 +3,12 @@
 use nook_client::clock::Now;
 use nook_protocol::board::Group;
 use nook_protocol::config::Kind;
-use nook_protocol::project::ProjectName;
 use nook_protocol::task::{Task, TaskId};
 
 use super::{App, Bottom, Layout, Link, contains};
 use crate::details::{Details, Told};
 use crate::keys::name;
+use crate::machine::ProjectKey;
 use crate::project_group::Entry;
 use crate::reader::Reading;
 use crate::text::fold;
@@ -36,7 +36,8 @@ impl App {
             if overview.is_some_and(Task::takes_commits) {
                 reading.read_again(number);
             }
-            self.details = Some(Details::new(reading));
+            let project = self.spaces.shown().project.clone();
+            self.details = Some(Details::new(project, reading));
         }
     }
 
@@ -46,9 +47,10 @@ impl App {
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
+            let on = &self.machines[details.project.machine];
             details.tell(Told {
-                names_accounts: Kind::all().any(|kind| self.accounts.has_several(kind)),
-                machine: self.machine.clone(),
+                names_accounts: Kind::all().any(|kind| on.accounts.has_several(kind)),
+                machine: on.machine.clone(),
             });
             let now = Now {
                 at: self.clock,
@@ -94,7 +96,7 @@ impl App {
     }
 
     /// Shows the board of `project`, as [`Self::show_entry`] does.
-    pub(crate) fn show(&mut self, project: &ProjectName) {
+    pub(crate) fn show(&mut self, project: &ProjectKey) {
         self.show_entry(&Entry::Project(project.clone()));
     }
 

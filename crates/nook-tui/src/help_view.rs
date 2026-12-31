@@ -128,7 +128,7 @@ fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> 
             if columns(&term) >= TEXT_AT {
                 rows.push((std::mem::take(&mut term), meaning.hue, String::new()));
             }
-            let text = app.machine.commands_in(&fill(keys, meaning.text));
+            let text = app.machine().commands_in(&fill(keys, meaning.text));
             for line in wrap_words(&text, room, SIZE.1.into()) {
                 rows.push((std::mem::take(&mut term), meaning.hue, line));
             }

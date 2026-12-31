@@ -893,7 +893,7 @@ fn with_several_accounts_a_resume_and_a_retry_say_whose_limit_it_is() {
             let mut stopped = at_limit(1, LimitKind::FiveHours, hours(3));
             stopped.stopped_at_limit.as_mut().unwrap().account = own;
             let mut app = app(Scheme::Plain, vec![stopped]);
-            app.accounts = accounts.clone();
+            app.here().accounts = accounts.clone();
             render(&mut app, 80, 24);
             type_keys(&mut app, key);
             if key == "t" {

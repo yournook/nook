@@ -1,11 +1,24 @@
-//! The machine of the daemon, and every text of the UI that differs with it.
+//! The machines whose daemons the UI follows, and every text of the UI that differs with the
+//! machine. A person can open one of them now.
 //!
-//! Without `--host` it is this one. Then no text names it, and a daemon that is gone is one
+//! Two machines can both have a project `app`, a group with the same ID, and a task 3. So the UI
+//! knows a project as a [`ProjectKey`] and a group as a [`MachineGroup`]. Only what is sent to a
+//! daemon, and the file with what was open last, has the bare name.
+//!
+//! Without `--host` the machine is this one. Then no text names it, and a daemon that is gone is one
 //! that does not run here. With `--host` the screen names the machine wherever it says where
 //! something is or runs, and a daemon that is gone is a connection that broke.
 
+use std::ops::{Index, IndexMut};
+use std::path::PathBuf;
+use std::time::Duration;
+
 use nook_client::Address;
 use nook_client::ssh::Host;
+use nook_protocol::account::AccountList;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::GroupId;
+use nook_protocol::usage::Usage;
 
 use crate::app::{App, Bottom};
 use crate::text::fit;
@@ -19,6 +32,88 @@ const NAME_WIDTH: usize = 24;
 const NAMED_FROM: usize = 50;
 
 const OLD: &str = "Tasks may be out of date.";
+
+#[cfg(test)]
+mod tests;
+
+/// Which machine it is. Only [`Machines::add`] makes one, and there is no default, so that nothing
+/// can be sent to a machine that nobody chose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct MachineId(usize);
+
+#[cfg(test)]
+impl MachineId {
+    /// The only machine of most tests.
+    pub(crate) const FIRST: Self = Self(0);
+}
+
+/// A project of one machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ProjectKey {
+    pub(crate) machine: MachineId,
+    pub(crate) name: ProjectName,
+}
+
+/// A group of projects of one machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MachineGroup {
+    pub(crate) machine: MachineId,
+    pub(crate) id: GroupId,
+}
+
+/// What the UI knows of a machine and of its daemon, apart from the projects.
+#[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct MachineSpace {
+    pub(crate) machine: Machine,
+    /// The home directory, which the dialogs show as `~` and where they look for
+    /// repositories.
+    pub(crate) home: Option<PathBuf>,
+    /// The folder of the repository in which the user started the UI, if it was not
+    /// registered then. The dialog that adds a project offers it first.
+    pub(crate) started_in: Option<PathBuf>,
+    /// What the daemon knows of the usage of each kind of agent, or `None` without a
+    /// connection to it.
+    pub(crate) usage: Option<Vec<Usage>>,
+    /// The accounts, as the daemon told them last.
+    pub(crate) accounts: AccountList,
+    /// For how long the daemon has not answered, once that is worth a notice.
+    pub(crate) waits: Option<Duration>,
+}
+
+/// The machines in the order in which they were added.
+#[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct Machines(Vec<MachineSpace>);
+
+impl Machines {
+    /// Adds `machine`, on which `home` is the home directory.
+    pub(crate) fn add(&mut self, machine: Machine, home: Option<PathBuf>) -> MachineId {
+        self.0.push(MachineSpace {
+            machine,
+            home,
+            started_in: None,
+            usage: None,
+            accounts: AccountList::default(),
+            waits: None,
+        });
+        MachineId(self.0.len() - 1)
+    }
+}
+
+impl Index<MachineId> for Machines {
+    type Output = MachineSpace;
+
+    fn index(&self, id: MachineId) -> &MachineSpace {
+        &self.0[id.0]
+    }
+}
+
+impl IndexMut<MachineId> for Machines {
+    fn index_mut(&mut self, id: MachineId) -> &mut MachineSpace {
+        &mut self.0[id.0]
+    }
+}
 
 /// Where the daemon is: on this machine, or on another one that the user named.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -183,10 +278,20 @@ impl Machine {
 }
 
 impl App {
+    /// The machine of the shown project, whose things the screen shows.
+    pub(crate) fn shown_machine(&self) -> &MachineSpace {
+        &self.machines[self.spaces.shown().project.machine]
+    }
+
+    /// Where that is.
+    pub(crate) fn machine(&self) -> &Machine {
+        &self.shown_machine().machine
+    }
+
     /// Says that the connection to another machine is back. If something else is said or open,
     /// that stays, and this waits.
     pub(crate) fn say_it_is_back(&mut self) {
-        let Some(back) = self.machine.back() else {
+        let Some(back) = self.machine().back() else {
             return;
         };
         if self.bottom == Bottom::Keys && !self.has_dialog() {
@@ -198,7 +303,7 @@ impl App {
 
     /// Takes that back, because the connection is lost again.
     pub(crate) fn say_it_is_not_back(&mut self) {
-        let Some(Bottom::Done { text: back, .. }) = self.machine.back() else {
+        let Some(Bottom::Done { text: back, .. }) = self.machine().back() else {
             return;
         };
         let says_so = |said: &Bottom| matches!(said, Bottom::Done { text, .. } if *text == back);

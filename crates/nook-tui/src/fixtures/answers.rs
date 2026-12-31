@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use nook_protocol::fix::FixPlan;
 use nook_protocol::issue::OpenIssues;
 use nook_protocol::note_issue::IssueDraft;
-use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::pull_request::{MergePlan, Plan};
 use nook_protocol::status::TaskDetails;
@@ -14,6 +13,7 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 use crate::app::App;
 use crate::asker::{Answer, Ask, Got, Offer, Then, Want, Work};
 use crate::form::Purpose;
+use crate::machine::{MachineId, ProjectKey};
 use crate::project_form::{Change, Changed};
 
 type Answered<T> = Result<T, String>;
@@ -25,7 +25,7 @@ fn answer(then: Then, got: Answered<Got>) -> Answer {
 /// What the dialog `form` had sent to the daemon for `purpose`.
 pub(crate) fn done(
     form: u64,
-    project: ProjectName,
+    project: ProjectKey,
     purpose: Purpose,
     result: Answered<Box<Response>>,
 ) -> Answer {
@@ -100,7 +100,7 @@ pub(crate) fn repositories(form: u64, found: Answered<Vec<PathBuf>>) -> Answer {
 
 /// The `nook.toml` that the user can have for the repository that `form` adds.
 pub(crate) fn offered(form: u64, offer: Offer) -> Answer {
-    let change = Change::Add;
+    let change = Change::Add(MachineId::FIRST);
     answer(Then::Project { form, change }, Ok(Got::Offer(offer)))
 }
 
@@ -109,12 +109,12 @@ pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Change
 }
 
 /// Whether a conversation about `task` began.
-pub(crate) fn started(project: ProjectName, task: TaskId, result: Answered<()>) -> Answer {
+pub(crate) fn started(project: ProjectKey, task: TaskId, result: Answered<()>) -> Answer {
     started_for(project, task, result.map(|()| "why"))
 }
 
 /// The same, with the reason why it began.
-pub(crate) fn started_for(project: ProjectName, task: TaskId, reason: Answered<&str>) -> Answer {
+pub(crate) fn started_for(project: ProjectKey, task: TaskId, reason: Answered<&str>) -> Answer {
     let report = |reason| super::task(task.get(), TaskState::Running, reason, 1).into();
     let got = reason.map(|reason| Got::Response(Response::Task(report(reason))));
     answer(Then::Started { project, task }, got)
@@ -131,18 +131,18 @@ pub(crate) enum Asked {
     /// The names of the agents.
     Agents,
     /// What a pull request of the task would be.
-    PullRequest(ProjectName, TaskId),
-    Merge(ProjectName, TaskId),
-    Fix(ProjectName, TaskId),
+    PullRequest(ProjectKey, TaskId),
+    Merge(ProjectKey, TaskId),
+    Fix(ProjectKey, TaskId),
     /// Whether the task can be resumed.
-    Resume(ProjectName, TaskId),
+    Resume(ProjectKey, TaskId),
     /// What an issue from the note of a run would say.
-    Issue(ProjectName, TaskId, Option<u32>),
+    Issue(ProjectKey, TaskId, Option<u32>),
     /// The open issues.
     Issues,
     Repositories,
     /// That the daemon does it.
-    Do(ProjectName, Purpose, Box<Request>),
+    Do(ProjectKey, Purpose, Box<Request>),
     /// That the projects are changed.
     Project(Work),
     Open(String),
@@ -164,14 +164,18 @@ pub(crate) fn of(ask: &Ask) -> (u64, Asked) {
 pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     match (then, want) {
         (Then::Agents { form }, _) => (form, Asked::Agents),
-        (Then::Plan { form }, Want::Daemon(request)) => match *request {
-            Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
-            Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
-            Request::PlanFix { project, task, .. } => (form, Asked::Fix(project, task)),
-            Request::ShowTask { project, task, .. } => (form, Asked::Resume(project, task)),
-            Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
-            other => panic!("no plan is asked for with {other:?}"),
-        },
+        (Then::Plan { form }, Want::Daemon(machine, request)) => {
+            let of = |name| ProjectKey { machine, name };
+            let about = match *request {
+                Request::PlanPullRequest { project, task } => Asked::PullRequest(of(project), task),
+                Request::PlanMerge { project, task } => Asked::Merge(of(project), task),
+                Request::PlanFix { project, task, .. } => Asked::Fix(of(project), task),
+                Request::ShowTask { project, task, .. } => Asked::Resume(of(project), task),
+                Request::DraftIssue { project, task, run } => Asked::Issue(of(project), task, run),
+                other => panic!("no plan is asked for with {other:?}"),
+            };
+            (form, about)
+        }
         (Then::Issues { form }, _) => (form, Asked::Issues),
         (Then::Repositories { form }, _) => (form, Asked::Repositories),
         (
@@ -180,7 +184,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
                 project,
                 purpose,
             },
-            Want::Daemon(request),
+            Want::Daemon(_, request),
         ) => (form, Asked::Do(project, purpose, request)),
         (Then::Project { form, .. }, Want::Projects(work)) => (form, Asked::Project(work)),
         (_, Want::Open(url)) => (0, Asked::Open(url)),
@@ -232,8 +236,12 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         }
         Asked::Project(work) => {
             let spaces = app.spaces.iter();
-            let projects =
-                spaces.map(|space| (super::project(space.project.as_str()), space.label.clone()));
+            let projects = spaces.map(|space| {
+                (
+                    super::project(space.project.name.as_str()),
+                    space.label.clone(),
+                )
+            });
             let changed = Changed {
                 projects: projects.collect(),
                 ..Changed::default()

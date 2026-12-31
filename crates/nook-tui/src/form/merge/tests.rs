@@ -81,7 +81,7 @@ fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
         press(&mut app, KeyCode::Enter);
         let sent = only_request(&mut app);
         let expected = Request::MergePullRequest {
-            project: app.spaces.shown().project.clone(),
+            project: app.spaces.shown().project.name.clone(),
             task: id(1),
             target: merge_plan().target,
             method: Some(MergeMethod::Squash),
@@ -258,7 +258,7 @@ fn a_merge_that_is_refused_says_why_and_asks_github_again() {
 /// The request to close the pull request of task 1.
 fn close_with(app: &App, reason: Option<&str>) -> Request {
     Request::ClosePullRequest {
-        project: app.spaces.shown().project.clone(),
+        project: app.spaces.shown().project.name.clone(),
         task: id(1),
         number: 40,
         reason: reason.map(str::to_owned),

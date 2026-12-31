@@ -22,7 +22,7 @@ const WEB: u64 = 2;
 /// each. `api` and `web` both have a task 1.
 fn two_projects(api: &[(u64, TaskState)], web: &[(u64, TaskState)]) -> App {
     let theme = Theme::new(Scheme::Plain, Depth::Exact);
-    let mut app = App::new(spaces(&["api", "web"]), theme);
+    let mut app = App::new(spaces(&["api", "web"]), machines(), theme);
     for (number, tasks) in [(API, api), (WEB, web)] {
         let tasks = tasks
             .iter()
@@ -360,6 +360,6 @@ fn what_a_dialog_asks_names_the_project_that_is_shown() {
     let (project, request) = asked.expect("the daemon was asked");
     assert_eq!(project, name("web"));
     assert!(
-        matches!(*request, nook_protocol::protocol::Request::Run(run) if run.project == name("web"))
+        matches!(*request, nook_protocol::protocol::Request::Run(run) if run.project == name("web").name)
     );
 }

@@ -26,6 +26,7 @@ const ONE: &str = "\x1b]9;nook: web · task 1 failed · Task number 1 · a gate 
 fn app() -> App {
     let mut app = App::new(
         spaces(&["api", "web"]),
+        machines(),
         Theme::new(Scheme::Plain, Depth::Exact),
     );
     snapshot(&mut app, API, TaskState::Running);

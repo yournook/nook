@@ -126,7 +126,7 @@ pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
 fn asked(app: &mut App) -> (Request, Then) {
     assert_eq!(app.asks.len(), 1, "{:?}", app.asks);
     let Ask { want, then } = app.asks.remove(0);
-    let Want::Daemon(request) = want else {
+    let Want::Daemon(_, request) = want else {
         panic!("the daemon was not asked");
     };
     (*request, then)
@@ -263,7 +263,7 @@ fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
 fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() {
     let mut app = group_with([Some(0), None, Some(1)]);
     type_keys(&mut app, "S");
-    let project = name("web");
+    let project = name("web").name;
     assert_eq!(asked(&mut app).0, Request::SyncIssues { project });
 
     type_keys(&mut app, "A");
@@ -276,7 +276,7 @@ fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() 
     tell_waiting(&mut app, 3, Some(1));
     type_keys(&mut app, "\n");
     let expected = Request::PlanAgreement {
-        project: name("web"),
+        project: name("web").name,
         number: 53,
     };
     assert_eq!(asked(&mut app).0, expected);
@@ -439,7 +439,7 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
             type_keys(&mut app, keys);
             assert!(screen(&mut app, NARROW).contains("Reading the issues…"));
             let (request, then) = asked(&mut app);
-            let project = app.spaces.shown().project.clone();
+            let project = app.spaces.shown().project.name.clone();
             assert_eq!(request, Request::SyncIssues { project });
             respond(&mut app, then, got.clone());
             assert_eq!(app.bottom, says);
@@ -540,7 +540,7 @@ fn an_issue_shows_its_author_and_its_whole_text_and_agreeing_sends_that_text() {
     // Nothing can be agreed to before it is there.
     type_keys(&mut app, "aO");
     let (request, then) = asked(&mut app);
-    let project = app.spaces.shown().project.clone();
+    let project = app.spaces.shown().project.name.clone();
     let expected = Request::PlanAgreement {
         project: project.clone(),
         number: 53,

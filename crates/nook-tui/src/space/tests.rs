@@ -5,6 +5,7 @@ use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::task::TaskId;
 
 use super::{Space, Spaces};
+use crate::machine::MachineId;
 
 pub(crate) fn project(name: &str, git_dir: &str) -> Project {
     let name: ProjectName = name.parse().unwrap();
@@ -16,9 +17,10 @@ pub(crate) fn project(name: &str, git_dir: &str) -> Project {
 }
 
 fn spaces(names: &[&str]) -> Spaces {
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(MachineId::FIRST);
     for name in names {
         spaces.insert(
+            MachineId::FIRST,
             &project(name, &format!("/code/{name}/.git")),
             (*name).to_owned(),
         );
@@ -27,14 +29,22 @@ fn spaces(names: &[&str]) -> Spaces {
 }
 
 fn shown(spaces: &Spaces) -> &str {
-    spaces.shown().project.as_str()
+    spaces.shown().project.name.as_str()
 }
 
 #[test]
 fn the_folder_is_the_parent_of_a_git_directory_called_dot_git_and_else_the_git_directory() {
-    let mut spaces = Spaces::new();
-    spaces.insert(&project("api", "/code/api/.git"), "api".to_owned());
-    spaces.insert(&project("bare", "/code/bare.git"), "bare".to_owned());
+    let mut spaces = Spaces::new(MachineId::FIRST);
+    spaces.insert(
+        MachineId::FIRST,
+        &project("api", "/code/api/.git"),
+        "api".to_owned(),
+    );
+    spaces.insert(
+        MachineId::FIRST,
+        &project("bare", "/code/bare.git"),
+        "bare".to_owned(),
+    );
 
     let folders: Vec<_> = spaces.iter().map(|space| space.folder.as_path()).collect();
 
@@ -65,7 +75,7 @@ fn listed(names: &[(&str, &str)]) -> Vec<(Project, String)> {
 
 fn labels(spaces: &Spaces) -> Vec<(&str, &str)> {
     let all = spaces.iter();
-    all.map(|space| (space.project.as_str(), space.label.as_str()))
+    all.map(|space| (space.project.name.as_str(), space.label.as_str()))
         .collect()
 }
 
@@ -77,12 +87,15 @@ fn fitting_keeps_what_stays_and_inserts_what_is_new_at_its_place_and_removes_wha
     docs.select(TaskId::new(7).unwrap());
     docs.scroll = [1, 2, 3, 4];
 
-    let fitted = spaces.fit(&listed(&[
-        ("api", "api"),
-        ("web", "web"),
-        ("docs", "docs"),
-        ("blog", "blog"),
-    ]));
+    let fitted = spaces.fit(
+        MachineId::FIRST,
+        &listed(&[
+            ("api", "api"),
+            ("web", "web"),
+            ("docs", "docs"),
+            ("blog", "blog"),
+        ]),
+    );
 
     assert_eq!(
         labels(&spaces),
@@ -108,16 +121,19 @@ fn fitting_keeps_what_stays_and_inserts_what_is_new_at_its_place_and_removes_wha
 fn fitting_makes_the_labels_again_because_they_change_when_another_project_has_the_name() {
     let mut spaces = spaces(&["api", "web"]);
 
-    spaces.fit(&listed(&[
-        ("api", "shop (/code/api)"),
-        ("web", "shop (/code/web)"),
-    ]));
+    spaces.fit(
+        MachineId::FIRST,
+        &listed(&[("api", "shop (/code/api)"), ("web", "shop (/code/web)")]),
+    );
 
     assert_eq!(
         labels(&spaces),
         [("api", "shop (/code/api)"), ("web", "shop (/code/web)")]
     );
-    spaces.fit(&listed(&[("api", "shop"), ("web", "blog")]));
+    spaces.fit(
+        MachineId::FIRST,
+        &listed(&[("api", "shop"), ("web", "blog")]),
+    );
     assert_eq!(labels(&spaces), [("api", "shop"), ("web", "blog")]);
 }
 
@@ -130,7 +146,7 @@ fn fitting_takes_in_the_folder_of_a_project_that_was_relocated() {
     ] {
         let mut projects = listed(&[("api", "api")]);
         projects[0].0.git_dir = git_dir.into();
-        spaces.fit(&projects);
+        spaces.fit(MachineId::FIRST, &projects);
         assert_eq!(spaces.shown().folder, std::path::Path::new(folder));
     }
 }
@@ -140,14 +156,17 @@ fn fitting_tells_when_the_shown_project_is_gone_and_shows_the_one_in_its_place()
     let mut spaces = spaces(&["api", "web", "docs"]);
     spaces.show(&"web".parse().unwrap());
 
-    let fitted = spaces.fit(&listed(&[("api", "api"), ("docs", "docs")]));
+    let fitted = spaces.fit(
+        MachineId::FIRST,
+        &listed(&[("api", "api"), ("docs", "docs")]),
+    );
 
     assert!(fitted.shown_is_gone);
     assert_eq!(shown(&spaces), "docs");
-    let fitted = spaces.fit(&listed(&[("api", "api")]));
+    let fitted = spaces.fit(MachineId::FIRST, &listed(&[("api", "api")]));
     assert!(fitted.shown_is_gone);
     assert_eq!(shown(&spaces), "api");
-    let fitted = spaces.fit(&[]);
+    let fitted = spaces.fit(MachineId::FIRST, &[]);
     assert!(fitted.shown_is_gone && spaces.is_empty());
     assert!(spaces.shown().live.tasks().next().is_none());
 }
@@ -157,7 +176,10 @@ fn a_project_that_comes_before_the_shown_one_does_not_change_which_is_shown() {
     let mut spaces = spaces(&["web", "docs"]);
     spaces.show(&"docs".parse().unwrap());
 
-    spaces.fit(&listed(&[("api", "api"), ("web", "web"), ("docs", "docs")]));
+    spaces.fit(
+        MachineId::FIRST,
+        &listed(&[("api", "api"), ("web", "web"), ("docs", "docs")]),
+    );
 
     assert_eq!(shown(&spaces), "docs");
     assert_eq!(spaces.position(), 2);
@@ -173,12 +195,12 @@ fn the_thread_of_a_space_is_told_when_the_space_goes_and_not_before() {
     let (api, web) = (follow(&spaces, "api"), follow(&spaces, "web"));
     assert!(!api.load(Ordering::Acquire) && !web.load(Ordering::Acquire));
 
-    spaces.fit(&listed(&[("api", "api")]));
+    spaces.fit(MachineId::FIRST, &listed(&[("api", "api")]));
 
     assert!(web.load(Ordering::Acquire));
     assert!(!api.load(Ordering::Acquire));
     // The same project, added again, is a new space with a flag of its own.
-    let fitted = spaces.fit(&listed(&[("api", "api"), ("web", "web")]));
+    let fitted = spaces.fit(MachineId::FIRST, &listed(&[("api", "api"), ("web", "web")]));
     let again = &fitted.added[0];
     assert!(!again.gone.load(Ordering::Acquire));
     assert!(web.load(Ordering::Acquire), "the old thread stays told");

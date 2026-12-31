@@ -56,7 +56,7 @@ pub(crate) fn choosing(scheme: Scheme, found: &[&str]) -> App {
 pub(crate) fn was_added(app: &App, form: u64, nook_toml: NookToml) -> crate::asker::Answer {
     let spaces = app.spaces.iter();
     let mut projects: Vec<_> = spaces
-        .map(|space| (project(space.project.as_str()), space.label.clone()))
+        .map(|space| (project(space.project.name.as_str()), space.label.clone()))
         .collect();
     projects.push((project("shop"), "shop".to_owned()));
     let added = Added {
@@ -70,7 +70,7 @@ pub(crate) fn was_added(app: &App, form: u64, nook_toml: NookToml) -> crate::ask
         added: Some(added),
         ..Changed::default()
     };
-    answers::project_changed(form, Change::Add, Ok(changed))
+    answers::project_changed(form, Change::Add(MachineId::FIRST), Ok(changed))
 }
 
 /// The same after the user took the file and it was written.

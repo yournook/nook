@@ -41,7 +41,7 @@ pub(crate) const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST
 fn name_of(ask: &Ask) -> &'static str {
     match (&ask.then, &ask.want) {
         (Then::Agents { .. }, _) => "Agents",
-        (Then::Plan { .. }, Want::Daemon(request)) => match **request {
+        (Then::Plan { .. }, Want::Daemon(_, request)) => match **request {
             Request::PlanMerge { .. } => "MergePlan",
             Request::PlanFix { .. } => "FixPlan",
             Request::ShowTask { .. } => "Task",
@@ -59,7 +59,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Lead(_), _) => "Lead",
         (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",
-        (Then::Tried, Want::Daemon(request)) if matches!(**request, Request::UseAccount(_)) => {
+        (Then::Tried, Want::Daemon(_, request)) if matches!(**request, Request::UseAccount(_)) => {
             "UseAccount"
         }
         (Then::Tried, _) => "RefreshUsage",
@@ -98,20 +98,36 @@ fn reads_issues(app: &mut App) -> String {
     format!("#{} from {row:?}", open.issue)
 }
 
+/// `said` without the machines of its projects and groups, because all are on the only one.
+fn without_machine(said: &str) -> String {
+    let mut said = said.to_owned();
+    for begins in [
+        "ProjectKey { machine: MachineId(0), name: ",
+        "MachineGroup { machine: MachineId(0), id: ",
+    ] {
+        while let Some((before, after)) = said.split_once(begins) {
+            said = before.to_owned() + &after.replacen(" }", "", 1);
+        }
+    }
+    said
+}
+
 /// What the user can see or notice of the state of `app`, one line for each part.
 fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     let mut all = vec![
-        format!("bottom {:?}", app.bottom),
+        without_machine(&format!("bottom {:?}", app.bottom)),
         match app.spaces.shown_entry() {
-            Entry::Project(project) => format!("board {project}"),
-            Entry::Group(id) => format!("board of {id}, in {}", app.spaces.shown().project),
+            Entry::Project(project) => format!("board {}", project.name),
+            Entry::Group(id) => {
+                format!("board of {}, in {}", id.id, app.spaces.shown().project.name)
+            }
         },
         format!("chosen {:?}", app.spaces.shown().selected),
-        format!("folded {:?}", app.spaces.folded()),
+        format!("folded {:?}", app.spaces.folded(MachineId::FIRST)),
         format!("projects have keys: {}", app.list_has_keys()),
         format!("menu {:?}", app.menu_place()),
         format!("help {:?}", app.help),
-        format!("usage {}", app.shows_usage),
+        format!("usage {}", app.shows_usage.is_some()),
         format!("issues that wait {}", reads_issues(app)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
         format!("project form {}", app.project_form.is_some()),
@@ -249,7 +265,7 @@ fn board(size: (u16, u16)) -> App {
     app.settle_details();
     render(&mut app, size.0, size.1);
     give_results(&mut app, results);
-    app.usage = Some(usage([5, 85]));
+    app.here().usage = Some(usage([5, 85]));
     app
 }
 
@@ -462,7 +478,7 @@ fn a_click_is_never_for_what_is_behind_the_menu_the_help_or_the_usage() {
 fn a_click_on_an_account_is_for_its_row() {
     let with_accounts = |size| {
         let mut app = board(size);
-        (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
+        (app.here().usage, app.here().accounts) = (Some(usage_with_work()), with_work(work()));
         app
     };
     let state = |app: &mut App, size: (u16, u16)| {

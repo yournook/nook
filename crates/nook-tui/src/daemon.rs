@@ -1,6 +1,7 @@
-//! The threads that follow the daemon: one for each project, one for the usage, and one for
-//! which projects and groups there are.
+//! The threads that follow the daemon of a machine: one for each project, one for the usage, and
+//! one for which projects and groups there are.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,20 +15,26 @@ use nook_protocol::protocol::{ErrorCode, ListedProject, Response};
 
 use crate::Message;
 use crate::app::Update;
-use crate::machine::Machine;
+use crate::machine::{Machine, MachineId, ProjectKey};
 use crate::space::ToFollow;
 use crate::waits::{Rest, Waits};
 
 /// How long to wait before the daemon is tried again. No test looks at how long that is.
 const RETRY: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 500 });
 
-/// The only way from the UI to the daemon, which all threads share. It never starts a daemon.
+/// The way to the daemon of each machine. What happens to one says nothing about the others.
+pub(crate) type Accesses = BTreeMap<MachineId, Access>;
+
+/// The only way from the UI to the daemon of a machine, which all threads share. It never starts a
+/// daemon.
 ///
 /// A handshake with an idle daemon of an older version stops it, so once one thread has seen
 /// another version, no other tries. No thread has to think of that: `clippy.toml` refuses
 /// every other way to connect in this crate.
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
+    /// Whose daemon it is.
+    pub(crate) id: MachineId,
     daemon: Address,
     /// The same for what is said about it.
     machine: Machine,
@@ -67,9 +74,10 @@ enum Heard {
 }
 
 impl Access {
-    pub(crate) fn new(daemon: impl Into<Address>) -> Self {
+    pub(crate) fn new(id: MachineId, daemon: impl Into<Address>) -> Self {
         let daemon = daemon.into();
         Self {
+            id,
             waits: Waits::default(),
             rest: matches!(daemon, Address::Ssh(_)).then(Arc::default),
             machine: (&daemon).into(),
@@ -213,7 +221,7 @@ pub(crate) fn follow(
 ) {
     let ToFollow {
         number,
-        project,
+        project: ProjectKey { name: project, .. },
         gone,
     } = space;
     let is_gone = || gone.load(Ordering::Acquire);
@@ -283,12 +291,12 @@ pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
                 if let Ok(mut messages) = connection.watch_usage() {
                     while let Ok(Response::Usage { usages, accounts }) = messages.next() {
                         let known = Some((usages, accounts));
-                        if updates.send(Message::Usage(known)).is_err() {
+                        if updates.send(Message::Usage(access.id, known)).is_err() {
                             return;
                         }
                     }
                 }
-                if updates.send(Message::Usage(None)).is_err() {
+                if updates.send(Message::Usage(access.id, None)).is_err() {
                     return;
                 }
             }
@@ -307,7 +315,7 @@ pub(crate) fn watch_projects(access: &Access, updates: &Sender<Message>) {
             Ok(Tried::Ready(connection)) => {
                 if let Ok(mut messages) = connection.watch_projects() {
                     while let Ok(Response::Projects(list)) = messages.next() {
-                        if updates.send(Message::Projects(list)).is_err() {
+                        if updates.send(Message::Projects(access.id, list)).is_err() {
                             return;
                         }
                     }

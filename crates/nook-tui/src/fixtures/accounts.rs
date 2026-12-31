@@ -127,7 +127,7 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
         app.settle_details();
         render(&mut app, size.0, size.1);
         give_results(&mut app, results);
-        (app.usage, app.accounts) = (Some(usage_with_work()), accounts);
+        (app.here().usage, app.here().accounts) = (Some(usage_with_work()), accounts);
         press_keys(&mut app, keys);
         app
     };
@@ -148,7 +148,7 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     let stopped = || {
         let stopped = at_limit(1, LimitKind::FiveHours, Duration::from_hours(3));
         let mut app = app(scheme, vec![stopped]);
-        (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
+        (app.here().usage, app.here().accounts) = (Some(usage_with_work()), with_work(work()));
         render(&mut app, size.0, size.1);
         type_keys(&mut app, "t");
         give_resume(&mut app, None);

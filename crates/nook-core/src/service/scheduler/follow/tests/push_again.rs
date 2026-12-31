@@ -1,6 +1,7 @@
 //! Tests of a push that Nook does again by itself, because there was no connection.
 
 use nook_protocol::cause::CauseKind;
+use nook_protocol::event::PushFailed;
 
 use super::no_answer::until;
 use super::*;
@@ -27,7 +28,7 @@ impl Fixture {
     }
 
     /// Pushes task 1 as Nook does by itself, and returns why that failed.
-    async fn fail_to_push(&self) -> nook_protocol::event::PushFailed {
+    async fn fail_to_push(&self) -> PushFailed {
         let push = |this: &Scheduler| this.push_unasked(&project(), id(1));
         self.scheduler.blocking(push).await;
         self.task().push_failed.expect("the push should fail")
@@ -75,6 +76,29 @@ async fn a_push_that_arrived_although_its_answer_was_lost_leads_to_one_pull_requ
     assert_eq!(fixture.github.branch("nook/1"), fixture.task().commit);
     fixture.connect();
     fixture.is_pushed_after_a_round().await;
+}
+
+/// Whoever closed it did not want one, also if Nook never heard that it was there.
+#[tokio::test]
+async fn another_pull_request_is_not_opened_if_the_answer_was_lost_and_a_person_closed_it() {
+    let mut fixture = Fixture::with_first().await;
+    fixture.connect_with(LOSES_THE_ANSWER);
+    assert!(fixture.fail_to_push().await.tries_again);
+    fixture.connect();
+    let number = fixture.github.open("nook/1");
+    fixture.github.close(number);
+
+    fixture.round().await;
+
+    let store = fixture.store();
+    let is_left = |failed: PushFailed| !failed.tries_again;
+    until(move || store.task(id(1)).unwrap().push_failed.is_some_and(is_left)).await;
+    let failed = fixture.task().push_failed.unwrap();
+    assert_eq!(
+        failed.detail,
+        "pull request #1 is not open anymore, so nothing was pushed"
+    );
+    assert_eq!(fixture.github.pull_requests().len(), 1);
 }
 
 /// What the hooks say about a connection is about one of their own.

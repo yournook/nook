@@ -209,17 +209,23 @@ impl Push<'_> {
         details: &TaskDetails,
     ) -> Result<(), Error> {
         let (task, target, found) = self.look(store)?;
+        let mut closed = None;
         let title = match found {
             Some(Found::Merged(merged)) => {
                 return Err(Self::follow_merged(store, &task, merged, target.commit));
             }
             Some(Found::Open(open)) => open.title,
+            Some(Found::Closed(number)) => {
+                closed = Some(number);
+                task.title()
+            }
             None => task.title(),
         };
         if let Some(early) = target.early {
             return Err(Error::other(format!("it is too early: {early}")));
         }
-        if let Some(PullRequest { number, .. }) = details.pull_request
+        let known = details.pull_request.as_ref().map(|it| it.number);
+        if let Some(number) = known.or(closed)
             && target.pull_request != Some(number)
             && !store.history(self.id)?.replaces_closed
         {
@@ -242,7 +248,7 @@ impl Push<'_> {
                 return Err(Self::follow_merged(store, &task, merged, target.commit));
             }
             Some(Found::Open(open)) => Some(open),
-            None => None,
+            Some(Found::Closed(_)) | None => None,
         };
         // Asked anew, because somebody can have queued it since the last answer.
         if let Some(Opened { number, .. }) = open
@@ -291,7 +297,7 @@ impl Push<'_> {
         };
         let repository = repository_of(self.repo)?;
         let github = self.github(&repository);
-        let found = github.find(&task.branch, |merged| {
+        let found = github.find(&task.branch, &commit, |merged| {
             self.has_merged(merged, &task, &commit)
         })?;
         let mut early = task.too_early();
@@ -308,7 +314,7 @@ impl Push<'_> {
             commit,
             pull_request: match &found {
                 Some(Found::Open(open)) => Some(open.number),
-                Some(Found::Merged(_)) | None => None,
+                Some(Found::Merged(_) | Found::Closed(_)) | None => None,
             },
             early,
         };
@@ -685,6 +691,9 @@ enum Found {
     Open(Opened),
     /// It was merged and has the commit that was asked for, so there is nothing to push.
     Merged(Opened),
+    /// The number of one that was closed with that commit. Nook does not know it if the answer was
+    /// lost when it was opened.
+    Closed(u64),
 }
 
 /// One of the pull requests of a branch, as GitHub lists them.
@@ -723,11 +732,12 @@ struct Base {
 
 impl GitHub<'_> {
     /// The open pull request of `branch`, or else the first merged one that `has_it`, which is asked
-    /// only if none is open. One that was closed says nothing about a commit. One of a branch with the
-    /// same name in a fork is another one.
+    /// only if none is open, or else one that was closed with `commit`. One of a branch with the same
+    /// name in a fork is another one.
     fn find(
         &self,
         branch: &str,
+        commit: &str,
         has_it: impl Fn(&Listed) -> Result<bool, Error>,
     ) -> Result<Option<Found>, Error> {
         let owner = self.repository.split('/').next().unwrap_or_default();
@@ -736,12 +746,14 @@ impl GitHub<'_> {
         if let Some(open) = listed.iter().position(|it| it.state == ListedState::Open) {
             return Ok(Some(Found::Open(listed.swap_remove(open).opened)));
         }
+        let is_closed = |it: &&Listed| it.merged_at.is_none() && it.head.sha == commit;
+        let closed = listed.iter().find(is_closed).map(|it| it.opened.number);
         for merged in listed.into_iter().filter(|it| it.merged_at.is_some()) {
             if has_it(&merged)? {
                 return Ok(Some(Found::Merged(merged.opened)));
             }
         }
-        Ok(None)
+        Ok(closed.map(Found::Closed))
     }
 
     fn open(&self, request: &Value) -> Result<Opened, Error> {

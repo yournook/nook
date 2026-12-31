@@ -13,6 +13,8 @@ nook is built as a modern cottage industry: one person and a few AI agents, buil
 
 - [Install nook](docs/install.md)
 - [The First Task in Your Own Project](docs/first-task.md)
+- [The Terminal UI](docs/terminal-ui.md)
+- [The JSON of `nook status`](docs/status-json.md)
 - [Contributing](CONTRIBUTING.md)
 - [Develop nook with nook](docs/develop-nook-with-nook.md)
 - [Make a Release](docs/releases.md)

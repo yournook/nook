@@ -86,7 +86,7 @@ const SCHEMA: &str = concat!(
 ///
 /// Only a release raises it, once for everything that changed since the last one, see
 /// `docs/releases.md`.
-const VERSION: u32 = 59;
+const VERSION: u32 = 60;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                               WHERE task_id = ?1 ORDER BY seq";

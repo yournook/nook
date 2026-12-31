@@ -40,7 +40,7 @@ There can be other values of `kind` later:
 | `git_settings_changed` | A Git setting or a branch changed while the task ran. |
 | `commit_failed` | The changes could not be committed. |
 | `gate_not_run` | The gates came to no result, for example because one could not start. The `detail` says why. |
-| `unknown` | Something stopped the task, and nook does not know for sure what. This is so for a task that an older nook recorded. The `look_at` has the last log. |
+| `unknown` | Something stopped the task, and nook does not know for sure what. The `look_at` has the last log. |
 | `start_failed` | nook could not start the task again by itself. It comes after the cause for which it was to start. |
 | `answer` | The agent of a conversation waits for your answer. |
 | `stuck_behind` | A task that this one waits for was dropped or cleaned. |

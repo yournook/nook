@@ -147,7 +147,7 @@ mod told;
 
 /// The version of this protocol. The handshake fails if the two sides differ. Only a release
 /// raises it, once for everything that changed since the last one, see `docs/releases.md`.
-pub const PROTOCOL_VERSION: u32 = 79;
+pub const PROTOCOL_VERSION: u32 = 80;
 
 /// The longest line, in bytes without the newline, that the daemon reads. A
 /// longer line is discarded and answered with [`ErrorCode::LineTooLong`].

@@ -27,4 +27,4 @@ It can use the commands of `nook` as you do, such as `nook status`, `nook run "<
 | Claude Code with `--permission-mode dontAsk`, that mode in its `--settings`, or `--print` | It would not ask, so nook refuses the command and names it for you to run |
 | Every other agent | nook knows of no way to make it always ask, so it refuses the command and names it for you to run |
 
-The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`.
+The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`. With `nook --host`, only Claude Code asks you: the daemon of another machine [does not know that an agent asks](security-model.md#what-nook-protects), so it refuses nothing.

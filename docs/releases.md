@@ -32,7 +32,7 @@ If nothing of this changed, leave both as they are. Raise each one once, however
 UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
-For `0.1.0`, `PROTOCOL_VERSION` has been raised for everything up to #464. `VERSION` is 59, since nook reads only databases of its own version. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
+For `0.1.0`, both have been raised for everything up to #479: `VERSION` is 60, and `PROTOCOL_VERSION` is 80. So a database of an earlier build from `main` is refused, and is not taken for one of the release.
 
 ## Try the workflow
 

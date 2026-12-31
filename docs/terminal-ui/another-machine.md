@@ -29,7 +29,7 @@ The daemon has your repositories, the worktrees, the logs, the diffs, and the se
 
 The program that you run reads these itself, from your own machine:
 
-- [The settings of the screen](settings.md) in `~/.nook/ui.toml`, and those that are still in `~/.nook/nook.toml`
+- [The settings of the screen](settings.md) in `~/.nook/ui.toml`
 - Which board was open last, for each machine
 - Whether there is a newer version of the program
 - The current directory, of which it sends only the path. The daemon looks up which project has it. A folder in your home directory stands for the same folder in the home directory there: in `~/code/app`, you work with the project in `~/code/app` of the other machine.

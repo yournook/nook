@@ -3,6 +3,8 @@
 //! `CONTRIBUTING.md` says when.
 //!
 //! Nothing here asks the network, so nobody checks the number of an issue, such as `#123`.
+//!
+//! It refuses a link in a document that leads to no file or to no heading in the same way.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -189,6 +191,68 @@ fn every_decision_that_a_text_names_is_there() {
          of this repository, so describe a file that only a test has in other words:\n{}",
         wrong.join("\n")
     );
+}
+
+/// The links in the document at `path` that lead to no file below `root` or to no heading, each with
+/// its line.
+fn wrong_links(root: &Path, path: &str, text: &str) -> Vec<String> {
+    let folder = root.join(path);
+    let folder = folder.parent().expect("a file is in a directory");
+    let (mut wrong, mut is_code) = (Vec::new(), false);
+    for (index, line) in text.lines().enumerate() {
+        is_code ^= line.trim_start().starts_with("```");
+        if is_code {
+            continue;
+        }
+        for link in line
+            .split("](")
+            .skip(1)
+            .filter_map(|it| it.split(')').next())
+        {
+            let (file, heading) = link.split_once('#').unwrap_or((link, ""));
+            let place = match file {
+                "" => root.join(path),
+                _ => folder.join(file),
+            };
+            let is_there = link.contains("://")
+                || match fs::read_to_string(&place) {
+                    Ok(page) => heading.is_empty() || anchors(&page).iter().any(|it| it == heading),
+                    Err(_) => place.is_dir(),
+                };
+            if !is_there {
+                wrong.push(format!("{path}:{}: {link}", index + 1));
+            }
+        }
+    }
+    wrong
+}
+
+#[test]
+fn every_link_in_a_document_leads_somewhere() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut pages = texts("docs");
+    pages.retain(|(path, _)| is_markdown(path));
+    for page in ["README.md", "CONTRIBUTING.md", "SECURITY.md"] {
+        let text = fs::read_to_string(root.join(page)).unwrap();
+        pages.push((page.to_owned(), text));
+    }
+
+    let wrong = |(path, text): &(String, String)| wrong_links(&root, path, text);
+    let wrong: Vec<String> = pages.iter().flat_map(wrong).collect();
+
+    assert!(
+        wrong.is_empty(),
+        "these links lead nowhere:\n{}",
+        wrong.join("\n")
+    );
+    let text = "[a](install.md) [b](gone.md)\n[c](#gone) [d](../README.md#gone) [e](https://a.b)\n\
+                ```\n[f](gone.md)\n```\n";
+    let expected = [
+        "docs/x.md:1: gone.md",
+        "docs/x.md:2: #gone",
+        "docs/x.md:2: ../README.md#gone",
+    ];
+    assert_eq!(wrong_links(&root, "docs/x.md", text), expected);
 }
 
 const PAGE: &str = "# The rules\n\n## Change the table\n\nBoth of them.\n";

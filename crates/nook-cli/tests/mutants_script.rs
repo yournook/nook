@@ -293,7 +293,10 @@ fn the_steps_can_be_shared_and_what_no_job_tried_fails() {
     let mut first = fixture.script(&["build", "main"]);
     let built = first.env("GITHUB_OUTPUT", &output).output().unwrap();
     assert!(built.status.success(), "{}", stderr_of(&built));
-    assert_eq!(fs::read_to_string(output).unwrap(), "any=true\n");
+    assert_eq!(
+        fs::read_to_string(output).unwrap(),
+        "any=true\nparts=[1, 2, 3, 4, 5, 6]\n"
+    );
     assert_eq!(
         fs::read_to_string(fixture.repo.path().join(FILE)).unwrap(),
         CODE

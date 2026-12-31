@@ -739,6 +739,11 @@ def in_parallel(jobs, work):
         raise failed[0]
 
 
+def parts_for(count):
+    """How many jobs of CI try `count` mutants. GitHub runs 20 jobs at once, and others need some."""
+    return min(max(-(-count // 100), 6), 14)
+
+
 def share(part, everything):
     index, count = map(int, part.split("/"))
     return everything[index - 1 :: count]
@@ -965,12 +970,13 @@ def main(arguments):
         return report()
     if len(arguments) == 2 and arguments[0] == "build":
         build(changed_since(arguments[1]))
-        is_any = any(not mutant["left"] for mutant in read("mutants.json"))
-        if is_any:
+        count = sum(not mutant["left"] for mutant in read("mutants.json"))
+        if count:
             pack()
         if output := os.environ.get("GITHUB_OUTPUT"):
             with open(output, "a") as file:
-                print(f"any={str(is_any).lower()}", file=file)
+                print(f"any={str(count > 0).lower()}", file=file)
+                print(f"parts={list(range(1, parts_for(count) + 1))}", file=file)
         return True
     if arguments[:1] not in (["reach"], ["try"]) and len(arguments) == 1 and not arguments[0].startswith("-"):
         diff = changed_since(arguments[0])

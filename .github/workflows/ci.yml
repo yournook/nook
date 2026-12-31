@@ -149,8 +149,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      # Whether there is something to try.
+      # Whether there is something to try, and the numbers of the jobs that do.
       any: ${{ steps.build.outputs.any }}
+      parts: ${{ steps.build.outputs.parts }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -203,17 +204,17 @@ jobs:
           path: mutants.out/reached-*.json
 
   try-mutants:
-    name: Try mutants (${{ matrix.part }} of 6)
-    needs: reach-mutants
+    name: Try mutants (${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: [build-mutants, reach-mutants]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       # The summary names the missed mutants of all parts.
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: ${{ fromJSON(needs.build-mutants.outputs.parts) }}
     env:
-      PART: ${{ matrix.part }}
+      PART: ${{ matrix.part }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -222,7 +223,7 @@ jobs:
           path: mutants.out
           merge-multiple: true
       - name: Try the mutants
-        run: scripts/mutants.py try "$PART/6"
+        run: scripts/mutants.py try "$PART"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:

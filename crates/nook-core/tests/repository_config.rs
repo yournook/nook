@@ -16,7 +16,7 @@ const ONLY_IN_CI: [&str; 13] = [
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.py build 'HEAD^1'",
     "scripts/mutants.py reach \"$PART/6\"",
-    "scripts/mutants.py try \"$PART/6\"",
+    "scripts/mutants.py try \"$PART\"",
     "scripts/mutants.py report | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",

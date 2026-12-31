@@ -1,6 +1,7 @@
 //! Which tasks have to be kept in step with the earlier ones whose changes they started from.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::{iter, mem};
 
 use serde::{Deserialize, Serialize};
 
@@ -184,23 +185,67 @@ impl Task {
     }
 }
 
-/// Finds out for each of `tasks` what the earlier ones that it has the changes of are now.
-pub fn look(tasks: &mut BTreeMap<TaskId, Task>) {
-    // Only those that another one started from, because this runs for almost every event.
-    let now: BTreeMap<_, _> = { tasks.values() }
-        .flat_map(|task| &task.earlier)
-        .filter_map(|earlier| tasks.get(&earlier.task))
-        .map(|task| (task.id, (task.commit.clone(), closed(task))))
-        .collect();
-    for task in tasks.values_mut() {
-        for earlier in &mut task.earlier {
-            if let Some((commit, closed)) = now.get(&earlier.task) {
-                earlier.now.clone_from(commit);
-                earlier.closed = *closed;
-            }
+/// Which tasks [`look`] has to look at after an event, so that it does not go through all of them for
+/// each one. It belongs to one map of tasks and has to be [told](Self::note) of each that changes.
+#[derive(Debug, Clone, Default)]
+pub struct Links {
+    /// The tasks that started from each one. Some may have been built on others since.
+    later: BTreeMap<TaskId, BTreeSet<TaskId>>,
+    /// The tasks that have changed since the last look.
+    changed: BTreeSet<TaskId>,
+}
+
+impl Links {
+    /// Those of `tasks`, about which nobody knows whether they changed since the last look.
+    #[must_use]
+    pub fn of(tasks: &BTreeMap<TaskId, Task>) -> Self {
+        let mut links = Self::default();
+        // A look at any other task changes nothing.
+        let is_linked = |task: &&Task| !task.earlier.is_empty() || task.update_conflict.is_some();
+        for task in tasks.values().filter(is_linked) {
+            links.note(task);
         }
-        task.leave_old_conflict();
+        links
     }
+
+    /// Takes in that `task` is new or has changed.
+    pub(crate) fn note(&mut self, task: &Task) {
+        self.changed.insert(task.id);
+        for earlier in &task.earlier {
+            self.later.entry(earlier.task).or_default().insert(task.id);
+        }
+    }
+}
+
+/// Finds out what the earlier tasks are now, for each of `tasks` that has changed since the last
+/// look or has the changes of one that did. For any other task, that is what it was.
+pub fn look(tasks: &mut BTreeMap<TaskId, Task>, links: &mut Links) {
+    for id in mem::take(&mut links.changed) {
+        let later = links.later.get(&id).into_iter().flatten();
+        for &id in iter::once(&id).chain(later) {
+            look_at(tasks, id);
+        }
+    }
+}
+
+fn look_at(tasks: &mut BTreeMap<TaskId, Task>, id: TaskId) {
+    let Some(task) = tasks.get(&id) else {
+        return;
+    };
+    let now = |earlier: &Earlier| {
+        let now = tasks.get(&earlier.task)?;
+        Some((now.commit.clone(), closed(now)))
+    };
+    let now: Vec<_> = task.earlier.iter().map(now).collect();
+    let Some(task) = tasks.get_mut(&id) else {
+        return;
+    };
+    for (earlier, now) in task.earlier.iter_mut().zip(now) {
+        if let Some(now) = now {
+            (earlier.now, earlier.closed) = now;
+        }
+    }
+    task.leave_old_conflict();
 }
 
 /// The state that `task` was closed in, see [`Earlier::closed`].

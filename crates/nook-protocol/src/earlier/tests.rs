@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::event::Taken;
 use super::event::samples::{sample_base_conflict, sample_conflict};
-use super::{Earlier, look};
+use super::{Earlier, Links, look};
 use crate::event::PushFailed;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
@@ -306,7 +306,8 @@ fn what_the_earlier_tasks_have_now_is_looked_up_in_the_others() {
     let both = vec![earlier(1, Some("c1"), Some("c1")), earlier(9, None, None)];
     let mut tasks = BTreeMap::from([(id(1), first), (id(2), later(TaskState::Running, both))]);
 
-    look(&mut tasks);
+    let mut links = Links::of(&tasks);
+    look(&mut tasks, &mut links);
 
     let found = &tasks[&id(2)].earlier;
     assert_eq!(found[0], earlier(1, Some("c1"), Some("c2")));
@@ -341,7 +342,8 @@ fn a_conflict_is_known_as_long_as_every_earlier_task_has_the_commit_that_it_is_w
         };
         let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
 
-        look(&mut tasks);
+        let mut links = Links::of(&tasks);
+        look(&mut tasks, &mut links);
 
         let found = tasks[&id(2)].update_conflict.is_some();
         assert_eq!(found, is_known, "{commit}");
@@ -357,7 +359,8 @@ fn a_conflict_with_the_base_branch_is_known_also_if_an_earlier_task_changes() {
     let second = conflicts_with_base(TaskState::NeedsReview);
     let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
 
-    look(&mut tasks);
+    let mut links = Links::of(&tasks);
+    look(&mut tasks, &mut links);
 
     let second = &tasks[&id(2)];
     assert_eq!(second.base_conflict(), Some(&sample_base_conflict()));

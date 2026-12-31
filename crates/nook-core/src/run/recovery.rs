@@ -19,7 +19,7 @@ use nook_protocol::event::ProcessGroupStarted;
 use tokio::runtime::Handle;
 
 use crate::Error;
-use crate::records::store::EventStore;
+use crate::records::store::{EventStore, Stores};
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::{self, Step};
@@ -82,19 +82,20 @@ pub(crate) struct Recovered {
 /// # Errors
 ///
 /// Returns the errors of [`Registry::load`].
-pub(crate) async fn recover_within(nook: &NookDir, time: StartTime) -> Result<Recovered, Error> {
+pub(crate) async fn recover_within(stores: &Stores, time: StartTime) -> Result<Recovered, Error> {
     let boot = boot_id()
         .inspect_err(|error| {
             tracing::warn!(%error, "could not read the boot ID; no process group will be stopped");
         })
         .ok();
-    recover_in_boot(nook, boot.as_deref(), time).await
+    recover_in_boot(stores, boot.as_deref(), time).await
 }
 
 /// Like [`recover_within`], for a daemon that starts now. Returns the tasks whose checks run again.
 #[cfg(test)]
 pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
-    Ok(recover_within(nook, StartTime::begin()).await?.to_check)
+    let stores = Stores::new(nook.clone());
+    Ok(recover_within(&stores, StartTime::begin()).await?.to_check)
 }
 
 /// Like [`recover_within`], but nobody says what runs.
@@ -102,7 +103,8 @@ pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>
 pub(crate) async fn recover_without_an_answer(nook: &NookDir) -> Recovered {
     let boot = boot_id().unwrap();
     let stop = async |groups: Vec<&mut Group>| groups::tests::nobody_says(groups);
-    recover_with(nook, Some(&boot), stop).await.unwrap()
+    let stores = Stores::new(nook.clone());
+    recover_with(&stores, Some(&boot), stop).await.unwrap()
 }
 
 /// Like [`recover`], in this `boot` of the machine if it is known.
@@ -112,34 +114,36 @@ async fn recover_in(
     boot: Option<&str>,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let time = StartTime::begin();
-    Ok(recover_in_boot(nook, boot, time).await?.to_check)
+    let stores = Stores::new(nook.clone());
+    Ok(recover_in_boot(&stores, boot, time).await?.to_check)
 }
 
 /// Like [`recover_within`], in this `boot` of the machine if it is known.
 async fn recover_in_boot(
-    nook: &NookDir,
+    stores: &Stores,
     boot: Option<&str>,
     time: StartTime,
 ) -> Result<Recovered, Error> {
     let stop = async |groups: Vec<&mut Group>| {
         groups::stop(groups, boot.is_some(), time.to_stop()).await;
     };
-    recover_with(nook, boot, stop).await
+    recover_with(stores, boot, stop).await
 }
 
 /// Does what [`recover_within`] says, with this way to `stop` the groups.
 async fn recover_with(
-    nook: &NookDir,
+    stores: &Stores,
     boot: Option<&str>,
     stop: impl AsyncFnOnce(Vec<&mut Group>),
 ) -> Result<Recovered, Error> {
+    let nook = stores.nook();
     // Without the boot, nothing is stopped, however often it is looked again.
     let is_open = |group: &Group| boot.is_some() && group.is_open();
     let mut unsaid = Unsaid::default();
     let mut orphans = Vec::new();
     let registry = Registry::load(nook)?;
     for project in registry.projects() {
-        match find_orphans(nook, &project, boot) {
+        match find_orphans(stores, &project, boot) {
             Ok(found) => orphans.push(found),
             Err(error) => tracing::error!(
                 project = project.name.as_str(),
@@ -343,10 +347,10 @@ fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
     }
 }
 
-/// The active tasks of `project` in the records of `nook`, and the process groups that may still run
+/// The active tasks of `project` in `stores`, and the process groups that may still run
 /// for its tasks: the last group started for each, unless that was in another `boot`.
-fn find_orphans(nook: &NookDir, project: &Project, boot: Option<&str>) -> Result<Orphans, Error> {
-    let store = EventStore::open(nook, &project.name)?;
+fn find_orphans(stores: &Stores, project: &Project, boot: Option<&str>) -> Result<Orphans, Error> {
+    let store = stores.open(&project.name)?;
     let mut tasks = Vec::new();
     let mut groups = Vec::new();
     for task in store.tasks()? {

@@ -1,22 +1,29 @@
+use std::collections::BTreeMap;
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::account::event::samples::sample_account;
 use crate::activity::Activity;
 use crate::check::event::samples::{sample_result, sample_waiting};
 use crate::commit::event::samples::sample_diff;
+use proptest::collection::vec;
+use proptest::prelude::*;
+use proptest::sample::select;
+
+use super::{Links, fold_unarranged, miss};
 use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
+use crate::event::samples::{change, created};
 use crate::event::{
-    AccountTaken, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
-    DiffSummary, Event, RecordedEvent, StateChanged, Verdict,
+    AccountTaken, BuiltOn, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider,
+    Decision, DiffSummary, Event, RecordedEvent, StateChanged, Taken, UpdateConflict, Verdict,
 };
-use crate::pull_request::PullRequestStatus;
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
+use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::queue::Turn;
 use crate::task::event::samples::sample_limit;
 use crate::task::samples::task;
-use crate::task::{LimitStop, Task, TaskState};
+use crate::task::{LimitStop, Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
 /// A task in `state` of which everything is known that an event can take away.
@@ -373,4 +380,148 @@ fn a_new_pull_request_and_an_answer_of_github_take_the_place_of_what_was_known()
         after(&before, Event::PullRequestRecorded(pull_request)),
         expected
     );
+}
+
+fn commits() -> impl Strategy<Value = String> {
+    select(vec!["c1", "c2"]).prop_map(str::to_owned)
+}
+
+fn tasks() -> impl Strategy<Value = TaskId> {
+    (1..=5_u64).prop_map(|id| TaskId::new(id).unwrap())
+}
+
+fn built_on() -> impl Strategy<Value = BuiltOn> {
+    let taken = (tasks(), commits()).prop_map(|(task, commit)| Taken {
+        task,
+        commit: Some(commit),
+    });
+    vec(taken, 0..3).prop_map(|of| BuiltOn {
+        start: "ba5e2".to_owned(),
+        of,
+        from_github: None,
+    })
+}
+
+/// The events that say something about the changes of a task or of an earlier one, or how it was
+/// closed, and `None` for a change of the state that cannot be read.
+fn events() -> impl Strategy<Value = Option<Event>> {
+    use TaskState::{Cleaned, Dropped, Merged, NeedsReview, Passed, Running};
+    let states = select(vec![Running, Passed, Merged, Dropped, Cleaned]);
+    let answers = select(vec![PullRequestState::Merged, PullRequestState::Closed]);
+    let approved = Decision {
+        by: Decider::User,
+        commit: "c1".to_owned(),
+        verdict: Verdict::Approved { reason: None },
+    };
+    let approved = StateChanged::decided(NeedsReview, approved).unwrap();
+    let nothing = DiffSummary {
+        files: Vec::new(),
+        ..sample_diff()
+    };
+    let bases = select(vec![None, Some("main".into())]);
+    prop_oneof![
+        Just(None),
+        Just(Some(Event::TaskCreated(created("nook/1")))),
+        states.prop_map(|to| Some(Event::StateChanged(change(Passed, to, "it changed")))),
+        Just(Some(Event::StateChanged(approved))),
+        commits().prop_map(|commit| {
+            let created = true;
+            Some(Event::CommitRecorded(CommitRecorded { commit, created }))
+        }),
+        Just(Some(Event::DiffSummaryRecorded(nothing))),
+        answers.prop_map(|state| {
+            let answer = PullRequestStatus {
+                state,
+                ..sample_status()
+            };
+            Some(Event::PullRequestObserved(Box::new(answer)))
+        }),
+        Just(Some(Event::PullRequestRecorded(sample_pull_request()))),
+        built_on().prop_map(|built_on| Some(Event::ChangesTaken(built_on))),
+        (commits(), built_on(), bases).prop_map(|(commit, built_on, base)| {
+            let conflict = UpdateConflict {
+                commit,
+                built_on,
+                base,
+                ..sample_conflict()
+            };
+            Some(Event::UpdateConflicted(Box::new(conflict)))
+        }),
+    ]
+}
+
+/// What the earlier tasks of each of `tasks` are now, found out by going through all of them.
+fn look_at_all(tasks: &mut BTreeMap<TaskId, Task>) {
+    let before = tasks.clone();
+    for task in tasks.values_mut() {
+        for earlier in &mut task.earlier {
+            let Some(now) = before.get(&earlier.task) else {
+                continue;
+            };
+            let status = now.pull_request_status.as_ref();
+            let is_merged = status.is_some_and(|it| it.state == PullRequestState::Merged);
+            earlier.now.clone_from(&now.commit);
+            earlier.closed = match now.state {
+                TaskState::Merged if is_merged => Some(TaskState::Merged),
+                TaskState::Dropped => Some(TaskState::Dropped),
+                TaskState::Cleaned => Some(TaskState::Cleaned),
+                _ => None,
+            };
+        }
+        let earlier = &task.earlier;
+        let is_now =
+            |of: &Taken| { earlier.iter() }.any(|it| it.task == of.task && it.now == of.commit);
+        if let Some(conflict) = &task.update_conflict
+            && conflict.base.is_none()
+            && !conflict.built_on.of.iter().all(is_now)
+        {
+            task.update_conflict = None;
+        }
+    }
+}
+
+proptest! {
+    /// A client that has just got the tasks knows no links, and still comes to the same as the daemon.
+    #[test]
+    fn after_each_event_the_earlier_tasks_are_what_a_look_at_all_tasks_finds(
+        events in vec((tasks(), events()), 0..60),
+    ) {
+        let mut expected = BTreeMap::new();
+        let (mut folded, mut links) = (BTreeMap::new(), Links::default());
+        for (seq, (task, event)) in (1..).zip(events) {
+            let mut of_client = folded.clone();
+            let mut new_links = Links::of(&folded);
+            let both = [(&mut folded, &mut links), (&mut of_client, &mut new_links)];
+            if let Some(event) = event {
+                let recorded = RecordedEvent {
+                    seq,
+                    task,
+                    recorded_at: UNIX_EPOCH,
+                    event,
+                };
+                let after = Task::after(expected.remove(&task), &recorded);
+                expected.extend(after.map(|task| (task.id, task)));
+                // Nobody looks after the others.
+                if !matches!(
+                    recorded.event,
+                    Event::TaskCreated(_) | Event::PullRequestRecorded(_) | Event::UpdateConflicted(_)
+                ) {
+                    look_at_all(&mut expected);
+                }
+                for (tasks, links) in both {
+                    let _ = fold_unarranged(tasks, links, &recorded);
+                }
+            } else {
+                let reason = || "not valid".to_owned();
+                if let Some(task) = expected.get_mut(&task) {
+                    task.lose_state(reason());
+                }
+                for (tasks, links) in both {
+                    let _ = miss(tasks, links, task, "state_changed", reason());
+                }
+            }
+            prop_assert_eq!(&folded, &expected);
+            prop_assert_eq!(&of_client, &expected);
+        }
+    }
 }

@@ -51,13 +51,14 @@ use crate::records::pull_request::PullRequestStatus;
 use crate::records::queue::{self, PrioritySource, Reschedule};
 use crate::records::stop::{Stop, lets_start};
 use crate::records::store::kept::Kept;
-use crate::records::task::fold::{fold, fold_unarranged};
+use crate::records::task::fold::{fold, fold_unarranged, miss};
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
 use nook_protocol::dependency::{self, Blocker};
+use nook_protocol::earlier::Links;
 use nook_protocol::event::{
     BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
 };
@@ -115,6 +116,11 @@ impl Stores {
             recorded: watch::Sender::new(()),
             tasks: Arc::default(),
         }
+    }
+
+    /// Where the databases are.
+    pub(crate) fn nook(&self) -> &NookDir {
+        &self.nook
     }
 
     /// A channel that is signaled after every commit that appends an event, never before
@@ -246,6 +252,7 @@ struct Folded {
     /// The highest task ID that an event has.
     last_task: Option<TaskId>,
     tasks: BTreeMap<TaskId, Task>,
+    links: Links,
     /// Why the project is stopped, if it is.
     stop: Option<Stop>,
     /// Who stopped these tasks since this daemon runs, also if the database could not
@@ -324,11 +331,11 @@ impl Folded {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
         match stored.read(path) {
-            Ok(recorded) => fold_unarranged(&mut self.tasks, &recorded),
+            Ok(recorded) => fold_unarranged(&mut self.tasks, &mut self.links, &recorded),
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
-                let task = self.tasks.get_mut(&stored.task);
-                task.is_some_and(|task| task.miss(&stored.kind, error.to_string()))
+                let (tasks, links) = (&mut self.tasks, &mut self.links);
+                miss(tasks, links, stored.task, &stored.kind, error.to_string())
             }
         }
     }
@@ -345,7 +352,7 @@ impl Folded {
             return Some(Hold::Stopped);
         }
         hold::by_limits(limits, &self.tasks, id).or_else(|| {
-            let same_files = hold::same_files(&self.tasks, scope);
+            let same_files = hold::same_files(self.tasks.values(), scope);
             (!same_files.is_empty()).then_some(Hold::SameFiles(same_files))
         })
     }

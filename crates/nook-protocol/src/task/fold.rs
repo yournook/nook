@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
-use crate::earlier::{Earlier, look};
+use crate::earlier::{Earlier, Links, look};
 use crate::event::{
     BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent,
     Rescheduled, StateChanged, TaskCreated, Verdict,
@@ -22,18 +22,26 @@ use crate::task::{LimitStop, Task, TaskId, TaskState};
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
 /// creation is not known is left out.
 pub fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
-    if fold_unarranged(tasks, recorded) {
+    let mut links = Links::of(tasks);
+    if fold_unarranged(tasks, &mut links, recorded) {
         arrange(tasks);
     }
 }
 
 /// Takes in `recorded` like [`fold`], but returns whether the caller has to [`arrange`] the
 /// tasks instead of doing it. That goes through all of them and depends only on what they
-/// are at the end, so once is enough after many events.
+/// are at the end, so once is enough after many events. `links` are those of `tasks`, and the
+/// caller keeps both.
 #[must_use]
-pub fn fold_unarranged(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) -> bool {
-    let after = Task::after(tasks.remove(&recorded.task), recorded);
-    tasks.extend(after.map(|task| (task.id, task)));
+pub fn fold_unarranged(
+    tasks: &mut BTreeMap<TaskId, Task>,
+    links: &mut Links,
+    recorded: &RecordedEvent,
+) -> bool {
+    if let Some(task) = Task::after(tasks.remove(&recorded.task), recorded) {
+        links.note(&task);
+        tasks.insert(task.id, task);
+    }
     // Later events use what this finds, so it cannot wait for the last one.
     if matches!(
         recorded.event,
@@ -43,7 +51,7 @@ pub fn fold_unarranged(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEv
             | Event::PullRequestObserved(_)
             | Event::ChangesTaken(_)
     ) {
-        look(tasks);
+        look(tasks, links);
     }
     matches!(
         recorded.event,
@@ -56,6 +64,23 @@ pub fn fold_unarranged(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEv
             // It says whether a closed pull request keeps a task from its start.
             | Event::PullRequestObserved(_)
     )
+}
+
+/// Takes in that an event of this `kind` of the task `id` cannot be read, for the `reason`. Returns
+/// the same as [`fold_unarranged`].
+#[must_use]
+pub fn miss(
+    tasks: &mut BTreeMap<TaskId, Task>,
+    links: &mut Links,
+    id: TaskId,
+    kind: &str,
+    reason: String,
+) -> bool {
+    tasks.get_mut(&id).is_some_and(|task| {
+        let is_other = task.miss(kind, reason);
+        links.note(task);
+        is_other
+    })
 }
 
 impl Task {

@@ -4,6 +4,7 @@ use std::io;
 use nook_protocol::event::ProcessGroupStarted;
 
 use super::*;
+use crate::records::store::Stores;
 use crate::records::store::fixture::created;
 use crate::records::task::TaskState::{self, Error as Errored, Preparing, Running, Verifying};
 use crate::run::recovery::groups::tests::{
@@ -425,7 +426,9 @@ async fn a_task_does_not_wait_for_an_answer_if_the_boot_is_not_known() {
     app.store.record_process_group(app.id, started).unwrap();
 
     let says_nothing = async |groups: Vec<&mut Group>| nobody_says(groups);
-    let recovered = recover_with(&app.nook, None, says_nothing).await.unwrap();
+    let recovered = recover_with(&Stores::new(app.nook.clone()), None, says_nothing)
+        .await
+        .unwrap();
 
     assert_eq!(recovered.unsaid.tasks().count(), 0);
     assert!(recovered.unsaid.others.is_empty());
@@ -473,7 +476,9 @@ async fn only_the_task_that_nobody_could_say_anything_of_waits() {
         nobody_says(silent);
     };
 
-    let recovered = recover_with(&app.nook, Some(&boot), stop).await.unwrap();
+    let recovered = recover_with(&Stores::new(app.nook.clone()), Some(&boot), stop)
+        .await
+        .unwrap();
 
     let waits: Vec<_> = recovered.unsaid.tasks().map(|open| open.task.id).collect();
     assert_eq!(waits, [second]);

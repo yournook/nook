@@ -173,13 +173,19 @@ fn names(tasks: &[TaskId]) -> String {
 /// Those of `tasks` that run and may change a file that a pattern in `scope` matches. Nobody
 /// knows the files of a task without a scope, so it is none of them, and has none.
 #[must_use]
-pub fn same_files(tasks: &BTreeMap<TaskId, Task>, scope: &[PathPattern]) -> Vec<TaskId> {
+pub fn same_files<'a>(
+    tasks: impl IntoIterator<Item = &'a Task>,
+    scope: &[PathPattern],
+) -> Vec<TaskId> {
     let overlaps = |task: &&Task| {
         let mut pairs =
             { task.scope.iter() }.flat_map(|one| scope.iter().map(move |two| (one, two)));
         task.state.is_active() && pairs.any(|(one, two)| one.may_overlap(two))
     };
-    tasks.values().filter(overlaps).map(|it| it.id).collect()
+    { tasks.into_iter() }
+        .filter(overlaps)
+        .map(|it| it.id)
+        .collect()
 }
 
 /// How the reason begins that says what holds a task back now.

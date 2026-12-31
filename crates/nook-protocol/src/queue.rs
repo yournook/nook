@@ -213,9 +213,18 @@ pub fn arrange(tasks: &mut BTreeMap<TaskId, Task>) {
         .filter(|task| task.state == TaskState::Waiting)
         .map(|task| (task.id, stuck_behind(tasks, task)))
         .collect();
+    // Few run, and each queued task looks at them.
+    let active: Vec<_> = { tasks.values() }
+        .filter(|task| task.state.is_active())
+        .collect();
     let mut same_files: BTreeMap<_, _> = { tasks.values() }
         .filter(|task| task.state == TaskState::Queued && !task.talks)
-        .map(|task| (task.id, hold::same_files(tasks, &task.scope)))
+        .map(|task| {
+            (
+                task.id,
+                hold::same_files(active.iter().copied(), &task.scope),
+            )
+        })
         .collect();
     for task in tasks.values_mut() {
         if task.state == TaskState::Waiting {

@@ -206,14 +206,15 @@ impl Daemon {
         // What follows can take many seconds, in which an update can replace the program.
         let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
         let environment = Environment::from_login_shell(time).await?;
-        let recovered = recover_within(nook, time).await?;
+        let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
+        // With its stores, so that it does not read all the events again.
+        let recovered = recover_within(scheduler.stores(), time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
             pid = std::process::id(),
             "daemon started"
         );
-        let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,
             nook: nook.clone(),

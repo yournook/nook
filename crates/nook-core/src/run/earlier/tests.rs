@@ -4,7 +4,7 @@ use nook_test_support::{TempHome, TestRepo};
 
 use super::event::{BuiltOn, Taken, Update, UpdateConflict};
 use super::taken::taken_since;
-use super::{Earlier, Merged, look, update};
+use super::{Earlier, Links, Merged, look, update};
 use crate::records::pull_request::event::samples::sample_status;
 use crate::records::pull_request::{PullRequestState, PullRequestStatus};
 use crate::records::task::history::History;
@@ -69,7 +69,8 @@ fn an_earlier_task_is_merged_once_github_named_the_commit_that_has_its_changes()
         let second = later(TaskState::Passed, vec![closed(1, None)]);
         let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
 
-        look(&mut tasks);
+        let mut links = Links::of(&tasks);
+        look(&mut tasks, &mut links);
 
         assert_eq!(tasks[&id(2)].earlier[0].closed, expected, "{state}");
     }

@@ -322,6 +322,10 @@ impl Scheduler {
         }))
     }
 
+    pub(crate) fn stores(&self) -> &Stores {
+        &self.0.stores
+    }
+
     /// Where the agents say what they do.
     pub(crate) fn hooks(&self) -> &Hooks {
         &self.0.hooks

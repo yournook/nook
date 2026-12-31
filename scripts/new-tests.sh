@@ -22,9 +22,9 @@ names="$(git diff --no-ext-diff --no-color --no-renames -U3 "$start" -- 'crates/
     /^(---|\+\+\+) / { if ($2 != "/dev/null") { split($2, path, "/"); crate = path[3] } ; next }
     /^@@/ { before = after = 0; next }
     { sign = substr($0, 1, 1); line = substr($0, 2) }
-    line ~ /^ *#\[test\]/ { if (sign != "+") before = 1; if (sign != "-") after = 1; next }
-    match(line, /^ *fn [a-z0-9_]+/) {
-        name = substr(line, 1, RLENGTH); sub(/^ *fn /, "", name)
+    line ~ /^ *#\[(tokio::)?test[](]/ { if (sign != "+") before = 1; if (sign != "-") after = 1; next }
+    match(line, /^ *(async )?fn [a-z0-9_]+/) {
+        name = substr(line, 1, RLENGTH); sub(/^ *(async )?fn /, "", name)
         if (sign == "-" && before) old[name] = 1
         if (sign == "+" && after) new[crate " " name] = 1
         if (sign != "+") before = 0

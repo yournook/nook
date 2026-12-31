@@ -584,6 +584,7 @@ class Runner:
         self.lock = threading.Lock()
         self.count = 0
         self.is_over = False
+        self.has_mutants = bool(read("mutants.json"))
         # Nobody can write there, so a test that touches the real home directory fails.
         self.no_home = tempfile.mkdtemp()
         os.chmod(self.no_home, 0o500)
@@ -621,8 +622,10 @@ class Runner:
         for name, directory in (("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")):
             environment.setdefault(name, str(Path.home() / directory))
         environment["HOME"] = self.no_home
-        # A function with many mutants needs so much of the stack that a test could fail without any.
-        environment.setdefault("RUST_MIN_STACK", str(16 << 20))
+        # A function with many mutants in it needs so much of the stack that a test could fail without any.
+        # The tests of deep nesting take a thread with the usual stack, which this does not change.
+        if self.has_mutants:
+            environment.setdefault("RUST_MIN_STACK", str(16 << 20))
         with tempfile.TemporaryFile() as output:
             # In a session of its own, so that a Ctrl-C reaches only this script.
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=output, env=environment,
@@ -898,7 +901,11 @@ def try_mutants(runner, part):
                 time.sleep(0.02)
                 continue
             mutant, test = chosen
-            passed, _, _ = runner.run(mutant["number"], test, MORE + TIMES * test["seconds"])
+            limit, start = MORE + TIMES * test["seconds"], time.monotonic()
+            passed, _, _ = runner.run(mutant["number"], test, limit)
+            if not passed and not mutant["by"] and time.monotonic() - start < limit:
+                # Once more, because a test that fails by chance has noticed nothing.
+                passed, _, _ = runner.run(mutant["number"], test, limit)
             with lock:
                 mutant["running"] -= 1
                 is_first = not passed and not mutant["by"]
@@ -924,14 +931,15 @@ def report():
         print("The code with the mutants could not be built.")
         return False
     mutants = read("mutants.json")
-    if not mutants:
-        print("The change has no mutants.")
-        return True
     tried = {result["name"]: result for file in OUT.glob("tried-*.json") for result in json.loads(file.read_text())}
     ran = reached()
     failed = [name for found in ran for name in found["failed"]]
     not_run = {test["name"] for test in read("tests.json")} - {name for found in ran for name in found["tests"]}
     on = [mutant for mutant in mutants if not mutant["left"]]
+    if not mutants:
+        print("The change has no mutants.")
+        print("".join(f"\n- `{name}` did not pass" for name in sorted(not_run | set(failed))))
+        return not (failed or not_run)
     results = [tried[it["name"]] for it in on if it["name"] in tried]
     lists = {
         "Caught": [it for it in results if it["by"]],
@@ -950,11 +958,11 @@ def report():
             print("\n".join(f"- {line}" for line in lines))
 
     show("Failed without a mutant, so what they noticed proves nothing", [f"`{name}`" for name in failed])
-    show("Did not run without a mutant", [f"`{name}`" for name in sorted(not_run)] if on else [])
+    show("Did not run without a mutant", [f"`{name}`" for name in sorted(not_run)])
     show("Missed: no test notices these changes", [f"`{it['name']}`: {it['ran']} of the {it['tests']} tests that reach it ran" for it in lists["Missed"]])
     show("Not tried", [f"`{it['name']}`" for it in lists["Not tried"]])
     show("Left out, because they cannot be tried here", [f"`{it['name']}`: {it['left']}" for it in lists["Left out"]])
-    return not (failed or lists["Missed"] or lists["Not tried"] or (on and not_run))
+    return not (failed or lists["Missed"] or lists["Not tried"] or not_run)
 
 
 # ---- all steps

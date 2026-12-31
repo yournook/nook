@@ -41,20 +41,21 @@ fn only_new_tests_run_several_times() {
     );
     repo.write(
         "crates/nook-cli/tests/a.rs",
-        "    #[test]\n    fn is_there() {}\n",
+        "    #[test]\n    fn is_there() {}\n\n    #[tokio::test]\n    async fn waits() {}\n\n    \
+         #[tokio::test(start_paused = true)]\n    async fn skips_time() {}\n",
     );
     repo.git(&["add", "-A"]);
     let run = run(&home, &repo, &["main", "4"]);
     let said = stdout_of(&run);
     assert!(run.status.success(), "{}", stderr_of(&run));
-    assert!(said.contains("runs 2 new tests 4 times"), "{said}");
+    assert!(said.contains("runs 4 new tests 4 times"), "{said}");
     assert!(said.contains("--stress-count 4 "), "{said}");
     assert!(
         said.contains("(package(=nook-core) & test(/(^|::)(is_new)$/))"),
         "{said}"
     );
     assert!(
-        said.contains("(package(=nook-cli) & test(/(^|::)(is_there)$/))"),
+        said.contains("(package(=nook-cli) & test(/(^|::)(is_there|skips_time|waits)$/))"),
         "{said}"
     );
 }

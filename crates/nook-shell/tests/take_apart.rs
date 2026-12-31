@@ -355,8 +355,12 @@ fn what_is_nested_too_deeply_is_said_to_be_unknown() {
         ("sh <<'E'\n", ""),
     ] {
         let line = |depth| format!("{}git push{}", open.repeat(depth), close.repeat(depth));
-        let deep = take_apart(&line(10_000));
-        let count = |text: &str| shown(&line(10_000)).matches(text).count();
+        // The usual stack of a thread, which a function that calls itself would exhaust.
+        let thread = std::thread::Builder::new().stack_size(2 << 20);
+        let text = line(10_000);
+        let read = thread.spawn(move || (take_apart(&text), shown(&text)));
+        let (deep, said) = read.unwrap().join().unwrap();
+        let count = |text: &str| said.matches(text).count();
         assert!(deep.iter().any(is_unknown), "{open}");
         assert_eq!(count("TooDeep("), 1, "{open}");
         assert_eq!(count("Syntax("), 0, "{open}");

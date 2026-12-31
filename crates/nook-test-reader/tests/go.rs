@@ -245,9 +245,11 @@ fn a_file_that_cannot_be_read_says_why() {
     );
     assert_eq!(error("package a\n)\n"), "it is not valid Go near line 2");
 
-    // Deep enough to exhaust the stack of a function that calls itself.
+    // Deep enough to exhaust the usual stack of a thread if a function calls itself.
     let deep = format!("package a\n\nvar x = {}", "(".repeat(20_000));
-    assert_eq!(error(&deep), "it is not valid Go near line 3");
+    let thread = std::thread::Builder::new().stack_size(2 << 20);
+    let said = thread.spawn(move || error(&deep)).unwrap().join();
+    assert_eq!(said.unwrap(), "it is not valid Go near line 3");
     let good = "func f() { g(1) }\n".repeat(999);
     let line = error(&format!("package a\n{good}func f() {{ g(] }}\n{good}"));
     let line = line.strip_prefix("it is not valid Go near line ").unwrap();

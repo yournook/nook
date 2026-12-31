@@ -172,10 +172,13 @@ fn a_file_that_cannot_be_read_says_why() {
         "it is not valid Rust near line 2"
     );
     let deep = format!("{}{}", "(".repeat(1_000_000), ")".repeat(1_000_000));
-    assert_eq!(
-        tests_in(&deep).unwrap_err(),
-        "its brackets are nested too deeply"
-    );
+    // The usual stack of a thread, which a function that calls itself would exhaust.
+    let thread = std::thread::Builder::new().stack_size(2 << 20);
+    let said = thread
+        .spawn(move || tests_in(&deep).unwrap_err())
+        .unwrap()
+        .join();
+    assert_eq!(said.unwrap(), "its brackets are nested too deeply");
     let long = "a".repeat(1024 * 1024);
     let tests = "#[test] fn a() {}\n".repeat(16);
     assert_eq!(

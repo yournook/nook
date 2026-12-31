@@ -150,7 +150,7 @@ These are left out on purpose:
    - tests that noticed another mutant of the file
    - the fastest tests, alternating with those that reach the most of the file
 
-   This goes on until the tests have taken four minutes together, and longer while the job has not taken four minutes yet. The first test that fails has noticed the mutant, and the log of "Try mutants" names it. If that test has nothing to do with the mutant, it failed by chance, and perhaps no test notices the mutant. A test that takes 20 seconds and 10 times longer than without a mutant is stopped, and that also counts as noticing the mutant.
+   This goes on until the tests have taken four minutes together, and longer while the job has not taken four minutes yet. The first test that fails twice in a row has noticed the mutant, and the log of "Try mutants" names it. A test that takes 20 seconds and 10 times longer than without a mutant is stopped, and that also counts as noticing the mutant.
 
 To run them on your own machine:
 

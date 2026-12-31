@@ -88,7 +88,7 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
     }
 }
 
-/// No test notices `forgotten`.
+/// No test notices `forgotten`, and one that gets to it fails the first time with each mutant.
 const CORE: &str = "\
 pub mod other;
 
@@ -133,6 +133,14 @@ fn doubles() {
 #[test]
 fn keeps_the_small() {
     assert_eq!(small(&[1, 2, 3, 4]).collect::<Vec<_>>(), [1, 2]);
+}
+
+#[test]
+fn fails_once_by_chance() {
+    let temporary = std::env::temp_dir();
+    forgotten(1);
+    let has_mutant = std::fs::read_to_string(temporary.join(\"mutant\")).unwrap() != \"nook-mutant 00000000\";
+    assert!(!has_mutant || std::fs::create_dir(temporary.join(\"once\")).is_err());
 }
 ";
 

@@ -11,6 +11,8 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use crate::system::paths::is_there;
+
 pub(super) const GIT: &str = "git";
 
 /// What `xcode-select --switch` writes. There is none before.
@@ -30,10 +32,15 @@ pub(super) fn of_nook() -> PathBuf {
         .unwrap_or_else(|| GIT.into())
 }
 
-/// The Git that `/usr/bin/git` would start, if that is the first one in `path`.
+/// The Git that `/usr/bin/git` would start, if that is certainly the first one in `path`.
 fn behind_apples(path: &OsStr) -> Option<PathBuf> {
     let mut all = env::split_paths(path).map(|dir| dir.join(GIT));
-    if all.find(|git| git.exists())? != Path::new("/usr/bin/git") {
+    let first = all.find_map(|git| match is_there(&git) {
+        Ok(false) => None,
+        Ok(true) => Some(Some(git)),
+        Err(_) => Some(None),
+    });
+    if first?? != Path::new("/usr/bin/git") {
         return None;
     }
     let chosen = env::var_os("DEVELOPER_DIR");
@@ -48,7 +55,8 @@ fn of_tools(chosen: Option<OsString>, link: &Path, usual: &[&Path]) -> Option<Pa
         (Some(chosen), _) => chosen.into(),
         (None, Ok(tools)) => tools,
         (None, Err(error)) if error.kind() == ErrorKind::NotFound => {
-            usual.iter().find(|tools| tools.exists())?.to_path_buf()
+            let first = usual.iter().find(|tools| is_there(tools).unwrap_or(true));
+            first?.to_path_buf()
         }
         (None, Err(_)) => return None,
     };

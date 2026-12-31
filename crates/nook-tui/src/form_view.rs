@@ -8,7 +8,7 @@ use crate::input::Top;
 use crate::issues::Way;
 use crate::parts::{Button, columns, error_below_list, out_of_view};
 use crate::resume_view;
-use crate::text::{fit, sentence, width, wrap};
+use crate::text::{fit, sentence, wrap};
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
 use crate::{issues_view, prompt_form, schedule_view};
@@ -16,6 +16,7 @@ use crate::{issues_view, prompt_form, schedule_view};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
+use std::ops::Range;
 
 pub(crate) mod says;
 
@@ -479,7 +480,8 @@ fn agents(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
 }
 
 /// The `names` to choose from. The marked one, which is at `at`, is always in view. `does` is
-/// what a click on one does.
+/// what a click on one does. At an end where names are left out, a mark says how many, and a
+/// click on it chooses the next one there.
 pub(crate) fn chips(
     ui: &mut Ui<'_>,
     mut area: Rect,
@@ -493,19 +495,26 @@ pub(crate) fn chips(
         .iter()
         .map(|name| format!(" {} ", fit(name.as_ref(), widest)))
         .collect();
-    let mut first = 0;
-    let up_to_marked = |first: usize| -> usize {
-        let end = at.unwrap_or(0) + 1;
-        chips[first..end].iter().map(|chip| width(chip) + 1).sum()
+    let widths: Vec<u16> = chips.iter().map(|chip| columns(chip)).collect();
+    let marked = at.unwrap_or(0);
+    let Range { start: first, end } = in_view(&widths, marked, area.width);
+    let mark = |ui: &mut Ui<'_>, place: Rect, text: &str, index: usize| {
+        ui.put(place, text, ui.theme().fg(Hue::Dim));
+        ui.hits.push((place, does(index)));
     };
-    while first < at.unwrap_or(0) && up_to_marked(first) > usize::from(area.width) + 1 {
-        first += 1;
+    if first > 0 {
+        let text = format!("+{first}");
+        // It goes, not the marked name, if there is no room for both.
+        if columns(&text) + 1 + widths[marked] <= area.width {
+            mark(ui, area.take_left(columns(&text)), &text, first - 1);
+            area.take_left(1);
+        }
     }
-    for (index, chip) in chips.iter().enumerate().skip(first) {
-        if columns(chip) > area.width {
+    for (index, chip) in chips.iter().enumerate().take(end).skip(first) {
+        if widths[index] > area.width {
             break;
         }
-        let place = area.take_left(columns(chip));
+        let place = area.take_left(widths[index]);
         area.take_left(1);
         let style = if Some(index) == at {
             theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
@@ -518,4 +527,33 @@ pub(crate) fn chips(
         ui.put(place, chip, style);
         ui.hits.push((place, does(index)));
     }
+    if end < chips.len() {
+        let text = format!("+{}", chips.len() - end);
+        if columns(&text) <= area.width {
+            mark(ui, area.take_right(columns(&text)), &text, end);
+        }
+    }
 }
+
+/// The names that a row of `width` columns shows, of those that take `widths`, with room
+/// for the marks of those that it leaves out. The one at `marked` is among them.
+fn in_view(widths: &[u16], marked: usize, width: u16) -> Range<usize> {
+    let fits = |first: usize, end: usize| {
+        // `+N` and the empty column between it and the names.
+        let mark = |left_out: usize| match left_out {
+            0 => 0,
+            _ => format!("+{left_out}").len() + 1,
+        };
+        let names = widths[first..end].iter().map(|&it| usize::from(it) + 1);
+        mark(first) + names.sum::<usize>() - 1 + mark(widths.len() - end) <= usize::from(width)
+    };
+    let past_marked = widths.len().min(marked + 1);
+    let first = (0..marked).find(|&first| fits(first, past_marked));
+    let first = first.unwrap_or(marked);
+    let mut ends = (past_marked..=widths.len()).rev();
+    let end = ends.find(|&end| end > first && fits(first, end));
+    first..end.unwrap_or(past_marked)
+}
+
+#[cfg(test)]
+mod tests;

@@ -467,6 +467,31 @@ fn a_click_chooses_an_agent_and_a_row() {
 }
 
 #[test]
+fn a_click_on_the_mark_of_names_left_out_chooses_the_next_of_them() {
+    let mut app = board(TaskState::Passed, (80, 24));
+    press(&mut app, KeyCode::Char('n'));
+    let agents = ["one", "two", "three", "four"].map(|name| format!("{name}-of-the-agents"));
+    give_agents(&mut app, &agents.each_ref().map(String::as_str));
+    type_keys(&mut app, "Fix it");
+
+    // The mark at the right, and then the one at the left.
+    for (next, mark) in [(2, "+2"), (0, "+1")] {
+        let before = screen(&mut app, (80, 24));
+        let place = app.hits.place(&Does::Agent(agents[next].clone())).unwrap();
+        assert!(!before.contains(&agents[next]), "{before}");
+        assert_eq!(usize::from(place.width), mark.len(), "{before}");
+        click_on(&mut app, place);
+        assert!(screen(&mut app, (80, 24)).contains(&agents[next]));
+    }
+    press(&mut app, KeyCode::Enter);
+
+    let Request::Run(NewTask { agent, .. }) = only_request(&mut app).2 else {
+        panic!("another request");
+    };
+    assert_eq!(agent.as_ref(), Some(&agents[0]));
+}
+
+#[test]
 fn what_the_user_has_to_fill_in_is_asked_for_before_anything_is_sent() {
     for (keys, says) in [
         ("n", "The prompt is empty."),

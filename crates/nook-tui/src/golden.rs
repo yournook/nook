@@ -353,6 +353,28 @@ fn a_long_prompt_what_an_issue_asked_and_the_pull_request_of_a_retry_are_shown()
 }
 
 #[test]
+fn a_row_of_agents_says_how_many_names_are_left_out_at_each_end() {
+    let sizes = [(60, 24), (80, 24), (120, 34)];
+    golden_of("new-task-many-agents", &sizes, |size| {
+        let mut app = like_the_pictures(size);
+        press_keys(&mut app, "nFix it\t");
+        let agents = [
+            "claude",
+            "claude-poteto-sandbox",
+            "claude-poteto",
+            "claude-poteto-sonnet",
+            "claude-poteto-high",
+            "codex",
+            "opencode",
+        ];
+        let form = app.form.as_mut().unwrap();
+        form.agents = Some(Ok(agents.map(str::to_owned).to_vec()));
+        form.chosen = Some("claude-poteto-sonnet".to_owned());
+        app
+    });
+}
+
+#[test]
 fn what_was_asked_has_every_run_and_what_nook_added() {
     golden_screens(asked_screens);
     let narrow = (60, 24);

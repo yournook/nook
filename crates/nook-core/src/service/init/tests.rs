@@ -61,6 +61,25 @@ fn a_repository_is_registered_and_gets_a_template_once() {
 }
 
 #[test]
+fn a_file_that_the_user_writes_while_nook_asks_is_kept() {
+    let temp = TempHome::new();
+    let nook = NookDir::new(temp.nook_dir());
+    let repo = repository(&temp);
+    let path = repo.path().join("nook.toml");
+
+    let done = super::init(&nook, repo.path(), None, |proposal| {
+        std::fs::write(&path, "# mine\n")?;
+        Ok(Some(draft(proposal, &proposal.found)))
+    });
+
+    assert_eq!(
+        done.unwrap().nook_toml.unwrap(),
+        NookToml::Kept(path.clone())
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "# mine\n");
+}
+
+#[test]
 fn without_an_answer_nothing_is_written_and_without_the_file_the_project_is_registered() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());

@@ -20,7 +20,7 @@ fn a_branch_is_not_found_only_if_there_is_none() {
     };
     assert!(is_missing().0);
     // Nobody can have a branch of such a name, and that is as certain.
-    for name in ["main/x", "a..b", "no such", "main^"] {
+    for name in ["", "main/x", "a..b", "no such", "main^"] {
         let error = resolve_branch(repo.path(), name).unwrap_err();
         let is_missing = matches!(error, Error::BranchNotFound { .. });
         assert!(is_missing, "{name}: {error}");

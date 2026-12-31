@@ -52,7 +52,7 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     let not_found = || Error::BranchNotFound {
         branch: branch.to_owned(),
     };
-    if branch.is_empty() || branch.starts_with('-') {
+    if branch.starts_with('-') {
         return Err(not_found());
     }
     let name = format!("refs/heads/{branch}");

@@ -34,8 +34,7 @@ pub(crate) fn until_whole<E>(
 
 fn is_half_made(said: &[u8]) -> bool {
     let said = String::from_utf8_lossy(said);
-    said.contains("bad object worktrees/")
-        || said.contains("failed to read ") && said.contains("/commondir: ")
+    said.contains("bad object worktrees/") || said.contains("/commondir: ")
 }
 
 #[cfg(test)]

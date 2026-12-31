@@ -147,6 +147,7 @@ fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
 
     // The user starts it again, which gives it no new retries.
     told.fire(Trigger::Retry);
+    assert!(!told.task().is_begun_by_nook());
     told.check(&["d"]);
     assert_eq!(told.next(), None);
     assert_eq!(told.report().describe(), "2 of 2");

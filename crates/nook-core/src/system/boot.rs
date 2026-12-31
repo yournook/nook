@@ -24,3 +24,6 @@ pub fn boot_id() -> io::Result<String> {
     }
     Ok(id.to_owned())
 }
+
+#[cfg(test)]
+mod tests;

@@ -5,6 +5,7 @@
 //! it is, and is asked for by its number.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::mem;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -102,7 +103,7 @@ impl KnownIssue {
 #[derive(Debug, Default)]
 pub(crate) struct KnownIssues {
     issues: BTreeMap<u64, KnownIssue>,
-    /// Those that are not as they were when they were saved last.
+    /// Those that are not as they were when they were taken last to be saved.
     changed: BTreeSet<u64>,
 }
 
@@ -183,13 +184,11 @@ impl KnownIssues {
             && known.is_some_and(|known| known.belongs_to(label) && !known.is_missing)
     }
 
-    /// The issues that have changed since [`KnownIssues::new`] or [`KnownIssues::note_saved`].
-    pub(crate) fn changed(&self) -> impl Iterator<Item = &KnownIssue> {
-        self.changed.iter().map(|number| &self.issues[number])
-    }
-
-    pub(crate) fn note_saved(&mut self) {
-        self.changed.clear();
+    /// The issues that have changed since [`KnownIssues::new`] or the last call of this, to be
+    /// saved.
+    pub(crate) fn take_changed(&mut self) -> impl Iterator<Item = &KnownIssue> {
+        let changed = mem::take(&mut self.changed);
+        changed.into_iter().map(|number| &self.issues[&number])
     }
 
     fn put(&mut self, issue: KnownIssue) {

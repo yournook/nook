@@ -6,8 +6,8 @@ mod common;
 use std::fs;
 
 use common::LONG;
-use common::project::Project;
-use nook_test_support::{FakeAgent, git, stderr_of, stdout_of};
+use common::project::{NOOK, Project};
+use nook_test_support::{FakeAgent, Terminal, TerminalOptions, git, stderr_of, stdout_of};
 use serde_json::{Value, json};
 
 impl Project {
@@ -110,6 +110,17 @@ fn a_rewritten_branch_is_taken_over_only_after_a_yes() {
     assert!(names.contains(&loses), "{names}");
     let says = "this makes the task lose commits, so without a terminal it needs `--yes`";
     assert!(stderr_of(&refused).contains(says), "{refused:?}");
+    // Nobody would answer the question, or see it.
+    for redirected in ["< /dev/null", "> /dev/null"] {
+        let mut shell = fixture.home.command("/bin/sh");
+        let script = format!("exec \"$0\" \"$@\" {redirected}");
+        shell.args(["-c", &script, NOOK]).args(RECHECK);
+        shell.current_dir(fixture.repo.path());
+        let mut terminal = Terminal::spawn(shell, &TerminalOptions::default().size(40, 132));
+        assert_eq!(terminal.wait_for_exit(LONG).code(), Some(1));
+        let screen = terminal.screen_text();
+        assert!(screen.contains(says), "{redirected}: {screen}");
+    }
     let screen = fixture.answers(LOSES, b"n\r");
     assert!(screen.contains("changed nothing"), "{screen}");
     assert_eq!(fixture.events(1), events);

@@ -75,7 +75,7 @@ fn is_locked(found: &fs::Metadata) -> bool {
     use std::os::macos::fs::MetadataExt as _;
 
     // UF_IMMUTABLE and UF_APPEND, and the same of the system with SF_NOUNLINK.
-    const LOCKS: u32 = 0x2 | 0x4 | 0x2_0000 | 0x4_0000 | 0x10_0000;
+    const LOCKS: u32 = 0x16_0006;
     found.st_flags() & LOCKS != 0
 }
 

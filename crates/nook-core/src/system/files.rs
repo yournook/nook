@@ -1,7 +1,7 @@
 //! Reading and removing files that an agent can have changed, and finding out what is there.
 
 use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Read as _};
+use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 
@@ -22,7 +22,7 @@ pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
             .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
             .open(path)?
             .read_to_end(&mut content)?;
-        Ok::<_, std::io::Error>(content)
+        Ok::<_, io::Error>(content)
     };
     match read() {
         Ok(content) => Ok(Some(content)),
@@ -32,20 +32,21 @@ pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
 }
 
 pub(crate) fn remove(path: &Path) -> Result<(), Error> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
-        _ => Ok(()),
-    }
+    unless_missing(path, fs::remove_file(path))
 }
 
 pub(crate) fn remove_dir(path: &Path) -> Result<(), Error> {
-    match fs::remove_dir_all(path) {
+    unless_missing(path, fs::remove_dir_all(path))
+}
+
+fn unless_missing(path: &Path, removed: io::Result<()>) -> Result<(), Error> {
+    match removed {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
         _ => Ok(()),
     }
 }
 
-pub(crate) fn file_error(path: &Path, error: &std::io::Error) -> Error {
+pub(crate) fn file_error(path: &Path, error: &io::Error) -> Error {
     Error::other(format!("could not use {}: {error}", path.display()))
 }
 

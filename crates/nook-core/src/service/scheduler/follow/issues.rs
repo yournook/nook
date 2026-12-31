@@ -205,8 +205,6 @@ impl Reading {
     }
 
     pub(super) fn save(&mut self, store: &mut EventStore) -> Result<(), Error> {
-        store.save_issues(&self.sync, self.known.changed())?;
-        self.known.note_saved();
-        Ok(())
+        store.save_issues(&self.sync, self.known.take_changed())
     }
 }

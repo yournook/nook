@@ -2,6 +2,7 @@
 
 use nook_protocol::cause::CauseKind;
 use nook_protocol::event::PushFailed;
+use nook_test_support::git;
 use tokio::runtime::Builder;
 
 use super::no_answer::until;
@@ -126,6 +127,25 @@ async fn another_pull_request_is_not_opened_if_the_answer_was_lost_and_a_person_
         "pull request #1 is not open anymore, so nothing was pushed"
     );
     assert_eq!(fixture.github.pull_requests().len(), 1);
+}
+
+/// On another machine, nook counts the tasks from 1 too, so one of those can have had a branch with
+/// the same name.
+#[tokio::test]
+async fn a_closed_pull_request_with_another_commit_does_not_keep_nook_from_opening_one() {
+    let fixture = Fixture::with_first().await;
+    let app = fixture.github.repository();
+    git(&app, &["branch", "nook/1", "main"]);
+    let number = fixture.github.open("nook/1");
+    fixture.github.close(number);
+    git(&app, &["branch", "-D", "nook/1"]);
+
+    let push = |this: &Scheduler| this.push_unasked(&project(), id(1));
+    fixture.scheduler.blocking(push).await;
+
+    let task = fixture.task();
+    assert_eq!(task.push_failed, None);
+    assert_eq!(task.pull_request.map(|it| it.number), Some(number + 1));
 }
 
 /// What the hooks say about a connection is about one of their own.

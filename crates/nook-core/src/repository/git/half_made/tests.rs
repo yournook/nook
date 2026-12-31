@@ -46,3 +46,13 @@ fn git_is_asked_again_until_a_new_worktree_is_whole_or_for_a_moment() {
         fs::write(&file, &whole).unwrap();
     }
 }
+
+/// Whoever waits for the answer would wait for all pauses.
+#[test]
+fn git_is_not_asked_again_if_it_fails_for_another_reason() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    let ask = || git(repo.path(), ["rev-parse", "--verify", "none"]).output();
+    let output = until_whole(ask, |_| panic!("no worktree is half made"));
+    assert!(!output.unwrap().status.success());
+}

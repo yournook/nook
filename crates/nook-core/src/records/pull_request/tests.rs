@@ -1,16 +1,20 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_protocol::event::{CheckOutcome, CheckResult};
+use nook_protocol::event::{CheckOutcome, CheckResult, Event};
 use nook_protocol::requests::{AskedBy, AskedPart};
 use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{Error, added_to, body_for, fetch, fetch_with, fetch_within, push_failure};
+use super::event::samples::{sample_pull_request, sample_status};
+use super::{
+    Error, Opened, Push, added_to, body_for, fetch, fetch_with, fetch_within, push_failure,
+};
 use crate::records::config::OnFail;
 use crate::records::issue::Issue;
 use crate::records::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
+use crate::records::store::fixture::{Fixture, change, created};
 use crate::records::task::{TaskId, TaskState};
 use crate::repository::git::half_made::PAUSES;
 use crate::repository::git::without_logins;
@@ -477,4 +481,34 @@ fn the_first_prompt_is_cut_before_the_last_one() {
     assert!(none.starts_with(&checked));
     assert!(!none.contains("Prompt of run 1"));
     assert!(none.ends_with("b\n\n</details>\n"));
+}
+
+/// GitHub can take a while to answer, and the task moves on meanwhile.
+#[test]
+fn a_merged_pull_request_is_that_of_the_task_only_if_nothing_new_is_known_about_it() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let id = store.create_task(|_| created("nook/1")).unwrap().id;
+    let merged = || Opened {
+        number: 7,
+        html_url: "https://github.com/yournook/app/pull/7".to_owned(),
+        title: "Fix it".to_owned(),
+    };
+    let mut seen = store.task(id).unwrap();
+    for event in [
+        Event::StateChanged(change(TaskState::Preparing, TaskState::Running, "ready")),
+        Event::PullRequestRecorded(sample_pull_request()),
+        Event::PullRequestObserved(Box::new(sample_status())),
+    ] {
+        store.record(id, event).unwrap();
+        let now = store.task(id).unwrap();
+        Push::follow_merged(&mut store, &seen, merged(), "c1".to_owned());
+        assert_eq!(store.task(id).unwrap(), now);
+        seen = now;
+    }
+
+    Push::follow_merged(&mut store, &seen, merged(), "c1".to_owned());
+
+    let followed = store.task(id).unwrap().pull_request;
+    assert_eq!(followed, Some(merged().with("c1".to_owned())));
 }

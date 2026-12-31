@@ -35,7 +35,8 @@ PACKED = OUT / "built.tar.zst"
 DARWIN = sys.platform == "darwin"
 # What a test may take of the memory. A mutant can make it collect something without an end, and one
 # has stopped a whole Mac. The soft limit, so that a test can raise it for `node`, which reserves more.
-MEMORY = int(os.environ.get("NOOK_TEST_MEMORY", (2 if DARWIN else 4) << 30))
+# On a runner of GitHub, four tests at once leave 4 GiB for everything else.
+MEMORY = int(os.environ.get("NOOK_TEST_MEMORY", (2 if DARWIN else 3) << 30))
 # How long a test may take: so much more than without a mutant, and so many times as long.
 MORE, TIMES = int(os.environ.get("NOOK_TEST_PATIENCE", 20)), 10
 # How many seconds of tests a mutant gets, and how long a job tries those that need more. Up to 2,000 tests

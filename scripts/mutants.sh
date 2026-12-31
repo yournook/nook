@@ -113,10 +113,11 @@ git diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --find-renames
     --merge-base "$base" > "$diff"
 
 # The order in which the tests start. It does not change which tests run: all of
-# them run if none fails. First the tests that the diff adds, then the unit tests
-# and the other tests in the files that it changes, because they are the most
-# likely to catch a mutant. Then the slowest tests, because a run that starts them
-# last waits for them alone.
+# them run if none fails. First the unit tests in the file of the mutant and those of
+# the module around it, for which $run/cargo below replaces `none()`. Then the tests that
+# the diff adds, then the unit tests and the other tests in the files that it changes,
+# because they are the most likely to catch a mutant. Then the slowest tests, because a
+# run that starts them last waits for them alone.
 added="$(sed -nE 's/^\+[[:space:]]*(async )?fn ([A-Za-z0-9_]+)\(.*/\2/p' "$diff" | sort -u | paste -sd '|' -)"
 changed="$(sed -nE 's#^\+\+\+ b/crates/[^/]+/(src|tests)/([A-Za-z0-9_/]+)\.rs$#\2#p' "$diff" |
     sed 's#/mod$##; s#/#::#g' | sort -u | paste -sd '|' -)"
@@ -133,8 +134,12 @@ cat > "$config" <<EOF
 slow-timeout = { period = "60s", terminate-after = 5 }
 
 [[profile.default.overrides]]
-filter = 'test(/(^|::)($added)\$/)'
+filter = 'none()'
 priority = 100
+
+[[profile.default.overrides]]
+filter = 'test(/(^|::)($added)\$/)'
+priority = 90
 
 [[profile.default.overrides]]
 filter = 'not kind(test) and test(/^($changed)::/)'
@@ -309,8 +314,22 @@ case "$unchanged" in
         nextest --no-run
         ;;
 esac
+# The `cargo` that cargo-mutants calls for each mutant. It finds the changed file by the comment
+# that cargo-mutants leaves there, and writes a configuration of its own, because --jobs tries
+# several mutants at the same time. If it finds none, only the order is another one.
+# `cargo mutants` would name the real one instead, so cargo-mutants starts without it.
+cat > "$run/cargo" <<END
+#!/usr/bin/env bash
+unset CARGO
+own="\$(grep -rlF --include='*.rs' '~ changed by cargo-mutants ~' crates |
+    sed -nE 's#^crates/([^/]+)/src/(.+)\.rs\$#\1 \2#p' | sed 's#/mod\$##; s#/#::#g' |
+    sed -nE '1s#(.+) ((.+::)?.+)#package(\1) and test(/^(\2|\3tests)::/)#p')"
+sed "s#none()#\${own:-none()}#" '$config' > "$config.\$\$"
+exec cargo "\${@/%nextest.toml/nextest.toml.\$\$}"
+END
+chmod +x "$run/cargo"
 # --no-config ignores a .cargo/mutants.toml, with which an agent could leave out its own code.
-in_run cargo mutants --no-config \
+CARGO="$run/cargo" in_run cargo-mutants mutants --no-config \
     --test-tool nextest --cargo-arg="$config_file" --cargo-test-arg="$max_fail" \
     --in-diff "$diff" --test-package "$(IFS=, && echo "${packages[*]}")" \
     "$@"

@@ -35,11 +35,14 @@ fn repo(home: &TempHome) -> TestRepo {
     repo
 }
 
-/// The script in the directory `current`, with the text `cargo` as the program `cargo`.
+/// The script in the directory `current`, with the text `cargo` as the programs `cargo` and
+/// `cargo-mutants`.
 fn script(home: &TempHome, current: &Path, cargo: &str) -> Command {
     let bin = home.path().join("bin");
     fs::create_dir(&bin).expect("the directory should be created");
-    write_executable(&bin.join("cargo"), cargo);
+    for name in ["cargo", "cargo-mutants"] {
+        write_executable(&bin.join(name), cargo);
+    }
     let tools = std::env::var("PATH").expect("PATH is set");
     let mut script = home.command(SCRIPT);
     script
@@ -322,6 +325,50 @@ fn a_shard_builds_the_unchanged_code_and_does_not_test_it() {
         "{mutants}"
     );
     assert!(mutants.ends_with(" --shard 0/2"), "{mutants}");
+}
+
+/// The fake `cargo mutants` changes a file and calls its `cargo`, as the real one does. The fake
+/// `cargo nextest` prints which tests start first.
+#[test]
+fn the_unit_tests_in_the_file_of_a_mutant_start_first() {
+    for (file, first) in [
+        (
+            "nook-core/src/run/check.rs",
+            "package(nook-core) and test(/^(run::check|run::tests)::/)",
+        ),
+        (
+            "nook-cli/src/task/mod.rs",
+            "package(nook-cli) and test(/^(task|tests)::/)",
+        ),
+        ("nook-cli/tests/task.rs", "none()"),
+    ] {
+        let home = TempHome::new();
+        let repo = repo(&home);
+        repo.write(format!("crates/{file}"), "");
+        repo.write("crates/nook-core/src/other.rs", "");
+        let cargo = format!(
+            "#!/bin/sh\n\
+             if [ \"$1\" = mutants ]; then\n\
+             echo '() /* ~ changed by cargo-mutants ~ */' > crates/{file}\n\
+             for word; do case \"$word\" in --cargo-arg=*) config=\"${{word#--cargo-arg=}}\" ;; esac; done\n\
+             exec \"$CARGO\" nextest run \"$config\" --max-fail=1:immediate\n\
+             fi\n\
+             echo \"$4\"\n\
+             grep -B 1 '^priority = 100$' \"${{3#--config-file=}}\"\n"
+        );
+
+        let output = script(&home, repo.path(), &cargo)
+            .arg("main")
+            .output()
+            .expect("the script should run");
+
+        assert_eq!(
+            stdout_of(&output),
+            format!("--max-fail=1:immediate\nfilter = '{first}'\npriority = 100\n"),
+            "{}",
+            stderr_of(&output)
+        );
+    }
 }
 
 /// Otherwise every mutant would count as unviable, and "Mutants" would pass.

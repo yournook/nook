@@ -174,6 +174,8 @@ fn run_script(home: &TempHome, repo: &TestRepo, name: &str, arguments: &[&str]) 
         .env("RUSTUP_HOME", directory("RUSTUP_HOME", ".rustup"))
         .env("CARGO_TERM_COLOR", "never")
         .env("NOOK_TEST_TMP", home.path())
+        // One after the other, so that the test that starts first is also the first to fail.
+        .env("NEXTEST_TEST_THREADS", "1")
         .current_dir(repo.path())
         .output()
         .expect("the script should run")
@@ -347,6 +349,48 @@ fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices
         report.contains("were noticed in an earlier run"),
         "{report}"
     );
+}
+
+/// Every test notices every mutant, so the one that starts first catches it.
+#[test]
+#[ignore = "needs cargo-mutants and cargo-nextest"]
+fn the_tests_in_the_file_of_a_mutant_run_before_all_others() {
+    let home = TempHome::new();
+    let repo = small_workspace(&home);
+    repo.write(
+        "crates/nook-core/src/lib.rs",
+        "pub mod first;\npub mod last;\n",
+    );
+    for (module, number) in [("first", 1), ("last", 2)] {
+        let code = format!(
+            "pub fn is_{number}(x: i32) -> bool {{\n    x == {number}\n}}\n\n\
+             #[test]\nfn notices() {{\n    \
+             assert!(crate::first::is_1(1) && !crate::first::is_1(0));\n    \
+             assert!(crate::last::is_2(2) && !crate::last::is_2(0));\n}}\n"
+        );
+        repo.write(format!("crates/nook-core/src/{module}.rs"), code);
+    }
+    repo.write("crates/nook-cli/src/lib.rs", "");
+    repo.commit("two modules");
+
+    let run = run_script(&home, &repo, "mutants.sh", &["main", "--in-place"]);
+    let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
+    assert!(run.status.success(), "{shown}");
+
+    let output = repo.path().join("mutants.out");
+    let output = output.to_str().expect("the path is UTF-8");
+    let arguments = ["caught-by", output];
+    let by = stdout_of(&run_script(&home, &repo, "mutants-ci.sh", &arguments));
+    assert_eq!(by.lines().count(), 6, "{by}{shown}");
+    for line in by.lines() {
+        let (test, mutant) = line.split_once('\t').expect("a test and a mutant");
+        let module = if mutant.contains("/first.rs:") {
+            "first"
+        } else {
+            "last"
+        };
+        assert_eq!(test, format!("nook-core {module}::notices"), "{mutant}");
+    }
 }
 
 /// The test is in a package without a mutant, and seems to catch the mutants of the other one.

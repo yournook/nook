@@ -9,7 +9,9 @@
 //! Clippy refuses every other way to start a process in this crate, see
 //! `clippy.toml`. One that starts outside the lock could inherit any pipe.
 
+use std::cell::Cell;
 use std::io::{self, PipeReader, PipeWriter};
+use std::ops::{Deref, DerefMut};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -30,13 +32,58 @@ use crate::system::left::trace_pipe;
 static STARTING: Mutex<()> = Mutex::new(());
 
 #[cfg(not(test))]
-fn starting() -> MutexGuard<'static, ()> {
+fn alone() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 // The helpers of the unit tests start processes too, from the threads of other tests.
 #[cfg(test)]
-use nook_test_support::starting;
+use nook_test_support::starting as alone;
+
+thread_local! {
+    /// How many [`Quick`] ones this thread holds.
+    static QUICK: Cell<u32> = const { Cell::new(0) };
+}
+
+/// The guard of a lock that everybody needs, so nobody may wait for a program while they hold it.
+/// A thread that starts one then panics, unless this is a release.
+pub(crate) struct Quick<G>(G);
+
+impl<G> Quick<G> {
+    pub(crate) fn new(guard: G) -> Self {
+        QUICK.set(QUICK.get() + 1);
+        Self(guard)
+    }
+}
+
+impl<G> Drop for Quick<G> {
+    fn drop(&mut self) {
+        QUICK.set(QUICK.get() - 1);
+    }
+}
+
+impl<G: Deref> Deref for Quick<G> {
+    type Target = G::Target;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<G: DerefMut> DerefMut for Quick<G> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+fn starting() -> impl Sized {
+    debug_assert_eq!(
+        QUICK.get(),
+        0,
+        "a program starts while others wait for a lock"
+    );
+    alone()
+}
 
 /// Starts `command`.
 #[expect(clippy::disallowed_methods, reason = "it holds the lock")]
@@ -152,5 +199,33 @@ fn as_io(error: pty_process::Error) -> io::Error {
     match error {
         pty_process::Error::Io(error) => error,
         error => io::Error::other(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+    use std::sync::Mutex;
+
+    use super::*;
+
+    #[test]
+    fn a_program_starts_only_after_the_lock_that_everybody_needs() {
+        let lock = Mutex::new(1);
+        let mut quick = Quick::new(lock.lock().unwrap());
+        *quick += 1;
+        assert_eq!(*quick, 2);
+        drop(quick);
+
+        assert!(output(&mut Command::new("true")).unwrap().status.success());
+    }
+
+    #[test]
+    #[should_panic(expected = "a program starts while others wait for a lock")]
+    fn no_program_starts_under_the_lock_that_everybody_needs() {
+        let lock = Mutex::new(());
+        let _quick = Quick::new(lock.lock().unwrap());
+
+        drop(output(&mut Command::new("true")));
     }
 }

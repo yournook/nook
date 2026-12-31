@@ -65,6 +65,7 @@ use crate::system::error::describe;
 use crate::system::exclusive::Line;
 use crate::system::lock::ProjectLock;
 use crate::system::paths::NookDir;
+use crate::system::spawn::Quick;
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 
@@ -798,12 +799,14 @@ impl Scheduler {
         tasks
     }
 
-    fn running(&self) -> MutexGuard<'_, Option<Running>> {
+    fn running(&self) -> Quick<MutexGuard<'_, Option<Running>>> {
         // The set stays valid when a holder panics.
-        self.0
-            .running
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        Quick::new(
+            self.0
+                .running
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
     }
 }
 

@@ -26,7 +26,7 @@ env:
 
 jobs:
   lint:
-    name: Lint and try end to end
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,26 +35,38 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          # The cache also holds the installed tools. Only main saves one, here and below: what a
-          # pull request saves helps nobody else, and pushes out those of main.
-          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          # Only main saves a cache, here and below: what a pull request saves helps nobody else,
+          # and pushes out those of main.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Install cargo-mutants and cargo-nextest
-        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Doctests with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --doc
+
+  e2e:
+    name: Try end to end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # The cache also holds the installed tools.
+          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Check the features from end to end
         run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
-  # Together, these run every test once.
+  # Together, these run every test once. For a pull request, "Test the change" does that.
   test:
     name: Test (${{ matrix.part }} of 3)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       # One run names every test that fails.
@@ -80,15 +92,16 @@ jobs:
   # others, because a required job that is skipped counts as passed.
   linux:
     name: Check (ubuntu-latest)
-    needs: [lint, test]
+    needs: [lint, e2e, test, test-change]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Judge the result
         env:
           LINT: ${{ needs.lint.result }}
-          TEST: ${{ needs.test.result }}
-        run: test "$LINT $TEST" = "success success"
+          E2E: ${{ needs.e2e.result }}
+          TEST: ${{ github.event_name == 'pull_request' && needs.test-change.result || needs.test.result }}
+        run: test "$LINT $E2E $TEST" = "success success success"
 
   # Only every night, on main: GitHub runs at most five jobs with macOS at the same time, and no
   # pull request waits for them.
@@ -139,17 +152,17 @@ jobs:
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --partition "slice:$PART/4"
 
-  # The mutation tests of a pull request, see scripts/mutants.py: one job puts all mutants into one
-  # build of the tests, some run each test without a mutant to see what it reaches, and then some try
-  # the mutants with these tests. The job "Mutants" judges the result. All of them run the code of the
-  # pull request, so they get no secrets.
-  build-mutants:
-    name: Build the mutants
+  # The tests of a pull request and its mutation tests share one build, see scripts/mutants.py. One
+  # job builds the tests with all mutants, of which none is on. Some run every test and see what it
+  # reaches, and then some try the mutants with these tests. The job "Mutants" judges the result. All
+  # of them run the code of the pull request, so they get no secrets.
+  build-change:
+    name: Build the change
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      # Whether there is something to try, and the numbers of the jobs that do.
+      # Whether there are mutants to try, and the numbers of the jobs that do.
       any: ${{ steps.build.outputs.any }}
       parts: ${{ steps.build.outputs.parts }}
     steps:
@@ -175,12 +188,9 @@ jobs:
           # What is large in it is compressed already.
           compression-level: 0
 
-  # A test that fails without a mutant seems to catch every mutant. So "Mutants" passes only if
-  # these jobs did.
-  reach-mutants:
-    name: Test without a mutant (${{ matrix.part }} of 6)
-    needs: build-mutants
-    if: needs.build-mutants.outputs.any == 'true'
+  test-change:
+    name: Test the change (${{ matrix.part }} of 6)
+    needs: build-change
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -195,7 +205,7 @@ jobs:
         with:
           name: mutants-build
           path: mutants.out
-      - name: See what each test reaches
+      - name: Test with an unwritable HOME, and see what each test reaches
         run: scripts/mutants.py reach "$PART/6"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
@@ -205,14 +215,15 @@ jobs:
 
   try-mutants:
     name: Try mutants (${{ matrix.part }} of ${{ strategy.job-total }})
-    needs: [build-mutants, reach-mutants]
+    needs: [build-change, test-change]
+    if: needs.build-change.outputs.any == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       # The summary names the missed mutants of all parts.
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.build-mutants.outputs.parts) }}
+        part: ${{ fromJSON(needs.build-change.outputs.parts) }}
     env:
       PART: ${{ matrix.part }}/${{ strategy.job-total }}
     steps:
@@ -235,7 +246,7 @@ jobs:
   # skipped for that: it has passed for each pull request before that one gets in.
   mutants:
     name: Mutants
-    needs: [build-mutants, reach-mutants, try-mutants]
+    needs: [build-change, test-change, try-mutants]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -304,7 +315,7 @@ jobs:
   # only after a person agreed, because the author is no member of the repository.
   nightly-failure:
     name: Report a nightly failure
-    needs: [lint, test, macos-lint, macos-test, msrv, oldest-git]
+    needs: [lint, e2e, test, macos-lint, macos-test, msrv, oldest-git]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:

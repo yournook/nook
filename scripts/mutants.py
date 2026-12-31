@@ -8,7 +8,8 @@ once for each of them, and that takes most of its time. This script puts all mut
 switches one on at a time, in four steps:
 
     build BASE     writes each changed function once more for each of its mutants, and builds the tests
-    reach I/N      runs every test without a mutant, and notes which places with mutants it reaches
+    reach I/N      runs every test without a mutant and with a HOME that cannot be written, and notes
+                   which places with mutants it reaches
     try I/N        runs, for each mutant, only the tests that reach it, until one fails
     report         prints the result as Markdown, and fails unless a test noticed every mutant
 
@@ -18,9 +19,8 @@ by several, and they work in the checkout. What a step leaves for the next ones 
 A test that does not get to a place cannot tell whether it is changed. A place is the function, or the
 statements, the arm of a match, or the part of a condition in it that have the mutant. The tests in the module
 of a mutant come first, then those that noticed another one in the same file, and then the fastest ones
-in turn with those that get to the most of the file,
-for four minutes of tests together, and longer while the job has not taken four minutes. A mutant is missed
-if none of them notices it. A test that takes ten
+in turn with those that get to the most of the file, for four minutes of tests together, and longer while
+the job has not taken four minutes. A mutant is missed if none of them notices it. A test that takes ten
 times as long as without the mutant, and 20 seconds more, has noticed it too.
 
 The open files 198 and 199 tell a program which mutant is on, and take the places that it reaches.
@@ -454,8 +454,9 @@ def leave_out_what_is_not_compiled(messages, sources, groups):
             mutant["left"] = mutant["left"] or "this system does not compile it"
 
 
-def build(diff):
-    """Puts the mutants into the code, builds the tests, and takes them out again."""
+def build(diff, needs_tests):
+    """Puts the mutants into the code, builds the tests, and takes them out again. Without a mutant, it
+    builds them only if somebody `needs_tests`."""
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
     # Ignored, also in a repository that does not know it.
@@ -510,7 +511,8 @@ def build(diff):
                 before.setdefault(name, root.read_text())
         # The first command takes less time, and finds nearly all that do not compile.
         check = ["check", "--keep-going", "--lib", "--bins", *[f"-p={name}" for name in packages]]
-        commands, messages = [check, ["test", "--no-run", "--workspace"]] if groups else [], []
+        tests_too = ["test", "--no-run", "--workspace"]
+        commands, messages = [check, tests_too] if groups else [tests_too] * needs_tests, []
         while commands:
             for source in sources.values():
                 source.write()
@@ -582,6 +584,9 @@ class Runner:
         self.lock = threading.Lock()
         self.count = 0
         self.is_over = False
+        # Nobody can write there, so a test that touches the real home directory fails.
+        self.no_home = tempfile.mkdtemp()
+        os.chmod(self.no_home, 0o500)
         if DARWIN:
             threading.Thread(target=self.spare_memory, daemon=True).start()
 
@@ -613,6 +618,9 @@ class Runner:
         command = ["/bin/bash", "-c", self.SCRIPT, "bash", home / "mutant", reached, memory, test["directory"]]
         command += [test["program"], "--exact", test["test"], "--nocapture"]
         environment = {**os.environ, "NOOK_TEST_TMP": str(home), "TMPDIR": str(home), "CARGO_MANIFEST_DIR": test["directory"]}
+        for name, directory in (("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")):
+            environment.setdefault(name, str(Path.home() / directory))
+        environment["HOME"] = self.no_home
         with tempfile.TemporaryFile() as output:
             # In a session of its own, so that a Ctrl-C reaches only this script.
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=output, env=environment,
@@ -678,6 +686,7 @@ class Runner:
             time.sleep(0.02)
         for number in list(self.homes):
             self.sweep(number)
+        delete(self.no_home)
 
     def spare_memory(self):
         """macOS has no limit for the memory of a program, so this looks every second."""
@@ -756,7 +765,7 @@ def share(part, everything):
 
 def reach(runner, part):
     """Runs every test of `part` without a mutant."""
-    tests = share(part, read("tests.json")) if any(it["place"] is not None for it in read("mutants.json")) else []
+    tests = share(part, read("tests.json"))
     left = collections.deque(tests)
     found, failed = {}, []
 
@@ -971,10 +980,9 @@ def main(arguments):
     if arguments == ["report"]:
         return report()
     if len(arguments) == 2 and arguments[0] == "build":
-        build(changed_since(arguments[1]))
+        build(changed_since(arguments[1]), needs_tests=True)
         count = sum(not mutant["left"] for mutant in read("mutants.json"))
-        if count:
-            pack()
+        pack()
         if output := os.environ.get("GITHUB_OUTPUT"):
             with open(output, "a") as file:
                 print(f"any={str(count > 0).lower()}", file=file)
@@ -983,7 +991,7 @@ def main(arguments):
     if arguments[:1] not in (["reach"], ["try"]) and len(arguments) == 1 and not arguments[0].startswith("-"):
         diff = changed_since(arguments[0])
         os.chdir(copied())
-        build(diff)
+        build(diff, needs_tests=False)
         parts = [(reach, "1/1"), (try_mutants, "1/1")]
     elif is_part and arguments[0] in ("reach", "try"):
         if PACKED.exists() and not Path("target").exists():

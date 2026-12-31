@@ -8,7 +8,7 @@ use nook_test_support::git;
 const ONLY_IN_CI: [&str; 13] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
-    "test \"$LINT $TEST\" = \"success success\"",
+    "test \"$LINT $E2E $TEST\" = \"success success success\"",
     // The mutation tests are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.py build 'HEAD^1'",

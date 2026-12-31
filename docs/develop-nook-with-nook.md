@@ -144,7 +144,7 @@ These are left out on purpose:
 `scripts/mutants.py` works in three steps, each with its own jobs in CI. The more mutants there are, the more jobs try them, from 6 to 14:
 
 1. **Build.** All mutants go into one build of the tests. Each one is an arm of a `match` in its function, and a number that a test gets when it starts selects the active one. So the code is built once instead of once per mutant. [`cargo-mutants`](https://mutants.rs) only lists the mutants. Those that do not compile are left out and counted as "Unviable".
-2. **Reach.** Each test runs once without a mutant and notes which places with mutants it reaches. A place is a function, or the statements, the arm of a `match`, or the part of a condition in it that has the mutant. A test that fails here would seem to notice every mutant, so in that case "Mutants" fails, whatever the other tests found. The log of the job "Test without a mutant" has the output of the failed test.
+2. **Reach.** Each test runs once without a mutant and notes which places with mutants it reaches. A place is a function, or the statements, the arm of a `match`, or the part of a condition in it that has the mutant. A test that fails here would seem to notice every mutant, so in that case "Mutants" fails, whatever the other tests found. These are also the tests of the pull request, so "Check (ubuntu-latest)" fails too. The log of the job "Test the change" has the output of the failed test.
 3. **Try.** Each mutant runs with the tests that reach its place, in this order:
    - tests whose names include the mutant's module, or the module around it
    - tests that noticed another mutant of the file

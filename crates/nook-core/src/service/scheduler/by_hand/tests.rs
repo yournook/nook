@@ -20,7 +20,8 @@ use crate::records::transition::Trigger;
 use crate::repository::branch::BranchName;
 use crate::repository::project::{Project, Registry};
 use crate::run::by_hand::{ByHand, CommitBy, WorktreeNow};
-use crate::service::scheduler::fixture::{App, DEADLINE, HOLD, that_leaves, until};
+use crate::service::protocol::{Request, Response};
+use crate::service::scheduler::fixture::{App, DEADLINE, HOLD, asked, that_leaves, until};
 use crate::service::scheduler::restarted_checks_tests::{kill, restart};
 use crate::system::boot::boot_id;
 use crate::system::left::group;
@@ -270,6 +271,36 @@ async fn what_is_not_committed_starts_nothing_and_what_is_ignored_does_not_count
     commit_all(&task, "Add the rest");
     assert_eq!(app.shown(id).await.worktree_now, None);
     assert_eq!(app.takes_over(id).await.state, TaskState::Passed);
+}
+
+/// `nook task log` prints neither, and Git needs a while for a large worktree.
+#[tokio::test]
+async fn nobody_looks_at_the_worktree_for_a_client_that_wants_only_what_is_recorded() {
+    let app = app("");
+    let task = app.run("echo x > code").await;
+    commit(&task, "added");
+    fs::write(task.worktree.join("new"), "").unwrap();
+    let before = app.events(task.id);
+    let show = async |only_recorded| {
+        let request = Request::ShowTask {
+            project: app.project.clone(),
+            task: task.id,
+            only_recorded,
+        };
+        match asked(&app.scheduler, request).await {
+            Response::TaskDetails(details) => *details,
+            other => panic!("{other:?}"),
+        }
+    };
+
+    let recorded = show(true).await;
+    assert_eq!((recorded.worktree_now, recorded.task.by_hand), (None, None));
+    assert_eq!(recorded.commit, task.commit);
+    assert_eq!(app.events(task.id), before);
+
+    let looked = show(false).await;
+    assert_eq!(looked.worktree_now.unwrap().uncommitted, ["new"]);
+    assert_eq!(looked.task.by_hand.unwrap().count, 1);
 }
 
 #[tokio::test]

@@ -213,14 +213,20 @@ fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> 
 ///
 /// Fails if nobody can tell.
 pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> {
+    let mut refs_are_files = None;
     for (name, what) in UNFINISHED {
         let path = git_dir.join(name);
         let is_there = match fs::symlink_metadata(&path) {
             Ok(_) => true,
             Err(error) if error.kind() == ErrorKind::NotFound => {
-                // In the other format, no ref is a file.
-                let find = ["rev-parse", "--verify", "--quiet", name];
-                name.ends_with("_HEAD") && git_of(git_dir, &find).succeeds()?
+                name.ends_with("_HEAD") && {
+                    let are_files = match refs_are_files {
+                        Some(known) => known,
+                        None => *refs_are_files.insert(has_refs_in_files(git_dir)?),
+                    };
+                    let find = ["rev-parse", "--verify", "--quiet", name];
+                    !are_files && git_of(git_dir, &find).succeeds()?
+                }
             }
             Err(error) => return Err(file_error(&path, &error)),
         };
@@ -229,6 +235,13 @@ pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> 
         }
     }
     Ok(None)
+}
+
+/// Whether each ref in `git_dir` is a file, if it is not packed. In the other format, none is. A Git
+/// before 2.44 repeats the question, and then nobody knows.
+fn has_refs_in_files(git_dir: &Path) -> Result<bool, Error> {
+    let format = git_of(git_dir, &["rev-parse", "--show-ref-format"]).text()?;
+    Ok(format.trim() == "files")
 }
 
 /// Each commit at which the ref `name` ever was, as far as its reflog says.

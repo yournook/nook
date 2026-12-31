@@ -42,7 +42,11 @@ impl App {
                 }
             }
             // The record of the conversation can be gone since the details were read.
-            Purpose::Act(Action::Resume, task) => Request::ShowTask { project, task },
+            Purpose::Act(Action::Resume, task) => Request::ShowTask {
+                project,
+                task,
+                only_recorded: true,
+            },
             Purpose::Act(Action::PullRequest, task) => Request::PlanPullRequest { project, task },
             Purpose::Act(Action::Merge, task) => Request::PlanMerge { project, task },
             Purpose::New | Purpose::Act(..) => return,

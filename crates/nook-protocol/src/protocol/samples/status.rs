@@ -275,6 +275,12 @@ pub fn all() -> Samples {
             Request::ShowTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                only_recorded: false,
+            },
+            Request::ShowTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                only_recorded: true,
             },
         ],
         responses: vec![

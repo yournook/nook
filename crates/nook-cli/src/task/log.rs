@@ -66,7 +66,7 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
         stderr,
         follow,
     } = args;
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let project = here.name();
     if operations {
         let (run, log) = choose_operations(id, details.runs, &details.agent_runs, run)?;
@@ -106,7 +106,7 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     if follow {
         // Asked before each copy, so that the last one gets everything.
         while here
-            .details(id)
+            .recorded(id)
             .with_context(|| format!("lost track of task {id}"))?
             .logs
             .iter()

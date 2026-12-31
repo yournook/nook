@@ -205,8 +205,17 @@ impl Engine {
             Request::DeclineResume { project, task } => {
                 s.decline_resume(project, task).await?.into()
             }
-            Request::ShowTask { project, task } => {
-                Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
+            Request::ShowTask {
+                project,
+                task,
+                only_recorded,
+            } => {
+                let details = if only_recorded {
+                    s.recorded_details(&project, task).await?
+                } else {
+                    s.task_details(&project, task).await?
+                };
+                Response::TaskDetails(Box::new(details))
             }
             Request::ReadText {
                 project,

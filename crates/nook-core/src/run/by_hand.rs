@@ -13,6 +13,7 @@
 
 use std::collections::HashSet;
 use std::path::Path;
+use std::thread;
 
 use nook_protocol::event::CommitsFound;
 use nook_protocol::text::one_line;
@@ -268,14 +269,21 @@ pub(crate) fn ensure_all_committed(
     git.ensure_matches(commit, left_out)
 }
 
-/// How the worktree of `git`, which is that of a task on `branch`, is now.
+/// How the worktree of `git`, which is that of a task on `branch`, is now. A person waits for it, so
+/// one thread more asks Git at the same time. No [step](crate::run::git_step) may run this, because
+/// that Git would not be stopped with it.
 pub(crate) fn worktree_now(
     git: &TaskGit,
     branch: &str,
     left_out: &LeftOut,
 ) -> Result<WorktreeNow, Error> {
     let left_out = left_out.paths_in(git.worktree());
-    let mut uncommitted = git.uncommitted()?.changes;
+    let (uncommitted, in_the_way) = thread::scope(|scope| {
+        let in_the_way = scope.spawn(|| in_the_way(git, branch));
+        let uncommitted = git.uncommitted();
+        (uncommitted, in_the_way.join().expect("it does not panic"))
+    });
+    let mut uncommitted = uncommitted?.changes;
     uncommitted.retain(|change| {
         let untracked = change.strip_prefix("?? ");
         !untracked.is_some_and(|path| is_below(&left_out, Path::new(path)))
@@ -288,7 +296,7 @@ pub(crate) fn worktree_now(
             .map(|change| one_line(change.get(3..).unwrap_or(change)))
             .collect(),
         more,
-        in_the_way: in_the_way(git, branch)?,
+        in_the_way: in_the_way?,
         ..WorktreeNow::default()
     })
 }

@@ -312,7 +312,7 @@ pub fn close_pull_request(here: &mut Here, args: ClosePrArgs) -> anyhow::Result<
         task_id: id,
         reason,
     } = args;
-    let Some(open) = here.details(id)?.pull_request else {
+    let Some(open) = here.recorded(id)?.pull_request else {
         bail!("task {id} has no open pull request");
     };
     here.connection.request_task(&Request::ClosePullRequest {

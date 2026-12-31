@@ -132,6 +132,11 @@ impl Here {
     fn details(&mut self, id: TaskId) -> anyhow::Result<TaskDetails> {
         self.connection.task_details(self.name(), id)
     }
+
+    /// The details without what is in the worktree now, which takes longer.
+    fn recorded(&mut self, id: TaskId) -> anyhow::Result<TaskDetails> {
+        self.connection.recorded_details(self.name(), id)
+    }
 }
 
 fn main() -> ExitCode {

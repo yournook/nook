@@ -168,7 +168,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
             Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
             Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
             Request::PlanFix { project, task, .. } => (form, Asked::Fix(project, task)),
-            Request::ShowTask { project, task } => (form, Asked::Resume(project, task)),
+            Request::ShowTask { project, task, .. } => (form, Asked::Resume(project, task)),
             Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
             other => panic!("no plan is asked for with {other:?}"),
         },

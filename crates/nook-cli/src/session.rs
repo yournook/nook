@@ -78,7 +78,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
             Attempt::Ready(mut connection) => {
-                let task = connection.task_details(project, id)?.task;
+                let task = connection.recorded_details(project, id)?.task;
                 println!(
                     "the session has ended; task {id} is {}: {}",
                     task.state,

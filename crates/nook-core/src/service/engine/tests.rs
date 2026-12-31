@@ -167,7 +167,11 @@ async fn an_agent_may_only_read_while_it_runs_and_a_person_may_do_everything() {
         project: project.clone(),
         task,
     };
-    let show = Request::ShowTask { project, task };
+    let show = Request::ShowTask {
+        project,
+        task,
+        only_recorded: false,
+    };
     let engine = Engine::idle();
     let supervisor = engine.scheduler.supervisor();
     let mut command = Command::new("sh");

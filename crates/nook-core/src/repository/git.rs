@@ -2,6 +2,7 @@
 
 mod merge;
 mod printed;
+mod program;
 mod version;
 
 use std::ffi::OsStr;
@@ -104,7 +105,12 @@ impl Git {
     /// Git's messages are kept untranslated so that callers can recognize them
     /// and so that the details nook reports are in one language.
     pub(crate) fn new(hooks: Hooks, environment: Option<&Environment>, dir: &Path) -> Self {
-        let mut command = Command::new("git");
+        // One with an environment is the Git of the tasks, and a hook of the user can need what
+        // the one in the PATH sets.
+        let mut command = match (hooks, environment) {
+            (Hooks::Off, None) => Command::new(program::of_nook()),
+            _ => Command::new(program::GIT),
+        };
         if let Some(environment) = environment {
             environment.apply_alone(&mut command);
         } else {
@@ -171,7 +177,7 @@ impl Git {
         self
     }
 
-    /// Lets git read `input`. Not for [`stream`](Self::stream).
+    /// Lets git read `input`.
     pub(crate) fn input(mut self, input: File) -> Self {
         self.input = Some(input);
         self

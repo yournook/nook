@@ -16,7 +16,7 @@ impl Git {
     /// What git prints, but at most `limit` bytes of it. `cut` follows if git has more.
     pub(crate) fn stream(mut self, limit: u64, cut: &'static str) -> Result<Printed, Error> {
         self.command
-            .stdin(Stdio::null())
+            .stdin(self.input.take().map_or_else(Stdio::null, Stdio::from))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut child = git_group::start(&mut self.command).map_err(|error| self.failed(error))?;

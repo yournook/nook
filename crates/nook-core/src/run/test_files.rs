@@ -7,7 +7,7 @@ use nook_protocol::event::DiffSummary;
 use nook_test_reader::{Language, TestFile, Tests, language_of};
 
 use crate::Error;
-use crate::repository::task_git::TaskGit;
+use crate::repository::task_git::{Blobs, TaskGit};
 use crate::run::rust_tests::{self, RustFile};
 
 /// The largest file that is read, in bytes.
@@ -72,6 +72,7 @@ pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result
         commit,
     ]);
     let output = output.text()?;
+    let mut blobs = git.blobs();
     let mut fields = output.split_terminator('\0');
     while let (Some(entry), Some(path)) = (fields.next(), fields.next()) {
         let Some(reader) = Reader::of(path) else {
@@ -83,8 +84,8 @@ pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result
         };
         let file = TestFile {
             path: path.to_owned(),
-            before: tests_of(git, reader, old_mode, old_id),
-            after: tests_of(git, reader, new_mode, new_id),
+            before: tests_of(&mut blobs, reader, old_mode, old_id),
+            after: tests_of(&mut blobs, reader, new_mode, new_id),
         };
         match reader {
             Reader::Rust => files.rust.push(file),
@@ -94,17 +95,15 @@ pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result
     Ok(files)
 }
 
-fn tests_of(git: &TaskGit, reader: Reader, mode: &str, id: &str) -> Result<Tests, String> {
+fn tests_of(blobs: &mut Blobs<'_>, reader: Reader, mode: &str, id: &str) -> Result<Tests, String> {
     // Anything else is no file, a link, or another repository.
     if !mode.starts_with("100") {
         return Ok(Tests::default());
     }
-    let content = git
-        .blob(id, MAX_SIZE + 1)
-        .map_err(|error| format!("it could not be read: {error}"))?;
-    if content.len() > MAX_SIZE {
-        return Err(format!("it is larger than {} MiB", MAX_SIZE >> 20));
-    }
+    let content = blobs
+        .read(id, MAX_SIZE)
+        .map_err(|error| format!("it could not be read: {error}"))?
+        .ok_or_else(|| format!("it is larger than {} MiB", MAX_SIZE >> 20))?;
     let source = str::from_utf8(&content).map_err(|_| "it is not UTF-8".to_owned())?;
     reader.tests_in(source)
 }

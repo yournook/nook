@@ -222,6 +222,10 @@ pub enum Request {
     ShowTask {
         project: ProjectName,
         task: TaskId,
+        /// Without what is in the worktree now, and without a look for new commits on the branch,
+        /// for a client that shows neither.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        only_recorded: bool,
     },
     /// Reads a long text of a task. It answers with [`Response::TaskText`] messages, as the
     /// documentation of [`crate::protocol`] describes.

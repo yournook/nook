@@ -127,7 +127,35 @@ impl Connection {
         project: ProjectName,
         id: TaskId,
     ) -> anyhow::Result<TaskDetails> {
-        match self.request(&Request::ShowTask { project, task: id })? {
+        self.show_task(project, id, false)
+    }
+
+    /// Like [`Connection::task_details`], but only what is recorded. So the daemon asks no Git what
+    /// is in the worktree and on the branch now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::task_details`].
+    pub fn recorded_details(
+        &mut self,
+        project: ProjectName,
+        id: TaskId,
+    ) -> anyhow::Result<TaskDetails> {
+        self.show_task(project, id, true)
+    }
+
+    fn show_task(
+        &mut self,
+        project: ProjectName,
+        task: TaskId,
+        only_recorded: bool,
+    ) -> anyhow::Result<TaskDetails> {
+        let request = Request::ShowTask {
+            project,
+            task,
+            only_recorded,
+        };
+        match self.request(&request)? {
             Response::TaskDetails(details) => Ok(*details),
             other => Err(unexpected(other)),
         }

@@ -460,7 +460,7 @@ fn decide(here: &mut Here, id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
 /// Prints the last message of the agent of the task `id`: of `run`, or else of the
 /// latest run that has one.
 fn message(here: &mut Here, id: TaskId, run: Option<u32>) -> anyhow::Result<()> {
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let runs = &details.agent_runs;
     if let Some(run) = run
         && !runs.iter().any(|report| report.run == run)
@@ -506,7 +506,7 @@ fn message(here: &mut Here, id: TaskId, run: Option<u32>) -> anyhow::Result<()> 
 
 /// Prints the diff of the task `id`, or with `stat` its changed files.
 fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let Some(summary) = details.diff else {
         bail!(
             "task {id} is {} and has no diff; Nook records it after the agent has exited with code 0",
@@ -540,7 +540,7 @@ fn stop(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
         return Ok(());
     }
     if task.state != TaskState::Error {
-        if here.details(id)?.back_in_run.is_some() {
+        if here.recorded(id)?.back_in_run.is_some() {
             println!(
                 "stopped the conversation about task {id}, in which nothing happened. It is {} as before: {}",
                 task.state,

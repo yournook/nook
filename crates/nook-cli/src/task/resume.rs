@@ -56,7 +56,7 @@ pub fn resume(here: &mut Here, args: ResumeArgs) -> anyhow::Result<()> {
     })?;
     let is_resumed = if args.or_retry {
         // The daemon has taken it, so it is no failure if it cannot be asked now.
-        let runs = here.details(id).ok().map(|details| details.agent_runs);
+        let runs = here.recorded(id).ok().map(|details| details.agent_runs);
         runs.and_then(|runs| Some(runs.last()?.resumed))
     } else {
         Some(true)

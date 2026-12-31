@@ -197,7 +197,8 @@ impl Scheduler {
     }
 
     /// Everything that was recorded about the result of a task so far, what its agent or its gate
-    /// does, and what a person can do about it if it needs one.
+    /// does, and what a person can do about it if it needs one. Also what is in its worktree now,
+    /// and new commits on its branch are recorded.
     ///
     /// # Errors
     ///
@@ -208,10 +209,27 @@ impl Scheduler {
         id: TaskId,
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let logs = self.0.nook.task_logs(project, id);
-        let (this, name) = (self.clone(), project.clone());
         // First, because the details have the commits that it finds.
         let worktree_now = self.look_at_worktree(project, id).await;
+        let mut details = self.recorded_details(project, id).await?;
+        details.worktree_now = worktree_now;
+        Ok(details)
+    }
+
+    /// Like [`task_details`](Self::task_details), but without a look at the branch and the
+    /// worktree, for which Git reads every file.
+    ///
+    /// # Errors
+    ///
+    /// Fails as that does.
+    pub(crate) async fn recorded_details(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+    ) -> Result<TaskDetails, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let logs = self.0.nook.task_logs(project, id);
+        let (this, name) = (self.clone(), project.clone());
         let read = self.with_store(project, move |store| {
             let (details, known) = status::details_and(store, &logs, id, |task, history| {
                 let settings = this.settings_of(&name);
@@ -223,7 +241,6 @@ impl Scheduler {
             Ok((details, if_resumed, accepted?, task))
         });
         let (mut details, if_resumed, accepted, mut task) = read.await?;
-        details.worktree_now = worktree_now;
         details.take_resume(if_resumed);
         let activity = self.activities(project).await.get(&id).copied();
         let mut checks = details.unfinished_checks.iter();

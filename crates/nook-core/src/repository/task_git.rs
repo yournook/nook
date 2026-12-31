@@ -8,6 +8,7 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::run::refs) compares them.
 
+mod blobs;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod moved;
@@ -30,6 +31,7 @@ use crate::repository::git::{
     Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
 };
 use crate::repository::prepared::made::{LeftOut, is_below};
+pub(crate) use crate::repository::task_git::blobs::Blobs;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::system::error::describe;
 use crate::system::files::{file_error, is_gone, read_if_exists, remove, remove_dir};
@@ -323,9 +325,9 @@ impl TaskGit {
             .bytes()
     }
 
-    /// The content of the blob `id`, of which at most `limit` bytes are read.
-    pub(crate) fn blob(&self, id: &str, limit: usize) -> Result<Vec<u8>, Error> {
-        self.git(["cat-file", "blob", id]).bytes_up_to(limit)
+    /// Reads blobs of the repository.
+    pub(crate) fn blobs(&self) -> Blobs<'_> {
+        Blobs::new(self)
     }
 
     /// Fills the index with `commit`. Entries that stay the same keep what is

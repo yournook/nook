@@ -333,7 +333,12 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
         let listed = listed(scheduler, project).await.0;
         let listed = listed.into_iter().find(|task| task.id == id_of(id));
         let (project, task) = of(id);
-        let details = ask(Request::ShowTask { project, task }).await;
+        let details = ask(Request::ShowTask {
+            project,
+            task,
+            only_recorded: false,
+        })
+        .await;
         assert_eq!(details.reason, listed.unwrap().reason);
         details.reason
     };

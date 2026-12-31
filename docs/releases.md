@@ -32,7 +32,7 @@ If none of this changed, leave both as they are. Raise each one only once, howev
 UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
-For `0.1.0`, both have been raised for everything up to #479: `VERSION` is 60, and `PROTOCOL_VERSION` is 80. So a database from an earlier build of `main` is refused instead of being mistaken for one from the release.
+For `0.1.0`, raise both, `VERSION` to 60 and `PROTOCOL_VERSION` to 80. Then a database from an earlier build of `main` is refused instead of being mistaken for one from the release.
 
 ## Try the workflow
 

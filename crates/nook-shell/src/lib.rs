@@ -3,7 +3,7 @@
 //!
 //! [`take_apart`] never guesses. What depends on something that only happens when the line runs is
 //! a [`Part::Unknown`] or a [`Word::Unknown`]. It rather names a command that may not run, such as
-//! one after `false &&` or in a function that nothing calls, than leave one out.
+//! one in a function that nothing calls, than leave one out.
 //!
 //! It reads the syntax of `sh` and `bash`, and looks into the programs in `programs.rs`, such as
 //! `sudo` and `find -exec`. Any other program that runs a command, such as `make`, is only named

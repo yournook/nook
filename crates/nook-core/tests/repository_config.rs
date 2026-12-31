@@ -201,6 +201,13 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
         let module = read(&module);
         assert!(module.contains(&declared), "{}", file.display());
     }
+    // A build script compiles this program, so Cargo does not tell the script about it.
+    let waiter = "crates/nook-test-support/waiter.rs";
+    let code = read(Path::new(waiter));
+    let file = { code.split("#[path = \"../").nth(1) }.and_then(|rest| rest.split('"').next());
+    let file = file.expect("it takes in a file of another package");
+    let known = format!("\"crates/{file}\": \"{waiter}\"");
+    assert!(script.contains(&known), "{known}");
 }
 
 #[test]

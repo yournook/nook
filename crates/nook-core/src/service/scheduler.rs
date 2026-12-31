@@ -622,6 +622,7 @@ impl Scheduler {
         failure: &str,
     ) -> Result<(), Error> {
         let (project, reason) = (project.clone(), describe(error));
+        tracing::info!(%project, task = %id, reason, "the run ended with an error");
         // Only a step that waited for the start of its project leaves this to be recorded here.
         let by_user = matches!(error, Error::Interrupted { .. });
         self.until_store_works(id, failure, move |this| {

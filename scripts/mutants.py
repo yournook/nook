@@ -93,6 +93,9 @@ ONLY_MACOS = [
     "crates/nook-test-support/src/locked.rs",
 ]
 
+# A file that is also in a program which a build script compiles, and where that program begins.
+ALSO_IN = {"crates/nook-core/src/system/launch/wait.rs": "crates/nook-test-support/waiter.rs"}
+
 # Goes to the end of each library and program with mutants. `on` returns the number of the mutant that
 # is on, or 0. Without one, `here` notes the first time that a process gets to a place.
 SWITCH = """
@@ -501,6 +504,8 @@ def build(diff):
                 for root in (source_dir / "lib.rs", source_dir / "main.rs"):
                     if root.is_file():
                         roots[str(root)] = root
+                if file in ALSO_IN:
+                    roots[ALSO_IN[file]] = Path(ALSO_IN[file])
             for name, root in roots.items():
                 before.setdefault(name, root.read_text())
         # The first command takes less time, and finds nearly all that do not compile.

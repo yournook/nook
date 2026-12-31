@@ -71,9 +71,8 @@ const MARKER: &[u8] = b"NOOK_ENV_BEGIN\0";
 /// The variables of a task, set in every process of the task.
 #[derive(Debug, Clone, Copy)]
 pub struct TaskVariables<'a> {
-    /// `NOOK_TASK_ID`. `None` for a [trial](crate::run::trial), which gets the number 0. No task
-    /// has that one, so a database that is named after it is never that of a task.
-    pub id: Option<TaskId>,
+    /// `NOOK_TASK_ID`.
+    pub id: TaskId,
     /// `NOOK_WORKTREE`.
     pub worktree: &'a Path,
     /// `NOOK_PROJECT`. This is the internal name of the project, not the name
@@ -310,7 +309,7 @@ impl Environment {
     /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
     /// value as it was written, because it must not differ between tasks.
     pub(crate) fn of_task(&self, id: TaskId, project: &ProjectName) -> Self {
-        let number = number(Some(id));
+        let number = id.to_string();
         let values = self.values_of(&number, project);
         Self {
             variables: values.map(|(name, value)| (name.clone(), value)).collect(),
@@ -346,15 +345,14 @@ impl Environment {
     }
 
     /// Makes `command`, which works in `project` outside of any task, run with this environment. A
-    /// value gets the number 0 where one for a task has its own.
+    /// value gets the number 0 where one for a task has its own. No task has that one, so a
+    /// database that is named after it is never that of a task.
     pub(crate) fn apply_outside_tasks(
         &self,
         command: &mut std::process::Command,
         project: &ProjectName,
     ) {
-        command
-            .env_clear()
-            .envs(self.values_of(&number(None), project));
+        command.env_clear().envs(self.values_of("0", project));
         for name in TASK_VARIABLES {
             command.env_remove(name);
         }
@@ -367,7 +365,7 @@ impl Environment {
     /// The values are those [of the task](Self::of_task).
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
         let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
-        let number = number(task.id);
+        let number = task.id.to_string();
         command
             .env_clear()
             .envs(self.values_of(&number, task.project))
@@ -388,11 +386,6 @@ impl Environment {
         }
         command
     }
-}
-
-/// The value of `NOOK_TASK_ID` for the task `id`, see [`TaskVariables::id`].
-fn number(id: Option<TaskId>) -> String {
-    id.map_or_else(|| "0".to_owned(), |id| id.to_string())
 }
 
 #[cfg(test)]

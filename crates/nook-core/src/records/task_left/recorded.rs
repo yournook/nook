@@ -1,4 +1,4 @@
-//! What the steps of a task or a trial have left according to its records, and whether they can
+//! What the steps of a task have left according to its records, and whether they can
 //! have left something that nobody can name.
 //!
 //! A step that left something that Nook could not find has recorded an empty list. That does not
@@ -53,16 +53,18 @@ impl RecordedLeft {
         found
     }
 
-    /// The current boot if something can still run that a step left and that nobody can name.
+    /// Whether something can still run in the current boot that a step left and that nobody can
+    /// name.
     ///
     /// # Errors
     ///
     /// Fails if there is such a step and the boot ID cannot be read.
-    pub(crate) fn unknown_in_this_boot(&self) -> Result<Option<String>, Error> {
+    pub(crate) fn has_unknown_in_this_boot(&self) -> Result<bool, Error> {
         if self.unknown_in.is_empty() {
-            return Ok(None);
+            return Ok(false);
         }
-        Ok(Some(this_boot()?).filter(|this| self.is_unknown_in(this)))
+        let this = boot_id().map_err(|error| Error::failed("could not read the boot ID", error))?;
+        Ok(self.is_unknown_in(&this))
     }
 
     /// Whether something of this may still run. It was left by the steps of `task`.
@@ -74,12 +76,14 @@ impl RecordedLeft {
         if self.processes.is_empty() && self.unknown_in.is_empty() {
             return Ok(false);
         }
-        if self.unknown_in_this_boot()?.is_some() {
+        if self.has_unknown_in_this_boot()? {
             return Ok(true);
         }
         // Where a process works does not matter here.
-        let (whose, dir) = (task.id.into(), &task.worktree);
-        let runs = Owner::new(whose, dir, dir, self.processes).has_any().await;
+        let dir = &task.worktree;
+        let runs = Owner::new(Some(task.id), dir, dir, self.processes)
+            .has_any()
+            .await;
         runs.map_err(|error| Error::failed("could not list what runs", error))
     }
 
@@ -87,11 +91,6 @@ impl RecordedLeft {
         let mut boots = self.unknown_in.iter();
         boots.any(|boot| boot.as_ref().is_none_or(|boot| boot == this))
     }
-}
-
-/// The ID of the current boot of the computer.
-pub(crate) fn this_boot() -> Result<String, Error> {
-    boot_id().map_err(|error| Error::failed("could not read the boot ID", error))
 }
 
 #[cfg(test)]

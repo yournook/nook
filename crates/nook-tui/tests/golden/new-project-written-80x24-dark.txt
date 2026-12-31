@@ -4,9 +4,9 @@
 
 
 
+
   ╭─ Commit nook.toml ─────────────────────────────────────────────────── ✕ ─╮
   │ Added shop.                                                              │
-  │ `nook init --try` tries its gates later.                                 │
   │                                                                          │
   │ Review nook.toml, then commit it to the default branch. Nook reads it    │
   │ only from there.                                                         │
@@ -29,9 +29,9 @@ fggggfhkhhhhhhfffffffffffffffffffffffffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
 ................................................................................
 ................................................................................
 ................................................................................
+................................................................................
 ..aafbbbbbbfbbbbbbbbbfaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaahihaa..
 ..afgggggfgggggffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
-..afcccccfccccfccccccfcccccfcccfcccccfccccccfffffffffffffffffffffffffffffffffa..
 ..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
 ..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..
 ..affffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffa..

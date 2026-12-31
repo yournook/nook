@@ -101,8 +101,7 @@ pub struct TaskDetails {
     pub task: TaskReport,
     /// The worktree directory. It exists only while the task has a worktree.
     pub worktree: PathBuf,
-    /// The name of the agent of its last run, or `None` for a task without one, in which
-    /// Nook tries the gates.
+    /// The name of the agent of its last run.
     pub agent: Option<String>,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,

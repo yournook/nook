@@ -139,7 +139,6 @@ impl Engine {
                 return Ok(Reply::Usage(self.meter.watch(s.accounts())));
             }
             Request::WatchProjects => return Ok(Reply::Projects(s.watch_projects())),
-            Request::TryGates { dir } => return Ok(Reply::Trial(s.try_gates(dir).await?)),
             Request::RefreshProjects => {
                 s.projects_changed();
                 Response::RefreshRequested
@@ -223,9 +222,6 @@ impl Engine {
             },
             Request::ShowHistory { project, task } => {
                 Response::TaskHistory(s.timeline(&project, task).await?)
-            }
-            Request::ShowProjectHistory { project } => {
-                Response::ProjectHistory(s.project_history(&project).await?)
             }
             Request::CleanTask { project, task } => {
                 Response::TaskCleaned(s.clean(project, task).await?)

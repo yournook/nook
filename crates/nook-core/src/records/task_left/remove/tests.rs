@@ -8,10 +8,10 @@ use crate::system::logging::logged;
 fn the_log_does_not_claim_that_a_process_goes_on() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let project = "app".parse().unwrap();
-    let directory = task_dir::create(&nook, &project, Whose::Trial).unwrap();
+    let (project, id) = ("app".parse().unwrap(), TaskId::new(1).unwrap());
+    let directory = task_dir::create(&nook, &project, id).unwrap();
 
-    let remove = || remove_temporary(&nook, &project, Whose::Trial, NeededBy::Process);
+    let remove = || remove_temporary(&nook, &project, id, NeededBy::Process);
     let ((), log) = logged(remove);
 
     assert!(directory.exists());

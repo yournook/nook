@@ -829,13 +829,7 @@ when the daemon starts, after each task that was closed, and every 24 hours. It 
 processes once for all tasks, and each task that has something goes through the steps of #497,
 under the lock of its project. It asks `lsof` about every process, with the same limit of 20 s,
 to name in the log who still works in a worktree that is gone. When the daemon stops, nothing
-waits for this, and the next one looks at its start. A trial of the gates has the same rules, with
-`NOOK_TASK_ID=0`. Its records go with it, so the names of the processes that its steps left are
-kept in `~/.nook/projects/<project>/trial-left.json` while one goes on. If the records cannot be
-read, or say that a step left something unknown in this boot, this file says so with the ID of the
-boot, and the temporary files stay until the computer starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
-because a server of an earlier one can still use the files there. All of them go together once
-nothing of the trials runs.
+waits for this, and the next one looks at its start.
 
 `git worktree remove` deletes the files one after the other and forgets the worktree last. If it
 is cut short, Git still knows the worktree, and the next drop would commit the files that are gone
@@ -1146,7 +1140,7 @@ already, it is not asked again after half of the time for questions, because the
 What cannot be proved in this time is not stopped yet, and the daemon [looks at it again](#a-busy-machine-after-a-crash). If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
 slow disk must not be why a process goes on.
 
-What the daemon does itself has no limit, such as removing a trial with much build output, or waiting for a database that another
+What the daemon does itself has no limit, such as waiting for a database that another
 program has locked. It must not stay half done. If that takes longer than the command waits, the command says that a daemon
 runs and can still be starting, and where its log is. The socket does not open earlier: a command would only wait for its answer
 instead, for the same 10 seconds, or see tasks as running that no daemon runs. The command does not wait longer either, because
@@ -1212,8 +1206,8 @@ at the latest. If everything was said at the start and what was proven has ended
 - **You can pull meanwhile.** The daemon serves you already, so it asks the remote [whether a branch that moved was only
   pulled](security-model.md#what-nook-protects), as after each step. It does not ask if the worktree cannot be opened, so that nobody knows whether a setting changed, or if
   something of the task may still run. Then a person has to look. A daemon that starts does not ask, because you would wait for the answer.
-- **A teardown and the trial of a project** are recorded at the start as something that may still run, because their files can go
-  at any moment. If they are proven later, they are stopped. The record stays, and so do the temporary files until the computer starts again.
+- **A teardown** is recorded at the start as something that may still run, because its files can go
+  at any moment. If it is proven later, it is stopped. The record stays, and so do the temporary files until the computer starts again.
   Without the start of its leader, such a group is not looked at again: the environment of the task would also fit its next step.
   If this daemon ends before that, the next one does not look for the group again, because its record says that it was left running.
 - **If you stop a waiting task,** it ends after the look that is going on or the next one. If nobody could say what runs of it, that is recorded, and Nook

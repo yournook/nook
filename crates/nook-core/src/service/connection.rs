@@ -9,7 +9,6 @@
 
 use std::future::pending;
 use std::io;
-use std::pin::pin;
 
 use tokio::io::{
     AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, copy, sink,
@@ -19,7 +18,6 @@ use tokio::task::spawn_blocking;
 
 use crate::run::account::sign_in::{NotAdded, SigningIn};
 use crate::run::terminal::Attachment;
-use crate::run::trial::Watched;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
@@ -95,8 +93,6 @@ pub(crate) enum Closed {
     SubscriptionFailed,
     /// The session or the sign-in that the client was attached to has ended.
     SessionEnded,
-    /// The trial that the client started is over, also if the client stopped it.
-    TrialOver,
 }
 
 /// Serves one connection of `peer` until the client closes it: each line gets one
@@ -110,7 +106,7 @@ pub(crate) enum Closed {
 /// when the subscription cannot read the event store.
 ///
 /// A session takes over the connection too, until it ends or the client closes the
-/// connection. So does a sign-in, and a trial, which goes on sending while it stops.
+/// connection. So does a sign-in.
 ///
 /// # Errors
 ///
@@ -177,7 +173,6 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
                 };
                 return converse(&mut reader, &mut writer, attachment, last).await;
             }
-            Reply::Trial(trial) => return show_trial(&mut reader, &mut writer, trial).await,
         };
         write_all(&mut writer, std::slice::from_ref(&response)).await?;
         if response.stops_the_daemon() {
@@ -302,30 +297,6 @@ async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     tokio::select! {
         closed = showing => closed,
         closed = typing => closed,
-    }
-}
-
-/// Writes the messages of `trial` to its end. Stops it when the input ends, and also if the
-/// client is gone, because a failed write drops it.
-async fn show_trial<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-    reader: &mut R,
-    writer: &mut W,
-    mut trial: Watched,
-) -> io::Result<Closed> {
-    let mut discard = sink();
-    let mut input = pin!(copy(reader, &mut discard));
-    let mut is_open = true;
-    loop {
-        tokio::select! {
-            message = trial.next() => match message {
-                Some(message) => write_all(writer, &[message]).await?,
-                None => return Ok(Closed::TrialOver),
-            },
-            _ = &mut input, if is_open => {
-                is_open = false;
-                trial.stop();
-            }
-        }
     }
 }
 

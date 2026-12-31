@@ -10,10 +10,9 @@ use nook_protocol::paths::NookDir;
 use nook_protocol::text::one_line;
 
 use crate::Message;
-use crate::ReadOldPlace;
 use crate::app::{App, Bottom};
 use crate::keys::label;
-use crate::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look};
+use crate::ui_settings::{InUse, Look, Said, Setting, UI_FILE, look};
 
 /// How long it is from one look at the file to the next.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -44,44 +43,35 @@ impl Watch {
 }
 
 /// Tells `sender` each change of the file after `told`, until the UI is gone.
-pub(crate) fn watch(nook: &NookDir, old_place: ReadOldPlace, told: Look, sender: &Sender<Message>) {
+pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
     let last = told.clone();
     let mut watch = Watch { told, last };
     loop {
         thread::sleep(PAUSE);
-        if let Some(now) = watch.next(look(nook)) {
-            let message = Message::Settings(now, old_place(nook));
-            if sender.send(message).is_err() {
-                return;
-            }
+        if let Some(now) = watch.next(look(nook))
+            && sender.send(Message::Settings(now)).is_err()
+        {
+            return;
         }
     }
 }
 
 impl App {
-    /// Uses the settings that there are when the UI starts. Says what is wrong with them, and
-    /// that some are in the old place.
-    pub(crate) fn begin_with_settings(&mut self, look: &Look, old: OldPlace) {
-        let (settings, wrong) = InUse::begin(look, old);
-        let old_place = settings.about_the_old_place().map(Bottom::Message);
+    /// Uses the settings that there are when the UI starts. Says what is wrong with them.
+    pub(crate) fn begin_with_settings(&mut self, look: &Look) {
+        let (settings, wrong) = InUse::begin(look);
         *self.settings = settings;
         self.use_settings();
         if let Some(wrong) = first_of(&wrong) {
             self.bottom = Bottom::Wrong(wrong);
         }
-        if self.bottom == Bottom::Keys {
-            self.bottom = old_place.unwrap_or(Bottom::Keys);
-        } else {
-            self.later = old_place;
-        }
     }
 
     /// Uses the file as it is now. What there is to say takes the place only of what was said
     /// about the file before, because the user may not have read anything else yet.
-    pub(crate) fn settings_changed(&mut self, look: &Look, old: OldPlace) {
-        let advice = self.settings.about_the_old_place().map(Bottom::Message);
+    pub(crate) fn settings_changed(&mut self, look: &Look) {
         let keys = self.settings.keys().clone();
-        let said = self.settings.change(look, old);
+        let said = self.settings.change(look);
         self.use_settings();
         // Their text can name keys.
         self.settle_details();
@@ -99,16 +89,6 @@ impl App {
             && text.starts_with(UI_FILE)
         {
             self.bottom = Bottom::Keys;
-        }
-        // It has been followed, or is about other tables now.
-        let advice_now = self.settings.about_the_old_place().map(Bottom::Message);
-        if advice.is_some() && advice != advice_now {
-            if Some(&self.bottom) == advice.as_ref() {
-                self.bottom = advice_now.clone().unwrap_or(Bottom::Keys);
-            }
-            if self.later == advice {
-                self.later = advice_now;
-            }
         }
         self.about_settings = Some(Box::new(match self.about_settings.take() {
             Some(before) => before.and_then(said),

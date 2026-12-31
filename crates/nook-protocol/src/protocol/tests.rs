@@ -97,7 +97,6 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "count_operations",
         "list_commits",
         "show_history",
-        "show_project_history",
         "list_projects",
         "find_project",
         "list_agents",

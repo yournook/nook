@@ -72,7 +72,7 @@ fn ignores_sigterm() -> String {
 
 fn owner(named: Vec<LeftProcess>) -> Owner {
     Owner {
-        id: 7,
+        id: TaskId::new(7),
         worktree: "/n/worktrees/app/login".into(),
         places: ["/n/worktrees/app/login", "/n/tmp/app/7"].map(PathBuf::from),
         named,

@@ -49,7 +49,6 @@ impl Patience {
             | Request::WatchUsage
             | Request::AddAccount { .. }
             | Request::WatchProjects
-            | Request::TryGates { .. }
             // The user sets the limit of the teardown, up to days.
             | Request::CleanTask { .. }
             | Request::DropTask { .. }
@@ -97,7 +96,6 @@ impl Patience {
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ShowHistory { .. }
-            | Request::ShowProjectHistory { .. }
             | Request::ChangeTask { .. }
             | Request::EditPrompt { .. }
             | Request::DeclineResume { .. }

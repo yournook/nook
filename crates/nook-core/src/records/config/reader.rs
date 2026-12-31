@@ -9,7 +9,6 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use nook_protocol::limit;
-use nook_protocol::ui_settings::{Setting, TABLES};
 use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
@@ -41,9 +40,6 @@ const AGENT_IS_A_LIST: &str =
     "the agents are a list: write [[agent]] and give it a `name`, such as name = \"main\"";
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
      keep its keys";
-
-/// The same for a setting whose place is `ui.toml`.
-const IS_FOR_THE_SCREEN: &str = "belongs to each person, so it can only be set in ~/.nook/ui.toml";
 
 const IS_FOR_ALL_AGENTS: &str =
     "is for the agents of every project, so it can only be set in ~/.nook/nook.toml";
@@ -127,9 +123,6 @@ impl Reader {
                 "retry",
                 "worktree",
                 "env",
-                "notify",
-                "clipboard",
-                "screen",
                 "update",
             ],
         );
@@ -149,7 +142,6 @@ impl Reader {
             retry: self.retry(root),
             worktree: self.worktree(root),
             env: self.env(root),
-            ui: self.ui(root),
             update: self.update(root),
         }
     }
@@ -503,23 +495,6 @@ impl Reader {
             low_label: self.text(table, path, "low_label"),
             agent: self.text(table, path, "agent"),
         }
-    }
-
-    /// The settings of the screen, whose old place this is.
-    fn ui(&mut self, root: &Table) -> BTreeMap<Setting, bool> {
-        let mut chosen = BTreeMap::new();
-        for name in TABLES {
-            let settings = Setting::IN_THE_OLD_PLACE.into_iter();
-            let settings = settings.filter(|setting| setting.name().0 == name);
-            let known: Vec<_> = settings.clone().map(|setting| setting.name().1).collect();
-            let table = self.only_home(root, name, &known, IS_FOR_THE_SCREEN);
-            for setting in settings {
-                let key = setting.name().1;
-                let is_on = self.get(table, name, key, "a boolean", Value::as_bool);
-                chosen.extend(is_on.map(|is_on| (setting, is_on)));
-            }
-        }
-        chosen
     }
 
     fn update(&mut self, root: &Table) -> Update {

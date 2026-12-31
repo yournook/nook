@@ -28,7 +28,7 @@ pub(super) fn remove(
     keeper: Keeper<'_>,
 ) -> Result<Option<String>, Error> {
     let force = &["--force"];
-    let moved = match task_dir::take_in(keeper.nook, keeper.project, keeper.whose, worktree) {
+    let moved = match task_dir::take_in(keeper.nook, keeper.project, keeper.id, worktree) {
         Ok(moved) => moved,
         Err(error) => {
             // Such as on a full disk, where removing it is what helps.

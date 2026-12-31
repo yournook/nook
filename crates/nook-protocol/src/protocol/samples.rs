@@ -20,7 +20,6 @@ mod limit_wait;
 mod note_issue;
 mod operation;
 mod project;
-mod project_history;
 mod prompt;
 mod pull_request;
 pub mod queue;
@@ -83,7 +82,6 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("operation", operation::all()),
         ("prepared", Samples::of_events(crate::prepared::event::samples::all())),
         ("project", project::all()),
-        ("project_history", project_history::all()),
         ("projects", crate::project::protocol::samples::all()),
         ("prompt", prompt::all()),
         ("pull_request", pull_request::all()),
@@ -104,7 +102,6 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("task_text", crate::task_text::samples::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
         ("timeline", timeline::all()),
-        ("trial", crate::trial::protocol::samples::all()),
         ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),
     ]

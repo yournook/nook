@@ -21,7 +21,7 @@ $ nook task history 24
 - **The last 200 entries are shown.** If there are more, the first line says how many older ones are not shown.
 - A task to which nothing of this has happened prints `task 24 has never stopped`.
 
-With `--json`, the command prints [the same entries as JSON](status-json/history.md). The details of a task in the terminal UI [show them too](terminal-ui/history.md). When and why [a project was stopped](project-history.md) has a command of its own.
+With `--json`, the command prints [the same entries as JSON](status-json/history.md). The details of a task in the terminal UI [show them too](terminal-ui/history.md).
 
 ## What the entries say
 

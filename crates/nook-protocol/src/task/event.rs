@@ -27,11 +27,10 @@ pub struct TaskCreated {
     pub state: TaskState,
     /// Why the task starts in that state.
     pub reason: String,
-    /// What the user wrote. `None` if they started a conversation without a prompt, and for a
-    /// [trial](crate::trial) of the gates.
+    /// What the user wrote. `None` if they started a conversation without a prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
-    /// The name of the agent. `None` for a [trial](crate::trial) of the gates, which runs none.
+    /// The name of the agent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
     /// The files that the user expects the task to change. Empty if the user gave

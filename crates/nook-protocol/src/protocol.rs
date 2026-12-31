@@ -83,12 +83,6 @@
 //! after `attach`. Only the last one is `account_added`, or an `error` if there is no account. A
 //! client cancels the sign-in by closing the connection.
 //!
-//! `try_gates` takes over the connection too. The daemon sends a `trial` message for each
-//! thing that happens. The last one is `over`, or an `error` if the trial could not go on,
-//! and the daemon then closes the connection. A client stops the trial by closing the
-//! connection. If it closes only its sending side, it still gets the last messages, and knows
-//! that the processes and the worktree are gone.
-//!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
 //! The handshake messages (`hello`, `welcome` and the `version_mismatch`
@@ -130,7 +124,6 @@ use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
-use crate::project_history::ProjectHistory;
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
@@ -144,7 +137,6 @@ use crate::task_text::{TaskText, TextPiece};
 use crate::terminal::TerminalSize;
 pub use crate::terminal::protocol::*;
 use crate::timeline::Timeline;
-pub use crate::trial::protocol::*;
 use crate::usage::Usage;
 pub use crate::worktree::protocol::*;
 use crate::worktree::{DropOutcome, Outcome};
@@ -574,15 +566,6 @@ pub enum Request {
         #[serde(default)]
         without_sign_out: bool,
     },
-    /// Runs the setup and the gates once, in a worktree that is removed afterwards, and
-    /// takes over the connection. These are commands of the project, so it is sent only after
-    /// the user agreed. It answers with [`Response::Trial`] messages, or with an error if it
-    /// is refused.
-    TryGates {
-        /// A directory in the working tree whose commit and `nook.toml` are tried, the file
-        /// as it is there.
-        dir: PathBuf,
-    },
     /// Deletes the logs of one closed task, or of all of them. It answers
     /// [`Response::LogsDeleted`].
     DeleteLogs {
@@ -713,11 +696,6 @@ pub enum Request {
     ClearLead {
         project: ProjectName,
     },
-    /// Asks when and why a project was stopped and started. It answers
-    /// [`Response::ProjectHistory`].
-    ShowProjectHistory {
-        project: ProjectName,
-    },
     /// Tells what an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
     /// An operation that the agent asks about must not happen then, nor after any other
@@ -769,7 +747,6 @@ impl Request {
             | Self::CountOperations { .. }
             | Self::ListCommits { .. }
             | Self::ShowHistory { .. }
-            | Self::ShowProjectHistory { .. }
             | Self::ListProjects { .. }
             | Self::FindProject { .. }
             | Self::ListAgents { .. }
@@ -825,7 +802,6 @@ impl Request {
             | Self::UseAccount(_)
             | Self::RenameAccount { .. }
             | Self::RemoveAccount { .. }
-            | Self::TryGates { .. }
             | Self::DeleteLogs { .. }
             | Self::RenameProject { .. }
             | Self::ArrangeProject { .. }
@@ -961,8 +937,6 @@ pub enum Response {
     },
     /// The answer to [`Request::ShowHistory`].
     TaskHistory(Timeline),
-    /// The answer to [`Request::ShowProjectHistory`].
-    ProjectHistory(ProjectHistory),
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
@@ -1081,7 +1055,6 @@ pub enum Response {
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     SessionEnded,
-    Trial(TrialProgress),
     /// The request failed. The connection stays open, unless a subscription
     /// failed.
     Error {

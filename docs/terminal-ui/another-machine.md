@@ -9,7 +9,7 @@ The name is one that `ssh` knows, such as a `Host` of your `~/.ssh/config`, or `
 
 Nook runs `ssh` with your settings and keys. The daemon there opens no port. If no daemon runs there, Nook starts one.
 
-- **You see which machine it is.** The first row of the terminal UI begins with `on build-server`, also while a dialog is open. The list of projects has the name at its top. A long name is cut. What runs commands, such as trying the gates or agreeing to an issue, names the machine too. One terminal UI shows one machine. For another one, open Nook in another terminal.
+- **You see which machine it is.** The first row of the terminal UI begins with `on build-server`, also while a dialog is open. The list of projects has the name at its top. A long name is cut. What runs commands, such as agreeing to an issue, names the machine too. One terminal UI shows one machine. For another one, open Nook in another terminal.
 - **You log in once.** `ssh` may ask for a passphrase, or whether you trust the machine. The connection stays open for a minute after its last use, so the next command does not ask again. If the path of `~/.nook` is too long for this, or has a space in it, each connection logs in by itself, which needs a key that asks nothing. So does each one beyond those that the machine allows for one login, which are 10 if its `MaxSessions` is not set. The terminal UI has one for each project.
 - **If Nook is not installed there, you are asked.** After a yes, Nook runs [`install.sh`](../install.md) there, for the version that you use. Without a terminal, the command fails instead.
 - **The versions have to fit.** If the daemon there speaks another protocol, Nook says which machine to update. It never stops a daemon that has active tasks.
@@ -39,7 +39,7 @@ The program that you run reads these itself, from your own machine:
 | Not offered | What to do instead |
 |---|---|
 | Opening a file of a worktree in an editor. Nook does not do that on one machine either. | Read [the changes in the details](details.md), or log in to the machine and open the worktree that `nook status <id>` names |
-| `nook init`, also with `--try` | Add the project with [`n` in the list of projects](projects.md), which writes the same `nook.toml` and tries the gates, or run it on the machine of the daemon |
+| `nook init` | Add the project with [`n` in the list of projects](projects.md), which writes the same `nook.toml`, or run it on the machine of the daemon |
 | `nook project relocate` | Run it on the machine of the daemon |
 | `nook daemon` and `nook self` | Run them on the machine that they are about |
 

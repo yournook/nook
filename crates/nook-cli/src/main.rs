@@ -4,7 +4,6 @@ mod account;
 mod board;
 mod daemon;
 mod group;
-mod history;
 mod hook;
 mod host;
 mod init;
@@ -174,7 +173,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
     match command {
         None => return board::open(daemon),
         Some(Command::Ui(args)) => return ui::run(&args),
-        Some(Command::Init(args)) => return init::init(args),
+        Some(Command::Init(args)) => init::init(args)?,
         Some(Command::Run(args)) => return run::run(daemon, args),
         Some(Command::Status(args)) => status::status(daemon, args)?,
         Some(Command::Project { action }) => project::run(daemon, action)?,

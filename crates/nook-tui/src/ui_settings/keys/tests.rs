@@ -10,7 +10,7 @@ fn problems(file: &str) -> Vec<String> {
 
 fn keys(file: &str) -> Keys {
     let look = Look::Text(file.to_owned());
-    InUse::begin(&look, Ok([].into())).0.keys().clone()
+    InUse::begin(&look).0.keys().clone()
 }
 
 /// The actions whose keys are not their defaults, as the file has them. Those of a window have its
@@ -611,7 +611,7 @@ fn what_has_no_key_in_only_some_windows_is_said_with_them() {
 #[test]
 fn a_line_for_all_windows_that_counts_in_none_takes_no_key_away() {
     let keys = |file: &str| {
-        let (settings, wrong) = InUse::begin(&Look::Text(file.to_owned()), Ok([].into()));
+        let (settings, wrong) = InUse::begin(&Look::Text(file.to_owned()));
         (settings.keys().clone(), wrong)
     };
     let one = "[keys.board]\ndecided = \"s\"\n";
@@ -766,8 +766,8 @@ fn a_quote_is_written_as_the_file_needs_it() {
 #[test]
 fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     let look = |text: &str| Look::Text(text.to_owned());
-    let mut settings = InUse::begin(&look(""), Ok([].into())).0;
-    let mut change = |text: &str| settings.change(&look(text), Ok([].into()));
+    let mut settings = InUse::begin(&look("")).0;
+    let mut change = |text: &str| settings.change(&look(text));
     let approve = |keys: &str| vec![(KeyName::from(KeyAction::Approve), keys.to_owned())];
 
     let first = change("[keys.board]\napprove = \"w\"\n");

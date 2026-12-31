@@ -5,7 +5,7 @@
 //! events are taken in one after the other, which [`crate::records::task::fold`] does. The stores
 //! that are opened from the same [`Stores`] keep the result together, so that each event is
 //! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub,
-//! whether the project is [stopped](stop) and [was before](project_history), [the refs](refs_read)
+//! whether the project is [stopped](stop), [the refs](refs_read)
 //! that each run that is still on read before it, and [what Nook wrote](issue_reports) to the
 //! issues of the tasks.
 //!
@@ -22,7 +22,6 @@ pub(crate) mod fixture;
 mod issue_reports;
 mod issues;
 pub(crate) mod kept;
-mod project_history;
 mod readable;
 mod refs_read;
 mod stop;

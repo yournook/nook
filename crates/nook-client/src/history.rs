@@ -1,9 +1,5 @@
-//! The text of the history of a task and of a project, the same on the command line and in the
-//! terminal UI.
+//! The text of the history of a task, the same on the command line and in the terminal UI.
 
-use std::time::SystemTime;
-
-use nook_protocol::project_history::ProjectHistory;
 use nook_protocol::task::TaskId;
 use nook_protocol::timeline::Timeline;
 use unicode_width::UnicodeWidthStr as _;
@@ -50,52 +46,10 @@ pub enum Part {
     Told,
 }
 
-/// What both histories have in an entry.
-struct Entry<'a> {
-    at: SystemTime,
-    sign: char,
-    word: &'static str,
-    reason: Option<&'a str>,
-    told: Option<&'a str>,
-}
-
 /// The `history` of the task `id`.
 #[must_use]
 pub fn of_task(id: TaskId, history: &Timeline, now: Now<'_>, room: Room) -> Vec<Line> {
-    let entries = history.entries.iter().map(|entry| Entry {
-        at: entry.at,
-        sign: entry.what.sign(),
-        word: entry.what.word(),
-        reason: entry.reason.as_deref(),
-        told: entry.told.as_deref(),
-    });
-    let nothing = format!("task {id} has never stopped");
-    lines(entries, history.left_out, nothing, now, room)
-}
-
-/// The `history` of the project that people call `name`.
-#[must_use]
-pub fn of_project(name: &str, history: &ProjectHistory, now: Now<'_>, room: Room) -> Vec<Line> {
-    let entries = history.entries.iter().map(|entry| Entry {
-        at: entry.at,
-        sign: entry.sign(),
-        word: entry.word(),
-        reason: entry.reason.as_deref(),
-        told: None,
-    });
-    let nothing = format!("no stop of the project \"{}\" is known", one_line(name));
-    lines(entries, history.left_out, nothing, now, room)
-}
-
-/// The lines of `entries`, before which `left_out` others are not shown, or `nothing` if there is
-/// none.
-fn lines<'a>(
-    entries: impl Iterator<Item = Entry<'a>>,
-    left_out: usize,
-    nothing: String,
-    now: Now<'_>,
-    room: Room,
-) -> Vec<Line> {
+    let left_out = history.left_out;
     let mut lines = Vec::new();
     let mut add = |entry, part, indent, texts: Vec<String>| {
         lines.extend(texts.into_iter().map(|text| Line {
@@ -106,8 +60,9 @@ fn lines<'a>(
         }));
     };
     let mut last_day = now.day_and_time(now.at).map(|(day, _)| day);
-    let mut entries = (left_out..).zip(entries).peekable();
-    if entries.peek().is_none() {
+    let entries = (left_out..).zip(&history.entries);
+    if history.entries.is_empty() {
+        let nothing = format!("task {id} has never stopped");
         add(0, Part::Heading, 0, vec![nothing]);
     }
     if left_out > 0 {
@@ -123,9 +78,9 @@ fn lines<'a>(
             last_day = day;
         }
         let time = time.unwrap_or_else(|| "--:--".to_owned());
-        let begin = format!("{time}  {} {}", entry.sign, entry.word);
-        let part = Part::Entry(entry.sign);
-        match entry.reason {
+        let begin = format!("{time}  {} {}", entry.what.sign(), entry.what.word());
+        let part = Part::Entry(entry.what.sign());
+        match entry.reason.as_deref() {
             None => add(number, part, 0, vec![begin]),
             Some(reason) if room.is_narrow => {
                 add(number, part, 0, vec![begin]);
@@ -137,7 +92,7 @@ fn lines<'a>(
                 add(number, part, REASON, broken(&begin, reason, room.columns));
             }
         }
-        if let Some(told) = entry.told {
+        if let Some(told) = &entry.told {
             let begin = format!("{}told: ", " ".repeat(TIME));
             let texts = broken(&begin, told, room.columns);
             add(number, Part::Told, begin.width(), texts);

@@ -110,6 +110,6 @@ fn the_next_daemon_removes_what_a_task_left_whose_daemon_was_killed() {
     assert!(!temporary.exists());
     let line = log.lines().find(|line| line.contains(says));
     let line = line.expect("it is there");
-    assert!(line.contains("whose=task 1"), "{line}");
+    assert!(line.contains("task=1"), "{line}");
     assert!(line.contains(" MB\""), "{line}");
 }

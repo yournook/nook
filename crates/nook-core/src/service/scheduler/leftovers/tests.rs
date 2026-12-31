@@ -14,7 +14,6 @@ use super::super::fixture::{
     App, DO_NOTHING, leaves_alone, that_leaves, until, until_ended, was_woken,
 };
 use super::*;
-use crate::records::config::load_project;
 use crate::records::store::EventStore;
 use crate::records::store::fixture::created;
 use crate::records::transition::Trigger;
@@ -24,9 +23,8 @@ use crate::run::terminal;
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::logging::logged;
-use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
-use crate::system::task_dir::{self, MARK, Whose};
+use crate::system::task_dir::{self, MARK};
 
 /// Looks once, and returns what the log says.
 async fn look(app: &App) -> String {
@@ -38,18 +36,19 @@ fn runs(pid: Pid) -> bool {
     test_kill_process(pid).is_ok()
 }
 
-/// A look at what a trial left takes the lock, which is beside the database.
 #[tokio::test]
 async fn nothing_is_looked_for_in_a_project_whose_disk_is_away() {
     let app = App::new(DO_NOTHING);
-    drop(app.open_store());
+    let task = task_after(&app, &[Trigger::Drop]);
     let (nook, project) = (app.nook.clone(), app.project.clone());
-    let of_trial = task_dir::create(&nook, &project, Whose::Trial).unwrap();
     let look = move |this: &Scheduler| {
         leaves_alone(&nook, &project, || this.remove_left_behind());
     };
     app.scheduler.blocking(look).await;
-    assert!(!of_trial.exists(), "it goes once the disk is back");
+    assert!(
+        !temporary(&app, &task).exists(),
+        "it goes once the disk is back"
+    );
 }
 
 /// Such as the server of sccache, which ends by itself after a time without work.
@@ -80,7 +79,7 @@ async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
     // The file, the mark, the directory, and the configuration for Git.
     assert!(log.contains("removed the temporary files"), "{log}");
     assert!(log.contains("files=4 freed=\""), "{log}");
-    assert!(log.contains(&format!("whose=task {id}")), "{log}");
+    assert!(log.contains(&format!("task={id}")), "{log}");
 
     assert!(unmarked.exists() && of_nobody.exists());
     let other = "web".parse().unwrap();
@@ -126,7 +125,7 @@ async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_late
     make(".nook-reclaimed-0");
     let cleaned = app.scheduler.clean(app.project.clone(), task.id);
     let cleaned = cleaned.await.unwrap();
-    let kept = || task_dir::kept(&app.nook, &app.project, task.id.into());
+    let kept = || task_dir::kept(&app.nook, &app.project, task.id);
     let [place] = &kept()[..] else {
         panic!("it was kept");
     };
@@ -491,112 +490,6 @@ async fn a_run_that_is_not_over_keeps_the_temporary_files() {
     assert!(!temporary(&app, &task).exists());
 }
 
-/// Otherwise the `TMPDIR` of its steps would go while they run.
-#[tokio::test]
-async fn the_files_of_a_trial_go_only_while_none_runs() {
-    let app = App::new(DO_NOTHING);
-    let tmp = app.nook.trial_tmp(&app.project);
-    let create = |nook: &NookDir| task_dir::create(nook, &app.project, Whose::Trial).unwrap();
-    create(&app.nook);
-    let trying = |is_trying: bool| {
-        let mut running = app.scheduler.running();
-        let trying = &mut running.as_mut().unwrap().trying;
-        if is_trying {
-            trying.insert(app.project.clone());
-        } else {
-            trying.remove(&app.project);
-        }
-    };
-
-    trying(true);
-    look(&app).await;
-    assert!(tmp.join(MARK).exists());
-
-    trying(false);
-    let log = look(&app).await;
-    assert!(!tmp.exists());
-    assert!(log.contains("whose=the trial"), "{log}");
-    assert!(
-        !app.nook.trial(&app.project).root().exists(),
-        "a look makes none"
-    );
-}
-
-/// As a daemon leaves it that could not remove the trial of an earlier one, for example because
-/// Git failed. Only the records of the trial name the server.
-#[tokio::test]
-async fn the_files_of_a_trial_that_could_not_be_removed_stay_while_its_server_goes_on() {
-    let (app, task, server) = that_leaves("in /").await;
-    let (nook, project) = (&app.nook, &app.project);
-    let mut of_tasks = app.open_store().processes_left().unwrap();
-    let left = ProcessesLeft {
-        step: "check-1".to_owned(),
-        processes: of_tasks.remove(&task.id).unwrap(),
-    };
-    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
-    let trial = nook.trial(project);
-    let mut store = EventStore::create(&trial, project).unwrap();
-    let of_trial = store.create_task(|_| created("HEAD")).unwrap();
-    store.record_processes_left(of_trial.id, left).unwrap();
-    drop(store);
-    // The names cannot be kept here.
-    let names = nook.trial_left(project);
-    fs::create_dir(&names).unwrap();
-    let log = look(&app).await;
-    assert!(tmp.join(MARK).exists());
-    assert!(log.contains("could not look for what was left"), "{log}");
-    fs::remove_dir(&names).unwrap();
-
-    look(&app).await;
-    assert!(tmp.join(MARK).exists() && runs(server));
-    // The names outlive the records.
-    fs::remove_dir_all(trial.root()).unwrap();
-    look(&app).await;
-    assert!(tmp.join(MARK).exists() && runs(server));
-
-    kill_process(server, Signal::KILL).unwrap();
-    until_ended(server).await;
-    look(&app).await;
-    assert!(!tmp.exists() && !names.exists());
-}
-
-/// Nothing says then what still needs the files, until the computer starts again.
-#[tokio::test]
-async fn the_files_of_a_trial_stay_if_nobody_knows_what_it_left() {
-    let app = App::new(DO_NOTHING);
-    let (nook, project) = (&app.nook, &app.project);
-    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
-    let names = nook.trial_left(project);
-    fs::create_dir_all(&names).unwrap();
-    look(&app).await;
-    assert!(tmp.exists(), "the names cannot be read");
-    fs::remove_dir(&names).unwrap();
-
-    let trial = nook.trial(project);
-    drop(EventStore::create(&trial, project).unwrap());
-    fs::write(trial.database(project), "x".repeat(8192)).unwrap();
-    let log = look(&app).await;
-    assert!(tmp.exists());
-    assert!(log.contains("could not look for what was left"), "{log}");
-    assert!(!names.exists(), "the next look may be able to read it");
-
-    // A broken database does not keep the next trial from starting.
-    let (registered, _) = load_project(nook, project).unwrap();
-    trial::discard(nook, &registered).unwrap();
-    assert!(!trial.root().exists());
-    for _ in 0..2 {
-        let log = look(&app).await;
-        assert!(tmp.exists());
-        assert!(log.contains("until the computer starts again"), "{log}");
-    }
-
-    let kept = fs::read_to_string(&names).unwrap();
-    let earlier = kept.replace(&boot_id().unwrap(), "an earlier start");
-    fs::write(&names, earlier).unwrap();
-    look(&app).await;
-    assert!(!tmp.exists() && !names.exists());
-}
-
 /// Records that a step in the boot `boot` left `processes`, which are empty if Nook could not find
 /// them.
 fn record_left(store: &mut EventStore, id: TaskId, boot: &str, processes: Vec<LeftProcess>) {
@@ -658,7 +551,7 @@ async fn the_files_of_a_task_stay_until_the_next_start_if_nobody_knows_what_a_st
         let log = look(&app).await;
         assert!(temporary.join(MARK).exists());
         assert!(log.contains(UNTIL_THE_NEXT_START), "{log}");
-        assert!(log.contains(&format!("whose=task {}", task.id)), "{log}");
+        assert!(log.contains(&format!("task={}", task.id)), "{log}");
         // As the next daemon does.
         let supervisor = Arc::new(Supervisor::new());
         let next = Scheduler::new(app.nook.clone(), supervisor, Environment::default());
@@ -685,66 +578,6 @@ async fn a_process_of_a_task_that_left_something_unknown_too_ends_and_the_files_
 
     assert!(!process.goes_on());
     assert!(temporary(&app, &task).join(MARK).exists());
-}
-
-/// The records of a trial go with it, but not that something of it is unknown.
-#[tokio::test]
-async fn the_files_of_a_trial_stay_until_the_next_start_if_a_step_could_not_name_what_it_left() {
-    let app = App::new(DO_NOTHING);
-    let (nook, project) = (&app.nook, &app.project);
-    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
-    let (registered, _) = load_project(nook, project).unwrap();
-    let (trial, names) = (nook.trial(project), nook.trial_left(project));
-    let boot = boot_id().unwrap();
-    let one_that_left = |boot: &str, processes| {
-        let mut store = EventStore::create(&trial, project).unwrap();
-        let of_trial = store.create_task(|_| created("HEAD")).unwrap();
-        record_left(&mut store, of_trial.id, boot, processes);
-    };
-    one_that_left(&boot, Vec::new());
-    let log = look(&app).await;
-    assert!(tmp.join(MARK).exists());
-    assert!(log.contains(UNTIL_THE_NEXT_START), "{log}");
-    assert!(log.contains("whose=the trial"), "{log}");
-    fs::remove_file(&names).unwrap();
-
-    trial::discard(nook, &registered).unwrap();
-    assert!(!trial.root().exists());
-    // Nor does a later trial make it known, or one from before the last start.
-    for (boot, processes) in [(&*boot, vec![ended()]), ("an earlier start", Vec::new())] {
-        one_that_left(boot, processes);
-        trial::discard(nook, &registered).unwrap();
-        look(&app).await;
-        assert!(tmp.join(MARK).exists());
-    }
-
-    let kept = fs::read_to_string(&names).unwrap();
-    fs::write(&names, kept.replace(&boot, "an earlier start")).unwrap();
-    look(&app).await;
-    assert!(!tmp.exists() && !names.exists());
-}
-
-/// Each trial has a directory of its own, and any of them can have a process of an earlier one.
-#[tokio::test]
-async fn what_works_in_the_directory_of_any_trial_ends_and_all_of_them_go() {
-    let app = App::new(DO_NOTHING);
-    let (nook, project) = (&app.nook, &app.project);
-    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
-    let worktree = nook.trial(project).worktrees(project).join("trial");
-    let environment = [
-        ("NOOK_TASK_ID", "0"),
-        ("NOOK_WORKTREE", worktree.to_str().unwrap()),
-    ];
-    let mut started = ["1", "2"].map(|number| {
-        let dir = tmp.join(number);
-        fs::create_dir(&dir).unwrap();
-        Started::new(&dir, &environment)
-    });
-
-    look(&app).await;
-
-    assert!(started.iter_mut().all(|process| !process.goes_on()));
-    assert!(!tmp.exists());
 }
 
 /// The look lists every process, and would say the same again each time.

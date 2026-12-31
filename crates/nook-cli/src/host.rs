@@ -179,9 +179,8 @@ pub fn commands_in(daemon: &Address, text: &str) -> String {
 /// on another machine has started. It never starts a daemon, and says by the exit code that
 /// none runs.
 ///
-/// The end of the input is the end of the other nook, or it has stopped a trial and reads on.
-/// So the daemon can still answer for as long as `linger`. Without a limit, a request that is
-/// answered hours later would keep the login open.
+/// After the end of the input, the daemon can still answer for as long as `linger`. Without a
+/// limit, a request that is answered hours later would keep the login open.
 pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
     let socket = NookDir::from_home()?.socket();
     let daemon = match UnixStream::connect(&socket) {

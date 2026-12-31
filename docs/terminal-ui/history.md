@@ -12,7 +12,7 @@ If a task has stopped at least once, [its details](details.md) have a heading un
 12:55  ✓ approved    by you
 ```
 
-These are the entries that `nook task history` prints. [When and why a task stopped](../task-history.md#what-the-entries-say) says what each one means. [The history of a project](../project-history.md) is only on the command line.
+These are the entries that `nook task history` prints. [When and why a task stopped](../task-history.md#what-the-entries-say) says what each one means.
 
 - **The oldest is first, and the end is in view.** Give the text the keys with `l` to scroll, and find something in it with `/`. The last 200 entries are there, and the first line says how many older ones are not shown.
 - **In a narrow terminal, the reason is on the next line,** as in a terminal of 60 columns. No entry is cut.

@@ -1,14 +1,11 @@
 //! Drawing the dialog about the `nook.toml` of a new project.
 
-use nook_client::text::one_line;
-use nook_client::trial::{conclusion, result, runs_commands, still_runs};
 use nook_protocol::init::{HOW_TO_COMMIT, NO_GATE, PRESETS, Preset};
-use nook_protocol::protocol::TrialProgress;
 
 use crate::app::App;
 use crate::form_view::{WIDTH, centered};
 use crate::machine::Machine;
-use crate::new_project::{Choice, NewProject, Phase, Step, Trial};
+use crate::new_project::{Choice, NewProject, Step};
 use crate::parts::{Button, columns, out_of_view};
 use crate::text::word_rows;
 use crate::theme::{Hue, Theme};
@@ -20,10 +17,6 @@ use ratatui::style::Style;
 
 /// How tall the dialog is at most.
 const HEIGHT: u16 = 32;
-
-/// How many rows there are at least for a text that scrolls, so that the dialog does not
-/// grow with each step of a trial.
-const TEXT_ROWS: usize = 8;
 
 /// How far a row is moved to the right that belongs to the one above it.
 const INDENT: usize = 2;
@@ -85,7 +78,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let len = |rows: usize| u16::try_from(rows).unwrap_or(u16::MAX);
     let kinds = u16::from(matches!(open.step, Step::File(_)));
     let text = says.text.as_ref();
-    let text_rows = text.map_or(0, |text| len(text.rows.len().max(TEXT_ROWS)));
+    let text_rows = text.map_or(0, |text| len(text.rows.len()));
     // The borders and the buttons, and an empty row above the text and the buttons.
     let fixed = len(says.head.rows.len() + says.foot.rows.len()) + kinds + 5;
     let height = fixed.saturating_add(text_rows);
@@ -112,12 +105,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     if let Some(text) = &says.text {
         ui.fill(inside, Hue::Ground);
         let last = text.rows.len().saturating_sub(inside.height.into());
-        open.first_row = if open.is_at_end {
-            last
-        } else {
-            open.first_row.min(last)
-        };
-        open.is_at_end = open.first_row == last;
+        open.first_row = open.first_row.min(last);
         text.draw(&mut ui, inside.inset(), open.first_row);
         let hint = out_of_view(open.first_row, inside.height.into(), text.rows.len());
         ui.hint(frame, &hint);
@@ -149,7 +137,7 @@ fn draw_kinds(choice: &Choice, ui: &mut Ui<'_>, mut rest: Rect) {
 }
 
 fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says {
-    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let text = theme.fg(Hue::Text);
     let (mut head, mut foot) = (Rows::new(room), Rows::new(room));
     let (title, body, buttons) = match &open.step {
         Step::File(choice) => {
@@ -176,55 +164,14 @@ fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says
             let file = file(&choice.draft.text, room, text);
             ("Create nook.toml", Some(file), buttons)
         }
-        Step::Offer { said, draft } => {
-            head.say(said, theme.bold(Hue::Text));
-            head.say(&runs_commands(&machine.place()), text);
-            let buttons = vec![
-                Button::new(KeyCode::Char('y'), "y", "run them").filled(Hue::Blue),
-                Button::new(KeyCode::Char('n'), "n", "not now"),
-            ];
-            let file = file(&draft.text, room, text);
-            ("Try the gates?", Some(file), buttons)
-        }
-        Step::Trial(trial) => {
-            head.say(&open.path, theme.bold(Hue::Text));
-            let buttons = match &trial.phase {
-                Phase::Running => vec![Button::new(KeyCode::Esc, "esc", "stop").filled(Hue::Red)],
-                Phase::Stopping => {
-                    foot.say("Stopping the trial…", theme.bold(Hue::Blue));
-                    vec![Button::new(KeyCode::Esc, "esc", "close without waiting")]
-                }
-                Phase::Over { is_stopped, .. } => {
-                    let hue = match (is_stopped, trial.has_failed()) {
-                        (true, _) => Hue::Text,
-                        (false, true) => Hue::Red,
-                        (false, false) => Hue::Green,
-                    };
-                    let conclusion = conclusion(*is_stopped, trial.has_failed());
-                    foot.say(&machine.commands_in(conclusion), theme.bold(hue));
-                    how_to_commit(open, machine, &mut foot, theme);
-                    vec![close()]
-                }
-                Phase::Lost(why) => {
-                    foot.say(why, theme.bold(Hue::Red));
-                    let how = machine.commands_in("`nook init --try` tries the gates again.");
-                    foot.say(&how, text);
-                    how_to_commit(open, machine, &mut foot, theme);
-                    vec![close()]
-                }
-            };
-            ("The trial", Some(steps(trial, theme, room)), buttons)
-        }
         Step::Written { said, has_gate } => {
             head.say(said, theme.bold(Hue::Text));
-            if *has_gate {
-                let how = machine.commands_in("`nook init --try` tries its gates later.");
-                head.say(&how, dim);
-            } else {
+            if !has_gate {
                 head.say(NO_GATE, theme.fg(Hue::Yellow));
             }
             how_to_commit(open, machine, &mut foot, theme);
-            ("Commit nook.toml", None, vec![close()])
+            let close = Button::new(KeyCode::Enter, "enter", "close").filled(Hue::Blue);
+            ("Commit nook.toml", None, vec![close])
         }
     };
     Says {
@@ -234,10 +181,6 @@ fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says
         foot,
         buttons,
     }
-}
-
-fn close() -> Button {
-    Button::new(KeyCode::Enter, "enter", "close").filled(Hue::Blue)
 }
 
 /// Says which kinds Nook found, and where it looked.
@@ -259,51 +202,9 @@ fn file(content: &str, room: usize, style: Style) -> Rows {
     rows
 }
 
-/// How each step of the trial goes, and what it left running.
-fn steps(trial: &Trial, theme: Theme, room: usize) -> Rows {
-    let mut rows = Rows::new(room);
-    if trial.steps.is_empty() && matches!(trial.phase, Phase::Running) {
-        rows.say("Starting the trial…", theme.fg(Hue::Dim));
-    }
-    for progress in &trial.steps {
-        match progress {
-            TrialProgress::Waiting { step, waits_for } => {
-                let waits = one_line(&format!("{step} waits for {waits_for}"));
-                rows.say(&waits, theme.fg(Hue::Dim));
-            }
-            TrialProgress::Started { step } => {
-                let runs = one_line(&format!("{step} runs"));
-                rows.say(&runs, theme.bold(Hue::Blue));
-            }
-            TrialProgress::Ended(ended) => {
-                let (result, output) = result(ended);
-                let hue = if ended.failure.is_some() {
-                    Hue::Red
-                } else {
-                    Hue::Green
-                };
-                rows.say(&result, theme.bold(hue));
-                for line in output.lines() {
-                    rows.say_at(INDENT, line, theme.fg(Hue::Text));
-                }
-            }
-            TrialProgress::Over { .. } => {}
-        }
-    }
-    if let Phase::Over { left, .. } = &trial.phase {
-        for process in left {
-            rows.say(&still_runs(process), theme.fg(Hue::Yellow));
-        }
-    }
-    rows
-}
-
 /// Nook does not commit the file, because a person has to review it.
 fn how_to_commit(open: &NewProject, machine: &Machine, rows: &mut Rows, theme: Theme) {
     let text = theme.fg(Hue::Text);
-    if !rows.rows.is_empty() {
-        rows.say("", text);
-    }
     rows.say(
         "Review nook.toml, then commit it to the default branch. Nook reads it only from there.",
         text,

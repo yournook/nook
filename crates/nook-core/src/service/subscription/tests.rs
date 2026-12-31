@@ -268,7 +268,7 @@ fn waiting(number: u32, project: Option<&str>) -> CheckWaiting {
         total: 3,
         waits_for: WaitsFor::Task(OtherTask {
             project: project.map(|name| name.parse().unwrap()),
-            task: TaskId::new(19),
+            task: TaskId::new(19).unwrap(),
         }),
     }
 }

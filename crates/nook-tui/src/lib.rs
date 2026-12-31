@@ -81,7 +81,6 @@ mod terminal;
 mod text;
 mod theme;
 mod then;
-mod trial;
 mod ui;
 mod ui_file;
 pub mod ui_settings;
@@ -96,11 +95,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
-use nook_client::{Address, Connection, TrialStopper};
+use nook_client::{Address, Connection};
 use nook_protocol::account::AccountList;
 use nook_protocol::config::Notify;
 use nook_protocol::paths::NookDir;
-use nook_protocol::protocol::{ListedProject, Place, ProjectList, TrialProgress};
+use nook_protocol::protocol::{ListedProject, Place, ProjectList};
 use nook_protocol::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -117,8 +116,7 @@ use crate::session::{Line, Sessions};
 use crate::space::{Spaces, ToFollow};
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
-use crate::trial::Trials;
-use crate::ui_settings::{Look, OldPlace};
+use crate::ui_settings::Look;
 
 /// How long the loop waits for a message before it draws again, so that the
 /// ages of the tasks move.
@@ -127,10 +125,6 @@ const TICK: Duration = Duration::from_secs(1);
 /// How long the UI has to end after a signal. It is more than the 2 s that
 /// crossterm waits for a terminal that does not tell what its keyboard can do.
 const LEAVE_WITHIN: Duration = Duration::from_secs(3);
-
-/// Reads the settings of the screen in `~/.nook/nook.toml`, for which everything else in that file
-/// has to be read too.
-pub type ReadOldPlace = fn(&NookDir) -> OldPlace;
 
 /// Everything that makes the UI do something.
 #[derive(Debug)]
@@ -152,12 +146,8 @@ enum Message {
     Attached(u64, Line),
     /// Something came from the terminal of an agent.
     Session(session::Update),
-    /// The trial of the gates with this number can be stopped with this.
-    TrialStarted(u64, TrialStopper),
-    /// How it goes, or why nothing more comes from it.
-    Trial(u64, Result<TrialProgress, String>),
-    /// The file with the settings of the screen has changed to this, and what the old place has.
-    Settings(Look, OldPlace),
+    /// The file with the settings of the screen has changed to this.
+    Settings(Look),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -166,7 +156,7 @@ enum Message {
 
 /// Shows the tasks of every project of `list` on the terminal until the user leaves. The
 /// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
-/// this machine, the old ones of which `old_place` reads.
+/// this machine.
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the
 /// one that was open last, of a project or a group, or else with that of the first
@@ -179,7 +169,6 @@ enum Message {
 /// ends. The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
-    old_place: ReadOldPlace,
     address: &Address,
     list: ProjectList,
     connection: Connection,
@@ -251,7 +240,7 @@ pub fn run(
     let look = ui_settings::look(nook);
     spawn("settings", &sender, {
         let (nook, look) = (nook.clone(), look.clone());
-        move |sender| ui_file::watch(&nook, old_place, look, &sender)
+        move |sender| ui_file::watch(&nook, look, &sender)
     });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
@@ -264,8 +253,7 @@ pub fn run(
         });
         let long = Long {
             sessions: Sessions::new(access.clone(), sender.clone()),
-            sign_ins: Sessions::new(access.clone(), sender.clone()),
-            trials: Trials::new(access, sender),
+            sign_ins: Sessions::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
         // No card is chosen yet, so writing it again would lose whose card was chosen.
@@ -283,7 +271,7 @@ pub fn run(
         );
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
-        app.begin_with_settings(&look, old_place(nook));
+        app.begin_with_settings(&look);
         event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
     })
 }
@@ -293,7 +281,6 @@ struct Long {
     sessions: Sessions,
     /// Of its own, because a conversation can be open behind a sign-in.
     sign_ins: Sessions,
-    trials: Trials,
 }
 
 impl Long {
@@ -450,9 +437,7 @@ fn event_loop(
                         app.session(update);
                     }
                 }
-                Message::TrialStarted(number, stopper) => long.trials.started(number, stopper),
-                Message::Trial(number, got) => app.trial(number, got),
-                Message::Settings(look, old) => app.settings_changed(&look, old),
+                Message::Settings(look) => app.settings_changed(&look),
                 Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }
@@ -496,9 +481,6 @@ fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Follo
     }
     for command in app.to_sign_in.drain(..) {
         long.sign_ins.run(command);
-    }
-    for command in app.to_trial.drain(..) {
-        long.trials.run(command);
     }
     for space in app.to_follow.drain(..) {
         followers.start(space, None);

@@ -9,8 +9,8 @@
 //! changed since the run read them, as that daemon would have (see [`refs`](crate::run::refs)),
 //! and what becomes of the task, see [`left`].
 //! Queued tasks are left as they are, for the [`Scheduler`](crate::service::scheduler::Scheduler)
-//! to start. A [trial](crate::run::trial) of an earlier daemon is stopped and removed. So is a
-//! [`teardown`] stopped that ran for a task that is over, and so is the program of a [`lead`].
+//! to start. A [`teardown`] that ran for a task that is over is stopped too, and so is the program
+//! of a [`lead`].
 
 use std::cell::LazyCell;
 use std::path::{Path, PathBuf};
@@ -25,14 +25,12 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::{self, Step};
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::run::git_step;
-use crate::run::trial;
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
 use crate::system::paths::has_database;
 use crate::system::start_time::StartTime;
-use crate::system::task_dir::Whose;
 
 use groups::Group;
 use left::Left;
@@ -48,7 +46,7 @@ pub(crate) mod unsaid;
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
 
-/// The active tasks of one project or of its trial, and the store to record in what becomes of them.
+/// The active tasks of one project, and the store to record in what becomes of them.
 struct Orphans {
     project: ProjectName,
     /// The Git directory of its repository.
@@ -139,24 +137,9 @@ async fn recover_with(
     let is_open = |group: &Group| boot.is_some() && group.is_open();
     let mut unsaid = Unsaid::default();
     let mut orphans = Vec::new();
-    let mut trials = Vec::new();
-    let mut projects = Vec::new();
     let registry = Registry::load(nook)?;
     for project in registry.projects() {
-        let trial = nook.trial(&project.name);
-        match find_orphans(&trial, &project, |_| Whose::Trial, boot) {
-            Ok(found) => trials.push(found),
-            Err(error) => tracing::error!(
-                project = project.name.as_str(),
-                error = describe(&error),
-                "could not find the processes of a trial"
-            ),
-        }
-        // What a trial left is noted beside the database, so not while nobody can tell where that is.
-        if has_database(nook, &project.name).is_ok() {
-            projects.push(project.clone());
-        }
-        match find_orphans(nook, &project, Whose::Task, boot) {
+        match find_orphans(nook, &project, boot) {
             Ok(found) => orphans.push(found),
             Err(error) => tracing::error!(
                 project = project.name.as_str(),
@@ -166,20 +149,13 @@ async fn recover_with(
         }
     }
     let mut leads = lead::find(nook, &registry, boot);
-    let found = trials.iter_mut().chain(&mut orphans);
-    let found = found.flat_map(|found| &mut found.groups);
-    let found = found.chain(&mut leads);
-    stop(found.collect()).await;
-    // Before the trial is removed, which looks there for what still needs its temporary files.
-    for mut trial in trials {
-        for group in trial.groups {
-            group.record_once(&mut trial.store);
-            unsaid.add_if_unmistakable(group, is_open);
+    let found = orphans.iter_mut().flat_map(|found| &mut found.groups);
+    stop(found.chain(&mut leads).collect()).await;
+    for project in registry.projects() {
+        // Not while nobody can tell where its directory is.
+        if has_database(nook, &project.name).is_ok() {
+            git_step::remove_left(&nook.project_dir(&project.name));
         }
-    }
-    for project in projects {
-        git_step::remove_left(&nook.project_dir(&project.name));
-        discard_trial(nook, &project);
     }
     let mut to_check = Vec::new();
     for Orphans {
@@ -282,17 +258,6 @@ fn settle(
     Ok(now)
 }
 
-/// Removes the trial of `project` that an earlier daemon left, if there is one.
-fn discard_trial(nook: &NookDir, project: &Project) {
-    if let Err(error) = trial::discard(nook, project) {
-        tracing::error!(
-            project = project.name.as_str(),
-            error = describe(&error),
-            "could not remove the trial of an earlier daemon"
-        );
-    }
-}
-
 /// Removes the files that Git needed only while the task `id` was active.
 fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
     // Usually gone already. A task that had none is no failure either.
@@ -362,8 +327,7 @@ pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> 
         return Ok(());
     }
     let boot = boot_id().ok();
-    let whose = Whose::Task(task.id);
-    let mut group = group_of(task, Step::Agent, started, whose, boot.as_deref());
+    let mut group = group_of(task, Step::Agent, started, boot.as_deref());
     Handle::current().block_on(groups::look_at(group.iter_mut().collect()));
     let left = group.and_then(|group| group.still_runs(task.id));
     left.map_or(Ok(()), |why| Err(Error::other(why)))
@@ -380,14 +344,8 @@ fn trim_logs(logs: &Path, store: &EventStore, task: &Task) {
 }
 
 /// The active tasks of `project` in the records of `nook`, and the process groups that may still run
-/// for its tasks: the last group started for each, unless that was in another `boot`. `whose` tells
-/// what a task is for its processes.
-fn find_orphans(
-    nook: &NookDir,
-    project: &Project,
-    whose: impl Fn(TaskId) -> Whose,
-    boot: Option<&str>,
-) -> Result<Orphans, Error> {
+/// for its tasks: the last group started for each, unless that was in another `boot`.
+fn find_orphans(nook: &NookDir, project: &Project, boot: Option<&str>) -> Result<Orphans, Error> {
     let store = EventStore::open(nook, &project.name)?;
     let mut tasks = Vec::new();
     let mut groups = Vec::new();
@@ -408,7 +366,7 @@ fn find_orphans(
             });
             (Step::Teardown, started)
         };
-        groups.extend(group_of(&task, step, started, whose(task.id), boot));
+        groups.extend(group_of(&task, step, started, boot));
         if task.state.is_active() {
             tasks.push(task);
         }
@@ -422,17 +380,15 @@ fn find_orphans(
     })
 }
 
-/// The group `started` by the `step` of `task`, unless that was in another `boot`. Its processes work
-/// for `whose`.
+/// The group `started` by the `step` of `task`, unless that was in another `boot`.
 fn group_of(
     task: &Task,
     step: Step,
     started: Option<ProcessGroupStarted>,
-    whose: Whose,
     boot: Option<&str>,
 ) -> Option<Group> {
     let started = started.filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
-    Group::new((task.id, step), started.leader(), whose, &task.worktree)
+    Group::new((task.id, step), started.leader(), &task.worktree)
 }
 
 /// The step that the active `task` was at.

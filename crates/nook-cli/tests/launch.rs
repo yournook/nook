@@ -13,10 +13,9 @@ use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
 use nook_core::records::store::EventStore;
 use nook_core::service::protocol::Request;
-use nook_core::system::paths::NookDir;
 use nook_test_support::{
     Cli, TempHome, TestRepo, child_processes, run_until_stopped, stdout_of, wait_until,
-    wait_until_exists, write_executable,
+    write_executable,
 };
 use rusqlite::Connection;
 use rustix::process::{Pid, Signal, kill_process};
@@ -35,13 +34,11 @@ const PASSED: [&str; 3] = ["setup", "agent", "gate"];
 impl CliProject {
     fn new() -> Self {
         let says = |name: &str| format!("echo {name} >> '{{home}}/ran'");
-        // In a trial, the setup waits so that the test can do something before the gate.
-        let go = wait_until_exists("'{home}/go'");
         // The teardown goes on if there is a file `stay`.
         let settings = format!(
             "{CLAUDE}interactive_args = [\"--\", \"{{prompt}}\"]\n\
              [pull_request]\nauto = false\n\
-             [worktree]\nsetup = '''{}\nif [ $NOOK_TASK_ID = 0 ]; then {go}; fi'''\n\
+             [worktree]\nsetup = '''{}'''\n\
              teardown = '''{}\nif [ -e '{{home}}/stay' ]; then exec {}; fi'''\n\
              [[gate]]\nname = \"fmt\"\ncommand = '''{}'''\n",
             says("setup"),
@@ -294,27 +291,6 @@ fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_cl
     fs::remove_file(stay).expect("the file should go");
     fixture.nook(&["task", "clean", "1"], 0);
     assert_eq!(fixture.ran(), [&with_teardown[..], &["teardown"]].concat());
-}
-
-#[test]
-fn a_gate_of_a_trial_that_is_not_recorded_does_not_run_after_a_crash() {
-    let fixture = CliProject::new();
-    fixture.nook(&["daemon", "start"], 0);
-    let trials = fixture.home.nook_dir().join("trials");
-    let trial = fixture.start(&["init", "--try"]);
-    wait_until(LONG, || {
-        let ran = fixture.ran();
-        (ran == ["setup"]).then_some(()).ok_or(ran)
-    });
-    let database = NookDir::new(trials.join("app")).database(&project());
-    let held = Held::new(&database, 0, FOR_EVER);
-    fs::write(fixture.path("go"), "").expect("the setup should go on");
-
-    let command = "null /bin/sh -c echo gate";
-    fixture.crash(&held, command, &["setup"], Some(trial));
-
-    // The next daemon removes what the trial has made.
-    wait_until(LONG, || (!database.exists()).then_some(()).ok_or("there"));
 }
 
 /// The system loads such a library into each program that it does not protect, so `nook` could not

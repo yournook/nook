@@ -58,7 +58,6 @@ use crate::system::left::group::{
 use crate::system::left::stop::{Owner, is_same};
 use crate::system::start_time::ToStop;
 use crate::system::supervisor::{ProcessGroup, wait_until_gone};
-use crate::system::task_dir::Whose;
 use nook_protocol::event::{LeftProcess, ProcessesLeft};
 
 /// How long is waited before the next look, after SIGKILL or after one that failed. On macOS, SIGKILL
@@ -115,14 +114,14 @@ pub(super) struct Group {
 }
 
 impl Group {
-    /// The group of `leader`, which was recorded for the `step` of `task`. Its processes work for
-    /// `whose` in `worktree`. `None` if no group can have the ID.
+    /// The group of `leader`, which was recorded for the `step` of `task`. Its processes work in
+    /// `worktree`. `None` if no group can have the ID.
     pub(super) fn new(
         (task, step): (impl Into<Option<TaskId>>, Step),
         leader: Leader,
-        whose: Whose,
         worktree: &Path,
     ) -> Option<Self> {
+        let task = task.into();
         let mark = leader.mark;
         let leader = LeftProcess {
             pid: leader.pgid,
@@ -130,10 +129,10 @@ impl Group {
             started: leader.started,
         };
         Some(Self {
-            task: task.into(),
+            task,
             step,
             orphan: ProcessGroup::orphan(leader.pid)?,
-            owner: Owner::new(whose, worktree, worktree, vec![leader]),
+            owner: Owner::new(task, worktree, worktree, vec![leader]),
             mark,
             proof: Proof::Unknown,
             proven: Vec::new(),

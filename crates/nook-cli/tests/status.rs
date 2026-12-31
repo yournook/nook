@@ -523,7 +523,7 @@ fn waits_for(project: Option<&str>) -> Recorded {
             total: 3,
             waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().expect("the name is valid")),
-                task: TaskId::new(19),
+                task: TaskId::new(19).expect("it is an ID"),
             }),
         }),
         steps: &["agent", "check-1"],

@@ -76,9 +76,7 @@ impl Task {
     #[must_use]
     pub fn prompt_edit(&self) -> Option<PromptEdit> {
         if self.never_ran() {
-            // Without either, no agent works on it: Nook tries the gates.
-            let has_agent = self.prompt.is_some() || self.interactive;
-            has_agent.then_some(PromptEdit::Change)
+            Some(PromptEdit::Change)
         } else if self.state.is_pending() {
             self.queued_by().map(|_| PromptEdit::Add)
         } else {
@@ -147,8 +145,6 @@ impl Task {
             format!("task {id} is {state} and {now}, so nothing was changed; look at it again")
         } else if state.is_active() {
             format!("task {id} has started already and is {state}, so nothing was changed")
-        } else if self.never_ran() {
-            format!("task {id} runs only the gates, so no agent gets a text")
         } else if state.is_pending() {
             format!(
                 "task {id} has run before and is {state} for a run that you asked for, so \

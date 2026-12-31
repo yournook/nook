@@ -325,12 +325,6 @@ fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     terminal
 }
 
-/// Leaves the question whether to try the gates of the new file without a yes.
-fn try_nothing(terminal: &Terminal) {
-    terminal.wait_for_text(LONG, "Try them? [y/N]");
-    terminal.send(b"\n");
-}
-
 #[test]
 fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
     for (answer, is_created) in [
@@ -355,9 +349,6 @@ fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
         assert!(!repo.path().join("nook.toml").exists());
 
         terminal.send(answer.as_bytes());
-        if is_created {
-            try_nothing(&terminal);
-        }
 
         assert!(terminal.wait_for_exit(LONG).success());
         only_project(&home);
@@ -429,7 +420,6 @@ fn on_a_terminal_another_kind_can_be_chosen() {
     terminal.send(b"none, Rust\n");
     terminal.wait_for_text(LONG, "kind of project: none that Nook knows and Rust");
     terminal.send(b"y\n");
-    try_nothing(&terminal);
 
     assert!(terminal.wait_for_exit(LONG).success());
     assert_eq!(
@@ -447,7 +437,6 @@ fn on_a_terminal_an_answer_without_a_kind_keeps_what_was_found() {
 
     terminal.send(b",\n");
     terminal.send(b"y\n");
-    try_nothing(&terminal);
 
     assert!(terminal.wait_for_exit(LONG).success());
     assert_eq!(

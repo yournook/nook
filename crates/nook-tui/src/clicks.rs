@@ -116,7 +116,6 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
         format!("project form {}", app.project_form.is_some()),
         format!("new project {}", app.new_project.is_some()),
-        format!("tells the trial {:?}", app.to_trial),
         format!(
             "asks for {:?}",
             app.asks.iter().map(name_of).collect::<Vec<_>>()
@@ -515,9 +514,6 @@ fn a_click_in_the_dialog_about_a_new_project_is_for_the_kind_or_the_button_that_
     let sizes = [(60, 24)];
     map_of("new-project-file", &sizes, state_with_dialog, |_| {
         choosing(Scheme::Plain, &["rust"])
-    });
-    map_of("new-project-trial", &sizes, state_with_dialog, |_| {
-        trying(Scheme::Plain)
     });
 }
 

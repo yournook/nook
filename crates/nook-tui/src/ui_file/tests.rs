@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
@@ -9,7 +7,7 @@ use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
-use crate::ui_settings::{Look, OldPlace, Setting, look};
+use crate::ui_settings::{Look, Setting, look};
 
 use ratatui::crossterm::event::KeyCode;
 
@@ -17,17 +15,9 @@ fn file(text: &str) -> Look {
     Look::Text(text.to_owned())
 }
 
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "it stands for a file that was read"
-)]
-fn old(values: &[(Setting, bool)]) -> OldPlace {
-    Ok(values.iter().copied().collect())
-}
-
-fn started(look: &Look, old: OldPlace) -> App {
+fn started(look: &Look) -> App {
     let mut app = blank_app(Scheme::Plain);
-    app.begin_with_settings(look, old);
+    app.begin_with_settings(look);
     app
 }
 
@@ -60,70 +50,43 @@ fn each_setting_counts_at_the_start_and_when_the_file_changes() {
     for (index, (setting, off)) in OFF.into_iter().enumerate() {
         let mut expected = [true; 5];
         expected[index] = false;
-        let mut app = started(&file(off), old(&[]));
+        let mut app = started(&file(off));
         assert_eq!(does(&app), expected, "{setting}");
         assert_eq!(app.bottom, Bottom::Keys, "{setting}");
 
-        app.settings_changed(&file("# all on\n"), old(&[]));
+        app.settings_changed(&file("# all on\n"));
         assert_eq!(does(&app), [true; 5], "{setting}");
         let says = format!("~/.nook/ui.toml has changed: {setting} = true.");
         assert_eq!(app.bottom, Bottom::done(says));
 
-        app.settings_changed(&file(off), old(&[]));
+        app.settings_changed(&file(off));
         assert_eq!(does(&app), expected, "{setting}");
         let says = format!("~/.nook/ui.toml has changed: {setting} = false.");
         assert_eq!(app.bottom, Bottom::done(says));
     }
 }
 
-/// `docs/terminal-ui/settings.md#the-old-place`
 #[test]
-fn the_start_says_once_that_settings_are_in_the_old_place() {
-    let sound = || old(&[(Setting::Sound, false)]);
-    let mut app = started(&Look::Missing, sound());
-    assert_eq!(does(&app), [true, false, true, true, true]);
-    let says = "Run `nook ui --move`: ~/.nook/nook.toml still has [notify], now for \
-                ~/.nook/ui.toml.";
-    let says = Bottom::Message(says.to_owned());
-    assert_eq!((&app.bottom, &app.later), (&says, &None));
-    press(&mut app, KeyCode::Char('j'));
-    assert_eq!(app.bottom, Bottom::Keys);
-    app.settings_changed(&file("[screen]\nmotion = true\n"), sound());
-    assert_eq!(app.bottom, Bottom::Keys);
-
-    // It waits for what is said already, such as that the repository is not in nook.
-    let mut app = blank_app(Scheme::Plain);
-    let first = Bottom::Message("shop is not in nook.".to_owned());
-    app.bottom = first.clone();
-    app.begin_with_settings(&Look::Missing, sound());
-    assert_eq!(app.bottom, first);
-    press(&mut app, KeyCode::Char('j'));
-    assert_eq!(app.bottom, says);
-}
-
-#[test]
-fn what_is_wrong_at_the_start_is_said_before_the_old_place() {
-    let wrong = "[notify]\nsound = 1\n";
-    let mut app = started(&file(wrong), old(&[(Setting::Copy, false)]));
-    let says = "~/.nook/ui.toml, line 2: notify.sound: expected a boolean, found integer.";
-    assert_eq!(app.bottom, Bottom::Wrong(says.to_owned()));
-    press(&mut app, KeyCode::Char('j'));
-    let Bottom::Message(says) = &app.bottom else {
-        panic!("{:?}", app.bottom);
-    };
-    assert!(says.starts_with("Run `nook ui --move`"), "{says}");
-
-    // An old place with more than one line about a mistake is still one row.
-    let app = started(&Look::Missing, Err("not valid\n  here".to_owned()));
-    let Bottom::Wrong(says) = &app.bottom else {
-        panic!("{:?}", app.bottom);
-    };
-    assert!(!says.contains('\n'), "{says}");
+fn what_is_wrong_at_the_start_is_said_in_one_row() {
+    for (wrong, says) in [
+        (
+            "[notify]\nsound = 1\n",
+            "~/.nook/ui.toml, line 2: notify.sound: expected a boolean, found integer.",
+        ),
+        (
+            "\"two\\nrows\" = 1\n",
+            "~/.nook/ui.toml, line 1: two rows: unknown name, expected one of: notify, clipboard, \
+             screen, keys, tui, gui.",
+        ),
+    ] {
+        let app = started(&file(wrong));
+        assert_eq!(app.bottom, Bottom::Wrong(says.to_owned()));
+    }
 }
 
 #[test]
 fn a_mistake_in_the_file_is_said_with_its_line_and_with_what_was_taken() {
-    let mut app = started(&file("[notify]\nsound = false\n"), old(&[]));
+    let mut app = started(&file("[notify]\nsound = false\n"));
     let line_2 = "~/.nook/ui.toml, line 2: notify.sound: expected a boolean, found integer.";
     for (now, says) in [
         ("[notify]\nsound = 1\n", line_2.to_owned()),
@@ -136,24 +99,24 @@ fn a_mistake_in_the_file_is_said_with_its_line_and_with_what_was_taken() {
             format!("{line_2} `nook ui` lists 2 more."),
         ),
     ] {
-        app.settings_changed(&file(now), old(&[]));
+        app.settings_changed(&file(now));
         assert_eq!(app.bottom, Bottom::Wrong(says));
         assert!(!app.notifier.settings.sound);
     }
 
     let right = file("[notify]\nsound = false\ndesktop = false\n");
-    app.settings_changed(&right, old(&[]));
+    app.settings_changed(&right);
     let says = "~/.nook/ui.toml has no mistake anymore.";
     assert_eq!(app.bottom, Bottom::done(says));
 }
 
 #[test]
 fn a_change_does_not_close_what_the_user_types() {
-    let mut app = started(&Look::Missing, old(&[]));
+    let mut app = started(&Look::Missing);
     press(&mut app, KeyCode::Char('/'));
     let field = app.bottom.clone();
     assert!(matches!(field, Bottom::Find(_)));
-    app.settings_changed(&file("[notify]\nsound = false\n"), old(&[]));
+    app.settings_changed(&file("[notify]\nsound = false\n"));
     assert_eq!(app.bottom, field);
     assert!(!app.notifier.settings.sound);
     press(&mut app, KeyCode::Esc);
@@ -164,15 +127,15 @@ fn a_change_does_not_close_what_the_user_types() {
 /// `docs/terminal-ui/board.md#messages`: they stay until the next key.
 #[test]
 fn a_change_does_not_take_away_what_nobody_has_read() {
-    let mut app = started(&Look::Missing, old(&[]));
+    let mut app = started(&Look::Missing);
     let failed = Bottom::Wrong("The push failed.".to_owned());
     let waits = Bottom::Message("The agent is back.".to_owned());
     app.bottom = failed.clone();
     app.later = Some(waits.clone());
-    app.settings_changed(&file("[notify]\nsound = false\n"), old(&[]));
+    app.settings_changed(&file("[notify]\nsound = false\n"));
     assert!(!app.notifier.settings.sound);
     let both_off = "[notify]\nsound = false\n[clipboard]\ncopy = false\n";
-    app.settings_changed(&file(both_off), old(&[]));
+    app.settings_changed(&file(both_off));
     assert_eq!(app.bottom, failed);
     press(&mut app, KeyCode::Char('j'));
     assert_eq!(app.bottom, waits);
@@ -185,56 +148,8 @@ fn a_change_does_not_take_away_what_nobody_has_read() {
     // The same goes for something that goes away on its own.
     let stopped = Bottom::done("Stopped task 1.");
     app.bottom = stopped.clone();
-    app.settings_changed(&file("[notify]\nsound = true\n"), old(&[]));
+    app.settings_changed(&file("[notify]\nsound = true\n"));
     assert_eq!(app.bottom, stopped);
-}
-
-/// `docs/terminal-ui/settings.md#the-old-place`
-#[test]
-fn the_advice_to_move_the_settings_goes_once_they_are_moved() {
-    let [sound, copy] = [Setting::Sound, Setting::Copy].map(|setting| (setting, false));
-    let moved = file("[notify]\nsound = false\n[clipboard]\ncopy = false\n");
-    let advice = |app: &App| {
-        app.settings
-            .about_the_old_place()
-            .map(Bottom::Message)
-            .expect("something is in the old place")
-    };
-    // It is on the screen.
-    let mut app = started(&Look::Missing, old(&[sound, copy]));
-    let before = app.bottom.clone();
-    app.settings_changed(&file("[notify]\nsound = false\n"), old(&[copy]));
-    assert_ne!(app.bottom, before);
-    assert_eq!(app.bottom, advice(&app));
-    app.settings_changed(&moved, old(&[]));
-    assert_eq!(app.bottom, Bottom::Keys);
-
-    // It waits, and a message about something else stays.
-    let mut app = started(&file("[screen]\nhints = 1\n"), old(&[sound, copy]));
-    let failed = Bottom::Wrong("The push failed.".to_owned());
-    app.bottom = failed.clone();
-    app.settings_changed(&file("[screen]\nhints = 2\n"), old(&[copy]));
-    assert_eq!(app.later, Some(advice(&app)));
-    app.settings_changed(&moved, old(&[]));
-    assert_eq!((&app.bottom, &app.later), (&failed, &None));
-
-    // Something else that waits stays too.
-    let mut app = started(&Look::Missing, old(&[sound]));
-    app.later = Some(failed.clone());
-    app.settings_changed(&moved, old(&[]));
-    assert_eq!(app.bottom, failed);
-}
-
-/// The advice about the old place is only for the start.
-#[test]
-fn settings_that_come_to_the_old_place_later_bring_no_advice() {
-    let mut app = started(&Look::Missing, old(&[]));
-    let sound = (Setting::Sound, false);
-    app.settings_changed(&file("[screen]\nhints = false\n"), old(&[sound]));
-    let advice = { app.settings.about_the_old_place() }.map(Bottom::Message);
-    assert!(advice.is_some());
-    assert_ne!(Some(app.bottom), advice);
-    assert_eq!(app.later, None);
 }
 
 #[test]
@@ -263,24 +178,17 @@ fn a_file_counts_once_two_looks_find_the_same() {
 }
 
 #[test]
-fn the_watch_tells_the_file_and_the_old_place_and_ends_with_the_ui() {
+fn the_watch_tells_the_file_and_ends_with_the_ui() {
     let home = TempHome::new();
     let nook = NookDir::new(home.path());
     std::fs::write(home.path().join("ui.toml"), "[screen]\nhints = false\n").unwrap();
-    std::fs::write(home.path().join("nook.toml"), "[notify]\nsound = false\n").unwrap();
-    let read = |nook: &NookDir| {
-        let text = std::fs::read_to_string(nook.config_file()).unwrap();
-        assert_eq!(text, "[notify]\nsound = false\n");
-        old(&[(Setting::Sound, false)])
-    };
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::scope(|scope| {
-        let watching = scope.spawn(|| watch(&nook, read, Look::Missing, &sender));
-        let Ok(Message::Settings(now, before)) = receiver.recv() else {
+        let watching = scope.spawn(|| watch(&nook, Look::Missing, &sender));
+        let Ok(Message::Settings(now)) = receiver.recv() else {
             panic!("the settings are told");
         };
         assert_eq!(now, look(&nook));
-        assert_eq!(before, Ok(BTreeMap::from([(Setting::Sound, false)])));
         drop(receiver);
         // It ends with the next change that it cannot tell.
         std::fs::remove_file(home.path().join("ui.toml")).unwrap();
@@ -320,7 +228,7 @@ type Make = fn((u16, u16), bool) -> App;
 
 fn set_hints(app: &mut App, is_on: bool) {
     let look = file(&format!("[screen]\nhints = {is_on}\n"));
-    app.begin_with_settings(&look, old(&[]));
+    app.begin_with_settings(&look);
 }
 
 fn board((width, height): (u16, u16), has_hints: bool) -> App {

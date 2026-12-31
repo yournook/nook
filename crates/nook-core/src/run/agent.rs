@@ -121,7 +121,6 @@ impl<'a> AgentRun<'a> {
             environment,
             logs: self.logs,
             check: None,
-            is_trial: false,
         }
     }
 

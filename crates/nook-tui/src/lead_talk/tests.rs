@@ -431,7 +431,7 @@ fn what_is_clicked_while_the_user_types_is_not_typed() {
 fn a_ctrl_key_that_was_meant_for_the_lead_does_nothing_once_it_is_gone() {
     let mut app = talking();
     let file = Look::Text("[keys.lead]\nclear = \"ctrl+l\"\n".to_owned());
-    app.settings_changed(&file, Ok([].into()));
+    app.settings_changed(&file);
     tell_lead(&mut app, ended());
     app.asks.clear();
     let key = KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL);
@@ -465,7 +465,7 @@ fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
         ),
         (ends, "The lead is gone, so it did not get this."),
     ] {
-        app.settings_changed(&file, Ok([].into()));
+        app.settings_changed(&file);
         app.event(Event::Key(key));
         assert_eq!(said(&app), why);
         press(&mut app, KeyCode::Char('q'));
@@ -478,7 +478,7 @@ fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
 fn a_click_on_enter_sends_what_was_typed_also_if_two_keys_begin_with_it() {
     let mut app = talking();
     let file = Look::Text("[keys.lead]\nclear = \"enter x\"\n".to_owned());
-    app.settings_changed(&file, Ok([].into()));
+    app.settings_changed(&file);
     type_keys(&mut app, "check");
     typed(&mut app);
     shown(&mut app);

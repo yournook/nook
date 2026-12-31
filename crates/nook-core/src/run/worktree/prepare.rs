@@ -341,7 +341,7 @@ async fn see_submodules(preparation: &Preparation<'_>) -> Option<Seen> {
 }
 
 /// Copies and links into `worktree` what `config` says, except for the copies in `kept`.
-pub(crate) fn place_files(
+fn place_files(
     repo: &Path,
     worktree: &Path,
     config: &config::Worktree,
@@ -430,7 +430,6 @@ async fn run_setup(
         environment: preparation.environment,
         logs: preparation.logs,
         check: None,
-        is_trial: false,
     };
     let command = match line {
         None => surroundings.apply(command, "setup", None),

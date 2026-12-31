@@ -41,10 +41,6 @@ fn paths_follow_the_layout() {
     let on_build = nook.last_project_on("ssh://build/");
     assert_eq!(on_build, Path::new("/n/last-project@ssh:__build_"));
     assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
-    assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
-    assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));
-    let left = nook.trial_left(&project);
-    assert_eq!(left, Path::new("/n/projects/app/trial-left.json"));
     assert_eq!(nook.lead(&project), Path::new("/n/leads/app"));
     let record = nook.lead_record(&project);
     assert_eq!(record, Path::new("/n/leads/app/lead.json"));

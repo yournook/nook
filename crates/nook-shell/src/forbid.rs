@@ -149,14 +149,13 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             reads: &[
                 &["help"],
                 &["status"],
-                &["project", "history"],
                 &["task", "history"],
                 &["task", "log"],
                 &["task", "diff"],
             ],
             reason: "An agent could approve its own task.",
-            instead: "Use only `nook status`, `nook project history`, `nook task history`, `nook \
-                      task log`, and `nook task diff`. Leave the rest to the user, and say what is to be done.",
+            instead: "Use only `nook status`, `nook task history`, `nook task log`, and `nook task \
+                      diff`. Leave the rest to the user, and say what is to be done.",
             by_user: "The user can do it in the terminal UI, such as `f` to end this conversation \
                       and run the checks and `a` to approve the task, or run the command in \
                       another terminal.",

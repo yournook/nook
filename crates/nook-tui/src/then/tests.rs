@@ -918,7 +918,7 @@ fn what_goes_on_without_a_key_is_said_without_one() {
     let lines = KeyAction::ALL.iter();
     let lines: Vec<_> = lines.map(|it| format!("{} = []", it.verb())).collect();
     let file = Look::Text(format!("[keys.board]\n{}", lines.join("\n")));
-    let (settings, _) = InUse::begin(&file, Ok([].into()));
+    let (settings, _) = InUse::begin(&file);
     let approve = (By::Act(Action::Approve), "opens the pull request");
     let then = Then {
         keys: settings.keys(),

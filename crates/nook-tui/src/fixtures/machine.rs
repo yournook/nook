@@ -75,9 +75,6 @@ fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     let mut add = on(name, managing(scheme));
     render(&mut add, size.0, size.1);
     press_keys(&mut add, "\u{10}n");
-    let mut failed = on(name, trying(scheme));
-    tells(&mut failed, ended(gate("test"), Some("1 failed\n")));
-    tells(&mut failed, over(false));
     let mut agree = on(name, synced(scheme, size));
     type_keys(&mut agree, "A\n");
     give_plan(&mut agree, plan_of("Fix it.", Agreement::Missing));
@@ -85,8 +82,7 @@ fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     help.help = Some(crate::help::Topic::Gates);
     vec![
         ("machine-add-project", add),
-        ("machine-trial-offer", on(name, created(scheme, &["rust"]))),
-        ("machine-trial-over", failed),
+        ("machine-new-project", on(name, created(scheme, &["rust"]))),
         ("machine-agree", agree),
         ("machine-help", help),
     ]
@@ -417,16 +413,7 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
             "machine-add-project",
             format!("On {cut}: find a repository, or write its path."),
         ),
-        (
-            "machine-trial-offer",
-            format!("commands of the project on {cut}, in a worktree"),
-        ),
-        // The command has the whole name.
-        (
-            "machine-trial-over",
-            format!("try again with `nook init --try` on {LONG_NAME}."),
-        ),
-        ("machine-trial-over", format!("On {cut}, in ~/shop/api:")),
+        ("machine-new-project", format!("On {cut}, in ~/shop/api:")),
         (
             "machine-agree",
             format!("do what this text says, on {cut}."),
@@ -454,19 +441,6 @@ fn what_only_works_on_the_other_machine_is_said_to_be_there() {
     app.answered(answer);
     let said = "Added shop. It has no nook.toml. `nook init` on build creates one.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
-
-    let mut later = on("build", created(Scheme::Plain, &["rust"]));
-    press_keys(&mut later, "n");
-    let screen = text(&render(&mut later, 80, 24));
-    let says = "`nook init --try` on build tries its gates later.";
-    assert!(screen.contains(says), "{screen}");
-
-    let mut lost = on("build", trying(Scheme::Plain));
-    let number = lost.new_project.as_ref().unwrap().number;
-    lost.trial(number, Err("the connection ended".to_owned()));
-    let screen = text(&render(&mut lost, 80, 24));
-    let says = "`nook init --try` on build tries the gates again.";
-    assert!(screen.contains(says), "{screen}");
 }
 
 #[test]

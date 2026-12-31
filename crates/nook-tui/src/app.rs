@@ -43,7 +43,6 @@ use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::Theme;
 use crate::then::with_needed;
-use crate::trial;
 use crate::ui::Hits;
 use crate::ui_settings::{InUse, Said, Setting};
 
@@ -180,8 +179,6 @@ pub(crate) struct App {
     /// The dialog about the `nook.toml` of a project that is added, which takes the place of
     /// [`Self::project_form`].
     pub(crate) new_project: Option<Box<NewProject>>,
-    /// What has to be done to the trial of the gates, until it is done.
-    pub(crate) to_trial: Vec<trial::Command>,
     /// The home directory, which the dialogs show as `~` and where they look for
     /// repositories.
     pub(crate) home: Option<PathBuf>,
@@ -282,7 +279,6 @@ impl App {
             form: None,
             project_form: None,
             new_project: None,
-            to_trial: Vec::new(),
             waits: None,
             home: None,
             machine: Machine::default(),

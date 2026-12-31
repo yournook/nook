@@ -1,9 +1,6 @@
 //! `nook init`: register the current repository as a project.
 
-mod trial;
-
 use std::io::{self, IsTerminal, Write as _};
-use std::process::ExitCode;
 
 use anyhow::Context;
 use clap::Args;
@@ -49,16 +46,6 @@ pub struct InitArgs {
     /// An unknown name lists those that there are.
     #[arg(long, value_name = "KIND")]
     agent: Option<Kind>,
-
-    /// Run the setup and the gates once now, without asking.
-    ///
-    /// This runs commands of the project on your computer: those of the nook.toml
-    /// in the working tree, on the commit that is checked out, in a worktree that is
-    /// removed afterwards. A gate that does not pass now would fail every task. It
-    /// also works for a project that is registered already. The exit code is 1 if
-    /// something did not pass. Ctrl-C stops it.
-    #[arg(long = "try")]
-    try_gates: bool,
 }
 
 /// Registers the current repository and creates its `nook.toml` if it is missing
@@ -67,28 +54,22 @@ pub struct InitArgs {
 ///
 /// Running it again succeeds if it gives no name or the name that the project
 /// has, so that a run that stopped between the two steps can be completed.
-///
-/// Then tries the gates if the user agrees, and fails if something did not pass.
-pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
+pub fn init(args: InitArgs) -> anyhow::Result<()> {
     let InitArgs {
         name,
         presets,
         agent,
-        try_gates,
     } = args;
     let agent = agent.unwrap_or_else(Kind::of_template);
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let nook = NookDir::from_home()?;
     let mut about_the_file = String::new();
-    let mut may_ask = false;
     let initialized = init::init(&nook, &dir, name, |proposal| {
         let draft = if !presets.is_empty() {
             about_the_file = kinds(&presets);
             Some(without_asking(proposal, &presets, agent))
         } else if io::stdin().is_terminal() && io::stdout().is_terminal() {
-            let draft = ask(proposal, agent)?;
-            may_ask = draft.as_ref().is_some_and(|draft| draft.has_gate);
-            draft
+            ask(proposal, agent)?
         } else {
             about_the_file = format!("{}{ONLY_THE_TOP}\n", kinds(&proposal.found));
             Some(without_asking(proposal, &proposal.found, agent))
@@ -98,7 +79,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
         }
         Ok(draft)
     });
-    // Before anything else is tried or can fail, because the project may be registered now.
+    // Before anything else can fail, because the project may be registered now.
     nook_client::tell_projects_changed(&nook);
     let Initialized {
         registration,
@@ -106,59 +87,27 @@ pub fn init(args: InitArgs) -> anyhow::Result<ExitCode> {
         kind_hints,
     } = initialized?;
     say_registered(&registration);
-    // What to do about the file comes after the trial, which may show that it has to change.
-    let (is_declined, to_do) = match nook_toml? {
-        NookToml::NotNeeded => {
-            println!("created no nook.toml, because ~/.nook/nook.toml has an agent and a gate");
-            let to_do =
-                "To change a setting for this project, commit a nook.toml to the default branch.";
-            (false, Some(to_do.to_owned()))
-        }
+    match nook_toml? {
+        NookToml::NotNeeded => println!(
+            "created no nook.toml, because ~/.nook/nook.toml has an agent and a gate\n\
+             To change a setting for this project, commit a nook.toml to the default branch."
+        ),
         NookToml::Declined => {
-            println!("created no nook.toml");
-            let to_do = "To create one later, run `nook init` again.";
-            (true, Some(to_do.to_owned()))
+            println!("created no nook.toml\nTo create one later, run `nook init` again.");
         }
-        NookToml::Created(path) => {
-            print!(
-                "created {}\n{about_the_file}",
-                one_line(&path.to_string_lossy())
-            );
-            let to_do = format!(
-                "Review it, then commit it to the default branch. Nook reads it only from \
-                 there.\n  {HOW_TO_COMMIT}"
-            );
-            (false, Some(to_do))
-        }
+        NookToml::Created(path) => println!(
+            "created {}\n{about_the_file}Review it, then commit it to the default branch. Nook \
+             reads it only from there.\n  {HOW_TO_COMMIT}",
+            one_line(&path.to_string_lossy())
+        ),
         NookToml::Kept(path) => {
             println!("kept the existing {}", one_line(&path.to_string_lossy()));
-            let to_do = try_gates.then(|| {
-                format!(
-                    "If nook.toml is new or has changed, commit it to the default branch. Nook \
-                     reads it only from there.\n  {HOW_TO_COMMIT}"
-                )
-            });
-            (false, to_do)
         }
-    };
-    let is_wanted = !is_declined && (try_gates || may_ask && trial::wants_trial()?);
-    let has_passed = if is_wanted {
-        trial::try_gates(&nook, dir)
-    } else {
-        Ok(true)
-    };
-    // Also if the trial could not run, because the project is registered and the file is there.
-    if let Some(to_do) = to_do {
-        println!("{to_do}");
     }
     for hint in kind_hints {
         println!("{}", one_line(&hint));
     }
-    Ok(if has_passed? {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    })
+    Ok(())
 }
 
 /// Says which project the repository is now.

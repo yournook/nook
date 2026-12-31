@@ -46,7 +46,7 @@ sound = false # for both
 sound = true  # but the terminal UI rings the bell
 ```
 
-This works for every table on this page and for [the keys](keys.md#for-only-one-of-the-two). `nook ui` shows what the terminal UI uses, and names the line. A value for only the terminal UI also wins over [the old place](#the-old-place), and `nook ui --move` leaves it as it is. Of the tables with `gui.`, `nook ui --check` checks only the names and the values.
+This works for every table on this page and for [the keys](keys.md#for-only-one-of-the-two). `nook ui` shows what the terminal UI uses, and names the line. Of the tables with `gui.`, `nook ui --check` checks only the names and the values.
 
 ## Without the row of keys
 
@@ -59,22 +59,10 @@ While you type to an agent in [a conversation](talking.md#the-keys), these two g
 ```sh
 nook ui          # the settings and the keys in use, and where each comes from
 nook ui --check  # what is wrong in ~/.nook/ui.toml
-nook ui --move   # move the settings from the old place
 ```
 
-`nook ui` says for each setting and each key whether it is the default, or from which line of `ui.toml` or from the old place it comes. What is wrong goes to the standard error. It reads both files anew, as a terminal UI that you open now would. One that is open already can differ: it keeps the values from before a mistake in `ui.toml` or from before that file was gone, and it does not notice [a change in the old place](#the-old-place) at once.
+`nook ui` says for each setting and each key whether it is the default, or from which line of `ui.toml` it comes. What is wrong goes to the standard error. It reads the file anew, as a terminal UI that you open now would. One that is open already can differ: it keeps the values from before a mistake in `ui.toml` or from before that file was gone.
 
 `nook ui --check` exits with 1 if something in the file is wrong, and with 0 otherwise, also if there is no file.
 
-All three work on the machine where you run them, also with `--host`, and need no daemon.
-
-## The old place
-
-These settings were in `~/.nook/nook.toml` before, except for `hints`. There they still count, but a value in `ui.toml` wins. The terminal UI says when it starts that they are there. A change there applies when you open `nook` again, or with the next change of `ui.toml`.
-
-`nook ui --move` moves them and says what it did. The comments right above a table, and those in it up to its last setting, move too. All others stay where they are.
-
-- **If a setting has another value in each file**, nothing is moved, and the message names both lines. Take out the one that you do not want.
-- **If it is stopped in between**, nothing is lost: `ui.toml` is complete before the settings leave `nook.toml`. Run it again.
-- **A link stays a link.** The file that it leads to changes.
-- **Nothing is moved** if one of the files is read only, has a second name on the disk (a hard link), would get another owner or group, for example with `sudo`, is not valid, or changes meanwhile, or if a setting is not below a line such as `[notify]`. The message says which it is. An access control list (ACL) of the files is not kept.
+Both work on the machine where you run them, also with `--host`, and need no daemon.

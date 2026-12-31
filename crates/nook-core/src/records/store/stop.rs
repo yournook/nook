@@ -1,6 +1,5 @@
 //! Whether the project is [stopped](crate::records::stop). It is no event, because it is about no
-//! task, and only the last stop matters. Those that are over are in the
-//! [history](super::project_history) of the project.
+//! task, and only the last stop matters.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -9,7 +8,6 @@ use nook_protocol::event::{from_millis, to_millis};
 use rusqlite::{Connection, OptionalExtension as _};
 use tokio::sync::watch;
 
-use super::project_history::{keep_start, keep_stop};
 use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
 use crate::records::stop::{Stop, StoppedBy};
@@ -53,11 +51,10 @@ impl EventStore {
     ) -> Result<Stop, Error> {
         let path = &self.path;
         let tx = begin(&mut self.conn).in_db(path)?;
-        if let Some(stop) = read(&tx, path)? {
-            if stop.by == StoppedBy::Nook || (stop.by, &stop.reason) == (by, &reason) {
-                return Ok(stop);
-            }
-            keep_stop(&tx, path)?;
+        if let Some(stop) = read(&tx, path)?
+            && (stop.by == StoppedBy::Nook || (stop.by, &stop.reason) == (by, &reason))
+        {
+            return Ok(stop);
         }
         // As it is when it is read again.
         let at = from_millis(to_millis(SystemTime::now()));
@@ -77,11 +74,16 @@ impl EventStore {
     pub(crate) fn start_project(&mut self) -> Result<(), Error> {
         let path = &self.path;
         let tx = begin(&mut self.conn).in_db(path)?;
-        // A stop that cannot be read goes too.
-        if !keep_stop(&tx, path)? {
+        // A stop that cannot be read goes too, so this does not read it. A project without a
+        // database would refuse to delete nothing.
+        let is_stopped: bool = tx
+            .query_row("SELECT EXISTS (SELECT 1 FROM project_stop)", [], |row| {
+                row.get(0)
+            })
+            .in_db(path)?;
+        if !is_stopped {
             return Ok(());
         }
-        keep_start(&tx, path)?;
         tx.execute("DELETE FROM project_stop", []).in_db(path)?;
         tx.commit().in_db(path)?;
         self.recorded.send_replace(());

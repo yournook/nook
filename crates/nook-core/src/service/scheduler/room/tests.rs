@@ -20,7 +20,6 @@ use crate::records::task::TaskState::{
     self, Error as Broken, Failed, Passed, Preparing, Queued, Running, Verifying,
 };
 use crate::records::task::{Task, TaskId};
-use crate::run::trial::Watched;
 use crate::service::protocol::{NoRoom, Request, Response, Snapshot};
 use crate::service::scheduler::{NewTask, Work, as_requested};
 use crate::service::subscription::LiveTasks;
@@ -124,7 +123,7 @@ impl Fixture {
     /// Waits for the turn of an exclusive gate in another project, or has it if no other one does.
     fn join_the_line(&self) -> exclusive::Place {
         let line = &self.app.scheduler.0.line;
-        line.join(("other".parse().unwrap(), None))
+        line.join(("other".parse().unwrap(), id_of(9)))
     }
 
     /// Runs a task to its end, and returns the output that Nook can remove.
@@ -149,27 +148,6 @@ impl Drop for Fixture {
             let _ = fs::write(self.app.home.path().join(format!("go-{id}")), "");
         }
     }
-}
-
-/// Everything that a trial says until its end.
-async fn all_told(mut trial: Watched) -> String {
-    let mut told = Vec::new();
-    while let Some(message) = timeout(DEADLINE, trial.next()).await.expect("it goes on") {
-        told.push(format!("{message:?}"));
-    }
-    told.join("\n")
-}
-
-/// Waits until the trial says something with `last` in it.
-async fn told_until(trial: &mut Watched, last: &str) {
-    let mut told = Vec::new();
-    while let Some(message) = timeout(DEADLINE, trial.next()).await.expect("it goes on") {
-        told.push(format!("{message:?}"));
-        if told.last().unwrap().contains(last) {
-            return;
-        }
-    }
-    panic!("not {last}: {told:?}");
 }
 
 fn id_of(id: u64) -> TaskId {
@@ -244,11 +222,7 @@ async fn the_settings_turn_both_off() {
     for _ in 1..3 {
         assert_eq!(fixture.request().await.state, Preparing);
     }
-    // The gates do not wait either, also not in a trial beside the tasks.
-    let repo = fixture.app.repo.path().to_owned();
-    let trial = fixture.app.scheduler.try_gates(repo).await.unwrap();
-    let told = all_told(trial).await;
-    assert!(told.contains("Over") && !told.contains("Waiting"), "{told}");
+    // The gates do not wait either.
     fixture.go(1);
     fixture.go(2);
     for id in 1..3 {
@@ -749,39 +723,6 @@ async fn an_exclusive_gate_that_waits_for_memory_leaves_the_turn_to_others_and_t
 }
 
 #[tokio::test]
-async fn nothing_waits_for_memory_because_of_a_trial_that_waits_for_its_turn() {
-    let fixture = Fixture::new("exclusive = true\n");
-    let turn = fixture.join_the_line();
-    fixture.fake.says().is_memory_short = true;
-    let repo = fixture.app.repo.path().to_owned();
-    let mut trial = fixture.app.scheduler.try_gates(repo).await.unwrap();
-    told_until(&mut trial, "waits_for: Task").await;
-    until_all_rest(&fixture).await;
-    drop(turn);
-    let told = all_told(trial).await;
-    assert!(!told.contains("Memory"), "{told}");
-    assert!(told.contains("Over"), "{told}");
-}
-
-#[tokio::test]
-async fn an_exclusive_gate_of_a_trial_that_waits_for_memory_leaves_the_turn_to_others() {
-    let fixture = Fixture::new("exclusive = true\n");
-    assert_eq!(fixture.request().await.state, Preparing);
-    fixture.fake.says().is_memory_short = true;
-    let repo = fixture.app.repo.path().to_owned();
-    let mut trial = fixture.app.scheduler.try_gates(repo).await.unwrap();
-    told_until(&mut trial, "waits_for: Memory").await;
-    let turn = fixture.join_the_line();
-    until("the turn is free", || turn.waits_for().is_none()).await;
-    fixture.go(1);
-    told_until(&mut trial, "waits_for: Task").await;
-    drop(turn);
-    assert_eq!(fixture.end(1).await, Passed);
-    let told = all_told(trial).await;
-    assert!(told.contains("Over"), "{told}");
-}
-
-#[tokio::test]
 async fn a_task_whose_gate_waits_for_memory_can_be_stopped() {
     let fixture = two_that_work().await;
     fixture.go(2);
@@ -791,19 +732,4 @@ async fn a_task_whose_gate_waits_for_memory_can_be_stopped() {
     let stopped = stopped.unwrap();
     assert_eq!(stopped.state, Broken);
     assert_eq!(stopped.waiting_check, None);
-}
-
-#[tokio::test]
-async fn a_trial_of_the_gates_waits_for_memory_and_says_so() {
-    let fixture = Fixture::new("");
-    assert_eq!(fixture.request().await.state, Preparing);
-    fixture.fake.says().is_memory_short = true;
-    let repo = fixture.app.repo.path().to_owned();
-    let mut trial = fixture.app.scheduler.try_gates(repo).await.unwrap();
-    let waits = "Waiting { step: Gate(\"test\"), waits_for: Memory { memory: true } }";
-    told_until(&mut trial, waits).await;
-    // The task ends, and the trial is alone.
-    fixture.go(1);
-    told_until(&mut trial, "Started { step: Gate(\"test\") }").await;
-    told_until(&mut trial, "Over").await;
 }

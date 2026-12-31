@@ -5,7 +5,6 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_protocol::ui_settings::Setting;
 use nook_shell::Rules;
 use toml::Table;
 
@@ -44,11 +43,8 @@ pub struct Settings {
     pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
-    /// The settings of the screen that are still in this file, which is their
-    /// [old place](nook_protocol::ui_settings). They are about the person and not about a project, so
-    /// they are not part of a [`Config`].
-    pub ui: BTreeMap<Setting, bool>,
-    /// Whether nook asks for a newer version. It is about the person, too.
+    /// Whether nook asks for a newer version. It is about the person and not about a project, so
+    /// it is not part of a [`Config`].
     pub update: Update,
 }
 

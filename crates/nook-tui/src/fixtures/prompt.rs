@@ -268,19 +268,11 @@ fn the_menu_offers_a_new_text_only_where_it_changes_something() {
 
 #[test]
 fn the_key_says_why_it_does_nothing_and_what_to_do_instead() {
-    let gates_alone = Task {
-        prompt: None,
-        ..unstarted(TaskState::Queued)
-    };
     let again = Task {
         runs: 2,
         ..unstarted(TaskState::Queued)
     };
     for (overview, why) in [
-        (
-            gates_alone,
-            "Task 1 has no agent that could be asked something.",
-        ),
         (
             again,
             "Task 1 is queued for the run that you asked for, so its text stays.",

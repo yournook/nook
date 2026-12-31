@@ -63,8 +63,7 @@ impl Request {
             | Self::StartProject { project, .. }
             | Self::StartLead { project, .. }
             | Self::AttachLead { project, .. }
-            | Self::ClearLead { project, .. }
-            | Self::ShowProjectHistory { project, .. } => Some(project),
+            | Self::ClearLead { project, .. } => Some(project),
             _ => None,
         }
     }

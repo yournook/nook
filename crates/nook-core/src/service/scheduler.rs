@@ -101,7 +101,6 @@ mod note_issue;
 mod old_git;
 mod passed_over;
 mod project;
-mod project_history;
 mod projects;
 mod prompt;
 mod pull_request;
@@ -123,7 +122,6 @@ mod subscription;
 mod task_log;
 mod task_text;
 mod timeline;
-mod trial;
 mod unclear;
 mod update;
 
@@ -196,8 +194,6 @@ struct Running {
     /// The tasks that are being pushed, so that no two requests open a pull request
     /// for the same one.
     pushing: HashSet<(ProjectName, TaskId)>,
-    /// The projects whose gates are being tried.
-    trying: HashSet<ProjectName>,
     /// The projects that have started a task in a slot, the last one at the end.
     turns: Vec<ProjectName>,
 }
@@ -771,7 +767,7 @@ impl Scheduler {
         }
     }
 
-    /// The number of tasks and trials that are running, over all projects, and of the leads that
+    /// The number of tasks that are running, over all projects, and of the leads that
     /// work, so of all that a stop of the daemon would interrupt.
     pub(crate) fn active_tasks(&self) -> u32 {
         let tasks = self.running().as_mut().map_or(0, |running| {

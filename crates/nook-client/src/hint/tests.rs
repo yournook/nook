@@ -284,7 +284,7 @@ fn only_the_signal_that_no_gate_ran_names_the_settings_of_the_other_machine() {
 #[test]
 fn a_setting_that_belongs_to_each_person_stays_one_of_this_machine() {
     let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
-    let text = format!("nook.toml is not valid:\nnotify.sound: {IS_PERSONAL}\n~/.nook/nook.toml");
+    let text = format!("nook.toml is not valid:\nupdate.check: {IS_PERSONAL}\n~/.nook/nook.toml");
     assert_eq!(build.commands_in(&text), format!("{text} on build"));
 }
 

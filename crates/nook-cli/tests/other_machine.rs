@@ -429,16 +429,10 @@ fn checks_that_ran_again_after_the_daemon_stopped_are_shown_on_another_machine()
 }
 
 #[test]
-fn a_project_is_added_tried_and_renamed_on_another_machine() {
+fn a_project_is_added_and_renamed_on_another_machine() {
     let fixture = Fixture::new();
     let shop = TestRepo::init(fixture.home.path().join("code/shop"));
     shop.write("Cargo.toml", "").commit("init");
-    // What the gates of a Rust project run.
-    let bin = fixture.home.path().join("bin");
-    fs::create_dir(&bin).expect("the directory should be created");
-    write_executable(&bin.join("cargo"), "#!/bin/sh\necho a warning\nexit 1\n");
-    let settings = format!("[env]\nPATH = \"{}:/usr/bin:/bin\"\n", bin.display());
-    fs::write(fixture.home.nook_dir().join("nook.toml"), settings).expect("it is written");
     let _stop = fixture.daemon();
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "No open tasks.");
@@ -453,12 +447,9 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Nook recognized Rust");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Try the gates?");
+    terminal.wait_for_text(LONG, "Commit nook.toml");
     assert!(shop.path().join("nook.toml").exists());
-    terminal.send(b"y");
-    terminal.wait_for_text(LONG, "a warning");
-    terminal.wait_for_text(LONG, "What does not pass now fails in every task");
-    terminal.esc_until_gone(LONG, "a warning");
+    terminal.esc_until_gone(LONG, "Commit nook.toml");
 
     terminal.send(b"\x10");
     terminal.send(b"e");

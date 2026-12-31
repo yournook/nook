@@ -646,7 +646,7 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
         assert!(!task.worktree.exists() && !note.exists());
         // Once it has ended, the mark still says that this can go.
         kill_process(server, Signal::KILL).unwrap();
-        let removed = task_dir::remove(&app.nook, &app.project, id.into());
+        let removed = task_dir::remove(&app.nook, &app.project, id);
         assert!(removed.is_some());
         assert!(!temporary.exists());
     }

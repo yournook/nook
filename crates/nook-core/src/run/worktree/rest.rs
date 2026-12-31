@@ -11,7 +11,8 @@ use crate::repository::project::ProjectName;
 use crate::system::delete::Deletion;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
-use crate::system::task_dir::{self, Whose};
+use crate::system::task_dir;
+use nook_protocol::task::TaskId;
 
 /// How the text of [`delete`] begins.
 pub(super) const LEFT: &str = "Nook could not delete ";
@@ -21,7 +22,7 @@ pub(super) const LEFT: &str = "Nook could not delete ";
 pub(crate) struct Keeper<'a> {
     pub(crate) nook: &'a NookDir,
     pub(crate) project: &'a ProjectName,
-    pub(crate) whose: Whose,
+    pub(crate) id: TaskId,
 }
 
 /// Deletes the directory `dir`. Returns what could not be deleted, for the user.
@@ -30,19 +31,13 @@ pub(crate) struct Keeper<'a> {
 /// worktree, and whatever is left is tried again with that directory, also if Nook is killed
 /// meanwhile.
 pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
-    let moved = keeper.and_then(
-        |Keeper {
-             nook,
-             project,
-             whose,
-         }| {
-            std::fs::symlink_metadata(dir).ok()?;
-            let moved = task_dir::take_in(nook, project, whose, dir);
-            let log =
-                |error: &Error| tracing::warn!(error = describe(error), "deleting it where it is");
-            moved.inspect_err(log).ok()
-        },
-    );
+    let moved = keeper.and_then(|Keeper { nook, project, id }| {
+        std::fs::symlink_metadata(dir).ok()?;
+        let moved = task_dir::take_in(nook, project, id, dir);
+        let log =
+            |error: &Error| tracing::warn!(error = describe(error), "deleting it where it is");
+        moved.inspect_err(log).ok()
+    });
     match moved {
         Some(moved) => delete_moved(&moved),
         None => delete_here(dir),

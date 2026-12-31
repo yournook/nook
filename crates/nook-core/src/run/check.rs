@@ -339,7 +339,7 @@ async fn read_tests(run: &CheckRun<'_>) -> Result<TestFiles, Error> {
 }
 
 /// The gates in the order in which their checks run.
-pub(crate) fn in_order(gates: &[config::Gate]) -> Vec<&config::Gate> {
+fn in_order(gates: &[config::Gate]) -> Vec<&config::Gate> {
     let mut gates: Vec<_> = gates.iter().collect();
     // The sort is stable, so the order of the settings is kept otherwise.
     gates.sort_by_key(|gate| gate.on_fail);
@@ -559,7 +559,7 @@ async fn wait_for_turn(
     position: &CheckStarted,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Place, Error> {
-    let place = run.line.join((run.project.clone(), Some(run.task.id)));
+    let place = run.line.join((run.project.clone(), run.task.id));
     while let Some(holder) = place.waits_for() {
         let waiting = CheckWaiting {
             name: position.name.clone(),
@@ -641,7 +641,6 @@ fn command(
             dir: &dir,
             stopped,
         }),
-        is_trial: false,
     };
     let command = surroundings.apply(command, &step, None)?;
     task_log::create_check_dir(&dir)?;

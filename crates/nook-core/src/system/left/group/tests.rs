@@ -90,12 +90,7 @@ impl Unproven {
         let nowhere = std::path::Path::new("/nowhere");
         Self {
             groups: [2, 3, 4, 5, 6].map(|id| ProcessGroup::orphan(id).unwrap()),
-            owner: Owner::new(
-                crate::system::task_dir::Whose::Trial,
-                nowhere,
-                nowhere,
-                Vec::new(),
-            ),
+            owner: Owner::new(None, nowhere, nowhere, Vec::new()),
         }
     }
 
@@ -284,12 +279,7 @@ const NOBODY: u32 = 2_000_000_000;
 async fn a_group_is_not_empty_if_its_process_has_ended_since_the_list() {
     let groups = [NOBODY, NOBODY + 100].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
         group,
         owner: &owner,
@@ -363,12 +353,7 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
     let small = Waits::in_group(None);
     let groups = [NOBODY, small.id()].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let of_large: Vec<_> = (1..=MANY).map(|number| known(NOBODY + number)).collect();
     let of_small = [known(small.id())];
     let recorded = [&of_large[..], &of_small];
@@ -426,12 +411,7 @@ async fn a_large_group_keeps_nobody_from_the_start_of_what_is_in_another_one() {
     let small = Waits::in_group(None);
     let groups = [NOBODY, small.id()].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
         group,
         owner: &owner,
@@ -463,12 +443,7 @@ async fn a_large_group_keeps_nobody_from_the_start_of_what_is_in_another_one() {
 async fn each_process_of_a_large_group_gets_its_turn_in_one_of_the_looks() {
     let group = ProcessGroup::orphan(NOBODY).unwrap();
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let ids: Vec<u32> = (1..=100).map(|number| NOBODY + number).collect();
     let mut asked = BTreeMap::new();
     // Each look has time for 40, and the last one begins again with those of the first one.
@@ -510,12 +485,7 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
     let [earlier, new] = [(); 2].map(|()| Waits::in_group(Some(leader.id())));
     let group = ProcessGroup::orphan(leader.id()).unwrap();
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let ids = [&leader, &earlier, &new].map(Waits::id);
     let listed = ids.map(|id| Listed {
         id,
@@ -601,12 +571,7 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
     let [hangs, answers] = leads.each_ref().map(Waits::id);
     let groups = [hangs, answers].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
         group,
         owner: &owner,
@@ -648,12 +613,7 @@ async fn what_is_in_a_group_was_seen_right_after_the_list_however_long_the_looks
     let [slow, stays] = leads.each_ref().map(Waits::id);
     let groups = [slow, stays].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
         group,
         owner: &owner,
@@ -704,12 +664,7 @@ async fn what_got_into_a_group_only_after_the_list_was_not_seen_there() {
         );
         let group = ProcessGroup::orphan(id).unwrap();
         let nowhere = std::path::Path::new("/nowhere");
-        let owner = Owner::new(
-            crate::system::task_dir::Whose::Trial,
-            nowhere,
-            nowhere,
-            Vec::new(),
-        );
+        let owner = Owner::new(None, nowhere, nowhere, Vec::new());
         let recorded = Recorded {
             group: &group,
             owner: &owner,
@@ -753,12 +708,7 @@ fn one_process_that_was_seen_in_a_group_is_enough_whatever_got_there_later() {
     let other = Waits::in_group(Some(leader.id()));
     let group = ProcessGroup::orphan(leader.id()).unwrap();
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = Recorded {
         group: &group,
         owner: &owner,
@@ -797,12 +747,7 @@ async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still
     let own = std::process::id();
     let groups = [leads.id(), elsewhere.id()].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
         group,
         owner: &owner,
@@ -852,12 +797,7 @@ async fn many_processes_are_looked_at_a_few_at_a_time_and_listed_in_order() {
         .map(|id| ProcessGroup::orphan(*id).unwrap())
         .collect();
     let nowhere = std::path::Path::new("/nowhere");
-    let owner = Owner::new(
-        crate::system::task_dir::Whose::Trial,
-        nowhere,
-        nowhere,
-        Vec::new(),
-    );
+    let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let recorded: Vec<_> = { groups.iter() }
         .map(|group| Recorded {
             group,

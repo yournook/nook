@@ -5,7 +5,7 @@
 //! memory is short, no task and no gate starts. What runs already goes on.
 //!
 //! Memory that Nook does not use may never come back. So nothing waits for it if nothing else of
-//! Nook works. For that, a [`Room`] counts the tasks and trials that work, without those that wait
+//! Nook works. For that, a [`Room`] counts the tasks that work, without those that wait
 //! themselves: for the turn of an exclusive gate, for the start of a stopped project, for memory,
 //! or in a conversation, whose agent can wait for its user for days. Space on a disk is waited for
 //! also if nothing else runs, because without it the task would fail for sure.
@@ -131,14 +131,14 @@ pub(crate) struct Room(Arc<Inner>);
 #[derive(Debug, Default)]
 struct Inner {
     measure: OnceLock<Box<dyn Measure>>,
-    /// How many tasks and trials work. It can be below 0 if something rests that was never
+    /// How many tasks work. It can be below 0 if something rests that was never
     /// counted, as in a test of a gate alone.
     at_work: watch::Sender<isize>,
     /// What the log has said that it cannot be measured.
     logged: Mutex<BTreeSet<String>>,
 }
 
-/// Counts for the tasks and trials that work, or against them while one rests, until it is
+/// Counts for the tasks that work, or against them while one rests, until it is
 /// dropped.
 #[derive(Debug)]
 pub(crate) struct Work {
@@ -176,12 +176,12 @@ impl Room {
         let _ = self.0.measure.set(Box::new(measure));
     }
 
-    /// Counts a task or a trial that works.
+    /// Counts a task that works.
     pub(crate) fn work(&self) -> Work {
         self.count(1)
     }
 
-    /// Does not count a task or a trial that is at work while it only waits.
+    /// Does not count a task that is at work while it only waits.
     pub(crate) fn rest(&self) -> Work {
         self.count(-1)
     }

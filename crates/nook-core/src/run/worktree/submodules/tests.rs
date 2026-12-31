@@ -208,7 +208,7 @@ impl Fixture {
         Keeper {
             nook: &self.nook,
             project: &self.project,
-            whose: TaskId::new(1).unwrap().into(),
+            id: TaskId::new(1).unwrap(),
         }
     }
 
@@ -650,7 +650,7 @@ fn nothing_is_from_a_setup_if_nobody_can_tell_what_was_there_before_it() {
 fn a_remote_in_the_directory_of_nook_says_nothing_about_what_the_setup_brought() {
     let fixture = Fixture::new();
     let keeper = fixture.keeper();
-    let temporary = task_dir::create(keeper.nook, keeper.project, keeper.whose).unwrap();
+    let temporary = task_dir::create(keeper.nook, keeper.project, keeper.id).unwrap();
     let cache = temporary.join("cache");
     let cache = cache.to_str().unwrap();
     fixture.git("sub", &["init", "--quiet", "--bare", cache]);
@@ -718,7 +718,7 @@ fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_help
         let lender = match from {
             "temporary" => {
                 let keeper = fixture.keeper();
-                let dir = task_dir::create(keeper.nook, keeper.project, keeper.whose).unwrap();
+                let dir = task_dir::create(keeper.nook, keeper.project, keeper.id).unwrap();
                 dir.join("lender")
             }
             "submodule" => fixture.git_dir_of(".").join("modules/lender"),
@@ -783,7 +783,7 @@ fn a_repository_that_is_with_the_temporary_files_is_refused() {
     for part in ["", "objects"] {
         let fixture = Fixture::new();
         let keeper = fixture.keeper();
-        let temporary = task_dir::create(keeper.nook, keeper.project, keeper.whose).unwrap();
+        let temporary = task_dir::create(keeper.nook, keeper.project, keeper.id).unwrap();
         let repository = fixture.without_inner();
         let pointer = fixture.worktree.join("sub/.git");
         let place = temporary.canonicalize().unwrap().join("mine");
@@ -954,7 +954,7 @@ fn a_remote_that_is_not_there_or_goes_with_the_worktree_proves_nothing() {
     let git_dir = fixture.git_dir_of(".");
     // Nook deletes the temporary files of the task right after the worktree.
     let temporary = fixture.keeper();
-    let temporary = task_dir::create(temporary.nook, temporary.project, temporary.whose).unwrap();
+    let temporary = task_dir::create(temporary.nook, temporary.project, temporary.id).unwrap();
     let outside = fixture.path("backup");
     for place in [
         fixture.worktree.join("backup"),
@@ -1398,7 +1398,7 @@ fn only_what_is_certain_is_for_a_person() {
     fs::remove_file(borrowed).unwrap();
 
     let keeper = fixture.keeper();
-    let temporary = task_dir::create(keeper.nook, keeper.project, keeper.whose).unwrap();
+    let temporary = task_dir::create(keeper.nook, keeper.project, keeper.id).unwrap();
     let (objects, elsewhere) = (git_dir.join("objects"), temporary.join("objects"));
     fs::rename(&objects, &elsewhere).unwrap();
     symlink(&elsewhere, &objects).unwrap();

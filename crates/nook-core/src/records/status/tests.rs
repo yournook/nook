@@ -859,7 +859,7 @@ fn a_check_that_waits_for_another_task_is_not_still_to_come() {
         total: 2,
         waits_for: WaitsFor::Task(OtherTask {
             project: None,
-            task: TaskId::new(19),
+            task: TaskId::new(19).unwrap(),
         }),
     };
     { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();

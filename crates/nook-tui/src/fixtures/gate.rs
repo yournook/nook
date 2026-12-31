@@ -35,7 +35,7 @@ pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> Ta
         total: 4,
         waits_for: WaitsFor::Task(OtherTask {
             project: of.map(|name| name.parse().unwrap()),
-            task: TaskId::new(19),
+            task: TaskId::new(19).unwrap(),
         }),
     }));
     overview

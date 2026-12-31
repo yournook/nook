@@ -11,14 +11,14 @@ use crate::system::error::describe;
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
-    /// of its tasks is waiting, queued, or active, or is being pushed, or its gates are being
-    /// tried, or its lead works. The conversation with a lead that waits for the person ends. Returns
+    /// of its tasks is waiting, queued, or active, or is being pushed, or its lead works.
+    /// The conversation with a lead that waits for the person ends. Returns
     /// the name of the group if that is gone too.
     ///
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if there is no such project, if a task has not
-    /// ended or is being pushed, while a trial runs or the lead works, and if the event store
+    /// ended or is being pushed, while the lead works, and if the event store
     /// cannot be read or the registry not be written.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
         let seat = self.seat_of(&project).await?;
@@ -45,12 +45,8 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
         let running = self.running();
-        let trying = &running.as_ref().ok_or_else(Error::daemon_stopping)?.trying;
-        if trying.contains(project) {
-            return Err(Error::other(
-                "the project was not removed, because its gates are being tried; try again when \
-                 that is over",
-            ));
+        if running.is_none() {
+            return Err(Error::daemon_stopping());
         }
         let tasks: Vec<_> = { self.open_store(project)?.tasks()?.into_iter() }
             .filter(|task| !task.state.is_finished())

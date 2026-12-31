@@ -235,7 +235,7 @@ fn a_worktree_is_listed_until_git_forgets_it_also_without_its_directory() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write("file", "one").commit("one");
-    let worktree = home.path().join("trial");
+    let worktree = home.path().join("worktree");
     assert!(!is_listed(repo.path(), &worktree).unwrap());
 
     repo.git(&["worktree", "add", "--detach", worktree.to_str().unwrap()]);

@@ -2,6 +2,7 @@ use nook_protocol::event::CheckStarted;
 
 use crate::records::queue::Reschedule;
 use crate::records::stop::StoppedBy::{Nook, User};
+use crate::records::store::EventStore;
 use crate::records::store::fixture::{Fixture, change, created};
 use crate::records::task::TaskId;
 use crate::records::task::TaskState::{
@@ -34,6 +35,49 @@ fn the_last_stop_counts_but_one_by_nook_stays_until_a_person_starts_the_project(
 
     store.start_project().unwrap();
     assert_eq!(fixture.open().stop().unwrap(), None);
+}
+
+#[test]
+fn a_stop_that_says_the_same_again_is_the_same() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let first = store.stop_project(User, Some("first".to_owned())).unwrap();
+    let mut recorded = store.subscribe();
+    recorded.borrow_and_update();
+    let again = store.stop_project(User, Some("first".to_owned())).unwrap();
+    assert_eq!(again, first);
+    assert_eq!(store.stop().unwrap(), Some(first));
+    assert!(!recorded.has_changed().unwrap());
+}
+
+#[test]
+fn a_project_that_is_not_stopped_can_be_started() {
+    let fixture = Fixture::new();
+    // The first one refuses each write, because the project has no database yet.
+    let without = EventStore::open(&fixture.nook, &fixture.project).unwrap();
+    for mut store in [without, fixture.open()] {
+        store.start_project().unwrap();
+        assert_eq!(store.stop().unwrap(), None);
+    }
+}
+
+#[test]
+fn a_stop_that_cannot_be_read_ends_with_the_start() {
+    // No JSON, and no UTF-8 either.
+    for broken in ["'{'", "CAST(x'ff' AS TEXT)"] {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        store.stop_project(User, None).unwrap();
+        let broken = format!("UPDATE project_stop SET data = {broken}");
+        store.conn().execute_batch(&broken).unwrap();
+        // As everything about the project, until it is started.
+        store.stop().unwrap_err();
+        store.snapshot().unwrap_err();
+
+        store.start_project().unwrap();
+        assert_eq!(store.stop().unwrap(), None);
+        store.snapshot().unwrap();
+    }
 }
 
 #[test]

@@ -14,7 +14,6 @@ use crate::system::boot::boot_id;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
 use crate::system::start_time::StartTime;
-use crate::system::task_dir::Whose;
 
 /// What a lead belongs to, which is no task.
 const NO_TASK: Option<TaskId> = None;
@@ -42,7 +41,7 @@ fn group_of(
     // Its environment proves nothing, because it is that of the person. No process has this directory in
     // its own, so only the start of the program and the mark count.
     let dir = nook.lead(project);
-    Group::new((NO_TASK, Step::Agent), here.leader(), Whose::Trial, &dir)
+    Group::new((NO_TASK, Step::Agent), here.leader(), &dir)
 }
 
 /// Stops what is left of the program of the lead of `project`, which `ran` there, if that is proven to be

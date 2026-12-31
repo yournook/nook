@@ -1,23 +1,68 @@
 //! What a person chooses for the screen, from the file `~/.nook/ui.toml` on the machine where
 //! the screen is open. `docs/terminal-ui/settings.md` has its format.
-//!
-//! These settings were in `~/.nook/nook.toml` before, which is still read: a value in `ui.toml`
-//! wins, and `nook ui --move` moves them. The daemon uses none of them.
+//! The daemon uses none of them.
 
 mod keys;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::ops::Range;
 use std::{fmt, fs, io};
 
 use nook_protocol::paths::NookDir;
 use toml::de::{DeTable, DeValue};
 
-pub use nook_protocol::ui_settings::{OLD_FILE, OldPlace, Setting, TABLES, UI_FILE};
-
 pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window};
 use keys::{Found, Of};
 
+/// How a person reads the path of the file.
+pub const UI_FILE: &str = "~/.nook/ui.toml";
+
+/// One setting. Each is on until somebody turns it off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Setting {
+    /// Whether a task that needs the user sends a desktop notification.
+    Desktop,
+    /// Whether it rings the bell of the terminal.
+    Sound,
+    /// Whether text that is selected with the mouse is copied. Without it, nothing is
+    /// selected, and the clipboard is never written, also not for an agent.
+    Copy,
+    /// Whether the mark of what nook runs turns. Without it, the mark stands still.
+    Motion,
+    /// Whether the last row of the screen lists keys.
+    Hints,
+}
+
+impl Setting {
+    pub const ALL: [Self; 5] = [
+        Self::Desktop,
+        Self::Sound,
+        Self::Copy,
+        Self::Motion,
+        Self::Hints,
+    ];
+
+    /// Its table and its key.
+    #[must_use]
+    pub fn name(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Desktop => ("notify", "desktop"),
+            Self::Sound => ("notify", "sound"),
+            Self::Copy => ("clipboard", "copy"),
+            Self::Motion => ("screen", "motion"),
+            Self::Hints => ("screen", "hints"),
+        }
+    }
+}
+
+impl fmt::Display for Setting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (table, key) = self.name();
+        write!(f, "{table}.{key}")
+    }
+}
+
+/// The tables with a [`Setting`].
+const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
 /// The tables of the file, and those that `tui` and `gui` can have.
 const ALL_TABLES: [&str; 6] = ["notify", "clipboard", "screen", "keys", "tui", "gui"];
 const TABLES_FOR_ONE: [&str; 4] = ["notify", "clipboard", "screen", "keys"];
@@ -55,8 +100,7 @@ impl fmt::Display for Problem {
 }
 
 /// The number of the line with the byte at `offset`.
-#[must_use]
-pub fn line_of(text: &[u8], offset: usize) -> usize {
+fn line_of(text: &[u8], offset: usize) -> usize {
     let before = text.iter().take(offset);
     before.filter(|&&byte| byte == b'\n').count() + 1
 }
@@ -91,33 +135,20 @@ pub fn look(nook: &NookDir) -> Look {
     )
 }
 
-/// A setting in the text of a file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Choice {
-    pub is_on: bool,
-    pub line: usize,
-    /// From its key to the end of its value.
-    pub span: Range<usize>,
-}
-
 /// What the text of a file says about the settings.
 #[derive(Debug, Default)]
-pub struct Written {
-    /// For both interfaces, as the old place had them.
-    pub chosen: BTreeMap<Setting, Choice>,
+struct Written {
+    /// For both interfaces.
+    chosen: BTreeMap<Setting, Used>,
     /// For only the terminal UI, where these win.
-    pub own: BTreeMap<Setting, Choice>,
-    /// The line of those of `chosen` with a value that is none.
-    pub wrong: BTreeMap<Setting, usize>,
-    /// Where the name of each table is that the file has.
-    pub tables: BTreeMap<&'static str, usize>,
+    own: BTreeMap<Setting, Used>,
     /// What is left out, in the order of the file.
-    pub problems: Vec<Problem>,
+    problems: Vec<Problem>,
     /// Whether a problem can be about a [`Setting`]. The keys have tables of their own.
-    pub has_mistake: bool,
+    has_mistake: bool,
     /// Whether one of them can be about a line for only the terminal UI.
-    pub has_own_mistake: bool,
-    pub keys: Keys,
+    has_own_mistake: bool,
+    keys: Keys,
 }
 
 /// Reads `text`. A line that is wrong is left out, and the others count.
@@ -125,7 +156,7 @@ pub struct Written {
 /// # Errors
 ///
 /// Fails if the text is not TOML.
-pub fn read(text: &str) -> Result<Written, Problem> {
+fn read(text: &str) -> Result<Written, Problem> {
     let line = |at| line_of(text.as_bytes(), at);
     let root = DeTable::parse(text).map_err(|error| Problem {
         line: error.span().map(|span| line(span.start)),
@@ -208,17 +239,10 @@ impl Reader<'_> {
             self.written.has_own_mistake |= of == Of::Both;
             return self.wrong(of, at, format!("{full}: {}", unknown(known)));
         };
-        if of == Of::Both {
-            self.written.tables.insert(table, at);
-        }
         let known = Setting::ALL.into_iter().filter(|it| it.name().0 == table);
         let Some(entries) = value.as_table() else {
             let found = value.type_str();
             self.wrong(of, at, format!("{full}: expected a table, found {found}"));
-            if of == Of::Both {
-                let line = line_of(self.text, at);
-                self.written.wrong.extend(known.map(|it| (it, line)));
-            }
             return;
         };
         for (key, value) in entries {
@@ -228,24 +252,19 @@ impl Reader<'_> {
                 self.wrong(of, at, format!("{full}.{key}: {}", unknown(&known)));
                 continue;
             };
-            let line = line_of(self.text, at);
             let Some(is_on) = value.get_ref().as_bool() else {
                 let found = value.get_ref().type_str();
                 let what = format!("{full}.{key}: expected a boolean, found {found}");
                 self.wrong(of, at, what);
-                if of == Of::Both {
-                    self.written.wrong.insert(setting, line);
-                }
                 continue;
             };
-            let choice = Choice {
+            let used = Used {
                 is_on,
-                line,
-                span: at..value.span().end,
+                source: Source::File(line_of(self.text, at)),
             };
             match of {
-                Of::Both => self.written.chosen.insert(setting, choice),
-                Of::Tui => self.written.own.insert(setting, choice),
+                Of::Both => self.written.chosen.insert(setting, used),
+                Of::Tui => self.written.own.insert(setting, used),
                 Of::Gui => None,
             };
         }
@@ -268,8 +287,6 @@ pub enum Source {
     Default,
     /// This line of `ui.toml`.
     File(usize),
-    /// `~/.nook/nook.toml`.
-    OldPlace,
 }
 
 impl fmt::Display for Source {
@@ -277,7 +294,6 @@ impl fmt::Display for Source {
         match self {
             Self::Default => f.write_str("the default"),
             Self::File(line) => write!(f, "{UI_FILE}, line {line}"),
-            Self::OldPlace => write!(f, "{OLD_FILE}, the old place"),
         }
     }
 }
@@ -294,7 +310,7 @@ const DEFAULT: Used = Used {
     source: Source::Default,
 };
 
-/// What there is to say after the files were read.
+/// What there is to say after the file was read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Said {
     /// The settings that have another value now.
@@ -320,9 +336,7 @@ impl Said {
         };
         self.took_keys.retain(|it| !is_old(it));
         self.took_keys.extend(next.took_keys);
-        // What is wrong in `ui.toml` is said anew each time, but for the old place only once.
-        self.wrong.retain(|it| !it.starts_with(UI_FILE));
-        self.wrong.splice(0..0, next.wrong);
+        self.wrong = next.wrong;
         self.is_right_again |= next.is_right_again;
         self
     }
@@ -336,10 +350,6 @@ pub struct InUse {
     /// Those of them whose line is for only the terminal UI.
     own: BTreeSet<Setting>,
     keys: Keys,
-    /// What the old place had when it could be read last.
-    old: BTreeMap<Setting, bool>,
-    /// Why the old place could not be read the last time.
-    old_is_wrong: Option<String>,
     is_wrong: bool,
 }
 
@@ -350,17 +360,15 @@ impl Default for InUse {
             used: [DEFAULT; Setting::ALL.len()],
             own: BTreeSet::new(),
             keys: Keys::default(),
-            old: BTreeMap::new(),
-            old_is_wrong: None,
             is_wrong: false,
         }
     }
 }
 
 impl InUse {
-    /// The settings to begin with, and what is wrong in the two files.
+    /// The settings to begin with, and what is wrong in the file.
     #[must_use]
-    pub fn begin(look: &Look, old: OldPlace) -> (Self, Vec<String>) {
+    pub fn begin(look: &Look) -> (Self, Vec<String>) {
         let mut this = Self::default();
         let written = match look {
             Look::Missing => Ok(Written::default()),
@@ -371,17 +379,17 @@ impl InUse {
             problems: vec![problem],
             ..Written::default()
         });
-        let wrong = this.apply(&written, old).wrong;
+        let wrong = this.apply(&written).wrong;
         (this, wrong)
     }
 
     /// Takes in that the file is now as `look` says. If nothing in it can be used, because it is
     /// gone, empty, or not TOML, every setting stays as it is in use. While the file has a
     /// mistake, so does each that has no line in it, because its name may be the mistake.
-    pub fn change(&mut self, look: &Look, old: OldPlace) -> Said {
+    pub fn change(&mut self, look: &Look) -> Said {
         let problem = match look {
             Look::Text(text) if !text.trim().is_empty() => match read(text) {
-                Ok(written) => return self.apply(&written, old),
+                Ok(written) => return self.apply(&written),
                 Err(problem) => problem,
             },
             Look::Unreadable(problem) => problem.clone(),
@@ -402,17 +410,8 @@ impl InUse {
         self.keys.use_the_file() || used.any(|used| matches!(used.source, Source::File(_)))
     }
 
-    fn apply(&mut self, written: &Written, old: OldPlace) -> Said {
-        let mut wrong: Vec<_> = written.problems.iter().map(ToString::to_string).collect();
-        match old {
-            Ok(old) => (self.old, self.old_is_wrong) = (old, None),
-            Err(why) => {
-                if self.old_is_wrong.as_ref() != Some(&why) {
-                    wrong.push(why.clone());
-                }
-                self.old_is_wrong = Some(why);
-            }
-        }
+    fn apply(&mut self, written: &Written) -> Said {
+        let wrong: Vec<_> = written.problems.iter().map(ToString::to_string).collect();
         let mut took = Vec::new();
         for (setting, used) in Setting::ALL.into_iter().zip(&mut self.used) {
             let own = written.own.get(&setting);
@@ -420,18 +419,10 @@ impl InUse {
             let stays = own.is_none() && written.has_own_mistake && self.own.contains(&setting);
             let now = if stays {
                 *used
-            } else if let Some(choice) = own.or_else(|| written.chosen.get(&setting)) {
-                Used {
-                    is_on: choice.is_on,
-                    source: Source::File(choice.line),
-                }
+            } else if let Some(&now) = own.or_else(|| written.chosen.get(&setting)) {
+                now
             } else if written.has_mistake && used.source != Source::Default {
                 *used
-            } else if let Some(&is_on) = self.old.get(&setting) {
-                Used {
-                    is_on,
-                    source: Source::OldPlace,
-                }
             } else {
                 DEFAULT
             };
@@ -471,19 +462,6 @@ impl InUse {
     /// Every setting with its value and where that comes from.
     pub fn all(&self) -> impl Iterator<Item = (Setting, Used)> {
         Setting::ALL.into_iter().zip(self.used)
-    }
-
-    /// Says that settings are in the old place and how to move them, if any are.
-    #[must_use]
-    pub fn about_the_old_place(&self) -> Option<String> {
-        let has = |table: &&str| self.old.keys().any(|setting| setting.name().0 == *table);
-        let tables: Vec<_> = { TABLES.iter().copied().filter(has) }
-            .map(|table| format!("[{table}]"))
-            .collect();
-        (!tables.is_empty()).then(|| {
-            let tables = tables.join(", ");
-            format!("Run `nook ui --move`: {OLD_FILE} still has {tables}, now for {UI_FILE}.")
-        })
     }
 }
 

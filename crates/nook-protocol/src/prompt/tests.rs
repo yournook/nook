@@ -79,7 +79,6 @@ fn a_text_changes_a_task_that_has_not_started_and_adds_to_an_automatic_retry() {
         ("queued", queued(Some("a")), Some(PromptEdit::Change)),
         ("waiting", waiting, Some(PromptEdit::Change)),
         ("a conversation", talks, Some(PromptEdit::Change)),
-        ("the gates alone", queued(None), None),
         ("planned", will_be_retried(), Some(PromptEdit::Add)),
         (
             "waits for a slot",
@@ -162,11 +161,6 @@ fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
             None,
             "task 1 has run before and is queued for a run that you asked for, so nothing was \
              changed",
-        ),
-        (
-            queued(None),
-            None,
-            "task 1 runs only the gates, so no agent gets a text",
         ),
         (
             task(TaskState::Merged),

@@ -7,7 +7,6 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::run::account::sign_in::SigningIn;
 use crate::run::terminal::Attachment;
-use crate::run::trial::Watched;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
@@ -63,9 +62,6 @@ pub enum Reply {
     /// Connect the client with this sign-in from now on, and cancel it when the client closes
     /// the connection.
     SignIn(SigningIn),
-    /// Send the messages of this trial from now on, and stop it when the client closes the
-    /// connection or its sending side.
-    Trial(Watched),
 }
 
 /// The state of one connection: whether its handshake is done.

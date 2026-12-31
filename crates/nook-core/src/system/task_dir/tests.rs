@@ -28,7 +28,7 @@ impl Fixture {
 
     /// Whether nothing is left.
     fn remove(&self) -> bool {
-        let removed = remove(&self.nook, &self.project, self.id.into());
+        let removed = remove(&self.nook, &self.project, self.id);
         removed.is_some_and(|removed| removed.left().is_none())
     }
 
@@ -92,9 +92,9 @@ fn what_does_not_have_the_mark_of_the_task_stays() {
 #[test]
 fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     let fixture = Fixture::new();
-    let whose = Whose::Task(fixture.id);
-    let settle = || settle(&fixture.nook, &fixture.project, whose);
-    let kept = || kept(&fixture.nook, &fixture.project, whose);
+    let id = fixture.id;
+    let settle = || settle(&fixture.nook, &fixture.project, id);
+    let kept = || kept(&fixture.nook, &fixture.project, id);
     let make = |path: &Path| fs::create_dir_all(path.join("tool")).unwrap();
     let dir = fixture.create();
     make(&dir.join(".nook-reclaimed-0/0.cleared"));
@@ -121,7 +121,7 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     let named = stuck.join("0.stuck");
     assert!(named.join("tool").exists() && !dir.join("other").exists());
     assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
-    assert!(names(&dir, &fixture.project, whose));
+    assert!(names(&dir, &fixture.project, id));
 
     // Nobody can say whose it is without the mark.
     fs::remove_file(of_the_project.join("7.kept")).unwrap();
@@ -161,10 +161,6 @@ fn the_configuration_for_git_goes_whatever_became_of_the_directory_and_only_for_
     assert!(!is_removed(), "there is no mark");
     assert!(dir.exists());
     assert!(of(8).exists());
-
-    let trial = create(&fixture.nook, &fixture.project, Whose::Trial).unwrap();
-    remove(&fixture.nook, &fixture.project, Whose::Trial).unwrap();
-    assert!(!trial.exists() && of(8).exists());
 }
 
 #[test]
@@ -275,7 +271,7 @@ fn what_cannot_be_deleted_keeps_its_mark_and_can_be_removed_later() {
 
     assert!(!fixture.remove());
 
-    assert!(names(&dir, &fixture.project, fixture.id.into()));
+    assert!(names(&dir, &fixture.project, fixture.id));
     assert!(!dir.join("other").exists());
     drop(locked);
     assert!(fixture.remove());
@@ -286,14 +282,14 @@ fn what_cannot_be_deleted_keeps_its_mark_and_can_be_removed_later() {
 fn what_is_taken_in_gets_a_place_of_its_own_and_goes_with_the_directory() {
     let fixture = Fixture::new();
     let worktree = fixture.home.path().join("worktree");
-    let take_in = |whose| take_in(&fixture.nook, &fixture.project, whose, &worktree);
-    take_in(Whose::Trial).expect_err("there is nothing yet");
+    let take_in = || take_in(&fixture.nook, &fixture.project, fixture.id, &worktree);
+    take_in().expect_err("there is nothing yet");
     for number in ["1", "2"] {
         fs::create_dir(&worktree).unwrap();
         fs::write(worktree.join("file"), number).unwrap();
         set_mode(&worktree, 0o500);
 
-        let place = take_in(fixture.id.into()).unwrap();
+        let place = take_in().unwrap();
 
         assert!(!worktree.exists());
         assert_eq!(fs::read_to_string(place.join("file")).unwrap(), number);

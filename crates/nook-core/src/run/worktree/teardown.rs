@@ -238,7 +238,6 @@ impl Teardown<'_> {
             environment: &environment,
             logs: &logs,
             check: None,
-            is_trial: false,
         };
         let end = Handle::current().block_on(async {
             let command = surroundings.apply(shell, &Step::Teardown.id(), None)?;
@@ -281,7 +280,7 @@ impl Teardown<'_> {
         Keeper {
             nook: self.nook,
             project: self.project,
-            whose: task.id.into(),
+            id: task.id,
         }
     }
 
@@ -300,8 +299,8 @@ impl Teardown<'_> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
         let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
-        let kept = task_dir::settle(self.nook, self.project, task.id.into());
-        task_left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
+        let kept = task_dir::settle(self.nook, self.project, task.id);
+        task_left::remove::remove_temporary(self.nook, self.project, task.id, needed_by);
         rest::kept(&kept)
     }
 }

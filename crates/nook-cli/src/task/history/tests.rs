@@ -8,7 +8,7 @@ use nook_client::history::of_task;
 use nook_core::records::task::TaskId;
 use nook_core::records::timeline::{Entry, Timeline, What};
 
-use crate::history::{joined, room};
+use super::{joined, room};
 
 static UTC: TimeZone = TimeZone::UTC;
 

@@ -1,4 +1,4 @@
-//! Finding what tasks and trials left behind, and removing it.
+//! Finding what tasks left behind, and removing it.
 //!
 //! What a task made outside of its worktree goes together with the worktree. That does not happen
 //! if a person removes the worktree by hand, if the daemon is killed before it is done, or while a
@@ -25,7 +25,6 @@ use crate::Error;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_left;
 use crate::repository::project::{ProjectName, Registry};
-use crate::run::trial;
 use crate::system::error::describe;
 use crate::system::files::{self, canonical};
 use crate::system::left::snapshot::Snapshot;
@@ -78,7 +77,7 @@ impl Scheduler {
         }
     }
 
-    /// Removes what tasks and trials of every project left behind and no longer need. The log says
+    /// Removes what tasks of every project left behind and no longer need. The log says
     /// what, and how much space came free.
     ///
     /// Must be called where it may block, with a Tokio runtime.
@@ -92,7 +91,6 @@ impl Scheduler {
                 let error = describe(error);
                 tracing::warn!(%project, error, "could not look for what was left behind");
             };
-            let _ = self.remove_left_by_trial(&project).inspect_err(log);
             let _ = self.delete_old_logs(&project).inspect_err(log);
             done.extend(
                 self.done_tasks(&project)
@@ -168,7 +166,7 @@ impl Scheduler {
             let temporary = self.0.nook.task_tmp(project, task.id);
             Done {
                 project: project.clone(),
-                owner: Owner::new(task.id.into(), &task.worktree, &temporary, named),
+                owner: Owner::new(Some(task.id), &task.worktree, &temporary, named),
                 task,
             }
         });
@@ -184,26 +182,7 @@ impl Scheduler {
         let task = store.task(id)?;
         if no_longer_needs(&task) && self.is_over(project, id)? {
             let needed_by = task_left::remove::stop_left(nook, project, &store, &task);
-            task_left::remove::remove_temporary(nook, project, id.into(), needed_by);
-        }
-        Ok(())
-    }
-
-    /// Removes what earlier trials of `project` left, unless one runs.
-    fn remove_left_by_trial(&self, project: &ProjectName) -> Result<(), Error> {
-        let nook = &self.0.nook;
-        if !trial::left::is_any(nook, project) {
-            return Ok(());
-        }
-        // A trial that starts now waits for it before it makes its directory.
-        let _lock = ProjectLock::acquire(&nook.project_lock(project))?;
-        let is_trying = {
-            let running = self.running();
-            let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-            running.trying.contains(project)
-        };
-        if !is_trying {
-            trial::left::remove(nook, project)?;
+            task_left::remove::remove_temporary(nook, project, id, needed_by);
         }
         Ok(())
     }

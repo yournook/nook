@@ -192,7 +192,6 @@ shown=(
     'crates/nook-test-support/**'
     'crates/nook-tui/**'
     'crates/nook-cli/src/group.rs'
-    'crates/nook-cli/src/history.rs'
     'crates/nook-cli/src/status.rs'
     'crates/nook-cli/src/status/**'
     'crates/nook-cli/src/task/**'

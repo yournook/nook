@@ -235,7 +235,7 @@ impl Scheduler {
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);
         let project = project.clone();
         let told = self.blocking(move |this| {
-            details.kept_output = task_dir::kept(&this.0.nook, &project, id.into());
+            details.kept_output = task_dir::kept(&this.0.nook, &project, id);
             details
         });
         Ok(told.await)

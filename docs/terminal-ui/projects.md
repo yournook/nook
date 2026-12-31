@@ -34,8 +34,6 @@ A click on a project opens its board. A click on the name of the project in the 
 
 **The `nook.toml` of a new project.** For any other repository, the dialog then shows which kinds of project Nook recognized from the files in the top directory, and the file that it would write. `←` and `→` go to a kind and `space` marks it or takes the mark away, as a click does, and the file changes with it. You can mark several kinds, or none. `enter` adds the project and writes the file as it is shown. `n` adds the project without a file. `esc` adds nothing.
 
-**Trying the gates.** After the file was written, the dialog offers to run the setup, every gate, and the teardown once on the present commit. These are commands of the project, so only `y` starts them. The dialog shows how each one ends, and the end of the output of one that did not pass. `esc` stops the trial at any time, and it also ends if you leave Nook. `nook init --try` in the repository tries the gates again later.
-
 Nook reads `nook.toml` only from the default branch and does not commit it, because you have to review it first. The dialog ends with the command that commits it.
 
 **Removing.** Nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. A project with a task that waits, is queued, runs, or is being pushed is not removed, and the dialog says which task it is. Neither is one whose lead works or asks you something.
@@ -48,7 +46,7 @@ If you add, rename, relocate, or remove a project on the command line or in anot
 
 ## Stopping
 
-In a stopped project, no agent and no gate starts until you start it again. Other projects are not affected, and the stop also holds after a restart of the daemon. The second row of the board and the top of `nook status` say why the project is stopped, and how to start it. `nook project history` lists [when and why it was stopped before](../project-history.md).
+In a stopped project, no agent and no gate starts until you start it again. Other projects are not affected, and the stop also holds after a restart of the daemon. The second row of the board and the top of `nook status` say why the project is stopped, and how to start it.
 
 | To | In the list of projects | On the command line |
 |---|---|---|
@@ -58,7 +56,7 @@ In a stopped project, no agent and no gate starts until you start it again. Othe
 
 - **What runs goes on to the end of its step.** Then the task waits before its agent or its next gate, and stays Preparing or Verifying. A conversation stays Running if Nook was still getting its agent ready, and so does a task whose agent starts in a new conversation because the last one is gone. What you change in the repository while the project is stopped does not count as a change by the agent. If you stop the daemon while it waits, it ends in an Error like every other task that runs. If the daemon stops unexpectedly, a task whose gates wait [goes on waiting](../resume.md#after-the-daemon-stopped-unexpectedly). With `--now`, each task that runs ends in an Error at once, as with `nook task stop`, and [stays so](../resume.md#after-the-daemon-stopped-unexpectedly) if the daemon is killed meanwhile.
 - **The queue stays as it is.** A new task, a retry, and a fix are queued. After the start, everything goes on in [the usual order](../task-model.md#which-task-is-next). A recheck, an update, and a conversation never wait in the queue, so they are refused.
-- **The gates are not tried either.** `nook init --try` is refused. A trial that runs already goes on to its end, unless you stop it.
+- **The last reason counts.** If you stop a project again with another reason, that one takes its place, and so does its time. With the same reason, nothing changes. After the start, Nook does not keep why the project was stopped.
 - **You can still decide.** You can read, approve, reject, drop, and change tasks as before.
 - **Only a person can stop or start a project.** Nook refuses both to an agent.
 

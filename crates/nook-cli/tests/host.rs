@@ -489,22 +489,25 @@ fn the_settings_of_the_screen_are_those_of_this_machine() {
         fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
         fs::write(home.nook_dir().join(name), text).expect("it should be written");
     };
-    write(&fixture.here, "ui.toml", "[screen]\nhints = false\n");
-    write(&fixture.here, "nook.toml", "[notify]\nsound = false\n");
+    write(
+        &fixture.here,
+        "ui.toml",
+        "[screen]\nhints = false\nmotion = 1\n",
+    );
     write(&fixture.there, "ui.toml", "[screen]\nhints = 1\n");
     let size = TerminalOptions::default().size(40, 140);
     let terminal = Terminal::spawn(fixture.command(&[]), &size);
 
-    let old_place = "still has [notify]";
+    let of_here = "~/.nook/ui.toml, line 3: screen.motion";
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        (text.contains(" on there · ") && text.contains(old_place)).then_some(())
+        (text.contains(" on there · ") && text.contains(of_here)).then_some(())
     });
     // Once this is gone, everything before it has been drawn.
     terminal.send(b"j");
     let screen = terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
-        (!text.contains(old_place)).then_some(text)
+        (!text.contains(of_here)).then_some(text)
     });
 
     assert!(!screen.contains("space more"), "{screen}");

@@ -43,7 +43,6 @@ pub mod paths;
 pub mod pattern;
 pub mod prepared;
 pub mod project;
-pub mod project_history;
 pub mod prompt;
 pub mod protocol;
 pub mod pull_request;
@@ -67,9 +66,7 @@ pub mod terminal;
 pub mod text;
 pub mod timeline;
 pub mod transition;
-pub mod trial;
 pub mod turn;
-pub mod ui_settings;
 pub mod usage;
 pub mod worktree;
 

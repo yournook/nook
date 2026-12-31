@@ -5,22 +5,14 @@ use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
 use super::Setting::{Copy, Desktop, Hints, Motion, Sound};
-use super::{InUse, Look, OldPlace, Said, Setting, Source, check, look};
+use super::{InUse, Look, Said, Setting, Source, check, look};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
 }
 
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "it stands for a file that was read"
-)]
-fn old(values: &[(Setting, bool)]) -> OldPlace {
-    Ok(values.iter().copied().collect())
-}
-
 fn begin(file: &str) -> InUse {
-    InUse::begin(&text(file), old(&[])).0
+    InUse::begin(&text(file)).0
 }
 
 /// The settings that are off.
@@ -59,26 +51,22 @@ fn each_setting_is_on_until_its_own_line_turns_it_off() {
     }
 }
 
-/// `docs/terminal-ui/settings.md#the-old-place`: a value in `ui.toml` wins.
 #[test]
-fn a_value_comes_from_the_file_then_from_the_old_place_then_from_the_default() {
+fn a_value_comes_from_the_file_then_from_the_default() {
     let file = text("[notify]\nsound = true\n\n[screen]\nhints = false\n");
-    let before = old(&[(Sound, false), (Copy, false), (Motion, true)]);
-    let (settings, wrong) = InUse::begin(&file, before);
+    let (settings, wrong) = InUse::begin(&file);
     assert_eq!(wrong, [""; 0]);
     assert_eq!(
         sources(&settings),
         [
             "notify.desktop = true: the default",
             "notify.sound = true: ~/.nook/ui.toml, line 2",
-            "clipboard.copy = false: ~/.nook/nook.toml, the old place",
-            "screen.motion = true: ~/.nook/nook.toml, the old place",
+            "clipboard.copy = true: the default",
+            "screen.motion = true: the default",
             "screen.hints = false: ~/.nook/ui.toml, line 5",
         ]
     );
-    // Without the file, everything is as before there was one.
-    let (settings, wrong) = InUse::begin(&Look::Missing, old(&[(Sound, false)]));
-    assert_eq!((off(&settings), wrong), (vec![Sound], Vec::new()));
+    assert_eq!(InUse::begin(&Look::Missing), (InUse::default(), Vec::new()));
 }
 
 #[test]
@@ -105,17 +93,17 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",
     ];
     assert_eq!(problems(file), expected);
-    // What is wrong is as if it was not there, so the old place counts for it.
-    let (settings, wrong) = InUse::begin(&text(file), old(&[(Sound, false), (Motion, true)]));
+    // What is wrong is as if it was not there, so the default counts for it.
+    let (settings, wrong) = InUse::begin(&text(file));
     assert_eq!(wrong, expected);
-    assert_eq!(off(&settings), [Desktop, Sound, Hints]);
+    assert_eq!(off(&settings), [Desktop, Hints]);
 }
 
 #[test]
 fn a_file_that_is_no_toml_names_the_line_and_leaves_what_there_is_without_it() {
     let file = "[notify]\nsound = false\ndesktop = = false\n";
-    let (settings, wrong) = InUse::begin(&text(file), old(&[(Copy, false)]));
-    assert_eq!(off(&settings), [Copy]);
+    let (settings, wrong) = InUse::begin(&text(file));
+    assert_eq!(off(&settings), []);
     assert_eq!(wrong, problems(file));
     assert_eq!(wrong.len(), 1);
     assert!(
@@ -127,7 +115,7 @@ fn a_file_that_is_no_toml_names_the_line_and_leaves_what_there_is_without_it() {
 #[test]
 fn a_change_says_only_what_has_another_value_now() {
     let mut settings = begin("[notify]\nsound = false\n[screen]\nhints = false\n");
-    let said = settings.change(&text("[screen]\nhints = false\nmotion = false\n"), old(&[]));
+    let said = settings.change(&text("[screen]\nhints = false\nmotion = false\n"));
     let took = vec![(Sound, true), (Motion, false)];
     assert_eq!(
         said,
@@ -138,10 +126,9 @@ fn a_change_says_only_what_has_another_value_now() {
     );
     assert_eq!(off(&settings), [Motion, Hints]);
     // Another place for the same value is nothing to tell.
-    let said = settings.change(
-        &text("# a comment\n[screen]\nhints = false\nmotion = false\n"),
-        old(&[]),
-    );
+    let said = settings.change(&text(
+        "# a comment\n[screen]\nhints = false\nmotion = false\n",
+    ));
     assert_eq!(said, Said::default());
     let hints = Source::File(3);
     assert_eq!(
@@ -173,7 +160,7 @@ fn a_file_without_anything_to_use_changes_nothing() {
         (look(&nook), "~/.nook/ui.toml cannot be read: "),
     ] {
         let mut settings = begin("[notify]\nsound = false\n");
-        let said = settings.change(&now, old(&[(Copy, false)]));
+        let said = settings.change(&now);
         assert_eq!(said.took, []);
         assert!(!said.is_right_again);
         let [wrong] = &said.wrong[..] else {
@@ -184,7 +171,7 @@ fn a_file_without_anything_to_use_changes_nothing() {
         assert_eq!(off(&settings), [Sound]);
 
         // The same file again has nothing new, but it says that all is well.
-        let said = settings.change(&text("[notify]\nsound = false\n"), old(&[]));
+        let said = settings.change(&text("[notify]\nsound = false\n"));
         let is_right_again = true;
         assert_eq!(
             said,
@@ -193,7 +180,7 @@ fn a_file_without_anything_to_use_changes_nothing() {
                 ..Said::default()
             }
         );
-        let said = settings.change(&text("[notify]\nsound = false\n\n"), old(&[]));
+        let said = settings.change(&text("[notify]\nsound = false\n\n"));
         assert_eq!(said, Said::default());
     }
 }
@@ -201,9 +188,8 @@ fn a_file_without_anything_to_use_changes_nothing() {
 #[test]
 fn a_file_of_which_nothing_was_in_use_can_go_without_a_word() {
     for now in [Look::Missing, text("")] {
-        let (mut settings, _) = InUse::begin(&text("# nothing yet\n"), old(&[(Sound, false)]));
-        assert_eq!(settings.change(&now, old(&[])), Said::default());
-        assert_eq!(off(&settings), [Sound]);
+        let mut settings = begin("# nothing yet\n");
+        assert_eq!(settings.change(&now), Said::default());
     }
 }
 
@@ -217,29 +203,28 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
     ] {
         let mut settings = begin("[notify]\nsound = false\n[screen]\nmotion = false\n");
         let with_copy = format!("{sound}\n[screen]\nmotion = true\n[clipboard]\ncopy = false\n");
-        let said = settings.change(&text(&with_copy), old(&[]));
+        let said = settings.change(&text(&with_copy));
         assert_eq!(said.took, [(Copy, false), (Motion, true)], "{sound}");
         assert_eq!(said.wrong.len(), 1, "{sound}");
         assert_eq!(off(&settings), [Sound, Copy], "{sound}");
         // Once it is right, what the file does not have is not off anymore.
-        let said = settings.change(&text("[clipboard]\ncopy = false\n"), old(&[]));
+        let said = settings.change(&text("[clipboard]\ncopy = false\n"));
         assert_eq!(said.took, [(Sound, true)], "{sound}");
     }
     // A mistake in the keys is not about a setting, which can still go.
     let mut settings = begin("[notify]\nsound = false\n");
-    let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"), old(&[]));
+    let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"));
     assert_eq!(said.took, [(Sound, true)]);
 
-    // Somebody moves one by hand and mistypes it. A default has no line that could be mistyped.
-    let (mut settings, _) = InUse::begin(&Look::Missing, old(&[(Sound, false)]));
+    // It stays also if one mistake follows another.
+    let mut settings = begin("[notify]\nsound = false\n");
     for name in ["suond", "sonud"] {
-        let now = text(&format!("[notify]\n{name} = false\n"));
-        let said = settings.change(&now, old(&[(Copy, false)]));
+        let said = settings.change(&text(&format!("[notify]\n{name} = false\n")));
         assert_eq!((said.wrong.len(), said.is_right_again), (1, false));
-        assert_eq!(off(&settings), [Sound, Copy]);
+        assert_eq!(off(&settings), [Sound]);
     }
-    let said = settings.change(&text("[notify]\nsound = false\n"), old(&[]));
-    assert_eq!((said.took, said.is_right_again), (vec![(Copy, true)], true));
+    let said = settings.change(&text("[notify]\nsound = false\n"));
+    assert_eq!((said.took, said.is_right_again), (vec![], true));
 }
 
 /// `docs/terminal-ui/settings.md#for-only-one-of-the-two`
@@ -253,9 +238,7 @@ fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() 
     // Which table comes first in the file says nothing about who wins.
     for file in [[common, own, gui].concat(), [gui, own, common].concat()] {
         assert_eq!(problems(&file), [""; 0]);
-        // The old place is for both, so it counts only without any line.
-        let (settings, _) = InUse::begin(&text(&file), old(&[(Sound, false), (Motion, false)]));
-        assert_eq!(off(&settings), [Desktop, Copy, Motion, Hints], "{file}");
+        assert_eq!(off(&begin(&file)), [Desktop, Copy, Hints], "{file}");
     }
     // Where it comes from is its own line.
     let sources = sources(&begin(&[common, own].concat()));
@@ -314,39 +297,38 @@ fn a_mistake_in_the_line_for_the_terminal_ui_alone_leaves_what_it_had() {
     ] {
         let mut settings = begin(&[common, own].concat());
         for _ in 0..2 {
-            let said = settings.change(&text(&[common, mistake].concat()), old(&[]));
+            let said = settings.change(&text(&[common, mistake].concat()));
             assert_eq!((said.took, said.wrong.len()), (vec![], 1), "{mistake}");
             assert_eq!(off(&settings), [Sound], "{mistake}");
         }
         // At the start, nobody knows what it had.
         assert_eq!(off(&begin(&[common, mistake].concat())), [], "{mistake}");
         // Without the line and without a mistake, the one for both counts.
-        let said = settings.change(&text(common), old(&[]));
+        let said = settings.change(&text(common));
         assert_eq!(said.took, [(Sound, true)], "{mistake}");
         // It is that line now, which a mistake elsewhere does not hold.
         let other = "[notify]\nsound = false\nvolume = 1\n";
-        let said = settings.change(&text(other), old(&[]));
+        let said = settings.change(&text(other));
         assert_eq!(said.took, [(Sound, false)], "{mistake}");
     }
     // A mistake in a table for both is about no line for the terminal UI alone.
     for mistake in ["[screen]\nmotoin = false\n", "[clipboard]\ncopy = 0\n"] {
         let mut settings = begin(own);
-        let said = settings.change(&text(&[common, mistake].concat()), old(&[]));
+        let said = settings.change(&text(&[common, mistake].concat()));
         assert_eq!(said.took, [(Sound, true)], "{mistake}");
     }
     // One for the GUI holds nothing here.
     let mut settings = begin(own);
-    let said = settings.change(&text("[gui.notify]\nsuond = false\n"), old(&[]));
+    let said = settings.change(&text("[gui.notify]\nsuond = false\n"));
     assert_eq!(said.took, [(Sound, true)]);
 }
 
 #[test]
 fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     let of_the_file = |line| format!("~/.nook/ui.toml, line {line}: wrong");
-    let of_the_old_place = "~/.nook/nook.toml is not valid".to_owned();
     let first = Said {
         took: vec![(Sound, false), (Copy, false)],
-        wrong: vec![of_the_file(1), of_the_old_place.clone()],
+        wrong: vec![of_the_file(1), of_the_file(3)],
         ..Said::default()
     };
     let next = Said {
@@ -356,7 +338,7 @@ fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     };
     let both = first.and_then(next);
     assert_eq!(both.took, [(Copy, false), (Sound, true), (Motion, false)]);
-    assert_eq!(both.wrong, [of_the_file(2), of_the_old_place]);
+    assert_eq!(both.wrong, [of_the_file(2)]);
     assert!(!both.is_right_again);
     for [first, next] in [[true, false], [false, true]] {
         let [first, next] = [first, next].map(|is_right_again| Said {
@@ -365,45 +347,6 @@ fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
         });
         assert!(first.and_then(next).is_right_again);
     }
-}
-
-#[test]
-fn an_old_place_that_cannot_be_read_is_said_once_and_keeps_its_values() {
-    let broken = || Err("~/.nook/nook.toml is not valid".to_owned());
-    let (settings, wrong) = InUse::begin(&text("[screen]\nhints = false\n"), broken());
-    assert_eq!(wrong, ["~/.nook/nook.toml is not valid"]);
-    assert_eq!(off(&settings), [Hints]);
-
-    let mut settings = InUse::begin(&Look::Missing, old(&[(Sound, false)])).0;
-    let said = settings.change(&text("[screen]\nhints = false\n"), broken());
-    assert_eq!(said.wrong, ["~/.nook/nook.toml is not valid"]);
-    assert_eq!(off(&settings), [Sound, Hints]);
-    let said = settings.change(&text("[screen]\nhints = true\n"), broken());
-    assert_eq!((said.wrong.len(), said.took), (0, vec![(Hints, true)]));
-    // It can be read again, and breaks again.
-    settings.change(&text("[screen]\nhints = false\n"), old(&[]));
-    assert_eq!(off(&settings), [Hints]);
-    let said = settings.change(&text("[screen]\n"), broken());
-    assert_eq!(said.wrong, ["~/.nook/nook.toml is not valid"]);
-}
-
-/// `docs/terminal-ui/settings.md#the-old-place`
-#[test]
-fn the_tables_in_the_old_place_are_named_with_the_command_that_moves_them() {
-    let about = |file: &str, values: &[(Setting, bool)]| {
-        let (settings, _) = InUse::begin(&text(file), old(values));
-        settings.about_the_old_place()
-    };
-    assert_eq!(about("[notify]\nsound = false", &[]), None);
-    let expected = "Run `nook ui --move`: ~/.nook/nook.toml still has [notify], [screen], now \
-                    for ~/.nook/ui.toml.";
-    let values = [(Motion, true), (Sound, false), (Desktop, false)];
-    assert_eq!(about("", &values).as_deref(), Some(expected));
-    // They are there also if the file says something else.
-    let expected = "Run `nook ui --move`: ~/.nook/nook.toml still has [clipboard], now for \
-                    ~/.nook/ui.toml.";
-    let about = about("[clipboard]\ncopy = true", &[(Copy, false)]);
-    assert_eq!(about.as_deref(), Some(expected));
 }
 
 #[test]

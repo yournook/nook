@@ -31,7 +31,6 @@
 //! │                                    # branch of the task in the run <n>
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
-//! │   ├── trial-left.json           # what the trials of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
 //! │                                    # and check-1.files/ for what it writes;
@@ -42,11 +41,8 @@
 //! │   │                                # no process that the task started needs it
 //! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
 //! │   │                                # as the directory is there
-//! │   ├── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
-//! │   │                                # never deletes, because somebody may need it
-//! │   └── trial/<number>/          # the same for each trial of the gates; all go together
-//! ├── trials/<project>/             # while its gates are tried: what a task has
-//! │                                    # in projects/ and worktrees/
+//! │   └── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
+//! │                                    # never deletes, because somebody may need it
 //! ├── leads/<project>/              # the lead of the project, once a person talks with it
 //! │   ├── lead.json                 # what the next daemon has to know of it
 //! │   ├── agent.stdout              # what was on the screen, as in the log of a task
@@ -300,27 +296,6 @@ impl NookDir {
     #[must_use]
     pub fn tmp(&self) -> PathBuf {
         self.root.join("tmp")
-    }
-
-    /// The data directory of the [trial](crate::trial) of `project`, which is deleted after
-    /// it. In it, the trial has the paths that a task has in this one.
-    #[must_use]
-    pub fn trial(&self, project: &ProjectName) -> Self {
-        Self::new(self.root.join("trials").join(project.as_str()))
-    }
-
-    /// The directory that has one for the temporary files of each trial of `project`. It can have
-    /// to stay after a trial, as that of a task does.
-    #[must_use]
-    pub fn trial_tmp(&self, project: &ProjectName) -> PathBuf {
-        self.tmp().join(project.as_str()).join("trial")
-    }
-
-    /// The file that names the processes that a trial of `project` left. The commands of the trial
-    /// never write near it.
-    #[must_use]
-    pub fn trial_left(&self, project: &ProjectName) -> PathBuf {
-        self.project_dir(project).join("trial-left.json")
     }
 
     /// The directory of the lead of `project`.

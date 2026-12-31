@@ -1,7 +1,5 @@
 //! `nook project`: manage the registered projects.
 
-mod history;
-
 use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
@@ -13,7 +11,6 @@ use nook_core::repository::project::{self, DisplayName, Project, Registry};
 use nook_core::service::protocol::{ProjectKey, Request, Response};
 use nook_core::system::paths::NookDir;
 
-use self::history::HistoryArgs;
 use crate::group::say_it_is_gone;
 use crate::host;
 
@@ -103,7 +100,6 @@ pub enum ProjectCommand {
         /// several have the same [default: the project of the current directory].
         project: Option<String>,
     },
-    History(HistoryArgs),
 }
 
 pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
@@ -114,7 +110,6 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
             now,
         } => stop(daemon, project, reason, now),
         ProjectCommand::Start { project } => start(daemon, project),
-        ProjectCommand::History(args) => history::history(daemon, args),
         ProjectCommand::Rename { name } => rename(daemon, name),
         ProjectCommand::Join { group, project } => {
             let group = ToGroup::Existing(GroupKey::Name(group));

@@ -35,7 +35,6 @@ use crate::system::left::{Trace, group};
 use crate::system::paths::NookDir;
 use crate::system::start_time::START_TIMEOUT;
 use crate::system::start_time::{StartTime, ToStop};
-use crate::system::task_dir::{self, Whose};
 
 /// Nobody says in time what runs of `groups`, which may all still run then.
 pub(in crate::run::recovery) fn nobody_says(mut groups: Vec<&mut super::Group>) {
@@ -402,8 +401,7 @@ async fn a_group_that_is_gone_stays_so() {
         for looks in [vec![found(Proof::Gone)], vec![nothing(), nothing()]] {
             // Its step is one of which something may run whenever there is no list.
             let of = (app.id, Step::Agent);
-            let whose = Whose::Task(app.id);
-            let group = super::Group::new(of, leader.clone(), whose, &app.worktree());
+            let group = super::Group::new(of, leader.clone(), &app.worktree());
             let mut group = group.unwrap();
             assert!(take(&mut [&mut group], found(before)));
             assert!(group.still_runs(app.id).is_some());
@@ -476,7 +474,7 @@ async fn a_group_whose_processes_end_before_the_look_is_not_gone() {
         mark: None,
     };
     let of = (app.id, Step::Agent);
-    let job = super::Group::new(of, nobody, Whose::Task(app.id), &app.worktree()).unwrap();
+    let job = super::Group::new(of, nobody, &app.worktree()).unwrap();
     for mut group in [made_up(&app, &running), job] {
         for found in [ended(), ended(), Members::default(), ended()] {
             assert!(!take(&mut [&mut group], Ok(vec![found])));
@@ -719,7 +717,7 @@ async fn without_a_list_only_what_has_ended_for_certain_is_forgotten() {
     let (id, worktree) = (app.id, app.worktree());
     let new = |step| {
         let leader = running.started("now", Some(long_ago())).leader();
-        super::Group::new((id, step), leader, Whose::Task(id), &worktree).unwrap()
+        super::Group::new((id, step), leader, &worktree).unwrap()
     };
 
     // Nobody has looked yet.
@@ -851,7 +849,7 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
     };
     let [mut group, mut gone] = [leader, gone].map(|leader| {
         let of = (app.id, Step::Teardown);
-        super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap()
+        super::Group::new(of, leader, &app.worktree()).unwrap()
     });
 
     take(&mut [&mut group, &mut gone], Err(failed()));
@@ -892,7 +890,7 @@ async fn recorded<const N: usize>(app: &App, groups: [&Group; N]) -> [super::Gro
         leaders.push(group.recorded("now").await.leader());
     }
     let of = (app.id, Step::Teardown);
-    let new = |leader| super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();
+    let new = |leader| super::Group::new(of, leader, &app.worktree()).unwrap();
     let groups: Vec<_> = leaders.into_iter().map(new).collect();
     groups.try_into().ok().unwrap()
 }
@@ -965,7 +963,7 @@ pub(in crate::run::recovery) fn made_up(app: &App, running: &Group) -> super::Gr
         mark: None,
     };
     let of = (app.id, Step::Teardown);
-    super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap()
+    super::Group::new(of, leader, &app.worktree()).unwrap()
 }
 
 /// The answer that `running` is there, with this `proof`.
@@ -1362,7 +1360,7 @@ async fn a_group_that_is_there_without_a_listed_process_is_looked_at_once_more()
             mark,
         };
         let of = (app.id, Step::Teardown);
-        super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap()
+        super::Group::new(of, leader, &app.worktree()).unwrap()
     };
     for (pgid, looks, may_run) in [
         (running.ids[0], 2, true),
@@ -1413,7 +1411,7 @@ async fn a_group_stays_proven_if_another_one_has_to_be_looked_at_again() {
     let [running, missed] = [(); 2].map(|()| Group::in_dir(&app.worktree()));
     let [mut first, mut second] = recorded(&app, [&running, &missed]).await;
     // Only the file of the step proves it, and only the first answer says who has that open.
-    first.owner = Owner::new(Whose::Trial, &app.worktree(), &app.worktree(), Vec::new());
+    first.owner = Owner::new(None, &app.worktree(), &app.worktree(), Vec::new());
     let asked = Cell::new(0);
     let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
         asked.set(asked.get() + 1);
@@ -1446,7 +1444,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
         mark: None,
     };
     let of = (app.id, Step::Teardown);
-    let group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree());
+    let group = super::Group::new(of, leader, &app.worktree());
     let mut group = group.unwrap();
     let start = Instant::now();
 
@@ -1652,7 +1650,7 @@ async fn what_ignores_sigterm_is_killed_although_all_that_proved_its_group_have_
         };
         let recorded = running.started("now", leader.started.clone()).leader();
         let of = (app.id, Step::Teardown);
-        let group = super::Group::new(of, recorded, Whose::Task(app.id), &dir);
+        let group = super::Group::new(of, recorded, &dir);
         let mut group = group.unwrap();
         let stubborn = Cell::new(0);
         let until_it_is_alone = || {
@@ -2212,7 +2210,7 @@ async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
     let [stubborn, late] = [(); 2].map(|()| Group::of(ignores, &app.worktree()));
     let [mut first, mut second] = recorded(&app, [&stubborn, &late]).await;
     // Nothing proves it at first.
-    second.owner = Owner::new(Whose::Trial, &app.worktree(), &app.worktree(), Vec::new());
+    second.owner = Owner::new(None, &app.worktree(), &app.worktree(), Vec::new());
     let asked = Cell::new(0);
     let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
         asked.set(asked.get() + 1);
@@ -2259,7 +2257,7 @@ async fn a_group_that_was_proven_stays_so_when_its_leader_has_ended() {
     let running = Group::of("child end", &app.worktree());
     let leader = running.recorded("now").await.leader();
     let of = (app.id, Step::Teardown);
-    let mut group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();
+    let mut group = super::Group::new(of, leader, &app.worktree()).unwrap();
     let patience = Patience::until(Instant::now() + LONG);
     look(members_of, &mut [&mut group], &patience).await;
     assert_eq!(group.left.as_ref().unwrap().len(), 2);
@@ -2407,40 +2405,6 @@ async fn a_daemon_that_was_killed_while_it_started_lets_the_next_one_do_all_of_i
 
     assert!(!group.runs());
     assert_eq!(app.state(), Errored);
-}
-
-/// The records of a trial go, but what still needs its files is kept.
-#[tokio::test]
-async fn a_group_of_a_trial_is_stopped_if_it_is_proven_and_else_its_files_stay() {
-    let boot = boot_id().unwrap();
-    for is_proven in [true, false] {
-        let app = App::new();
-        let project = "app".parse().unwrap();
-        let trial = app.nook.trial(&project);
-        let worktree = app.home.path().join("trial");
-        std::fs::create_dir(&worktree).unwrap();
-        task_dir::create(&app.nook, &project, Whose::Trial).unwrap();
-        let mut store = EventStore::create(&trial, &project).unwrap();
-        let mut created = created("HEAD");
-        created.worktree.clone_from(&worktree);
-        let of_trial = store.create_task(|_| created).unwrap();
-        // The processes of a trial have no number of a task.
-        let number = if is_proven { "0" } else { "1" };
-        let variables = [
-            ("NOOK_TASK_ID", number),
-            ("NOOK_WORKTREE", worktree.to_str().unwrap()),
-        ];
-        let group = Group::with_environment("", &worktree, &variables);
-        let started = group.started(&boot, None);
-        store.record_process_group(of_trial.id, started).unwrap();
-        drop(store);
-
-        recover_in(&app.nook, Some(&boot)).await.unwrap();
-
-        assert_eq!(group.runs(), !is_proven);
-        assert!(!trial.root().exists());
-        assert_eq!(app.nook.trial_left(&project).exists(), !is_proven);
-    }
 }
 
 #[tokio::test]

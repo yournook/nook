@@ -98,8 +98,6 @@ mod other_machine;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
-#[path = "../project_history.rs"]
-mod project_history;
 #[path = "../project_stop.rs"]
 mod project_stop;
 #[path = "../projects.rs"]
@@ -154,8 +152,6 @@ mod tell;
 mod test_script;
 #[path = "../transitions.rs"]
 mod transitions;
-#[path = "../trial.rs"]
-mod trial;
 #[path = "../ui.rs"]
 mod ui;
 #[path = "../update.rs"]

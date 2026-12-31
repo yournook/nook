@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskState;
 
@@ -267,7 +265,7 @@ fn long_names_are_cut_so_that_every_key_and_esc_stay_there() {
 fn without_hints_the_question_is_in_the_last_row_too() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     let hidden = Look::Text("[screen]\nhints = false\n".to_owned());
-    app.begin_with_settings(&hidden, Ok(BTreeMap::new()));
+    app.begin_with_settings(&hidden);
     assert!(!app.look().has_hints);
     press(&mut app, KeyCode::Char('i'));
     let row = last_row(&mut app, SIZE);

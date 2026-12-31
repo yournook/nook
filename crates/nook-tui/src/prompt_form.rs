@@ -60,9 +60,7 @@ pub(crate) fn about(overview: &Task) -> &'static str {
 /// Why there is no dialog for `overview`, and what the person can do instead.
 pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     let (id, state) = (overview.id, overview.state);
-    if overview.never_ran() {
-        format!("Task {id} has no agent that could be asked something.")
-    } else if state.is_pending() {
+    if state.is_pending() {
         format!("Task {id} is {state} for the run that you asked for, so its text stays.")
     } else if state.is_active() {
         format!("Task {id} has started already, so what it is asked stays.")

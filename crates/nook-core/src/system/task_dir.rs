@@ -4,14 +4,10 @@
 //! share one directory, and nothing there says which task made what. Nook removes only a
 //! directory with the file that names the task, and with it the configuration next to it that
 //! keeps the Git of the agent from pushing.
-//!
-//! The [trials](crate::run::trial) of a project share such a directory, in which each has one of
-//! its own. It is not in that of the trial, because it can have to stay longer.
 
 pub(crate) mod trash;
 
 use std::ffi::{CStr, OsStr};
-use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt as _;
@@ -37,48 +33,7 @@ const MARK_ENTRY: &CStr = c".nook-task";
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Mark {
     project: String,
-    /// 0 for the trial of the project, as in `NOOK_TASK_ID`.
     task: u64,
-}
-
-/// Whose directory it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Whose {
-    Task(TaskId),
-    /// That of the trials of the project, of which one runs at a time.
-    Trial,
-}
-
-impl From<TaskId> for Whose {
-    fn from(id: TaskId) -> Self {
-        Self::Task(id)
-    }
-}
-
-impl fmt::Display for Whose {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Task(id) => write!(f, "task {id}"),
-            Self::Trial => f.write_str("the trial"),
-        }
-    }
-}
-
-impl Whose {
-    /// Its `NOOK_TASK_ID`.
-    pub(crate) fn number(self) -> u64 {
-        match self {
-            Self::Task(id) => id.get(),
-            Self::Trial => 0,
-        }
-    }
-
-    fn dir(self, nook: &NookDir, project: &ProjectName) -> PathBuf {
-        match self {
-            Self::Task(id) => nook.task_tmp(project, id),
-            Self::Trial => nook.trial_tmp(project),
-        }
-    }
 }
 
 /// Makes the directory of a task with its mark, or only what is missing. A program can have
@@ -87,13 +42,8 @@ impl Whose {
 /// # Errors
 ///
 /// Fails if something else is at its path, or if it cannot be written.
-pub(crate) fn create(
-    nook: &NookDir,
-    project: &ProjectName,
-    whose: impl Into<Whose>,
-) -> Result<PathBuf, Error> {
-    let whose = whose.into();
-    let dir = whose.dir(nook, project);
+pub(crate) fn create(nook: &NookDir, project: &ProjectName, id: TaskId) -> Result<PathBuf, Error> {
+    let dir = nook.task_tmp(project, id);
     let failed = |error| Error::failed(format!("could not prepare {}", dir.display()), error);
     private::create_dir(&dir).map_err(failed)?;
     if !is_dir(&dir) {
@@ -104,12 +54,12 @@ pub(crate) fn create(
     }
     make_writable(CWD, &dir).map_err(|error| failed(error.into()))?;
     // On a full disk, writing it again would only lose it.
-    if names(&dir, project, whose) {
+    if names(&dir, project, id) {
         return Ok(dir);
     }
     let mark = Mark {
         project: project.as_str().to_owned(),
-        task: whose.number(),
+        task: id.get(),
     };
     let mark = serde_json::to_vec(&mark).expect("a name and a number are valid JSON");
     write_new(&dir.join(MARK), &mark).map_err(failed)?;
@@ -136,19 +86,17 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
 /// moves to where nothing deletes it, or stays with the mark if it cannot be moved. The caller holds
 /// the [`ProjectLock`](crate::system::lock::ProjectLock) of the project, so nobody decides about it
 /// now.
-pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
-    let dir = whose.dir(nook, project);
+pub(crate) fn remove(nook: &NookDir, project: &ProjectName, id: TaskId) -> Option<Deletion> {
+    let dir = nook.task_tmp(project, id);
     let mut deletion = Deletion::default();
     // Before the directory, whose mark says until the end that something is left.
-    if let Whose::Task(id) = whose {
-        deletion.delete(&nook.git_config_of_agent(project, id));
-    }
+    deletion.delete(&nook.git_config_of_agent(project, id));
     if fs::symlink_metadata(&dir).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
         return Some(deletion);
     }
     // Without permissions, not even its mark can be read.
     let _ = make_writable(CWD, &dir);
-    if !names(&dir, project, whose) {
+    if !names(&dir, project, id) {
         return None;
     }
     match trash::settle_all(&dir, &mut deletion) {
@@ -168,24 +116,25 @@ pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Opt
     Some(deletion)
 }
 
-/// What Nook has moved out of a worktree of `whose` and never deletes, as far as a person has not
-/// moved it away or deleted it. What Nook still decides about is not in it.
-pub(crate) fn kept(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
-    let dir = whose.dir(nook, project);
+/// What Nook has moved out of a worktree of the task `id` and never deletes, as far as a person
+/// has not moved it away or deleted it. What Nook still decides about is not in it.
+pub(crate) fn kept(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
+    let dir = nook.task_tmp(project, id);
     let mut all = trash::all_kept(&dir);
     all.extend(trash::all_stuck(&dir));
     all
 }
 
-/// Does with what Nook has moved out of a worktree of `whose` what [`remove`] does, also if the
-/// directory has to stay longer. Returns everything that a person has to look at: what is kept, and
-/// each directory with something that could not be moved there. Under the same lock as [`remove`].
-pub(crate) fn settle(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
-    let dir = whose.dir(nook, project);
+/// Does with what Nook has moved out of a worktree of the task `id` what [`remove`] does, also if
+/// the directory has to stay longer. Returns everything that a person has to look at: what is
+/// kept, and each directory with something that could not be moved there. Under the same lock as
+/// [`remove`].
+pub(crate) fn settle(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
+    let dir = nook.task_tmp(project, id);
     let mut stuck = Vec::new();
     let _ = make_writable(CWD, &dir);
     // `remove` says what cannot be deleted or listed, and deletes nothing then.
-    if names(&dir, project, whose)
+    if names(&dir, project, id)
         && let Ok(found) = trash::settle_all(&dir, &mut Deletion::default())
     {
         let paths = found
@@ -208,7 +157,7 @@ pub(crate) fn settle(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec
 pub(crate) fn take_in(
     nook: &NookDir,
     project: &ProjectName,
-    whose: Whose,
+    id: TaskId,
     dir: &Path,
 ) -> Result<PathBuf, Error> {
     let failed = |error| Error::failed(format!("could not move {}", dir.display()), error);
@@ -217,7 +166,7 @@ pub(crate) fn take_in(
     }
     // A directory that is not writable cannot be moved to another one.
     make_writable(CWD, dir).map_err(|error| failed(error.into()))?;
-    let own = create(nook, project, whose)?;
+    let own = create(nook, project, id)?;
     // What an earlier worktree of the task left can still be there.
     let is_free = |place: &PathBuf| fs::symlink_metadata(place).is_err();
     let mut places = (1..).map(|number| own.join(format!(".nook-left-{number}")));
@@ -226,8 +175,8 @@ pub(crate) fn take_in(
     Ok(place)
 }
 
-/// Whether `dir` is a directory and no link, and has a mark that says that it is of `whose`.
-fn names(dir: &Path, project: &ProjectName, whose: Whose) -> bool {
+/// Whether `dir` is a directory and no link, and has a mark that says that it is of the task `id`.
+fn names(dir: &Path, project: &ProjectName, id: TaskId) -> bool {
     let mark = dir.join(MARK);
     let is_file = fs::symlink_metadata(&mark).is_ok_and(|mark| mark.is_file());
     if !is_dir(dir) || !is_file {
@@ -235,7 +184,7 @@ fn names(dir: &Path, project: &ProjectName, whose: Whose) -> bool {
     }
     let mark = fs::read(&mark).ok();
     let mark: Option<Mark> = mark.and_then(|mark| serde_json::from_slice(&mark).ok());
-    mark.is_some_and(|mark| mark.project == project.as_str() && mark.task == whose.number())
+    mark.is_some_and(|mark| mark.project == project.as_str() && mark.task == id.get())
 }
 
 /// Whether `path` itself is a directory, and no link to one.

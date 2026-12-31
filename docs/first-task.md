@@ -18,18 +18,12 @@ This page goes from an installed `nook` to the first pull request. If you do not
 
    Nook recognizes the kind of project from the files in the top directory. It shows the `nook.toml` that fits, and asks whether to create it. The pages for [Go](presets/go.md), [JavaScript and TypeScript](presets/javascript.md), [Python](presets/python.md), [Ruby](presets/ruby.md), and [Rust](presets/rust.md) say what is in it. For a language that Nook does not know, the file has only examples of gates, and you write your own.
 
-2. If the file has a gate, Nook then asks whether to try it. A [gate](terminal-ui/gates.md) is a command that judges each change, such as your tests. Answer `y`. A gate that does not pass now would fail every task. If one does not pass, correct the `nook.toml`, or correct the code and commit that. Then try again:
-
-   ```sh
-   nook init --try
-   ```
-
-3. Read the `nook.toml`. Its comments explain every setting. Look at these first:
-   - `[[gate]]` has the commands that decide whether a task passed.
+2. Read the `nook.toml`. Its comments explain every setting. Look at these first:
+   - `[[gate]]` has the commands that decide whether a task passed, such as your tests. Run each of them yourself first: a [gate](terminal-ui/gates.md) that fails now would fail every task.
    - `args` in `[[agent]]` says what the agent may do without asking.
    - `[[protect]]` and `[[risk.rule]]` name the files whose change a person has to look at.
 
-4. Commit the file to the default branch, because Nook reads it only from there:
+3. Commit the file to the default branch, because Nook reads it only from there:
 
    ```sh
    git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml

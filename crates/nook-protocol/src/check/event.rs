@@ -145,14 +145,12 @@ impl fmt::Display for WaitsFor {
 pub struct OtherTask {
     /// Its project, or `None` if it is the one of the task that waits.
     pub project: Option<ProjectName>,
-    /// Its ID, which only its project knows. `None` if it is no task but a
-    /// [trial](crate::trial) of the gates.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub task: Option<TaskId>,
+    /// Its ID, which only its project knows.
+    pub task: TaskId,
 }
 
 impl OtherTask {
-    /// `holder` as a task or a trial of `project` sees it.
+    /// `holder` as a task of `project` sees it.
     #[must_use]
     pub fn seen_from(project: &ProjectName, (of, task): &Holder) -> Self {
         Self {
@@ -164,10 +162,7 @@ impl OtherTask {
 
 impl fmt::Display for OtherTask {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.task {
-            Some(task) => write!(f, "task {task}")?,
-            None => f.write_str("the trial of the gates")?,
-        }
+        write!(f, "task {}", self.task)?;
         match &self.project {
             Some(project) => write!(f, " of {project}"),
             None => Ok(()),
@@ -214,7 +209,7 @@ pub mod samples {
             total: 3,
             waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().unwrap()),
-                task: TaskId::new(19),
+                task: TaskId::new(19).unwrap(),
             }),
         }
     }
@@ -268,16 +263,6 @@ pub mod samples {
             sample_recorded(8, Event::CheckResult(sample_result())),
             sample_recorded(
                 9,
-                Event::CheckWaiting(CheckWaiting {
-                    waits_for: WaitsFor::Task(OtherTask {
-                        project: None,
-                        task: None,
-                    }),
-                    ..sample_waiting(None)
-                }),
-            ),
-            sample_recorded(
-                10,
                 Event::CheckWaiting(CheckWaiting {
                     waits_for: WaitsFor::MEMORY,
                     ..sample_waiting(None)

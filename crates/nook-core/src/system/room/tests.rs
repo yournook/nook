@@ -16,6 +16,7 @@ use super::{
     wait_for_memory,
 };
 use crate::Error;
+use crate::records::task::TaskId;
 use crate::repository::project::{DisplayName, Project, ProjectName};
 use crate::system::exclusive::Line;
 use crate::system::logging::logged;
@@ -304,7 +305,7 @@ async fn an_exclusive_gate_gives_back_its_turn_only_while_it_waits_for_memory() 
     let (supervisor, fake) = without_memory();
     let _itself = supervisor.room().work();
     let line = Line::default();
-    let join = || line.join(("app".parse().unwrap(), None));
+    let join = || line.join(("app".parse().unwrap(), TaskId::new(1).unwrap()));
     let mut turn = Some(join());
     let next = join();
     let mut wait = async || {

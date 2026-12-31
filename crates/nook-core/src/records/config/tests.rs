@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -1481,57 +1480,6 @@ fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
     );
 }
 
-/// `docs/terminal-ui/settings.md#the-old-place`: they are still read here.
-#[test]
-fn the_home_file_can_still_have_the_settings_of_the_screen() {
-    use nook_protocol::ui_settings::Setting::{Copy, Desktop, Motion, Sound};
-    let home = |text: &str| {
-        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
-        settings.ui.into_iter().collect::<Vec<_>>()
-    };
-    assert_eq!(home(""), []);
-    assert_eq!(home("[notify]\n[clipboard]\n[screen]"), []);
-    assert_eq!(home("[notify]\ndesktop = false"), [(Desktop, false)]);
-    assert_eq!(home("[notify]\nsound = true"), [(Sound, true)]);
-    assert_eq!(home("[clipboard]\ncopy = false"), [(Copy, false)]);
-    assert_eq!(home("[screen]\nmotion = false"), [(Motion, false)]);
-
-    let wrong = "[notify]\nsound = \"loud\"\nvolume = 3\n[clipboard]\ncopy = 1\n\
-                 [screen]\nmotion = \"slow\"\nhints = false";
-    let error = Settings::parse(ConfigFile::Home, wrong).unwrap_err();
-    let message = error.to_string();
-    for part in [
-        "notify.volume: unknown key, expected one of: desktop, sound",
-        "notify.sound: expected a boolean, found string",
-        "clipboard.copy: expected a boolean, found integer",
-        "screen.hints: unknown key, expected one of: motion",
-        "screen.motion: expected a boolean, found string",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-}
-
-#[test]
-fn a_repository_cannot_have_the_settings_of_the_screen() {
-    for (text, paths) in [
-        (
-            "[notify]\ndesktop = true\nsound = false",
-            &["notify.desktop", "notify.sound"][..],
-        ),
-        ("[notify]", &["notify"]),
-        ("notify = true", &["notify"]),
-        ("[clipboard]\ncopy = false", &["clipboard.copy"]),
-        ("[screen]\nmotion = false", &["screen.motion"]),
-        ("[screen]\nhints = false", &["screen.hints"]),
-    ] {
-        assert_eq!(issue_paths(text), paths, "{text}");
-        for issue in issues(text) {
-            let expected = "belongs to each person, so it can only be set in ~/.nook/ui.toml";
-            assert_eq!(issue.message, expected, "{text}");
-        }
-    }
-}
-
 #[test]
 fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
     let check = |text: &str| {
@@ -1652,24 +1600,5 @@ fn the_format_of_phase_1_is_rejected_with_the_new_one() {
         found[0].message.contains("write [[gate]]"),
         "{:?}",
         found[0]
-    );
-}
-
-#[test]
-fn only_a_missing_file_counts_as_one_without_settings() {
-    let home = TempHome::new();
-    let nook = NookDir::new(home.nook_dir());
-    let root = home.path().join("root");
-    fs::create_dir(&root).unwrap();
-    let load = || super::load_as_written(&nook, &root);
-    assert_eq!(load().unwrap().gates, []);
-
-    // It is there, but it cannot be read.
-    let file = root.join("nook.toml");
-    fs::create_dir(&file).unwrap();
-    let error = load().unwrap_err().to_string();
-    assert!(
-        error.starts_with(&format!("could not read {}", file.display())),
-        "{error}"
     );
 }

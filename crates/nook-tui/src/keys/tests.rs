@@ -31,7 +31,7 @@ const LARGE: (u16, u16) = (300, 50);
 /// them is wrong.
 fn with_lines(lines: &str) -> InUse {
     let file = Look::Text(format!("[keys.board]\n{lines}\n"));
-    let (settings, wrong) = InUse::begin(&file, Ok(BTreeMap::new()));
+    let (settings, wrong) = InUse::begin(&file);
     assert_eq!(wrong, [""; 0], "{lines}");
     settings
 }
@@ -50,7 +50,7 @@ fn keys(lines: &str) -> Keys {
 
 /// What a person has after they saved the file with this text.
 fn save(app: &mut App, text: &str) {
-    app.settings_changed(&Look::Text(text.to_owned()), Ok(BTreeMap::new()));
+    app.settings_changed(&Look::Text(text.to_owned()));
 }
 
 /// Each action has a key that is not the default one of any.

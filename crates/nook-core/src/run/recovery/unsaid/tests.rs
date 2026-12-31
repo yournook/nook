@@ -13,7 +13,6 @@ use crate::run::recovery::groups::tests::{
 use crate::run::recovery::{Recovered, recover_in, recover_with, recover_without_an_answer};
 use crate::system::boot::boot_id;
 use crate::system::left::group::{Members, Patience, Proof, Recorded};
-use crate::system::task_dir::{self, Whose};
 
 impl Unsaid {
     /// The task of `app` with these `groups`, of which nobody has said anything yet.
@@ -340,7 +339,7 @@ async fn a_group_of_no_active_task_is_kept_only_if_it_is_open_and_its_start_is_k
     ] {
         let leader = running.started("now", start.map(str::to_owned)).leader();
         let of = (app.id, crate::records::task_log::Step::Teardown);
-        let group = Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();
+        let group = Group::new(of, leader, &app.worktree()).unwrap();
         let mut unsaid = Unsaid::default();
         unsaid.add_if_unmistakable(group, |_| is_open);
         assert_eq!(unsaid.others.len(), usize::from(is_kept), "{start:?}");
@@ -452,32 +451,6 @@ async fn a_teardown_is_recorded_at_the_start_and_stopped_once_it_is_proven() {
 
     assert!(!running.runs());
     assert_eq!(app.left(), left);
-}
-
-#[tokio::test]
-async fn a_group_of_a_trial_is_stopped_once_it_is_proven_and_its_files_stay() {
-    let app = App::new();
-    let project = "app".parse().unwrap();
-    let trial = app.nook.trial(&project);
-    let worktree = app.home.path().join("trial");
-    std::fs::create_dir(&worktree).unwrap();
-    task_dir::create(&app.nook, &project, Whose::Trial).unwrap();
-    let mut store = EventStore::create(&trial, &project).unwrap();
-    let mut created = created("HEAD");
-    created.worktree.clone_from(&worktree);
-    let of_trial = store.create_task(|_| created).unwrap();
-    let running = Started::in_dir(&worktree);
-    let started = running.recorded(&boot_id().unwrap()).await;
-    store.record_process_group(of_trial.id, started).unwrap();
-    drop(store);
-
-    let unsaid = recover_without_an_answer(&app.nook).await.unsaid;
-    assert!(running.runs());
-    assert!(app.nook.trial_left(&project).exists());
-    assert_eq!(look_again(&app, unsaid).await, []);
-
-    assert!(!running.runs());
-    assert!(app.nook.trial_left(&project).exists());
 }
 
 /// The one that is known does not wait for the other one of the same project.

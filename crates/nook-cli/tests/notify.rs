@@ -195,10 +195,15 @@ fn a_task_that_the_user_stops_or_rejects_is_not_told() {
 fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();
-    let settings = fixture.home.nook_dir().join("nook.toml");
+    let settings = fixture.home.nook_dir().join("ui.toml");
     let in_tmux = TerminalOptions::default().env("TMUX", "/tmp/tmux-1/default,1,0");
     std::fs::write(&settings, "[notify]\nsound = false\n").unwrap();
     let silent = fixture.board(&in_tmux);
+    fixture.run(&fixture.other, "breaks-the-gate");
+    let text = format!("nook: other · task 2 failed · fix it · {GATE_FAILED}");
+    let wrapped = format!("\x1bPtmux;\x1b\x1b]9;{text}\x1b\x1b\\\x1b\\");
+    wait_until_sent(&silent, &wrapped);
+
     std::fs::write(&settings, "[notify]\ndesktop = true\n").unwrap();
     let focused = fixture.board(&TerminalOptions::default());
     // The key after the report shows that the report was taken in.
@@ -206,10 +211,6 @@ fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
     focused.wait_for_text(LONG, "Press q again");
 
     fixture.run(&fixture.other, "breaks-the-gate");
-
-    let text = format!("nook: other · task 3 failed · fix it · {GATE_FAILED}");
-    let wrapped = format!("\x1bPtmux;\x1b\x1b]9;{text}\x1b\x1b\\\x1b\\");
-    wait_until_sent(&silent, &wrapped);
     wait_until_sent(&focused, "\x07");
 }
 
@@ -217,7 +218,7 @@ fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
 fn settings_that_cannot_be_read_do_not_keep_the_board_from_opening() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();
-    let settings = fixture.home.nook_dir().join("nook.toml");
+    let settings = fixture.home.nook_dir().join("ui.toml");
     std::fs::write(settings, "[notify]\nsound = 1\n").unwrap();
     let mut command = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
     command.current_dir(&fixture.app);

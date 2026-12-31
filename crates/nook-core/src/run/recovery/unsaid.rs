@@ -11,8 +11,9 @@
 //! at the start, and if this daemon is killed too, the next one finds the same as this one did. If nobody
 //! can say it after all that time, a person has to look, as after an answer that proves nothing.
 //!
-//! **What is no active task,** a teardown and a trial, is recorded at the start as something that may
-//! still run, because its temporary files can go at any moment. Here it is only stopped once it is proven.
+//! **What is no active task,** a teardown, is recorded at the start as something that may still
+//! run, because its temporary files can go at any moment. Here it is only stopped once it is
+//! proven.
 //!
 //! This does not take what was recorded without a start for the task, which [never](super::groups)
 //! happens. It asks the same question about the same group again: the ID, the start of the leader, and the

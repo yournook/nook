@@ -157,8 +157,6 @@ impl Project {
     /// Follows the page until the `nook.toml` is committed.
     fn set_up(&self) {
         self.run("nook init");
-        let tried = self.run("nook init --try");
-        assert!(tried.contains("the gate \"test\" passed"), "{tried}");
         self.run("git add :/nook.toml && git commit -m \"Add nook.toml\" -- :/nook.toml");
     }
 

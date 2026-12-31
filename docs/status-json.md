@@ -1,6 +1,6 @@
 # JSON output of `nook status` and `nook task pr`
 
-`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook task history <task-id> --json` prints [when and why a task stopped](status-json/history.md), `nook project history --json` [when and why a project was stopped](status-json/project-history.md), and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook task history <task-id> --json` prints [when and why a task stopped](status-json/history.md) and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
 
 ## Version
 
@@ -216,7 +216,7 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `name` | string | The name of the gate. |
 | `number`, `total` | number | Which check of the task it is, from 1, and how many the task has. |
-| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID, and is missing if `nook init` is trying the gates of a project. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. If the check waits because memory is short, the object has only `memory`, which is `true`. |
+| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. If the check waits because memory is short, the object has only `memory`, which is `true`. |
 
 ## One task
 

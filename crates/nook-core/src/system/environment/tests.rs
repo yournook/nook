@@ -3,7 +3,7 @@ use std::path::Path;
 
 use tokio::process::Command;
 
-use super::{Environment, TASK_VARIABLES, TaskVariables};
+use super::{Environment, TASK_VARIABLES, TaskId, TaskVariables};
 
 fn base() -> Environment {
     [
@@ -48,7 +48,7 @@ fn task_variables_do_not_affect_the_hash() {
 fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one() {
     let project = "app".parse().unwrap();
     let task = TaskVariables {
-        id: None,
+        id: TaskId::new(1).unwrap(),
         worktree: Path::new("/w"),
         project: &project,
         branch: "b",
@@ -75,4 +75,20 @@ fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one()
     let by_project = by_project.with_overrides(&overrides(&[("LANG", "C")]));
     let by_project = by_project.with_temporary("/n/tmp/app/7".into());
     assert_eq!(tmpdir(&by_project), Some("/ram".into()));
+}
+
+#[test]
+fn a_value_has_the_number_0_outside_of_any_task() {
+    let database = ("DATABASE", "nook-$NOOK_TASK_ID-$NOOK_PROJECT");
+    let environment: Environment = [database].into_iter().collect();
+    let mut command = std::process::Command::new("true");
+    environment.apply_outside_tasks(&mut command, &"app".parse().unwrap());
+    let mut set = command
+        .get_envs()
+        .filter_map(|(name, value)| Some((name, value?)));
+    assert_eq!(
+        set.next(),
+        Some(("DATABASE".as_ref(), "nook-0-app".as_ref()))
+    );
+    assert_eq!(set.next(), None);
 }

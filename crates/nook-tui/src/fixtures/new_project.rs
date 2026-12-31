@@ -1,12 +1,8 @@
 //! A project that is added without a `nook.toml`.
 
 use std::path::Path;
-use std::time::Duration;
 
-use nook_protocol::event::{LeftProcess, OtherTask, WaitsFor};
 use nook_protocol::init::{Draft, NookToml, Preset};
-use nook_protocol::protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
-use nook_protocol::task::TaskId;
 
 use super::*;
 use crate::app::App;
@@ -88,70 +84,8 @@ pub(crate) fn created(scheme: Scheme, found: &[&str]) -> App {
     app
 }
 
-/// The same after the user has agreed to the trial.
-pub(crate) fn trying(scheme: Scheme) -> App {
-    let mut app = created(scheme, &["rust"]);
-    press_keys(&mut app, "y");
-    app.to_trial.clear();
-    app
-}
-
-/// Something new about the trial that is open.
-pub(crate) fn tells(app: &mut App, progress: TrialProgress) {
-    let number = app.new_project.as_ref().unwrap().number;
-    app.trial(number, Ok(progress));
-}
-
-pub(crate) fn gate(name: &str) -> TrialStep {
-    TrialStep::Gate(name.to_owned())
-}
-
-/// How a step ended, with the output if it did not pass.
-pub(crate) fn ended(step: TrialStep, failed: Option<&str>) -> TrialProgress {
-    TrialProgress::Ended(EndedStep {
-        step,
-        duration: Duration::from_millis(2300),
-        failure: failed.map(|output| StepFailure {
-            reason: "exited with code 101".to_owned(),
-            output: output.to_owned(),
-        }),
-    })
-}
-
-pub(crate) fn over(is_stopped: bool) -> TrialProgress {
-    let left = Vec::new();
-    TrialProgress::Over { is_stopped, left }
-}
-
 /// Every step of the dialog, by the name of the picture.
 pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
-    let output = "running 12 tests\ntest export::quotes_a_comma ... FAILED\n\n\
-                  test result: FAILED. 11 passed; 1 failed\n";
-    let after = |told: Vec<TrialProgress>| {
-        let mut app = trying(scheme);
-        for progress in told {
-            tells(&mut app, progress);
-        }
-        app
-    };
-    let waits = TrialProgress::Waiting {
-        step: gate("coverage"),
-        waits_for: WaitsFor::Task(OtherTask {
-            project: Some("web".parse().unwrap()),
-            task: TaskId::new(19),
-        }),
-    };
-    let runs = TrialProgress::Started { step: gate("test") };
-    let left = LeftProcess {
-        pid: 4242,
-        command: "/usr/bin/java org.gradle.launcher.Daemon".to_owned(),
-        started: None,
-    };
-    let failed = TrialProgress::Over {
-        is_stopped: false,
-        left: vec![left],
-    };
-    let setup = || ended(TrialStep::Setup, None);
     vec![
         ("new-project-file", choosing(scheme, &["rust"])),
         ("new-project-no-gate", choosing(scheme, &["none"])),
@@ -159,25 +93,11 @@ pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'stati
             "new-project-copies",
             choosing(scheme, &["go", "javascript"]),
         ),
-        ("new-project-offer", created(scheme, &["rust"])),
-        ("new-project-runs", after(vec![setup(), runs, waits])),
-        (
-            "new-project-failed",
-            after(vec![setup(), ended(gate("test"), Some(output)), failed]),
-        ),
-        (
-            "new-project-passed",
-            after(vec![setup(), ended(gate("test"), None), over(false)]),
-        ),
-        ("new-project-written", {
-            let mut app = created(scheme, &["rust"]);
-            press_keys(&mut app, "n");
-            app
-        }),
+        ("new-project-written", created(scheme, &["rust"])),
     ]
 }
 
 #[test]
-fn the_dialog_about_a_new_project_shows_its_file_and_then_the_trial_of_its_gates() {
+fn the_dialog_about_a_new_project_shows_its_file_and_then_how_to_commit_it() {
     crate::golden::golden_screens(new_project_screens);
 }

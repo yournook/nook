@@ -6,7 +6,7 @@ use super::{Holder, Line};
 use crate::records::task::TaskId;
 
 fn holder(project: &str, id: u64) -> Holder {
-    (project.parse().unwrap(), TaskId::new(id))
+    (project.parse().unwrap(), TaskId::new(id).unwrap())
 }
 
 #[test]

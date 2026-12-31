@@ -3,6 +3,7 @@
 use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_protocol::limit;
 use tokio::process::Command;
@@ -19,7 +20,7 @@ use crate::Error;
 use crate::records::config;
 use crate::records::store::EventStore;
 use crate::records::task::Task;
-use crate::records::task_left;
+use crate::records::task_left::{self, remove::NeededBy};
 use crate::records::task_log::{self, Step};
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
@@ -27,7 +28,6 @@ use crate::run::step::{self, End, Surroundings};
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
 use crate::system::files::is_gone;
-use crate::system::left;
 use crate::system::paths::{NookDir, is_there};
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
@@ -51,6 +51,9 @@ pub struct Teardown<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
     pub logs: PathBuf,
+    /// Whether nothing of the task ran when it was looked for before the worktree went. Then nothing
+    /// can have started since: only a process of the task starts another one. `false` at first.
+    pub is_empty: AtomicBool,
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
@@ -287,8 +290,9 @@ impl Teardown<'_> {
     /// Makes sure that nothing of `task` runs in its worktree, which goes now, also if something
     /// could not be stopped, because the user is done with the task.
     fn empty(&self, store: &EventStore, task: &Task) {
-        task_left::remove::stop_left(self.nook, self.project, store, task);
-        Handle::current().block_on(left::stop::log_who_works_in(task));
+        let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
+        let is_empty = needed_by == NeededBy::Nothing;
+        self.is_empty.store(is_empty, Ordering::Relaxed);
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
@@ -298,7 +302,11 @@ impl Teardown<'_> {
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
-        let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
+        let needed_by = if self.is_empty.load(Ordering::Relaxed) {
+            NeededBy::Nothing
+        } else {
+            task_left::remove::stop_left(self.nook, self.project, store, task)
+        };
         let kept = task_dir::settle(self.nook, self.project, task.id);
         task_left::remove::remove_temporary(self.nook, self.project, task.id, needed_by);
         rest::kept(&kept)

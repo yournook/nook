@@ -15,6 +15,7 @@ pub(crate) mod take_in;
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use tokio::task::spawn_blocking;
@@ -828,6 +829,7 @@ impl TaskRun<'_> {
                 config: loaded.config.teardown.clone(),
                 environment,
                 logs,
+                is_empty: AtomicBool::new(false),
             };
             let place = worktree::Place {
                 lock: &lock,

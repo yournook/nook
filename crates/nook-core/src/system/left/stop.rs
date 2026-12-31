@@ -109,25 +109,6 @@ pub(crate) async fn stop(
     Ok(going_on)
 }
 
-/// Logs what still works in the worktree of `task`, which goes. That does not prove that it
-/// belongs to the task, because it can be the shell of a person, so it is not stopped.
-pub(crate) async fn log_who_works_in(task: &Task) {
-    match working_in(&canonical(&task.worktree)).await {
-        Ok(ids) if ids.is_empty() => {}
-        Ok(ids) => tracing::info!(task = %task.id, ?ids, "these work in the worktree that goes"),
-        Err(error) => tracing::warn!(%error, "could not find what works in the worktree"),
-    }
-}
-
-/// The IDs of the processes whose working directory is `dir` or below it.
-async fn working_in(dir: &Path) -> io::Result<Vec<u32>> {
-    let running = running().await?.into_iter();
-    let ids = running.map(|running| running.process.pid).collect();
-    let dirs = working_dirs(ids).await?.into_iter();
-    let inside = dirs.filter(|(_, works_in)| works_in.starts_with(dir));
-    Ok(inside.map(|(id, _)| id).collect())
-}
-
 /// Whether both are the same process, and not another one that got its ID later. The command
 /// does not count, because a process can change it.
 pub(crate) fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
@@ -384,12 +365,16 @@ impl Owner {
             environment,
         } = running;
         let is_named = self.named.iter().any(|named| is_same(named, process));
+        // Nothing is in an empty one. A look asks this of every process for each closed task.
+        if is_named || environment.is_empty() {
+            return is_named;
+        }
         let has = |name: &str, value: &str| {
             let environment = format!("{SEPARATOR}{environment}{SEPARATOR}");
             environment.contains(&format!("{SEPARATOR}{name}={value}{SEPARATOR}"))
         };
         // A later task can get the path of a worktree that is gone, so the path is not enough.
-        is_named || { self.id.zip(self.worktree.to_str()) }.is_some_and(|(id, worktree)| {
+        { self.id.zip(self.worktree.to_str()) }.is_some_and(|(id, worktree)| {
             has("NOOK_WORKTREE", worktree) && has("NOOK_TASK_ID", &id.to_string())
         })
     }

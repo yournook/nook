@@ -644,15 +644,8 @@ async fn the_daemon_looks_at_its_start_after_each_task_and_again_later() {
     looking.abort();
 }
 
-/// Only macOS has a file that its owner cannot delete.
-#[cfg(target_os = "macos")]
-mod locked {
-    use nook_test_support::Locked;
-
-    use super::*;
-
-    /// Makes a file that Git ignores, and one that it does not.
-    const MAKES: &str = r#"
+/// Makes a file that Git ignores, and one that it does not.
+const MAKES: &str = r#"
 [[agent]]
 name = "fake"
 command = "/bin/sh"
@@ -662,6 +655,41 @@ args = ["-c", "mkdir -p out && echo x > out/file && echo x > code", "{prompt}"]
 name = "test"
 command = "true"
 "#;
+
+/// Whoever closes a task does not wait until its files are deleted. If the daemon is killed before
+/// that, the next one looks at its start.
+#[tokio::test]
+async fn a_closed_task_can_run_again_before_its_worktree_is_deleted() {
+    let app = App::new(MAKES);
+    app.repo.write(".gitignore", "out/\n");
+    app.repo.commit("ignore the output");
+    let task = app.run("anything").await;
+    let (scheduler, project) = (&app.scheduler, || app.project.clone());
+    let dropped = scheduler.drop_task(project(), task.id, None).await;
+    assert_eq!(dropped.unwrap().left, None);
+    let gone = temporary(&app, &task).with_extension("gone");
+    assert!(gone.join("1/out/file").exists());
+    assert!(!task.worktree.exists() && !temporary(&app, &task).exists());
+
+    let retried = scheduler.retry(project(), task.id, None, None);
+    retried.await.unwrap();
+    let again = app.end(task.id).await;
+    assert_eq!(again.state, TaskState::Passed, "{}", again.reason);
+    let names = fs::read_dir(temporary(&app, &task)).unwrap();
+    let names: Vec<_> = names.map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(names, [MARK], "the agent does not see the old worktree");
+
+    look(&app).await;
+    assert!(!gone.exists());
+    assert!(task.worktree.join("out/file").exists());
+}
+
+/// Only macOS has a file that its owner cannot delete.
+#[cfg(target_os = "macos")]
+mod locked {
+    use nook_test_support::Locked;
+
+    use super::*;
 
     #[tokio::test]
     async fn a_file_that_cannot_be_deleted_is_named_and_goes_later() {

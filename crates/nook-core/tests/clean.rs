@@ -211,6 +211,7 @@ impl Fixture {
                 .into_iter()
                 .collect(),
             logs: self.nook.task_logs(&self.project, task.id),
+            is_empty: false.into(),
         };
         let (base, lock, index) = (self.base(), self.lock(), self.index(task));
         let (store, repo) = (&mut self.store, self.repo.path());

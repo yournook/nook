@@ -759,15 +759,13 @@ fn waits_for_its_input() {
     }
 }
 
+/// Such as the shell of a person.
 #[tokio::test]
-async fn a_process_that_works_in_the_worktree_is_found_and_goes_on() {
+async fn a_process_that_only_works_in_the_worktree_goes_on() {
     let home = TempHome::new();
     let owner = owner_in(&home, Vec::new());
-    let script = goes_on();
-    let mut inside = Started::new(&script, &owner.worktree.join("sub"));
-    let _outside = Started::new(&script, home.path());
+    let mut inside = Started::new(&goes_on(), &owner.worktree.join("sub"));
 
-    assert_eq!(working_in(&owner.worktree).await.unwrap(), [inside.0.id()]);
     owner.stop(AT_ONCE, running, working_dirs).await.unwrap();
 
     assert!(!inside.has_ended());

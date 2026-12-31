@@ -14,6 +14,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 use tokio::runtime::Handle;
@@ -30,6 +31,7 @@ use crate::system::files::{self, canonical};
 use crate::system::left::snapshot::Snapshot;
 use crate::system::left::stop::Owner;
 use crate::system::lock::ProjectLock;
+use crate::system::task_dir::gone;
 
 /// A task that no longer needs what it made outside of its worktree.
 struct Done {
@@ -82,6 +84,8 @@ impl Scheduler {
     ///
     /// Must be called where it may block, with a Tokio runtime.
     pub fn remove_left_behind(&self) {
+        // First, because it frees the most, and nothing else has to be found out for it.
+        self.delete_gone();
         let mut done = Vec::new();
         for project in self.projects_with_files() {
             if self.look_for_database(&project).is_none() {
@@ -140,6 +144,16 @@ impl Scheduler {
                 let error = describe(&error);
                 tracing::warn!(%project, task = %id, error, "could not remove what a task left");
             }
+        }
+    }
+
+    /// Deletes the worktrees of closed tasks that [wait for it](gone). If that goes on already, this
+    /// returns only after it, so the space is free then.
+    pub(super) fn delete_gone(&self) {
+        let deleting = self.0.deleting.lock();
+        let _deleting = deleting.unwrap_or_else(PoisonError::into_inner);
+        for project in self.projects_with_files() {
+            gone::delete_all(&self.0.nook, &project);
         }
     }
 

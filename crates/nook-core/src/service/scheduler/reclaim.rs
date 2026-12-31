@@ -116,6 +116,8 @@ impl Scheduler {
     /// where it may block.
     pub fn reclaim_until(&self, mut is_enough: impl FnMut() -> bool) {
         for idle in self.idle_tasks() {
+            // Output that somebody can still use must not go for space that is about to be free.
+            self.delete_gone();
             if is_enough() {
                 return;
             }

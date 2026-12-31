@@ -581,6 +581,24 @@ async fn nothing_more_goes_once_there_is_enough_room() {
     assert!(task.worktree.join("out").exists());
 }
 
+/// The task is dropped at once, and its worktree is deleted later.
+#[tokio::test]
+async fn no_output_goes_for_space_that_a_dropped_task_is_about_to_free() {
+    let app = App::that_builds();
+    let (dropped, other) = (app.run("pass").await, app.run("pass").await);
+    let drop = app
+        .scheduler
+        .drop_task(app.project.clone(), dropped.id, None);
+    drop.await.unwrap();
+    let gone = app.nook.tmp().join(format!("app/{}.gone", dropped.id));
+    assert!(gone.exists());
+
+    let reclaim = move |this: &Scheduler| this.reclaim_until(|| !gone.exists());
+    app.scheduler.blocking(reclaim).await;
+
+    assert!(other.worktree.join("out").exists());
+}
+
 #[tokio::test]
 async fn the_daemon_looks_for_unused_output_by_itself() {
     let app = App::that_builds();

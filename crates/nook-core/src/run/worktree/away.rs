@@ -11,10 +11,11 @@ use super::remove_listed;
 use super::rest::{self, Keeper};
 use crate::Error;
 use crate::system::error::describe;
-use crate::system::task_dir;
+use crate::system::task_dir::{self, gone};
 
-/// Moves `worktree` to the directory of `keeper`, lets Git forget it, and deletes it. Returns
-/// what could not be deleted, see [`rest::delete`]. If Git fails, the worktree is moved back.
+/// Moves `worktree` to the directory of `keeper`, lets Git forget it, and leaves it to be
+/// [deleted later](gone). If it has something that may stay then, it is deleted at once, and this
+/// returns what could not be deleted, see [`rest::delete`]. If Git fails, the worktree is moved back.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock), and has made sure that
 /// nothing [can be lost](super::teardown::check_removable).
@@ -48,6 +49,9 @@ pub(super) fn remove(
                 source,
             ),
         });
+    }
+    if gone::take(keeper.nook, keeper.project, keeper.id, &moved) {
+        return Ok(None);
     }
     Ok(rest::delete_moved(&moved))
 }

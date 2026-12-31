@@ -179,18 +179,19 @@ fn environment_in(whole: &str, process: &LeftProcess) -> Option<String> {
 
 /// Every process, without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
     // It prints the environment right after the arguments. Without them, an argument that
-    // names the worktree would count.
-    let args = ["-AEww", "-o", "pid=,command="];
-    let with_environment = output_of("/bin/ps", &args).await?;
+    // names the worktree would count. Each of the two takes 0.1 s or more, so they run at once.
+    let (processes, with_environment) = tokio::try_join!(
+        output_of("/bin/ps", &["-Aww", "-o", COLUMNS]),
+        output_of("/bin/ps", &["-AEww", "-o", "pid=,command="]),
+    )?;
     let with_environment: HashMap<&str, &str> = with_environment
         .lines()
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
     let running = processes.lines().filter_map(process).map(|process| {
-        // It has no line, or one with another command, if it has ended or started another program
-        // since the first call. It is listed all the same, or it would count as ended.
+        // It has no line, or one with another command, if it started, ended, or started another
+        // program between the two. It is listed all the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
         let environment = whole.and_then(|whole| environment_in(whole, &process));
         Running {

@@ -165,6 +165,8 @@ struct Inner {
     to_start: Notify,
     /// Wakes the one that looks for what tasks left behind, after a task was closed.
     closed: Notify,
+    /// Locked while worktrees of closed tasks are deleted. Whoever needs the room waits for that.
+    deleting: Mutex<()>,
     /// What the machine lacks for the tasks that wait. What is said of the queued ones changes only
     /// while `running` is locked.
     held: watch::Sender<Held>,
@@ -309,6 +311,7 @@ impl Scheduler {
             to_push: Notify::new(),
             to_start: Notify::new(),
             closed: Notify::new(),
+            deleting: Mutex::new(()),
             held: watch::Sender::default(),
             restart: Notify::new(),
             issues: Mutex::default(),

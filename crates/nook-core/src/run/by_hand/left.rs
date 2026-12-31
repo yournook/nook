@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use nook_protocol::event::{BranchLeft, Event};
+use nook_protocol::event::{BranchLeft, Event, ProcessGroupStarted};
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{Instant, timeout_at};
 
@@ -18,6 +18,7 @@ use crate::records::task_left::recorded::RecordedLeft;
 use crate::repository::branch::resolve_branch;
 use crate::run::recovery::ensure_over;
 use crate::system::error::describe;
+use crate::system::supervisor::ProcessGroup;
 
 /// How long the end of a run waits for this. The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -25,21 +26,33 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// Records where the branch of the task `id` of the repository `repo` is, unless that is known since
 /// the last step. If this fails, it is only logged: nobody can tell then who made a commit.
 pub(crate) async fn note(store: &mut EventStore, repo: &Path, id: TaskId) {
-    look(store, repo, id).record(store).await;
+    look_within(PATIENCE, store, repo, id, true)
+        .record(store)
+        .await;
 }
 
 /// Begins to read where the branch of the task `id` of the repository `repo` is, unless that is known
 /// since the last step. Whatever a person commits after that is not from the step, also if the end of
 /// the step has to be settled or kept before this is [recorded](Looking::record).
+///
+/// This is for the end of a step that had no terminal.
 pub(crate) fn look(store: &EventStore, repo: &Path, id: TaskId) -> Looking {
-    look_within(PATIENCE, store, repo, id)
+    look_within(PATIENCE, store, repo, id, false)
 }
 
-pub(crate) fn look_within(limit: Duration, store: &EventStore, repo: &Path, id: TaskId) -> Looking {
+/// Does what [`look`] says, but [records](Looking::record) nothing after `limit`. `had_terminal` is
+/// whether the last step can have been on a terminal.
+pub(crate) fn look_within(
+    limit: Duration,
+    store: &EventStore,
+    repo: &Path,
+    id: TaskId,
+    had_terminal: bool,
+) -> Looking {
     Looking {
         id,
         until: Instant::now() + limit,
-        looked: begin(store, repo, id),
+        looked: begin(store, repo, id, had_terminal),
     }
 }
 
@@ -80,7 +93,12 @@ impl Looking {
     }
 }
 
-fn begin(store: &EventStore, repo: &Path, id: TaskId) -> Result<Option<Looked>, Error> {
+fn begin(
+    store: &EventStore,
+    repo: &Path,
+    id: TaskId,
+    had_terminal: bool,
+) -> Result<Option<Looked>, Error> {
     let history = store.history(id)?;
     if history.left.is_some() {
         return Ok(None);
@@ -92,7 +110,14 @@ fn begin(store: &EventStore, repo: &Path, id: TaskId) -> Result<Option<Looked>, 
     let left = tokio::spawn(async move {
         let left_runs = left_runs.may_still_run(&task).await?;
         let looked = spawn_blocking(move || {
-            let is_quiet = !left_runs && ensure_over(&task, history.process_group.clone()).is_ok();
+            let started = history.process_group.clone();
+            // Without a terminal, a step has no session with other groups, for which all processes
+            // would have to be listed.
+            let is_gone = |started: &ProcessGroupStarted| {
+                ProcessGroup::orphan(started.pgid).is_none_or(|group| group.is_gone())
+            };
+            let is_over = !had_terminal && started.as_ref().is_none_or(is_gone);
+            let is_quiet = !left_runs && (is_over || ensure_over(&task, started).is_ok());
             now(&repo, &task, is_quiet)
         });
         looked.await.expect("reading the branch does not panic")

@@ -466,7 +466,7 @@ async fn the_end_of_a_run_does_not_wait_for_a_repository_that_hangs() {
     let repo = app.repo.path().join(".git");
     let hangs = Hangs::new(&app, &task);
     let limit = Duration::from_millis(100);
-    let noted = left::look_within(limit, &store, &repo, task.id).record(&mut store);
+    let noted = left::look_within(limit, &store, &repo, task.id, false).record(&mut store);
     timeout(DEADLINE, noted).await.expect("it gives up");
     assert!(store.history(task.id).unwrap().left.is_none());
     hangs.until_read().await;

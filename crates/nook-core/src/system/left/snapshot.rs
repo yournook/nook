@@ -42,10 +42,13 @@ impl Snapshot {
     /// The IDs of the processes that work in `dir`, a path without links, but do not provably
     /// belong to `owner`.
     pub(crate) fn others_in(&self, dir: &Path, owner: &Owner) -> Vec<u32> {
-        let others = self.running.iter().filter(|running| !owner.owns(running));
-        let ids = others.map(|running| running.process.pid);
-        ids.filter(|id| self.dirs.get(id).is_some_and(|it| it.starts_with(dir)))
-            .collect()
+        let works_there = |running: &&Running| {
+            let works_in = self.dirs.get(&running.process.pid);
+            works_in.is_some_and(|it| it.starts_with(dir))
+        };
+        let there = self.running.iter().filter(works_there);
+        let others = there.filter(|running| !owner.owns(running));
+        others.map(|running| running.process.pid).collect()
     }
 }
 

@@ -1,5 +1,6 @@
 //! Cleaning and dropping a task.
 
+use std::sync::atomic::AtomicBool;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -100,6 +101,7 @@ impl Scheduler {
             config: loaded.config.teardown.clone(),
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
+            is_empty: AtomicBool::new(false),
         })
     }
 

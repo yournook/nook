@@ -5,6 +5,7 @@
 //! directory with the file that names the task, and with it the configuration next to it that
 //! keeps the Git of the agent from pushing.
 
+pub(crate) mod gone;
 pub(crate) mod trash;
 
 use std::ffi::{CStr, OsStr};

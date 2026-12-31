@@ -804,8 +804,8 @@ opened in the worktree has the same one.
 **Decision for #497 and #498.** A process belongs to a task if a step named it when it ended and it
 still has the same ID and the same start time, or if `NOOK_WORKTREE` in its environment is
 the worktree of the task. Stop only such a process, and only if its working directory is also in
-the worktree or in the directory for the temporary files of the task. One that has only the one
-or only the other is written to the log and not stopped. To ask `lsof` can take long, and an ID can
+the worktree or in the directory for the temporary files of the task. One that belongs to the task
+and works elsewhere is written to the log and not stopped. To ask `lsof` can take long, and an ID can
 be used again meanwhile, so #497 compares the ID and the start once more right before each signal.
 
 The working directory is needed too, because a server that everything of the user shares, such as
@@ -835,11 +835,18 @@ waits for this, and the next one looks at its start.
 is cut short, Git still knows the worktree, and the next drop would commit the files that are gone
 as deleted by the agent. So the worktree is first moved to `.nook-left-<number>` in the directory
 for the temporary files of the task, in one step. Then Git forgets it, which works without its
-directory, and then Nook deletes it. If Git fails, the worktree is moved back. If it cannot be
-moved, such as when the directory of the task has no place, Git removes it where it is, as before.
+directory. If Git fails, the worktree is moved back. If it cannot be moved, such as when the
+directory of the task has no place, Git removes it where it is, as before.
+
+To delete 50,000 files took about 3 s on APFS. So once Git has forgotten the worktree, it moves to
+`<task>.gone/<number>` next to the directory of the task, and the task is closed. What is there is
+deleted right after that, without the lock of the project, or by the next daemon if this one is
+killed. Whoever needs room on the disk waits for that before Nook takes output from other tasks.
 
 A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
-moved. So it stays in `.nook-left-<number>`, and each look tries it again. If Git removed the
+moved. A container can leave a directory of another user, which is the same on Linux. So Nook looks
+for both first. If it finds one, the worktree stays in `.nook-left-<number>` and is deleted before the
+task is closed, so that the answer can name what is left, and each look tries that again. If Git removed the
 worktree where it was and the daemon is killed then, the rest is still at the path of the
 worktree. A drop or a clean then closes the task and names the directory, but does not delete it:
 Git also forgets a worktree while its disk is away, and then it can have work that was never
@@ -847,8 +854,8 @@ committed.
 
 Before it stops any, #497 asks `lsof` only about the processes of the task:
 `lsof -w -b -a -p <pids> -d cwd -Fpn`. Asked about every process of the user, it can hang on a
-network drive that has nothing to do with the task. #497 does that only afterwards, to name in the
-log who still works in the worktree, and goes on after 20 s without an answer. `-b` avoids the calls of the system that can block. On macOS, the working directory is
+network drive that has nothing to do with the task. `-b` avoids the calls of the system that can
+block. On macOS, the working directory is
 still shown with it, also after it was removed. That it does not hang on a drive that does not
 answer was not tried. If `lsof` fails or says nothing about a process, that process goes on.
 

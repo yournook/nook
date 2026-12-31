@@ -149,8 +149,9 @@ impl Snapshot {
         git: &TaskGit,
     ) -> Result<Self, Error> {
         // Cleaning a task deletes its branch, and dropping one may commit to it.
-        // Each records that as one step under the lock.
-        let _lock = ProjectLock::acquire(lock)?;
+        // Each records that as one step under the lock. Whoever creates the branch of a task has
+        // recorded before that the task is Preparing.
+        let _lock = ProjectLock::acquire_to_compare(lock)?;
         // The tasks come first here and last in `changes`, so that one that changed
         // its branch in between was active in one of them.
         let now = store.snapshot()?;
@@ -197,7 +198,7 @@ impl Snapshot {
         repo: &Path,
         git: Option<&TaskGit>,
     ) -> Result<Vec<RefChange>, Error> {
-        let _lock = ProjectLock::acquire(lock)?;
+        let _lock = ProjectLock::acquire_to_compare(lock)?;
         let mut changes = differences(&self.refs, &read_refs(repo)?);
         if let Some(git) = git {
             changes.extend(differences(&self.settings.0, &GitSettings::read(git)?.0));

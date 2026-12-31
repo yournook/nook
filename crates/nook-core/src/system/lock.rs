@@ -15,6 +15,12 @@
 //! projects never wait for each other. Operations inside a single worktree,
 //! such as commits, do not take it.
 //!
+//! Making the files of a worktree can take seconds. Whoever only [compares](ProjectLock::acquire_to_compare)
+//! the refs does not wait for that, so a task whose worktree is ready goes on while those of others
+//! are still made. It does wait for whoever removes a branch or commits to it and records that as one
+//! step. So those who compare and the one who [creates](ProjectLock::acquire_to_create) share the
+//! lock, and nobody else has it meanwhile. A second lock lets only one create at a time.
+//!
 //! Because it is a file lock, it also holds across processes, and the OS
 //! releases it when the holder dies, so a crash leaves no stale lock.
 
@@ -48,6 +54,31 @@ impl ProjectLock {
         let file = open(path)?;
         file.lock().map_err(lock_error(path))?;
         Ok(Self(file))
+    }
+
+    /// Takes the lock to read the branches and what is recorded of the tasks. Others can do that at
+    /// the same time, and one can [create](Self::acquire_to_create) a worktree.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`acquire`](Self::acquire).
+    pub(crate) fn acquire_to_compare(path: &Path) -> Result<Self, Error> {
+        let file = open(path)?;
+        file.lock_shared().map_err(lock_error(path))?;
+        Ok(Self(file))
+    }
+
+    /// Takes the lock to create a worktree, and its branch if there is none. The state of its task has
+    /// to say already that the branch can change, because others can
+    /// [compare](Self::acquire_to_compare) the refs meanwhile. The second lock is the turn to create.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`acquire`](Self::acquire).
+    pub(crate) fn acquire_to_create(path: &Path) -> Result<(Self, Self), Error> {
+        // The turn first: two that share the lock already could not wait for each other.
+        let turn = Self::acquire(&path.with_file_name("create.lock"))?;
+        Ok((Self::acquire_to_compare(path)?, turn))
     }
 
     /// Takes the lock like [`acquire`](Self::acquire) if it is free, and

@@ -40,7 +40,8 @@
 //!
 //! [`create`], [`clean()`], dropping, and restoring change the repository's
 //! metadata, so each holds the [`ProjectLock`] of the project while it works, also during
-//! the teardown: they run one at a time per project and in parallel across projects. `prepare` and
+//! the teardown: they run one at a time per project and in parallel across projects. Only the refs
+//! can be compared while a worktree is created. `prepare` and
 //! everything that happens inside a worktree do not take it.
 
 use std::path::{Path, PathBuf};
@@ -49,6 +50,7 @@ use crate::Error;
 use crate::records::task::Task;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::{Git, Hooks, git};
+use crate::repository::project::dot_git_parent;
 use crate::system::lock::ProjectLock;
 use crate::system::private;
 
@@ -99,7 +101,7 @@ pub(crate) mod walk;
 /// path is not UTF-8, if the parent directory cannot be created, and if git cannot be run
 /// or `git worktree add` fails.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
-    let _lock = ProjectLock::acquire(lock)?;
+    let _lock = ProjectLock::acquire_to_create(lock)?;
     let base_commit = resolve_branch(repo, base)?;
     ensure_none(repo, task)?;
     create_at(repo, task, &base_commit)?;
@@ -143,7 +145,7 @@ pub(crate) fn create_at(repo: &Path, task: &Task, commit: &str) -> Result<(), Er
 /// Fails as [`create`] does, except for the base and an existing branch. It also fails if
 /// the branch is gone or checked out somewhere else.
 pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire(lock)?;
+    let _lock = ProjectLock::acquire_to_create(lock)?;
     ensure_free(&task.worktree)?;
     add(repo, &[], &task.worktree, &task.branch)?;
     tracing::debug!(branch = %task.branch, "restored the worktree {}", task.worktree.display());
@@ -206,13 +208,17 @@ fn remove_listed(
 /// The working tree that the repository with the Git directory `git_dir` was
 /// created with, which git lists first.
 ///
-/// `lock` is the lock file of its project, which the caller does not hold. Git reads the entries of
-/// all worktrees for the list, and fails while another one is half made or half removed.
+/// Usually its place says that, as it does to Git. Otherwise Git is asked, and `lock`, the lock file of
+/// the project, which the caller does not hold, is taken for that: Git reads the entries of all
+/// worktrees for the list, and fails while another one is half made or half removed.
 ///
 /// # Errors
 ///
 /// Fails if the project lock cannot be taken, and if git cannot be run or fails.
 pub(crate) fn main_worktree(lock: &Path, git_dir: &Path) -> Result<PathBuf, Error> {
+    if let Some(folder) = dot_git_parent(git_dir) {
+        return Ok(folder.to_path_buf());
+    }
     let _lock = ProjectLock::acquire(lock)?;
     let list = git(git_dir, ["worktree", "list", "--porcelain", "-z"]).text()?;
     list.split('\0')

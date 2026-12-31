@@ -36,7 +36,7 @@ pub(crate) fn create(
     task: &Task,
     built_on: BuiltOn,
 ) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire(lock)?;
+    let _lock = ProjectLock::acquire_to_create(lock)?;
     delete_unused_branch(store, repo, task)?;
     // Before the record, or else a worktree of somebody else would count as made by Nook.
     worktree::ensure_none(repo, task)?;

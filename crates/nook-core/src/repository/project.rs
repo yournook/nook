@@ -597,7 +597,7 @@ fn utf8(path: &Path) -> Result<&str, Error> {
 }
 
 /// The folder of a repository whose Git directory is `<folder>/.git`.
-fn dot_git_parent(git_dir: &Path) -> Option<&Path> {
+pub(crate) fn dot_git_parent(git_dir: &Path) -> Option<&Path> {
     if git_dir.file_name() == Some(OsStr::new(".git")) {
         git_dir.parent()
     } else {

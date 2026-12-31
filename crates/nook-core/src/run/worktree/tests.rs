@@ -24,21 +24,45 @@ fn what_git_does_not_remove_on_purpose_stays() {
     }
 }
 
-#[test]
-fn the_main_worktree_is_not_looked_for_while_another_one_is_half_made() {
-    let home = TempHome::new();
+/// A repository with another worktree, and the file of that which Git creates and then writes.
+fn with_another_worktree(home: &TempHome) -> (TestRepo, PathBuf) {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write("file", "x").commit("a commit");
     repo.git(&["worktree", "add", "-q", "--detach", "../other"]);
-    let git_dir = repo.path().join(".git");
-    // Git has just created this file, and writes into it next.
+    let half_made = repo.path().join(".git/worktrees/other/commondir");
+    (repo, half_made)
+}
+
+/// The files of other worktrees can take long, and nobody has to wait for them.
+#[test]
+fn the_main_worktree_is_known_while_another_one_is_half_made() {
+    let home = TempHome::new();
+    let (repo, half_made) = with_another_worktree(&home);
+    let git_dir = repo.path().join(".git").canonicalize().unwrap();
+    let listed = repo.git(&["worktree", "list", "--porcelain"]);
+    fs::write(half_made, "").unwrap();
+
+    let found = main_worktree(&home.path().join("lock"), &git_dir).unwrap();
+
+    let first = listed.lines().next().unwrap();
+    assert_eq!(first, format!("worktree {}", found.display()));
+}
+
+#[test]
+fn git_is_not_asked_for_the_main_worktree_while_another_one_is_half_made() {
+    let home = TempHome::new();
+    let (repo, _) = with_another_worktree(&home);
+    // Its place does not say where the main worktree is.
+    let git_dir = home.path().join("elsewhere");
+    let moved = ["init", "-q", "--separate-git-dir", "../elsewhere"];
+    repo.git(&moved);
     let half_made = git_dir.join("worktrees/other/commondir");
     let whole = fs::read(&half_made).unwrap();
     let path = home.path().join("lock");
     let lock = ProjectLock::acquire(&path).unwrap();
     fs::write(&half_made, "").unwrap();
-    let list = git(&git_dir, ["worktree", "list"]).text();
-    list.expect_err("Git does not read what is half made");
+    let list = || git(&git_dir, ["worktree", "list", "--porcelain"]).text();
+    list().expect_err("Git does not read what is half made");
 
     let found = thread::scope(|scope| {
         let found = scope.spawn(|| main_worktree(&path, &git_dir));
@@ -50,5 +74,6 @@ fn the_main_worktree_is_not_looked_for_while_another_one_is_half_made() {
         found.join().unwrap()
     });
 
-    assert_eq!(found.unwrap(), repo.path().canonicalize().unwrap());
+    let first = format!("worktree {}\n", found.unwrap().display());
+    assert!(list().unwrap().starts_with(&first), "{first}");
 }

@@ -25,7 +25,7 @@ use nook_protocol::event::{
     TaskCreated, Verdict,
 };
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, system_path, waiter, write_executable,
+    FakeAgent, Step, TempHome, TestRepo, system_path, wait_until_exists, waiter, write_executable,
 };
 
 const LONG: Duration = Duration::from_secs(60);
@@ -257,6 +257,36 @@ async fn with_two_slots_five_tasks_start_in_request_order_two_at_a_time() {
     fixture.wait_for(&[Error; 5]).await;
 
     assert_eq!(fixture.history(), (vec![1, 2, 3, 4, 5], 2));
+}
+
+/// In a large repository, Git writes the files of a worktree for seconds.
+#[tokio::test]
+async fn an_agent_does_not_wait_for_the_worktree_of_another_task() {
+    use TaskState::{Error, Preparing, Running};
+    let fixture = Fixture::new(2);
+    let file = |name| format!("'{}'", fixture.home.path().join(name).display());
+    let (second, gate) = (file("second"), file("gate"));
+    // Task 1 has its worktree by then, and still has to look at the refs.
+    let setup = wait_until_exists(&second);
+    let nook_toml = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(nook_toml).unwrap();
+    let text = format!("{text}[worktree]\nsetup = \"\"\"{setup}\"\"\"\n");
+    fixture.repo.write_nook_toml(&text).commit("add a setup");
+    let waits = wait_until_exists(&gate);
+    let hook = format!("case \"$PWD\" in */nook-2) touch {second}; {waits};; esac");
+    let hooks = fixture.home.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let post_checkout = hooks.join("post-checkout");
+    write_executable(&post_checkout, &format!("#!/bin/sh\n{hook}\n"));
+    let args = ["config", "core.hooksPath", hooks.to_str().unwrap()];
+    fixture.repo.git(&args);
+
+    fixture.request().await;
+    fixture.request().await;
+
+    fixture.wait_for(&[Running, Preparing]).await;
+    fixture.open_gate();
+    fixture.wait_for(&[Error; 2]).await;
 }
 
 #[tokio::test]

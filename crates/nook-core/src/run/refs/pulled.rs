@@ -6,9 +6,10 @@
 //! On GitHub, that is enough to know that the commit is not from the agent, because an agent
 //! [cannot push](crate::repository::no_push) there. It can push to a remote on this machine.
 
-use std::collections::HashMap;
-use std::path::Path;
-use std::time::Duration;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use nook_protocol::event::RefChange;
 
@@ -23,16 +24,46 @@ use crate::system::error::describe;
 /// How long the remote has to answer. A run waits that long for it before its gates.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long no other run asks for the [`newest`] commit after one has waited in vain.
+const PAUSE: Duration = Duration::from_secs(60);
+
 /// The last commit of the branch `base` on [`REMOTE`], which `repo` has then. No ref of it changes.
-/// This blocks for at most twice [`TIMEOUT`].
+/// This blocks for at most twice [`TIMEOUT`]. If the remote was silent just now, it is not asked, and
+/// this fails at once.
 pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Result<String, Error> {
-    let name = format!("refs/heads/{base}");
-    let mut tips = tips(repo, environment, std::iter::once(name.as_str()))?;
-    let Some(tip) = tips.remove(&name) else {
-        return Err(Error::other(format!("{REMOTE} has no branch {base:?}")));
-    };
-    fetch_within(TIMEOUT, repo, environment, &tip)?;
-    Ok(tip)
+    unless_silent(repo, (TIMEOUT, PAUSE), || {
+        let name = format!("refs/heads/{base}");
+        let mut tips = tips(repo, environment, std::iter::once(name.as_str()))?;
+        let Some(tip) = tips.remove(&name) else {
+            return Err(Error::other(format!("{REMOTE} has no branch {base:?}")));
+        };
+        fetch_within(TIMEOUT, repo, environment, &tip)?;
+        Ok(tip)
+    })
+}
+
+/// What `ask` finds out from the remote of `repo`. Once it has failed after `timeout` or longer, this
+/// fails without asking until the `pause` is over.
+fn unless_silent<T>(
+    repo: &Path,
+    (timeout, pause): (Duration, Duration),
+    ask: impl FnOnce() -> Result<T, Error>,
+) -> Result<T, Error> {
+    static SILENT: Mutex<BTreeMap<PathBuf, Instant>> = Mutex::new(BTreeMap::new());
+    let silent = || SILENT.lock().unwrap_or_else(PoisonError::into_inner);
+    let since = silent().get(repo).copied();
+    if since.is_some_and(|since| since.elapsed() < pause) {
+        return Err(Error::other(format!(
+            "{REMOTE} did not answer less than {} seconds ago",
+            pause.as_secs()
+        )));
+    }
+    let asked = Instant::now();
+    let answer = ask();
+    if answer.is_err() && asked.elapsed() >= timeout {
+        silent().insert(repo.to_owned(), Instant::now());
+    }
+    answer
 }
 
 /// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`. Fails if Git
@@ -118,3 +149,6 @@ fn tips<'a>(
         .map(|(commit, name)| (name.to_owned(), commit.to_owned()))
         .collect())
 }
+
+#[cfg(test)]
+mod tests;

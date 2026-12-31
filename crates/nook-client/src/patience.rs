@@ -46,6 +46,7 @@ impl Patience {
             | Request::Attach { .. }
             | Request::AttachLead { .. }
             | Request::Subscribe { .. }
+            | Request::Unsubscribe { .. }
             | Request::WatchUsage
             | Request::AddAccount { .. }
             | Request::WatchProjects
@@ -122,7 +123,7 @@ impl Patience {
         request: &Request,
         goes_on: impl FnMut() -> bool,
     ) -> io::Result<Response> {
-        send(reader, request)?;
+        send(reader.get_mut(), request)?;
         self.receive(reader, goes_on)
     }
 

@@ -9,7 +9,7 @@
 //! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
 //! the daemon answers with `welcome`. Any other command before that gets the
 //! `handshake_required` error, except for `refresh_projects`. An error never closes the
-//! connection, except one that ends a subscription.
+//! connection.
 //!
 //! The answer to `wait` and to an accepted `stop_task` comes only when the task
 //! has ended, and the daemon reads no other line of that connection until then.
@@ -21,36 +21,40 @@
 //! ends the text. After either, the daemon reads the next request. It reads the text only as
 //! fast as the client takes it, and a client that wants no more of it closes the connection.
 //!
-//! `subscribe` follows the events of one project. A refused one, for a project
-//! that does not exist or an `after` that is past the last event, gets an
-//! error like any request, and the connection stays usable. An accepted one
-//! takes over the connection: the daemon sends messages and reads no further
-//! request, and the connection ends when the client closes it or the daemon
-//! stops. A client that wants a request answered meanwhile, or another
-//! project, uses another connection. The messages come in this order.
+//! `subscribe` follows the events of a project and takes over the connection. From then on the
+//! client sends only `subscribe` for each further project and `unsubscribe` for one that it does
+//! not follow anymore, and none of them has an answer. A line that is something else ends the
+//! connection. A client that wants a request answered meanwhile uses another connection.
+//!
+//! The daemon sends a `followed` message for everything that is new in one of the projects, with
+//! the name of the project and the `news`. The projects go their own ways: following one more, or
+//! one less, changes nothing for the others, and one with many events takes turns with them. A
+//! `subscribe` for a project that is followed already begins it again. After an `unsubscribe`, a
+//! last message about the project can still come. The news of each project come in this order.
 //!
 //! 1. Without `after`, a `snapshot` with the sequence number of the last event
 //!    and every task as of it.
 //! 2. Every `event` after that sequence number, or after `after`, in order. Each
 //!    carries its own sequence number, so none is missed or repeated.
-//! 3. A `slots` message after the snapshot and after each batch of events that
-//!    changed the slots. With `after` and no event to catch up on, it comes
-//!    first. The `used` of a `slots` message can be ahead of the events that
-//!    came before it, and a new `max_parallel` shows with the next event.
-//! 4. A `project_stop` message after the first `slots`, and whenever the project is stopped
-//!    or started again. It has the stop, or `null` if the project is not stopped.
-//! 5. An `activity` message after these for each task whose agent or check does
+//! 3. An `activity` message after these for each task whose agent or check does
 //!    something else than the client knows, at most once a second. The snapshot has
 //!    the activity too. An event that changes the state of a task or its check ends
 //!    what was known. Activities are no events, so they have no sequence number and
 //!    are not repeated: a client that resumes gets those of now.
+//! 4. A `slots` message after the snapshot and after events that changed the slots. A client that
+//!    resumes gets the first one once it has every event that it missed, or at once if it missed
+//!    none. The `used` of a `slots` message can be ahead of the events that
+//!    came before it, and a new `max_parallel` shows with the next event.
+//! 5. A `project_stop` message after the first of these, and whenever the project is stopped
+//!    or started again. It has the stop, or `null` if the project is not stopped.
+//!
+//! An `error` is the last of the news of a project, and the others go on. It comes if the project
+//! does not exist, if `after` is past its last event, and if the daemon cannot read the events.
 //!
 //! The daemon keeps nothing for a client, so a client that reads slowly delays
 //! only its own connection. One that lost the connection subscribes again with
-//! `after` set to the last sequence number it received and gets exactly the
-//! events it missed. If the daemon cannot read the events, it sends one
-//! `request_failed` error and closes the connection, and the client resumes
-//! the same way.
+//! `after` set to the last sequence number that it received of each project, and gets exactly the
+//! events it missed.
 //!
 //! `attach` gives a client the terminal of an interactive agent. A refused one
 //! gets an error, and the connection stays usable. While the task is waiting or
@@ -526,9 +530,9 @@ pub enum Request {
         #[serde(flatten)]
         confirmed: IssueDraft,
     },
-    /// Follows the events of a project and takes over the connection. It
-    /// answers with the messages described in the documentation of
-    /// [`crate::protocol`], or with an error if it is refused.
+    /// Follows the events of a project and takes over the connection, on which only this and
+    /// [`Request::Unsubscribe`] can come from then on. The daemon sends the messages described in
+    /// the documentation of [`crate::protocol`], each in a [`Response::Followed`].
     Subscribe {
         /// The project to follow.
         project: ProjectName,
@@ -537,6 +541,10 @@ pub enum Request {
         /// it, the first message is the snapshot.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
+    },
+    /// Follows a project no longer. The others that the connection follows go on.
+    Unsubscribe {
+        project: ProjectName,
     },
     WatchUsage,
     RefreshUsage,
@@ -757,6 +765,7 @@ impl Request {
             | Self::ListIssues { .. }
             | Self::ReadIssue { .. }
             | Self::Subscribe { .. }
+            | Self::Unsubscribe { .. }
             | Self::WatchUsage
             | Self::WatchProjects
             | Self::RefreshProjects
@@ -1033,6 +1042,12 @@ pub enum Response {
         /// How many tasks are active and how many leads work, whose end the daemon waits for.
         active_tasks: u32,
     },
+    /// Something new in a project that the client follows.
+    Followed {
+        project: ProjectName,
+        /// One of the messages of a subscription, or the error that ends this one.
+        news: Box<Response>,
+    },
     Snapshot(Snapshot),
     Event(Box<RecordedEvent>),
     Slots(Slots),
@@ -1059,8 +1074,7 @@ pub enum Response {
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     SessionEnded,
-    /// The request failed. The connection stays open, unless a subscription
-    /// failed.
+    /// The request failed. The connection stays open.
     Error {
         /// What went wrong. Clients match on this and never on `message`.
         #[serde(flatten)]

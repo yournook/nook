@@ -10,8 +10,7 @@ use crate::run::terminal::Attachment;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
-use crate::service::scheduler::ProjectsWatcher;
-use crate::service::subscription::Subscription;
+use crate::service::scheduler::{ProjectsWatcher, Scheduler};
 use crate::service::task_text::Text;
 
 pub use nook_protocol::protocol::*;
@@ -50,9 +49,9 @@ pub enum Reply {
     One(Response),
     /// Write the pieces of this text and read the next line.
     Text(Text),
-    /// Send the messages of this subscription from now on, and read no more
-    /// requests.
-    Subscription(Subscription),
+    /// Send what is new in the projects that the client follows from now on. The request, and those
+    /// that come, say which these are.
+    Follow(Scheduler, Request),
     /// Send the usage from now on, and read no more requests.
     Usage(Watcher),
     /// Send the projects from now on, and read no more requests.

@@ -1,10 +1,14 @@
-use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
+use std::{fs, io};
 
 use nook_test_support::{TempHome, TestRepo};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, duplex};
-use tokio::time::timeout;
+use tokio::io::{
+    AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, ReadHalf,
+    WriteHalf, duplex, split,
+};
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 
 use super::{Closed, Line, read_line, serve};
 use crate::records::store::EventStore;
@@ -12,9 +16,7 @@ use crate::records::store::fixture::created;
 use crate::repository::project::ProjectName;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
-use crate::service::protocol::{
-    ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response, Snapshot,
-};
+use crate::service::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
 use crate::service::scheduler::Scheduler;
 use crate::service::task_text::TaskText;
 use crate::system::paths::NookDir;
@@ -188,78 +190,174 @@ async fn a_subscription_before_the_handshake_is_refused_and_the_connection_goes_
     assert_eq!(responses[2], Response::Pong);
 }
 
-#[tokio::test]
-async fn a_refused_subscription_is_an_error_and_the_connection_goes_on() {
-    let input = format!(
-        "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
-         {{\"type\":\"subscribe\",\"project\":\"nope\"}}\n\
-         {{\"type\":\"ping\"}}\n"
-    );
-
-    let (responses, closed) = exchange_until_closed(input.into_bytes()).await;
-
-    assert_eq!(closed, Closed::ByClient);
-    assert_eq!(responses.len(), 3, "{responses:?}");
-    assert_eq!(code(&responses[1]), &ErrorCode::RequestFailed);
-    assert_eq!(responses[2], Response::Pong);
+/// A client that follows projects of a daemon.
+struct Client {
+    home: TempHome,
+    scheduler: Scheduler,
+    engine: Arc<Engine>,
+    requests: WriteHalf<DuplexStream>,
+    messages: Lines<BufReader<ReadHalf<DuplexStream>>>,
+    serving: JoinHandle<io::Result<Closed>>,
 }
 
-#[tokio::test]
-async fn a_client_that_closes_while_subscribed_ends_the_connection_by_the_client() {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    let nook = NookDir::new(home.nook_dir());
-    home.register_project("app", repo.path());
-    let scheduler = Scheduler::new(
-        nook,
-        Arc::default(),
-        std::iter::empty::<(&str, &str)>().collect(),
-    );
-    let engine = Engine::new(scheduler);
-    let (client, server) = duplex(64 * 1024);
-    let serving = serve(server, Peer::own(), &engine);
-    let talking = async {
-        let (read, mut write) = tokio::io::split(client);
-        let mut lines = BufReader::new(read).lines();
-        write
-            .write_all(
-                format!(
-                    "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
-                     {{\"type\":\"subscribe\",\"project\":\"app\"}}\n"
-                )
-                .as_bytes(),
-            )
-            .await
-            .unwrap();
-        // The welcome, the snapshot, the slots, that the project is not stopped, that its issues are
-        // not read, that its tasks do not wait for room, and that each merged task is
-        // closed. Then the subscription waits for an event that never comes.
-        let mut responses = Vec::new();
-        for _ in 0..7 {
-            let line = lines.next_line().await.unwrap().unwrap();
-            responses.push(serde_json::from_str::<Response>(&line).unwrap());
+impl Client {
+    async fn connect(projects: &[&str]) -> Self {
+        let home = TempHome::new();
+        for name in projects {
+            let repo = TestRepo::init(home.path().join(name));
+            home.register_project(name, repo.path());
         }
-        assert!(matches!(responses[0], Response::Welcome { .. }));
-        assert!(matches!(
-            responses[1],
-            Response::Snapshot(Snapshot { seq: 0, .. })
-        ));
-        assert!(matches!(responses[2], Response::Slots(_)));
-        assert_eq!(responses[3], Response::ProjectStop { stop: None });
-        assert_eq!(responses[4], Response::IssueSync { issues: None });
-        assert_eq!(responses[5], Response::NoRoom { no_room: None });
-        assert_eq!(responses[6], Response::TasksNotClosed { tasks: Vec::new() });
-        // A daemon that starts again does not wait for the end of a subscription.
-        engine.all_answered().await;
-        write.shutdown().await.unwrap();
-    };
+        let nook = NookDir::new(home.nook_dir());
+        let environment = std::iter::empty::<(&str, &str)>().collect();
+        let scheduler = Scheduler::new(nook, Arc::default(), environment);
+        let engine = Arc::new(Engine::new(scheduler.clone()));
+        // The daemon can write hardly anything that the client has not taken.
+        let (client, server) = duplex(1024);
+        let serving = tokio::spawn({
+            let engine = Arc::clone(&engine);
+            async move { serve(server, Peer::own(), &engine).await }
+        });
+        let (messages, requests) = split(client);
+        let messages = BufReader::new(messages).lines();
+        let mut client = Self {
+            home,
+            scheduler,
+            engine,
+            requests,
+            messages,
+            serving,
+        };
+        let protocol = PROTOCOL_VERSION;
+        client.send(Request::Hello { protocol }).await;
+        assert!(client.messages.next_line().await.unwrap().is_some());
+        client
+    }
 
-    let both = Box::pin(async { tokio::join!(serving, talking) });
-    let (closed, ()) = timeout(Duration::from_secs(30), both)
-        .await
-        .expect("the connection should end when the client closes it");
+    async fn send(&mut self, request: Request) {
+        let line = serde_json::to_string(&request).unwrap() + "\n";
+        self.requests.write_all(line.as_bytes()).await.unwrap();
+    }
 
-    assert_eq!(closed.unwrap(), Closed::ByClient);
+    async fn subscribe(&mut self, project: &str, after: Option<u64>) {
+        let project = project.parse().unwrap();
+        self.send(Request::Subscribe { project, after }).await;
+    }
+
+    async fn stop(&self, project: &str) {
+        let project = project.parse().unwrap();
+        let stopped = self.scheduler.stop_project(project, None, false).await;
+        stopped.unwrap();
+    }
+
+    /// The project and the type of each message that comes until the daemon has nothing more to
+    /// say. While the clock is paused, that is certain and takes no time.
+    async fn told(&mut self) -> Vec<String> {
+        let mut told = Vec::new();
+        while let Ok(line) = timeout(Duration::from_secs(1), self.messages.next_line()).await {
+            let message = serde_json::from_str(&line.unwrap().unwrap()).unwrap();
+            let Response::Followed { project, news } = message else {
+                panic!("it is about no project: {message:?}");
+            };
+            let news = serde_json::to_value(news).unwrap();
+            told.push(format!("{project} {}", news["type"].as_str().unwrap()));
+        }
+        told
+    }
+}
+
+/// What a client that begins to follow `project` hears first.
+fn all_of(project: &str) -> [String; 6] {
+    [
+        "snapshot",
+        "slots",
+        "project_stop",
+        "issue_sync",
+        "no_room",
+        "tasks_not_closed",
+    ]
+    .map(|news| format!("{project} {news}"))
+}
+
+#[tokio::test(start_paused = true)]
+async fn following_one_project_more_or_less_changes_nothing_for_the_others() {
+    let mut client = Client::connect(&["app", "web"]).await;
+    client.subscribe("app", None).await;
+    assert_eq!(client.told().await, all_of("app"));
+    // A daemon that starts again does not wait for the end of a subscription.
+    client.engine.all_answered().await;
+
+    client.subscribe("web", None).await;
+    assert_eq!(client.told().await, all_of("web"));
+    client.stop("app").await;
+    assert_eq!(client.told().await, ["app project_stop"]);
+
+    let project = "web".parse().unwrap();
+    client.send(Request::Unsubscribe { project }).await;
+    client.stop("web").await;
+    assert_eq!(client.told().await, Vec::<String>::new());
+    client.subscribe("web", Some(0)).await;
+    assert_eq!(client.told().await, all_of("web")[1..]);
+    client.subscribe("app", None).await;
+    assert_eq!(client.told().await, all_of("app"), "it begins again");
+
+    client.send(Request::Ping).await;
+    let ended = client.serving.await.unwrap();
+    assert_eq!(ended.unwrap_err().kind(), io::ErrorKind::InvalidData);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_project_that_is_refused_or_cannot_be_read_ends_only_itself() {
+    let mut client = Client::connect(&["app", "broken"]).await;
+    let nook = NookDir::new(client.home.nook_dir());
+    let broken = "broken".parse().unwrap();
+    drop(EventStore::create(&nook, &broken).unwrap());
+    let database = rusqlite::Connection::open(nook.database(&broken)).unwrap();
+    let event = "INSERT INTO events (task_id, kind, data, recorded_at) \
+                 VALUES (1, 'from_the_future', '{}', 0)";
+    database.execute(event, []).unwrap();
+
+    client.subscribe("nobody", None).await;
+    assert_eq!(client.told().await, ["nobody error"]);
+    client.subscribe("app", Some(1)).await;
+    assert_eq!(client.told().await, ["app error"], "there is no event 1");
+    client.subscribe("app", None).await;
+    assert_eq!(client.told().await, all_of("app"));
+    for _ in 0..2 {
+        client.subscribe("broken", Some(0)).await;
+        assert_eq!(client.told().await, ["broken error"]);
+    }
+    client.stop("app").await;
+    assert_eq!(client.told().await, ["app project_stop"]);
+
+    client.requests.shutdown().await.unwrap();
+    assert_eq!(client.serving.await.unwrap().unwrap(), Closed::ByClient);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_project_with_many_events_takes_turns_with_the_others_while_the_client_is_slow() {
+    let mut client = Client::connect(&["app", "web"]).await;
+    let nook = NookDir::new(client.home.nook_dir());
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
+    for number in 0..500 {
+        let branch = format!("nook/{number}");
+        store.create_task(|_| created(&branch)).unwrap();
+    }
+    client.subscribe("web", None).await;
+    client.told().await;
+
+    client.subscribe("app", Some(0)).await;
+    sleep(Duration::from_secs(1)).await;
+    client.stop("web").await;
+    sleep(Duration::from_secs(1)).await;
+    let told = client.told().await;
+
+    // The daemon had read one batch that it writes and two that wait, and no more.
+    let events = |told: &[String]| told.iter().filter(|it| *it == "app event").count();
+    let other = told.iter().position(|it| it == "web project_stop").unwrap();
+    assert_eq!((events(&told[..other]), events(&told)), (300, 500));
+    let last = told.iter().rposition(|it| it == "app event");
+    let slots = told.iter().position(|it| it == "app slots");
+    assert!(last < slots, "the client knows everything with the slots");
 }
 
 #[tokio::test]
@@ -332,52 +430,4 @@ async fn a_text_comes_in_pieces_as_they_are_taken_and_the_connection_goes_on() {
     })
     .await
     .expect("the daemon should answer");
-}
-
-#[tokio::test]
-async fn a_subscription_that_cannot_read_an_event_ends_with_one_error() {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    let nook = NookDir::new(home.nook_dir());
-    let project = "app".parse().unwrap();
-    home.register_project("app", repo.path());
-    drop(EventStore::create(&nook, &project).unwrap());
-    rusqlite::Connection::open(nook.database(&project))
-        .unwrap()
-        .execute(
-            "INSERT INTO events (task_id, kind, data, recorded_at) \
-             VALUES (1, 'from_the_future', '{}', 0)",
-            [],
-        )
-        .unwrap();
-    let engine = Engine::new(Scheduler::new(
-        nook,
-        Arc::default(),
-        std::iter::empty::<(&str, &str)>().collect(),
-    ));
-    let (mut client, server) = duplex(64 * 1024);
-    let talking = async {
-        let requests = format!(
-            "{{\"type\":\"hello\",\"protocol\":{PROTOCOL_VERSION}}}\n\
-             {{\"type\":\"subscribe\",\"project\":\"app\",\"after\":0}}\n"
-        );
-        client.write_all(requests.as_bytes()).await.unwrap();
-        let mut out = String::new();
-        client.read_to_string(&mut out).await.unwrap();
-        out
-    };
-
-    let (closed, out) = timeout(Duration::from_secs(30), async {
-        tokio::join!(serve(server, Peer::own(), &engine), talking)
-    })
-    .await
-    .expect("the daemon should end the connection");
-
-    assert_eq!(closed.unwrap(), Closed::SubscriptionFailed);
-    let responses: Vec<Response> = out
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
-    assert_eq!(responses.len(), 2, "{responses:?}");
-    assert_eq!(code(&responses[1]), &ErrorCode::RequestFailed);
 }

@@ -1,22 +1,21 @@
-//! The threads that follow the daemon of a machine: one for each project, one for the usage, and
+//! The threads that follow the daemon of a machine: one for its projects, one for the usage, and
 //! one for which projects and groups there are.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use std::{io, mem, thread};
 
 use anyhow::{Error, bail};
-use nook_client::{Address, Attempt, Connection, START_TIMEOUT};
+use nook_client::{Address, Attempt, Connection, Following, START_TIMEOUT, unexpected};
 use nook_protocol::project::ProjectName;
-use nook_protocol::protocol::{ErrorCode, ListedProject, Response};
+use nook_protocol::protocol::Response;
 
 use crate::Message;
 use crate::app::Update;
-use crate::machine::{Machine, MachineId, ProjectKey};
-use crate::space::ToFollow;
+use crate::machine::{Machine, MachineId};
+use crate::space::Spaces;
 use crate::waits::{Rest, Waits};
 
 /// How long to wait before the daemon is tried again. No test looks at how long that is.
@@ -258,93 +257,200 @@ enum Tried {
     OtherVersion,
 }
 
-/// Follows the project of `space` on `first`, or on a connection of its own that it
-/// makes at once if there is no first. After a loss it tries the daemon again,
-/// never starting one, and follows from a snapshot, which is all that the board
-/// needs.
-///
-/// Ends for good when the UI is gone, when the daemon belongs to another version
-/// of nook, because the screen says what to do, when the project is not registered
-/// anymore, or when its space is gone. The last is checked after every message,
-/// after a loss, and before each try, so that a thread that is blocked in a read
-/// ends with the next message. The thread that runs it does not report that as a
-/// failure.
-pub(crate) fn follow(
-    access: &Access,
-    space: &ToFollow,
-    first: Option<Connection>,
-    updates: &Sender<Message>,
-) {
-    let ToFollow {
-        number,
-        project: ProjectKey { name: project, .. },
-        gone,
-    } = space;
-    let is_gone = || gone.load(Ordering::Acquire);
-    let tell = |update| !is_gone() && updates.send(Message::Daemon(*number, update)).is_ok();
-    let mut waits = first.is_some();
-    let mut connection = first;
-    let mut told = None::<String>;
-    loop {
-        if is_gone() {
-            return;
+/// Follows the projects of a machine, all over one connection. The loop says which they are, and
+/// the thread that does [`Follower::run`] passes on what the daemon tells of them.
+#[derive(Debug, Clone)]
+pub(crate) struct Follower {
+    access: Access,
+    followed: Arc<Mutex<Followed>>,
+}
+
+#[derive(Debug, Default)]
+struct Followed {
+    projects: BTreeMap<ProjectName, Progress>,
+    /// What tells the daemon which projects these are, while there is a connection.
+    connection: Option<Following>,
+}
+
+/// How far a project is followed.
+#[derive(Debug)]
+struct Progress {
+    /// The number of its space.
+    space: u64,
+    /// The last event that came, or `None` before the snapshot.
+    after: Option<u64>,
+    /// When to ask the daemon to follow it, or `None` once it was asked.
+    ask_at: Option<Instant>,
+}
+
+impl Follower {
+    pub(crate) fn new(access: Access) -> Self {
+        Self {
+            access,
+            followed: Arc::default(),
         }
-        if let Some(connection) = connection.take() {
-            let Some(end) = read(connection, access.machine.ended(), project, &tell) else {
-                return;
+    }
+
+    /// Follows the projects that `spaces` has of this machine, and no others. Nothing changes for
+    /// those that stay, except that the daemon is asked again for one that it refused a while ago.
+    /// The loop does this in each round, so that no way of adding or removing a space can forget it.
+    pub(crate) fn fit(&self, spaces: &Spaces) {
+        let spaces = spaces.iter();
+        let here = spaces.filter(|space| space.project.machine == self.access.id);
+        let mut wanted: BTreeMap<_, _> = here
+            .map(|space| (&space.project.name, space.number))
+            .collect();
+        let mut followed = self.followed();
+        let Followed {
+            projects,
+            connection,
+        } = &mut *followed;
+        projects.retain(|name, progress| {
+            // A project that was removed and added again has a new space, which begins anew.
+            let stays = wanted.get(name) == Some(&progress.space);
+            if stays {
+                wanted.remove(name);
+            } else if let Some(connection) = connection {
+                let _ = connection.unsubscribe(name.clone());
+            }
+            stays
+        });
+        projects.extend(wanted.into_iter().map(|(name, space)| {
+            let progress = Progress {
+                space,
+                after: None,
+                ask_at: Some(Instant::now()),
             };
-            told = None;
-            let is_lost = matches!(end, Update::Lost(_));
-            if is_lost {
-                access.lost();
-            }
-            if !tell(end) {
-                return;
-            }
-            if is_removed(access, project) {
-                if is_lost {
-                    // Nothing tries again, so it must not go on saying so.
-                    let why = "the project was removed";
-                    let refusal = Response::error(ErrorCode::RequestFailed, why);
-                    tell(Update::Message(refusal));
+            (name.clone(), progress)
+        }));
+        followed.ask();
+    }
+
+    /// Passes on what the daemon tells, first over `connection`. After a loss it tries the daemon
+    /// again, never starting one, and each project goes on after the last event that came.
+    ///
+    /// Ends for good when the UI is gone, or when the daemon belongs to another version of nook,
+    /// because the screen says what to do.
+    pub(crate) fn run(&self, connection: Connection, updates: &Sender<Message>) {
+        let mut tried = Ok(Tried::Ready(connection));
+        loop {
+            let lost = match tried {
+                Ok(Tried::Ready(connection)) => {
+                    let Some(why) = self.read(connection, updates) else {
+                        return;
+                    };
+                    self.access.lost();
+                    Some(why)
                 }
+                Ok(Tried::Nothing) => self.access.machine.nothing_there(),
+                Ok(Tried::OtherVersion) => {
+                    self.tell_all(updates, || Update::OtherVersion);
+                    return;
+                }
+                Err(error) => Some(format!("{error:#}")),
+            };
+            if let Some(why) = lost
+                && !self.tell_all(updates, || Update::Lost(why.clone()))
+            {
                 return;
             }
-        }
-        if std::mem::replace(&mut waits, true) {
             thread::sleep(RETRY);
+            tried = self.access.attempt();
         }
-        if is_gone() {
-            return;
-        }
-        let failure = match access.attempt() {
-            Ok(Tried::Ready(ready)) => {
-                connection = Some(ready);
-                None
-            }
-            Ok(Tried::Nothing) => access.machine.nothing_there(),
-            Ok(Tried::OtherVersion) => {
-                tell(Update::OtherVersion);
-                return;
-            }
-            Err(error) => Some(format!("{error:#}")),
+    }
+
+    /// Passes on what comes over `connection` until it ends. Returns why it did, or `None` if the
+    /// UI is gone.
+    fn read(&self, connection: Connection, updates: &Sender<Message>) -> Option<String> {
+        let (mut messages, following) = match connection.follow_projects() {
+            Ok(both) => both,
+            Err(error) => return Some(format!("{error:#}")),
         };
-        if let Some(reason) = failure
-            && told.as_ref() != Some(&reason)
-        {
-            told = Some(reason.clone());
-            if !tell(Update::Lost(reason)) {
-                return;
+        self.followed().begin(following);
+        let why = loop {
+            match messages.next() {
+                Ok(Response::Followed { project, news }) => {
+                    let space = self.followed().take_in(&project, &news);
+                    if let Some(space) = space {
+                        let update = Message::Daemon(space, Update::Message(*news));
+                        updates.send(update).ok()?;
+                    }
+                }
+                Ok(other) => break unexpected(other).to_string(),
+                Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
+                    break self.access.machine.ended().to_owned();
+                }
+                Err(error) => break error.to_string(),
             }
-        }
+        };
+        self.followed().connection = None;
+        Some(why)
+    }
+
+    /// Tells the space of every project. Returns whether the UI is there.
+    fn tell_all(&self, updates: &Sender<Message>, update: impl Fn() -> Update) -> bool {
+        let followed = self.followed();
+        let mut spaces = followed.projects.values().map(|progress| progress.space);
+        spaces.all(|space| updates.send(Message::Daemon(space, update())).is_ok())
+    }
+
+    fn followed(&self) -> MutexGuard<'_, Followed> {
+        { self.followed.lock() }.unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// Passes on the usage of the agents, for as long as the UI is there. Like [`follow`],
+impl Followed {
+    /// Asks for every project over the new `connection`.
+    fn begin(&mut self, connection: Following) {
+        self.connection = Some(connection);
+        for progress in self.projects.values_mut() {
+            progress.ask_at = Some(Instant::now());
+        }
+        self.ask();
+    }
+
+    /// Asks the daemon for each project whose time has come.
+    fn ask(&mut self) {
+        let Some(connection) = &mut self.connection else {
+            return;
+        };
+        for (name, progress) in &mut self.projects {
+            if progress
+                .ask_at
+                .take_if(|at| *at <= Instant::now())
+                .is_some()
+            {
+                // If the connection has ended, the thread that reads it finds that out.
+                let _ = connection.subscribe(name.clone(), progress.after);
+            }
+        }
+    }
+
+    /// Notes how far `project` is with these `news`. Returns the number of the space that they
+    /// are for, or `None` if that is gone.
+    fn take_in(&mut self, project: &ProjectName, news: &Response) -> Option<u64> {
+        let progress = self.projects.get_mut(project)?;
+        match news {
+            Response::Snapshot(snapshot) => progress.after = Some(snapshot.seq),
+            Response::Error { .. } => {
+                // It can be that the daemon does not know the last event.
+                progress.after = None;
+                progress.ask_at = Some(Instant::now() + RETRY);
+            }
+            // Its snapshot has not come, so this is for the space that it had before.
+            _ if progress.after.is_none() => return None,
+            Response::Event(recorded) => progress.after = Some(recorded.seq),
+            _ => {}
+        }
+        Some(progress.space)
+    }
+}
+
+/// Passes on the usage of the agents, for as long as the UI is there. Like [`Follower::run`],
 /// it never starts a daemon, and it ends for good if that is of another version.
 pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
     loop {
-        // What goes wrong is told by the threads that follow the projects.
+        // What goes wrong is told by the thread that follows the projects.
         match access.attempt() {
             Ok(Tried::Ready(connection)) => {
                 if let Ok(mut messages) = connection.watch_usage() {
@@ -384,48 +490,6 @@ pub(crate) fn watch_projects(access: &Access, updates: &Sender<Message>) {
             Ok(Tried::Nothing) | Err(_) => {}
         }
         thread::sleep(RETRY);
-    }
-}
-
-/// Whether the daemon says that there is no project with this name. It refuses to
-/// follow such a project. That it does not say which projects there are is not an
-/// answer.
-fn is_removed(access: &Access, project: &ProjectName) -> bool {
-    let Ok(mut daemon) = access.connect() else {
-        return false;
-    };
-    let is_other = |listed: &ListedProject| listed.project.name != *project;
-    daemon
-        .projects(None)
-        .is_ok_and(|list| list.projects.iter().all(is_other))
-}
-
-/// Passes on the messages of a subscription until its end. Returns that end, which is the
-/// refusal of the daemon or else a loss, or `None` if the UI is gone. The reason of a loss is
-/// `ended` if nobody says why.
-fn read(
-    connection: Connection,
-    ended: &str,
-    project: &ProjectName,
-    tell: &impl Fn(Update) -> bool,
-) -> Option<Update> {
-    let mut subscription = match connection.subscribe(project.clone()) {
-        Ok(subscription) => subscription,
-        Err(error) => return Some(Update::Lost(format!("{error:#}"))),
-    };
-    loop {
-        match subscription.next() {
-            Ok(refusal @ Response::Error { .. }) => return Some(Update::Message(refusal)),
-            Ok(message) => {
-                if !tell(Update::Message(message)) {
-                    return None;
-                }
-            }
-            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
-                return Some(Update::Lost(ended.to_owned()));
-            }
-            Err(error) => return Some(Update::Lost(error.to_string())),
-        }
     }
 }
 

@@ -1,13 +1,14 @@
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 
 use nook_protocol::board::Group;
 use nook_protocol::event::{Event, RecordedEvent};
 use nook_protocol::protocol::{Request, Response, Snapshot};
 use nook_protocol::pull_request::PullRequestCheckOutcome;
+use nook_protocol::subscription::Slots;
 use nook_protocol::task::{Task, TaskState};
 
 use crate::action::Action;
-use crate::app::{App, Bottom, Update};
+use crate::app::{App, Bottom, Link, Update};
 use crate::asker::{Ask, Want};
 use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
@@ -229,6 +230,28 @@ fn a_snapshot_after_a_lost_connection_marks_only_for_a_task_that_is_new_to_need_
         is_marked(&app, "web"),
         "task 2 began to need the user meanwhile"
     );
+}
+
+#[test]
+fn what_was_missed_marks_once_all_of_it_has_come_and_only_for_what_became_of_it() {
+    for (last, marks) in [(Passed, false), (Failed, true)] {
+        let mut app = two(Scheme::Plain);
+        let lost = Link::Lost("gone".to_owned());
+        app.daemon(WEB, Update::Lost("gone".to_owned()));
+
+        becomes(&mut app, WEB, 1, NeedsReview);
+        becomes(&mut app, WEB, 1, last);
+        let web = app.spaces.by_project(&name("web")).unwrap();
+        assert_eq!((&web.link, web.is_marked), (&lost, false));
+        let (max_parallel, used) = (None, 0);
+        let slots = Response::Slots(Slots { max_parallel, used });
+        app.daemon(WEB, Update::Message(slots));
+
+        let web = app.spaces.by_project(&name("web")).unwrap();
+        assert_eq!((&web.link, web.is_marked), (&Link::Live, marks));
+        let told = app.notifier.time_left(Instant::now());
+        assert_eq!(told, None, "it is no news");
+    }
 }
 
 #[test]

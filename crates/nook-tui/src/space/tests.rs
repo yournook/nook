@@ -1,10 +1,9 @@
 use std::path::Path;
-use std::sync::atomic::Ordering;
 
 use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::task::TaskId;
 
-use super::{Space, Spaces};
+use super::Spaces;
 use crate::machine::MachineId;
 
 pub(crate) fn project(name: &str, git_dir: &str) -> Project {
@@ -87,7 +86,7 @@ fn fitting_keeps_what_stays_and_inserts_what_is_new_at_its_place_and_removes_wha
     docs.select(TaskId::new(7).unwrap());
     docs.scroll = [1, 2, 3, 4];
 
-    let fitted = spaces.fit(
+    let shown_is_gone = spaces.fit(
         MachineId::FIRST,
         &listed(&[
             ("api", "api"),
@@ -107,13 +106,11 @@ fn fitting_keeps_what_stays_and_inserts_what_is_new_at_its_place_and_removes_wha
         ]
     );
     assert_eq!(shown(&spaces), "docs", "the shown project stays shown");
-    assert!(!fitted.shown_is_gone);
+    assert!(!shown_is_gone);
     assert_eq!(spaces.shown().selected, Some(TaskId::new(7).unwrap()));
     assert_eq!(spaces.shown().scroll, [1, 2, 3, 4]);
     let numbers: Vec<_> = spaces.iter().map(|space| space.number).collect();
     assert_eq!(numbers, [1, 4, 2, 5], "what stays keeps its number");
-    let added: Vec<_> = fitted.added.iter().map(|it| it.number).collect();
-    assert_eq!(added, [4, 5]);
     assert!(spaces.by_project(&"old".parse().unwrap()).is_none());
 }
 
@@ -156,18 +153,12 @@ fn fitting_tells_when_the_shown_project_is_gone_and_shows_the_one_in_its_place()
     let mut spaces = spaces(&["api", "web", "docs"]);
     spaces.show(&"web".parse().unwrap());
 
-    let fitted = spaces.fit(
-        MachineId::FIRST,
-        &listed(&[("api", "api"), ("docs", "docs")]),
-    );
-
-    assert!(fitted.shown_is_gone);
+    let left = listed(&[("api", "api"), ("docs", "docs")]);
+    assert!(spaces.fit(MachineId::FIRST, &left));
     assert_eq!(shown(&spaces), "docs");
-    let fitted = spaces.fit(MachineId::FIRST, &listed(&[("api", "api")]));
-    assert!(fitted.shown_is_gone);
+    assert!(spaces.fit(MachineId::FIRST, &left[..1]));
     assert_eq!(shown(&spaces), "api");
-    let fitted = spaces.fit(MachineId::FIRST, &[]);
-    assert!(fitted.shown_is_gone && spaces.is_empty());
+    assert!(spaces.fit(MachineId::FIRST, &[]) && spaces.is_empty());
     assert!(spaces.shown().live.tasks().next().is_none());
 }
 
@@ -183,26 +174,4 @@ fn a_project_that_comes_before_the_shown_one_does_not_change_which_is_shown() {
 
     assert_eq!(shown(&spaces), "docs");
     assert_eq!(spaces.position(), 2);
-}
-
-#[test]
-fn the_thread_of_a_space_is_told_when_the_space_goes_and_not_before() {
-    let mut spaces = spaces(&["api", "web"]);
-    let follow = |spaces: &Spaces, name: &str| {
-        let space = spaces.by_project(&name.parse().unwrap());
-        space.map(Space::to_follow).unwrap().gone
-    };
-    let (api, web) = (follow(&spaces, "api"), follow(&spaces, "web"));
-    assert!(!api.load(Ordering::Acquire) && !web.load(Ordering::Acquire));
-
-    spaces.fit(MachineId::FIRST, &listed(&[("api", "api")]));
-
-    assert!(web.load(Ordering::Acquire));
-    assert!(!api.load(Ordering::Acquire));
-    // The same project, added again, is a new space with a flag of its own.
-    let fitted = spaces.fit(MachineId::FIRST, &listed(&[("api", "api"), ("web", "web")]));
-    let again = &fitted.added[0];
-    assert!(!again.gone.load(Ordering::Acquire));
-    assert!(web.load(Ordering::Acquire), "the old thread stays told");
-    assert_eq!(again.number, 3);
 }

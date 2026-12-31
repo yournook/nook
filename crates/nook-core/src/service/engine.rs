@@ -122,8 +122,8 @@ impl Engine {
             Request::Hello { protocol } => hello(self, protocol),
             Request::Ping => Response::Pong,
             // These take over the connection.
-            Request::Subscribe { project, after } => {
-                return Ok(Reply::Subscription(s.subscribe(project, after).await?));
+            first @ (Request::Subscribe { .. } | Request::Unsubscribe { .. }) => {
+                return Ok(Reply::Follow(s.clone(), first));
             }
             Request::Attach {
                 project,

@@ -64,7 +64,7 @@ pub mod samples {
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
-    use crate::protocol::{Request, Response};
+    use crate::protocol::{ErrorCode, Request, Response};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
@@ -157,7 +157,19 @@ pub mod samples {
     }
 
     fn sample_responses() -> Vec<Response> {
+        let followed = |news| Response::Followed {
+            project: "app".parse().unwrap(),
+            news: Box::new(news),
+        };
         vec![
+            followed(Response::Slots(Slots {
+                max_parallel: NonZeroUsize::new(3),
+                used: 1,
+            })),
+            followed(Response::error(
+                ErrorCode::RequestFailed,
+                "there is no project app",
+            )),
             Response::Snapshot(Snapshot {
                 seq: 41,
                 tasks: vec![
@@ -237,6 +249,9 @@ pub mod samples {
                 Request::Subscribe {
                     project: "app".parse().unwrap(),
                     after: Some(41),
+                },
+                Request::Unsubscribe {
+                    project: "app".parse().unwrap(),
                 },
             ],
             responses: sample_responses(),

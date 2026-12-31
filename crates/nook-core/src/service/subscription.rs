@@ -10,10 +10,11 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped, whether its automatic retries are, how far
-//! its issues are read, and whether its queued tasks wait for room come after the first slots, in
-//! this order, and again whenever they change. The events are handed out in batches, so that a
-//! client that is far behind catches up without the daemon reading everything at once.
+//! that changed them, but not before the client has every event that there is. Whether the project
+//! is stopped, whether its automatic retries are, how far its issues are read, and whether its
+//! queued tasks wait for room come after the first of these, in this order, and again whenever they
+//! change. The events are handed out in batches, so that a client that is far behind catches up
+//! without the daemon reading everything at once.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never
@@ -21,7 +22,8 @@
 //!
 //! What the agents and the gates do is not in the store ([`crate::records::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
-//! hands out what is new after everything else.
+//! hands out what is new before the slots. So with the first slots, a client that resumes knows
+//! all that a snapshot would have told it.
 
 use std::collections::BTreeMap;
 
@@ -135,7 +137,18 @@ impl Subscription {
                         .collect()
                 }
             };
-            if !messages.is_empty() || self.slots.is_none() {
+            let has_events = matches!(messages.first(), Some(Response::Event(_)));
+            let is_behind = has_events && messages.len() == BATCH;
+            let activities = self.scheduler.activities(&self.project).await;
+            for (&task, &activity) in &activities {
+                if self.activities.get(&task) != Some(&activity) {
+                    messages.push(Response::Activity(TaskActivity { task, activity }));
+                }
+            }
+            self.activities = activities;
+            if is_behind {
+                self.slots = None;
+            } else if has_events || self.slots.is_none() {
                 let slots = self.current_slots().await?;
                 if self.slots != Some(slots) {
                     self.slots = Some(slots);
@@ -166,16 +179,8 @@ impl Subscription {
             let message = Response::TasksNotClosed { tasks };
             if self.not_closed.as_deref() != Some(&message) {
                 self.not_closed = Some(Box::new(message.clone()));
-                let has_events = matches!(messages.first(), Some(Response::Event(_)));
                 messages.insert(if has_events { 0 } else { messages.len() }, message);
             }
-            let activities = self.scheduler.activities(&self.project).await;
-            for (&task, &activity) in &activities {
-                if self.activities.get(&task) != Some(&activity) {
-                    messages.push(Response::Activity(TaskActivity { task, activity }));
-                }
-            }
-            self.activities = activities;
             if !messages.is_empty() {
                 return Ok(messages);
             }

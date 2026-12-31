@@ -1,6 +1,5 @@
 //! Conversations with an agent, and what it has changed so far.
 
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar};
@@ -65,7 +64,6 @@ fn a_copy_of_the_app_goes_its_own_way() {
     let screen = |app: &mut App| text(&render(app, size.0, size.1));
     let before = screen(&mut app);
     assert!(before.contains("↓ 3 more"), "{before}");
-    let gone = app.spaces.shown().to_follow().gone;
 
     // It has the rows above the screen too, and how far they were scrolled.
     let mut copy = app.clone();
@@ -77,7 +75,6 @@ fn a_copy_of_the_app_goes_its_own_way() {
     drop(copy);
 
     assert_eq!(screen(&mut app), before);
-    assert!(!gone.load(Ordering::Acquire), "its space is still there");
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(screen(&mut app), above);
 }

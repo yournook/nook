@@ -1,29 +1,37 @@
 //! One client connection: read a line, answer it, repeat. A subscription or a
-//! session ends that, because it takes over the connection: a subscription only
-//! sends, and a session sends and receives at the same time.
+//! session ends that, because it takes over the connection, and both sides send at the same time.
 //!
 //! Lines are read with a size limit. A line over the limit is never buffered
 //! whole: the reader keeps the first bytes, throws the rest away up to the
 //! next newline, and reports the overflow, so a client cannot make the daemon
 //! allocate without bound.
 
-use std::future::pending;
+use std::collections::BTreeMap;
+use std::convert::Infallible;
+use std::future::{pending, poll_fn};
 use std::io;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::pin;
+use std::task::Poll;
 
 use tokio::io::{
     AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, copy, sink,
     split,
 };
-use tokio::task::spawn_blocking;
+use tokio::sync::mpsc;
+use tokio::task::{JoinSet, spawn_blocking};
 
+use crate::Error;
+use crate::repository::project::ProjectName;
 use crate::run::account::sign_in::{NotAdded, SigningIn};
 use crate::run::terminal::Attachment;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
-use crate::service::protocol::{ErrorCode, MAX_LINE_BYTES, Reply, Response, Session, SessionInput};
-use crate::service::scheduler::ProjectsWatcher;
-use crate::service::subscription::Subscription;
+use crate::service::protocol::{
+    ErrorCode, MAX_LINE_BYTES, Reply, Request, Response, Session, SessionInput,
+};
+use crate::service::scheduler::{ProjectsWatcher, Scheduler};
 use crate::service::task_text::Text;
 use crate::system::error::describe;
 
@@ -88,9 +96,6 @@ pub(crate) enum Closed {
     /// The daemon sent a response for which
     /// [`Response::stops_the_daemon`] holds, so the daemon stops.
     ToStopDaemon,
-    /// A subscription could not read the event store. The daemon sent the
-    /// error and ended the connection.
-    SubscriptionFailed,
     /// The session or the sign-in that the client was attached to has ended.
     SessionEnded,
 }
@@ -100,10 +105,8 @@ pub(crate) enum Closed {
 /// connection, except a version mismatch that stops the daemon: the response
 /// is written first, then the connection ends.
 ///
-/// A subscription takes over the connection. From then on the daemon only
-/// writes the messages of the subscription, and reads input only to notice
-/// that the client closed the connection. It ends the connection with an error
-/// when the subscription cannot read the event store.
+/// A subscription takes over the connection until the client closes it. From then on the daemon
+/// writes what is new, and reads only which projects the client follows.
 ///
 /// A session takes over the connection too, until it ends or the client closes the
 /// connection. So does a sign-in.
@@ -111,7 +114,7 @@ pub(crate) enum Closed {
 /// # Errors
 ///
 /// Returns the I/O error of reading from or writing to `stream`, and an error for a
-/// line that is not valid for a session.
+/// line that is not valid for a subscription or a session.
 pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     stream: S,
     peer: Peer,
@@ -140,8 +143,8 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
                 send_text(&mut writer, text).await?;
                 continue;
             }
-            Reply::Subscription(subscription) => {
-                return follow(&mut reader, &mut writer, subscription).await;
+            Reply::Follow(scheduler, first) => {
+                return follow(&mut reader, &mut writer, &scheduler, first).await;
             }
             Reply::Usage(watcher) => {
                 return show_each(&mut reader, &mut writer, Changing::Usage(watcher)).await;
@@ -194,33 +197,89 @@ async fn send_text<W: AsyncWrite + Unpin>(writer: &mut W, mut text: Text) -> io:
     }
 }
 
-/// Writes the messages of `subscription` until the client closes the
-/// connection, which is noticed by reading what it sends and ignoring it, or
-/// until the subscription fails.
+/// Writes what is new in the projects that the client follows until it closes the connection.
+/// `request` and those that come after it say which projects these are.
+///
+/// Each project has a task of its own, which waits until the client has taken what the others had
+/// before it. So a slow client makes the daemon keep at most one batch of each project.
 async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
-    reader: &mut R,
+    reader: &mut BufReader<R>,
     writer: &mut W,
-    mut subscription: Subscription,
+    scheduler: &Scheduler,
+    mut request: Request,
 ) -> io::Result<Closed> {
-    let sending = async {
+    let (told, mut news) = mpsc::channel::<(ProjectName, Vec<Response>)>(1);
+    let listening = async {
+        // Dropping the set of a project ends its task.
+        let mut followed = BTreeMap::<ProjectName, JoinSet<()>>::new();
+        let mut line = Vec::new();
         loop {
-            match subscription.next().await {
-                Ok(messages) => write_all(writer, &messages).await?,
-                Err(error) => {
-                    let failed = Response::error(ErrorCode::RequestFailed, describe(&error));
-                    write_all(writer, &[failed]).await?;
-                    return Ok(Closed::SubscriptionFailed);
-                }
+            let (project, after) = match request {
+                Request::Subscribe { project, after } => (project, Some(after)),
+                Request::Unsubscribe { project } => (project, None),
+                _ => return Err(io::ErrorKind::InvalidData.into()),
+            };
+            if let Some(mut before) = followed.remove(&project) {
+                // Nothing of it may come after the first message of the next one.
+                before.shutdown().await;
+            }
+            if let Some(after) = after {
+                let mut task = JoinSet::new();
+                task.spawn(tell_news(
+                    scheduler.clone(),
+                    project.clone(),
+                    after,
+                    told.clone(),
+                ));
+                followed.insert(project, task);
+            }
+            match read_line(reader, &mut line).await? {
+                Line::Eof => return Ok(Closed::ByClient),
+                Line::TooLong => return Err(io::ErrorKind::InvalidData.into()),
+                Line::Complete => request = serde_json::from_slice(&line)?,
             }
         }
     };
-    let mut discard = sink();
+    let sending = async {
+        while let Some((project, messages)) = news.recv().await {
+            let followed = messages.into_iter().map(|news| Response::Followed {
+                project: project.clone(),
+                news: Box::new(news),
+            });
+            write_all(writer, &followed.collect::<Vec<_>>()).await?;
+        }
+        Ok(Closed::ByClient)
+    };
     tokio::select! {
+        closed = listening => closed,
         closed = sending => closed,
-        // Ends with the input, or with an error on it, either way the client
-        // is gone.
-        _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
     }
+}
+
+/// Gives `told` what is new in `project`, and why that ended as the last message.
+async fn tell_news(
+    scheduler: Scheduler,
+    project: ProjectName,
+    after: Option<u64>,
+    told: mpsc::Sender<(ProjectName, Vec<Response>)>,
+) {
+    let mut telling = pin!(async {
+        let mut subscription = scheduler.subscribe(project.clone(), after).await?;
+        loop {
+            let messages = subscription.next().await?;
+            // It fails only if the connection ends, and this task with it.
+            let _ = told.send((project.clone(), messages)).await;
+        }
+    });
+    // Otherwise the client would not hear that the project is not followed anymore.
+    let ended: Result<Infallible, Error> = poll_fn(|cx| {
+        let polled = catch_unwind(AssertUnwindSafe(|| telling.as_mut().poll(cx)));
+        polled.unwrap_or_else(|_| Poll::Ready(Err(Error::other("nook panicked"))))
+    })
+    .await;
+    let Err(error) = ended;
+    let failed = Response::error(ErrorCode::RequestFailed, describe(&error));
+    let _ = told.send((project.clone(), vec![failed])).await;
 }
 
 /// Something that a client follows as a whole, not by its events.

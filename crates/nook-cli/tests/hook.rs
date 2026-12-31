@@ -731,10 +731,15 @@ fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations() {
         let Ok(Attempt::Ready(connection)) = nook_client::attempt(&nook) else {
             panic!("the daemon should answer");
         };
-        let mut subscription = { connection.subscribe(project()) }.expect("the request is sent");
-        let snapshot = subscription.next().expect("the snapshot should come");
+        let followed = connection.follow_projects();
+        let (mut messages, mut following) = followed.expect("the connection works");
+        let asked = following.subscribe(project(), None);
+        asked.expect("the request is sent");
+        let Ok(Response::Followed { news: snapshot, .. }) = messages.next() else {
+            panic!("the snapshot should come");
+        };
         let mut live = LiveTasks::default();
-        live.apply(snapshot);
+        live.apply(*snapshot);
         let activity = live.task(task_id()).and_then(|task| task.activity);
         fs::write(end, "").expect("the file should be written");
 

@@ -8,6 +8,28 @@
   "after": 41
 }
 {
+  "type": "unsubscribe",
+  "project": "app"
+}
+{
+  "type": "followed",
+  "project": "app",
+  "news": {
+    "type": "slots",
+    "max_parallel": 3,
+    "used": 1
+  }
+}
+{
+  "type": "followed",
+  "project": "app",
+  "news": {
+    "type": "error",
+    "code": "request_failed",
+    "message": "there is no project app"
+  }
+}
+{
   "type": "snapshot",
   "seq": 41,
   "tasks": [

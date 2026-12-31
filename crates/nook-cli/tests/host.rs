@@ -480,6 +480,45 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     assert!(!status.contains("task 2"), "{status}");
 }
 
+/// `docs/terminal-ui/another-machine.md`
+#[test]
+fn the_terminal_ui_follows_20_projects_with_one_login_and_all_come_back_after_a_cut() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.there);
+    let names: Vec<_> = (1..=20).map(|number| format!("project-{number}")).collect();
+    for name in &names {
+        let repo = repo(&fixture.there, name);
+        fixture.there.register_project(name, repo.path());
+    }
+    let size = TerminalOptions::default().size(100, 140);
+    let terminal = Terminal::spawn(fixture.command(&[]), &size);
+    // The list of projects is the first 26 columns.
+    let wait_for_20 = |text: &str| {
+        terminal.wait_for(LONG, |screen| {
+            let rows = screen.rows(0, 26);
+            let all = rows.filter(|row| row.contains(text)).count();
+            (all == names.len()).then_some(())
+        });
+    };
+
+    wait_for_20("No open tasks");
+    // `sshd` allows 10 sessions for each login, and `ssh` logs in again for one more.
+    let logins = { fixture.network.lock().expect("no thread panicked") }
+        .as_ref()
+        .map(Vec::len);
+    assert_eq!(logins, Some(1));
+
+    fixture.cut();
+    wait_for_20("Connection lost");
+    for name in &names {
+        let mut stop = fixture.there.command(NOOK);
+        stop.args(["project", "stop", name]);
+        succeed(&stop.output().expect("nook should run"));
+    }
+    fixture.join();
+    wait_for_20("Stopped");
+}
+
 /// `docs/terminal-ui/settings.md#the-file`
 #[test]
 fn the_settings_of_the_screen_are_those_of_this_machine() {

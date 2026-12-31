@@ -63,6 +63,10 @@ impl Host {
     /// `response` of the daemon there, with the commands in what Nook wrote as
     /// [`Self::commands_in`] gives them. What a person or an agent wrote stays.
     pub(crate) fn commands_of(&self, mut response: Response) -> Response {
+        if let Response::Followed { project, news } = response {
+            let news = Box::new(self.commands_of(*news));
+            return Response::Followed { project, news };
+        }
         for text in texts_of(&mut response) {
             *text = self.commands_in(text);
         }

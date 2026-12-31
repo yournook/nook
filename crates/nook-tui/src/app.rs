@@ -34,7 +34,7 @@ use crate::second_key::FirstKey;
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::sign_in::SignIn;
-use crate::space::{Spaces, ToFollow};
+use crate::space::Spaces;
 use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
@@ -183,9 +183,6 @@ pub(crate) struct App {
     /// What each dialog about projects whose answer has not come was about, as the user knows
     /// it. It can be gone from the list before the answer.
     pub(crate) asked_about: BTreeMap<u64, String>,
-    /// The spaces that have no thread yet that follows their projects, until the
-    /// loop starts them.
-    pub(crate) to_follow: Vec<ToFollow>,
     /// The list of what can be done, with what the chosen entry does: others can come before it
     /// while the list is open.
     pub(crate) menu: Option<crate::keys::Press>,
@@ -267,7 +264,6 @@ impl App {
             machines,
             told_open: None,
             asked_about: BTreeMap::new(),
-            to_follow: Vec::new(),
             menu: None,
             help: None,
             shows_usage: None,
@@ -365,7 +361,7 @@ impl App {
         }
     }
 
-    /// Takes in what the daemon thread of the space `number` tells. An update for a
+    /// Takes in what the daemon tells of the space `number`. An update for a
     /// space that is gone is ignored. One for a space that is not shown changes only
     /// that space.
     pub(crate) fn daemon(&mut self, number: u64, update: Update) {
@@ -377,8 +373,11 @@ impl App {
             && !matches!(message, Response::Error { .. })
         {
             let number = self.next_number();
-            let live = &self.spaces.shown().live;
+            let shown = self.spaces.shown();
+            let live = &shown.live;
             let is_about = |task| match message {
+                // The daemon could not say meanwhile what it saw in the worktree.
+                Response::Slots(_) => matches!(shown.link, Link::Lost(_)),
                 // What helps can have to wait for the last two.
                 Response::Snapshot { .. }
                 | Response::ProjectStop { .. }
@@ -435,9 +434,6 @@ impl App {
                 space.link = Link::Refused(message);
             }
             Update::Message(message) => {
-                if matches!(message, Response::Snapshot { .. }) {
-                    space.link = Link::Live;
-                }
                 let tasks = space.apply(message);
                 begins_to_need_you = !tasks.is_empty();
                 if is_news {

@@ -103,6 +103,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "list_issues",
         "read_issue",
         "subscribe",
+        "unsubscribe",
         "watch_usage",
         "watch_projects",
         "refresh_projects",

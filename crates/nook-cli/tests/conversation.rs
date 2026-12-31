@@ -104,12 +104,14 @@ impl Project {
 
     /// Follows the project, and gives what the daemon sends.
     fn follow(&self) -> Receiver<Response> {
-        let subscription = self.connection().subscribe(project());
-        let mut subscription = subscription.expect("the request is sent");
+        let followed = self.connection().follow_projects();
+        let (mut subscription, mut following) = followed.expect("the connection works");
+        let asked = following.subscribe(project(), None);
+        asked.expect("the request is sent");
         let (sender, messages) = channel();
         thread::spawn(move || {
-            while let Ok(message) = subscription.next()
-                && sender.send(message).is_ok()
+            while let Ok(Response::Followed { news, .. }) = subscription.next()
+                && sender.send(*news).is_ok()
             {}
         });
         messages

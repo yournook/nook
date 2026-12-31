@@ -14,13 +14,13 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use common::{LONG, error_code, open_gate, task_id};
+use common::{LONG, open_gate, task_id};
 use nook_core::records::status::TaskReport;
 use nook_core::records::stop::Stop;
 use nook_core::records::store::EventStore;
 use nook_core::records::task::{Task, TaskId, TaskState};
 use nook_core::repository::project::ProjectName;
-use nook_core::service::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, Snapshot};
+use nook_core::service::protocol::{PROTOCOL_VERSION, Request, Response, Snapshot};
 use nook_core::service::scheduler::{NewTask, Work};
 use nook_core::service::subscription::Slots;
 use nook_core::system::paths::NookDir;
@@ -87,14 +87,18 @@ impl Client {
             .expect("the request should be sent");
     }
 
-    /// The next message, `None` if the daemon closed the connection, or an error
+    /// The next answer or news, `None` if the daemon closed the connection, or an error
     /// if neither came in time.
     fn read(&mut self) -> io::Result<Option<Response>> {
         let mut line = String::new();
         self.0.read_line(&mut line)?;
         // A line that the daemon had not finished when it closed is no message.
         Ok(line.ends_with('\n').then(|| {
-            serde_json::from_str(&line).unwrap_or_else(|error| panic!("{error}: {line:?}"))
+            let message = serde_json::from_str(&line);
+            match message.unwrap_or_else(|error| panic!("{error}: {line:?}")) {
+                Response::Followed { news, .. } => *news,
+                answer => answer,
+            }
         }))
     }
 
@@ -858,25 +862,4 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
         received.events,
         project.events_after(received.snapshot_seq())
     );
-}
-
-#[test]
-fn a_subscription_that_is_refused_is_an_error_and_the_connection_goes_on() {
-    let mut world = World::new();
-    let project = world.project("app", &FakeAgent::new(), 1, &[]);
-    let mut client = world.client();
-
-    let beyond = client.request(&Request::Subscribe {
-        project: project.name.clone(),
-        after: Some(1),
-    });
-    assert_eq!(error_code(beyond), ErrorCode::RequestFailed);
-    assert_eq!(client.request(&Request::Ping), Response::Pong);
-
-    let unknown = client.request(&Request::Subscribe {
-        project: "nobody".parse().expect("the name is valid"),
-        after: None,
-    });
-    assert_eq!(error_code(unknown), ErrorCode::RequestFailed);
-    assert_eq!(client.request(&Request::Ping), Response::Pong);
 }

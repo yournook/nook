@@ -645,8 +645,6 @@ fn a_project_that_another_client_removes_or_adds_is_gone_or_there_at_once() {
     tell_projects(&mut app, &["b", "c", "d"], groups);
     assert_eq!(listed_rows(&app), ["1 shop", " 11 b", " 12 d", "2 c"]);
     assert_eq!(app.bottom, Bottom::Keys);
-    assert_eq!(app.to_follow.len(), 1);
-    assert_eq!(app.to_follow[0].project, name("d"));
 
     // The first project of all is no reason to say that something is gone.
     let mut app = no_project(Scheme::Plain);

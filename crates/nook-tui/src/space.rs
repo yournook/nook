@@ -3,8 +3,6 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_protocol::board::{Board, Group};
 use nook_protocol::project::{DisplayName, Project, ProjectName};
@@ -18,38 +16,6 @@ use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_group::GroupSpace;
 use crate::talk::Decided;
 
-/// Tells the thread that follows a project that its space is gone. The flag is
-/// set when this is dropped, so that no way of removing a space can forget it.
-#[derive(Debug, Default)]
-struct Gone(Arc<AtomicBool>);
-
-impl Drop for Gone {
-    fn drop(&mut self) {
-        self.0.store(true, Ordering::Release);
-    }
-}
-
-/// The copy of a space in a test is a space of its own: the end of one is not that of the
-/// other.
-#[cfg(test)]
-impl Clone for Gone {
-    fn clone(&self) -> Self {
-        Self(Arc::new(AtomicBool::new(self.0.load(Ordering::Acquire))))
-    }
-}
-
-/// What a thread needs to follow the project of a space.
-#[derive(Debug)]
-#[cfg_attr(test, derive(Clone))]
-pub(crate) struct ToFollow {
-    /// The number of the space, which marks everything that the thread tells.
-    pub(crate) number: u64,
-    pub(crate) project: ProjectKey,
-    /// Whether the space is gone. A thread for which that is true ends and does
-    /// not come back, also if the same project is added again: that is a new space.
-    pub(crate) gone: Arc<AtomicBool>,
-}
-
 /// The task that is chosen on the board of a project, and where it was in its group.
 #[derive(Debug, Clone, Copy)]
 struct Choice {
@@ -62,9 +28,8 @@ struct Choice {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Space {
-    /// The number of its subscription. It is unique in the life of the UI, so that
-    /// a project that was removed and added again never gets what the thread of
-    /// its first subscription tells.
+    /// Its number, which is unique in the life of the UI, so that a project that was
+    /// removed and added again never gets what the daemon still told of the first one.
     pub(crate) number: u64,
     pub(crate) project: ProjectKey,
     /// The name of the project, as shown to a person. It is the display name, and
@@ -77,9 +42,9 @@ pub(crate) struct Space {
     pub(crate) folder: PathBuf,
     pub(crate) link: Link,
     pub(crate) live: LiveTasks,
-    /// Whether a snapshot has come, so that what comes later can be compared with
-    /// what was known.
-    known: bool,
+    /// The tasks that needed the user when this was up to date last, or `None` before the
+    /// first snapshot.
+    needed: Option<BTreeSet<TaskId>>,
     /// Whether a task began to need the user since the board was last open. The
     /// list of projects shows it with `●`.
     pub(crate) is_marked: bool,
@@ -102,7 +67,6 @@ pub(crate) struct Space {
     /// The task to choose once it is on the board, which the user has just created or
     /// taken back, and whether its conversation is to be opened.
     pub(crate) follow: Option<(TaskId, bool)>,
-    gone: Gone,
 }
 
 /// The folder of the repository that `project` has now.
@@ -125,7 +89,7 @@ impl Space {
             folder: folder_of(project),
             link: Link::Connecting,
             live: LiveTasks::default(),
-            known: false,
+            needed: None,
             is_marked: false,
             selected: None,
             anchor: None,
@@ -136,16 +100,6 @@ impl Space {
             decided: Decided::new(),
             starting: BTreeSet::new(),
             follow: None,
-            gone: Gone::default(),
-        }
-    }
-
-    /// What a thread needs to follow this project.
-    pub(crate) fn to_follow(&self) -> ToFollow {
-        ToFollow {
-            number: self.number,
-            project: self.project.clone(),
-            gone: Arc::clone(&self.gone.0),
         }
     }
 
@@ -167,18 +121,21 @@ impl Space {
 
     /// Takes in a message of the subscription. Returns the tasks that now need the
     /// user and did not before. The tasks that wait in the first snapshot are not
-    /// new, so they do not count. This is the one place that compares what comes with
-    /// what was known, for every kind of message.
+    /// new, so they do not count. After a lost connection, only what became of the
+    /// tasks meanwhile counts, once all of it has come. This is the one place that compares
+    /// what comes with what was known, for every kind of message.
     pub(crate) fn apply(&mut self, message: Response) -> BTreeSet<TaskId> {
-        let before = self.waiting();
-        let is_snapshot = matches!(message, Response::Snapshot { .. });
+        // The slots come once everything that was missed has come.
+        if matches!(message, Response::Snapshot(_) | Response::Slots(_)) {
+            self.link = Link::Live;
+        }
         self.live.apply(message);
-        let entered = if self.known {
-            &self.waiting() - &before
-        } else {
-            BTreeSet::new()
-        };
-        self.known |= is_snapshot;
+        if self.link != Link::Live {
+            return BTreeSet::new();
+        }
+        let now = self.waiting();
+        let entered = { self.needed.as_ref() }.map_or_else(BTreeSet::new, |before| &now - before);
+        self.needed = Some(now);
         entered
     }
 
@@ -285,15 +242,6 @@ impl Counts {
     }
 }
 
-/// What [`Spaces::fit`] changed besides the names.
-#[derive(Debug, Default)]
-pub(crate) struct Fitted {
-    /// The spaces that are new, which have no thread that follows them yet.
-    pub(crate) added: Vec<ToFollow>,
-    /// Whether the shown project is gone, so that another one is shown now.
-    pub(crate) shown_is_gone: bool,
-}
-
 /// The projects in their order, those of each machine together, and which one is shown.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
@@ -367,23 +315,20 @@ impl Spaces {
     /// Makes the spaces of `machine` fit `projects`, which have their labels and are in their
     /// order: the label of a project that stays is made again, because it changes
     /// when another project with the same name comes or goes, a project that is
-    /// not here yet is inserted at its place, and one that is gone is removed, which ends the
-    /// thread that follows it. If that was shown, the one that takes its place is. What stays
-    /// keeps its state and its number.
-    pub(crate) fn fit(&mut self, machine: MachineId, projects: &[(Project, String)]) -> Fitted {
+    /// not here yet is inserted at its place, and one that is gone is removed. If that was shown,
+    /// the one that takes its place is. What stays keeps its state and its number. Returns whether
+    /// the shown project is gone.
+    pub(crate) fn fit(&mut self, machine: MachineId, projects: &[(Project, String)]) -> bool {
         let stays = |space: &Space| {
             let ProjectKey { machine: of, name } = &space.project;
             *of != machine || projects.iter().any(|(project, _)| project.name == *name)
         };
-        let mut fitted = Fitted {
-            shown_is_gone: self.all.get(self.shown).is_some_and(|space| !stays(space)),
-            ..Fitted::default()
-        };
+        let shown_is_gone = self.all.get(self.shown).is_some_and(|space| !stays(space));
         let before = self.all.iter().take(self.shown);
         let before = before.filter(|space| stays(space)).count();
         self.all.retain(stays);
         self.shown = before.min(self.all.len().saturating_sub(1));
-        if fitted.shown_is_gone {
+        if shown_is_gone {
             // The board of another project can be shown now, without having been gone to.
             self.choose_what_was_put_aside();
         }
@@ -394,11 +339,9 @@ impl Spaces {
                 space.take_names(project, label);
             } else {
                 self.insert_at(place, machine, project, label.clone());
-                let new = self.by_project(&key);
-                fitted.added.extend(new.map(Space::to_follow));
             }
         }
-        fitted
+        shown_is_gone
     }
 
     /// Shows the board of `project` alone. Returns whether there is such a project.
@@ -449,7 +392,7 @@ impl Spaces {
         self.all.get_mut(self.shown).unwrap_or(&mut *self.stand_in)
     }
 
-    /// The space with the subscription `number`, if the project is still there.
+    /// The space with the `number`, if the project is still there.
     pub(crate) fn by_number_mut(&mut self, number: u64) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.number == number)
     }

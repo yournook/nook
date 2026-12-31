@@ -62,7 +62,11 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
     ] {
         let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
         let refusal = Response::error(ErrorCode::RequestFailed, "`nook project start`");
-        let mut line = serde_json::to_vec(&refusal).unwrap();
+        let followed = Response::Followed {
+            project: "app".parse().unwrap(),
+            news: Box::new(refusal),
+        };
+        let mut line = serde_json::to_vec(&followed).unwrap();
         line.push(b'\n');
         daemon.write_all(&line).unwrap();
         let connection = Connection {
@@ -72,9 +76,12 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
             version: String::new(),
         };
 
-        let mut subscription = connection.watch_usage().unwrap();
+        let (mut subscription, _following) = connection.follow_projects().unwrap();
 
-        let Response::Error { message, .. } = subscription.next().unwrap() else {
+        let Response::Followed { news, .. } = subscription.next().unwrap() else {
+            panic!("it is about the project");
+        };
+        let Response::Error { message, .. } = *news else {
             panic!("it is the refusal");
         };
         assert_eq!(message, expected);

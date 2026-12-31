@@ -532,9 +532,8 @@ impl App {
         }
     }
 
-    /// Makes the spaces and the groups fit what the registry of `machine` has. A space that is new
-    /// gets a thread that follows its project. If what was shown is gone, what was open for it is
-    /// gone too, and what takes its place is shown. Returns the name of the group whose board
+    /// Makes the spaces and the groups fit what the registry of `machine` has. If what was shown is
+    /// gone, what was open for it is gone too, and what takes its place is shown. Returns the name of the group whose board
     /// was shown, if the group is gone.
     pub(crate) fn fit_spaces(
         &mut self,
@@ -542,9 +541,7 @@ impl App {
         projects: &[(Project, String)],
         groups: &[ProjectGroup],
     ) -> Option<GroupName> {
-        let fitted = self.spaces.fit(machine, projects);
-        self.to_follow.extend(fitted.added);
-        if fitted.shown_is_gone {
+        if self.spaces.fit(machine, projects) {
             let started = self.form.as_ref().and_then(|form| form.group.started);
             self.leave_the_board();
             self.follow_started(started);

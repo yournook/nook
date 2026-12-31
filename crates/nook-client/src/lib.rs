@@ -1,5 +1,5 @@
 //! The client side of the daemon protocol: connect to the daemon, starting it
-//! first when none runs, and follow a project.
+//! first when none runs, and follow projects.
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
@@ -207,18 +207,15 @@ impl Connection {
         }
     }
 
-    /// Follows `project`: asks for its tasks and then for every event that is
-    /// recorded. The connection is used up.
+    /// Follows the projects that the returned [`Following`] asks for, none at first. Each message
+    /// is a [`Response::Followed`]. The connection is used up.
     ///
     /// # Errors
     ///
-    /// Returns an error if the request cannot be sent. A refusal of the daemon
-    /// is the first message of the subscription.
-    pub fn subscribe(self, project: ProjectName) -> anyhow::Result<Subscription> {
-        self.follow(&Request::Subscribe {
-            project,
-            after: None,
-        })
+    /// Returns an error if the system cannot give the connection a second handle.
+    pub fn follow_projects(self) -> anyhow::Result<(Subscription, Following)> {
+        let following = Following(self.second_handle()?);
+        Ok((self.into_subscription(), following))
     }
 
     /// Follows how much of the plan of an agent is used. The connection is used up.
@@ -289,26 +286,60 @@ impl Connection {
 
     /// Sends `request`, which is answered with a terminal in which the client can type.
     fn type_in(self, request: &Request) -> anyhow::Result<(Subscription, SessionWriter)> {
-        let stream =
-            { self.reader.get_ref().try_clone() }.context("could not talk to the daemon")?;
+        let stream = self.second_handle()?;
         let session = self.follow(request)?;
         Ok((session, SessionWriter::new(stream)))
     }
 
     /// Sends `request`, whose answer is every message that the daemon sends from then on.
     fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
+        send(self.reader.get_mut(), request).context("could not talk to the daemon")?;
+        Ok(self.into_subscription())
+    }
+
+    fn into_subscription(self) -> Subscription {
         // An earlier request leaves a timeout. This fails only on a connection that the
         // daemon has closed, where nothing waits.
         let _ = self.reader.get_ref().set_read_timeout(None);
-        send(&mut self.reader, request).context("could not talk to the daemon")?;
-        Ok(Subscription {
+        Subscription {
             reader: self.reader,
             host: self.host,
-        })
+        }
+    }
+
+    /// The same connection for another thread, which writes to it.
+    fn second_handle(&self) -> anyhow::Result<UnixStream> {
+        let stream = self.reader.get_ref().try_clone();
+        stream.context("could not talk to the daemon")
     }
 }
 
-/// The messages of a project, about the usage, or of a session that a client follows. See
+/// Says which projects a connection follows, see [`Connection::follow_projects`].
+#[derive(Debug)]
+pub struct Following(UnixStream);
+
+impl Following {
+    /// Follows `project` too: its tasks come and then every event that is recorded, or, with
+    /// `after`, only the events after that one. If it was followed already, it begins again.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection has ended.
+    pub fn subscribe(&mut self, project: ProjectName, after: Option<u64>) -> io::Result<()> {
+        send(&mut self.0, &Request::Subscribe { project, after })
+    }
+
+    /// Follows `project` no longer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the connection has ended.
+    pub fn unsubscribe(&mut self, project: ProjectName) -> io::Result<()> {
+        send(&mut self.0, &Request::Unsubscribe { project })
+    }
+}
+
+/// The messages of projects, about the usage, or of a session that a client follows. See
 /// [`nook_protocol::protocol`] for their order.
 #[derive(Debug)]
 pub struct Subscription {
@@ -450,14 +481,14 @@ pub enum Attempt {
 
 /// Sends one request line and reads one response line.
 fn exchange(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<Response> {
-    send(reader, request)?;
+    send(reader.get_mut(), request)?;
     receive(reader)
 }
 
-fn send(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<()> {
+fn send(stream: &mut UnixStream, request: &Request) -> io::Result<()> {
     let mut line = serde_json::to_vec(request).map_err(io::Error::other)?;
     line.push(b'\n');
-    reader.get_mut().write_all(&line)
+    stream.write_all(&line)
 }
 
 fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {

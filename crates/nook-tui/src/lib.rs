@@ -110,14 +110,14 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
-use crate::daemon::{Access, Accesses};
+use crate::daemon::{Access, Accesses, Follower};
 use crate::late_answer::{Events, next_event};
 use crate::machine::{MachineId, Machines};
 use crate::notify::Notifier;
 use crate::pace::Pace;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
-use crate::space::{Spaces, ToFollow};
+use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 use crate::ui_settings::Look;
@@ -164,8 +164,7 @@ enum Message {
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the
 /// one that was open last, of a project or a group, or else with that of the first
-/// project. `connection` is a connection to the daemon, which follows that project. The other
-/// projects connect on their own.
+/// project. `connection` is a connection to the daemon, over which all projects are followed.
 ///
 /// # Errors
 ///
@@ -200,7 +199,7 @@ pub fn run(
     let machine = machines.add(address.into(), list.home);
     let access = Access::new(machine, address);
     let accesses = Accesses::from([(machine, access.clone())]);
-    let readers = Readers::from([(machine, follow_machine(access, &sender))]);
+    let readers = Readers::from([(machine, follow_machine(access.clone(), &sender))]);
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
         let accesses = accesses.clone();
@@ -218,18 +217,16 @@ pub fn run(
     };
     let saved = last::load(&shown_last);
     spaces.begin(machine, here.as_ref(), saved.as_ref());
-    let followers = Followers {
+    let follower = Follower::new(access);
+    follower.fit(&spaces);
+    let on_machines = OnMachines {
         last: BTreeMap::from([(machine, shown_last)]),
         accesses: accesses.clone(),
-        sender: sender.clone(),
+        followers: vec![follower.clone()],
     };
-    let mut connection = Some(connection);
-    for space in spaces.iter() {
-        // The given connection is for the shown project, and the others connect at
-        // once.
-        let first = connection.take_if(|_| space.number == spaces.shown().number);
-        followers.start(space.to_follow(), first);
-    }
+    spawn_to_end_for_good("daemon", &sender, move |sender| {
+        follower.run(connection, &sender);
+    });
     // The settings belong to the person in front of the screen, so they are from this machine, also
     // if the daemon is on another one.
     let look = ui_settings::look(nook);
@@ -271,7 +268,7 @@ pub fn run(
             long,
             &receiver,
             (&readers, &todo),
-            &followers,
+            &on_machines,
         )
     })
 }
@@ -314,23 +311,12 @@ impl Long {
     }
 }
 
-/// What starts the thread that follows the project of a space, at the start and for
-/// each project that is added later.
-struct Followers {
-    /// The file with what was open last on each machine.
+/// What the loop has for each machine.
+struct OnMachines {
+    /// The file with what was open last.
     last: BTreeMap<MachineId, PathBuf>,
     accesses: Accesses,
-    sender: Sender<Message>,
-}
-
-impl Followers {
-    /// Follows the project of `space` on `first`, or on a connection of its own.
-    fn start(&self, space: ToFollow, first: Option<Connection>) {
-        let access = self.accesses[&space.project.machine].clone();
-        spawn_to_end_for_good("daemon", &self.sender, move |sender| {
-            daemon::follow(&access, &space, first, &sender);
-        });
-    }
+    followers: Vec<Follower>,
 }
 
 /// Starts a thread that reports to `sender` when it ends, however it ends.
@@ -413,7 +399,7 @@ fn event_loop(
     mut long: Long,
     receiver: &Receiver<Message>,
     (readers, todo): (&Readers, &Sender<Ask>),
-    followers: &Followers,
+    on_machines: &OnMachines,
 ) -> anyhow::Result<()> {
     let mut asked = None;
     let mut pace = Pace::new(Instant::now());
@@ -424,7 +410,7 @@ fn event_loop(
             bail!("the terminal was given back because a thread panicked");
         }
         if held.is_zero() {
-            for access in followers.accesses.values() {
+            for access in on_machines.accesses.values() {
                 app.machines[access.id].waits = access.waits.notable(Instant::now());
             }
             terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
@@ -432,7 +418,7 @@ fn event_loop(
             app.settle_talk();
             app.settle_sign_in();
             app.settle_selection();
-            pass_on(&mut app, &mut long, todo, followers);
+            pass_on(&mut app, &mut long, todo, on_machines);
         }
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
@@ -479,15 +465,15 @@ fn event_loop(
             }
             if app.leave {
                 // What was typed before still reaches the agent.
-                pass_on(&mut app, &mut long, todo, followers);
+                pass_on(&mut app, &mut long, todo, on_machines);
                 if let Some((machine, before, last)) = app.open_at_the_end() {
-                    last::replace(&followers.last[&machine], before, &last);
+                    last::replace(&on_machines.last[&machine], before, &last);
                 }
                 return Ok(());
             }
         }
         app.go_on_selecting();
-        pass_on(&mut app, &mut long, todo, followers);
+        pass_on(&mut app, &mut long, todo, on_machines);
         if let Some(bytes) = app.clipboard.take() {
             terminal.backend_mut().send(&bytes)?;
         }
@@ -520,9 +506,9 @@ mod fixtures;
 mod golden;
 
 /// Has the threads do what the app wants.
-fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
+fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, on_machines: &OnMachines) {
     if let Some((machine, last)) = app.newly_open() {
-        last::save(&followers.last[&machine], &last);
+        last::save(&on_machines.last[&machine], &last);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);
@@ -530,8 +516,8 @@ fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Follo
     for command in app.to_sign_in.drain(..) {
         long.sign_ins.run(command);
     }
-    for space in app.to_follow.drain(..) {
-        followers.start(space, None);
+    for follower in &on_machines.followers {
+        follower.fit(&app.spaces);
     }
     for ask in app.asks.drain(..) {
         // A thread that has ended is reported as a message.

@@ -720,8 +720,6 @@ fn a_project_that_is_added_shows_its_board_with_the_keys_and_says_to_review_nook
         "Added shop. Review nook.toml and commit it to the default branch. \
          nook reads it only from there."
     );
-    assert_eq!(app.to_follow.len(), 1, "its board is followed");
-    assert_eq!(app.to_follow[0].project, name("shop"));
 }
 
 #[test]
@@ -784,7 +782,6 @@ fn a_project_that_was_in_the_list_is_shown_and_not_added_twice() {
     assert_eq!(shown(&app), "docs");
     assert!(!app.list_has_keys());
     assert_eq!(said(&app), "docs is already in the list.");
-    assert!(app.to_follow.is_empty());
     assert_eq!(app.spaces.iter().count(), 4);
 }
 
@@ -831,7 +828,6 @@ fn a_project_that_is_added_after_its_dialog_was_closed_is_told_and_the_keys_stay
     assert!(app.list_has_keys());
     assert_eq!(said(&app), "Added shop.");
     assert_eq!(app.spaces.iter().count(), 5);
-    assert_eq!(app.to_follow.len(), 1);
 }
 
 #[test]

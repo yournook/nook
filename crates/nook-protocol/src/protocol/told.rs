@@ -54,6 +54,7 @@ impl Request {
             | Self::DraftIssue { project, .. }
             | Self::OpenIssue { project, .. }
             | Self::Subscribe { project, .. }
+            | Self::Unsubscribe { project }
             | Self::DeleteLogs { project, .. }
             | Self::RenameProject { project, .. }
             | Self::ArrangeProject { project, .. }

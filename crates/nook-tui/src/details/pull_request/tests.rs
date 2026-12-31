@@ -140,7 +140,6 @@ fn the_state_line_offers_no_other_pull_request_while_a_merged_task_cannot_be_clo
     let clean = "`nook task clean 1` tries at once to close the task";
     for (not_closed, next) in [
         (&[][..], "p opens a new pull request"),
-        // This passes by itself, and nobody has to do anything.
         (&[(1, None)], "Next: nook tries again to close it"),
         (&[(1, Some("a lock"))], clean),
     ] {
@@ -226,7 +225,6 @@ fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
         let rows: Vec<&str> = screen.lines().collect();
         let is_chosen = |row: &&str| row.contains(&format!("▸ {says}"));
         let chosen = rows.iter().position(is_chosen).expect(&screen);
-        // The window has a frame, and the list in it has one too.
         let in_the_window = rows[chosen - 1].split('┃').nth(1).expect(&screen);
         let above = in_the_window.split('│').nth(1).expect(&screen);
         assert_eq!(above.trim(), heading, "{screen}");
@@ -326,7 +324,6 @@ fn when_github_does_not_answer_the_details_say_since_when() {
 
     let shown = screen(&mut app);
 
-    // It is broken between words after what the reason itself says.
     let lines = shown.lines().filter_map(|line| line.split('│').nth(3));
     let said = lines.map(str::trim).collect::<Vec<_>>().join(" ");
     assert!(
@@ -377,7 +374,6 @@ fn text_from_github_cannot_change_the_screen() {
         let mut app = of_pull_request(overview);
         screen(&mut app)
     };
-    // The text is there, escaped.
     assert!(shown.contains("evil\\u{1b}[2J"), "{shown}");
     assert!(shown.contains("\\u{202e}reversed"), "{shown}");
 }
@@ -402,8 +398,6 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
         render(app, 100, 30);
     };
     render(&mut app, 100, 30);
-    // Something else is chosen and then the pull request again, and then the text
-    // is read down.
     press_drawn(&mut app, 'j');
     press_drawn(&mut app, 'k');
     press_drawn(&mut app, 'l');
@@ -415,7 +409,6 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
     assert!(!before.contains("Remark 01."), "{before}");
     let revision = app.wanted().unwrap().revision;
 
-    // The pull request is approved. The state of the task does not change.
     let approved = with_review(comments, "lee", ReviewVerdict::Approved, false);
     observe(&mut app, 1, approved);
 
@@ -441,7 +434,6 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
         after.contains("▸ #40 Task number 1"),
         "the choice stays\n{after}"
     );
-    // The rows below the review are the same, and the text pane has the keys.
     let in_view = |screen: &str| {
         let remarks = screen.split("Remark ").skip(1);
         remarks.map(|it| it[..2].to_owned()).collect::<Vec<_>>()
@@ -449,7 +441,6 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
     // Nothing is said above the text anymore, so there is room for more of it.
     let (before, after) = (in_view(&before), in_view(&after));
     assert_eq!(before, after[..before.len()]);
-    // The new state is in the text, above the place.
     press_drawn(&mut app, 'g');
     let top = text(&render(&mut app, 100, 30));
     assert!(top.contains("Approved by lee"), "{top}");

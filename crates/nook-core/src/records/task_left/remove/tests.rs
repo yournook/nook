@@ -3,7 +3,7 @@ use nook_test_support::TempHome;
 use super::*;
 use crate::system::logging::logged;
 
-/// Nook also keeps them if it failed to find out whether a process goes on.
+/// Nook also keeps the files if it could not find that out.
 #[test]
 fn the_log_does_not_claim_that_a_process_goes_on() {
     let home = TempHome::new();

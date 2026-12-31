@@ -1,5 +1,3 @@
-//! Reading a long text of a task, which comes from the daemon in pieces.
-
 use std::io::{self, BufRead as _, BufReader, Read};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -14,8 +12,8 @@ use crate::patience::{NotWanted, Patience};
 use crate::{Connection, Refusal, has_hung_up, unexpected};
 
 impl Connection {
-    /// Reads `text` of the task `id` of `project`. The connection can be used again after the
-    /// end of the text. It is closed if the reader is dropped before that.
+    /// The connection can be used again after the end of the text. It is closed if the reader is
+    /// dropped before that.
     pub fn read_text(
         &mut self,
         project: ProjectName,
@@ -40,7 +38,6 @@ impl Connection {
         self.read_pieces(&request, goes_on)
     }
 
-    /// Reads the text with which the daemon answers `request`, as long as `goes_on` says yes.
     pub(crate) fn read_pieces<'a>(
         &'a mut self,
         request: &Request,
@@ -59,7 +56,7 @@ impl Connection {
         }
     }
 
-    /// The whole rest of a text, and whether it begins again, see [`TextReader::restarts`].
+    /// The rest of a text, and whether it begins again, see [`TextReader::restarts`].
     pub fn whole_text(
         &mut self,
         project: ProjectName,
@@ -75,8 +72,8 @@ impl Connection {
     }
 }
 
-/// A text that comes from the daemon. Only one piece of it is in memory. A read fails if the
-/// daemon could not read on, or is gone before the end.
+/// Only one piece of the text is in memory. A read fails if the daemon could not read on, or is
+/// gone before the end.
 pub struct TextReader<'a> {
     daemon: &'a mut BufReader<UnixStream>,
     /// Whether the text begins again, because it is shorter now than what was read of it

@@ -4,7 +4,6 @@ use tokio::task::spawn_blocking;
 use super::*;
 use crate::records::store::fixture::{Fixture, created};
 
-/// The names of the processes of the task are in the store.
 #[tokio::test]
 async fn the_temporary_files_stay_if_nobody_can_say_whether_the_task_left_a_process() {
     let remove_twice = || {

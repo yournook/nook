@@ -32,7 +32,6 @@ fn what_git_does_not_remove_on_purpose_stays() {
     }
 }
 
-/// The project has to wait meanwhile. Usually the files were moved away, so only the entry is left.
 #[tokio::test]
 async fn git_has_more_than_a_minute_to_remove_a_worktree_only_if_its_files_are_there() {
     for (has_files, limit) in [(false, "1m"), (true, "1h")] {
@@ -71,7 +70,7 @@ async fn git_has_more_than_a_minute_to_remove_a_worktree_only_if_its_files_are_t
     }
 }
 
-/// A repository with another worktree, and the file of that which Git creates and then writes.
+/// Also returns the file of the other worktree which Git creates and then writes.
 fn with_another_worktree(home: &TempHome) -> (TestRepo, PathBuf) {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write("file", "x").commit("a commit");
@@ -80,7 +79,6 @@ fn with_another_worktree(home: &TempHome) -> (TestRepo, PathBuf) {
     (repo, half_made)
 }
 
-/// The files of other worktrees can take long, and nobody has to wait for them.
 #[test]
 fn the_main_worktree_is_known_while_another_one_is_half_made() {
     let home = TempHome::new();
@@ -99,7 +97,6 @@ fn the_main_worktree_is_known_while_another_one_is_half_made() {
 fn git_is_asked_for_the_main_worktree_only_under_the_lock() {
     let home = TempHome::new();
     let (repo, _) = with_another_worktree(&home);
-    // Its place does not say where the main worktree is.
     let git_dir = home.path().join("elsewhere");
     let moved = ["init", "-q", "--separate-git-dir", "../elsewhere"];
     repo.git(&moved);
@@ -120,7 +117,6 @@ fn git_is_asked_for_the_main_worktree_only_under_the_lock() {
     assert!(listed.unwrap().starts_with(&first), "{first}");
 }
 
-/// No lock of nook keeps a person or an agent from adding one.
 #[test]
 fn what_reads_all_worktrees_goes_on_if_somebody_else_is_just_adding_one() {
     let home = TempHome::new();

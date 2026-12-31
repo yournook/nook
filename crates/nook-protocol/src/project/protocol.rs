@@ -1,4 +1,4 @@
-//! What a client gets about the projects. Every path is one of the machine of the daemon.
+//! Every path in here is one of the machine of the daemon.
 
 use std::path::PathBuf;
 
@@ -8,17 +8,14 @@ pub use super::group::{GroupId, GroupKey, GroupName, ProjectGroup, ToGroup};
 use super::{Project, ProjectName};
 use crate::init::{Draft, NookToml};
 
-/// How a client names a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectKey {
-    /// It is the one of the repository that contains this directory.
+    /// A directory of its repository.
     Dir(PathBuf),
-    /// What a person calls it, see `Registry::find`.
     Name(String),
 }
 
-/// A registered project, and how to name it to a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ListedProject {
     #[serde(flatten)]
@@ -31,55 +28,45 @@ pub struct ListedProject {
 pub struct ProjectList {
     /// In the order in which they were added.
     pub projects: Vec<ListedProject>,
-    /// See `Registry::groups`.
     #[serde(default)]
     pub groups: Vec<ProjectGroup>,
-    /// What the directory that the client asked about is to nook.
     pub place: Place,
-    /// The home directory, for which a person writes `~`.
     pub home: Option<PathBuf>,
 }
 
-/// A project after its name or its group was changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrangedProject {
     #[serde(flatten)]
     pub listed: ListedProject,
-    /// The group that it is in now.
     pub group: Option<GroupName>,
-    /// The group that is gone, because this was its last project.
+    /// It is gone, because this was its last project.
     pub removed_group: Option<GroupName>,
 }
 
-/// A group that was made, renamed, or removed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChangedGroup {
-    /// As it is now, or as it was if it was removed.
+    /// As it was, if it was removed.
     pub group: ProjectGroup,
-    /// The name it had, if it was renamed.
+    /// If it was renamed.
     pub old_name: Option<GroupName>,
-    /// The groups that are gone, because their last project went to a new one.
+    /// They are gone, because their last project went to a new one.
     pub removed_groups: Vec<GroupName>,
 }
 
-/// What a directory is to nook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Place {
-    /// It is in the repository of this project.
     Project(ProjectName),
-    /// It is in a repository that is not registered, whose working tree has this
-    /// root.
+    /// The root of the working tree of a repository that is not registered.
     Unregistered(PathBuf),
-    /// It is in no repository that nook can use.
+    /// In no repository that nook can use.
     Elsewhere,
 }
 
-/// The `nook.toml` that a repository without one can get.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProposedFile {
     pub path: PathBuf,
-    /// The names of the kinds of project that it is for.
+    /// The kinds of project that it is for.
     pub presets: Vec<String>,
     pub draft: Draft,
 }
@@ -88,14 +75,12 @@ pub struct ProposedFile {
 pub struct AddedProject {
     pub project: ProjectName,
     pub how: HowAdded,
-    /// What happened to its `nook.toml`, or why it could not be written. The project is
-    /// registered also then.
+    /// The error says why it could not be written. The project is registered also then.
     pub nook_toml: Result<NookToml, String>,
     /// What to add to `nook.toml` for the agents whose kind is missing.
     pub kind_hints: Vec<String>,
 }
 
-/// How a repository came to be registered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HowAdded {

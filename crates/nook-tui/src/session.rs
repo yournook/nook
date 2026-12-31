@@ -1,7 +1,4 @@
 //! The connection to the terminal of an agent, while a conversation is open.
-//!
-//! The state of the UI says what to do with it as a [`Command`]. A thread passes on
-//! what comes from the daemon.
 
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::thread;
@@ -17,29 +14,24 @@ use crate::Message;
 use crate::daemon::Accesses;
 use crate::machine::{MachineId, ProjectKey};
 
-/// How many messages of a session may wait to be drawn. Then the thread stops
-/// reading, so that an agent that prints without an end does not fill the memory or
-/// keep the UI from drawing.
+/// With this many messages that wait to be drawn, the thread stops reading, so that an agent that
+/// prints without an end does not fill the memory or keep the UI from drawing.
 const WAITING: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Command {
-    /// Attach to the agent of `task`, in place of an earlier session. `number` is in
-    /// everything that comes from there.
+    /// `number` is in everything that comes from there.
     Open {
         number: u64,
         project: ProjectKey,
         task: TaskId,
         size: TerminalSize,
     },
-    /// Attach to the lead of a project, whose program runs, in place of an earlier
-    /// session.
     OpenLead {
         number: u64,
         project: ProjectKey,
         size: TerminalSize,
     },
-    /// Let the user sign in to a new account on `machine`.
     SignIn {
         number: u64,
         machine: MachineId,
@@ -61,8 +53,7 @@ pub(crate) struct Update {
 #[derive(Debug)]
 pub(crate) enum What {
     Message(Response),
-    /// The session is over for the UI without a word of the daemon about its end,
-    /// and why.
+    /// The session is over for the UI without a word of the daemon about its end.
     Lost(String),
 }
 
@@ -77,7 +68,6 @@ pub(crate) struct Line {
 pub(crate) struct Sessions {
     accesses: Accesses,
     updates: Sender<Message>,
-    /// The number of the session that was opened last.
     number: u64,
     line: Option<Line>,
 }
@@ -92,8 +82,7 @@ impl Sessions {
         }
     }
 
-    /// Does what `command` says. One for a session that has ended does nothing: the
-    /// thread tells about the end.
+    /// A command for a session that has ended does nothing: the thread tells about the end.
     pub(crate) fn run(&mut self, command: Command) {
         match (command, &self.line) {
             (
@@ -142,7 +131,6 @@ impl Sessions {
         }
     }
 
-    /// Follows the session that `begin` opens on `machine`, in place of an earlier one.
     fn open(
         &mut self,
         number: u64,
@@ -167,7 +155,6 @@ impl Sessions {
         self.number == number
     }
 
-    /// Keeps the way to the agent, unless another session was opened meanwhile.
     pub(crate) fn attached(&mut self, number: u64, line: Line) {
         if number == self.number {
             self.line = Some(line);
@@ -176,7 +163,6 @@ impl Sessions {
         }
     }
 
-    /// Notes that a message of the session was taken in.
     pub(crate) fn taken(&self, number: u64) {
         if let Some(line) = self.line.as_ref().filter(|_| number == self.number) {
             // Fails only once the thread has ended.
@@ -205,7 +191,6 @@ impl Drop for Sessions {
 
 type Opened = anyhow::Result<(Subscription, SessionWriter)>;
 
-/// Passes the messages of the session with this `number` on until it ends.
 fn follow(
     (mut reader, writer): (Subscription, SessionWriter),
     number: u64,

@@ -14,12 +14,10 @@ use crate::theme::{Depth, Scheme, Theme};
 
 use ratatui::crossterm::event::{Event as Key, KeyCode};
 
-/// The numbers of the spaces of `api` and `web`.
 const API: u64 = 1;
 const WEB: u64 = 2;
 
-/// An app with the projects `api` and `web`, `api` shown, and these tasks in
-/// each. `api` and `web` both have a task 1.
+/// Both projects have a task 1.
 fn two_projects(api: &[(u64, TaskState)], web: &[(u64, TaskState)]) -> App {
     let theme = Theme::new(Scheme::Plain, Depth::Exact);
     let mut app = App::new(spaces(&["api", "web"]), machines(), theme);

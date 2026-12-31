@@ -1,5 +1,4 @@
-//! Tests of where a task starts that needs the changes of others.
-//! They protect `docs/task-model.md#where-a-task-starts`.
+//! These tests protect `docs/task-model.md#where-a-task-starts`.
 
 use nook_protocol::event::{Event, Verdict};
 
@@ -13,7 +12,6 @@ use crate::service::scheduler::Controls;
 pub(super) const EVERY_WAY: [Merge; 3] = [Merge::Commit, Merge::Squash, Merge::Rebase];
 
 impl Fixture {
-    /// Requests a task that needs those in `after`, and whose agent runs `script`.
     pub(super) async fn request_after(&self, after: &[u64], script: &str) -> TaskId {
         let new = NewTask {
             after: after.iter().copied().map(id).collect(),
@@ -22,7 +20,6 @@ impl Fixture {
         self.scheduler.request(new).await.unwrap().id
     }
 
-    /// Runs such a task, which passes. Returns its details.
     pub(super) async fn pass_after(&self, after: &[u64], script: &str) -> TaskDetails {
         let id = self.request_after(after, script).await;
         let task = self.scheduler.wait(&project(), id).await.unwrap();
@@ -36,7 +33,6 @@ impl Fixture {
         details.await.unwrap()
     }
 
-    /// Task 1, which changed the protected file and was approved.
     async fn with_a_guarded_change() -> Self {
         let begin = async || {
             let fixture = Self::new();
@@ -54,8 +50,7 @@ impl Fixture {
         decided.await.unwrap();
     }
 
-    /// Merges pull request `number`, and lets Nook hear of it. Returns the commit of `main`
-    /// on GitHub.
+    /// Returns the commit of `main` on GitHub.
     pub(super) async fn merge_and_ask(&mut self, number: u64, how: Merge) -> String {
         self.github.merge(number, how);
         self.round().await;
@@ -64,7 +59,6 @@ impl Fixture {
         self.github.branch("main").unwrap()
     }
 
-    /// Waits until the task cannot start because of a conflict. Returns the reason.
     async fn conflict_of(&self, number: u64) -> String {
         let store = self.store();
         let found = spawn_blocking(move || {
@@ -79,13 +73,11 @@ impl Fixture {
         found.await.unwrap()
     }
 
-    /// Every ref under `prefix`, with its commit.
     fn refs(&self, prefix: &str) -> String {
         let format = "--format=%(refname:short) %(objectname)";
         self.repo.git(&["for-each-ref", format, prefix])
     }
 
-    /// The parents of `commit`.
     pub(super) fn parents(&self, commit: &str) -> String {
         self.repo.git(&["log", "-1", "--format=%P", commit])
     }
@@ -95,13 +87,11 @@ impl Fixture {
     }
 }
 
-/// The files that the task changed itself.
 pub(super) fn changed(details: &TaskDetails) -> Vec<&str> {
     let files = &details.diff.as_ref().unwrap().files;
     files.iter().map(|file| file.path.as_str()).collect()
 }
 
-/// The commit that the task started at, and the tasks whose changes that has.
 pub(super) fn start(details: &TaskDetails) -> (&str, Vec<u64>) {
     let start = details.start.as_ref().unwrap();
     let contains = start.contains.iter().map(|id| id.get()).collect();
@@ -181,9 +171,6 @@ async fn a_change_that_was_merged_into_another_branch_comes_from_its_task() {
     assert_eq!(start(&second), (&*first.commit.unwrap(), vec![1]));
 }
 
-/// What a user sees on GitHub if they push the second task while the first is open, and
-/// merge that one then: the files in the diff of the second, before and after, and whether
-/// it has a conflict.
 #[tokio::test]
 async fn how_the_first_is_merged_decides_what_the_pull_request_of_the_second_shows() {
     let both = "added\ncode\nguarded";
@@ -214,8 +201,6 @@ async fn how_the_first_is_merged_decides_what_the_pull_request_of_the_second_sho
             continue;
         }
 
-        // The fix merges the base branch. The change of the first task that is in there still
-        // does not count as one of the second.
         let merge = format!("git merge -q {main} || true; echo ours > code; git commit -qam Merge");
         let scheduler = &fixture.scheduler;
         let faults: Vec<Fault> = scheduler
@@ -243,14 +228,12 @@ async fn a_task_starts_at_a_merge_of_the_changes_that_it_needs() {
         let two = fixture.pass_after(&[], "echo two > two").await;
         let two = two.commit.unwrap();
 
-        // The order of the numbers counts, not that of the user.
         let third = fixture.pass_after(&[2, 1], "echo three > three").await;
         let (commit, contains) = start(&third);
         assert_eq!(contains, [1, 2]);
         assert_eq!(fixture.parents(commit), format!("{one} {two}"));
         assert_eq!(changed(&third), ["three"]);
 
-        // One of them is merged.
         let main = fixture.merge_and_ask(1, how).await;
         let fourth = fixture.pass_after(&[1, 2], "echo four > four").await;
         let (commit, _) = start(&fourth);
@@ -293,12 +276,10 @@ async fn tasks_that_conflict_keep_another_from_starting_until_one_is_corrected()
     assert_eq!(fixture.repo.git(&["worktree", "list"]), worktrees);
     assert!(!task.worktree.exists());
 
-    // One that still has the same commit solves nothing.
     fixture.talk().await;
     fixture.say("true").await;
     assert_eq!(fixture.conflict_of(4).await, says);
 
-    // After a merge it is another conflict, with the base branch.
     fixture.merge_and_ask(1, Merge::Squash).await;
     let store = fixture.store();
     let merged = "the changes of task 1 (merged) and task 2 conflict in code";
@@ -357,7 +338,6 @@ async fn an_agent_cannot_say_how_nook_merges_what_a_task_needs() {
     let says = "the changes of task 1 and task 3 conflict in code";
     assert_eq!(fixture.conflict_of(4).await, says);
 
-    // The same for the conflict of a pull request.
     fixture.commit_on_github(|main| {
         main.write("code", "theirs\n");
     });
@@ -368,8 +348,6 @@ async fn an_agent_cannot_say_how_nook_merges_what_a_task_needs() {
     assert_eq!(conflict.files.unwrap(), ["code"]);
 }
 
-/// The run that finds a conflict is over a moment after it recorded that, and the task may
-/// run again by then.
 #[tokio::test]
 async fn a_run_that_is_over_leaves_the_controls_of_a_later_one_alone() {
     let fixture = Fixture::new();
@@ -443,9 +421,8 @@ async fn a_change_that_cannot_be_fetched_ends_in_an_error_and_a_retry_gets_it() 
 }
 
 impl Fixture {
-    /// A task that needs those in `after`, as a daemon leaves it that is killed right after it
-    /// made the worktree. Its agent makes the file `added` when it is retried. Returns where it
-    /// started.
+    /// The daemon was killed right after it made the worktree of the task. The agent makes the file
+    /// `added` when the task is retried. Returns where the task started.
     pub(super) async fn cut_short_after(&self, after: &[u64]) -> String {
         let number = self.store().tasks().unwrap().len() as u64 + 1;
         self.cut_off(number, "worktree_created");
@@ -461,7 +438,6 @@ impl Fixture {
         self.scheduler.wait(&project(), id(number)).await.unwrap()
     }
 
-    /// The commit from GitHub that is recorded with the worktree of task 2.
     fn recorded_from_github(&self) -> Option<String> {
         let events = self.store().events(id(2)).unwrap().into_iter();
         let mut created = events.filter_map(|recorded| match recorded.event {
@@ -471,7 +447,6 @@ impl Fixture {
         created.next().expect("the worktree is recorded")
     }
 
-    /// Brings `main` here to where it is on GitHub, and adds a commit.
     pub(super) fn go_on_here(&self) {
         let remote = self.github.repository();
         let pull = ["pull", "-q", "--ff-only", remote.to_str().unwrap(), "main"];
@@ -480,7 +455,6 @@ impl Fixture {
     }
 }
 
-/// The daemon was killed between making the worktree and recording where it started.
 #[tokio::test]
 async fn a_retry_finds_what_a_branch_has_whose_start_was_not_recorded() {
     let fixture = Fixture::with_first().await;
@@ -528,7 +502,6 @@ async fn a_retry_finds_a_start_that_was_not_recorded_also_if_the_first_was_merge
         assert_eq!(start(&second), (&*started, vec![1]), "{how:?}");
         assert_eq!(changed(&second), ["added"], "{how:?}");
         assert_eq!(task.too_early(), None, "{how:?}");
-        // The branch does not have the merge.
         assert_eq!(fixture.recorded_from_github(), None, "{how:?}");
     }
 }

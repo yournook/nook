@@ -16,7 +16,6 @@ use crate::ui::Does;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-/// Answers what would be merged, and draws it.
 #[track_caller]
 fn give_merge_plan(app: &mut App, plan: Result<Box<MergePlan>, &str>) -> String {
     let Some((form, Asked::Merge(_, task))) = app.asks.pop().map(answers::asked) else {
@@ -28,7 +27,6 @@ fn give_merge_plan(app: &mut App, plan: Result<Box<MergePlan>, &str>) -> String 
     screen(app, (120, 34))
 }
 
-/// The method that the dialog asks for.
 #[track_caller]
 fn method_sent(app: &mut App) -> Option<MergeMethod> {
     let Request::MergePullRequest { method, .. } = only_request(app).2 else {
@@ -112,7 +110,6 @@ fn a_merge_cannot_be_confirmed_before_it_was_shown() {
     };
     let plan = Ok(merge_plan());
     app.answered(answers::merge_plan(form, plan));
-    // There is no room for the dialog.
     render(&mut app, 10, 4);
     press(&mut app, KeyCode::Enter);
     nothing_sent_yet(&mut app, "GitHub has just answered. Look at it first.");
@@ -259,7 +256,6 @@ fn a_merge_that_is_refused_says_why_and_asks_github_again() {
     nothing_sent(&mut app);
 }
 
-/// The request to close the pull request of task 1.
 fn close_with(app: &App, reason: Option<&str>) -> Request {
     Request::ClosePullRequest {
         project: app.spaces.shown().project.name.clone(),
@@ -307,7 +303,6 @@ fn the_reason_of_a_close_is_optional_and_a_command_can_bring_it() {
     assert_eq!(app.bottom, Bottom::Wrong("Not a command: close".to_owned()));
 }
 
-/// The button of the details whose key is `m`, if there is one.
 fn merge_button(app: &App) -> Option<Rect> {
     app.hits.button(KeyCode::Char('m'))
 }

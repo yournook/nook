@@ -11,7 +11,6 @@ use super::super::hook::start;
 use super::{open_temporary, turn_on};
 use crate::{Conversation, Sandbox, StartContext, Temporary};
 
-/// The settings `own` with `sandbox`, for an agent whose home does not exist.
 fn turned_on(own: &Value, sandbox: &Sandbox) -> Result<Value, String> {
     let mut settings = own.as_object().unwrap().clone();
     let environment = BTreeMap::from([("HOME".into(), "/no-home/me".into())]);

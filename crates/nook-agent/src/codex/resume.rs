@@ -22,17 +22,16 @@ pub(super) const RESUME: Resume = Resume {
 
 const OWN: [&str; 5] = ["resume", "fork", "review", "--last", "--ephemeral"];
 
-/// The arguments that turn the sandbox off, so that the one of an earlier run does not count.
+/// They turn the sandbox off, so that the one of an earlier run does not count.
 const NO_SANDBOX: [&str; 2] = ["--dangerously-bypass-approvals-and-sandbox", "--yolo"];
 
 pub(super) const PROMPT: &str = "{prompt}";
 
-/// In how many of the newest directories a new record is looked for. Each has the records of one
-/// day, and midnight can pass while Codex starts.
+/// Each directory has the records of one day, and midnight can pass while Codex starts.
 const DAYS: usize = 2;
 
-/// The ID of the conversation in which an agent with the arguments `user` goes on, and what comes
-/// behind its options, which is taken out of `user`. `None` for a new conversation.
+/// The ID of the conversation, or `None` for a new one, and what comes behind the options, which is
+/// taken out of `user`.
 pub(super) fn split(
     user: &mut Vec<String>,
     context: &StartContext<'_>,
@@ -88,7 +87,7 @@ fn check(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<()
     end_of_options(args).map(|_| ())
 }
 
-/// Where `resume` goes in `args`: Codex takes no options behind it, and the prompt only there.
+/// Codex takes no options behind `resume`, and the prompt only there.
 fn end_of_options(args: &[String]) -> Result<usize, String> {
     if let Some(end) = args.iter().position(|arg| arg == "--") {
         return Ok(end);

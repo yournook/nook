@@ -1,5 +1,3 @@
-//! The list of everything that can be done on the screen, with its keys.
-
 use nook_protocol::board::Group;
 use nook_protocol::task::Task;
 
@@ -22,10 +20,10 @@ use crate::ui_settings::{KeyAction, Keys};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
-/// How wide a column of the list is, with its share of the frame.
+/// With its share of the frame.
 const COLUMN_WIDTH: u16 = 38;
 
-/// Where the name of an entry begins in its column, unless its key is too long for that.
+/// Unless the key of the entry is too long for that.
 const NAME_AT: u16 = 11;
 
 const NEAR_PROJECTS: [KeyAction; 2] = [KeyAction::NextProject, KeyAction::PreviousProject];
@@ -52,7 +50,7 @@ fn does(label: &str, key: impl Into<KeyEvent>, name: impl Into<String>) -> Entry
     }
 }
 
-/// An entry with the key that `action` has in `keys`. Without one it can still be chosen.
+/// Without a key it can still be chosen.
 fn acts(keys: &Keys, action: KeyAction, name: impl Into<String>) -> Entry {
     Entry {
         label: label(keys, action),
@@ -95,8 +93,7 @@ fn moves(label: &str, name: &str) -> Entry {
     }
 }
 
-/// One entry for two actions that only move. If one of them has no key, each has an entry that can
-/// be chosen.
+/// If one of the two actions has no key, each has an entry that can be chosen.
 fn moves_with(keys: &Keys, [first, second]: [KeyAction; 2], name: &str) -> Vec<Entry> {
     let both = [first, second];
     if both.iter().all(|&action| !keys.of(action).is_empty()) {
@@ -147,7 +144,7 @@ fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
 }
 
 impl App {
-    /// How many reasons an approval of the current task is about, if they were read.
+    /// `None` if there are none, or if they were not read.
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
             Some(details) => details.to_approve(),
@@ -156,8 +153,6 @@ impl App {
         (count > 0).then_some(count)
     }
 
-    /// What can be done while the list of projects has the keys. It does not
-    /// have what can be done to a task.
     fn sections_of_the_list(&self) -> Vec<Section> {
         let keys = &self.keys();
         let mut all = Vec::new();
@@ -301,12 +296,11 @@ impl App {
         all
     }
 
-    /// Whether nothing is open over the board, so that the key of a talk asks who it is for.
+    /// The key of a talk asks who it is for there.
     fn is_on_the_board(&self) -> bool {
         self.details.is_none() && self.closed.is_none()
     }
 
-    /// What a person can do in a conversation with the agent that did not end.
     fn what_an_open_conversation_has(&self, overview: &Task) -> Vec<Entry> {
         let keys = &self.keys();
         match &self.talk {
@@ -329,7 +323,6 @@ impl App {
         }
     }
 
-    /// What a person can do about the note of a task.
     fn what_is_left_of(&self, task: &Task) -> Vec<Entry> {
         let keys = &self.keys();
         let mut entries = Vec::new();
@@ -471,16 +464,14 @@ impl App {
         self.menu = self.choices().first().copied();
     }
 
-    /// The place of the chosen entry in the list, if it is open. The first one, if what was
-    /// chosen cannot be done anymore.
+    /// `None` if the list is closed. The first one, if what was chosen cannot be done anymore.
     pub(crate) fn menu_place(&self) -> Option<usize> {
         let chosen = self.menu?;
         let place = self.choices().iter().position(|key| *key == chosen);
         Some(place.unwrap_or(0))
     }
 
-    /// Does what `key` does in the list. Returns whether that was all. Any other key
-    /// closes the list, and does what it always does.
+    /// Returns whether that was all. Any other key closes the list, and does what it always does.
     pub(crate) fn menu_key(&mut self, key: KeyEvent) -> bool {
         let (Some(chosen), Some(at)) = (self.menu, self.menu_place()) else {
             return false;
@@ -535,7 +526,6 @@ fn moves_of(details: &Details, keys: &Keys) -> Vec<Entry> {
     all
 }
 
-/// Draws the list over the last rows of `screen` but one, if it is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(at) = app.menu_place() else {
         return;
@@ -626,7 +616,7 @@ pub(crate) mod tests {
     use crate::theme::Scheme;
     use crate::ui::Does;
 
-    /// Keys that are another way to do what an entry of the list does.
+    /// Another way to do what an entry of the list does.
     const SAME: [(KeyCode, &str); 10] = [
         (KeyCode::Left, "h"),
         (KeyCode::Right, "l"),
@@ -642,8 +632,7 @@ pub(crate) mod tests {
 
     const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-    /// Three tasks in `state`, so that there is something before and after the
-    /// chosen one, and one in each other group.
+    /// Three tasks in `state`, so that there is something before and after the chosen one.
     fn board(state: TaskState, size: (u16, u16)) -> App {
         let mut tasks: Vec<Task> = (1..=9).map(|id| task(id, state, "why", 1)).collect();
         tasks.push(task(20, TaskState::Queued, "why", 1));
@@ -658,15 +647,13 @@ pub(crate) mod tests {
         app
     }
 
-    /// Gives the board what is read of the chosen task. Before that, the list of keys leaves out
-    /// what the daemon could refuse.
+    /// Before that, the list of keys leaves out what the daemon could refuse.
     fn answer_about_the_chosen(app: &mut App) {
         let overview = app.spaces.shown().selected_task().unwrap().clone();
         give_results(app, results(&overview));
     }
 
-    /// The details of a task in `state` with a log of two streams in the middle of
-    /// its text.
+    /// The log has two streams, and the middle of its text is in view.
     fn details(state: TaskState, size: (u16, u16), keys: &str) -> App {
         let mut app = board(TaskState::Failed, size);
         let overview = app.spaces.shown().selected_task().unwrap().clone();
@@ -688,10 +675,8 @@ pub(crate) mod tests {
         app
     }
 
-    /// A screen by its name, and how to make it.
     pub(crate) type Made = (String, Box<dyn Fn() -> App + Sync>);
 
-    /// Every screen without a field, in every state.
     pub(crate) fn screens(size: (u16, u16)) -> Vec<Made> {
         let mut all: Vec<Made> = Vec::new();
         let no_task = move || {
@@ -764,7 +749,6 @@ pub(crate) mod tests {
             let make = move || {
                 let mut all = lead_screens(Scheme::Plain, size).into_iter();
                 let (_, mut app) = all.find(|(name, _)| *name == wanted).unwrap();
-                // Enough to scroll.
                 print_lead(&mut app, &"more\r\n".repeat(60));
                 render(&mut app, size.0, size.1);
                 app
@@ -785,7 +769,7 @@ pub(crate) mod tests {
         all
     }
 
-    /// The text of the screen, and what else a key can change.
+    /// The screen, and what else a key can change.
     fn seen(app: &mut App, size: (u16, u16)) -> String {
         let screen = text(&render(app, size.0, size.1));
         let pane = app.details.as_ref().map(|details| details.pane);
@@ -840,7 +824,6 @@ pub(crate) mod tests {
         let before = seen(&mut shown.clone(), size);
         let choices = shown.choices();
         for (at, key) in choices.iter().enumerate() {
-            // The chosen entry is known by its key.
             assert!(!choices[..at].contains(key), "{name}: {key:?} twice");
             let mut app = shown.clone();
             type_keys(&mut app, " ");
@@ -892,14 +875,12 @@ pub(crate) mod tests {
             let mut same = SAME.iter().filter(|(code, _)| *code == key.code);
             let is_shown = shown.contains(&label.as_str())
                 || same.any(|(_, label)| shown.contains(label))
-                // `esc` is `q` where it goes back.
                 || (key.code == KeyCode::Esc && shown.contains(&"q"));
             // These two open this list and leave, on every screen.
             !is_shown && key.code != KeyCode::Char(' ') && *key != control('c')
         });
 
-        // Pressed one after the other, because a key that is not shown changes
-        // nothing. Some say why.
+        // Pressed one after the other, because a key that is not shown changes nothing.
         let before = seen(&mut fresh.clone(), size);
         let works = |keys: &[KeyEvent]| {
             let mut app = fresh.clone();
@@ -963,7 +944,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// The board with a failed task and the list open, before anything is read of the task.
     fn open_before_an_answer(size: (u16, u16)) -> (App, Task) {
         let overview = task(5, TaskState::Failed, "test: exit code 101", 1);
         let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -988,7 +968,6 @@ pub(crate) mod tests {
         give_results(&mut app, results(&overview));
         assert!(app.menu_place() > before);
 
-        // Also a click on the row of the screen from before the answer.
         let (mut by_enter, mut by_mouse) = (app.clone(), app.clone());
         press(&mut by_enter, KeyCode::Enter);
         click(&mut by_mouse, (row.x, row.y));
@@ -1000,7 +979,6 @@ pub(crate) mod tests {
         assert_eq!(seen(&mut by_enter, size), expected);
         assert_eq!(seen(&mut by_mouse, size), expected);
 
-        // From there, the arrows go on.
         press(&mut app, KeyCode::Up);
         press(&mut app, KeyCode::Down);
         assert_eq!(app.menu, Some(asked));
@@ -1015,7 +993,6 @@ pub(crate) mod tests {
         while app.menu != Some(fix) {
             press(&mut app, KeyCode::Down);
         }
-        // Somebody else had it fixed.
         put(&mut app, task(5, TaskState::Running, "a fix started", 1));
 
         let mut entered = app.clone();

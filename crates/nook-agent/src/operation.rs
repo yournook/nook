@@ -1,5 +1,4 @@
-//! What an agent says about its operations, in one form for all agents, and what Nook says to
-//! it.
+//! One form for what all agents say about their operations, and for what Nook answers.
 
 use std::path::{Path, PathBuf};
 
@@ -9,24 +8,22 @@ use serde_json::Value;
 use crate::Adapter;
 use crate::text::{cut, shell_word};
 
-/// The most characters that Nook keeps of a text of an operation.
+/// In characters, for a text of an operation.
 const MOST_KEPT: usize = 4096;
 
-/// How the name of an [`Operation::Other`] starts if it is a tool of an MCP server. Nobody knows
-/// what such a tool does, so it could also change a branch.
+/// A tool of an MCP server. Nobody knows what such a tool does, so it could also change a branch.
 pub const MCP: &str = "mcp__";
 
-/// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";
 
-/// The variable with the data directory of the daemon to ask. The `[env]` of a project can
-/// change `HOME`, so `nook hook` must not look there.
+/// The data directory of the daemon to ask. The `[env]` of a project can change `HOME`, so `nook
+/// hook` must not look there.
 pub const DIR: &str = "NOOK_HOOK_DIR";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     pub session: Option<String>,
-    /// The file in which the agent keeps that conversation, if its adapter can read it.
+    /// The file with that conversation, if its adapter can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
     #[serde(flatten)]
@@ -39,7 +36,7 @@ pub struct Message {
 pub enum Said {
     Started,
     Asks {
-        /// The ID that the agent gives the operation, if it says one.
+        /// `None` if the agent gives the operation no ID.
         call: Option<String>,
         operation: Operation,
     },
@@ -57,22 +54,31 @@ pub enum OperationEnd {
     Failed,
 }
 
-/// One operation of an agent, before it happens. The texts are as the agent gave them.
+/// Before it happens. The texts are as the agent gave them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Operation {
-    /// A command for the shell.
-    Command { command: String },
+    Command {
+        command: String,
+    },
     /// Files are created, changed, or deleted.
-    Edit { paths: Vec<String> },
+    Edit {
+        paths: Vec<String>,
+    },
     /// A file is read, or a directory is searched.
-    Read { path: String },
-    /// Something comes from the web: the URL, or what is searched for.
-    Web { target: String },
-    /// Another agent gets a part of the work.
-    Subagent { description: String },
-    /// Instructions with a name are loaded.
-    Skill { name: String },
+    Read {
+        path: String,
+    },
+    /// The URL, or what is searched for.
+    Web {
+        target: String,
+    },
+    Subagent {
+        description: String,
+    },
+    Skill {
+        name: String,
+    },
     /// Anything that Nook does not know, such as a tool of an MCP server.
     Other {
         /// What the agent calls it. An adapter puts [`MCP`] in front if the agent does not.
@@ -84,8 +90,8 @@ pub enum Operation {
 }
 
 impl Operation {
-    /// The operation as Nook keeps it. The input of one that Nook does not know is left out,
-    /// because the content of a file can be in it. Long texts are cut off.
+    /// The input of an operation that Nook does not know is left out, because the content of a file
+    /// can be in it. Long texts are cut off.
     #[must_use]
     pub fn to_keep(&self) -> Self {
         let mut kept = self.clone();
@@ -104,7 +110,7 @@ impl Operation {
         kept
     }
 
-    /// The kind of operation, and what it is about in the words of the agent.
+    /// With what it is about, in the words of the agent.
     #[must_use]
     pub fn describe(&self) -> (&'static str, String) {
         match self {
@@ -119,36 +125,31 @@ impl Operation {
     }
 }
 
-/// What Nook says to an operation.
-///
-/// It is no `Option`, because a message in which the answer is missing must not allow
-/// anything.
+/// It is no `Option`, because a message in which the answer is missing must not allow anything.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "answer", rename_all = "snake_case")]
 pub enum Answer {
     /// Nook has nothing against it. The permissions of the agent still decide.
     Allow,
-    /// It must not happen.
     Refuse(Refusal),
 }
 
-/// Why an operation must not happen. Both texts are whole sentences for the agent.
+/// Both texts are whole sentences for the agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Refusal {
     pub reason: String,
     pub instead: String,
 }
 
-/// How an agent talks to Nook: it runs `nook hook <kind>`, which reads a message from its
-/// input and tells the agent the answer. The agent does so when it starts, before each
-/// operation, and, if it can, after it. So one that ends without a message ran no hook.
+/// An agent runs `nook hook <kind>`, which reads a message from its input and tells the agent the
+/// answer. The agent does so when it starts, before each operation, and, if it can, after it. So
+/// one that ends without a message ran no hook.
 #[derive(Debug, Clone, Copy)]
 pub struct Hook {
-    /// Reads what the agent sent, or says in a sentence why that is not possible. That is
-    /// then refused like an operation, so this never guesses.
+    /// Why it cannot be read is a sentence. That is then refused like an operation, so this never
+    /// guesses.
     pub read: fn(&[u8]) -> Result<Message, String>,
-    /// How the agent is told the answer. It must never give the agent a permission that it
-    /// does not have.
+    /// This must never give the agent a permission that it does not have.
     pub tell: fn(&Answer) -> Told,
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
@@ -162,8 +163,7 @@ pub struct Told {
     pub stderr: String,
 }
 
-/// The command for a shell that runs [`Hook`] for the agent of `adapter`. `nook` is the path of
-/// this program.
+/// `nook` is the path of this program.
 pub(crate) fn hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
     let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
     Ok(format!("{} hook {}", shell_word(nook), adapter.name()))
@@ -180,9 +180,8 @@ pub(crate) fn text_of(
         .ok_or_else(|| format!("{} sent a {tool} without `{field}`", adapter.title()))
 }
 
-/// The operation of a `tool` that an adapter does not know. If its `input` has a command, it is
-/// taken for one of the shell, so that a new tool is not missed. What a tool of an MCP server
-/// calls a command can be anything.
+/// If its `input` has a command, it is taken for one of the shell, so that a new tool is not
+/// missed. What a tool of an MCP server calls a command can be anything.
 pub(crate) fn unknown(tool: String, input: Value) -> Operation {
     match input.get("command") {
         Some(Value::String(command)) if !tool.starts_with(MCP) => Operation::Command {
@@ -192,8 +191,8 @@ pub(crate) fn unknown(tool: String, input: Value) -> Operation {
     }
 }
 
-/// `path` seen from `cwd`. The agent may have gone to another directory, which only its message
-/// says. A `~` is for Nook to replace.
+/// The agent may have gone to another directory, which only its message says. A `~` is for Nook to
+/// replace.
 pub(crate) fn path_in(cwd: &str, path: &str) -> String {
     if path.starts_with('~') {
         path.to_owned()

@@ -1,5 +1,3 @@
-//! What is said after the daemon did something.
-
 use nook_client::text::one_line;
 use nook_protocol::hold;
 use nook_protocol::protocol::Response;
@@ -40,14 +38,13 @@ pub(crate) fn what_it_waits_for(task: &TaskReport) -> &'static str {
     }
 }
 
-/// What follows after it was said that a conversation started for this `reason`: that a disk is
-/// short, or nothing.
+/// Empty unless a disk is short.
 pub(super) fn but_short(reason: &str) -> String {
     let warning = hold::warning(reason).map(one_line);
     warning.map_or_else(String::new, |warning| format!(" But {warning}."))
 }
 
-/// Where a task is that is not on the board anymore, for [`fill`].
+/// For [`fill`].
 pub(crate) const SHOWS_CLOSED: &str = "<closed> shows the closed tasks.";
 
 fn said_of_stop(task: &TaskReport) -> Bottom {
@@ -63,8 +60,7 @@ fn said_of_stop(task: &TaskReport) -> Bottom {
     }
 }
 
-/// What is said after the daemon did something. `goes_on` is whether an approved task
-/// can get a pull request.
+/// `goes_on` is whether an approved task can get a pull request.
 pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bottom {
     let (task, dropped) = match response {
         Response::Task(task) => (task, None),

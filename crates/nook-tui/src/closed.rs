@@ -1,5 +1,3 @@
-//! The list of the closed tasks, as a dialog over the board.
-
 use nook_client::clock::Now;
 use nook_protocol::task::{Task, TaskId};
 
@@ -19,7 +17,7 @@ use crate::view::list::{project_width, widths};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-/// The list, while it is open. The details of a task can be open over it.
+/// The details of a task can be open over it.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Closed {
@@ -32,7 +30,6 @@ pub(crate) struct Closed {
 }
 
 impl App {
-    /// Shows the list in place of what is open over the board.
     pub(crate) fn open_closed(&mut self) {
         self.details = None;
         self.close_talk();
@@ -85,7 +82,6 @@ impl App {
         self.step_closed(if down { half } else { -half });
     }
 
-    /// Does what a key does in the list that cannot be changed.
     pub(crate) fn closed_key(&mut self, code: KeyCode) {
         if code != KeyCode::Esc {
             return self.other_key(code);
@@ -96,7 +92,6 @@ impl App {
         }
     }
 
-    /// Does `action` in the list. Returns whether it is one of its own.
     pub(crate) fn closed_does(&mut self, action: KeyAction) -> bool {
         match action {
             KeyAction::Back => self.closed = None,
@@ -113,9 +108,8 @@ impl App {
     }
 }
 
-/// Draws the list over the faded `screen`. Returns the last row in the frame, with an
-/// empty one above it for a message. Draws nothing if there is no room or the list is
-/// not open.
+/// Returns the last row in the frame, with an empty one above it for a message. Draws nothing if
+/// there is no room or the list is not open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
     let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
     let frame = frame_in(screen, app.layout, &space.link)?;
@@ -124,7 +118,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let plural = if tasks.len() == 1 { "" } else { "s" };
     let heading = format!("Closed  {} task{plural}", tasks.len());
     let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
-    // Above the last row is an empty one for a message, and one is below the note.
+    // The empty row above the last one is for a message.
     let last = inner.row(inner.height.saturating_sub(1));
     inner.take_bottom(ui.last_rows());
     let note = inner.take_top(2).row(0).inset();
@@ -177,8 +171,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     Some(last)
 }
 
-/// One task, with the name of its project in a column of its own, if that has a width. Half of
-/// the row is for the title, and the rest for how it ended.
+/// The name of the project has a column of its own, if that has a width. Half of the row is for the
+/// title.
 fn closed_row(
     ui: &mut Ui<'_>,
     row: Rect,

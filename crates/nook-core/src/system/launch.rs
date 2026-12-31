@@ -1,24 +1,19 @@
-//! Starting a step so that its command runs only once its process group is recorded.
+//! Starting a step so that its command runs only once its process group is recorded. If the daemon
+//! were killed in between, the next one would not know the group, and the command would go on.
 //!
-//! If the daemon were killed after the command started and before the group was recorded, the next
-//! daemon would not know the group, and the command would go on. So the process first runs `nook`
-//! itself, which [waits](wait) for the daemon and then becomes the command with `exec`. It keeps
-//! its ID, its group, its session, its terminal, and its files. If the daemon is gone, the process
-//! ends, and the command never runs.
+//! So the process first runs `nook` itself, which [waits](wait) for the daemon and then becomes the
+//! command with `exec`. It keeps its ID, group, session, terminal, and files. The two talk through
+//! a pair of sockets, and that of the process is its standard input until the command starts. If
+//! the daemon is gone, its socket is closed, and the command never runs. No other process inherits
+//! that one, see [`spawn`](crate::system::spawn).
 //!
-//! The two talk through a pair of sockets. That of the process is its standard input until the
-//! command starts, so nothing else has to be passed on. That of the daemon closes with the daemon,
-//! and no other process inherits it, see [`spawn`](crate::system::spawn).
+//! `nook` starts without any variable, and gets those of the command through the socket. Some, such
+//! as `DYLD_INSERT_LIBRARIES` and `LD_PRELOAD`, let the system load a library into each program
+//! that starts, which would be code of the project in `nook`. In the arguments, others could read
+//! them.
 //!
-//! `nook` itself starts without any variable, and gets those of the command through the socket.
-//! Some of them, such as `DYLD_INSERT_LIBRARIES` and `LD_PRELOAD`, let the system load a library
-//! into each program that starts. It would be code of the project in `nook`, or the setup has yet
-//! to build it, and then `nook` could not start. No list says which variables do that, so none is
-//! passed. In the arguments, others could read them.
-//!
-//! The process waits after `exec` and not between `fork` and `exec`. There, it would still have
-//! every file of the daemon, such as its lock and the sockets of the other steps, and only `unsafe`
-//! code could make it wait.
+//! The process waits after `exec`, because between `fork` and `exec` it would still have every file
+//! of the daemon, such as its lock.
 
 pub(crate) mod program;
 #[cfg(test)]
@@ -41,14 +36,11 @@ use crate::system::error::describe_exit;
 use wait::{GO, NAME, ON_TERMINAL, STARTS, WITHOUT_INPUT};
 
 pub(crate) enum Output {
-    // Its standard output and its standard error. It gets no input.
+    // Standard output and standard error, without an input.
     To([Stdio; 2]),
-    /// Its input too.
     Terminal(Pts),
 }
 
-/// The command that waits in `nook` before it becomes `command`. It has no environment, see
-/// [`Launch::new`].
 pub(crate) fn waiting(nook: &Path, command: &Command, output: Output) -> (Command, Option<Pts>) {
     let command = command.as_std();
     let mut waits = Command::new(nook);
@@ -70,8 +62,8 @@ pub(crate) fn waiting(nook: &Path, command: &Command, output: Output) -> (Comman
     (waits, terminal)
 }
 
-/// What the daemon writes to let the process run `command`: the length of its environment, the
-/// environment with a NUL after each name and each value, and [`GO`].
+/// The length of the environment, the environment with a NUL after each name and each value, and
+/// [`GO`].
 fn message(command: &std::process::Command) -> io::Result<Vec<u8>> {
     let mut environment = Vec::new();
     let variables = command.get_envs();
@@ -88,7 +80,7 @@ fn message(command: &std::process::Command) -> io::Result<Vec<u8>> {
     Ok([&len[..], &environment, &[GO]].concat())
 }
 
-/// If this is dropped, the process ends, and its command never runs.
+/// If this is dropped, the command never runs.
 #[derive(Debug)]
 pub(crate) struct Launch {
     program: OsString,
@@ -97,8 +89,8 @@ pub(crate) struct Launch {
 }
 
 impl Launch {
-    /// The other end of `socket` goes to the process. The command gets the environment that was set
-    /// for it and nothing else. Must be called inside a Tokio runtime.
+    /// The other end of `socket` goes to the process. The command gets only the environment that
+    /// was set for it. Must be called inside a Tokio runtime.
     pub(crate) fn new(
         command: &Command,
         socket: std::os::unix::net::UnixStream,
@@ -113,10 +105,10 @@ impl Launch {
         })
     }
 
-    /// Lets the command run, and waits until it does. If this is dropped before the process has got
-    /// the whole message, the command never runs.
+    /// Waits until the command runs. If this is dropped before the process has got the whole
+    /// message, the command never runs.
     pub(crate) async fn let_go(mut self) -> Result<Launched, Error> {
-        // If the process has ended, this can fail, and the answer is empty.
+        // Fails if the process has ended. The answer is empty then.
         let _ = self.socket.write_all(&self.message).await;
         let mut answer = Vec::new();
         let _ = self.socket.read_to_end(&mut answer).await;

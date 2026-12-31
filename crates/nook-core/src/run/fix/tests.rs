@@ -33,7 +33,6 @@ fn what_was_added_after_the_plan_comes_last_and_the_text_stays_short_enough() {
 #[test]
 fn a_log_gets_the_room_that_there_is_in_whole_lines_and_says_what_is_missing() {
     let text = "ä first\nsecond\n\nlast";
-    // Each line has 5 bytes before it.
     for (room, kept) in [
         (100, text),
         (38, text),

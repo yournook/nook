@@ -92,7 +92,6 @@ fn a_task_that_nook_queued_is_left_until_a_person_decides_or_the_pull_request_is
     assert_eq!(waiting.state, TaskState::Waiting);
     assert!(waiting.is_left_in_the_queue() && waiting.needs_person());
 
-    // Nothing waits here.
     let failed = closed(TaskState::Failed);
     assert!(!failed.is_left_in_the_queue());
 

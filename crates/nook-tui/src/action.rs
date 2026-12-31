@@ -1,5 +1,3 @@
-//! What a person can do to a task.
-//!
 //! Which action a task allows is not decided here: [`Task`] says it for every client.
 
 use nook_protocol::cause::ActionKind;
@@ -21,10 +19,9 @@ pub(crate) enum Action {
     Fix,
     Resume,
     Retry,
-    /// Change what a task is asked that has not started, or add to what its next automatic retry
-    /// is told.
+    /// Before the start, or for the next automatic retry.
     Prompt,
-    /// Keep Nook from resuming it by itself once a usage limit is over.
+    /// No automatic resume once a usage limit is over.
     NoResume,
     Update,
     Recheck,
@@ -54,7 +51,7 @@ impl Action {
         Self::Drop,
     ];
 
-    /// What the core calls it. `None` for what the task offers whether or not the core says that it
+    /// `None` for what the task offers whether or not the core says that it
     /// [helps](nook_protocol::cause).
     pub(crate) fn kind(self) -> Option<ActionKind> {
         Some(match self {
@@ -94,8 +91,7 @@ impl Action {
         all
     }
 
-    /// Whether this is a resume of a task that has a result to decide about, such as one that
-    /// passed. It is one of the things that are done less often then.
+    /// Whether this is a resume of a task that has a result to decide about.
     pub(crate) fn is_beside_a_decision(self, overview: &Task) -> bool {
         self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
     }
@@ -107,8 +103,7 @@ impl Action {
         ) || self.is_beside_a_decision(overview)
     }
 
-    /// What `key` does to the task `overview`, or would do if the task allowed it. What stops a
-    /// task that works also stops the plan to resume one.
+    /// What stops a task that works also stops the plan to resume one.
     pub(crate) fn of_key(key: KeyAction, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
         if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
@@ -137,7 +132,7 @@ impl Action {
         }
     }
 
-    /// One word for it, which is also its command after `:`.
+    /// Also its command after `:`.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Approve => "approve",
@@ -159,7 +154,6 @@ impl Action {
         }
     }
 
-    /// A small button for it, for the task `overview`.
     pub(crate) fn button(self, overview: &Task, keys: &Keys) -> Button {
         let name = match self {
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
@@ -171,13 +165,11 @@ impl Action {
         Button::of(keys, self.key(), sentence(name))
     }
 
-    /// Whether the task has an open pull request that cannot be merged now.
     pub(crate) fn merge_waits(overview: &Task) -> bool {
         Self::Close.is_possible(overview) && !Self::Merge.is_possible(overview)
     }
 
-    /// The button for a [merge that waits](Self::merge_waits). Its key says why. The small one has
-    /// to fit beside the others in 80 columns.
+    /// Its key says why. The small one has to fit beside the others in 80 columns.
     pub(crate) fn waiting_merge(overview: &Task, is_small: bool, keys: &Keys) -> Option<Button> {
         let name = if is_small {
             "No merge"
@@ -211,7 +203,6 @@ impl Action {
         }
     }
 
-    /// The color of its dialog and of its large button.
     pub(crate) fn hue(self) -> Hue {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,

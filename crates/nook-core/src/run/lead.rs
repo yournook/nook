@@ -1,10 +1,6 @@
-//! The lead of a project: an agent that a person talks with outside of any task, as if they had
-//! started it in the project themselves. nook only shows it and keeps its terminal.
-//!
-//! The program goes on when the person leaves, and ends when they end it, clear the conversation,
-//! or remove the project, or with the daemon. The scheduler does that, in
-//! `service/scheduler/lead.rs`. A lead is no task and takes no slot of one. What its processes may
-//! ask the daemon for is in [`crate::service::peer`].
+//! The lead of a project: an agent that a person talks with outside of any task. It is no task and
+//! takes no slot of one. The program goes on when the person leaves. What its processes may ask the
+//! daemon for is in [`crate::service::peer`].
 
 use std::collections::HashMap;
 use std::fs;
@@ -26,8 +22,8 @@ use crate::run::terminal::{Attachment, Terminal, TerminalSize};
 use crate::system::files::is_gone;
 use crate::system::private;
 
-/// The commands before which a lead always asks the person, each with `*` for any text: the path of
-/// `nook` or `--host` can stand before the rest. They send the requests that
+/// A lead always asks the person before these. `*` stands for any text, because the path of `nook`
+/// or `--host` can stand before the rest. They send the requests that
 /// [`Request::allowed`](crate::service::protocol::Request::allowed) gives a lead only with a yes.
 pub const ASKS_BEFORE: [&str; 6] = [
     "*nook* task approve *",
@@ -38,7 +34,7 @@ pub const ASKS_BEFORE: [&str; 6] = [
     "*nook* issue agree *",
 ];
 
-/// What a lead is told, if its kind of agent has a way for that.
+/// What a lead is told, if its kind of agent has a way.
 pub(crate) const ABOUT: &str = "\
 You run in a project of nook, which gives tasks to coding agents, each in a worktree of its own, and \
 checks what they made. You can use it with these commands, and `--help` says more about each:
@@ -49,21 +45,19 @@ To approve, reject, merge, close, or drop a task and to agree to the text of an 
 person. Before such a command, show them what it would do and why. Then run it by itself, without a \
 script: they are asked.";
 
-/// `lead.json`, what the next start and the next daemon have to know.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Record {
     pub(crate) agent: String,
     pub(crate) kind: Option<Kind>,
-    /// The account in which the conversation began.
     pub(crate) account: Option<AccountUsed>,
-    /// The ID of the conversation, unless there is none to go on in.
+    /// `None` if there is no conversation to go on in.
     pub(crate) session: Option<String>,
     /// The program, from before it runs until nothing of it is left.
     pub(crate) process: Option<ProcessGroupStarted>,
 }
 
 impl Record {
-    /// `None` if there is none.
+    /// `None` without a file.
     pub(crate) fn read(file: &Path) -> Result<Option<Self>, Error> {
         let failed = |error: Box<dyn std::error::Error + Send + Sync>| {
             let what = format!(
@@ -81,7 +75,7 @@ impl Record {
         }
     }
 
-    /// Whoever reads `file` finds all of the record or all of the last one.
+    /// A reader finds all of the record or all of the last one.
     pub(crate) fn write(&self, file: &Path) -> Result<(), Error> {
         let text = serde_json::to_vec(self).expect("names and numbers are valid JSON");
         private::create_parent(file)
@@ -89,7 +83,6 @@ impl Record {
             .map_err(|error| Error::failed(format!("could not write {}", file.display()), error))
     }
 
-    /// `None` if the ID is not known.
     pub(crate) fn conversation(&self) -> Option<Conversation> {
         Some(Conversation {
             agent: self.agent.clone(),
@@ -101,7 +94,7 @@ impl Record {
     }
 }
 
-/// The program of a lead, from right before it starts until its end is recorded.
+/// A program is there from right before it starts until its end is recorded.
 #[derive(Debug)]
 pub(crate) struct Program {
     pub(crate) terminal: Terminal,
@@ -118,7 +111,7 @@ impl Program {
         })
     }
 
-    /// Whether its screen shows that it does something, so that an end would interrupt it.
+    /// Whether its screen shows work that an end would interrupt.
     fn works(&self) -> bool {
         let now = SystemTime::now();
         let activity = self.terminal.watch.activity();
@@ -138,7 +131,6 @@ impl Program {
         self.ends.store(true, Ordering::SeqCst);
     }
 
-    /// Ends it, whatever it does. Returns at once.
     pub(crate) fn stop(&self) {
         self.set_ending();
         self.terminal.finish();
@@ -150,7 +142,6 @@ impl Program {
 
     pub(crate) async fn until_over(&self) {
         let mut over = self.over.subscribe();
-        // It fails only without the sender, which is in here.
         let _ = over.wait_for(|&yes| yes).await;
     }
 }
@@ -158,7 +149,6 @@ impl Program {
 /// Held by whoever starts or clears a lead, or removes its project.
 pub(crate) type Alone = OwnedMutexGuard<()>;
 
-/// The place of the lead of one project.
 #[derive(Debug, Default)]
 pub(crate) struct Seat {
     alone: Arc<tokio::sync::Mutex<()>>,
@@ -183,7 +173,6 @@ impl Seat {
     }
 }
 
-/// The seats, and what runs for them.
 #[derive(Debug, Default)]
 pub(crate) struct Leads(Mutex<State>);
 
@@ -215,15 +204,14 @@ impl Leads {
         Ok(())
     }
 
-    /// How many leads are in the middle of something.
     pub(crate) fn working(&self) -> u32 {
         let state = lock(&self.0);
         let working = state.seats.values().filter(|seat| seat.works()).count();
         u32::try_from(working).unwrap_or(u32::MAX)
     }
 
-    /// Ends all programs and starts no other one from now on, unless one is in the middle of
-    /// something or just starts. Returns whether they end, without waiting for that.
+    /// Closes nothing if a program is in the middle of something or just starts. Returns whether
+    /// the programs end, without waiting for that.
     pub(crate) fn close_unless_busy(&self) -> bool {
         let mut state = lock(&self.0);
         let mut held = Vec::new();
@@ -240,7 +228,7 @@ impl Leads {
         true
     }
 
-    /// Starts nothing from now on, and returns what still runs. To drop it ends that.
+    /// Returns the programs that still run. To drop them ends them.
     pub(crate) fn close(&self) -> JoinSet<()> {
         let mut state = lock(&self.0);
         state.is_closed = true;

@@ -1,21 +1,18 @@
-//! What is recorded about the note of an agent.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::NoteLeft`](crate::event::Event::NoteLeft): what the agent wants the user to
-/// know, from its last message. The agent wrote it, so it can be wrong.
+/// The data of [`Event::NoteLeft`](crate::event::Event::NoteLeft). The agent wrote it, so it can be
+/// wrong.
 ///
 /// Recorded once for a run, after the agent has ended, and once more after the same run let it
 /// solve a conflict. The last one of a run counts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentNote {
-    /// The text, which is never blank and has no control characters other than line
-    /// breaks.
+    /// This is never blank and has no control characters other than line breaks.
     pub text: String,
-    /// Whether the note was too long and only its beginning is here.
+    /// Only its beginning is here then.
     pub is_cut: bool,
-    /// Whether the note had its beginning and its end. Without one of them, `text` can
-    /// have more of the last message than what was meant as the note.
+    /// Without its beginning or its end, `text` can have more of the last message than what was
+    /// meant as the note.
     pub is_complete: bool,
 }
 

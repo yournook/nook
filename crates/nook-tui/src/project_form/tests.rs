@@ -16,7 +16,6 @@ use crate::ui::Does;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
-/// That the repository in `folder` is added once its `nook.toml` was shown.
 fn wanted(folder: PathBuf) -> Work {
     Work::Add(MachineId::FIRST, folder, File::Show(None))
 }
@@ -35,8 +34,7 @@ fn form(app: &App) -> &ProjectForm {
     app.project_form.as_ref().expect("a dialog is open")
 }
 
-/// The list has the keys and `n` opened the dialog that adds a project, which
-/// found the repositories of the design.
+/// The dialog found the repositories of the design.
 fn adding() -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, "\u{10}n");
@@ -47,7 +45,6 @@ fn adding() -> App {
     app
 }
 
-/// The list has the keys on the shown project, and `key` opened its dialog.
 fn about(key: char) -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, &format!("\u{10}{key}"));
@@ -66,7 +63,6 @@ fn rows(app: &App) -> Vec<String> {
         .collect()
 }
 
-/// What the thread was asked to do.
 fn work(app: &mut App) -> Work {
     let asks = std::mem::take(&mut app.asks);
     match <[Ask; 1]>::try_from(asks).map(|[ask]| answers::asked(ask)) {
@@ -76,8 +72,7 @@ fn work(app: &mut App) -> Work {
     }
 }
 
-/// The projects of the app as the registry would list them, each with its label, but
-/// not the project `without`. An empty `without` leaves none out.
+/// As the registry would list them. An empty `without` leaves none out.
 fn listed(app: &App, without: &str) -> Vec<(Project, String)> {
     let all = app.spaces.iter();
     let all = all.filter(|space| space.project.name.as_str() != without);
@@ -224,7 +219,6 @@ fn a_relative_path_is_not_offered_and_enter_says_how_a_path_begins() {
         screen.contains(&format!("Nothing found. {PATH_HINT}")),
         "{screen}"
     );
-    // Writing again takes the error away.
     type_keys(&mut app, "/");
     assert_eq!(form(&app).error, None);
 }
@@ -289,7 +283,7 @@ fn the_arrows_move_in_the_name_while_it_has_the_keys() {
     assert_eq!(written(&app), format!("{before}x{last}"));
 }
 
-/// The lines that the dialog can do without leave it only while there is no room for them.
+/// Lines leave the dialog only while there is no room for them.
 #[test]
 fn the_dialog_of_a_project_has_the_whole_height_until_all_of_it_fits() {
     let rows = |height| {
@@ -550,7 +544,6 @@ fn the_project_from_before_that_is_removed_makes_escape_act_like_enter() {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, "\u{10}j");
     assert_eq!(app.choosing, Some(Entry::Project(name("app"))));
-    // The dialog is open and the project from before is removed meanwhile.
     type_keys(&mut app, "D");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();

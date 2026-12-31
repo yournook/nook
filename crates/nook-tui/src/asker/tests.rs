@@ -25,7 +25,6 @@ fn draft() -> Draft {
     }
 }
 
-/// The group that the project `shop` is in.
 fn all() -> ProjectGroup {
     ProjectGroup {
         id: "group-1".parse().unwrap(),
@@ -34,7 +33,6 @@ fn all() -> ProjectGroup {
     }
 }
 
-/// What a daemon says that has the project `shop` and does everything that it is asked.
 fn agree(request: &Request) -> Response {
     let listed = || ListedProject {
         project: project("shop"),
@@ -93,8 +91,6 @@ fn agree(request: &Request) -> Response {
     }
 }
 
-/// What comes of `want` with a daemon that says what `answer` gives, and what it was
-/// asked.
 fn get(
     want: Want,
     answer: impl Fn(&Request) -> Response + Send + 'static,
@@ -193,7 +189,6 @@ fn the_list_is_read_again_after_each_change() {
             assert_eq!(nook_toml.is_some(), writes, "{work:?}");
         }
 
-        // A daemon that says anything else has not done it.
         let (got, _) = get(Want::Projects(work.clone()), |_| Response::Pong);
         assert!(got.is_err(), "{work:?}");
     }
@@ -218,7 +213,6 @@ fn a_file_is_shown_before_the_project_is_added() {
         assert_eq!(asked.len(), 1, "nothing is added: {asked:?}");
     }
 
-    // A repository that needs no file is added at once.
     let (got, _) = get(adding(File::Show(None)), |request| match request {
         Request::ProposeProject { .. } => Response::ProjectProposed { file: None },
         request => agree(request),

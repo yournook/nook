@@ -7,8 +7,8 @@ use nook_agent::{
     Told, UsageQuery,
 };
 
-/// The adapter of an agent that takes only the last `--settings`, one of the settings from a
-/// file, and one from a variable. So it adds something in every way that there is.
+/// It takes only the last `--settings`, one of the settings from a file, and one from a variable.
+/// So it adds something in every way that there is.
 #[derive(Debug)]
 pub struct OtherAgent;
 
@@ -38,7 +38,7 @@ impl Adapter for OtherAgent {
         )
     }
 
-    /// Puts the `--settings` of the user into those of Nook, before all other arguments. A
+    /// The `--settings` of the user go into those of Nook, before all other arguments. A
     /// `--settings` without a value is an error.
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
         let mut start = Start::default();

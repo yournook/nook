@@ -24,12 +24,10 @@ impl Fixture {
         }
     }
 
-    /// Something in the directory for the temporary files of the project.
     fn path(&self, path: &str) -> PathBuf {
         self.home.nook_dir().join("tmp/app").join(path)
     }
 
-    /// A worktree with a file in it that was moved out of its place.
     fn moved(&self) -> PathBuf {
         let worktree = self.home.path().join("worktree");
         fs::create_dir_all(worktree.join("src")).unwrap();
@@ -42,7 +40,7 @@ impl Fixture {
     }
 }
 
-/// A person dropped the task, retried it, and dropped it again before the first worktree was gone.
+/// A person can drop a task, retry it, and drop it again before the first worktree is gone.
 #[test]
 fn every_worktree_that_was_taken_goes_and_nothing_that_a_link_leads_to() {
     let fixture = Fixture::new();
@@ -52,7 +50,6 @@ fn every_worktree_that_was_taken_goes_and_nothing_that_a_link_leads_to() {
     for number in ["1", "2"] {
         let moved = fixture.moved();
         symlink(&mine, moved.join("link")).unwrap();
-        // As Go does with its modules.
         let read_only = fs::Permissions::from_mode(0o500);
         fs::set_permissions(moved.join("src"), read_only).unwrap();
         assert!(fixture.take(&moved));

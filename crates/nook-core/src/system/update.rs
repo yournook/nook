@@ -1,8 +1,8 @@
-//! Whether there is a newer version of nook, as far as was asked.
+//! Whether there is a newer version of nook.
 //!
 //! A command [looks](look) into a file for the last answer, and never waits for a new one. If the
-//! last question is a day old, the command lets another process ask, which
-//! [keeps the answer](keep_answer) for a later command.
+//! last question is a day old, it lets another process ask, which [keeps the answer](keep_answer)
+//! for a later command.
 
 use std::fmt;
 use std::fs::{File, TryLockError};
@@ -18,14 +18,10 @@ use crate::system::private;
 
 const ASK_EVERY: Duration = Duration::from_hours(24);
 
-/// Three numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version([u64; 3]);
 
 impl Version {
-    /// The version of this nook.
-    ///
-    /// Never, because every test of an update reads [`VERSION`](crate::VERSION) with it.
     #[must_use]
     pub fn own() -> Self {
         crate::VERSION.parse().expect("it is three numbers")
@@ -54,7 +50,6 @@ impl fmt::Display for Version {
 /// The `[update]` section, which only `~/.nook/nook.toml` can have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Update {
-    /// Whether nook asks once a day if there is a newer version.
     pub check: bool,
 }
 
@@ -68,18 +63,14 @@ impl Default for Update {
 struct State {
     /// In seconds since 1970.
     asked_at: Option<u64>,
-    /// As of the last answer.
     newest: Option<Version>,
-    /// Whether the user has read of that answer.
     is_told: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Found {
-    /// A version that is newer than this one, which the user has not read of since the last
-    /// answer.
+    /// `None` if the user has read of it since the last answer.
     pub newer: Option<Version>,
-    /// The question counts as asked.
     pub is_due: bool,
 }
 
@@ -97,8 +88,8 @@ impl State {
     }
 }
 
-/// Looks for the last answer, and records that the user reads of it and that somebody asks again,
-/// if [`Found`] says so. Another command that looks at the same time finds nothing.
+/// Records that the user reads of the answer and that somebody asks again, if [`Found`] says so.
+/// Another command that looks at the same time finds nothing.
 pub fn look(nook: &NookDir, now: SystemTime) -> io::Result<Found> {
     let mut file = open(nook)?;
     match file.try_lock() {
@@ -128,7 +119,6 @@ pub fn keep_answer(nook: &NookDir, newest: Version) -> io::Result<()> {
     file.unlock()
 }
 
-/// The file is locked while it is used. Creates no directory.
 fn open(nook: &NookDir) -> io::Result<File> {
     let mut options = private::file();
     options.read(true).write(true).truncate(false);

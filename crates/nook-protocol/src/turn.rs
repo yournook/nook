@@ -1,16 +1,12 @@
-//! Whose turn it is in a conversation with an agent.
-
 use std::time::{Duration, SystemTime};
 
-/// How long an agent that works can be quiet. While it works, it moves its screen more
-/// often than this.
+/// While an agent works, it moves its screen more often than this.
 const QUIET: Duration = Duration::from_secs(2);
 
 /// How long after a key or another size the agent only draws the answer to it, which
 /// is no work.
 const ECHO: Duration = Duration::from_millis(500);
 
-/// Whose turn it is, from the output of the agent and the input of the user.
 #[derive(Debug, Clone)]
 pub struct Turn {
     /// When the agent last did something on its own, or got a message.
@@ -20,7 +16,7 @@ pub struct Turn {
 }
 
 impl Turn {
-    /// The turn of the user, for an agent that begins to draw at `now`.
+    /// It is the turn of the user while the agent begins to draw.
     #[must_use]
     pub fn new(now: SystemTime) -> Self {
         Self {
@@ -43,7 +39,7 @@ impl Turn {
         self.active_at = Some(now);
     }
 
-    /// Takes in that the agent printed something. Returns whether that is work.
+    /// Returns whether what the agent printed is work.
     pub fn printed(&mut self, now: SystemTime) -> bool {
         let is_work = self.works(now) || !is_within(Some(self.stirred_at), ECHO, now);
         if is_work {
@@ -53,8 +49,7 @@ impl Turn {
     }
 }
 
-/// Whether `now` is less than `time` after `since`. A clock that was set back does not
-/// make it longer.
+/// A clock that was set back does not make the time longer.
 #[must_use]
 pub fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool {
     since.is_some_and(|since| now.duration_since(since).is_ok_and(|ago| ago < time))

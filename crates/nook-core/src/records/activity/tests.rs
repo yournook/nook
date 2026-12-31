@@ -73,7 +73,6 @@ fn a_session_tells_when_the_agent_printed_and_that_it_waits() {
     assert!(session.activity(at(22_000)).waits_for_user);
     session.typed(b"\r", at(23_000));
     assert!(!session.activity(at(23_000)).waits_for_user);
-    // It has work now, and nothing tells how it looks while it works.
     assert!(!session.activity(at(90_000)).waits_for_user);
 }
 
@@ -110,7 +109,6 @@ fn what_an_agent_draws_for_another_size_is_no_work() {
         if is_resized {
             session.resized(at(20_000));
         }
-        // For 2.1 seconds, of which 1.7 are longer after the size than an answer to it.
         for now in (20_100..=22_200).step_by(100) {
             session.printed(at(now));
         }
@@ -152,7 +150,6 @@ fn a_watch_looks_at_the_session_while_there_is_one_and_at_the_logs_otherwise() {
         watch.begin_session(has_work);
         let nothing = watch.activity().unwrap();
         assert_eq!(nothing.last_output, None);
-        // A clone looks at the same session.
         watch.clone().in_session(|session, _| {
             let long_ago = at(0);
             session.printed(long_ago);
@@ -194,7 +191,6 @@ fn a_watch_tells_of_the_last_operation_only_while_an_agent_works_on_its_own() {
     assert_eq!(last_operation(), None, "a gate has no operations");
 }
 
-/// Whether what a client sent, in these parts, has a message in it.
 fn has_message(parts: &[&str]) -> bool {
     let mut session = Session::new(at(0), false);
     for part in parts {
@@ -214,11 +210,9 @@ fn a_line_with_text_is_a_message_once_it_is_sent() {
         &["fix it\r"],
         &["g", "o", "\r"],
         &["\x1b[200~a\rb\x1b[201~", "\r"],
-        // It can choose an entry or bring back an earlier line.
         &["\x1b[A", "\r"],
         &["exit 3\r"],
         &["more\rexit\r"],
-        // The terminal answers in the middle of a line.
         &["go", "\x1b[?1;2c", "\r"],
         &["\x1b[?1;2cgo\r"],
         &["ab\x7f\r"],

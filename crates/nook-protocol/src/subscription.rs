@@ -1,5 +1,3 @@
-//! The tasks of one project, kept up to date from its events by a client that follows them.
-
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
@@ -15,27 +13,19 @@ use crate::task::{NotClosed, Task, TaskId, TaskState};
 
 pub(crate) mod protocol;
 
-/// How many slots a project has and how many are in use, in a subscription.
-///
-/// `used` is counted when the message is made. It can be ahead of the events
-/// that the client has received, which then show the same tasks starting or
-/// ending. A new `max_parallel` in a `nook.toml` shows with the
-/// next event, because nothing else makes the subscription read the files again.
+/// The tasks in `used` are counted when the message is made, so it can be ahead of the events that
+/// the client has received. A new `max_parallel` in a `nook.toml` shows with the next event,
+/// because nothing else makes the subscription read the files again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slots {
-    /// The limit from the settings of the project, or `None` if they could not be
-    /// read.
+    /// `None` if the settings could not be read.
     pub max_parallel: Option<NonZeroUsize>,
-    /// The number of tasks that are Preparing, Running, or Verifying, without the
-    /// conversations.
+    /// The Preparing, Running, and Verifying tasks, without the conversations.
     pub used: u32,
 }
 
-/// What a client that follows a project knows: its tasks, its slots, whether it is stopped, and
-/// how far its issues are read, kept up to date from the messages of a `Subscription`.
-///
-/// It takes in an event as the event store does, so that after a snapshot and the events
-/// that follow, both know the same tasks.
+/// What a client that follows a project knows, kept up to date from the messages of a
+/// `Subscription`. It takes in an event as the event store does, so that both know the same tasks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
@@ -48,10 +38,7 @@ pub struct LiveTasks {
 }
 
 impl LiveTasks {
-    /// Takes in the next message of a subscription. A snapshot replaces the
-    /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, `no_room`, and `tasks_not_closed` replace what they are about. Any other
-    /// message is ignored.
+    /// Takes in the next message of a subscription. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -97,7 +84,7 @@ impl LiveTasks {
         is_full.then(|| Box::new(Hold::Slots { limit }))
     }
 
-    /// Every task, ordered by ID.
+    /// Ordered by ID.
     pub fn tasks(&self) -> impl Iterator<Item = &Task> {
         self.tasks.values()
     }
@@ -107,7 +94,6 @@ impl LiveTasks {
         self.tasks.get(&id)
     }
 
-    /// The last task that was started from `issue` and is not closed.
     #[must_use]
     pub fn open_task_of(&self, issue: &Issue) -> Option<&Task> {
         let is_of_it = |task: &&Task| {

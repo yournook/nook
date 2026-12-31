@@ -1,8 +1,7 @@
-//! Every stop and start of a task, near the end of its details.
+//! Every stop and start of a task.
 //!
-//! The number in the heading comes with the results, which count the stops while they read the
-//! events anyway. The history itself can be long, so it is read only while its item is chosen, and
-//! again after each event of the task. An older daemon does not count them, so there is no heading.
+//! The history can be long, so it is read only while its item is chosen, and again after each event
+//! of the task. An older daemon does not count the stops, so there is no heading.
 
 use std::mem;
 
@@ -35,7 +34,7 @@ pub(super) fn section(stops: u32) -> Option<Section> {
 pub(super) struct History {
     timeline: Timeline,
     failure: Option<String>,
-    /// Whether its text was made for a narrow place, and on which day, unless there is a newer
+    /// Whether it was made for a narrow place, and on which day. `None` if there is a newer
     /// history.
     made_for: Option<(bool, Option<String>)>,
     entries: Vec<usize>,
@@ -50,7 +49,7 @@ fn kind(part: Part) -> LineKind {
     }
 }
 
-/// The line after a change that shows what `line` did before, if each has the entries of its lines.
+/// The line after a change that shows what `line` did before.
 fn moved(before: &[usize], after: &[usize], line: usize) -> usize {
     let entry = before[line];
     let first = |entries: &[usize]| entries.partition_point(|&other| other < entry);
@@ -61,8 +60,7 @@ fn moved(before: &[usize], after: &[usize], line: usize) -> usize {
 }
 
 impl Details {
-    /// Takes in the history, or why it could not be read. An answer for something that was chosen
-    /// before has another number.
+    /// An answer for something that was chosen before has another number.
     pub(crate) fn take_history(&mut self, reading: u64, read: Result<Timeline, String>) {
         let Some(text) = self.text.as_mut().filter(|text| text.id == reading) else {
             return;
@@ -89,8 +87,7 @@ impl Details {
         }
     }
 
-    /// Makes the text of the history for so many `columns`, if it is chosen and was read. The user
-    /// stays at the entry where they were, or at the end.
+    /// The user stays at the entry where they were, or at the end.
     pub(crate) fn lay_out_history(&mut self, columns: usize, now: Now<'_>) {
         let Some(text) = &mut self.text else { return };
         let Some(history) = &mut text.history else {
@@ -130,7 +127,7 @@ impl Details {
         }
     }
 
-    /// That what is shown can lack the last entries, and why.
+    /// Why the last entries can be missing.
     pub(super) fn is_old_history(&self) -> Option<String> {
         let failure = self.text.as_ref()?.history.as_ref()?.failure.as_ref()?;
         Some(format!("The last entries can be missing: {failure}"))

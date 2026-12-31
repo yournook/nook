@@ -1,5 +1,3 @@
-//! What the branch and the worktree of a task have that no gate has seen, as the details show it.
-
 use nook_client::by_hand::in_the_way;
 use nook_protocol::by_hand::{CommitBy, CommitLine, NewCommit};
 use nook_protocol::status::TaskDetails;
@@ -53,7 +51,7 @@ fn item(line: &CommitLine, right: &str) -> Item {
     }
 }
 
-/// Who made the commit `hash` of the task, or nothing if it has no commit but those of the agent.
+/// Empty if the task has no commit but those of the agent.
 pub(super) fn made_by(details: &TaskDetails, hash: &str) -> &'static str {
     let by_hand = &details.commits_by_hand;
     let is_it = |commit: &&NewCommit| commit.line.hash == hash;

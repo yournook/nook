@@ -1,14 +1,10 @@
 //! How much of the plan of an agent is used.
 //!
-//! The agent itself is asked, see `run/usage/ask.rs`, in the way that the adapter of its kind
-//! knows. nook never reads its login and never calls the API of its maker, whose terms may not let
-//! other products use these credentials.
+//! The agent itself is asked. nook never reads its login and never calls the API of its maker,
+//! whose terms may not let other products use these credentials.
 //!
-//! The [`Meter`] asks only while a client watches: when the first one comes, once per [`INTERVAL`],
-//! and when a client wants it. After a failure it asks again sooner, see [`pause_after`]. All
-//! clients get the same answers, and nothing is kept once the last one has left. Each account of
-//! each kind of agent is asked on its own, so none waits for another. One that new agents do not
-//! use is asked only when a client wants it, because every question starts an agent.
+//! The [`Meter`] asks only while a client watches, and about an account that new agents do not use
+//! only when a client wants it, because every question starts an agent.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -28,11 +24,9 @@ mod ask;
 
 const INTERVAL: Duration = Duration::from_mins(5);
 
-/// The same after a first failure. Each one that follows doubles it, up to [`INTERVAL`].
+/// Each failure that follows doubles it, up to [`INTERVAL`].
 const FIRST_RETRY: Duration = Duration::from_mins(1);
 
-/// Ends the `runs` for accounts that are not `wanted` anymore. The others go on, so what they are
-/// asking is not lost.
 fn keep_wanted(runs: &mut Vec<((AccountKey, bool), AbortHandle)>, wanted: &[(AccountKey, bool)]) {
     for (_, run) in runs.extract_if(.., |(asked, _)| !wanted.contains(asked)) {
         run.abort();
@@ -47,7 +41,6 @@ pub(crate) struct Meter {
 }
 
 impl Meter {
-    /// Each account needs its own [`Meter::run`].
     pub(crate) fn new<K: Into<AccountKey>>(accounts: impl IntoIterator<Item = K>) -> Self {
         Self {
             usages: watch::Sender::new(accounts.into_iter().map(Usage::unknown).collect()),
@@ -55,7 +48,6 @@ impl Meter {
         }
     }
 
-    /// What is known of an account that was there stays.
     fn keep(&self, accounts: &[(AccountKey, bool)]) {
         self.usages.send_if_modified(|usages| {
             let of = |(key, _): &(AccountKey, bool)| {
@@ -69,8 +61,7 @@ impl Meter {
         });
     }
 
-    /// Lets `asker` ask every account that there is, also after that has changed. Never returns.
-    /// Dropping it kills the agents that are being asked.
+    /// Never returns. Dropping it kills the agents that are being asked.
     pub(crate) async fn run_all(self: Arc<Self>, asker: Asker) {
         let mut accounts = asker.accounts.watch();
         let mut tasks = JoinSet::new();
@@ -97,7 +88,6 @@ impl Meter {
         }
     }
 
-    /// Until the returned value is dropped.
     pub(crate) fn watch(self: &Arc<Self>, accounts: &Accounts) -> Watcher {
         self.watchers.send_modify(|count| *count += 1);
         let mut usages = self.usages.subscribe();
@@ -109,7 +99,6 @@ impl Meter {
         }
     }
 
-    /// Does nothing if that is going on or no client watches.
     pub(crate) fn refresh(&self) {
         if *self.watchers.borrow() > 0 {
             let keys: Vec<_> = self.usages.borrow().iter().map(Usage::key).collect();
@@ -119,7 +108,7 @@ impl Meter {
         }
     }
 
-    /// Lets `change` say whether it has changed the usage of the account `key`.
+    /// `change` says whether it has changed the usage.
     fn change(&self, key: AccountKey, change: impl FnOnce(&mut Usage) -> bool) {
         self.usages.send_if_modified(|usages| {
             let mut usages = usages.iter_mut();
@@ -127,10 +116,8 @@ impl Meter {
         });
     }
 
-    /// Calls `ask` for the usage of an account while a client watches: again and again if it
-    /// `is_chosen` for new agents, and only when a client wants it if not. It calls
-    /// [`Meter::set_asking`] itself once it knows that there is something to ask, and is dropped
-    /// when the last client leaves. Never returns.
+    /// `ask` calls [`Meter::set_asking`] itself once it knows that there is something to ask, and
+    /// is dropped when the last client leaves. Never returns.
     pub(crate) async fn run<A: Future<Output = Finding>>(
         &self,
         account: impl Into<AccountKey>,
@@ -198,20 +185,17 @@ impl Meter {
     async fn wait_until_asking(&self, key: AccountKey) {
         let mut usages = self.usages.subscribe();
         let is_asked = |usage: &Usage| usage.key() == key && usage.asking;
-        // It fails only if the sender is gone, which `self` has.
         let _ = usages.wait_for(|all| all.iter().any(is_asked)).await;
     }
 
-    /// Waits until there are clients that watch, or until there are none.
     async fn wait_for_watchers(&self, some: bool) {
         let mut watchers = self.watchers.subscribe();
-        // It fails only if the sender is gone, which `self` has.
         let _ = watchers.wait_for(|&count| (count > 0) == some).await;
     }
 }
 
 /// The usable accounts in `list` whose agent can tell its usage, each with whether new agents use
-/// it. A kind that can have only one account has the one that its agent finds by itself.
+/// it. A kind with only one account has the one that its agent finds by itself.
 fn to_ask(list: &AccountList) -> Vec<(AccountKey, bool)> {
     let kinds = Kind::all().filter(|kind| kind.usage().is_some());
     let accounts = kinds.flat_map(|kind| {
@@ -225,8 +209,6 @@ fn to_ask(list: &AccountList) -> Vec<(AccountKey, bool)> {
     accounts.collect()
 }
 
-/// How long to wait after the last of so many `failures` in a row: 1, 2, and 4 minutes, and then as
-/// long as after an answer.
 fn pause_after(failures: u32) -> Duration {
     match failures {
         0 => INTERVAL,
@@ -242,8 +224,6 @@ pub struct Watcher {
 }
 
 impl Watcher {
-    /// The usage of every account and the accounts as they are now, and then each time that
-    /// something of this has changed.
     pub(crate) async fn next(&mut self) -> (Vec<Usage>, AccountList) {
         // The branch of a sender that is gone would be disabled. The daemon has both.
         tokio::select! {

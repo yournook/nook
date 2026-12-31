@@ -1,43 +1,40 @@
-//! What is recorded about the issue of a task while the project follows its label.
-
 use serde::{Deserialize, Serialize};
 
 use super::known::{IssueRef, KnownIssueState};
 use crate::dependency::Blocker;
 use crate::queue::Priority;
 
-/// The data of [`Event::IssueChanged`](crate::event::Event::IssueChanged). The issue of a task is
-/// not on GitHub any more as it was when the task got it. The default is that nothing has changed.
+/// The data of [`Event::IssueChanged`](crate::event::Event::IssueChanged): how the issue differs
+/// from when the task got it. The default is that nothing has changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueChange {
     pub state: KnownIssueState,
-    /// Whether it has lost the label since the task was created. This stays if it gets the
-    /// label again, which then makes another task.
+    /// Since the task was created. This stays if the issue gets the label again, which then makes
+    /// another task.
     pub lost_label: bool,
     pub has_new_text: bool,
-    /// The issues that block it only since the task started, which does not wait for them.
+    /// These block it only since the task started, which does not wait for them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub new_blockers: Vec<IssueRef>,
-    /// The issues that blocked it when the task started and do not any more.
+    /// These blocked it when the task started and do not any more.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lost_blockers: Vec<IssueRef>,
-    /// Whether the task was dropped before it started because nobody has agreed to the new
-    /// text, or because that is too long for an agent. The issue gets another task once a
-    /// person has, or once it is short enough.
+    /// The task was dropped before it started because nobody has agreed to the new text, or because
+    /// that is too long for an agent. The issue gets another task once a person has, or once it is
+    /// short enough.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_agreement: bool,
 }
 
-/// The data of [`Event::BlockersChanged`](crate::event::Event::BlockersChanged). Other issues than
-/// before block that of a task that has not started, or something became of one of them. All of
-/// them are here as they are from then on.
+/// The data of [`Event::BlockersChanged`](crate::event::Event::BlockersChanged). The task has not
+/// started. All that block its issue are here as they are from then on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlockersChanged {
     pub blocked_by: Vec<Blocker>,
 }
 
-/// The data of [`Event::PriorityChanged`](crate::event::Event::PriorityChanged). The labels of the
-/// issue of a task that has not started give the task another priority than before.
+/// The data of [`Event::PriorityChanged`](crate::event::Event::PriorityChanged). The labels of its
+/// issue give a task that has not started another priority.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PriorityChanged {
     pub priority: Priority,
@@ -91,7 +88,6 @@ pub mod samples {
         }
     }
 
-    /// One in each status.
     #[must_use]
     pub fn sample_blockers() -> Vec<Blocker> {
         let task = TaskId::new(5).unwrap();

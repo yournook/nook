@@ -1,4 +1,4 @@
-//! Tasks and screens for the tests. What belongs to one feature is in its module.
+//! What belongs to one feature is in its module.
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -39,7 +39,7 @@ use ratatui::crossterm::event::{Event, KeyCode};
 use ratatui::layout::Rect;
 use unicode_segmentation::UnicodeSegmentation;
 
-// One line for each feature, sorted by name, and one in `features.rs`.
+// One line for each feature, sorted by name.
 mod accounts;
 mod activity;
 pub(crate) mod answers;
@@ -89,8 +89,8 @@ mod features;
 pub(crate) use by_hand::with_new_commits;
 pub(crate) use features::*;
 
-/// Text that is hard to draw, cut, and edit, by the name of its language. Its
-/// clusters are of one or several code points and up to 3 columns wide.
+/// Text that is hard to draw, cut, and edit. Its clusters are of one or several code points and up
+/// to 3 columns wide.
 pub(crate) const LANGUAGES: [(&str, &str); 9] = [
     ("half-width katakana", "ｶﾞｰﾄﾞを直すﾊﾟｰﾄ, ﾍﾟｰｼﾞとﾀﾞｯｼｭ"),
     (
@@ -115,11 +115,10 @@ pub(crate) const LANGUAGES: [(&str, &str); 9] = [
     ("flags", "🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷"),
 ];
 
-/// A prompt that takes two rows in the dialog for a new task.
+/// It takes two rows in the dialog for a new task.
 pub(crate) const LONG_PROMPT: &str = "Show a warning on the billing page when the trial of a \
                                       customer ends in 3 days. Link to docs/billing.md from it.";
 
-/// The design's board, with `overview` on it and chosen.
 pub(crate) fn beside_the_design(scheme: Scheme, size: (u16, u16), overview: Task) -> App {
     let (tasks, _) = like_the_design();
     let mut app = app(scheme, tasks);
@@ -154,7 +153,6 @@ pub(crate) fn changed_state(from: TaskState, to: TaskState) -> StateChanged {
     }
 }
 
-/// The daemon says that the running task `task` is `to` now.
 pub(crate) fn to_state(task: u64, to: TaskState) -> Update {
     Update::Message(Response::Event(Box::new(RecordedEvent {
         seq: 2,
@@ -164,12 +162,10 @@ pub(crate) fn to_state(task: u64, to: TaskState) -> Update {
     })))
 }
 
-/// The time of every drawing in the tests.
 pub(crate) fn now() -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(500_000)
 }
 
-/// The same, for a person in UTC.
 pub(crate) fn here() -> Now<'static> {
     static UTC: TimeZone = TimeZone::UTC;
     Now {
@@ -178,7 +174,6 @@ pub(crate) fn here() -> Now<'static> {
     }
 }
 
-/// A task that has been in its state for `seconds`.
 pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Task {
     Task {
         id: TaskId::new(id).unwrap(),
@@ -243,7 +238,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
     }
 }
 
-/// A project that is registered as `name`, in `/code/<name>`.
+/// Registered in `/code/<name>`.
 pub(crate) fn project(name: &str) -> Project {
     let name: ProjectName = name.parse().unwrap();
     Project {
@@ -253,7 +248,6 @@ pub(crate) fn project(name: &str) -> Project {
     }
 }
 
-/// The spaces of projects with these `names`, the first one shown.
 pub(crate) fn spaces(names: &[&str]) -> Spaces {
     let mut spaces = Spaces::new(MachineId::FIRST);
     for name in names {
@@ -262,7 +256,6 @@ pub(crate) fn spaces(names: &[&str]) -> Spaces {
     spaces
 }
 
-/// An app that has one project, `app`, and no task and no message yet.
 pub(crate) fn blank_app(scheme: Scheme) -> App {
     let mut app = App::new(
         spaces(&["app"]),
@@ -273,13 +266,11 @@ pub(crate) fn blank_app(scheme: Scheme) -> App {
     app
 }
 
-/// Tells the app what the daemon says about the shown project.
 pub(crate) fn from_daemon(app: &mut App, update: Update) {
     let number = app.spaces.shown().number;
     app.daemon(number, update);
 }
 
-/// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<Task>) -> App {
     let mut app = blank_app(scheme);
     from_daemon(
@@ -296,7 +287,6 @@ pub(crate) fn app(scheme: Scheme, tasks: Vec<Task>) -> App {
     app
 }
 
-/// Every state, from the transition table.
 pub(crate) fn states() -> Vec<TaskState> {
     let mut all = Vec::new();
     for (from, _, to) in transitions() {
@@ -309,7 +299,6 @@ pub(crate) fn states() -> Vec<TaskState> {
     all
 }
 
-/// Tells the app that a task is now like `overview`.
 pub(crate) fn put(app: &mut App, overview: Task) {
     let mut tasks: Vec<Task> = app.spaces.shown().live.tasks().cloned().collect();
     tasks.retain(|other| other.id != overview.id);
@@ -321,7 +310,6 @@ pub(crate) fn put(app: &mut App, overview: Task) {
     );
 }
 
-/// Draws the app on a screen of `width` and `height`.
 pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
     render_at(app, now(), (width, height))
         .backend()
@@ -329,7 +317,7 @@ pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
         .clone()
 }
 
-/// Draws a part of a screen. Returns the places that it notes.
+/// Returns the places that the part notes.
 pub(crate) fn draw_in(
     buffer: &mut Buffer,
     look: Look,
@@ -344,7 +332,7 @@ pub(crate) fn draw_in(
     hits
 }
 
-/// Draws the app as it is at the time `now`. The backend also has the cursor.
+/// The backend also has the cursor.
 pub(crate) fn render_at(
     app: &mut App,
     now: SystemTime,
@@ -357,7 +345,7 @@ pub(crate) fn render_at(
     terminal
 }
 
-/// Whether `char` can change what the terminal shows or the direction of the text.
+/// Also a character that changes the direction of the text.
 pub(crate) fn controls(char: char) -> bool {
     char.is_control()
         || matches!(
@@ -366,12 +354,9 @@ pub(crate) fn controls(char: char) -> bool {
         )
 }
 
-/// Checks that `rows`, the rows of one line in `columns` with the spaces that hang after
-/// them, are broken between words: each fits but for those spaces, no row but the first
-/// begins with a space, and a word that goes on in the next row is wider than a row. A
-/// row may end at Chinese, Japanese, and emoji, which are written without spaces.
+/// Checks that `rows`, which are one line, are broken between words. A row may end at Chinese,
+/// Japanese, and emoji, which are written without spaces.
 pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
-    // Kana, Chinese characters, full and half width forms, and emoji.
     let is_without_spaces = |char: char| {
         matches!(
             char,
@@ -404,7 +389,7 @@ pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
     }
 }
 
-/// The text of the screen, one line per row without the spaces at its end.
+/// The rows have no spaces at their end.
 pub(crate) fn text(buffer: &Buffer) -> String {
     let mut lines = Vec::new();
     for y in 0..buffer.area.height {
@@ -425,8 +410,6 @@ pub(crate) fn text(buffer: &Buffer) -> String {
     lines.join("\n")
 }
 
-/// The results of `overview`, with nothing recorded but the logs of setup and the
-/// agent.
 pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
@@ -498,8 +481,7 @@ pub(crate) fn results(overview: &Task) -> Results {
     }
 }
 
-/// `results` of a task whose agent has ended: with commits that have these
-/// messages and changes of these files, with the added and the deleted lines.
+/// The agent has ended. The numbers of a file are its added and deleted lines.
 pub(crate) fn changed(
     mut results: Results,
     messages: &[&str],
@@ -538,7 +520,6 @@ pub(crate) fn log(step: &str, name: &str, ended: bool) -> StepLog {
     }
 }
 
-/// Adds a check that ended with `code`, and its log.
 pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFail) -> Results {
     let step = format!("check-{}", results.details.checks.len() + 1);
     results.details.logs.push(log(&step, name, true));
@@ -568,8 +549,7 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
     results
 }
 
-/// Opens the details of the selected task of `app` and answers with `results`
-/// and with the texts that `read` gives.
+/// `read` gives the texts.
 pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [String; 2]) {
     app.open_details();
     app.settle_details();
@@ -590,7 +570,6 @@ pub(crate) fn give_results(app: &mut App, mut results: Results) {
     });
 }
 
-/// Does what the reader does for a text that was not read yet.
 pub(crate) fn answer(app: &mut App, read: &dyn Fn(&Source) -> [String; 2]) {
     let wanted = app.wanted().expect("the details are open");
     if let Some(source) = &wanted.source {
@@ -605,7 +584,7 @@ pub(crate) fn answer(app: &mut App, read: &dyn Fn(&Source) -> [String; 2]) {
     }
 }
 
-/// A text that names what was asked for, so that a test sees which one it is.
+/// Names what was asked for, so that a test sees which text it is.
 pub(crate) fn named(source: &Source) -> [String; 2] {
     match source {
         Source::File { path, .. } => [
@@ -632,9 +611,8 @@ fn by_id(tasks: &mut [Task], id: u64) -> &mut Task {
     found.unwrap()
 }
 
-/// Presses a key for each of `keys`, where `\u{14}` is `ctrl+t` and `\u{10}` is `ctrl+p`, as
-/// terminals send them, and `\u{19}` is down, and gives a dialog that asks for them the agents
-/// of a `nook.toml`, or what a pull request would be.
+/// In `keys`, `\u{14}` is `ctrl+t`, `\u{10}` is `ctrl+p`, and `\u{19}` is down. A dialog that asks
+/// for the agents or for what a pull request would be gets them.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let key = match key {

@@ -1,9 +1,7 @@
-//! The dialogs that add, rename, remove, stop, and start a project, which the list of
-//! projects opens.
+//! The dialogs about a project.
 //!
-//! They are not about a task, so they are not [`Form`](crate::form::Form): what is
-//! here can never send a request for a task. Like those, a dialog stays open until
-//! the answer comes, so that a refusal is shown where the user decided.
+//! They are no [`Form`](crate::form::Form), so that they can never send a request for a task. A
+//! dialog stays open until the answer comes, so that a refusal is shown where the user decided.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -30,14 +28,12 @@ pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How}
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
-/// What a path begins with, which is said where nothing fits.
+/// Said where nothing fits.
 pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
 
-/// How many columns of a message are for the name of a folder, so that what follows
-/// it is seen in 80 columns.
+/// In columns, so that what follows the name of a folder is seen in 80 columns.
 const SAID_NAME: usize = 35;
 
-/// What a dialog about a project or a group is for, and which one it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Change {
     /// Of this machine.
@@ -64,17 +60,16 @@ impl Change {
     }
 }
 
-/// What the registry has after a change.
 #[derive(Debug, Default)]
 pub(crate) struct Changed {
-    /// The projects in the order they were added, each with its label. A label
-    /// changes when another project with the same name comes or goes.
+    /// In the order they were added, each with its label. A label changes when another project with
+    /// the same name comes or goes.
     pub(crate) projects: Vec<(Project, String)>,
     pub(crate) groups: Vec<ProjectGroup>,
     pub(crate) added: Option<Added>,
     pub(crate) is_renamed: bool,
     pub(crate) is_regrouped: bool,
-    /// The group that lost its last project and is gone.
+    /// It lost its last project.
     pub(crate) removed_group: Option<GroupName>,
 }
 
@@ -83,9 +78,9 @@ pub(crate) struct Changed {
 pub(crate) struct Repository {
     pub(crate) path: PathBuf,
     pub(crate) name: String,
-    /// Its path as it is shown, with `~` for the home directory.
+    /// With `~` for the home directory.
     pub(crate) shown: String,
-    /// What a search looks in, in the form that [`fold`] gives.
+    /// In the form that [`fold`] gives.
     searched: String,
 }
 
@@ -112,7 +107,6 @@ pub(crate) enum Row {
     Typed,
 }
 
-/// A dialog about a project.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectForm {
@@ -121,17 +115,16 @@ pub(crate) struct ProjectForm {
     pub(crate) label: String,
     /// Where its repository is, as it is shown. For a group, the names of its projects.
     pub(crate) folder: String,
-    /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
     pub(crate) stop: String,
     pub(crate) field: Field,
     first: String,
     pub(crate) error: Option<String>,
     pub(crate) sending: bool,
-    /// The repositories once they were found, or why they were not.
+    /// Has why they were not found otherwise.
     pub(crate) found: Option<Result<Vec<Repository>, String>>,
-    /// The chosen row. Until the user chooses, it is the path that was written, if
-    /// there is one, and else the first row.
+    /// Until the user chooses, it is the path that was written, if there is one, and else the first
+    /// row.
     at: Option<usize>,
     pub(crate) first_row: usize,
 }
@@ -206,8 +199,8 @@ impl ProjectForm {
         is_path(self.field.text().trim())
     }
 
-    /// The rows of the list: the repositories that have what the user wrote, and
-    /// then the path itself if that is what was written.
+    /// The repositories that have what the user wrote, and then the path itself if that is what was
+    /// written.
     pub(crate) fn rows(&self) -> Vec<Row> {
         let Some(Ok(found)) = &self.found else {
             return self.typed_row();
@@ -228,8 +221,7 @@ impl ProjectForm {
         }
     }
 
-    /// The name and the path that `row` shows. For the path that was written, they
-    /// are the text as it was typed.
+    /// The name and the path. For the path that was written, they are the text as it was typed.
     pub(crate) fn texts(&self, row: Row) -> (&str, &str) {
         let found = match (&self.found, row) {
             (Some(Ok(found)), Row::Found(at)) => found.get(at),
@@ -241,8 +233,7 @@ impl ProjectForm {
         }
     }
 
-    /// The place of the chosen row among `count` rows. A path that was written is
-    /// the one that `enter` takes, unless the user chose another row.
+    /// A path that was written is the one that `enter` takes, unless the user chose another row.
     pub(crate) fn at(&self, count: usize) -> usize {
         let last = count.saturating_sub(1);
         match self.at {
@@ -298,7 +289,7 @@ impl ProjectForm {
         }
     }
 
-    /// The row of the group while it has the keys, so that its list is open.
+    /// `None` unless the row has the keys.
     pub(crate) fn open_group(&mut self) -> Option<&mut GroupRow> {
         self.group.as_mut().filter(|group| group.has_keys)
     }
@@ -324,8 +315,7 @@ fn is_path(text: &str) -> bool {
     text == "~" || text.starts_with("~/") || text.starts_with('/')
 }
 
-/// The folder that `text` names, with `~` made the home directory. A path that is
-/// not absolute is refused.
+/// `~` is the home directory. A path that is not absolute is refused.
 fn path_of(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
     let text = text.trim();
     let in_home = text
@@ -342,7 +332,7 @@ fn path_of(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
     }
 }
 
-/// `path` with `~` for the home directory, if it is in it.
+/// Has `~` for the home directory.
 pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
     if let Some(home) = home
         && let Ok(rest) = path.strip_prefix(home)
@@ -356,7 +346,6 @@ pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
     path.display().to_string()
 }
 
-/// That the project is stopped, by whom, and why, without the full stop.
 pub(crate) fn stop_sentence(stop: &Stop) -> String {
     sentence(&one_line(&stop.to_string()))
 }
@@ -370,15 +359,11 @@ pub(crate) fn name_of(text: &str) -> &str {
 }
 
 impl App {
-    /// Whether a dialog covers the screen and takes the keys, the paste, and the
-    /// mouse: one that asks before something is done to a task, or one about a
-    /// project.
     pub(crate) fn has_dialog(&self) -> bool {
         self.form.is_some() || self.project_form.is_some() || self.new_project.is_some()
     }
 
-    /// Says that the repository in `folder` of `machine`, where the user started the UI, is
-    /// not registered, and which keys add it.
+    /// For the repository in which the user started the UI. Also says which keys add it.
     pub(crate) fn started_in_unregistered(&mut self, machine: MachineId, folder: PathBuf) {
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         let name = fit(&one_line(&name.to_string_lossy()), SAID_NAME);
@@ -461,9 +446,8 @@ impl App {
         self.project_form = Some(form);
     }
 
-    /// Asks the thread that does what the dialog is about. Only what the user has
-    /// to fill in is checked here. Returns whether the dialog is done, so that it
-    /// closes.
+    /// Only what the user has to fill in is checked here. Returns whether the dialog is done, so
+    /// that it closes.
     fn confirm_project_form(&mut self, form: &mut ProjectForm) -> bool {
         if form.sending {
             return false;
@@ -526,7 +510,7 @@ impl App {
         false
     }
 
-    /// Registers the chosen repository, after the user has seen the `nook.toml` that it gets.
+    /// Registers it only after the user has seen the `nook.toml` that it gets.
     fn work_to_add(&self, machine: MachineId, form: &ProjectForm) -> Result<Work, String> {
         let found = match &form.found {
             Some(Ok(found)) => found.as_slice(),
@@ -560,8 +544,8 @@ impl App {
         }
     }
 
-    /// A click on a repository chooses it and adds it, unless the daemon has not
-    /// answered yet. One on a group only chooses it, because the name can be changed too.
+    /// A click on a repository adds it, unless the daemon has not answered yet. One on a group only
+    /// chooses it, because the name can be changed too.
     pub(crate) fn pick_project(&mut self, at: usize) {
         if let Some(mut form) = self.project_form.take() {
             let sending = form.sending;
@@ -585,8 +569,7 @@ impl App {
         }
     }
 
-    /// Takes in the folders that were found for the dialog `form`, if it is still
-    /// open.
+    /// Only if the dialog `form` is still open.
     pub(crate) fn repositories_found(&mut self, form: u64, found: Result<Vec<PathBuf>, String>) {
         if let Some(open) = self
             .project_form
@@ -598,10 +581,9 @@ impl App {
         }
     }
 
-    /// Takes in what was done to the projects, or why it was not. If the dialog
-    /// `form` is still open, it closes and the keys go where the change leads them.
-    /// If it was closed meanwhile, the change is told at the bottom, and the keys
-    /// stay where they are. After a new `nook.toml` was written, its dialog goes on.
+    /// If the dialog `form` is still open, it closes and the keys go where the change leads them.
+    /// If it was closed meanwhile, the change is told at the bottom, and the keys stay where they
+    /// are. After a new `nook.toml` was written, its dialog goes on.
     pub(crate) fn project_changed(
         &mut self,
         form: u64,
@@ -750,7 +732,7 @@ fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
     }
 }
 
-/// What is said after a repository was registered, after `start`.
+/// Begins with `start`.
 fn said_about_adding(added: &Added, start: &str, machine: &Machine) -> Bottom {
     match &added.nook_toml {
         Ok(NookToml::Declined) => {

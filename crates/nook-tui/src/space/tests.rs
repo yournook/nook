@@ -63,7 +63,6 @@ fn a_project_is_shown_by_its_name_and_an_unknown_name_changes_nothing() {
     assert_eq!(shown(&spaces), "web");
 }
 
-/// The projects with their labels, as the registry lists them.
 fn listed(names: &[(&str, &str)]) -> Vec<(Project, String)> {
     let make = |(name, label): &(&str, &str)| {
         let project = project(name, &format!("/code/{name}/.git"));

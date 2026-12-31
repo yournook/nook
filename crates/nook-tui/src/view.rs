@@ -1,6 +1,3 @@
-//! Drawing the whole screen: the first row, the board or the list, and the last
-//! rows.
-
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::board::{Board, Group};
@@ -132,8 +129,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     }
 }
 
-/// Draws the dialogs that are over everything else. Returns where the cursor belongs, if
-/// one of them has a field with the keys.
+/// Returns where the cursor belongs, if one of them has a field with the keys.
 fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     if !app.is_covered() {
         return None;
@@ -157,9 +153,8 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     cursor.or(in_the_usage)
 }
 
-/// How long it is until a mark on the screen turns, if one does. A dialog can be over
-/// every such mark, and a long list can have them out of view, so what counts is what
-/// was drawn.
+/// A dialog can be over every mark that turns, and a long list can have them out of view, so what
+/// counts is what was drawn.
 fn turns_in(board: &Board<Card>, canvas: &Canvas<'_>, motion: Motion) -> Option<Duration> {
     let turns = motion.is_on
         && !board.column(Group::Working).is_empty()
@@ -167,7 +162,6 @@ fn turns_in(board: &Board<Card>, canvas: &Canvas<'_>, motion: Motion) -> Option<
     turns.then(|| motion.next_turn())
 }
 
-/// One line in the middle of a board without a task.
 fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
     let link = &app.spaces.shown().link;

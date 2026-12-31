@@ -35,14 +35,12 @@ fn screen(app: &mut App, size: (u16, u16)) -> String {
     text(&render(app, size.0, size.1))
 }
 
-/// The row of large buttons, or the one of the keys, from `then` on.
 fn row_of(screen: &str) -> &str {
     let mut lines = screen.lines().rev();
     let row = lines.find_map(|line| line.split_once("┃  Then  ")?.1.split('┃').next());
     row.unwrap_or_else(|| panic!("no row of buttons on:\n{screen}"))
 }
 
-/// The line below the large buttons.
 fn below(screen: &str) -> &str {
     let mut lines = screen.lines();
     lines.find(|line| line.contains("┃  Then  ")).unwrap();
@@ -50,21 +48,18 @@ fn below(screen: &str) -> &str {
     parts.nth(1).unwrap().trim()
 }
 
-/// What the state line says comes next.
 fn next(screen: &str) -> &str {
     let line = screen.lines().find(|line| line.contains(" You ─")).unwrap();
     let after = line.split(" PR ").nth(1).unwrap();
     after.split('┃').next().unwrap().trim()
 }
 
-/// What a key opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Opens {
     Dialog(Action),
     Talk,
 }
 
-/// What does it in the terminal UI, or `None` if a person does it elsewhere.
 fn key_of(kind: ActionKind) -> Option<(char, Opens)> {
     let (key, action) = match kind {
         ActionKind::Attach => return Some(('i', Opens::Talk)),
@@ -97,7 +92,6 @@ fn opened(app: &App) -> Option<Opens> {
     form.or(talk)
 }
 
-/// A new cause or action has to be drawn, and its key has to do what is written.
 #[test]
 fn every_way_to_a_person_is_drawn_as_the_core_says() {
     for (number, way) in ways().iter().enumerate() {
@@ -164,7 +158,6 @@ fn failed(id: u64) -> (Task, Results) {
     (overview, results)
 }
 
-/// The details of a failed task for which these actions help.
 fn with_actions(actions: Vec<Helps>) -> App {
     let (overview, mut results) = failed(1);
     with_needs(&overview, &mut results.details);
@@ -200,7 +193,6 @@ fn a_sentence_that_does_not_fit_beside_the_buttons_is_whole_below_them() {
     assert!(row_of(&shown).contains("…  or   i Talk"), "{shown}");
     assert_eq!(below(&shown), sentence(long));
 
-    // One that fits is said once.
     let mut app = with_actions(vec![elsewhere("frees the disk", None)]);
     let shown = screen(&mut app, SIZE);
     assert!(
@@ -218,7 +210,6 @@ fn without_anything_that_helps_that_is_said_before_what_can_be_done_anyway() {
     let start = format!("{nothing}  or   i Talk to the agent");
     assert!(row_of(&shown).starts_with(&start), "{shown}");
     assert_eq!(next(&shown), nothing);
-    // Nothing was left out on purpose, so what the state allows is there.
     screen(&mut app, LARGE);
     for key in ['f', 't', 'T', 'c', 'D'] {
         let place = app.hits.button(KeyCode::Char(key));
@@ -226,7 +217,6 @@ fn without_anything_that_helps_that_is_said_before_what_can_be_done_anyway() {
     }
 }
 
-/// Where the button with `key` was drawn, in the lowest row that has one.
 fn button(app: &App, key: char) -> Rect {
     let wanted = Does::Action(action_with(key));
     let mut places = app.hits.places.iter().rev();
@@ -240,7 +230,6 @@ fn the_button_under_the_mouse_says_below_what_it_does() {
     let left = "4 not looked at yet";
     assert_eq!(below(&screen(&mut app, SIZE)), left);
     let (approve, reject) = (button(&app, 'a'), button(&app, 'r'));
-    // The gap between two buttons belongs to neither.
     assert_eq!(reject.x, approve.right() + 2);
     let mut over = |column| {
         mouse(&mut app, MouseEventKind::Moved, (column, approve.y));
@@ -264,7 +253,6 @@ fn approving_is_never_held_back() {
     assert_eq!(opened(&app), Some(Opens::Dialog(Action::Approve)));
 }
 
-/// Which of the buttons with `keys` are filled with a color.
 fn filled(app: &mut App, keys: [char; 3]) -> [bool; 3] {
     let buffer = render(app, SIZE.0, SIZE.1);
     let quiet = app.theme.ground(Hue::Surface).bg;
@@ -315,7 +303,6 @@ fn below_26_rows_the_keys_of_what_goes_on_begin_the_last_row() {
             row.starts_with("a Approve  r Reject   space More"),
             "{shown}"
         );
-        // Only the key and its name can be clicked.
         let reject = button(&app, 'r');
         assert_eq!(reject.width, 8);
         click(&mut app, (reject.right() - 1, reject.y));
@@ -380,7 +367,6 @@ fn helps(kind: ActionKind, goes_on: bool) -> Helps {
 #[test]
 fn a_drop_and_a_conversation_that_would_be_refused_have_no_button() {
     use ActionKind::{CorrectSettings, Drop, Fix, Resume};
-    // Only the agent of a fix is wrong in the settings then.
     let of_the_fix = vec![helps(CorrectSettings, true), helps(Resume, false)];
     for (actions, has_drop, has_talk) in [
         (vec![helps(Fix, true)], false, true),
@@ -396,7 +382,6 @@ fn a_drop_and_a_conversation_that_would_be_refused_have_no_button() {
     }
 }
 
-/// An approval says nothing about another cause.
 #[test]
 fn the_button_to_approve_counts_only_what_is_approved() {
     let (tasks, mut results) = like_the_design();
@@ -441,7 +426,6 @@ fn the_details_are_read_again_when_the_project_stops_or_has_no_room() {
     }
 }
 
-/// Gives the open details an answer after which these actions help.
 fn answer_with(app: &mut App, overview: &Task, actions: Vec<Helps>) {
     let mut results = checked(results(overview), "test", 101, OnFail::Fail);
     with_needs(overview, &mut results.details);
@@ -490,7 +474,6 @@ fn what_then_says_follows_the_tasks_that_this_one_needs() {
     assert_ne!(app.wanted().unwrap().revision, before);
     answer_with(&mut app, &overview, vec![helps(ActionKind::Fix, true)]);
     assert_eq!(next(&screen(&mut app, SIZE)), "f does Fix");
-    // Task 2 needs that one.
     let before = app.wanted().map(|wanted| wanted.revision);
     from_daemon(&mut app, passes(4));
     assert!(app.wanted().is_some());
@@ -511,14 +494,12 @@ fn settings_are_asked_about_again_every_few_seconds_only_while_they_are_wrong() 
     assert!(!asks_at(&mut app, 0));
     assert!(!asks_at(&mut app, 2));
     assert!(asks_at(&mut app, 3));
-    // It waits for the answer, however long that takes.
     assert!(!asks_at(&mut app, 20));
     answer_with(&mut app, &overview, wrong());
     assert!(!asks_at(&mut app, 21));
     assert!(!asks_at(&mut app, 23));
     assert!(asks_at(&mut app, 24));
 
-    // Somebody corrected them, and no event says so.
     answer_with(&mut app, &overview, vec![helps(ActionKind::Fix, true)]);
     let shown = text(
         render_at(&mut app, start + Duration::from_secs(25), SIZE)
@@ -529,13 +510,11 @@ fn settings_are_asked_about_again_every_few_seconds_only_while_they_are_wrong() 
     assert!(!asks_at(&mut app, 60));
     assert!(!asks_at(&mut app, 120));
 
-    // A clock that is set back does not stop it.
     answer_with(&mut app, &overview, wrong());
     assert!(!asks_at(&mut app, 200));
     assert!(asks_at(&mut app, 100));
 }
 
-/// What the core left out would be refused, so neither the buttons nor the list of keys has it.
 #[test]
 fn what_the_core_knows_and_does_not_name_is_not_offered() {
     let (overview, _) = failed(1);
@@ -556,7 +535,6 @@ fn what_the_core_knows_and_does_not_name_is_not_offered() {
         assert!(!list.contains("Retry in a new one"), "{list}");
     }
 
-    // The core does not speak of the priority.
     let is_it = |cause: &nook_protocol::cause::Cause| cause.kind == CauseKind::NotPlanned;
     let mut ways = ways().iter();
     let way = ways.find(|way| way.needs_you().causes.iter().any(is_it));
@@ -568,7 +546,6 @@ fn what_the_core_knows_and_does_not_name_is_not_offered() {
     assert!(app.hits.button(KeyCode::Char('C')).is_some());
 }
 
-/// The details of a task with a log that is longer than the screen, once it was looked at.
 fn with_a_long_log(actions: Vec<Helps>) -> App {
     let (overview, mut results) = failed(1);
     with_needs(&overview, &mut results.details);
@@ -596,11 +573,9 @@ fn the_lower_edge_has_no_then_without_what_comes_after_it() {
             let has_then = edge.contains("Then");
             let is_whole = edge.starts_with(&format!(" Then  {whole} ─"));
             assert_eq!(has_then, is_whole, "{width}:\n{shown}");
-            // Without it, the line of the frame goes on at once.
             assert!(has_then || edge.starts_with('─'), "{width}:\n{shown}");
             ends.push(has_then);
         }
-        // The text is narrower where the list is beside it.
         assert!(ends.contains(&true) && ends.contains(&false), "{whole}");
     }
 }
@@ -612,7 +587,6 @@ fn a_task_that_went_on_has_nothing_behind_then_until_it_was_read_again() {
     let shown = screen(&mut app, SIZE);
     assert!(row_of(&shown).starts_with("f Fix"), "{shown}");
 
-    // Somebody else had it fixed, and it runs again.
     let runs = Task {
         state: TaskState::Running,
         runs: 2,
@@ -625,7 +599,6 @@ fn a_task_that_went_on_has_nothing_behind_then_until_it_was_read_again() {
     press(&mut app, KeyCode::Char('f'));
     assert_eq!(opened(&app), None);
 
-    // It came back for something else. What helped before is not what goes on now.
     let stopped = Task {
         runs: 2,
         ..at_limit(1, LimitKind::FiveHours, std::time::Duration::from_hours(1))
@@ -671,7 +644,6 @@ fn what_the_core_does_not_name_says_below_what_it_does() {
         interactive: false,
         ..waits_for_the_user(1)
     };
-    // An update failed, and the pull request has what passed before.
     let approved = with_review(github(), "mika", ReviewVerdict::Approved, false);
     let not_updated = Task {
         push_failed: Some(PushFailed {
@@ -696,7 +668,6 @@ fn what_the_core_does_not_name_says_below_what_it_does() {
     }
 }
 
-/// The first width with room for one more button has room for nothing else.
 #[test]
 fn what_comes_instead_is_there_as_soon_as_it_fits() {
     let spare = |width| {
@@ -716,7 +687,6 @@ fn a_window_without_room_for_more_says_how_the_task_is() {
     assert!(inside.next_back().unwrap().contains("Undecided"), "{shown}");
 }
 
-/// The last row of the board, and the list of keys behind `space`.
 fn row_and_list(app: &mut App) -> [String; 2] {
     let shown = screen(app, (200, 34));
     let row = shown.lines().last().unwrap().to_owned();
@@ -725,8 +695,6 @@ fn row_and_list(app: &mut App) -> [String; 2] {
     [row, list.collect()]
 }
 
-/// What the daemon could refuse is not offered until it says what helps, and it is again if it
-/// cannot say.
 #[test]
 fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
     let (overview, results) = failed(1);
@@ -738,7 +706,6 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
             assert!(!text.contains(key), "{key}: {text}");
         }
     }
-    // Nothing is lost for somebody who is faster than the answer.
     let mut fast = app.clone();
     press(&mut fast, KeyCode::Char('f'));
     assert_eq!(opened(&fast), Some(Opens::Dialog(Action::Fix)));
@@ -754,7 +721,6 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
     let [row, list] = row_and_list(&mut fails);
     for key in [" f ", " t ", " T ", " c ", " D "] {
         assert!(list.contains(key), "{key}: {list}");
-        // What is done less often is only in the list.
         let is_in_the_row = ![" c ", " D "].contains(&key);
         assert_eq!(row.contains(key), is_in_the_row, "{key}: {row}");
     }
@@ -765,7 +731,6 @@ fn until_the_board_knows_what_helps_it_offers_only_what_is_sure() {
     assert!(list.contains(" f Let the agent fix it"), "{list}");
 }
 
-/// The core has no say in these, and a task that needs nobody waits for no answer.
 #[test]
 fn what_nobody_refuses_is_offered_at_once() {
     let changes = |overview: &Task| Action::Change.is_possible(overview);
@@ -809,7 +774,6 @@ fn a_conversation_that_would_be_refused_is_not_offered() {
     }
 }
 
-/// The conversation before it ended, and the settings were broken since.
 #[test]
 fn nor_is_it_below_a_conversation_that_ended() {
     use ActionKind::{CorrectSettings, Resume};
@@ -838,7 +802,6 @@ fn nor_is_it_below_a_conversation_that_ended() {
     }
 }
 
-/// What does the same as another key, or nothing now, has no button of its own.
 #[test]
 fn the_row_of_the_board_has_no_merge_that_waits() {
     let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
@@ -874,7 +837,6 @@ fn the_board_asks_about_wrong_settings_again_too() {
     assert!(asks_at(3));
 }
 
-/// The number alone does not say which task it is: what was read can be of another one.
 #[test]
 fn what_was_read_is_only_about_its_own_task() {
     let (overview, mut results) = failed(1);
@@ -886,7 +848,6 @@ fn what_was_read_is_only_about_its_own_task() {
 
 static DEFAULTS: LazyLock<Keys> = LazyLock::new(Keys::default);
 
-/// `then` for `overview` with these steps, of which the first one goes on.
 fn made_of<'a>(overview: &'a Task, steps: &[(By, &str)]) -> Then<'a> {
     let steps = steps.iter().enumerate().map(|(at, &(by, does))| Step {
         by,
@@ -914,7 +875,7 @@ fn only_a_task_with_which_one_can_talk_says_that_talk_goes_back() {
     assert_eq!(talk, both);
 }
 
-/// `docs/terminal-ui/keys.md`: an action can have no key.
+/// `docs/terminal-ui/keys.md`
 #[test]
 fn what_goes_on_without_a_key_is_said_without_one() {
     let overview = task(1, TaskState::NeedsReview, "high risk", 60);
@@ -932,7 +893,6 @@ fn what_goes_on_without_a_key_is_said_without_one() {
     assert!(next.ends_with("Opens the pull request"), "{next:?}");
 }
 
-/// Two tasks in the list, of which task 2 is above, chosen, and was just drawn.
 fn list() -> App {
     let tasks = vec![failed(1).0, failed(2).0];
     let mut app = app(Scheme::Plain, tasks);
@@ -955,7 +915,6 @@ fn the_list_reads_what_helps_once_the_choice_stands_still() {
     assert_eq!(app.wanted(), None);
     assert_eq!(patience(&app, Instant::now()), Duration::from_millis(50));
 
-    // Somebody who moves on asks for nothing.
     press(&mut app, KeyCode::Char('j'));
     app.settle_details();
     assert_eq!(app.wanted(), None);
@@ -966,14 +925,12 @@ fn the_list_reads_what_helps_once_the_choice_stands_still() {
     let wanted = app.wanted().unwrap();
     assert_eq!(wanted.task.get(), 1);
     assert_eq!(patience(&app, Instant::now()), TICK);
-    // It is one request, however long it takes.
     at(&mut app, 5000);
     assert_eq!(app.wanted(), Some(wanted));
 
     give_results(&mut app, failed(1).1);
     let shown = text(&render(&mut app, 80, 24));
     assert!(shown.contains("enter Open   f Fix   i Talk"), "{shown}");
-    // The board reads it at once.
     press(&mut app, KeyCode::Char('k'));
     app.settle_details();
     render(&mut app, 120, 34);
@@ -984,7 +941,6 @@ fn the_list_reads_what_helps_once_the_choice_stands_still() {
 fn a_clock_that_was_set_back_does_not_keep_the_list_from_reading() {
     let mut app = list();
     at(&mut app, 5000);
-    // The time of the first drawing was before that.
     press(&mut app, KeyCode::Char('j'));
     app.settle_details();
     at(&mut app, 5000);
@@ -1022,15 +978,12 @@ fn the_chosen_task_is_read_again_when_something_else_changes_what_helps() {
     assert_ne!(app.wanted().unwrap().revision, before);
 }
 
-/// What a key opens, in words.
 fn opens(mut app: App, key: char) -> String {
     press(&mut app, KeyCode::Char(key));
     let form = app.form.as_ref().map(|form| form.purpose);
     format!("{form:?} {}", app.talk.is_some())
 }
 
-/// The list of keys and the keys themselves say the same as the details, and the last row has
-/// nothing else.
 #[test]
 fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
     for (number, way) in ways().iter().enumerate() {
@@ -1046,7 +999,6 @@ fn every_way_to_a_person_has_the_same_keys_on_the_board_as_in_the_details() {
             labels.collect::<Vec<_>>()
         };
         let (in_the_details, on_the_board) = (labels(&details), labels(&board));
-        // On the board, it asks who to talk to.
         assert!(on_the_board.contains(&"i".to_owned()), "{told}");
         assert!(board.hits.button(KeyCode::Char('i')).is_some(), "{told}");
         for action in Action::ALL.map(letter) {

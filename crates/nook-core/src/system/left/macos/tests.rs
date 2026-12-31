@@ -4,20 +4,20 @@ use super::*;
 use crate::system::supervisor::Joining;
 use crate::system::supervisor::git_group::in_group;
 
-/// Otherwise a step would wait for a `ps` that hangs, whatever its limit is.
+/// A step must not wait for a `ps` that hangs.
 #[test]
 fn a_process_is_looked_at_in_the_group_of_the_step() {
     let home = TempHome::new();
     let own = std::process::id();
     assert!(process_now(own).is_some());
-    // A group without a process. Nobody can join it.
+    // Nobody can join a group without a process.
     let nobody = 0x3fff_fff0;
     let group = (Joining::of(nobody), nobody);
     let looked = in_group(group, home.path(), || process_now(own));
     assert_eq!(looked, None);
 }
 
-/// It would be another one after the user has changed the time zone.
+/// The user can change the time zone.
 #[tokio::test]
 async fn the_start_of_a_process_is_in_utc() {
     let own = std::process::id().to_string();
@@ -66,9 +66,7 @@ fn the_environment_comes_after_the_same_command_and_no_other_one() {
     };
     for (whole, environment) in [
         ("  serve --port 1 A=1 B=2\n", Some("A=1 B=2")),
-        // Of a program of macOS itself.
         ("serve --port 1\n", Some("")),
-        // It has started another program, or has ended.
         ("other A=1\n", None),
         ("", None),
     ] {
@@ -79,8 +77,8 @@ fn the_environment_comes_after_the_same_command_and_no_other_one() {
 
 #[test]
 fn each_open_file_has_the_process_and_the_mark() {
-    // Process 8 has a named pipe twice, and a socket, which has no number. 9 has another one, a
-    // file with the number of the first one, and something of which the type is not known.
+    // Process 8 has a named pipe twice, and a socket, which has no number. 9 has another pipe, a
+    // file with the number of the first one, and something without a type.
     let files = "p8\nf3\ntFIFO\ni7\nf4\ntFIFO\ni7\nf5\ntunix\n\
                  p9\nf3\ntFIFO\ni8\nf4\ntREG\ni7\nf5\ntFIFO\ni9\nf6\ni7\n";
 
@@ -96,12 +94,10 @@ fn each_open_file_has_the_process_and_the_mark() {
     assert_eq!(found, expected);
 }
 
-/// A step must not fail because the directory is gone.
 #[test]
 fn a_pipe_has_a_mark_of_its_own_and_none_if_there_can_be_no_file() {
     let home = nook_test_support::TempHome::new();
     let name = home.path().join("pipe");
-    // Left by a daemon that was killed before it could delete it.
     std::fs::write(&name, "").unwrap();
     let [(one, _first), (two, _second)] = [(); 2].map(|()| trace_pipe(&name).unwrap());
     assert_ne!(mark_of(&one).unwrap(), mark_of(&two).unwrap());
@@ -122,7 +118,6 @@ async fn a_pipe_is_held_by_whoever_has_it_open() {
             let ids = ids.to_vec();
             Asked { ids, mark }
         };
-        // One call answers for each by itself.
         let asked = vec![
             of(&[1, own], &*mark),
             of(&[1], &mark),

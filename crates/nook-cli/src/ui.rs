@@ -1,5 +1,3 @@
-//! `nook ui`: the settings that a person chooses for the screen.
-
 use std::io::{self, Write};
 use std::process::ExitCode;
 

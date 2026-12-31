@@ -4,11 +4,9 @@
 //! cargo test -p nook-test-support --test git_processes -- --ignored --nocapture
 //! ```
 //!
-//! counts those of `nook-core` and of `nook-cli` at the same time. The numbers of processes
-//! do not depend on that, but the times do, so add `--test-threads=1` to compare them.
+//! The times are only comparable with `--test-threads=1`.
 //!
-//! A program with the name `git`, first in `PATH`, lets the real git write down each of its
-//! processes with trace2, also those that git starts itself, and who started it:
+//! Trace2 writes down each process of git, and who started it:
 //! - `fixture`: a helper of this crate, such as `TestRepo`.
 //! - `nook`: `Git::new` in `nook-core`, in the test itself or in the daemon under test.
 //! - `script`: everything else, such as a fake agent.
@@ -97,8 +95,6 @@ GIT_TRACE2_EVENT='{}' GIT_TRACE2_PARENT_SID=$who exec '{}' "$@"
     write_executable(path, &script);
 }
 
-/// The processes by who started them and by subcommand, and how many of those of Nook ran
-/// with the same arguments in the same directory as an earlier one.
 fn table(trace: &str) -> String {
     let mut processes: BTreeMap<(&str, String), usize> = BTreeMap::new();
     let mut same: HashMap<Vec<String>, usize> = HashMap::new();

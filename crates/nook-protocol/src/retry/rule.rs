@@ -1,4 +1,4 @@
-//! The `[retry]` section: which failures of a task Nook retries by itself, and how often.
+//! The `[retry]` section: which failures Nook retries by itself, and how often.
 
 use std::time::Duration;
 
@@ -7,8 +7,7 @@ use strum::VariantArray as _;
 
 use crate::event::millis;
 
-/// Why a task stopped, if its agent could fix that by itself. The names are those of
-/// `on` in `[retry]`.
+/// The names are those of `on` in `[retry]`.
 #[derive(
     Debug,
     Clone,
@@ -29,16 +28,13 @@ pub enum Failure {
     Timeout,
 }
 
-/// The settings of `[retry]`, merged from both files.
-///
-/// They are stored with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the
-/// rules for fields in [`crate::event`] apply to them.
+/// Stored with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules for
+/// fields in [`crate::event`] apply.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RetryRule {
-    /// How often Nook retries one task by itself. 0 turns that off.
+    /// 0 turns the automatic retries off.
     pub max: u32,
-    /// How long it waits before the first retry of a task. Before each next one, it waits
-    /// twice as long as before the last one.
+    /// Before the first retry of a task. Each next one waits twice as long as the last one.
     #[serde(rename = "wait_ms", with = "millis")]
     pub wait: Duration,
     pub on: Vec<Failure>,

@@ -1,5 +1,3 @@
-//! The row under the first one: what somebody has to know about the projects of the board.
-
 use std::time::Duration;
 
 use nook_protocol::stop::Stop;
@@ -23,8 +21,7 @@ enum Notice<'a> {
     Issues,
 }
 
-/// The most important thing that there is to say. In a group, it is about the first project for which
-/// it is so.
+/// In a group, it is about the first project for which it is so.
 fn notice(app: &App) -> Option<Notice<'_>> {
     let spaces = app.spaces.on_the_board();
     let has_no_link = |space: &&&Space| !matches!(space.link, Link::Connecting | Link::Live);
@@ -78,9 +75,9 @@ fn named(app: &App, space: &Space, said: &str) -> String {
     project.map_or_else(|| said.to_owned(), |label| format!("{label}: {said}"))
 }
 
-/// What is `said` about the stop of a project, cut so that the key that ends it is seen in `room`
-/// columns, with what it does. On the board of a group, the project has to be chosen first, and on
-/// that of one project, the key of the list is before it.
+/// What is `said` is cut so that the key that ends the stop is seen in `room` columns. On the board
+/// of a group, the project has to be chosen first, and on that of one project, the key of the list
+/// is before it.
 fn stopped(app: &App, said: &str, room: u16) -> String {
     let (action, does) = (KeyAction::StopProject, "starts it again.");
     let keys = app.settings.keys();

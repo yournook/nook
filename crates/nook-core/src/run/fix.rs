@@ -1,17 +1,10 @@
-//! Fixing what is wrong with a task after one confirmation of the user.
+//! Fixing what is wrong with a task after one confirmation of the user. [`faults`] is the only
+//! place that decides what can be fixed. The user confirms the [`FixPlan`], and the fix starts only
+//! if the faults are still the same.
 //!
-//! [`faults`] is the only place that decides what can be fixed: the gates that a Failed task did
-//! not pass, the problems of the pull request of a Passed or Failed one, and a conflict with newer
-//! changes of the earlier tasks or of the base branch, also if the task needs review. The user sees
-//! them with the [`FixPlan`] and confirms them, and the fix starts only if they are still the same.
-//!
-//! The fix is another run of the task, like a retry, but its agent always works alone. The agent
-//! gets a fixed text for each fault, and what belongs to it: the end of a log, the files in
-//! conflict, or comments. No AI writes that text or decides to offer it.
-//!
-//! The text holds the end of a log itself, because an agent that works alone may not be allowed to
-//! read a file outside its worktree. Of the comments, it holds only those of people who belong to
-//! the repository. Anyone can comment in a public one, and nobody watches this agent.
+//! The agent always works alone, so its text holds the end of a log itself: it may not be allowed
+//! to read a file outside its worktree. Of the comments, it holds only those of people who belong
+//! to the repository. Anyone can comment in a public one, and nobody watches this agent.
 
 use std::fmt::Write as _;
 use std::fs::File;
@@ -42,8 +35,8 @@ pub use nook_protocol::fix::*;
 mod before_gates;
 mod room;
 
-/// How many bytes of logs the agent gets at most. They and the comments get only the room that what
-/// the user asked for leaves in [`TEXT_LIMIT`]. A sentence of nook about them can go over it.
+/// In bytes. Logs and comments get only the room that what the user asked for leaves in
+/// [`TEXT_LIMIT`]. A sentence of nook about them can go over it.
 const LOGS_LIMIT: usize = 48 * 1024;
 
 const LOG_LIMIT: usize = 16 * 1024;
@@ -57,14 +50,14 @@ const INDENT: &str = "\n    ";
 
 const CUT: &str = " [...]\n\nnook cut this comment here. All of it is on GitHub.\n\n";
 
-/// How long the text of a fix can be: what the user asked for, which is no longer than
-/// [`LONGEST_TEXT`], and what nook says about the faults apart from logs and comments. The rest of
-/// the 128 KiB that Linux allows is for the settings of the agent.
+/// In bytes, what the user asked for, which is no longer than [`LONGEST_TEXT`], and what nook says
+/// apart from logs and comments. The rest of the 128 KiB that Linux allows is for the settings of
+/// the agent.
 const LONGEST_FIX: usize = LONGEST_TEXT + room::OWN;
 
 const DETAILS: usize = 3;
 
-/// `added` is what the user wrote for the task `after` the fix was planned.
+/// `added` is what the user wrote `after` the fix was planned.
 pub(crate) fn with_added<'a>(
     prompt: &str,
     after: impl Iterator<Item = &'a str>,
@@ -90,8 +83,7 @@ pub(crate) fn has_faults(details: &TaskDetails) -> bool {
     !faults(details).is_empty()
 }
 
-/// What is wrong with the task of `details` that its agent can fix. It is empty for a task that the
-/// user rejected, because only they can say what is wrong.
+/// Empty for a task that the user rejected, because only they can say what is wrong.
 fn faults(details: &TaskDetails) -> Vec<Fault> {
     let decision = details.decision.as_ref();
     let was_rejected =
@@ -121,15 +113,14 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
         }
     }));
     if state == TaskState::NeedsReview {
-        // A person decides about the task before anything else is done about it.
+        // A person decides about the task before it is fixed.
         return found;
     }
     for problem in details.pull_request_problems() {
         match problem {
-            // There is nothing left to push to, and the user decides about the rest.
+            // After a merge, nothing is left to push to.
             Problem::Merged | Problem::TakenOutOfQueue(_) => {}
             Problem::Closed => found.push(Fault::Closed),
-            // To solve the one that Nook found also solves this one.
             Problem::Conflict(base) if conflicting_base == Some(base) => {}
             Problem::Conflict(base) => found.push(Fault::Conflict {
                 base: base.to_string(),
@@ -147,8 +138,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
     found
 }
 
-/// As far as the commit of the task goes, see
-/// [`Task::verdict_state`](crate::records::task::Task::verdict_state).
+/// See [`Task::verdict_state`](crate::records::task::Task::verdict_state).
 fn verdict_state(details: &TaskDetails) -> TaskState {
     details.other_verdict.unwrap_or(details.task.state)
 }
@@ -164,7 +154,6 @@ pub(crate) fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &Check
     })
 }
 
-/// In whatever order.
 fn are_the_same(found: &[Fault], confirmed: &[Fault]) -> bool {
     let mut left = confirmed.to_vec();
     let all_confirmed = found.iter().all(|fault| {
@@ -189,9 +178,6 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
     Ok(())
 }
 
-/// What a fix of the task of `details` would do, which has the events up to `as_of`. Reads the logs
-/// that the agent gets.
-///
 /// Logs and comments get only the room that what the user asked for leaves, with the `adds` bytes
 /// that they are about to add. If even the rest is too long, some faults are only named ([`room`]).
 /// So whether a fix is too long depends on what they wrote alone.
@@ -227,7 +213,7 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     let abouts = abouts.collect::<Result<Vec<About>, Error>>()?;
     let has_comments = uses_comments && !evidence.said.comments.is_empty();
 
-    // How long the text is without any log or comment.
+    // How long the text is without logs and comments.
     let mut least = there;
     let comments = |limit| {
         let said = evidence.said.text(limit);
@@ -263,7 +249,6 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
         if fits {
             let mut body = about.body;
             for log in about.logs {
-                // A short one leaves its part to the next ones.
                 let told = log.told(room / logs_left);
                 room = room.saturating_sub(told.len());
                 logs_left -= 1;
@@ -311,13 +296,11 @@ fn part(heading: &str, body: &str) -> String {
 struct About {
     heading: String,
     body: String,
-    /// They come after the `body`.
     logs: Vec<End>,
     lines: Vec<String>,
 }
 
 impl About {
-    /// With nothing of the logs but where they are.
     fn least(&self) -> usize {
         let logs = self.logs.iter().map(|log| log.told(0).len());
         part(&self.heading, &self.body).len() + logs.sum::<usize>()
@@ -328,16 +311,13 @@ struct Evidence<'a> {
     details: &'a TaskDetails,
     status: Option<&'a PullRequestStatus>,
     said: Said<'a>,
-    /// How many bytes the agent gets of each log.
     limit: usize,
-    /// How many bytes it gets of the list of files of each conflict.
     files: usize,
 }
 
 impl<'a> Evidence<'a> {
     fn of(details: &'a TaskDetails, faults: &[Fault], files: usize) -> Self {
         let logs = faults.iter().map(|fault| match fault {
-            // Standard output and standard error.
             Fault::GateNotPassed { .. } => 2,
             Fault::CheckFailed { .. } => 1,
             Fault::EarlierConflict { .. }
@@ -356,7 +336,7 @@ impl<'a> Evidence<'a> {
         }
     }
 
-    /// `twins` other faults before this one are the same: checks of one name.
+    /// `twins` other faults before this one are checks of the same name.
     fn about(&self, fault: &Fault, twins: usize) -> Result<About, Error> {
         let (heading, body, lines) = match fault {
             Fault::GateNotPassed { name } => {
@@ -432,7 +412,6 @@ impl<'a> Evidence<'a> {
                      wanted as they are. Do the task again in another way. {why} Your changes go \
                      into a new pull request."
                 );
-                // The reason comes last.
                 let skipped = self.said.lines.len().saturating_sub(DETAILS);
                 let lines = self.said.lines[skipped..].to_vec();
                 ("Do the task again in another way".to_owned(), body, lines)
@@ -446,8 +425,7 @@ impl<'a> Evidence<'a> {
         })
     }
 
-    /// How to solve the conflict with the last changes of `whose` that nook found when it merged
-    /// them, and `why` there is one. Also the files in conflict.
+    /// Returns also the files in conflict.
     fn merge(&self, why: &str, whose: &str) -> (String, Vec<String>) {
         let conflict = self.details.update_conflict.as_ref();
         conflict.map_or_default(|conflict| {
@@ -465,7 +443,7 @@ fn with_base(base: &str) -> String {
     format!("The last changes of {base} conflict with this branch")
 }
 
-/// The files take no more than `limit` bytes.
+/// `limit` is for the files, in bytes.
 fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> String {
     let files = room::listed(&conflict.files, limit).join("\n- ");
     if conflict.is_merged() {
@@ -486,12 +464,10 @@ fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> Str
     )
 }
 
-/// The comments of people who belong to the repository.
 struct Said<'a> {
     comments: Vec<&'a Comment>,
     /// The beginning of each of them, for the user.
     lines: Vec<String>,
-    /// How many comments of others there are.
     ignored: usize,
     has_more: bool,
 }
@@ -512,8 +488,7 @@ impl<'a> Said<'a> {
         }
     }
 
-    /// The last comments that fit in `room` bytes, and whether there are more. Of the one before
-    /// them, it has the beginning.
+    /// The last comments that fit in `room` bytes, and the beginning of the one before them.
     fn text(&self, mut room: usize) -> String {
         let mut kept = Vec::new();
         for comment in self.comments.iter().rev() {
@@ -568,7 +543,7 @@ fn gate_log(details: &TaskDetails, check: &CheckReport, limit: usize) -> About {
             Err(error) => body.push_str(&not_read(name, path, &error)),
         }
     }
-    // The file with the failures says more than the last line of the other one.
+    // The file with the failures says more than the other one.
     lines.sort_by_key(|(reports_one, _)| !reports_one);
     let lines = lines.into_iter().next();
     About {
@@ -610,17 +585,14 @@ fn not_read(name: &str, path: &Path, error: &io::Error) -> String {
 }
 
 struct End {
-    /// Such as `standard error`.
     name: &'static str,
     path: PathBuf,
     text: String,
-    /// Whether there is more before it.
     is_cut: bool,
 }
 
 impl End {
-    /// At most `limit` bytes of the end of the log, in whole lines if they fit, without escape
-    /// sequences.
+    /// In whole lines if they fit.
     fn read(name: &'static str, path: &Path, limit: usize) -> io::Result<Self> {
         let mut file = File::open(path)?;
         let length = file.metadata()?.len();
@@ -648,7 +620,7 @@ impl End {
         })
     }
 
-    /// With as much of the end of the log as fits in `room` bytes.
+    /// `room` is in bytes.
     fn told(&self, room: usize) -> String {
         let (name, path) = (self.name, self.path.display());
         let end = last_lines(&self.text, room);
@@ -673,7 +645,7 @@ impl End {
         text
     }
 
-    /// The first lines that report a failure and true, or else the last line and false.
+    /// The first lines that report a failure and true, or the last line and false.
     fn failures(&self) -> (bool, Vec<String>) {
         let lines = || {
             let lines = self.text.lines().map(|line| without_time(line).trim());
@@ -693,8 +665,8 @@ impl End {
     }
 }
 
-/// The last lines of `text` that fit in `room` bytes with their [`INDENT`], or the end of the last
-/// one if that alone does not fit.
+/// What fits in `room` bytes with the [`INDENT`], or the end of the last line if that alone does
+/// not fit.
 fn last_lines(text: &str, room: usize) -> &str {
     let mut left = room;
     let fitting = text.rsplit('\n').take_while(|line| {

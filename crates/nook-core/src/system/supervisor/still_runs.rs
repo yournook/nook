@@ -11,13 +11,11 @@ use tokio::time::{Instant, sleep};
 
 use super::process_ids;
 
-/// How long nobody lists the processes again. Longer than the other waits for a group, because this
-/// lists every process of the computer.
+/// Longer than the other waits for a group, because this lists every process of the computer.
 pub(super) const LIST_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The last list of the processes, which everyone shares who waits for the shutdown. The daemon
-/// starts nothing anymore while it shuts down, so a list is as good for whoever asks a moment
-/// later.
+/// Everyone who waits for the shutdown shares the last list. The daemon starts nothing anymore
+/// while it shuts down, so a list is as good for whoever asks a moment later.
 #[derive(Debug, Default)]
 pub(super) struct StillRuns(Mutex<Option<Listed>>);
 
@@ -29,14 +27,12 @@ struct Listed {
 }
 
 impl StillRuns {
-    /// Waits until the group or session `id` is not among those that `list` returns.
-    ///
-    /// That can take long, or hang, so it runs on another thread, and only once at a time. As long
-    /// as it hangs or fails, this waits, and nothing else does.
+    /// Waits until the group or session `id` is not among those that `list` returns. That can hang,
+    /// so it runs on another thread, and only once at a time. As long as it hangs or fails, this
+    /// waits.
     ///
     /// One list is no proof: a process that starts another one and exits while the list is made can
-    /// be in it as the only one of the two, and nobody can tell anymore where it was. The other one
-    /// is in the next list.
+    /// be in it as the only one of the two. The other one is in the next list.
     pub(super) async fn until_gone(
         &self,
         id: i32,
@@ -49,7 +45,7 @@ impl StillRuns {
                 return;
             }
             was_missing = is_missing;
-            // After that, the last list is too old for this to look at it once more.
+            // After that, the last list is too old to be looked at once more.
             sleep(LIST_INTERVAL).await;
         }
     }
@@ -78,8 +74,8 @@ impl StillRuns {
     }
 }
 
-/// Those in which a process can still do something. One that has exited stays in both until its
-/// parent reaps it, which may never happen, for example in a container.
+/// Without processes that have exited. Such a one stays in both until its parent reaps it, which
+/// may never happen, for example in a container.
 pub(super) fn groups_and_sessions() -> io::Result<HashSet<i32>> {
     let ids = process_ids()?.into_iter().map(Pid::from_raw);
     // An error means that the process has ended.

@@ -2,7 +2,6 @@ use serde_json::Value;
 
 use crate::protocol::samples::features;
 
-/// How often the JSON `value` has a field `name`, at any depth.
 fn count(value: &Value, name: &str) -> usize {
     match value {
         Value::Object(fields) => {
@@ -14,7 +13,6 @@ fn count(value: &Value, name: &str) -> usize {
     }
 }
 
-/// Or the task would say why it waited once, and not why it waits.
 #[test]
 fn each_task_that_an_answer_tells_of_is_found() {
     let mut found = 0;

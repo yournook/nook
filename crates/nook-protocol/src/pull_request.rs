@@ -1,5 +1,3 @@
-//! The pull request of a task: what is known about it, and what follows from that.
-
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -26,39 +24,36 @@ mod queue;
 mod readiness;
 pub mod status;
 
-/// Where a push goes and what it brings. The user confirms it.
+/// The user confirms it before a push.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Target {
-    /// The repository on GitHub, as `owner/name`.
+    /// As `owner/name`.
     pub repository: String,
     pub base: String,
-    /// The commit to push, which is the one that the gates ran on.
+    /// The one that the gates ran on.
     pub commit: String,
-    /// The open pull request of the branch, or `None` if one will be opened.
+    /// `None` if one will be opened.
     pub pull_request: Option<u64>,
-    /// Why it is too early, if it is: an earlier task whose changes the branch has is not
-    /// merged, or has other ones now. The user can insist.
+    /// Why it is too early: an earlier task whose changes the branch has is not merged, or has
+    /// other ones now. The user can insist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub early: Option<String>,
 }
 
-/// What opening a pull request for a task would do. The answer to
-/// [`Request::PlanPullRequest`](crate::protocol::Request::PlanPullRequest).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
     pub target: Target,
     pub branch: String,
-    /// How many commits GitHub does not have yet, as far as the repository knows.
+    /// How many GitHub does not have yet, as far as the repository knows.
     pub commits: u64,
-    /// How many of them are not from the task but were on its base branch already.
+    /// How many of them were on the base branch already.
     pub from_base: u64,
     pub title: String,
     pub body: String,
 }
 
 impl Task {
-    /// The commit that a pull request of the task lacks: one with changes that passed, and
-    /// that Nook has not pushed to the pull request yet. One that was closed without a merge
+    /// The commit of the task that its pull request lacks. One that was closed without a merge
     /// lacks every commit, because another one can take its place.
     pub fn commit_to_push(&self) -> Result<&str, Error> {
         let (id, state) = (self.id, self.state);
@@ -86,7 +81,7 @@ impl Task {
     }
 }
 
-/// Whether a commit of `task` passed that no pull request has, and no push of it failed for good.
+/// Whether no pull request has the commit that passed, and no push of it failed for good.
 #[must_use]
 pub fn lacks_commit(task: &Task) -> bool {
     let pull_request = task.pull_request.as_ref();

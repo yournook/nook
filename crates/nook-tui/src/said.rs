@@ -1,14 +1,12 @@
 //! A message that only confirms what was done goes away on its own.
 //!
-//! Its time begins with the first drawing that has it, so a message that waits until a
-//! dialog is closed has all of it. The message has that time with it, so one that
-//! replaces another begins anew, also if both say the same.
+//! Its time begins with the first drawing that has it, so a message that waits until a dialog is
+//! closed has all of it.
 
 use std::time::{Duration, SystemTime};
 
 use crate::app::{App, Bottom};
 
-/// How long such a message stays.
 pub(crate) const STAYS: Duration = Duration::from_secs(4);
 
 impl Bottom {
@@ -21,7 +19,6 @@ impl Bottom {
 }
 
 impl App {
-    /// How long it is until the message that is shown goes away on its own, if it does.
     pub(crate) fn message_goes_in(&self) -> Option<Duration> {
         let Bottom::Done {
             since: Some(since), ..
@@ -33,9 +30,7 @@ impl App {
         Some(STAYS.saturating_sub(shown))
     }
 
-    /// Sets the time of the screen, and takes the message away if its time is over. What
-    /// waited is said then. A group that was shown by its number is open once no digit goes on
-    /// with that number, and settings that were wrong are asked about again.
+    /// Takes the message away if its time is over, and says what waited.
     pub(crate) fn set_clock(&mut self, now: SystemTime) {
         self.clock = now;
         self.look_at_the_board();

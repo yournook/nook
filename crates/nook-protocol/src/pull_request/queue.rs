@@ -1,10 +1,7 @@
-//! The merge queue of GitHub: it tests several pull requests together, merges those that pass,
-//! and takes out the one that fails.
-//!
 //! GitHub merges the commit that was queued. A push to the branch meanwhile neither takes the pull
-//! request out nor changes what is merged, although GitHub then names the new commit as the last
-//! one of a merged pull request. So Nook pushes nothing to a pull request in the queue, and
-//! remembers which commit was queued.
+//! request out of the merge queue nor changes what is merged, although GitHub then names the new
+//! commit as the last one of a merged pull request. So Nook pushes nothing to a pull request in the
+//! queue, and remembers which commit was queued.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,42 +12,39 @@ use super::{PullRequestState, PullRequestStatus};
 pub enum MergeQueue {
     /// The base branch has none.
     NoQueue,
-    /// It is not in the queue, or a person took it out.
+    /// Also if a person took it out.
     NotQueued,
-    /// It is in the queue. This stays once it was merged from there.
+    /// This stays once it was merged from the queue.
     Queued {
-        /// What GitHub calls this place in the queue. It gets another one if it is queued again.
+        /// It gets another one if it is queued again.
         id: String,
-        /// The commit that is merged, which is not always the last one of the branch.
+        /// The one that is merged, which is not always the last one of the branch.
         commit: String,
     },
-    /// GitHub took it out without a merge.
+    /// By GitHub, without a merge.
     TakenOut {
-        /// What GitHub calls that event.
         id: String,
-        /// The commit that was queued. For another one, this is over.
+        /// The one that was queued. For another one, this is over.
         commit: String,
-        /// Why, in the words of GitHub, on one line.
+        /// In the words of GitHub, on one line.
         reason: Option<String>,
     },
 }
 
 impl PullRequestStatus {
-    /// Whether GitHub is to merge it from the merge queue.
     #[must_use]
     pub fn is_in_merge_queue(&self) -> bool {
         self.state == PullRequestState::Open
             && matches!(self.merge_queue, MergeQueue::Queued { .. })
     }
 
-    /// Whether its base branch has a merge queue, so that nothing is merged past it.
     #[must_use]
     pub fn has_merge_queue(&self) -> bool {
         self.merge_queue != MergeQueue::NoQueue
     }
 
-    /// Corrects which commit was queued by what is known from `before`. GitHub names only the last
-    /// one of the branch, and somebody can have pushed since.
+    /// GitHub names only the last commit of the branch, and somebody can have pushed since. So
+    /// `before` says which commit was queued.
     pub(super) fn remember_queued(&mut self, before: &Self) {
         use MergeQueue::{Queued, TakenOut};
 

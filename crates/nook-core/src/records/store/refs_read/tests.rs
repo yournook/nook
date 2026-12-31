@@ -13,7 +13,6 @@ use crate::records::task::{StoppedBy, TaskId};
 use crate::records::transition::Trigger;
 use crate::run::check::event::samples::sample_result;
 
-/// Refuses all that is kept.
 const REFUSES: &str = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
                            BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
 
@@ -45,7 +44,6 @@ fn the_last_refs_that_a_run_read_are_kept_until_it_ends_and_are_no_event() {
     for (from, to) in [(Preparing, Running), (Running, Verifying)] {
         store.change_state(one, change(from, to, "moved")).unwrap();
         store.record_note(one, note("it goes on")).unwrap();
-        // The daemon that starts after a crash opens the database again.
         assert_eq!(fixture.open().kept(one).unwrap().read, Some(read("b")));
     }
 
@@ -80,7 +78,7 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
     store.forget_refs_read(one).unwrap();
     let expected = Kept {
         read: None,
-        // That of an earlier step says nothing about what starts now.
+        // The end of an earlier step says nothing now.
         ended: None,
         ..expected
     };
@@ -90,7 +88,6 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
     assert_eq!(store.kept(one).unwrap().ended, None);
 }
 
-/// As on a full disk. The daemon still has to record it once there is room.
 #[test]
 fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
     let fixture = Fixture::new();
@@ -113,7 +110,6 @@ fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
     assert_eq!(store.kept(other).unwrap(), Kept::default());
     assert_eq!(fixture.open().kept(one).unwrap(), Kept::default());
 
-    // The next step of the run has another end.
     allow(&store);
     store.keep_refs_read(one, &read("a")).unwrap();
     assert_eq!(store.kept(one).unwrap().ended, None);
@@ -142,18 +138,15 @@ fn nothing_is_kept_about_a_task_that_has_ended() {
     store.keep_end(one, &end);
 
     assert_eq!(store.kept(one).unwrap(), Kept::default());
-    // Whoever stops it is told that it had ended before.
     assert!(!store.keep_stop(StopOf::User, |id| id == one));
     assert!(store.keep_stop(StopOf::User, |id| id != one));
 }
 
-/// The end of a run that failed in the state `from`, whose agent had reached a limit.
 fn fails(from: TaskState) -> StateChanged {
     let end = change(from, Error, "it failed").with_usage_limit(Some(sample_limit()));
     end.with_failure(Some(Failure::Agent))
 }
 
-/// The last change of the state of the task `id`, as it was recorded.
 fn last(store: &EventStore, id: TaskId) -> StateChanged {
     let events = store.events(id).unwrap().into_iter().rev();
     let mut changes = events.filter_map(|recorded| match recorded.event {
@@ -163,7 +156,6 @@ fn last(store: &EventStore, id: TaskId) -> StateChanged {
     changes.next().unwrap()
 }
 
-/// What is recorded as the `end` of a task that `by` stopped before.
 fn ends_after_stop(by: StopOf, end: &StateChanged) -> StateChanged {
     let fixture = Fixture::new();
     let mut store = fixture.open();
@@ -189,7 +181,6 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
     };
     for end in [retried, resumed, resumed_again, checks] {
         assert_eq!(ends_after_stop(StopOf::Daemon, &end), end);
-        // What came of the run is still there.
         let expected = StateChanged {
             reason: "it failed; the user stopped the task".to_owned(),
             interrupted: true,
@@ -200,7 +191,7 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
         assert_eq!(ends_after_stop(StopOf::User, &end), expected);
     }
 
-    // What a person had pushed during the gates would start them again.
+    // A commit that a person pushed would start the gates again.
     for trigger in [Trigger::CheckNotStarted, Trigger::CommitFailed] {
         let no_verdict = StateChanged {
             ..StateChanged::new(Verifying, trigger, "no verdict".to_owned()).unwrap()
@@ -210,7 +201,6 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
             ..no_verdict.clone()
         };
         assert_eq!(ends_after_stop(StopOf::Daemon, &no_verdict), by_the_daemon);
-        // It says still why there is no verdict.
         let by_a_person = StateChanged {
             stopped_by: Some(StoppedBy::Person),
             ..no_verdict.clone()
@@ -218,12 +208,11 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
         assert_eq!(ends_after_stop(StopOf::User, &no_verdict), by_a_person);
     }
 
-    // Nothing would follow these, so the stop changes nothing about them.
     let passed = change(Verifying, Passed, "all is well");
     assert_eq!(ends_after_stop(StopOf::User, &passed), passed);
     let failed = fails(Running).with_failure(None);
     assert_eq!(ends_after_stop(StopOf::User, &failed), failed);
-    // The task is where it was before the conversation that the user stopped.
+    // The task is where it was before the conversation.
     let back = StateChanged::back_to(fails(Running));
     assert!(back.failure.is_some());
     assert_eq!(ends_after_stop(StopOf::User, &back), back);
@@ -242,7 +231,6 @@ fn a_stop_counts_only_for_its_task_and_only_until_the_run_has_ended() {
 
         store.change_state(other, fails(Preparing)).unwrap();
         assert_eq!(last(&store, other), fails(Preparing), "{is_refused}");
-        // Another state is not the end.
         let runs = change(Preparing, Running, "moved");
         store.change_state(one, runs).unwrap();
         store.change_state(one, fails(Running)).unwrap();
@@ -256,7 +244,7 @@ fn a_stop_counts_only_for_its_task_and_only_until_the_run_has_ended() {
     }
 }
 
-/// The stop was only for the conversation of the run, whose checks go on.
+/// The stop was only for the conversation of the run.
 #[test]
 fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
     for is_refused in [false, true] {
@@ -278,7 +266,7 @@ fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
     }
 }
 
-/// The user can stop a conversation again and again, and the daemon at any time between.
+/// The user can stop a conversation again and again.
 #[test]
 fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten() {
     use StopOf::{Daemon, User};
@@ -299,10 +287,8 @@ fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten()
         }
         assert_eq!(store.kept(one).unwrap().stopped, Some(first), "{stops:?}");
 
-        // Another time changes nothing.
         for _ in 0..2 {
             store.forget_stop_of_user(one);
-            // The daemon that starts next opens the database again.
             let kept = fixture.open().kept(one).unwrap();
             assert_eq!(kept.stopped, is_left, "{stops:?}");
             assert_eq!(kept.stopped_too, None, "{stops:?}");
@@ -310,13 +296,11 @@ fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten()
         let of_other = store.kept(other).unwrap().stopped;
         assert_eq!(of_other, Some(first), "{stops:?}");
 
-        // Nor does the user stop what goes on by itself.
         store.change_state(one, fails(Preparing)).unwrap();
         assert_eq!(last(&store, one), fails(Preparing), "{stops:?}");
     }
 }
 
-/// A daemon of an earlier version can have kept it, and Nook was updated since.
 #[test]
 fn who_stopped_a_run_is_read_also_if_only_one_could_be_kept() {
     let mut store = Fixture::new().open();
@@ -381,7 +365,6 @@ fn a_stop_of_the_daemon_that_cannot_be_kept_stays_once_that_of_the_user_is_forgo
     }
 }
 
-/// As while another program makes a backup of it.
 #[test]
 fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {
     let fixture = Fixture::new();
@@ -390,7 +373,6 @@ fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {
     store.change_state(ended, fails(Preparing)).unwrap();
     let other = fixture.open();
     other.conn().execute_batch("BEGIN IMMEDIATE").unwrap();
-    // The lock stays, so there is nothing to wait for.
     store.conn().busy_timeout(Duration::ZERO).unwrap();
 
     assert!(!store.keep_stop(StopOf::User, |id| id == ended));
@@ -401,8 +383,7 @@ fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {
     assert_eq!(last(&store, runs).failure, None);
 }
 
-/// What a run stopped that ends with `trigger` after `before`. What is kept is all that another
-/// daemon knows of it.
+/// Another daemon knows only what is kept.
 fn stopped_by(trigger: Trigger, before: impl Fn(&mut EventStore, TaskId)) -> Option<StoppedBy> {
     let mut store = Fixture::new().open();
     let [one, _] = two_tasks(&mut store);
@@ -427,7 +408,7 @@ fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
     assert_eq!(stopped_by(PreparationFailed, nothing), Some(Preparation));
     let with_daemon = |store: &mut EventStore, _| stops(store, StopOf::Daemon);
     assert_eq!(stopped_by(PreparationFailed, with_daemon), Some(Daemon));
-    // The database cannot keep it, and this daemon knows it all the same.
+    // This daemon knows the stop also if the database cannot keep it.
     let not_kept = |store: &mut EventStore, _| {
         store.conn().execute_batch(REFUSES).unwrap();
         store.keep_stop(StopOf::Daemon, |_| true);
@@ -441,7 +422,6 @@ fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
     assert_eq!(found, Some(Preparation));
     let by_user = |store: &mut EventStore, _| stops(store, StopOf::User);
     assert_eq!(stopped_by(PreparationFailed, by_user), Some(Preparation));
-    // A person stopped it before the daemon did.
     let by_both = |store: &mut EventStore, _| {
         stops(store, StopOf::User);
         stops(store, StopOf::Daemon);
@@ -449,7 +429,6 @@ fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
     assert_eq!(stopped_by(Interrupted, by_both), Some(Person));
     assert_eq!(stopped_by(Interrupted, with_daemon), Some(Person));
 
-    // The daemon is killed after it kept how the step ended, and the next one records that.
     let fixture = Fixture::new();
     let mut store = fixture.open();
     let [one, other] = two_tasks(&mut store);
@@ -461,17 +440,15 @@ fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
     assert_eq!(kept.stopped_by, Some(Daemon));
     let recorded = next.change_state(one, kept).unwrap();
     assert_eq!(recorded.stopped_by, Some(Daemon));
-    // Only the database is left of the daemon that stopped it.
     let recorded = next.change_state(other, ends_with(PreparationFailed));
     assert_eq!(recorded.unwrap().stopped_by, Some(Daemon));
 }
 
-/// The other gates could not end after the stop, and what failed the run is that gate.
+/// That gate failed the run, and not the stop.
 #[test]
 fn a_gate_that_failed_before_the_daemon_stopped_stays_what_stopped_the_run() {
     for (outcome, on_fail, by) in [
         (CheckOutcome::Failed, OnFail::Fail, StoppedBy::Gate),
-        // Nobody knows what the others would have said.
         (CheckOutcome::Passed, OnFail::Fail, StoppedBy::Daemon),
         (CheckOutcome::Failed, OnFail::Review, StoppedBy::Daemon),
     ] {

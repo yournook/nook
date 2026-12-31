@@ -1,7 +1,5 @@
-//! Starting, showing, and ending the [lead](crate::run::lead) of a project.
-//!
-//! The process group is recorded before the program is let go. So a daemon that is killed at any point
-//! leaves what the next one needs to stop it, see [`crate::run::recovery::lead`].
+//! The process group is recorded before the program is let go. So a daemon that is killed at any
+//! point leaves what the next one needs to stop it, see [`crate::run::recovery::lead`].
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -35,7 +33,6 @@ use crate::system::launch::{Launched, Output};
 use crate::system::left::{Trace, group};
 use crate::system::supervisor::{Role, Spawned};
 
-/// How much of the end of what the program printed Nook reads.
 const PRINTED_LIMIT: usize = 1 << 14;
 
 struct Running<'h> {
@@ -46,7 +43,6 @@ struct Running<'h> {
     screen: Screen<'h>,
     trimmer: Trimmer,
     record: Record,
-    /// The conversation in which it was to go on.
     resumed: Option<Conversation>,
     /// Nobody can remove the account until this is dropped.
     _account: Option<InUse>,
@@ -56,14 +52,11 @@ struct Plan {
     dir: PathBuf,
     agent: config::Agent,
     environment: Environment,
-    /// The conversation in which the agent goes on, or `None` for a new one.
     conversation: Option<Conversation>,
 }
 
 impl Scheduler {
-    /// Starts the lead of `project` unless its program runs. A client can attach then. It goes on in
-    /// its last conversation if Nook knows how. Of two that come at once, the second one finds the
-    /// program of the first.
+    /// Of two that come at once, the second one finds the program of the first.
     pub async fn start_lead(&self, project: ProjectName) -> Result<(), Error> {
         let seat = self.seat_of(&project).await?;
         let alone = seat.alone().await;
@@ -92,8 +85,8 @@ impl Scheduler {
         })
     }
 
-    /// Ends the conversation with the lead of `project` for good, so that the next talk begins a new
-    /// one. Its program ends, whatever it does. Returns whether there was something to end.
+    /// Ends the conversation for good, and its program, whatever it does. Returns whether there was
+    /// something to end.
     pub async fn clear_lead(&self, project: ProjectName) -> Result<bool, Error> {
         let seat = self.seat_of(&project).await?;
         self.lead_goes_on(async move |this| {
@@ -119,8 +112,6 @@ impl Scheduler {
         told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
 
-    /// Ends the program of the lead of `project` and deletes what Nook knows of its conversation.
-    /// Returns whether there was something. The caller holds the seat.
     pub(super) async fn end_lead(&self, project: &ProjectName, seat: &Seat) -> Result<bool, Error> {
         if let Some(program) = seat.program() {
             program.stop();
@@ -138,8 +129,6 @@ impl Scheduler {
         Ok(self.0.leads.seat(project))
     }
 
-    /// Runs the lead of `project` from its start until its end is recorded. `tell` hears once it runs,
-    /// or why it does not.
     async fn run_lead(
         self,
         project: ProjectName,
@@ -161,7 +150,6 @@ impl Scheduler {
                 return;
             }
         };
-        // The program goes on if the client is gone.
         let _ = tell.send(Ok(()));
         drop(alone);
         let program = Arc::clone(&running.program);
@@ -170,7 +158,6 @@ impl Scheduler {
         program.set_over();
     }
 
-    /// Starts the program on the terminal. If this fails, none runs.
     async fn start_program<'h>(
         &self,
         project: &ProjectName,
@@ -275,7 +262,6 @@ impl Scheduler {
         Err(error)
     }
 
-    /// The account with which `agent` starts, if its kind has accounts.
     async fn account_of(
         &self,
         agent: &config::Agent,
@@ -329,8 +315,7 @@ impl Scheduler {
         })
     }
 
-    /// Waits until the program ends, by itself or because somebody wants that, and records it. Nothing
-    /// of it runs then, unless it left its process group and its session.
+    /// Nothing of the program runs after this, unless it left its process group and its session.
     async fn run_to_its_end(&self, project: &ProjectName, running: Running<'_>) {
         let Running {
             program,
@@ -397,10 +382,9 @@ impl Scheduler {
         self.blocking(move |_| record.write(&file)).await
     }
 
-    /// Stops what an earlier program of the lead of `project` has left as far as Nook knows. The caller
-    /// holds the seat, and no program runs that this daemon has started for it.
+    /// The caller holds the seat, and no program runs that this daemon has started for it.
     ///
-    /// Fails if it can still run, because two would be in one conversation.
+    /// Fails if an earlier one can still run, because two would be in one conversation.
     async fn stop_left(&self, project: &ProjectName) -> Result<(), Error> {
         let project = project.clone();
         let stopping = self.blocking(move |this| {
@@ -428,7 +412,6 @@ fn cannot_go_on(error: &Error) -> Error {
     ))
 }
 
-/// Whether the agent, which was to go on in `conversation`, says in its log that it does not know it.
 fn says_it_is_lost(conversation: &Conversation, logs: &Path) -> bool {
     let resume = conversation.kind.and_then(|kind| kind.resume());
     let printed = read_end(&task_log::agent_stdout(logs), PRINTED_LIMIT);
@@ -462,7 +445,6 @@ fn lead_start(
     start.map_err(Error::other)
 }
 
-/// The program of `agent` with `args` in `dir`. There is no prompt, so what stands for one is left out.
 fn command_of(
     agent: &config::Agent,
     args: Vec<Arg>,

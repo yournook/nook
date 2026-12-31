@@ -1,32 +1,24 @@
-//! What is recorded about the processes of a task.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::ProcessGroupStarted`](crate::event::Event::ProcessGroupStarted). A process
-/// group was started for the task: its setup, agent, or check.
-///
-/// After a crash, the daemon that starts next stops the group, so that no
-/// process of a task that is already Error keeps running. The boot ID tells
-/// whether the group ID still names that group: after a reboot it may name
+/// After a crash, the daemon that starts next stops the process group of a setup, an agent, or a
+/// check. The boot ID tells whether the group ID still names that group: after a reboot it may name
 /// an unrelated one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProcessGroupStarted {
     pub pgid: u32,
     pub boot_id: String,
-    /// When the process that leads the group started, as
-    /// [`LeftProcess::started`](crate::event::LeftProcess::started) says it. By the time the next
-    /// daemon reads this, the group can have ended, and another one can have the ID. `None` if the
-    /// system did not say it, or if an older version of Nook recorded the group.
+    /// As [`LeftProcess::started`](crate::event::LeftProcess::started) says it. By the time the
+    /// next daemon reads this, the group can have ended, and another one can have the ID. `None` if
+    /// the system did not say it, or if an older version of Nook recorded the group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leader_started: Option<String>,
     /// The mark of the file that everything has open that the step starts, see
-    /// [`left`](crate::left). It proves the group also once its leader has ended. `None` if the
-    /// system did not say it, or if an older version of Nook recorded the group.
+    /// [`left`](crate::left). It proves the group also once its leader has ended. `None` as in
+    /// `leader_started`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark: Option<String>,
 }
 
-/// The process that leads a process group, and by what the next daemon knows the group.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Leader {
     pub pgid: u32,

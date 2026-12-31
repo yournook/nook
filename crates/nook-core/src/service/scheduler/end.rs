@@ -1,9 +1,8 @@
 //! Merging the pull request of a task, once the user has confirmed it, and closing it.
 //!
-//! GitHub is asked again before anything is shown or done, because the last answer can be a
-//! minute old, and once more afterwards. What it says then closes the task or shows that its
-//! pull request was closed, as if the user had done it on GitHub, see [`super::follow`].
-//! Something that was done already, for example before an answer got lost, is not done again.
+//! GitHub is asked again before anything is shown or done, because the last answer can be a minute
+//! old, and once more afterwards. Something that was done already, for example before an answer got
+//! lost, is not done again.
 
 use super::{Pushing, Scheduler};
 use crate::Error;
@@ -17,8 +16,7 @@ use crate::repository::project::ProjectName;
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Finds out what [`Scheduler::merge_pull_request`] would do for a task. Asks GitHub
-    /// and changes nothing there.
+    /// Asks GitHub and changes nothing there.
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
@@ -45,10 +43,9 @@ impl Scheduler {
         .await
     }
 
-    /// Merges the pull request of a Passed task on GitHub with `method`, or puts it into the merge
-    /// queue of its base branch, which needs none. The user has confirmed `target`.
-    /// Returns the task, which is closed as merged as soon as GitHub says that it is, and
-    /// nothing keeps its worktree.
+    /// Merges the pull request, or puts it into the merge queue of its base branch, which needs no
+    /// `method`. The user has confirmed `target`. The task is closed as merged as soon as GitHub
+    /// says that it is, and nothing keeps its worktree.
     pub async fn merge_pull_request(
         &self,
         project: ProjectName,
@@ -82,9 +79,8 @@ impl Scheduler {
         .await
     }
 
-    /// Closes the pull request `number` of a task on GitHub without a merge, after `reason`
-    /// was written there as a comment. Returns the task, whose verdict, branch, and worktree
-    /// stay.
+    /// Closes the pull request without a merge, after `reason` was written there as a comment. The
+    /// verdict, the branch, and the worktree of the task stay.
     pub async fn close_pull_request(
         &self,
         project: ProjectName,
@@ -119,8 +115,7 @@ impl Scheduler {
         .await
     }
 
-    /// Asks GitHub what became of the pull request, and returns the task as it is then.
-    /// What was done stays done if GitHub does not answer. It is then asked again later.
+    /// If GitHub does not answer, what was done stays done, and GitHub is asked again later.
     fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         if let Err(error) = self.ask_about(project, id) {
             tracing::warn!(

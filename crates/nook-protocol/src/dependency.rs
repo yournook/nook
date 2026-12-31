@@ -1,10 +1,9 @@
-//! What a task needs before it starts: other tasks that have to be done, and issues on GitHub
-//! that have to be closed.
+//! What a task needs before it starts: other tasks that have to be done, and issues on GitHub that
+//! have to be closed.
 //!
-//! The user names tasks, and GitHub says which issues block that of the task. Both are
-//! recorded apart from each other, so that following GitHub never takes away what a person
-//! added. What holds a task back comes from the states of the other tasks whenever somebody
-//! asks, so it is never out of date.
+//! Both are recorded apart from each other, so that following GitHub never takes away what a person
+//! added. What holds a task back comes from the states of the other tasks whenever somebody asks,
+//! so it is never out of date.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -39,14 +38,10 @@ pub enum BlockerStatus {
     /// It has no task and was closed as not planned, so a person has to decide.
     NotPlanned,
     /// GitHub does not say what became of it.
-    Unreadable {
-        /// Why not.
-        why: String,
-    },
+    Unreadable { why: String },
 }
 
 impl Blocker {
-    /// The task that has to be done, if the issue has one.
     pub(crate) fn task(&self) -> Option<TaskId> {
         match self.status {
             BlockerStatus::Task { task } => Some(task),
@@ -63,15 +58,13 @@ impl Blocker {
         )
     }
 
-    /// Whether it was closed as not planned, so that a person has to decide.
     #[must_use]
     pub fn is_not_planned(&self) -> bool {
         self.status == BlockerStatus::NotPlanned
     }
 }
 
-/// Names the issue with its status: `#5 (open)`. It is safe to print, although the status can
-/// be the text of an error from GitHub.
+/// This is safe to print, although the status can be the text of an error from GitHub.
 impl fmt::Display for Blocker {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let status = match &self.status {
@@ -85,8 +78,6 @@ impl fmt::Display for Blocker {
     }
 }
 
-/// The tasks that one needs for which the user named those in `after`, and whose issue
-/// `blocked_by` blocks.
 pub fn needs(after: &[TaskId], blocked_by: &[Blocker]) -> Vec<TaskId> {
     let mut needs = after.to_vec();
     for task in blocked_by.iter().filter_map(Blocker::task) {
@@ -97,8 +88,6 @@ pub fn needs(after: &[TaskId], blocked_by: &[Blocker]) -> Vec<TaskId> {
     needs
 }
 
-/// The issue in `blocked_by` because of which one waits for `task`, if GitHub says that it
-/// does.
 #[must_use]
 pub fn issue_of(task: TaskId, blocked_by: &[Blocker]) -> Option<&IssueRef> {
     let mut blockers = blocked_by.iter();
@@ -112,20 +101,17 @@ impl Task {
         needs(&self.after, &self.blocked_by)
     }
 
-    /// Whether an issue without a task holds it back.
     pub(crate) fn waits_for_issue(&self) -> bool {
         self.blocked_by.iter().any(Blocker::holds)
     }
 
-    /// Whether what blocks its issue on GitHub still changes what it waits for. That is so
-    /// until its first run, and for one that was dropped before that and is to run now.
+    /// This is so until the first run of the task, and for one that was dropped before that and is
+    /// to run now.
     #[must_use]
     pub fn follows_blockers(&self) -> bool {
         self.by_label && (self.never_ran() || self.state.is_pending() && self.waits_for_issue())
     }
 
-    /// Whether it waits for an issue that was closed as not planned, so that it needs a
-    /// person.
     #[must_use]
     pub fn waits_for_not_planned(&self) -> bool {
         self.state == TaskState::Waiting && self.blocked_by.iter().any(Blocker::is_not_planned)
@@ -139,7 +125,6 @@ pub struct Holder {
 }
 
 impl Holder {
-    /// Names it with its state, and with its issue if that is why somebody waits for it.
     fn describe(&self, blocked_by: &[Blocker]) -> String {
         let state = self.state.words();
         // Every other state can still lead to Passed.
@@ -160,8 +145,8 @@ impl fmt::Display for Holder {
     }
 }
 
-/// Those of `tasks` that the task `id`, or a new one, can wait for. A closed one is only among them
-/// if the task waits for it `already`, because there is nothing to wait for.
+/// A closed task is only there if the task waits for it `already`, because there is nothing to wait
+/// for.
 pub fn to_wait_for<'a>(
     tasks: impl Iterator<Item = &'a Task>,
     id: Option<TaskId>,
@@ -170,8 +155,7 @@ pub fn to_wait_for<'a>(
     tasks.filter(move |it| Some(it.id) != id && (!it.state.is_closed() || already(it.id)))
 }
 
-/// Those of the tasks in `after` that are not done, in the same order. A task without a
-/// state is one that cannot be read, so it counts as one that went wrong.
+/// A task without a state is one that cannot be read, so it counts as one that went wrong.
 pub fn holders(
     after: &[TaskId],
     state_of: impl Fn(TaskId) -> Option<TaskState>,
@@ -185,9 +169,8 @@ pub fn holders(
         .filter(|holder| !holder.state.is_done())
 }
 
-/// Says what a task waits for that `holders` hold back and whose issue `blocked_by` blocks,
-/// such as `waits for task 12 (failed), task 13 (running, #4 on GitHub), #5 (open)`. It is
-/// safe to print, as [`Blocker`] is.
+/// Such as `waits for task 12 (failed), task 13 (running, #4 on GitHub), #5 (open)`. It is safe to
+/// print, as [`Blocker`] is.
 #[must_use]
 pub fn describe(holders: &[Holder], blocked_by: &[Blocker]) -> String {
     let tasks = holders.iter().map(|holder| holder.describe(blocked_by));
@@ -196,8 +179,8 @@ pub fn describe(holders: &[Holder], blocked_by: &[Blocker]) -> String {
     format!("waits for {}", all.join(", "))
 }
 
-/// Says the same, and which tasks in `stuck_behind` the user gave up that only others wait
-/// for: `waits for task 2 (waiting), stuck behind task 1 (dropped)`.
+/// The user gave up the tasks in `stuck_behind`: `waits for task 2 (waiting), stuck behind task 1
+/// (dropped)`.
 #[must_use]
 pub fn describe_stuck(
     holders: &[Holder],
@@ -213,8 +196,8 @@ pub fn describe_stuck(
     format!("{text}, stuck behind {}", others.join(", "))
 }
 
-/// The circle of tasks or issues that there would be if `id` needed those in `after`, from
-/// `id` on, each one before one that it needs. `needs_of` gives what another one needs.
+/// The circle begins with `id`, and each one is before one that it needs. `needs_of` gives what
+/// another one needs.
 #[allow(clippy::missing_panics_doc, reason = "no path is empty")]
 pub fn circle<T: Copy + Ord>(id: T, after: &[T], needs_of: impl Fn(T) -> Vec<T>) -> Option<Vec<T>> {
     let mut seen = BTreeSet::new();
@@ -233,8 +216,7 @@ pub fn circle<T: Copy + Ord>(id: T, after: &[T], needs_of: impl Fn(T) -> Vec<T>)
     None
 }
 
-/// Says which tasks would wait for each other if `id` needed those in `after`, or returns
-/// `None` if there would be no circle. `needs_of` gives what another task needs.
+/// This is `None` if there would be no circle.
 pub fn circle_of_tasks(
     id: TaskId,
     after: &[TaskId],
@@ -244,7 +226,7 @@ pub fn circle_of_tasks(
     Some(describe_circle(&circle, |id| format!("task {id}")))
 }
 
-/// Says who needs whom in `circle`: `task 1 needs task 2 needs task 1`. `name` names each.
+/// Such as `task 1 needs task 2 needs task 1`.
 pub fn describe_circle<T: Copy>(circle: &[T], name: impl Fn(T) -> String) -> String {
     let around = circle.iter().chain(circle.first());
     let names: Vec<String> = around.map(|&one| name(one)).collect();

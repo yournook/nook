@@ -1,4 +1,4 @@
-//! What holds a task back, see `docs/task-model.md#what-else-holds-a-task-back`.
+//! Protects `docs/task-model.md#what-else-holds-a-task-back`.
 
 use std::num::NonZeroUsize;
 
@@ -15,7 +15,6 @@ use crate::records::task::TaskState::{
 use crate::records::task::{Task, TaskId};
 use crate::system::room::{Place, ShortDisk};
 
-/// A project with ten slots, whose tasks are only recorded.
 struct Project {
     store: EventStore,
     limits: Limits,
@@ -32,7 +31,6 @@ impl Project {
         }
     }
 
-    /// Asks for a task, and returns what holds it back.
     fn add(&mut self, talks: bool, scope: &[&str]) -> (Task, Option<Hold>) {
         let scope: Vec<_> = scope.iter().map(|it| it.parse().unwrap()).collect();
         let mut held = None;
@@ -91,7 +89,6 @@ fn tasks_that_may_change_the_same_files_run_one_after_the_other_and_others_go_fi
     project.store.reschedule(id_of(2), &urgent).unwrap();
     assert_eq!(project.start(), None);
 
-    // They wait only because task 2 is queued, and go first because they can start.
     assert_eq!(project.add(false, &["web/*.css"]).1, Some(Hold::Others));
     assert_eq!(project.add(false, &[]).1, Some(Hold::Others));
     assert_eq!((project.start(), project.start()), (Some(3), Some(4)));
@@ -100,7 +97,6 @@ fn tasks_that_may_change_the_same_files_run_one_after_the_other_and_others_go_fi
     project.move_to(1, NeedsReview);
     assert_eq!(project.same_files(2), []);
     assert_eq!(project.start(), Some(2));
-    // The first one is held back in its turn.
     project.move_to(1, Failed);
     project.move_to(1, Queued);
     assert_eq!(project.same_files(1), [id_of(2)]);
@@ -208,7 +204,6 @@ fn without_room_only_a_conversation_starts_and_who_asks_for_the_checks_hears_why
         "memory is short, and wait_for_memory is true, so the task was not rechecked; try \
          again when that has changed"
     );
-    // Those that a person can end are said first.
     let limit = NonZeroUsize::new(3).unwrap();
     project.limits.total_reached = Some(limit);
     let hold = project.store.hold(&project.limits, id_of(2)).unwrap();
@@ -224,7 +219,7 @@ fn the_queue_waits_for_room_only_if_a_task_could_start_otherwise() {
     project.limits.no_room = Some(Hold::Memory);
     let no_room = |project: &Project| project.store.no_room(&project.limits).unwrap();
     assert_eq!(no_room(&project), None);
-    // A conversation that is queued is held back by nothing of this.
+    // Nothing of this holds back a conversation.
     let talks = TaskCreated {
         state: Queued,
         interactive: true,
@@ -248,7 +243,6 @@ fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order()
     project.add(false, &[]);
     project.move_to(1, NeedsReview);
     project.store.stop_project(StoppedBy::User, None).unwrap();
-    // It is said first, also if there is another reason.
     assert_eq!(project.add(false, &[]).1, Some(Hold::Stopped));
     project.move_to(1, Passed);
     project.add(false, &[]);
@@ -257,7 +251,6 @@ fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order()
         ..Reschedule::default()
     };
     project.store.reschedule(id_of(3), &urgent).unwrap();
-    // A conversation that waited for another task is queued like every other one.
     let talks = TaskCreated {
         state: Queued,
         interactive: true,
@@ -354,7 +347,6 @@ fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
         };
         let recorded = format!("a retry, which waits {why}");
         assert_eq!(super::lacks(&recorded), lacks);
-        // Only what the machine lacked is not repeated.
         let without = match lacks {
             Some(_) => "a retry, which waits for its turn",
             None => &recorded,

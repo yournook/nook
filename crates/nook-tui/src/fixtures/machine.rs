@@ -1,5 +1,3 @@
-//! The UI with the daemon of another machine.
-
 use std::str::FromStr;
 
 use nook_client::Address;
@@ -26,13 +24,11 @@ const NO_NETWORK: &str = "could not reach nook on build: ssh: connect to host bu
                           Operation timed out";
 
 impl App {
-    /// The machine of the shown project, to say what is known of it.
     pub(crate) fn here(&mut self) -> &mut MachineSpace {
         &mut self.machines[self.spaces.shown().project.machine]
     }
 }
 
-/// Only the machine that the UI runs on, which most tests have.
 pub(crate) fn machines() -> Machines {
     let mut machines = Machines::default();
     assert_eq!(machines.add(Machine::default(), None), MachineId::FIRST);
@@ -42,7 +38,6 @@ pub(crate) fn machines() -> Machines {
 impl FromStr for ProjectKey {
     type Err = String;
 
-    /// The project with this name on the only machine.
     fn from_str(name: &str) -> Result<Self, String> {
         Ok(Self {
             machine: MachineId::FIRST,
@@ -54,7 +49,6 @@ impl FromStr for ProjectKey {
 impl FromStr for MachineGroup {
     type Err = String;
 
-    /// The group with this ID on the only machine.
     fn from_str(id: &str) -> Result<Self, String> {
         Ok(Self {
             machine: MachineId::FIRST,
@@ -63,7 +57,6 @@ impl FromStr for MachineGroup {
     }
 }
 
-/// The machine that the user calls `name`.
 pub(crate) fn machine(name: &str) -> Machine {
     let host = Host::new(name, &NookDir::new("/home/me/.nook")).unwrap();
     Machine::from(&Address::Ssh(host))
@@ -110,7 +103,6 @@ pub(crate) fn machine_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     ]
 }
 
-/// The dialogs that say on which machine something is or runs.
 fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut add = on(name, managing(scheme));
     render(&mut add, size.0, size.1);
@@ -181,7 +173,6 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
             let screen = text(&render(&mut on("build", app), size.0, size.1));
             let shows = screen.starts_with(" on build · ");
             assert!(shows, "{name} {size:?}: {screen}");
-            // Its last row is still there.
             assert!(screen.contains(['╰', '┗']), "{name} {size:?}: {screen}");
         }
     }
@@ -195,16 +186,14 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
         let screen = text(&render(&mut app, width, 24));
         screen.lines().next().unwrap().to_owned()
     };
-    // " on build · " and the last cell take 13 columns, and "  6 need you" takes 12, and the
-    // help takes 9. Two more are for the name if nothing is before the number.
+    // " on build · " and the last cell take 13 columns, "  6 need you" takes 12, and the help takes
+    // 9.
     let row = first_row("price-importer-app", 39);
     assert_eq!(row, " on build · price-importe…  6 need you");
     let row = first_row("price-importer-app", 38);
     assert_eq!(row, " on build · price-importer-…  ? Help");
-    // Without room for it beside twelve columns of the name, there is no help.
     let row = first_row("price-importer-app", 37);
     assert_eq!(row, " on build · price-importer-app");
-    // A short name needs no more than its own columns.
     let row = first_row("app", 30);
     assert_eq!(row, " on build · app    6 need you");
     let row = first_row("app", 29);
@@ -301,7 +290,6 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     assert!(here.contains(says), "{here}");
     assert!(here.contains("Connection lost"), "{here}");
 
-    // The tasks that were there can be old, which the list of projects marks.
     let mut app = on("build", managing(Scheme::Plain));
     let refusal = Response::error(ErrorCode::RequestFailed, "the disk is full");
     from_daemon(&mut app, Update::Message(refusal));
@@ -377,7 +365,6 @@ fn a_connection_that_is_back_is_told_and_the_notice_goes() {
     let screen = text(&render(&mut app, 80, 24));
     assert!(!screen.contains("No connection"), "{screen}");
 
-    // It is not said beside the notice that the connection is lost again.
     lose(&mut app);
     assert!(!is_said(&mut app));
 }
@@ -419,7 +406,6 @@ fn what_was_typed_and_what_is_said_stay_while_the_connection_breaks_and_comes_ba
     assert!(!screen.contains(" on build !"), "{screen}");
     assert!(!screen.contains("Connected to build"), "{screen}");
     assert!(app.later.is_some(), "it is said after the dialog");
-    // What waits is taken back too.
     lose(&mut app);
     assert_eq!(app.later, None);
 
@@ -443,7 +429,6 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
         let mut dialogs = machine_dialogs(LONG_NAME, Scheme::Plain, size).into_iter();
         let (_, mut app) = dialogs.find(|(dialog, _)| *dialog == name).unwrap();
         let screen = text(&render(&mut app, size.0, size.1));
-        // A sentence can go on in the next row.
         let words = screen.split_whitespace().filter(|word| *word != "│");
         words.collect::<Vec<_>>().join(" ")
     };

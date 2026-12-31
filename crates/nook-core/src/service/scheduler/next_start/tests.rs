@@ -1,6 +1,5 @@
-//! Nothing here waits until a start is due: each test starts what is planned itself.
-//! Those of the automatic retries protect `docs/resume.md#automatic-retries` and
-//! `docs/task-model.md#tasks-that-run-again`.
+//! Nothing here waits until a start is due: each test starts what is planned itself. They protect
+//! `docs/resume.md#automatic-retries` and `docs/task-model.md#tasks-that-run-again`.
 
 use std::collections::HashMap;
 use std::fs;
@@ -46,12 +45,10 @@ mod prompt;
 mod refused;
 mod with_daemon;
 
-/// Two retries of everything that is retried at all.
 const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";
 
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
-/// Passes once the agent has written the file `fixed`.
 const NEEDS_FIXED: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e fixed\"\n";
 
 #[test]
@@ -63,7 +60,6 @@ fn a_project_whose_disk_is_away_is_not_asked_for_what_is_to_start() {
     });
 }
 
-/// A project whose agent runs `script`, with `rest` as the end of its settings.
 fn app(script: &str, rest: &str) -> App {
     let app = App::new(&format!(
         "max_parallel = 1\n[pull_request]\nauto = false\n{rest}\n\
@@ -71,15 +67,13 @@ fn app(script: &str, rest: &str) -> App {
          args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n"
     ));
     app.repo.set_user();
-    // So that a worktree can have settings of its own, as in a project that Nook prepared.
     app.repo
         .git(&["config", "extensions.worktreeConfig", "true"]);
     app
 }
 
-/// A project whose agent always fails, and its task 1, which waits for an automatic retry. This is a
-/// copy, so another daemon ran the task. [`retries_end_at_the_limit_and_when_the_same_gate_fails_again`]
-/// does the run and the retries in one.
+/// The agent always fails, and task 1 waits for an automatic retry. This is a copy, so another
+/// daemon ran the task.
 async fn that_failed() -> (App, Task) {
     let app = App::copied(&["that_failed"], async || {
         let app = app("exit 1", &format!("{RETRY}{PASSING}"));
@@ -91,7 +85,6 @@ async fn that_failed() -> (App, Task) {
     (app, failed)
 }
 
-/// Waits for the file `path` on another thread, because the task runs on that of the test.
 async fn until_there(path: PathBuf) {
     let waits = spawn_blocking(move || {
         wait_until(Duration::from_secs(60), || {
@@ -102,7 +95,6 @@ async fn until_there(path: PathBuf) {
 }
 
 impl App {
-    /// Runs a new task to its end.
     async fn run_one(&self) -> Task {
         let id = self.request().await;
         self.ended(id).await
@@ -119,7 +111,6 @@ impl App {
         timeout(DEADLINE, end).await.expect("it ends").unwrap()
     }
 
-    /// How many times it was recorded that `id` could not start by itself.
     fn failed_starts(&self, id: TaskId) -> usize {
         let events = self.open_store().events(id).unwrap();
         let failed = events.iter();
@@ -128,15 +119,13 @@ impl App {
             .count()
     }
 
-    /// What the daemon would find.
     async fn planned(&self) -> Vec<Planned> {
         let scheduler = self.scheduler.clone();
         let planned = spawn_blocking(move || scheduler.planned_starts());
         planned.await.unwrap()
     }
 
-    /// Starts `id` as `planned`, like the daemon once that is due and the last run is over. It also
-    /// tries again like the daemon if a slow machine did not say in time that nothing is left.
+    /// Also tries again like the daemon if a slow machine did not say in time that nothing is left.
     async fn start_as(&self, id: TaskId, planned: NextStart) -> Task {
         if self.scheduler.running().is_some() {
             self.until_over(id).await;
@@ -154,7 +143,6 @@ impl App {
         }
     }
 
-    /// Whether `task` did not start because of a process group in which nothing runs.
     fn was_refused_for_nothing(&self, task: &Task) -> bool {
         let failed = task.start_failed.as_ref().map(ToString::to_string);
         let is_refused = failed.is_some_and(|why| why.ends_with(" may still run"));
@@ -177,7 +165,6 @@ impl App {
         changes.collect()
     }
 
-    /// The last text that an agent of the task `id` got.
     fn last_prompt(&self, id: TaskId) -> String {
         let events = self.open_store().events(id).unwrap();
         let mut prompts = events
@@ -203,7 +190,6 @@ async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_ab
         ),
         (Failure::Timeout, &*runs, "The last run ran out of time."),
     ] {
-        // It does the work only if it is told what went wrong.
         let script = format!("case \"$0\" in *\"{told}\"*) echo x > fixed;; *) {first};; esac");
         let app = app(&script, &format!("{RETRY}{NEEDS_FIXED}"));
         let settings = fs::read_to_string(app.repo.path().join("nook.toml")).unwrap();
@@ -217,7 +203,6 @@ async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_ab
         let planned = failed.next_start().unwrap();
         assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
         if failure == Failure::Timeout {
-            // The next run has enough, however busy the computer is.
             app.repo.write_nook_toml(&settings);
             app.repo.commit("more time");
         }
@@ -232,7 +217,6 @@ async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_ab
         let prompt = app.last_prompt(id);
         assert!(prompt.contains(told), "{failure:?}: {prompt}");
         assert!(prompt.contains("a prompt"), "{failure:?}: {prompt}");
-        // What says later which runs were automatic, and how each ended.
         let changes = app.changes(id);
         let failures: Vec<_> = changes.iter().filter_map(|it| it.failure).collect();
         assert_eq!(failures, [failure]);
@@ -242,7 +226,6 @@ async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_ab
     }
 }
 
-/// Only a person who asks for a start is told about it.
 #[tokio::test]
 async fn an_old_git_does_not_keep_a_task_from_its_retry() {
     let script = "case \"$0\" in *\"The last run failed\"*) echo x > fixed;; *) exit 3;; esac";
@@ -384,7 +367,6 @@ async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
     app.scheduler.start_project(name()).await.unwrap();
     assert_eq!(app.planned().await, [(name(), failed.id, planned)]);
 
-    // One that was found just before a stop waits until the project starts.
     let stop = app.scheduler.stop_project(name(), None, false);
     stop.await.unwrap();
     let task = app.start_as(failed.id, planned).await;
@@ -406,7 +388,6 @@ async fn a_changed_git_setting_keeps_a_failed_agent_from_being_retried() {
     assert_eq!(failed.next_start(), None);
     assert_eq!(app.planned().await, []);
     app.until_over(failed.id).await;
-    // There was no moment in which a retry was planned.
     let events = app.open_store().events(failed.id).unwrap();
     // Where the agent left the branch is known before anybody can see that the task has ended.
     let [.., left, changed, stop] = &events[..] else {
@@ -444,7 +425,6 @@ async fn an_agent_is_not_retried_if_the_daemon_ended_before_it_knew_what_changed
     let id = app.request().await;
     let worktree = app.task(id).worktree;
     until_there(worktree.join("started")).await;
-    // The settings are compared under it, so the run gets no further than that.
     let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
     fs::write(worktree.join("go"), "").unwrap();
     let group = app.open_store().history(id).unwrap().process_group.unwrap();
@@ -533,7 +513,6 @@ fn an_agent_that_only_talked_so_far_is_not_retried_without_its_text() {
     }
 }
 
-/// The agent gets the text with the rest, but nobody wrote it for this run.
 #[test]
 fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
     let app = App::new(
@@ -591,7 +570,6 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be
     let left = format!("{there}unfinished = \"removing\"\n");
     let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
-    // Its user talked to the agent, but nobody talks in a retry of Nook.
     let first = TaskCreated {
         agent: Some("other".to_owned()),
         interactive: true,
@@ -634,7 +612,7 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be
     }
     fs::write(&file, there).unwrap();
     assert_eq!(retry(&loaded.config), Ok(GoesOn::Yes));
-    // It is over with the conversation if the account is gone, or something else decides.
+    // The conversation is over if the account is gone, or something else decides.
     let mut decided = loaded.config.clone();
     let key = "ANTHROPIC_API_KEY".to_owned();
     decided.env.insert(key, "key".to_owned());
@@ -648,7 +626,7 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be
     fs::remove_file(&record).unwrap();
     assert_eq!(retry(&loaded.config), Ok(GoesOn::No));
     fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
-    // The retry works alone, so what the agent does on a terminal says nothing about it.
+    // The retry works alone, so the arguments for a terminal say nothing about it.
     let mut elsewhere = loaded.config.clone();
     for agent in &mut elsewhere.agents {
         agent.args.push("--continue".to_owned());
@@ -685,7 +663,6 @@ async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
     let before = fs::read(&settings).ok();
     let moved = failed.worktree.with_extension("moved");
 
-    // Each reason is recorded once, however often the start is tried.
     fs::write(&settings, "[retry").unwrap();
     for _ in 0..2 {
         let task = app.start_as(id, planned).await;
@@ -756,7 +733,7 @@ fn what_is_due_starts_and_the_next_look_is_when_another_one_is() {
     assert_eq!(sort_out(vec![far], now), (Vec::new(), FOLLOW_INTERVAL));
 }
 
-/// The time stands still, and goes on only once nothing else is left to do.
+/// The paused time goes on only once nothing else is left to do.
 #[tokio::test(start_paused = true)]
 async fn what_was_due_during_its_start_is_looked_at_again_and_nothing_else_is() {
     let planned = |id: &str| -> Planned {
@@ -782,11 +759,9 @@ async fn what_was_due_during_its_start_is_looked_at_again_and_nothing_else_is() 
     let begun = vec![one.clone()];
     starts.spawn(async { begun });
     let again = until_due_again(&mut starting, &mut starts);
-    // One that cannot start would be tried without end.
     assert!(timeout(second, again).await.is_err());
     assert_eq!(starting, HashMap::new());
 
-    // It is due as before at the next look, and the other one only during that start.
     assert_eq!(
         look(&mut starting, &[&one, &other]),
         [one.clone(), other.clone()]
@@ -814,7 +789,6 @@ fn a_run_that_has_just_ended_is_no_reason_of_the_task() {
         (now, true),
         (now - FOLLOW_INTERVAL + moment, true),
         (now - FOLLOW_INTERVAL, false),
-        // The clock was set back, so nobody knows how long that may last.
         (now + moment, false),
     ] {
         task.state_since = since;
@@ -822,7 +796,6 @@ fn a_run_that_has_just_ended_is_no_reason_of_the_task() {
     }
 }
 
-/// A client that waits for the end does not see that the task will go on.
 #[tokio::test]
 async fn a_person_who_interrupts_a_task_that_will_be_retried_is_told_so() {
     for (rest, is_retried) in [(RETRY, true), ("", false)] {

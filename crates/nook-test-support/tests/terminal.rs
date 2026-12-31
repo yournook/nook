@@ -47,8 +47,8 @@ fn variables_of_the_options_are_set_after_the_color_variables_are_removed() {
 
 #[test]
 fn the_terminal_answers_the_questions_of_the_program() {
-    // The raw mode keeps the answers from being echoed, and the program
-    // reads exactly as many bytes as the two answers have.
+    // The raw mode keeps the answers from being echoed. The two answers have exactly as many bytes
+    // as the program reads.
     let script = "stty raw -echo; \
         printf '\\033]11;?\\033\\\\\\033[c'; \
         reply=$(dd bs=1 count=34 2>/dev/null); \
@@ -139,8 +139,7 @@ fn the_exit_status_is_the_one_of_the_program() {
     assert_eq!(terminal.wait_for_exit(LONG).code(), Some(7));
 }
 
-/// Prints `last words` right before its end, after two lines were typed. The file
-/// tells that they are printed.
+/// After two lines were typed. The file tells that the last words are printed.
 fn last_words(printed: &Path) -> Command {
     let mut command = Command::new(fakes());
     command.args(["stay", &std::process::id().to_string()]);
@@ -149,8 +148,7 @@ fn last_words(printed: &Path) -> Command {
     command
 }
 
-/// Runs `then` while the readers of `terminals` cannot go on, because each needs the
-/// screen for what it has read.
+/// The readers cannot go on, because each needs the screen for what it has read.
 fn while_nobody_reads(terminals: &[Terminal], then: &dyn Fn()) {
     match terminals.split_first() {
         Some((first, rest)) => first.with_screen(|_| while_nobody_reads(rest, then)),
@@ -187,9 +185,8 @@ fn the_last_output_of_a_program_is_kept_however_late_it_is_read() {
         for number in 0..terminals.len() {
             wait_until(LONG, || printed(number).exists().then_some(()).ok_or(()));
         }
-        // macOS throws the output of a program away if nobody reads it for a while
-        // after the end. This program is on a terminal that nobody reads, so it is
-        // gone when that has happened to it.
+        // macOS throws the output of a program away if nobody reads it for a while after the end.
+        // Nobody reads this terminal, so its output is gone when that has happened.
         let (_pty, pts) = pty_process::blocking::open().expect("a terminal should open");
         let mut unread = pty_process::blocking::Command::new("echo")
             .arg("unread")

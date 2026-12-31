@@ -1,5 +1,3 @@
-//! Making the list of the accounts for clients. Nothing in it is about a login.
-
 use nook_agent::Kind;
 
 use super::file::File;
@@ -8,7 +6,7 @@ use crate::Error;
 
 pub use nook_protocol::account::list::*;
 
-/// No agent uses any of them yet. One that `is_changing` now is there only if it can be used.
+/// An account that `is_changing` is there only if it can be used.
 pub(super) fn reports(
     file: &File,
     is_changing: impl Fn(AccountKey) -> bool,

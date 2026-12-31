@@ -70,7 +70,6 @@ fn only_what_is_proved_to_be_missing_is_not_there() {
     std::fs::write(at("file"), "x").unwrap();
     symlink("file", at("link")).unwrap();
     symlink("nowhere", at("dangling")).unwrap();
-    // Also root cannot follow it.
     symlink("loop", at("loop")).unwrap();
 
     for (name, expected) in [
@@ -103,7 +102,7 @@ fn a_project_has_no_database_only_if_that_is_certain() {
     std::fs::write(&database, "").unwrap();
     assert!(paths::has_database(&nook, &project).unwrap());
 
-    // The link has to be named with what to do, as nobody else knows of it.
+    // The error has to name the link, as nobody else knows of it.
     let is_unclear = |link: &Path| {
         let error = paths::has_database(&nook, &project).unwrap_err();
         assert!(matches!(error, Error::EventStore { .. }), "{error:?}");
@@ -113,7 +112,6 @@ fn a_project_has_no_database_only_if_that_is_certain() {
         assert!(error.contains(link.to_str().unwrap()), "{error}");
         assert!(error.contains("or delete the link"), "{error}");
     };
-    // To itself, to a disk whose place is gone, and to one of which only the place is left.
     let disk = home.path().join("disk");
     std::fs::create_dir(&disk).unwrap();
     for target in [&database, Path::new("/nowhere/nook.db"), &disk.join("db")] {

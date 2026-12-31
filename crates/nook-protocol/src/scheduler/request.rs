@@ -1,5 +1,3 @@
-//! What a client asks for when it wants a new task.
-
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
@@ -10,18 +8,17 @@ use crate::queue::Priority;
 use crate::task::{TaskId, TaskTitle};
 use serde::{Deserialize, Serialize};
 
-/// What the agent of a new task is started for. In [`Request::Run`] it is the field
-/// `prompt` or the field `conversation`.
+/// In [`Request::Run`] it is the field `prompt` or the field `conversation`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", try_from = "WorkFields")]
 pub enum Work {
     Prompt(String),
-    /// To talk to the user on a terminal, which [`Request::Attach`] gives access to,
-    /// perhaps about what the user wrote first.
+    /// On a terminal, which [`Request::Attach`] gives access to, perhaps about what the user wrote
+    /// first.
     Conversation(Option<String>),
 }
 
-/// The fields of [`Work`] as a request has them: exactly one of the two.
+/// Exactly one of the two is there.
 #[derive(Deserialize)]
 struct WorkFields {
     prompt: Option<String>,
@@ -30,7 +27,7 @@ struct WorkFields {
     conversation: Option<Talk>,
 }
 
-/// The field `conversation`: what the user wrote first, if anything.
+/// What the user wrote first, if anything.
 #[derive(Deserialize)]
 #[serde(transparent)]
 struct Talk(Option<String>);
@@ -52,34 +49,29 @@ impl TryFrom<WorkFields> for Work {
     }
 }
 
-/// What a client asks for when it creates a task, with [`Request::Run`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewTask {
     pub project: ProjectName,
-    /// The name of the branch to create. If it is missing, the branch is named after
-    /// the title of the issue, or after the ID of the task if there is no issue, with a
-    /// number after it if that name is taken. After the ID it is `nook/<id>`, or `nook-<id>`
-    /// if a branch `nook` is in the way.
+    /// If missing, the branch is named after the title of the issue, or else `nook/<id>`, or
+    /// `nook-<id>` if a branch `nook` is in the way. A number follows if the name is taken.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
-    /// The name of a configured agent, or the first one if missing.
+    /// The first configured one if missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// The files that the task is expected to change. A change of another one makes its
-    /// risk high, and it waits while a task runs that may change the same ones, see
-    /// [`crate::hold`]. Neither is so if it is empty.
+    /// The files that the task is expected to change. A change of another one makes its risk high,
+    /// and it waits while a task runs that may change the same ones, see [`crate::hold`]. If empty,
+    /// neither is so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
     #[serde(flatten)]
     pub work: Work,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue: Option<Issue>,
-    /// The title of the pull request and the commits, or the first line of the prompt if
-    /// missing.
+    /// For the pull request and the commits, or the first line of the prompt if missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
-    /// The tasks of the project that have to be done, which is Passed or Merged, before
-    /// this one starts.
+    /// They have to be done, which is Passed or Merged, before this one starts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
     #[serde(default, skip_serializing_if = "Priority::is_normal")]

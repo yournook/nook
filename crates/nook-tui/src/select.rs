@@ -1,8 +1,7 @@
 //! Selecting text with the mouse, and copying it when the button is released.
 //!
-//! What is under the mouse stands still while the button is held: the press keeps a copy
-//! of the text or of the screen of the agent, and that copy is drawn and scrolled until
-//! the release. So what is copied is what was seen, whatever happens meanwhile.
+//! The press keeps a copy of the text or of the screen of the agent. That copy is drawn and
+//! scrolled until the release, so that what is copied is what was seen.
 
 use std::ops::Range;
 use std::time::{Duration, SystemTime};
@@ -19,25 +18,22 @@ use crate::doc::{Breaks, Doc, LineKind, Pager};
 use crate::talk::scroll_back;
 use crate::text::width;
 
-/// A press at the same place this soon after the last one selects more: a word, and then
-/// a line.
+/// A press at the same place this soon after the last one selects a word, and then a line.
 const AGAIN: Duration = Duration::from_millis(500);
 
-/// How often the text moves by a step while the mouse is beyond an edge.
+/// How often the text moves while the mouse is beyond an edge.
 const STEP: Duration = Duration::from_millis(50);
 
 /// The most rows of one step. It has more the further away the mouse is.
 const STEP_ROWS: u16 = 5;
 
-/// How far the wheel moves the text.
 const WHEEL_ROWS: isize = 3;
 
-/// What is between two words, besides blanks. A path stays one word.
+/// Besides blanks. A path stays one word.
 const SEPARATORS: &str = "'\"`|│:;,()[]{}<>、。「」（）";
 
-/// A place in a text: before the cell `at` of a line. A character that is several cells,
-/// such as a wide one on the screen of an agent or a tab, has its text in the first one,
-/// and the others are empty.
+/// Before the cell `at` of a line. A character that is several cells, such as a wide one or a tab,
+/// has its text in the first one, and the others are empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Spot {
     pub(crate) line: usize,
@@ -55,7 +51,7 @@ pub(crate) enum Place {
     SignIn,
 }
 
-/// A press of the button: where and when it was, and how much it selects.
+/// Where and when it was, and how much it selects.
 pub(crate) type Press = (Position, SystemTime, Unit);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,16 +61,14 @@ pub(crate) enum Unit {
     Line,
 }
 
-/// The copy that stands still.
 #[cfg_attr(test, derive(Clone))]
 enum Still {
     Text(Pager),
     Agent {
         screen: Screen,
-        /// How many rows have scrolled away from the screen. They are its first lines.
+        /// The rows that have scrolled away. They are its first lines.
         above: usize,
-        /// How many lines there are up to the last one with a text. The rows below it are
-        /// empty.
+        /// Up to the last line with a text. The rows below it are empty.
         len: usize,
     },
 }
@@ -104,7 +98,7 @@ impl Still {
         }
     }
 
-    /// The cells of a line, without the blanks that only fill a row of the agent.
+    /// Without the blanks that only fill a row of the agent.
     fn cells(&mut self, line: usize) -> Vec<String> {
         match self {
             Self::Text(pager) => pager.doc.cells(line),
@@ -119,13 +113,10 @@ impl Still {
         }
     }
 
-    /// The character under the cell (`x`, `y`) of the area, which has this many `columns`
-    /// and `rows`. To the left of a row it is the empty span before it, and to the right
-    /// the one after it. The same goes for what is above and below all rows.
+    /// To the left of a row, it is the empty span before it, and to the right the one after it. The
+    /// same goes for what is above and below all rows.
     fn under(&mut self, (x, y): (i32, i32), (columns, rows): (u16, u16)) -> Span {
         let rows = usize::from(rows);
-        // The first cell of the row, the empty columns before it, and its characters with
-        // their widths.
         let (line, from, indent, widths) = match self {
             Self::Text(pager) => {
                 let mut shown = pager.view(usize::from(columns), rows, None);
@@ -183,8 +174,7 @@ impl Still {
         at(start)..at(end.unwrap_or(cells.len()))
     }
 
-    /// The word that begins or ends with `character`, or that it is in. A separator is
-    /// one of its own.
+    /// A separator is a word of its own.
     fn word(&mut self, character: Span) -> Span {
         let Spot { line, at } = character.start;
         let cells = self.cells(line);
@@ -301,7 +291,6 @@ fn marked(span: &Span, line: usize, len: usize) -> Range<usize> {
     cut(span.start)..cut(span.end)
 }
 
-/// Reads the row of `screen` that has `line`, with `above` rows above the screen.
 fn at_line<T>(
     screen: &mut Screen,
     above: usize,
@@ -316,8 +305,7 @@ fn at_line<T>(
     found
 }
 
-/// The cells of a row of an agent. The parser keeps the parts of some emoji in cells of
-/// their own, which are one character here.
+/// The parser keeps the parts of some emoji in cells of their own, which are one character here.
 fn cells_of(screen: &Screen, row: u16) -> Vec<String> {
     let mut cells: Vec<String> = Vec::new();
     let mut last = 0;
@@ -358,7 +346,6 @@ fn cells_of(screen: &Screen, row: u16) -> Vec<String> {
     cells
 }
 
-/// What was selected since the button was pressed, until it is released.
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Selection {
     pub(crate) place: Place,
@@ -368,7 +355,6 @@ pub(crate) struct Selection {
     from: Span,
     to: Span,
     pointer: Position,
-    /// When the text was moved last because the mouse was beyond an edge.
     moved_at: Option<SystemTime>,
 }
 
@@ -414,8 +400,7 @@ impl Selection {
         }
     }
 
-    /// What is selected, if anything is. A press selects nothing as long as the mouse is
-    /// on the same character.
+    /// A press selects nothing as long as the mouse is on the same character.
     pub(crate) fn span(&self) -> Option<Span> {
         let has_moved = self.unit != Unit::Character || self.from != self.to;
         let span = self.from.start.min(self.to.start)..self.from.end.max(self.to.end);
@@ -434,8 +419,7 @@ impl Selection {
         }
     }
 
-    /// The screen of the agent that stands still, and which cells of each of its rows are
-    /// selected.
+    /// With the cells of each row that are selected.
     pub(crate) fn agent(&mut self) -> Option<(&Screen, Vec<Range<usize>>)> {
         let span = self.span();
         let lines = match &self.still {
@@ -460,7 +444,7 @@ impl Selection {
         }
     }
 
-    /// How many rows a step goes down, or up, while the mouse is beyond an edge.
+    /// How many rows a step goes down, or up if it is negative.
     fn step(&self) -> isize {
         let above = self.area.top().saturating_sub(self.pointer.y);
         let below = (self.pointer.y + 1).saturating_sub(self.area.bottom());
@@ -470,8 +454,7 @@ impl Selection {
 }
 
 impl App {
-    /// What text can be selected at `position`, with its area. Where the agent asked for
-    /// the mouse, it selects on its own.
+    /// Where the agent asked for the mouse, it selects on its own.
     fn selectable(&mut self, position: Position) -> Option<(Place, Rect, Still)> {
         let sign_in = self.sign_in.as_ref();
         if !self.clipboard.copies || (self.is_covered() && sign_in.is_none()) {
@@ -504,7 +487,6 @@ impl App {
         Some((place, area, still))
     }
 
-    /// Begins to select at `position`, where the left button was pressed.
     pub(crate) fn begin_to_select(&mut self, position: Position) {
         let last = self.last_press.take();
         let Some(found) = self.selectable(position) else {
@@ -523,7 +505,6 @@ impl App {
         self.selection = Some(Selection::new(found, position, unit));
     }
 
-    /// Ends the selection if `event` is a key, pasted text, or another size of the window.
     /// Returns whether that was all, as it is for `esc`.
     pub(crate) fn ends_selection(&mut self, event: &Event) -> bool {
         let is_key = matches!(event, Event::Key(key) if key.kind != KeyEventKind::Release);
@@ -535,7 +516,6 @@ impl App {
         had_one && matches!(event, Event::Key(key) if key.code == KeyCode::Esc)
     }
 
-    /// Does what the mouse does while the button is held since a press that can select.
     /// Returns whether that was all.
     pub(crate) fn select_with(&mut self, mouse: MouseEvent) -> bool {
         let Some(selection) = &mut self.selection else {
@@ -578,14 +558,12 @@ impl App {
         }
     }
 
-    /// How long it is until [`Self::go_on_selecting`] has to be called, if it has to be.
     pub(crate) fn selects_again_in(&self) -> Option<Duration> {
         let selection = self.selection.as_ref();
         selection.filter(|it| it.step() != 0).map(|_| STEP)
     }
 
-    /// Moves the text that stands still, and what is behind it, so that the user is at the
-    /// same place after the release.
+    /// What is behind it moves too, so that the user is at the same place after the release.
     fn scroll_selection(&mut self, rows: isize) {
         let Some(selection) = &mut self.selection else {
             return;
@@ -606,7 +584,7 @@ impl App {
         }
     }
 
-    /// Ends a selection whose area is not on the screen anymore, or is another one.
+    /// Ends a selection whose area is gone or is another one.
     pub(crate) fn settle_selection(&mut self) {
         let Some(selection) = &self.selection else {
             return;
@@ -618,8 +596,7 @@ impl App {
         }
     }
 
-    /// Sends `text` to the clipboard, and says so. The terminal does not tell whether it
-    /// took it.
+    /// The terminal does not tell whether it took the text.
     pub(crate) fn copy(&mut self, text: &str) -> bool {
         let Some(lines) = self.clipboard.copy(text) else {
             return false;

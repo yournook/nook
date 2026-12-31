@@ -47,7 +47,6 @@ fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
         tasks: vec![
             pending(1, TaskState::Queued, false),
             pending(2, TaskState::Waiting, false),
-            // A conversation needs no slot.
             pending(3, TaskState::Queued, true),
         ],
     }));

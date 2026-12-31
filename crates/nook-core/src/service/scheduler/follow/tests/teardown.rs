@@ -1,5 +1,3 @@
-//! Tests of the teardown in each way in which a task can end.
-
 use nook_test_support::{stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -7,8 +5,7 @@ use super::*;
 use crate::service::scheduler::fixture::{until, was_woken};
 
 impl Fixture {
-    /// Commits a `nook.toml` that also has `teardown`, in which `HOME` is the directory of the
-    /// test, and a variable `DATABASE` that names the task.
+    /// `HOME` in `teardown` is the directory of the test. The variable `DATABASE` names the task.
     pub(super) fn set_teardown(&self, teardown: &str) {
         let teardown = teardown.replace("HOME", self.home.path().to_str().unwrap());
         let settings = self.repo.git(&["show", "main:nook.toml"]);
@@ -19,12 +16,10 @@ impl Fixture {
         self.repo.commit("add a teardown");
     }
 
-    /// The databases that the teardown dropped.
     fn torn_down(&self) -> String {
         fs::read_to_string(self.home.path().join("dropped")).unwrap_or_default()
     }
 
-    /// Lets GitHub merge pull request 1, and closes the task.
     async fn merge_first(&mut self) -> Task {
         self.github.merge(1, Merge::Squash);
         self.round().await;
@@ -82,7 +77,6 @@ async fn a_dropped_task_says_where_its_changes_are_and_that_the_teardown_failed(
     assert!(!worktree.exists());
 }
 
-/// Only the teardown can delete the database.
 #[tokio::test]
 async fn the_teardown_runs_also_if_the_temporary_files_of_the_task_have_no_place() {
     let fixture = Fixture::new();
@@ -180,8 +174,8 @@ async fn a_merged_task_with_a_file_that_cannot_be_deleted_loses_its_branch_too()
     assert!(reason.starts_with(start), "{reason}");
 }
 
-/// Merges task 1 while another task runs, and returns its reason. The branch is gone, and the
-/// other task must not take that for a change of its agent.
+/// The branch of task 1 is gone then, and the other task must not take that for a change of its
+/// agent.
 async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
     let go = fixture.home.path().join("go");
     let started = fixture.home.path().join("started");
@@ -220,7 +214,6 @@ async fn a_merged_task_names_the_teardown_after_what_became_of_its_branch() {
     assert!(reason.ends_with(&last), "{reason}");
 }
 
-/// The retry made a new worktree, whose setup can have made the database again.
 #[tokio::test]
 async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_said() {
     let fixture = Fixture::new();
@@ -255,7 +248,6 @@ async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_sai
     assert_eq!(teardowns, [("teardown", true), ("run-2/teardown", true)]);
 }
 
-/// Nook tries such a task again and again, and the look for what was left lists every process.
 #[tokio::test]
 async fn a_merged_task_wakes_the_look_for_what_was_left_only_once_it_is_closed() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -310,7 +302,6 @@ async fn a_retry_that_drops_the_task_again_wakes_the_look_for_what_was_left() {
     assert!(was_woken(&fixture.scheduler).await);
 }
 
-/// The run that drops the task again was started with the directory that is refused now.
 #[tokio::test]
 async fn a_task_that_is_dropped_again_gives_its_teardown_the_tmpdir_of_the_project_too() {
     let fixture = Fixture::new();

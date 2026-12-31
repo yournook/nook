@@ -1,8 +1,7 @@
 //! The first tasks of small projects of each kind, with the file that `nook init` wrote.
 //!
-//! Scripts stand for `npm`, `go`, `gofmt`, `bundle`, `bin/rails`, and `uv`, because a machine
-//! that builds Nook may not have them. Each one refuses arguments that the real program would
-//! not get.
+//! Scripts stand for `npm`, `go`, and the others, because a machine that builds Nook may not have
+//! them. Each one refuses arguments that the real program would not get.
 
 mod common;
 
@@ -58,14 +57,12 @@ case "$*" in
 esac
 "#;
 
-/// A repository with the `nook.toml` that `nook init` wrote for it. Its agent writes one file.
 struct Project {
     home: TempHome,
     repo: TestRepo,
 }
 
 impl Project {
-    /// `prepare` writes the files of the project.
     fn new(prepare: impl FnOnce(&TempHome, &TestRepo), file: &str, content: &str) -> Self {
         let home = TempHome::new();
         let agent = FakeAgent::new()
@@ -75,7 +72,7 @@ impl Project {
         Self::with(home, agent.path(), prepare)
     }
 
-    /// The same with the program `agent` in place of `claude`.
+    /// The program `agent` is in place of `claude`.
     fn with(home: TempHome, agent: &Path, prepare: impl FnOnce(&TempHome, &TestRepo)) -> Self {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
@@ -114,7 +111,6 @@ impl Project {
         command
     }
 
-    /// The `task` of `nook status <id> --json`.
     fn details(&self, id: &str) -> Value {
         let status = self.nook(&["status", id, "--json"]).output();
         let status = status.expect("nook should run");
@@ -122,7 +118,7 @@ impl Project {
         json["task"].take()
     }
 
-    /// The state of the task `id`, and the name and the outcome of each check.
+    /// The state of the task, and the name and the outcome of each check.
     fn ended(&self, id: &str) -> (String, Vec<String>) {
         let task = self.details(id);
         let text = |value: &Value| value.as_str().expect("it is a text").to_owned();
@@ -134,8 +130,7 @@ impl Project {
     }
 }
 
-/// The state of a task that writes `content` to `file` in a project with `files`, and the name
-/// and the outcome of each check.
+/// The state of a task that writes `content` to `file`, and the name and the outcome of each check.
 fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec<String>) {
     let write = |_: &TempHome, repo: &TestRepo| {
         for (name, content) in files {
@@ -149,9 +144,8 @@ fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec
     project.ended("1")
 }
 
-/// `bin/rails` with a directory in place of the database server, in which each database is a
-/// directory. The tests of two tasks run at the same time, and those that find rows of others
-/// in their database fail.
+/// Each database is a directory in `server`. The tests of two tasks run at the same time, and those
+/// that find rows of others in their database fail.
 fn rails(server: &Path) -> String {
     let server = server.display();
     let wait = ["1", "2"].map(|id| wait_until_exists(&format!("'{server}/running-{id}'")));

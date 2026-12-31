@@ -1,5 +1,3 @@
-//! What is seldom needed in the details of a task, behind one item.
-
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::text::sentence;
 
@@ -14,8 +12,7 @@ impl Section {
 }
 
 impl Details {
-    /// The sections in the list. Those that are seldom needed are there once the user opened the
-    /// item that stands for them.
+    /// Those that are seldom needed are there once the user opened the item that stands for them.
     pub(crate) fn shown(&self) -> impl Iterator<Item = &Section> {
         let is_shown = |section: &&Section| self.more.is_none() || !section.is_seldom;
         self.sections.iter().filter(is_shown).chain(&self.more)
@@ -34,8 +31,7 @@ impl Details {
         self.more = (!self.shows_more && ids.len() > 1).then(|| more(&seldom));
     }
 
-    /// Shows what is behind the chosen item, if that is the one that stands for the rest. Returns
-    /// whether it is.
+    /// Returns whether the chosen item is the one that stands for the rest.
     pub(crate) fn show_more(&mut self) -> bool {
         if self.current().is_none_or(|item| item.id != ItemId::More) {
             return false;
@@ -48,7 +44,6 @@ impl Details {
     }
 }
 
-/// The section with the item that stands for the `seldom` ones.
 fn more(seldom: &[&Section]) -> Section {
     // What follows the name of a heading counts something.
     let name = |section: &&Section| section.title.split("  ").next().map(str::to_owned);

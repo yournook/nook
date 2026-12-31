@@ -60,7 +60,6 @@ fn everything_that_would_be_lost_in_a_submodule_is_a_change() {
     }
 }
 
-/// The commit can be nowhere else.
 #[test]
 fn another_commit_in_a_submodule_is_a_change_until_it_is_committed() {
     let fixture = Fixture::new();
@@ -76,7 +75,6 @@ fn another_commit_in_a_submodule_is_a_change_until_it_is_committed() {
     assert_eq!(fixture.committed("sub"), format!("160000 {head}"));
 }
 
-/// As one that is not filled in, or whose `.git` is gone.
 #[test]
 fn every_file_in_a_submodule_without_a_repository_is_a_change() {
     for submodule in SUBMODULES {
@@ -104,7 +102,6 @@ fn a_file_or_a_link_in_the_place_of_a_submodule_is_a_change() {
         fs::remove_dir_all(&dir).unwrap();
         fs::write(&dir, "a file\n").unwrap();
         let changed = |kind: &str| [format!(" {kind} {submodule}")];
-        // What is in a submodule has one kind only.
         let kind = if submodule == "sub" { "T" } else { "M" };
         assert_eq!(fixture.changes(), changed(kind));
 
@@ -134,14 +131,12 @@ fn a_submodule_that_cannot_be_compared_is_an_error_that_names_it() {
         };
         breaks(&git_dir, &|| {});
         breaks(&git_dir.join("objects"), &|| {});
-        // Git alone would take the repository around it.
         breaks(&pointer, &|| fs::create_dir(&pointer).unwrap());
         let index = git_dir.join("index");
         breaks(&index, &|| fs::write(&index, "broken").unwrap());
     }
 }
 
-/// Nobody would look into such a submodule, because what Git prints is another path.
 #[test]
 fn a_submodule_whose_path_is_not_text_is_an_error() {
     let fixture = Fixture::new();
@@ -168,8 +163,7 @@ fn a_submodule_whose_path_is_not_text_is_an_error() {
     );
 }
 
-/// Git fetches a commit that is missing in a repository that says so, with a program that
-/// its settings name.
+/// Git fetches a commit that is missing, with a program that the settings of the repository name.
 #[test]
 fn no_program_of_a_submodule_runs_to_find_those_in_it() {
     let fixture = Fixture::new();
@@ -189,7 +183,6 @@ fn no_program_of_a_submodule_runs_to_find_those_in_it() {
     assert!(fixture.has_run(), "to look for the commit runs it");
 }
 
-/// The program can be one that never answers.
 #[test]
 fn nothing_is_fetched_for_a_submodule_also_if_the_repository_around_it_would() {
     let fixture = Fixture::new();

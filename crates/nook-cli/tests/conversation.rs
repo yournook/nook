@@ -1,5 +1,5 @@
-//! Tests of conversations about a task that has stopped, through the daemon and its
-//! protocol, with a fake agent on a terminal.
+//! Conversations about a task that has stopped, through the protocol of the daemon, with a fake
+//! agent on a terminal.
 
 mod common;
 
@@ -22,10 +22,10 @@ use nook_test_support::{
     TempHome, git, keep_printing, wait_until, wait_until_exists, write_executable,
 };
 
-/// What the agent runs. Alone, it runs the first line of what it is asked now as a shell
-/// script, because nook adds more lines. In a conversation, it records what it was told
-/// and which commits it found, and runs the line that the user types. If there is a record
-/// `works`, it first moves its screen for a few seconds.
+/// Alone, the agent runs the first line of what it is asked now as a shell script, because nook
+/// adds more lines. In a conversation, it records what it was told and which commits it found, and
+/// runs the line that the user types. If there is a record `works`, it first moves its screen for a
+/// few seconds.
 const AGENT: &str = r#"
 if [ "$1" = work ]; then
     now="${2##*What the user asks for now}"
@@ -43,7 +43,7 @@ read -r line
 eval "$line"
 "#;
 
-/// A gate that passes if the file `code` says `good`.
+/// Passes if the file `code` says `good`.
 const GOOD: &str = "[[gate]]\nname = \"test\"\ncommand = \"grep -qx good code\"\n";
 
 /// Makes the gate pass, with a commit of the agent itself.
@@ -90,7 +90,7 @@ impl Project {
         fixture
     }
 
-    /// Starts a conversation about task `id`, and returns what the agent was told.
+    /// Returns what the agent was told.
     #[track_caller]
     fn talk(&self, id: u64) -> String {
         let told = self.record(&format!("told-{id}"));
@@ -102,7 +102,6 @@ impl Project {
         wait_until(LONG, || fs::read_to_string(&told))
     }
 
-    /// Follows the project, and gives what the daemon sends.
     fn follow(&self) -> Receiver<Response> {
         let followed = self.connection().follow_projects();
         let (mut subscription, mut following) = followed.expect("the connection works");
@@ -117,14 +116,13 @@ impl Project {
         messages
     }
 
-    /// Types `line` for the agent of task `id`, and waits until the task has stopped.
     #[track_caller]
     fn say(&self, id: u64, line: &str) -> Task {
         self.send(id, line);
         self.wait_until_ended(id)
     }
 
-    /// Types `line` for the agent of task `id`, and leaves the conversation.
+    /// Leaves the conversation after that.
     #[track_caller]
     fn send(&self, id: u64, line: &str) {
         let size = |length| NonZeroU16::new(length).expect("a size is not 0");
@@ -147,8 +145,7 @@ impl Project {
         self.path("records").join(name)
     }
 
-    /// Asks for a conversation about task `id`, which must be refused with a message
-    /// that contains `reason`, and checks that nothing was recorded.
+    /// The message must contain `reason`, and nothing may be recorded.
     #[track_caller]
     fn assert_refused(&self, id: u64, reason: &str) {
         let before = self.events(id);
@@ -336,7 +333,6 @@ fn needs_a_look_unless_nothing_happened(kind: &str, title: &str) {
         let task = fixture.say(1, line);
 
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-        // The user has decided about the earlier runs.
         assert_eq!(signals(), [(SignalKind::AgentUnheard, unheard(run))]);
         fixture.nook(&["task", "approve", "1"], 0);
     }
@@ -354,8 +350,8 @@ fn needs_a_look_unless_nothing_happened(kind: &str, title: &str) {
     assert_eq!(signals(), [(SignalKind::AgentUnheard, unheard(5))]);
 }
 
-/// Starts the tasks 1 to 4, each of which has stopped in another way that needs the
-/// user: a gate failed, it needs review, the agent failed, and the user rejected it.
+/// Each has stopped in another way that needs the user: a gate failed, it needs review, the agent
+/// failed, and the user rejected it.
 fn stop_in_every_way(fixture: &Project) {
     let outside = ["run", "--wait", "--scope", "src/**", WORKS];
     let bad = "echo bad > code; git add code; git commit -qm 'the first work'";
@@ -367,8 +363,7 @@ fn stop_in_every_way(fixture: &Project) {
     fixture.nook(&["task", "reject", "4", "--reason", "Use a table"], 0);
 }
 
-/// Checks that the task of `after` is as it was in `before`, and that no gate ran for
-/// the conversation in between.
+/// Also checks that no gate ran for the conversation in between.
 #[track_caller]
 fn assert_as_before(before: &TaskDetails, after: &TaskDetails) {
     assert_eq!(after.task, before.task);
@@ -425,7 +420,6 @@ fn a_task_is_as_it_was_after_a_conversation_in_which_nothing_happened() {
         assert_as_before(before, &fixture.task_details(id));
     }
 
-    // It can be checked again as before, with the changes that are not committed.
     fixture.nook(&["task", "recheck", "2"], 0);
     assert_eq!(fixture.wait_until_ended(2).state, TaskState::NeedsReview);
     let checks = fixture.task_details(2).checks;
@@ -462,7 +456,6 @@ fn what_an_agent_did_without_a_message_goes_through_the_gates() {
     fixture.talk(1);
     fixture.talk(2);
 
-    // It wrote a file, and it made a commit without a change.
     let [one, two] = [1, 2].map(|id| fixture.task(id).worktree);
     fs::write(one.join("other"), "more").expect("the file is written");
     let commit = ["commit", "-q", "--allow-empty", "-m", "by the agent"];
@@ -483,7 +476,6 @@ fn what_an_agent_did_without_a_message_goes_through_the_gates() {
 fn an_agent_that_asks_waits_for_the_user_until_it_gets_an_answer() {
     let fixture = Project::new(3, GOOD);
     fixture.nook(&["run", "--wait", "--scope", "src/**", WORKS], 6);
-    // Works for a while, which shows on its screen, and then asks.
     fs::write(fixture.record("works"), "").expect("the file is written");
     fixture.talk(1);
     let mut live = LiveTasks::default();
@@ -523,7 +515,6 @@ fn a_note_is_given_to_the_agent_of_a_conversation_which_is_not_asked_for_one() {
 
     assert_told(&told, &["A retry can hang."]);
     assert!(!told.contains(FORM), "{told}");
-    // What it prints is for the user who talks to it.
     let task = fixture.say(1, &format!("{form} wait"));
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
     let details = fixture.task_details(1);

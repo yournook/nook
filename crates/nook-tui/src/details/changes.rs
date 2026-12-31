@@ -1,5 +1,3 @@
-//! What a task changed.
-
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::event::DiffSummary;
 use nook_protocol::status::TaskDetails;
@@ -9,8 +7,8 @@ use super::{Section, by_hand, section};
 use crate::patch::counts_of;
 use crate::reader::{Results, Source};
 
-/// The commits of the last run, if the agent was to fix something in it and the gates
-/// ran: those after the commit that was checked before.
+/// The commits after the one that was checked before, if the agent was to fix something in the last
+/// run and the gates ran.
 pub(super) fn fixed(results: &Results) -> &[TaskCommit] {
     let details = &results.details;
     let is_fix = { details.agent_runs.last() }
@@ -26,7 +24,7 @@ pub(super) fn fixed(results: &Results) -> &[TaskCommit] {
     at.map_or(&[], |at| &commits[at + 1..])
 }
 
-/// The commits without the last `fixed` ones, which have a section of their own.
+/// The last `fixed` ones have a section of their own.
 pub(super) fn commits(results: &Results, details: &TaskDetails, fixed: usize) -> Section {
     let commits = match &results.commits {
         Ok(commits) => &commits[..commits.len() - fixed],

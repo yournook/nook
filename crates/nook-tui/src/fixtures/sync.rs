@@ -1,6 +1,3 @@
-//! The sync with the issues of GitHub: at the top of the board, on the cards, and in the
-//! dialog with the issues that wait for a person.
-
 use nook_protocol::event::IssueChange;
 use nook_protocol::issue::Issue;
 use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
@@ -20,7 +17,6 @@ use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 const WIDE: (u16, u16) = (120, 34);
 const NARROW: (u16, u16) = (80, 24);
 
-/// Tells the app how far the issues of the shown project are read.
 pub(crate) fn tell_sync(app: &mut App, issues: Option<IssueSync>) {
     from_daemon(app, Update::Message(Response::IssueSync { issues }));
 }
@@ -54,7 +50,7 @@ fn sync(left_out: Vec<LeftOut>, circles: &[&str]) -> IssueSync {
     }
 }
 
-/// The issues were read, and none gets a task because of `why`.
+/// None of the issues gets a task because of `why`.
 fn no_tasks(why: &str) -> IssueSync {
     IssueSync {
         no_tasks: Some(why.to_owned()),
@@ -62,7 +58,7 @@ fn no_tasks(why: &str) -> IssueSync {
     }
 }
 
-/// Two issues and a circle wait for a person. The issue in the circle is not counted again.
+/// The issue in the circle is not counted again.
 pub(crate) fn sync_of_three() -> IssueSync {
     let issues = vec![
         left_out(53, "Let me log in with my phone number", true),
@@ -94,7 +90,7 @@ pub(crate) fn plan_of(body: &str, agreement: Agreement) -> AgreementPlan {
     }
 }
 
-/// The text of [`TEXT`], to which the user agreed when it said something else.
+/// The user agreed to [`TEXT`] when it said something else.
 fn changed_plan() -> AgreementPlan {
     let before = TEXT.replace("10 minutes", "a day");
     AgreementPlan {
@@ -103,8 +99,7 @@ fn changed_plan() -> AgreementPlan {
     }
 }
 
-/// The board of the design, where Nook made two of the tasks because of a label and the
-/// issue of one was closed since.
+/// Nook made two of the tasks because of a label, and the issue of one was closed since.
 pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
     let mut tasks = like_the_design().0;
     for id in [12, 18] {
@@ -121,7 +116,6 @@ pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// The only thing that the app asks the daemon for.
 #[track_caller]
 fn asked(app: &mut App) -> (Request, Then) {
     assert_eq!(app.asks.len(), 1, "{:?}", app.asks);
@@ -137,7 +131,6 @@ fn respond(app: &mut App, then: Then, got: Result<Response, &str>) {
     app.answered(Answer { then, got });
 }
 
-/// Answers what was asked for with this plan.
 #[track_caller]
 pub(crate) fn give_plan(app: &mut App, plan: AgreementPlan) {
     let (request, then) = asked(app);
@@ -145,19 +138,16 @@ pub(crate) fn give_plan(app: &mut App, plan: AgreementPlan) {
     respond(app, then, Ok(Response::AgreementPlan(Box::new(plan))));
 }
 
-/// The dialog with the text of `plan`, as it was just drawn.
 fn reading(plan: AgreementPlan, size: (u16, u16)) -> App {
     with_plan(Scheme::Plain, size, plan)
 }
 
-/// The list of what waits.
 pub(crate) fn sync_list(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = synced(scheme, size);
     type_keys(&mut app, "A");
     app
 }
 
-/// The text of an issue that waits.
 pub(crate) fn sync_text(scheme: Scheme, size: (u16, u16)) -> App {
     with_plan(scheme, size, plan_of(TEXT, Agreement::Missing))
 }
@@ -196,16 +186,14 @@ fn the_board_the_list_and_the_text_look_as_they_are_drawn_here() {
     crate::golden::golden_screens(sync_screens);
 }
 
-/// Tells how far the issues of the project with the space `number` are read, of which `waiting`
-/// wait for a person.
+/// `number` is that of the space of the project.
 fn tell_waiting(app: &mut App, number: u64, waiting: Option<u64>) {
     let waiting = waiting.map(|count| (1..=count).map(|at| left_out(52 + at, "A", true)));
     let issues = waiting.map(|waiting| sync(waiting.collect(), &[]));
     app.daemon(number, Update::Message(Response::IssueSync { issues }));
 }
 
-/// The board of the group with `app`, `api`, and `web`, whose issues Nook does not read, or in
-/// which so many wait.
+/// How many issues wait in `app`, `api`, and `web`, or `None` if Nook does not read them.
 fn group_with(all: [Option<u64>; 3]) -> App {
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![]), ("web", vec![])]);
     for (number, waiting) in (1..).zip(all) {
@@ -284,7 +272,6 @@ fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() 
     assert!(shown.contains("Issue #53 · web"), "{shown}");
 }
 
-/// The second row of the board of no task, where `issues` are read so far.
 fn second_row(issues: IssueSync, width: u16) -> String {
     let mut app = app(Scheme::Plain, vec![]);
     tell_sync(&mut app, Some(issues));
@@ -369,7 +356,6 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
         tell_sync(&mut app, Some(sync_of_three()));
         let with_line = screen(&mut app, size);
         assert!(with_line.contains("3 issues wait for you"), "{with_line}");
-        // The list begins below the line, and nothing of it is covered.
         assert!(with_line.contains("Needs you"), "{with_line}");
         from_daemon(&mut app, Update::Lost("gone".to_owned()));
         let lost = screen(&mut app, size);
@@ -433,7 +419,6 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
         (synced_with(failed, vec![]), wrong("no answer")),
         (Err("no daemon"), wrong("no daemon")),
     ] {
-        // From the board, and from the list of what waits.
         for keys in ["S", "AS"] {
             let mut app = synced(Scheme::Plain, NARROW);
             type_keys(&mut app, keys);
@@ -447,7 +432,6 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
     }
 }
 
-/// The row of the list that is chosen, or nothing if the list is not open.
 fn chosen(app: &mut App) -> String {
     let screen = screen(app, NARROW);
     let rows = screen.lines().filter_map(|row| row.split_once("│▌"));
@@ -480,7 +464,6 @@ fn the_list_has_each_issue_and_each_circle_and_says_why_they_wait() {
         type_keys(&mut app, keys);
         assert_eq!(chosen(&mut app), row, "{keys}");
     }
-    // A circle has no text to agree to.
     let shown = screen(&mut app, NARROW);
     assert!(shown.contains("Remove one of these blockers"), "{shown}");
     assert!(!shown.contains("read it"), "{shown}");
@@ -499,7 +482,6 @@ fn the_list_has_each_issue_and_each_circle_and_says_why_they_wait() {
         press(&mut app, code);
         assert_eq!(chosen(&mut app), row, "{code:?}");
     }
-    // The chosen one can be gone by the next time.
     tell_sync(&mut app, Some(sync(vec![left_out(53, "Mine", true)], &[])));
     assert_eq!(chosen(&mut app), "#53 Mine");
     tell_sync(&mut app, Some(sync(vec![], &[])));
@@ -523,7 +505,6 @@ fn a_long_list_scrolls_and_says_where_it_is() {
     assert!(shown.contains(" 20 of 20 "), "{shown}");
     assert!(shown.contains("#7 Some") && !shown.contains("#6 Some"));
 
-    // One that fits says nothing.
     let some = (1..=14).map(|number| left_out(number, "Some issue", true));
     tell_sync(&mut app, Some(sync(some.collect(), &[])));
     let shown = screen(&mut app, NARROW);
@@ -579,7 +560,6 @@ fn an_issue_shows_its_author_and_its_whole_text_and_agreeing_sends_that_text() {
     respond(&mut app, then, Ok(Response::AgreementRecorded));
     let said = "Agreed to the text of issue #53. Its task follows.";
     assert_eq!(app.bottom, Bottom::done(said));
-    // Others wait, so their list is there again.
     assert!(chosen(&mut app).starts_with("#53"));
 }
 
@@ -645,7 +625,6 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     let (request, then) = asked(&mut app);
     assert!(matches!(request, Request::AgreeToIssue { .. }));
 
-    // After the dialog was closed, the board says it.
     type_keys(&mut app, "\u{1b}\u{1b}");
     assert!(app.agree.is_none());
     respond(&mut app, then.clone(), Err("no daemon"));
@@ -659,7 +638,6 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     assert!(is_open, "the answer is about another dialog");
 }
 
-/// The cell where `words` begin on the screen of 80 columns.
 fn cell_of(app: &mut App, words: &str) -> Cell {
     let drawn = render(app, NARROW.0, NARROW.1);
     let rows = text(&drawn);
@@ -712,7 +690,6 @@ fn a_text_that_could_not_be_read_says_why_and_enter_tries_again() {
     assert_eq!(app.asks.len(), 1);
     let (again, then) = asked(&mut app);
     assert_eq!(first, again);
-    // An answer of another kind is an error too.
     respond(&mut app, then, Ok(Response::AgreementRecorded));
     assert!(screen(&mut app, NARROW).contains("enter Try again"));
 }
@@ -755,7 +732,6 @@ fn a_text_that_changed_since_the_agreement_shows_what_changed_and_then_all_of_it
         at("│ It should end after 10 minutes."),
     ];
     assert!(rows.is_sorted(), "{rows:?}\n{shown}");
-    // What stayed is only in the whole text.
     assert_eq!(shown.matches("I lost my password").count(), 1);
     assert_eq!(shown.matches("Send a code").count(), 1);
     type_keys(&mut app, "a");
@@ -880,7 +856,6 @@ fn esc_takes_back_the_question_whether_to_leave_and_closes_the_list_of_keys() {
     assert!(app.menu.is_none() && !matches!(app.bottom, Bottom::Leave(_)));
 }
 
-/// The first row of the text in the dialog.
 fn first_row(app: &mut App) -> String {
     let screen = screen(app, NARROW);
     let title = screen.lines().position(|row| row.contains(" Issue #53 "));
@@ -924,7 +899,6 @@ fn a_long_text_scrolls_with_the_keys_and_the_wheel() {
         app.event(Event::Key(control(key)));
         assert_eq!(first_row(&mut app), says, "ctrl+{key}");
     }
-    // Without `ctrl`, they do nothing.
     type_keys(&mut app, "d");
     assert_eq!(first_row(&mut app), author);
     type_keys(&mut app, "ju");

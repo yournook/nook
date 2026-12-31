@@ -1,4 +1,4 @@
-//! `nook task no-resume`: keeping Nook from resuming a task once a limit is over.
+//! Keeping Nook from resuming a task once a limit is over.
 
 use clap::Args;
 use nook_core::records::task::TaskId;

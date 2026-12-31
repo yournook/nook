@@ -1,19 +1,10 @@
-//! A test was removed, runs less often, or asserts less, or tests moved to other files.
+//! A test is known by its file, what it is in, such as a module, and its name. One that is gone
+//! from there is no signal if the same file has a new test with the same code.
 //!
-//! The tests of every language are compared in the same way, those of Rust apart from the others. A
-//! test is known by its file, what it is in, such as a module, and its name. One that is gone from
-//! there is no signal if the same file has a new test with the same code, which is then the same
-//! test with another name or in another module.
-//!
-//! A test that moved to another file is a signal, because nothing here shows that the other file is
-//! compiled. All tests that moved with their name and their code, and are not weaker, are one
-//! signal together, so that they do not hide the others. Every other test that is gone has a signal
-//! of its own, which names the place of a new one with the same name.
-//!
-//! That the other file is compiled cannot be told for certain. A `mod` line can be under a
-//! condition, come from a macro, or name another path, and `Cargo.toml` decides which files are the
-//! roots. A gate is any command: it can leave out tests, and its output need not name them, or not
-//! say which file they are in.
+//! A test that moved to another file is a signal, because it cannot be told for certain that the
+//! other file is compiled: a `mod` line can be under a condition, come from a macro, or name
+//! another path. All tests that moved with their name and their code, and are not weaker, are one
+//! signal together, so that they do not hide the others.
 //!
 //! Tests under different conditions can have the same name, so those with the same conditions are
 //! compared first. In JavaScript, a name can also be a variable, and then several tests have it.
@@ -21,12 +12,11 @@
 //! the signal says so if that can hide a weaker one.
 //!
 //! Each case of a test, such as a `#[case]` of rstest, runs as a test of its own, so one that is
-//! gone or weaker is a signal too. What all cases share is compared only once, with the test. A
-//! case with other arguments is no signal, like a changed value in an assertion, unless it also has
-//! another name.
+//! gone or weaker is a signal too. A case with other arguments is no signal, like a changed value
+//! in an assertion, unless it also has another name.
 //!
-//! What one new marker does to several tests of a file or a class, such as `pytestmark` in Python,
-//! is one signal that names them. A test that also lost an assertion has its own.
+//! What one new marker does to several tests, such as `pytestmark` in Python, is one signal. A test
+//! that also lost an assertion has its own.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -36,11 +26,10 @@ use nook_test_reader::{Test, TestFile};
 use super::Facts;
 use super::event::quoted;
 
-/// What follows the name of a test if only its place tells it from another one.
+/// Said if only its place tells a test from another one.
 const UNSURE: &str = "may show less than before, because its code changed and it cannot be told \
                       from another test with the same name that shows less";
 
-/// A test and the path of its file.
 type Located<'a> = (&'a str, &'a Test);
 
 type CaseKey = fn(&Test) -> (&str, &str);
@@ -51,7 +40,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     signals
 }
 
-/// `ignored` is what people call a test that never runs.
+/// `ignored` is the word for a test that never runs.
 fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
     let weaker = |old: &Test, new: &Test| weaker(old, new, ignored);
     let mut signals = Vec::new();
@@ -134,8 +123,8 @@ fn compare(files: &[TestFile], ignored: &str) -> Vec<Signal> {
     signals
 }
 
-/// The signal for the tests in `gone` that are in `added` with the same code and are not weaker
-/// there, if there are any. Takes them out of both.
+/// The signal for the tests that moved with the same code and are not weaker. Takes them out of
+/// both.
 fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Signal> {
     let place = |(path, test): Located<'_>| Place {
         path: path.to_owned(),
@@ -173,7 +162,7 @@ fn moved(gone: &mut Vec<Located<'_>>, added: &mut Vec<Located<'_>>) -> Option<Si
     })
 }
 
-/// `None` unless `new` runs less often than `old` because of a marker and nothing else is weaker.
+/// Returns the line of the marker, or `None` if anything else is weaker.
 fn new_marker(old: &Test, new: &Test) -> Option<u32> {
     if new.assertions < old.assertions {
         return None;
@@ -215,9 +204,7 @@ fn shows_as_much(old: &Test, new: &Test) -> bool {
     weaker(old, new, "").is_none() && weaker_cases("", old, new, "").is_empty()
 }
 
-/// The signals for the cases of `old` that are gone or weaker in `new`, which is the same test of
-/// the file `path`. There are none if `new` as a whole is now ignored, because that is a signal
-/// already.
+/// Returns none if `new` as a whole is now ignored, because that is a signal already.
 fn weaker_cases(path: &str, old: &Test, new: &Test, ignored: &str) -> Vec<Signal> {
     if new.is_ignored && !old.is_ignored {
         return Vec::new();
@@ -238,8 +225,8 @@ fn weaker_cases(path: &str, old: &Test, new: &Test, ignored: &str) -> Vec<Signal
     };
     let mut missing: Vec<&Test> = old.cases.iter().collect();
     let mut unmatched: Vec<&Test> = new.cases.iter().collect();
-    // The best first. The cases are looked up in a map, because a file can have so many that
-    // comparing each with each would take hours.
+    // The best first. A map, because a file can have so many cases that comparing each with each
+    // would take hours.
     let keys: [CaseKey; 3] = [
         |case| (&case.name, &case.code),
         |case| (&case.name, ""),
@@ -274,7 +261,7 @@ fn may_not_run(case: &Test) -> bool {
     case.is_ignored || !case.conditions.is_empty()
 }
 
-/// The text follows the name of the test. `ignored` is what people call a test that never runs.
+/// The returned text follows the name of the test.
 fn weaker(old: &Test, new: &Test, ignored: &str) -> Option<String> {
     let mut changes = Vec::new();
     let is_new = |condition: &String| !old.conditions.contains(condition);
@@ -290,8 +277,7 @@ fn weaker(old: &Test, new: &Test, ignored: &str) -> Option<String> {
             changes.push(format!("now runs only under {which} condition"));
         }
     }
-    // Both directions: with the attribute, a test that fails passes. Without it,
-    // a test that checks nothing else passes when the code no longer panics.
+    // Without the attribute, a test that checks nothing else passes when the code no longer panics.
     match (old.should_panic, new.should_panic) {
         (false, true) => changes.push("is now #[should_panic]".to_owned()),
         (true, false) => changes.push("is no longer #[should_panic]".to_owned()),

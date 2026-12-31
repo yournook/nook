@@ -1,5 +1,4 @@
-//! How much of the plan of each kind of agent is used: in short in the last row of the
-//! board, and in full in a dialog.
+//! How much of the plan of each kind of agent is used.
 
 use std::time::SystemTime;
 
@@ -25,17 +24,16 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// What the board says in place of the numbers of Claude Code while there are none. Of
-/// another kind it says nothing then.
+/// What the board says in place of the numbers of Claude Code. Of another kind, it says nothing
+/// then.
 const NO_NUMBER: &str = "-";
 
-/// The columns of the last row that the usage leaves free at least: an empty one, the
-/// button `space more`, which lists all others, and three empty ones around the usage.
+/// Left free at least: an empty one, the button `space more`, which lists all others, and three
+/// empty ones around the usage.
 const FREE_COLUMNS: u16 = 16;
 
-/// The columns that the usage leaves free if there is a shorter way to say it, at a reached
-/// limit or of several kinds: the buttons up to those that approve and reject a task, and
-/// the empty ones around.
+/// Left free if there is a shorter way to say the usage: the buttons up to those that approve and
+/// reject a task, and the empty ones around.
 const DECISION_COLUMNS: u16 = 52;
 
 const WIDTH: u16 = 67;
@@ -47,18 +45,15 @@ const INDENT: u16 = 4;
 /// The columns of what a row says of the 5 hours, before what it says of the week.
 const PART_WIDTH: u16 = 19;
 
-/// The rows on the screen that the dialog leaves free: the first one, the one for a
-/// message, and the last one.
+/// The first one, the one for a message, and the last one stay free.
 const FREE_ROWS: u16 = 3;
 
-/// The rows of the dialog around what it says: the borders, an empty one, and the buttons.
+/// The borders, an empty one, and the buttons.
 const AROUND: u16 = 4;
 
-/// Where the bar of a limit begins in its row, and how wide it is.
 const BAR_AT: u16 = 19;
 const BAR_WIDTH: u16 = 14;
 
-/// The most rows that a reason takes.
 const REASON_ROWS: usize = 4;
 
 impl App {
@@ -67,8 +62,7 @@ impl App {
         let is_asked = self.account_dialog.question.is_some();
         match key.code {
             _ if self.sign_in.is_some() => {
-                // It is over, and the agent does not get the keys anymore. Before that, only a
-                // click on the button for `ctrl+g` comes here.
+                // Before the sign-in is over, only a click on the button for `ctrl+g` comes here.
                 let closes = matches!(key.code, KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q'));
                 if closes || key == control('g') {
                     self.close_sign_in();
@@ -87,7 +81,6 @@ impl App {
         }
     }
 
-    /// Closes what is on top: the sign-in, the question, or the dialog.
     pub(crate) fn leave_usage(&mut self) {
         if self.sign_in.is_some() {
             self.close_sign_in();
@@ -97,7 +90,7 @@ impl App {
     }
 }
 
-/// How long it is until `at`, in its two largest units: `1d8h`, `3h41m`, `12m`.
+/// In its two largest units: `1d8h`, `3h41m`, `12m`.
 fn left(at: SystemTime, now: SystemTime) -> String {
     let minutes = at.duration_since(now).map_or(0, |left| left.as_secs() / 60);
     let (hours, days) = (minutes / 60, minutes / (60 * 24));
@@ -116,14 +109,12 @@ enum Detail {
     Both,
     /// One limit, with the time that is left.
     One,
-    /// Only the share of one limit.
     Share,
 }
 
-/// A text of the board, and whether the user should notice it.
+/// With whether the user should notice the text.
 type Part = (String, bool);
 
-/// What is said of one limit on the board.
 fn in_short(limit: &Limit, now: SystemTime, detail: Detail) -> Part {
     let mark = if limit.is_near { "! " } else { "" };
     let mut text = format!("{mark}{}%", limit.percent);
@@ -136,10 +127,9 @@ fn in_short(limit: &Limit, now: SystemTime, detail: Detail) -> Part {
     (text, limit.is_near)
 }
 
-/// What the board says of `report`: the 5 hours and the week, or if there is room for
-/// only one, the limit that the report marks. They have no names: their order and the
-/// time that is left tell them apart. A share from before a reset is not true
-/// anymore, so it is left out.
+/// The 5 hours and the week, or if there is room for only one, the limit that the report marks.
+/// They have no names: their order and the time that is left tell them apart. A share from before a
+/// reset is left out.
 fn parts(report: &Report, now: SystemTime, detail: Detail) -> Vec<Part> {
     let find = |is_it: &dyn Fn(&Limit) -> bool| {
         let mut limits = report.limits.iter();
@@ -170,9 +160,8 @@ pub(crate) fn account_of(stop: &LimitStop) -> AccountKey {
     }
 }
 
-/// Whether the limit at which an agent stopped still holds. It does not after its end, if that is
-/// known, and if the agent said later that the limit is not even near, or that credits pay now. A
-/// share that is only a little too low can be from right before the limit.
+/// It does not after its end, or if the agent said later that the limit is not even near, or that
+/// credits pay now. A share that is only a little too low can be from right before the limit.
 pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
     let numbers = usage_of(app, account_of(stop)).and_then(|it| it.numbers(app.clock));
     let is_taken_back = numbers.is_some_and(|(at, report)| {
@@ -183,9 +172,8 @@ pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
     stop.limit.ends_at.is_none_or(|end| end > app.clock) && !is_taken_back
 }
 
-/// When an agent of the account `key` can work again, also for a person, if a limit is reached
-/// that stops every agent of the account. A limit of only one model does not. The task that
-/// stopped says it before the agent is asked again, whichever project it is of.
+/// A limit of only one model does not stop every agent of the account. The task that stopped says
+/// it before the agent is asked again, whichever project it is of.
 fn reached_until(app: &App, key: AccountKey) -> Option<(SystemTime, String)> {
     let stops_all = |kind| kind != LimitKind::Other;
     // Another machine can have an account with the same key.
@@ -208,13 +196,11 @@ fn reached_until(app: &App, key: AccountKey) -> Option<(SystemTime, String)> {
     Some((at, app.now().clock(at)?))
 }
 
-/// A kind of agent that a project uses, as far as is known.
 struct Used<'a> {
     kind: Kind,
-    /// What the board calls it: the program, and the account that new agents of the shown project
-    /// use if there are several. What follows is about that account.
+    /// The program, and the account that new agents of the shown project use if there are several.
     name: String,
-    /// When its agents can work again, if a limit is reached, see [`reached_until`].
+    /// See [`reached_until`].
     until: Option<(SystemTime, String)>,
     /// What it told, if that is still true.
     report: Option<&'a Report>,
@@ -242,7 +228,7 @@ fn used(app: &App) -> Vec<Used<'_>> {
 }
 
 impl Used<'_> {
-    /// What the board says of it beside other kinds, which can be nothing.
+    /// Empty if there is nothing to say of it beside other kinds.
     fn parts(&self, now: SystemTime, detail: Detail) -> Vec<Part> {
         if let Some((at, until)) = &self.until {
             let end = match detail {
@@ -258,7 +244,6 @@ impl Used<'_> {
         parts
     }
 
-    /// What a row of the board that is `width` wide says if it says nothing of another kind.
     /// `stops_all` is whether no agent can work at a limit of this kind.
     fn parts_alone(&self, app: &App, width: u16, stops_all: bool) -> Vec<Part> {
         let Some((_, until)) = &self.until else {
@@ -281,8 +266,7 @@ impl Used<'_> {
     }
 }
 
-/// How wide the board says this. Two empty cells are after each name, and three between the
-/// parts and between the kinds.
+/// Two empty cells are after each name, and three between the parts and between the kinds.
 fn width_of(all: &[(String, Vec<Part>)]) -> u16 {
     let widths = all.iter().map(|(name, parts)| {
         let parts = parts.iter().map(|(text, _)| columns(text) + 3);
@@ -291,9 +275,8 @@ fn width_of(all: &[(String, Vec<Part>)]) -> u16 {
     widths.sum::<u16>().saturating_sub(3)
 }
 
-/// What a row of the board that is `width` wide says of each kind. If there is no room for
-/// all of them in any [`Detail`], it is the one that the user should notice most: one at a
-/// limit, then one that is near a limit, then the first.
+/// If there is no room for all of them in any [`Detail`], it is the one that the user should notice
+/// most: one at a limit, then one that is near a limit, then the first.
 fn on_a_row(app: &App, width: u16) -> Vec<(String, Vec<Part>)> {
     let used = used(app);
     // Nobody knows whether agents that cannot tell their usage can work.
@@ -321,9 +304,7 @@ fn on_a_row(app: &App, width: u16) -> Vec<(String, Vec<Part>)> {
     alone.into_iter().collect()
 }
 
-/// Says the usage at the right end of `row`, and takes its place away from the row. At a
-/// limit it says until when no agent can work, in place of the numbers. Says nothing if no
-/// agent can tell its usage as far as is known, or if the row is too narrow.
+/// Says the usage at the right end of `row`, and takes its place away from the row.
 pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
     let all = on_a_row(app, row.width);
     let width = width_of(&all);
@@ -355,12 +336,9 @@ pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
     }
 }
 
-/// One row of the dialog.
 enum Line<'a> {
-    /// The kind of the agent, and at the right how old the numbers of the account are that new
-    /// agents use.
+    /// With how old the numbers of the account are that new agents use.
     Head(Kind, String),
-    /// One account, with its usage in short.
     Account(&'a AccountReport, Vec<Part>),
     Add(Kind),
     Limit(&'a Limit),
@@ -378,7 +356,6 @@ fn failure<'a>(title: &str, reason: &str, look: Look, room: usize) -> Vec<Line<'
 
 const UNAVAILABLE: &str = "Usage unavailable";
 
-/// What the head of a kind says that cannot tell its usage.
 const NOT_KNOWN: &str = "nook does not know its usage";
 
 impl Line<'_> {
@@ -391,8 +368,8 @@ impl Line<'_> {
     }
 }
 
-/// What the row of the account `key` says of its usage. The first part is about the 5 hours, or
-/// that a limit is reached, and the second one about the week.
+/// The first part is about the 5 hours, or that a limit is reached, and the second one about the
+/// week.
 fn of_account(app: &App, key: AccountKey) -> Vec<Part> {
     let usage = usage_of(app, key);
     let report = usage.and_then(|it| it.numbers(app.clock)).map(|it| it.1);
@@ -430,9 +407,7 @@ fn of_account(app: &App, key: AccountKey) -> Vec<Part> {
     vec![(why.to_owned(), false)]
 }
 
-/// What the dialog says: a section for each kind that is used or has several accounts, and then
-/// which limits are reached. Only a kind that `is_detailed` has every limit of the account that
-/// new agents use.
+/// Only a kind that `is_detailed` has every limit of the account that new agents use.
 fn lines(
     app: &App,
     look: Look,
@@ -512,7 +487,6 @@ fn lines(
     all
 }
 
-/// How old the numbers of `usage` are, and whether they are asked for now.
 fn hint(usage: &Usage, app: &App) -> String {
     let numbers = usage.numbers(app.clock);
     // The numbers have an age of their own if a later try failed.
@@ -558,9 +532,8 @@ fn details_of(usage: &Usage, now: SystemTime, look: Look, room: usize) -> Vec<Li
     all
 }
 
-/// What is below the accounts: what the question says and the rows of its field, or what the
-/// row with the keys means. All rows get as much room, so that nothing moves with the keys. The
-/// dialog has at most `most` rows, and the accounts come first.
+/// All rows get as much room, so that nothing moves with the keys. The dialog has at most `most`
+/// rows, and the accounts come first.
 fn below(app: &App, look: Look, room: usize, most: u16) -> (Vec<Said>, u16) {
     if let Some(question) = &app.account_dialog.question {
         let said = app.about_question(question, look, room);
@@ -577,7 +550,6 @@ fn below(app: &App, look: Look, room: usize, most: u16) -> (Vec<Said>, u16) {
     (said, 0)
 }
 
-/// Draws the dialog in the middle of `screen`, if it is open, or the sign-in that is over it.
 /// Returns where the cursor is.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     app.shows_usage?;
@@ -591,7 +563,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let most = screen.height.saturating_sub(FREE_ROWS);
     let (said, field_rows) = below(app, ui.look, room, most);
     let mut below_rows = u16::try_from(said.len()).unwrap_or(0) + field_rows;
-    // The one above it is empty.
     below_rows += u16::from(below_rows > 0);
     let around = below_rows + AROUND;
     let choice = app.account_choice();
@@ -601,7 +572,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let is_whole = lines.is_some();
     let lines = lines.unwrap_or_else(|| {
         let fewer = self::lines(app, ui.look, room, has_keys);
-        // The accounts are what the keys are for.
         Some(fewer).filter(fits).unwrap_or_else(|| {
             let is_only = app.account_choices().is_empty();
             self::lines(app, ui.look, room, |_| is_only)
@@ -669,8 +639,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     question.and_then(|question| question.draw_field(ui, field))
 }
 
-/// Draws the ground of the row that is the choice at the place `at`, and its mark if it
-/// `has_keys`.
 fn draw_choice(ui: &mut Ui<'_>, mut row: Rect, (at, has_keys): (usize, bool)) {
     row.take_right(1);
     ui.row_ground(row, has_keys);
@@ -680,7 +648,7 @@ fn draw_choice(ui: &mut Ui<'_>, mut row: Rect, (at, has_keys): (usize, bool)) {
     }
 }
 
-/// Draws an account and its usage in short, which begins at the column `parts_at`.
+/// The usage begins at the column `parts_at`.
 fn draw_account(
     ui: &mut Ui<'_>,
     mut row: Rect,

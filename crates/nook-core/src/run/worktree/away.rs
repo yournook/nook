@@ -1,9 +1,9 @@
 //! Removing a worktree so that it is never there with only a part of its files.
 //!
-//! `git worktree remove` deletes one file after the other, and forgets the worktree only then. If
-//! it is cut short, for example because the computer loses power, Git still knows the worktree, and
-//! the files that are gone look as if the agent had deleted them: the next drop would commit that.
-//! So the directory is moved away in one step first.
+//! `git worktree remove` forgets the worktree only after it has deleted the files. If it is cut
+//! short, for example because the computer loses power, the files that are gone look as if the
+//! agent had deleted them: the next drop would commit that. So the directory is moved away in one
+//! step first.
 
 use std::path::Path;
 
@@ -13,10 +13,8 @@ use crate::Error;
 use crate::system::error::describe;
 use crate::system::task_dir::{self, gone};
 
-/// Moves `worktree` to the directory of `keeper`, lets Git forget it, and leaves it to be
-/// [deleted later](gone). If it has something that may stay then, it is deleted at once, and this
-/// returns what could not be deleted, see [`rest::delete`]. If Git fails, the worktree is moved
-/// back. `force` has the options with which Git removes it.
+/// Returns what could not be deleted, see [`rest::delete`]. `force` has the options with which Git
+/// removes the worktree.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock), and has made sure that
 /// nothing [can be lost](super::teardown::check_removable).

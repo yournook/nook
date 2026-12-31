@@ -1,5 +1,3 @@
-//! The examples of the messages about the changes of earlier tasks.
-
 use crate::earlier::event;
 use crate::protocol::Request;
 use crate::protocol::samples::Samples;

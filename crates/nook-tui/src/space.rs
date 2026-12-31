@@ -1,5 +1,3 @@
-//! What the UI knows of each registered project, and which one is shown.
-
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::PathBuf;
@@ -16,53 +14,43 @@ use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_group::GroupSpace;
 use crate::talk::Decided;
 
-/// The task that is chosen on the board of a project, and where it was in its group.
 #[derive(Debug, Clone, Copy)]
 struct Choice {
     selected: Option<TaskId>,
     anchor: Option<(Group, usize)>,
 }
 
-/// What the UI knows of one project: its tasks, how it stands with the daemon,
-/// and what is chosen on its board.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Space {
-    /// Its number, which is unique in the life of the UI, so that a project that was
-    /// removed and added again never gets what the daemon still told of the first one.
+    /// Unique in the life of the UI, so that a project that was removed and added again never gets
+    /// what the daemon still told of the first one.
     pub(crate) number: u64,
     pub(crate) project: ProjectKey,
-    /// The name of the project, as shown to a person. It is the display name, and
-    /// the folder after it if another project has the same one.
+    /// The display name, and the folder after it if another project has the same one.
     pub(crate) label: String,
     pub(crate) display_name: String,
-    /// The folder of the repository: the parent of the Git directory if that is
-    /// named `.git`, else the Git directory.
+    /// The parent of the Git directory if that is named `.git`, else the Git directory.
     pub(crate) folder: PathBuf,
     pub(crate) link: Link,
     pub(crate) live: LiveTasks,
-    /// The tasks that needed the user when this was up to date last, or `None` before the
-    /// first snapshot.
+    /// When this was up to date last, or `None` before the first snapshot.
     needed: Option<BTreeSet<TaskId>>,
-    /// Whether a task began to need the user since the board was last open. The
-    /// list of projects shows it with `●`.
+    /// Whether a task began to need the user since the board was last open.
     pub(crate) is_marked: bool,
     pub(crate) selected: Option<TaskId>,
-    /// Where the selected task was in its group, to choose the task that takes
-    /// its place if it leaves the board.
+    /// Where the selected task was, to choose the one that takes its place if it leaves the board.
     anchor: Option<(Group, usize)>,
-    /// What was chosen on its own board, from when the board of its group is shown until that
-    /// of one project is. Meanwhile, `selected` follows the board of the group.
+    /// What was chosen on its own board, while the board of its group is shown. Meanwhile,
+    /// `selected` follows the board of the group.
     own: Option<Choice>,
     pub(crate) scroll: [usize; 4],
     pub(crate) list_scroll: usize,
     pub(crate) looked: Looked,
     pub(crate) decided: Decided,
-    /// The tasks about which the daemon was asked to start a conversation, until it
-    /// answers.
+    /// Those about which the daemon has not answered yet.
     pub(crate) starting: BTreeSet<TaskId>,
-    /// The task to choose once it is on the board, which the user has just created or
-    /// taken back, and whether its conversation is to be opened.
+    /// The task to choose once it is on the board, and whether its conversation is to be opened.
     pub(crate) follow: Option<(TaskId, bool)>,
 }
 
@@ -113,11 +101,9 @@ impl Space {
         Counts::of(&self.live)
     }
 
-    /// Takes in a message of the subscription. Returns the tasks that now need the
-    /// user and did not before. The tasks that wait in the first snapshot are not
-    /// new, so they do not count. After a lost connection, only what became of the
-    /// tasks meanwhile counts, once all of it has come. This is the one place that compares
-    /// what comes with what was known, for every kind of message.
+    /// Returns the tasks that now need the user and did not before. Those that wait in the first
+    /// snapshot do not count. After a lost connection, only what became of the tasks meanwhile
+    /// counts, once all of it has come.
     pub(crate) fn apply(&mut self, message: Response) -> BTreeSet<TaskId> {
         // The slots come once everything that was missed has come.
         if matches!(message, Response::Snapshot(_) | Response::Slots(_)) {
@@ -139,18 +125,16 @@ impl Space {
         waiting.map(|overview| overview.id).collect()
     }
 
-    /// Makes the selection fit the tasks: the task that is followed is chosen once
-    /// it is on the board, the selected task is followed wherever it goes, and if
-    /// it leaves the board, the task at its place is chosen. Returns the task
-    /// whose conversation is to be opened, if the user asked for one.
+    /// The selected task is followed wherever it goes, and if it leaves the board, the task at its
+    /// place is chosen. Returns the task whose conversation is to be opened.
     pub(crate) fn sync(&mut self) -> Option<TaskId> {
         let followed = self.choose_followed();
         self.keep_a_selection();
         followed.and_then(|(id, talks)| talks.then_some(id))
     }
 
-    /// Chooses the task that is followed once it is on the board, also on its own board if what
-    /// was chosen there was put aside. Returns it, and whether its conversation is to be opened.
+    /// Also on its own board if what was chosen there was put aside. Returns the task, and whether
+    /// its conversation is to be opened.
     pub(crate) fn choose_followed(&mut self) -> Option<(TaskId, bool)> {
         let is_open = |(id, _): &(TaskId, bool)| {
             let overview = self.live.task(*id);
@@ -186,7 +170,6 @@ impl Space {
         self.anchor = self.board().position(id);
     }
 
-    /// Remembers what is chosen on its own board, while the board of its group chooses.
     pub(crate) fn put_choice_aside(&mut self) {
         self.own.get_or_insert(Choice {
             selected: self.selected,
@@ -204,7 +187,6 @@ impl Space {
     }
 }
 
-/// How many tasks of a project are in each group of the board.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Counts([usize; 4]);
 
@@ -232,25 +214,25 @@ impl Counts {
     }
 }
 
-/// The projects in their order, those of each machine together, and which one is shown.
+/// In their order, those of each machine together.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Spaces {
     all: Vec<Space>,
-    /// The place of the shown one in `all`. While the board of a group is shown, it is the
-    /// project of the chosen card.
+    /// The place in `all`. While the board of a group is shown, it is the project of the chosen
+    /// card.
     pub(crate) shown: usize,
     pub(crate) groups: Vec<GroupSpace>,
     pub(crate) shown_group: Option<MachineGroup>,
     last_number: u64,
-    /// Stands in for the shown one while there is no project, so that nothing has
-    /// to handle a missing one. It has no tasks, so nothing can be asked about it.
-    /// It is boxed, so that the state of the UI stays small.
+    /// Stands in while there is no project, so that nothing has to handle a missing one. It has no
+    /// tasks, so nothing can be asked about it. It is boxed, so that the state of the UI stays
+    /// small.
     stand_in: Box<Space>,
 }
 
 impl Spaces {
-    /// No project yet. Until there is one, what the user does is for `machine`.
+    /// Until there is a project, what the user does is for `machine`.
     pub(crate) fn new(machine: MachineId) -> Self {
         let name: ProjectName = "none".parse().expect("the name is valid");
         let stand_in = Project {
@@ -268,14 +250,13 @@ impl Spaces {
         }
     }
 
-    /// Adds `project` after the others of `machine`, with `label` as its name for a person.
     /// Returns the number of its space.
     pub(crate) fn insert(&mut self, machine: MachineId, project: &Project, label: String) -> u64 {
         self.insert_at(usize::MAX, machine, project, label)
     }
 
-    /// Adds `project` at `place` among those of `machine`, or after them if there are fewer. The
-    /// shown project stays shown. Returns the number of its space.
+    /// After those of `machine` if there are fewer. The shown project stays shown. Returns the
+    /// number of its space.
     fn insert_at(
         &mut self,
         place: usize,
@@ -300,11 +281,8 @@ impl Spaces {
         number
     }
 
-    /// Makes the spaces of `machine` fit `projects`, which have their labels and are in their
-    /// order: the label of a project that stays is made again, because it changes
-    /// when another project with the same name comes or goes, a project that is
-    /// not here yet is inserted at its place, and one that is gone is removed. If that was shown,
-    /// the one that takes its place is. What stays keeps its state and its number. Returns whether
+    /// The label of a project that stays is made again, because it changes when another project
+    /// with the same name comes or goes. What stays keeps its state and its number. Returns whether
     /// the shown project is gone.
     pub(crate) fn fit(&mut self, machine: MachineId, projects: &[(Project, String)]) -> bool {
         let stays = |space: &Space| {
@@ -342,7 +320,6 @@ impl Spaces {
         at.is_some()
     }
 
-    /// Chooses again in each project what was chosen on its own board.
     fn choose_what_was_put_aside(&mut self) {
         for space in &mut self.all {
             if let Some(own) = space.own.take() {
@@ -367,8 +344,6 @@ impl Spaces {
         self.all.get(place)
     }
 
-    /// The space whose board is shown, or on that of a group the one of the project that what
-    /// the user does is for.
     pub(crate) fn shown(&self) -> &Space {
         self.all.get(self.shown).unwrap_or(&*self.stand_in)
     }

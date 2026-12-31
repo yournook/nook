@@ -4,34 +4,28 @@ use serde::{Deserialize, Serialize};
 
 use crate::protocol::base64_text;
 
-/// Which text of a task a client wants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "text", rename_all = "snake_case")]
 pub enum TaskText {
-    /// What a step printed.
     Log {
-        /// The ID of the step, as in [`StepLog`](crate::status::StepLog).
+        /// As in [`StepLog`](crate::status::StepLog).
         step: String,
         stream: Stream,
         /// How many bytes the client has already.
         from: u64,
-        /// Whether to leave out what can still be cut off because the step goes on, see
-        /// `SETTLED`.
+        /// Leaves out what can still be cut off because the step goes on, see `SETTLED`.
         only_settled: bool,
     },
-    /// The lines about the operations of the agent of a run, which
-    /// [`operation::log`](crate::operation::log) reads.
+    /// The lines that [`operation::log`](crate::operation::log) reads.
     Operations { run: u32, from: u64 },
-    /// The patch of everything that the task changed, as it was checked.
+    /// As it was checked.
     Diff,
-    /// The patch of one file between the start of the task and its commit.
+    /// The patch between the start of the task and its commit.
     File { path: String },
-    /// What one of the commits of the task changed: a line `<added>\t<deleted>\t<path>` for
-    /// each file, an empty line, and the patch.
+    /// A line `<added>\t<deleted>\t<path>` for each file, an empty line, and the patch.
     Commit { hash: String },
 }
 
-/// One of the two outputs of a process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Stream {
@@ -39,15 +33,13 @@ pub enum Stream {
     Stderr,
 }
 
-/// A part of a [`TaskText`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextPiece {
-    /// Whether the text begins again, because it is shorter than what the client has. Only the
-    /// first piece says so.
+    /// The text begins again, because it is shorter than what the client has. Only the first piece
+    /// says so.
     pub restarts: bool,
     #[serde(with = "base64_text")]
     pub bytes: Vec<u8>,
-    /// Whether the text ends here.
     pub is_last: bool,
 }
 

@@ -1,8 +1,7 @@
-//! How Codex asks Nook before each operation, and how it says that it has started, see
-//! sections 2.1 to 2.4 of `docs/agent-behavior.md`.
+//! How Codex asks Nook before each operation, see sections 2.1 to 2.4 of `docs/agent-behavior.md`.
 //!
-//! Codex skips a hook that the user does not trust, and says nothing about it. Nook could pass
-//! that trust itself, but the question is for the user. So it only says how to answer it.
+//! Codex skips a hook that the user does not trust, and says nothing about it. Nook could pass that
+//! trust itself, but the question is for the user.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -22,8 +21,8 @@ pub(super) const HOOK: Hook = Hook {
     // It has a hook at the end of a turn, but what an answer to that does was never tried.
 };
 
-/// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts
-/// it through the login shell of the user, which can take a part of that.
+/// In seconds. `nook hook` gives up earlier by itself. Codex starts it through the login shell of
+/// the user, which can take a part of that.
 const TIMEOUT: u64 = 10;
 
 const TRUST_FILE: &str = "trust.toml";
@@ -40,8 +39,8 @@ struct EventHook {
     blocks: bool,
 }
 
-/// The hooks of an agent. Codex also has an event after an operation, but nobody has seen that it says
-/// how the operation ended.
+/// Codex also has an event after an operation, but nobody has seen that it says how the operation
+/// ended.
 fn hooks(context: &StartContext<'_>) -> Result<Vec<EventHook>, String> {
     let command = hook_command(context.nook, &Codex)?;
     let usual = |name, key| EventHook {
@@ -60,13 +59,12 @@ fn hooks(context: &StartContext<'_>) -> Result<Vec<EventHook>, String> {
     ])
 }
 
-/// `text` as a string in TOML, which reads every escape sequence that JSON has.
+/// TOML reads every escape sequence that JSON has.
 pub(super) fn quoted(text: &str) -> String {
     Value::from(text).to_string()
 }
 
-/// The arguments that give Codex the hooks. It adds them to those in the configuration of the
-/// user.
+/// Codex adds these hooks to those in the configuration of the user.
 pub(super) fn args(context: &StartContext<'_>) -> Result<Vec<String>, String> {
     let keys = args::overridden(context.args)?;
     let is_hook = |key: &&String| {
@@ -95,7 +93,7 @@ pub(super) fn args(context: &StartContext<'_>) -> Result<Vec<String>, String> {
     Ok(hooks.collect())
 }
 
-/// The file with the lines that make Codex trust the hooks, and a sentence for the user about it.
+/// The lines that make Codex trust the hooks, and a sentence for the user about them.
 pub(super) fn trust(
     context: &StartContext<'_>,
     home: &Path,
@@ -187,8 +185,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     })
 }
 
-/// The operation that `call` is about, in the common form. Codex reads files and the web with
-/// commands.
+/// Codex reads files and the web with commands.
 fn operation(call: Call) -> Result<Operation, String> {
     let tool = call.tool_name;
     let command = || text_of(&call.tool_input, "command", &Codex, &tool);
@@ -219,8 +216,8 @@ const PATHS: [&str; 4] = [
 /// The lines with stars in a patch that name no file.
 const MARKS: [&str; 3] = ["*** Begin Patch", "*** End Patch", "*** End of File"];
 
-/// The files that `patch` changes, seen from each of `dirs`. A line that could name one in a way
-/// that Nook does not know is an error, so that no change gets by.
+/// Seen from each of `dirs`. A line that could name a file in a way that Nook does not know is an
+/// error, so that no change gets by.
 fn paths_in(patch: &str, dirs: &[&String]) -> Result<Vec<String>, String> {
     let mut paths = Vec::new();
     for line in patch.lines() {

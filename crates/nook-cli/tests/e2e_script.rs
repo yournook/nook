@@ -1,5 +1,5 @@
-//! Tests of `scripts/e2e.sh`, which checks that the parts of Nook work together. Here it runs
-//! with the `nook` of this build and without a real agent.
+//! `scripts/e2e.sh` checks that the parts of Nook work together. Here it runs with the `nook` of
+//! this build and without a real agent.
 
 use std::fs;
 use std::path::Path;
@@ -9,7 +9,6 @@ use nook_test_support::{TempHome, fakes, stderr_of, stdout_of, write_executable}
 
 const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/e2e.sh");
 
-/// The script with its temporary files in `home`, for the program `nook`.
 fn script(home: &TempHome, nook: &Path) -> Command {
     let mut script = home.command(SCRIPT);
     script
@@ -25,7 +24,6 @@ fn nook() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_nook"))
 }
 
-/// The names of what is in the home.
 fn left_in(home: &TempHome) -> Vec<String> {
     let entries = fs::read_dir(home.path()).expect("the home should be read");
     let names = entries.map(|entry| entry.expect("the entry is readable").file_name());
@@ -34,8 +32,8 @@ fn left_in(home: &TempHome) -> Vec<String> {
         .collect()
 }
 
-/// CI runs it in a step of its own, which shows the output with the time of each case. The
-/// script itself fails if a process is left.
+/// CI runs it in a step of its own, which shows the time of each case. The script itself fails if a
+/// process is left.
 #[test]
 #[ignore = "runs every case, which the other tests cover one by one: \
             cargo test -p nook-cli --test all e2e_script -- --ignored --nocapture"]
@@ -106,8 +104,7 @@ fn a_case_that_ends_in_the_middle_counts_once_and_not_also_for_what_it_had_start
     assert_eq!(left_in(&home), [""; 0]);
 }
 
-/// A case that this machine cannot run neither counts as passed nor hides the others, and with
-/// `--all`, as in CI, it fails the script.
+/// With `--all`, as in CI, a case that this machine cannot run fails the script.
 #[test]
 fn a_case_that_is_left_out_is_named_and_does_not_count_as_passed() {
     for (all, code) in [(None, 0), (Some("--all"), 1)] {

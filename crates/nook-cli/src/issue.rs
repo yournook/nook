@@ -1,5 +1,3 @@
-//! `nook issue`: make tasks of the issues with the label of a project.
-
 mod agree;
 
 use std::time::SystemTime;

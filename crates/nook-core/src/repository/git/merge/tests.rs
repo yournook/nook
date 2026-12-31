@@ -9,14 +9,12 @@ use super::super::git;
 use super::*;
 use crate::repository::task_git::fixture::Fixture;
 
-/// Lets a partial clone fetch single files from `origin`.
 fn allow_partial_clones(origin: &Path) {
     for allowed in ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"] {
         git_in(origin, &["config", allowed, "true"]);
     }
 }
 
-/// A clone of `origin` without the content of any file, of which `missing` are not there.
 fn partial_clone(home: &TempHome, origin: &TestRepo, missing: usize) -> PathBuf {
     allow_partial_clones(origin.path());
     let url = format!("file://{}", origin.path().display());
@@ -29,7 +27,6 @@ fn partial_clone(home: &TempHome, origin: &TestRepo, missing: usize) -> PathBuf 
     clone
 }
 
-/// Makes a commit on top of `parents` with `content` in the file, and returns it.
 fn commit_on(repo: &TestRepo, parents: &[&str], content: &str) -> String {
     repo.write("file", content).git(&["add", "file"]);
     let tree = repo.git(&["write-tree"]);
@@ -41,7 +38,6 @@ fn commit_on(repo: &TestRepo, parents: &[&str], content: &str) -> String {
     commit
 }
 
-/// Each merge of the bases needs files that no commit near the two sides has.
 #[test]
 fn a_partial_clone_gets_the_files_that_a_merge_with_several_bases_needs() {
     let home = TempHome::new();
@@ -50,7 +46,6 @@ fn a_partial_clone_gets_the_files_that_a_merge_with_several_bases_needs() {
         let lines = ["1", "a", "2", "b", "3", "c", "4", "d", "5", "e", "6", "f"];
         let mut content = String::new();
         for (index, line) in lines.iter().enumerate() {
-            // Something unchanged is between two lines that change.
             let line = if index % 2 == 0 {
                 changed[index / 2]
             } else {
@@ -64,7 +59,6 @@ fn a_partial_clone_gets_the_files_that_a_merge_with_several_bases_needs() {
     let base = commit(&[], ["1", "2", "3", "4", "5", "6"]);
     let first = commit(&[&base], ["one", "2", "3", "4", "5", "6"]);
     let second = commit(&[&base], ["1", "two", "3", "4", "5", "6"]);
-    // Each has something of its own that is not in what it merges.
     let third = commit(&[&first, &second], ["one", "two", "three", "4", "5", "6"]);
     let fourth = commit(&[&second, &first], ["one", "two", "3", "four", "5", "6"]);
     let sides = [&*third, &*fourth];
@@ -93,7 +87,6 @@ fn the_empty_worktree_of_a_merge_is_deleted() {
     assert!(!dir.exists());
 }
 
-/// The repository may fetch what it lacks, and the submodule may not at the same time.
 #[test]
 fn only_the_repository_fetches_if_both_sides_also_moved_a_submodule() {
     for has_several_bases in [false, true] {
@@ -181,24 +174,17 @@ fn a_partial_clone_gets_the_files_that_a_merge_needs() {
     assert_eq!(git_in(&clone, &["show", &file]), "one\n2\n3\n4\nfive");
 }
 
-/// Where the attributes are that select a merge driver for `file`.
 #[derive(Debug, Clone, Copy)]
 enum Selected {
-    /// In the commit of the agent, which is also checked out in the repository.
     Ours,
-    /// In the last commit of the base branch.
     Theirs,
-    /// In the files of the person, in the repository itself.
     Worktree,
-    /// In the Git directory, where Nook starts Git.
     GitDir,
-    /// In the file `info/attributes` there, which Nook compares after each run.
     Info,
 }
 
-/// Merges two commits that change the same line of `file`, in the Git directory of the repository as
-/// Nook does it. Returns whether the `driver` ran that the person has configured as `mine`, and
-/// whether there was a conflict.
+/// Returns whether the `driver` ran that the person has configured as `mine`, and whether there was
+/// a conflict.
 fn merge_with_driver(selected: Selected, driver: &str, from_base: bool) -> (bool, bool) {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -238,9 +224,7 @@ fn merge_with_driver(selected: Selected, driver: &str, from_base: bool) -> (bool
     (ran.exists(), merged.status.code() == Some(1))
 }
 
-/// Without a commit to take them from, Git reads the attributes where it is started, which is a
-/// file that an agent can write. With the last commit of the base branch, no other `.gitattributes`
-/// counts.
+/// Without a commit to take them from, Git reads the attributes where it is started.
 #[test]
 fn only_the_base_branch_selects_a_merge_driver_if_the_attributes_come_from_it() {
     for (selected, from_base, is_selected) in [
@@ -258,7 +242,7 @@ fn only_the_base_branch_selects_a_merge_driver_if_the_attributes_come_from_it() 
         let case = format!("{selected:?}, from the base: {from_base}");
         let mine = merge_with_driver(selected, "mine", from_base);
         assert_eq!(mine, (is_selected, !is_selected), "{case}");
-        // This one is a part of Git, and hides the conflict.
+        // `union` is a part of Git, and hides the conflict.
         let union = merge_with_driver(selected, "union", from_base);
         assert_eq!(union, (false, !is_selected), "{case}");
     }

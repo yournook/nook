@@ -1,8 +1,6 @@
-//! What an event does to a task.
-//!
-//! The state of a task is stored nowhere. It is what comes out when the events of the task
-//! are taken in one after the other. This is the only place that does so, for the event
-//! store of the daemon and for a client that follows a project alike.
+//! The state of a task is stored nowhere: it is what comes out when its events are taken in one
+//! after the other. This is the only place that does so, for the event store of the daemon and for
+//! a client that follows a project alike.
 
 use std::collections::BTreeMap;
 use std::time::SystemTime;
@@ -19,8 +17,7 @@ use crate::refs;
 use crate::retry::auto::AutoRetries;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 
-/// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
-/// creation is not known is left out.
+/// An event of a task whose creation is not known is left out.
 pub fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
     let mut links = Links::of(tasks);
     if fold_unarranged(tasks, &mut links, recorded) {
@@ -28,10 +25,9 @@ pub fn fold(tasks: &mut BTreeMap<TaskId, Task>, recorded: &RecordedEvent) {
     }
 }
 
-/// Takes in `recorded` like [`fold`], but returns whether the caller has to [`arrange`] the
-/// tasks instead of doing it. That goes through all of them and depends only on what they
-/// are at the end, so once is enough after many events. `links` are those of `tasks`, and the
-/// caller keeps both.
+/// Like [`fold`], but returns whether the caller has to [`arrange`] the tasks. That goes through
+/// all of them and depends only on what they are at the end, so once is enough after many events.
+/// `links` are those of `tasks`, and the caller keeps both.
 #[must_use]
 pub fn fold_unarranged(
     tasks: &mut BTreeMap<TaskId, Task>,
@@ -66,8 +62,8 @@ pub fn fold_unarranged(
     )
 }
 
-/// Takes in that an event of this `kind` of the task `id` cannot be read, for the `reason`. Returns
-/// the same as [`fold_unarranged`].
+/// An event of this `kind` cannot be read, for the `reason`. Returns the same as
+/// [`fold_unarranged`].
 #[must_use]
 pub fn miss(
     tasks: &mut BTreeMap<TaskId, Task>,
@@ -84,8 +80,7 @@ pub fn miss(
 }
 
 impl Task {
-    /// What `task` is after `recorded`, which is an event of it. It is `None` before the
-    /// task was created.
+    /// `None` before the task was created.
     #[must_use]
     pub fn after(task: Option<Self>, recorded: &RecordedEvent) -> Option<Self> {
         if let Event::TaskCreated(created) = &recorded.event {
@@ -254,14 +249,13 @@ impl Task {
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
     }
 
-    /// Takes in that the task has nothing of its own, so nothing can conflict with that.
     fn has_no_changes(&mut self) {
         (self.commit, self.update_conflict) = (None, None);
     }
 
     fn record_commit(&mut self, commit: &str) {
         // Whether what Nook found before the gates still conflicts is not known until it is merged
-        // again, and nothing else says that it did. If the commit has it, that is recorded as taken.
+        // again. If the commit has it, that is recorded as taken.
         self.update_conflict
             .take_if(|conflict| !conflict.is_before_gates() && conflict.commit != commit);
         self.commit = Some(commit.to_owned());
@@ -292,8 +286,7 @@ impl Task {
         }
     }
 
-    /// An event of this `kind` cannot be read, for the `reason`. Returns whether the task has another
-    /// state because of that.
+    /// Returns whether the task has another state because an event of this `kind` cannot be read.
     pub fn miss(&mut self, kind: &str, reason: String) -> bool {
         let is_change = kind == "state_changed";
         if is_change {

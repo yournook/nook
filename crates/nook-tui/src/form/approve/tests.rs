@@ -60,7 +60,6 @@ fn a_decision_names_the_run_that_was_shown() {
     press(&mut app, KeyCode::Esc);
 
     type_keys(&mut app, "rToo slow");
-    // Another client had the gates run again.
     put(&mut app, after(2));
     let (form, purpose, run) = decided_run(&mut app);
     assert_eq!(run, Some(1));
@@ -70,7 +69,6 @@ fn a_decision_names_the_run_that_was_shown() {
         purpose,
         Err("task 1 ran again since you looked at it".to_owned()),
     ));
-    // The user knows that now.
     assert_eq!(decided_run(&mut app).2, Some(2));
 }
 
@@ -139,7 +137,6 @@ fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
     assert_eq!(request, expected);
 }
 
-/// Whoever is faster than the screen has not seen them, although they were read.
 #[test]
 fn an_approval_from_the_board_waits_until_its_dialog_has_shown_the_reasons() {
     let size = (120, 34);
@@ -174,7 +171,6 @@ fn reasons_that_are_out_of_date_or_could_not_be_read_are_not_approved() {
     give_results(&mut app, results);
     press(&mut app, KeyCode::Char('a'));
 
-    // Something happened to the task, and its results were not read again.
     put(&mut app, overview.clone());
     press(&mut app, KeyCode::Enter);
     nothing_sent(&mut app);
@@ -256,7 +252,6 @@ fn an_approval_is_not_confirmed_before_the_reasons_were_drawn() {
     press(&mut app, KeyCode::Enter);
     nothing_sent(&mut app);
 
-    // The same after they were read again for another event.
     render(&mut app, 120, 34);
     put(&mut app, overview);
     app.settle_details();

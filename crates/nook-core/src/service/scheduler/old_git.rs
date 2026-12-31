@@ -1,9 +1,6 @@
-//! Refusing to start a task with a Git that is too old.
-//!
-//! A person who asks for a start is told, and nothing is recorded. What Nook goes on with by
-//! itself, such as the queue, an automatic retry, or a resume after a usage limit, is not refused,
-//! or each task would say the same. An agent still starts only if its Git cannot push, see
-//! [`crate::repository::no_push`].
+//! A person who asks for a start is told, and nothing is recorded. A start that Nook goes on with
+//! by itself is not refused, or each task would say the same. An agent still starts only if its Git
+//! cannot push, see [`crate::repository::no_push`].
 
 use super::Scheduler;
 use crate::Error;
@@ -11,8 +8,8 @@ use crate::records::config::Config;
 use crate::repository::git::ensure_new_enough;
 
 impl Scheduler {
-    /// Fails if a Git is too old: the one that Nook runs itself, or the one that the tasks of the
-    /// project with `config` have, which can be another one.
+    /// Looks at the Git that Nook runs itself and at the one of the tasks, which can be another
+    /// one.
     pub(super) fn ensure_git(&self, config: &Config) -> Result<(), Error> {
         ensure_new_enough(None)?;
         let of_tasks = self.0.environment.with_overrides(&config.env);
@@ -30,12 +27,10 @@ pub(super) mod tests {
     use crate::records::task::TaskState;
     use crate::service::scheduler::fixture::{App, DO_NOTHING};
 
-    /// How the message begins if the tasks have the Git of [`put_old_git`].
     pub(in crate::service::scheduler) const TOO_OLD: &str = "Git 2.42.4 is too old for nook, which needs \
                                                     2.43 or later; it is the one that the tasks \
                                                     find, ";
 
-    /// Puts a `git` into `bin` that calls itself 2.42.4.
     pub(in crate::service::scheduler) fn put_old_git(bin: &Path) {
         let git = "#!/bin/sh\nPATH=/usr/bin:/bin\nexport PATH\n\
                    case \" $* \" in *\" version \"*) exec echo 'git version 2.42.4' ;; esac\n\
@@ -43,8 +38,7 @@ pub(super) mod tests {
         write_executable(&bin.join("git"), git);
     }
 
-    /// A project whose agent runs `command`, and whose tasks look for Git in the directory `bin`
-    /// of its home first.
+    /// The tasks look for Git in the directory `bin` of the home first.
     fn with_other_git(command: &str) -> App {
         let config = DO_NOTHING.replacen("\"true\"", &format!("\"{command}\""), 1);
         let home = TempHome::new();
@@ -64,7 +58,6 @@ pub(super) mod tests {
         assert_eq!(app.open_store().tasks().unwrap(), []);
 
         fs::remove_file(app.home.path().join("bin/git")).unwrap();
-        // Its agent changes nothing.
         assert_eq!(app.run("a prompt").await.state, TaskState::NeedsReview);
     }
 

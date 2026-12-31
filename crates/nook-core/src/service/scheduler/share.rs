@@ -1,12 +1,9 @@
-//! Starting queued tasks, and sharing the slots among the projects.
+//! The end of a task in one project can let a task of another one start, so all of them are looked
+//! at each time. The project whose last start is the longest ago is first, so none is left out for
+//! good.
 //!
-//! `max_parallel_total` in `~/.nook/nook.toml` limits the tasks that run over all projects. The
-//! end of a task in one project can therefore let a task of another one start, so all of them
-//! are looked at each time. They take turns: the project whose last start is the longest ago is
-//! first, so none is left out for good, however many tasks wait in the others.
-//!
-//! The total counts the runs of this daemon, because the event store of a project knows only
-//! its own tasks. Nothing else starts tasks, and those of an earlier daemon have ended.
+//! `max_parallel_total` counts the runs of this daemon, because the event store of a project knows
+//! only its own tasks.
 
 use tokio::task::spawn_blocking;
 
@@ -26,8 +23,7 @@ struct Queue {
 }
 
 impl Running {
-    /// The limits of a project with `config`, as they are at the moment. `short` is what the
-    /// machine lacks for its tasks.
+    /// `short` is what the machine lacks for the tasks of the project.
     pub(super) fn limits(&self, config: &Config, short: &Short) -> Limits {
         let used = { self.controls.values() }
             .filter(|it| it.takes_slot)
@@ -40,22 +36,19 @@ impl Running {
         }
     }
 
-    /// Lets the other projects start a task before `project` starts another one.
     pub(super) fn took_turn(&mut self, project: &ProjectName) {
         self.turns.retain(|name| name != project);
         self.turns.push(project.clone());
     }
 
-    /// When the last turn of `project` was, compared to the others. The lowest is the longest
-    /// ago, or there was none.
+    /// The lowest turn is the longest ago. `None` if there was none.
     fn last_turn(&self, project: &ProjectName) -> Option<usize> {
         self.turns.iter().position(|name| name == project)
     }
 }
 
 impl Scheduler {
-    /// Starts the queued tasks of every project, as far as nothing holds them back. A
-    /// project that cannot be read is logged and its tasks stay queued until
+    /// A project that cannot be read is logged and its tasks stay queued until
     /// [`start_passed_over`](Self::start_passed_over) can start them.
     pub(crate) async fn start_queued(&self) {
         let this = self.clone();
@@ -68,23 +61,20 @@ impl Scheduler {
         .await;
     }
 
-    /// Starts what may start after something has changed in `project`, or logs why not.
     pub(super) fn start_queued_of_now(&self, project: &ProjectName) {
         if let Err(error) = self.try_start_queued_of(project) {
             log_failure(project, &error);
         }
     }
 
-    /// Starts what may start after something has changed in `project`. Fails only if the
-    /// tasks of that one could not be started.
+    /// Fails only if the tasks of `project` could not be started.
     pub(super) fn try_start_queued_of(&self, project: &ProjectName) -> Result<(), Error> {
         self.share_slots(Some(project))
     }
 
-    /// Starts the queued tasks of every project in turn until something holds back all that
-    /// are left. Returns what went wrong with those of `own`. What goes wrong with another
-    /// project is logged once until that changes, and the others go on. Each project with which
-    /// something went wrong is noted in [`PassedOver`](super::passed_over::PassedOver).
+    /// Returns what went wrong with the tasks of `own`. What goes wrong with another project is
+    /// logged once until that changes, and the others go on. Each such project is noted in
+    /// [`PassedOver`](super::passed_over::PassedOver).
     fn share_slots(&self, own: Option<&ProjectName>) -> Result<(), Error> {
         // Checked first, so that a broken store does not delay the shutdown.
         if self.running().is_none() {
@@ -110,7 +100,6 @@ impl Scheduler {
                     Some(true) => {}
                     Some(false) => continue,
                     None => {
-                        // The look has logged why.
                         passed_over.add(&name, "nobody can tell whether it has tasks");
                         continue;
                     }
@@ -145,7 +134,6 @@ impl Scheduler {
         failure
     }
 
-    /// The queued tasks of `project`, or `None` if there are none.
     fn queue_of(&self, project: &ProjectName) -> Result<Option<Queue>, Error> {
         let store = self.open_store(project)?;
         if !store.has_queued()? {
@@ -161,9 +149,8 @@ impl Scheduler {
         }))
     }
 
-    /// Starts the queued tasks of `project` alone until something holds back all that are
-    /// left. `loaded` is as for [`Running::start`], and `short` as for [`Running::limits`].
-    /// If this fails, the project is noted, and what is left is tried again later.
+    /// `loaded` is as for [`Running::start`], and `short` as for [`Running::limits`]. If this
+    /// fails, the project is noted, and what is left is tried again later.
     pub(super) fn fill(
         &self,
         running: &mut Running,

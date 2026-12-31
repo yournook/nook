@@ -6,15 +6,11 @@ use crate::process::output;
 
 pub(crate) const IDENTITY_NAME: &str = "nook Test";
 pub(crate) const IDENTITY_EMAIL: &str = "test@example.com";
-/// Author and committer date used by every test repository: 2026-01-01T00:00:00Z.
+/// That is 2026-01-01T00:00:00Z.
 pub(crate) const FIXED_DATE: &str = "@1767225600 +0000";
 
-/// Isolates a Git command from the developer's setup, so the same steps give
-/// the same commit hashes on every machine.
-///
-/// Removes every inherited variable that starts with `GIT_`, ignores the
-/// global and system configuration, and fixes the author, committer, dates and
-/// locale.
+/// Isolates a Git command from the developer's setup, so the same steps give the same commit hashes
+/// on every machine.
 pub fn isolate_git(command: &mut Command) -> &mut Command {
     for (name, _) in std::env::vars_os() {
         if name.as_bytes().starts_with(b"GIT_") {
@@ -34,7 +30,7 @@ pub fn isolate_git(command: &mut Command) -> &mut Command {
         .env("LC_ALL", "C")
 }
 
-/// Runs isolated git in `dir` and returns its trimmed standard output.
+/// Returns the trimmed standard output.
 #[track_caller]
 pub fn git(dir: &Path, args: &[&str]) -> String {
     let mut command = Command::new("git");
@@ -51,8 +47,8 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-/// Keeps Git from packing the repository `dir` by itself after a commit, a fetch, or a push to it.
-/// It does that in a process of its own, which can go on in the home once the command is over.
+/// Git would pack the repository in a process of its own, which can go on in the home once the
+/// command is over.
 #[track_caller]
 pub(crate) fn without_maintenance(dir: &Path) {
     for (name, value) in [
@@ -64,7 +60,7 @@ pub(crate) fn without_maintenance(dir: &Path) {
     }
 }
 
-/// The directories of the worktrees of `repo`, the main one first.
+/// The main one first.
 #[track_caller]
 pub fn worktree_paths(repo: &Path) -> Vec<PathBuf> {
     git(repo, &["worktree", "list", "--porcelain"])

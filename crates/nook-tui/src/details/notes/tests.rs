@@ -18,7 +18,6 @@ fn the_note_is_the_first_choice_and_shows_all_of_it() {
     assert!(shown.contains("It needs an issue of its own."), "{shown}");
     assert!(shown.contains("and it can be wrong."), "{shown}");
     assert!(shown.contains("1 reason, all looked at"), "{shown}");
-    // It is there once, as a reason to look.
     assert!(!shown.contains("The agent left a note "), "{shown}");
 }
 
@@ -90,7 +89,6 @@ fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
     assert!(shown.contains("It said one."), "{shown}");
     assert!(!shown.contains("printed more"), "{shown}");
 
-    // The only run needs no number, and a message can be the end of more.
     let mut only = said(1, Some("The end."), None);
     only.last_message.as_mut().unwrap().is_cut = true;
     let results = asked_in(crate::fixtures::results(&overview), vec![only]);
@@ -162,7 +160,6 @@ fn a_note_in_any_language_keeps_its_width() {
         let mut app = opened(overview, results, &named);
         for size in [(80, 24), SIZE] {
             let shown = text(&render(&mut app, size.0, size.1));
-            // The right edge of the frame is in the same column in every row.
             let edges: Vec<usize> = shown
                 .lines()
                 .filter(|line| line.contains('┃'))

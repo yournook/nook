@@ -1,5 +1,3 @@
-//! The accounts of `OpenCode`, whose home has one file with the logins and the conversations.
-
 use std::os::unix::fs::OpenOptionsExt;
 use std::process::Command;
 
@@ -10,15 +8,15 @@ use super::*;
 use crate::run::account::LOOK_LIMIT;
 use crate::run::account::sign_in::SignIn;
 
-/// Signs in as [`AGENT`] does, and tells the version in the file `version`. A new database takes
-/// over the logins of version 1, as that of the real one does. These files change what it does:
+/// Signs in as [`AGENT`] does. A new database takes over the logins of version 1, as that of the
+/// real one does. These files change what it does:
 ///
 /// - `hangs`: it never tells the version.
 /// - `leaves`: something that has its output goes on after it has told the version.
 /// - `escapes`: the same in a session of its own, where nobody ends it.
 /// - `moves`: no project is registered anymore once it has told the version.
 /// - `forgets`: it says that the sign-in worked, but makes no database.
-/// - `blocks`: the settings of Nook are a pipe after the sign-in, so that reading them waits.
+/// - `blocks`: the settings are a pipe after the sign-in, so that reading them waits.
 const OPENCODE: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$*|$OPENCODE_DB|$XDG_DATA_HOME|$XDG_STATE_HOME" >> "$dir/calls"
@@ -55,7 +53,6 @@ fn opencode() -> Kind {
     "opencode".parse().unwrap()
 }
 
-/// A user who has this version of `OpenCode`.
 fn with_version(version: &str) -> Fixture {
     let fixture = Fixture::new();
     let agent = OPENCODE.replace("{hang}", &run_until_stopped());
@@ -76,7 +73,6 @@ fn begin(fixture: &Fixture) -> (SigningIn, SignIn) {
     begun.unwrap()
 }
 
-/// Adds the account `account`, whose user answers `answer`.
 async fn sign_in(fixture: &Fixture, account: &str, answer: &str) -> Result<AccountKey, Error> {
     let size = TerminalSize::DEFAULT;
     let begun = { &fixture.accounts }.sign_in(opencode(), name(account), size);
@@ -95,13 +91,12 @@ async fn add(fixture: &Fixture, account: &str) -> AccountKey {
     sign_in(fixture, account, "yes").await.unwrap()
 }
 
-/// The writing end of the pipe that the settings of Nook are, once somebody waits while reading
-/// them. That goes on when the end is dropped.
+/// The writing end of the pipe that the settings are, once somebody reads them. That goes on when
+/// the end is dropped.
 async fn while_read(fixture: &Fixture) -> fs::File {
     let settings = fixture.nook.config_file();
     let opened = spawn_blocking(move || {
         wait_until(LONG, || {
-            // Without a reader, this fails instead of waiting for one.
             let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
             let mut options = fs::OpenOptions::new();
             { options.write(true).custom_flags(nonblocking) }.open(&settings)
@@ -110,7 +105,6 @@ async fn while_read(fixture: &Fixture) -> fs::File {
     opened.await.unwrap()
 }
 
-/// The process group of the program that hangs, once it does.
 async fn hanging(fixture: &Fixture) -> u32 {
     let pid = fixture.home.path().join("pid");
     let group = spawn_blocking(move || {
@@ -122,8 +116,7 @@ async fn hanging(fixture: &Fixture) -> u32 {
     group.await.unwrap()
 }
 
-/// Waits until nothing of `group` is left. What is dropped is killed at once, and a task waits
-/// until it is gone.
+/// A process that is dropped is killed at once, but a task waits until it is gone.
 async fn until_gone(group: u32) {
     let gone = spawn_blocking(move || {
         wait_until(LONG, || {
@@ -134,7 +127,6 @@ async fn until_gone(group: u32) {
     gone.await.unwrap();
 }
 
-/// The arguments with which it was started each time.
 fn args(fixture: &Fixture) -> Vec<String> {
     let calls = fixture.calls().into_iter();
     calls
@@ -142,7 +134,6 @@ fn args(fixture: &Fixture) -> Vec<String> {
         .collect()
 }
 
-/// The names of its accounts, with a `?` at one that is left over.
 fn names(fixture: &Fixture) -> Vec<String> {
     let list = fixture.accounts.watch().borrow().clone();
     let of = list.of(opencode());
@@ -219,7 +210,6 @@ async fn an_account_does_not_get_the_logins_that_the_user_has_from_version_1() {
 
 #[tokio::test]
 async fn a_sign_in_without_a_database_adds_no_account() {
-    // An agent would make the database, with the old logins of the user in it.
     let fixture = with_version("2.6.7");
     fixture.mark("forgets");
     let error = text(&sign_in(&fixture, "work", "yes").await.unwrap_err());
@@ -281,7 +271,6 @@ async fn nobody_waits_for_a_program_that_does_not_say_its_version() {
         let ((), group) = timeout(LONG, both).await.unwrap();
 
         until_gone(group).await;
-        // The next daemon tidies up if this one stops.
         assert_eq!(fixture.homes(), usize::from(stops));
         assert_eq!(names(&fixture).len(), 1 + usize::from(stops));
         assert_eq!(args(&fixture), ["--version"]);
@@ -317,7 +306,6 @@ async fn a_sign_in_that_fails_leaves_no_database() {
     let error = text(&sign_in(&fixture, "work", "no").await.unwrap_err());
     let why = "no account was added: `opencode auth login --standalone` exited with code 3";
     assert_eq!(error, why);
-    // It cannot sign out, so nothing more is asked of it.
     assert_eq!(args(&fixture), ["--version", "auth login --standalone"]);
     assert_eq!(names(&fixture), ["default"]);
     assert_eq!(fixture.homes(), 0);
@@ -390,7 +378,6 @@ async fn an_agent_works_with_an_added_account_only_if_it_keeps_to_its_home() {
     let gone = dir.join("gone/opencode").display().to_string();
     let key = add(&fixture, "work").await;
     let standalone = ["run", "--standalone", "--", "{prompt}"].as_slice();
-    // What comes after `--` is the prompt.
     let shared = ["run", "--", "--standalone"].as_slice();
     let missing = "`--standalone` is missing in its args";
     for (is_added, version, command, args, why) in [
@@ -404,10 +391,8 @@ async fn an_agent_works_with_an_added_account_only_if_it_keeps_to_its_home() {
             Some("this is version 1"),
         ),
         (true, "2.6.7", &gone, standalone, Some("could not start `")),
-        // Nobody knows what a script does, but its arguments are known.
         (true, "1.19.6", &script, standalone, None),
         (true, "1.19.6", &script, shared, Some(missing)),
-        // Nothing changes for who has only one account.
         (false, "1.19.6", "opencode", shared, None),
     ] {
         install(&fixture, version);
@@ -431,7 +416,6 @@ async fn an_agent_works_with_an_added_account_only_if_it_keeps_to_its_home() {
                 assert!(error.contains(why), "{case}: {error}");
             }
         }
-        // It is asked with the home that the agent gets, and without what a sign-in gets.
         let database = fixture.home_of(key).join("opencode.db");
         let asks = is_added && command == "opencode" && why != Some(missing);
         let expected = asks.then(|| format!("--version|{}||", database.display()));
@@ -458,7 +442,6 @@ async fn an_agent_never_makes_the_database_of_an_account() {
         if is_loop {
             symlink(&database, &database).unwrap();
         }
-        // A script is no exception.
         for command in ["opencode", "/of/the/user/opencode-2"] {
             fixture.accounts.choose(key).unwrap();
             let environment = &fixture.environment;
@@ -508,7 +491,6 @@ async fn a_conversation_stays_in_its_database_after_a_switch() {
     for (wanted, expected) in [
         (Wanted::Chosen, database(second)),
         (Wanted::Of(&of_first), database(first)),
-        // It began before there were accounts, so it is where the user has theirs.
         (Wanted::Of(&before), None),
     ] {
         let begun = { &fixture.accounts }.begin(opencode(), wanted, &fixture.environment);
@@ -516,7 +498,6 @@ async fn a_conversation_stays_in_its_database_after_a_switch() {
         let named = in_use.variables.get("OPENCODE_DB").cloned();
         assert_eq!(named, expected, "{wanted:?}");
     }
-    // Nook cannot resume it, so a retry never waits for what becomes of the account.
     let check = |fixture: &Fixture| fixture.accounts.check(Some(&of_first), &BTreeMap::new());
     { fixture.accounts.mark(first, Some(Unfinished::Removing)) }.unwrap();
     assert_eq!(names(&fixture), ["default", "work?", "private"]);
@@ -593,7 +574,6 @@ fn the_list_names_a_kind_that_a_project_uses_and_that_cannot_tell_its_usage() {
     assert_eq!(without_usage(), [opencode()]);
 }
 
-/// The settings are a pipe, so that the first look waits in the middle of reading them.
 #[tokio::test]
 async fn who_asks_while_a_disk_does_not_answer_blocks_no_thread_and_hears_of_it_later() {
     let fixture = Fixture::new();
@@ -601,13 +581,11 @@ async fn who_asks_while_a_disk_does_not_answer_blocks_no_thread_and_hears_of_it_
     let settings = fixture.nook.config_file();
     let made = crate::system::spawn::output(Command::new("mkfifo").arg(&settings)).unwrap();
     assert!(made.status.success());
-    // Each thread that looks has them too.
     let holders = || Arc::strong_count(&fixture.accounts.0);
     let before = holders();
     let ask = || fixture.accounts.look_again_in_time();
     let meanwhile = async {
         let pipe = while_read(&fixture).await;
-        // The look that hangs does not know this project.
         fixture.register("web", "opencode", "opencode", "");
         let time_passes = async {
             pause();
@@ -628,7 +606,6 @@ async fn who_asks_while_a_disk_does_not_answer_blocks_no_thread_and_hears_of_it_
         1 => Ok(()),
         looking => Err(looking),
     });
-    // The disk answers. Nobody asks again.
     let mut list = fixture.accounts.watch();
     fs::remove_file(&settings).unwrap();
     drop(pipe);

@@ -1,8 +1,8 @@
 //! What Git leaves of a worktree that it has forgotten.
 //!
 //! Git cannot delete what is in a read-only directory, such as the modules that Go downloads. nook
-//! can, but nobody can delete a file with the flag `uchg` of macOS. The worktree is gone for Git
-//! all the same, so nothing would come of failing: the next try would not find it.
+//! can, but nobody can delete a file with the flag `uchg` of macOS. Nothing would come of failing:
+//! the next try would not find the worktree.
 
 use std::path::{Path, PathBuf};
 
@@ -21,11 +21,10 @@ use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 use nook_protocol::task::TaskId;
 
-/// How the text of [`delete`] begins.
 pub(super) const LEFT: &str = "nook could not delete ";
 
-/// Whose directory for temporary files takes what cannot be deleted, and whose [step](git_step) Git
-/// is that makes or removes the worktree.
+/// The task whose directory for temporary files takes what cannot be deleted, and of which Git is a
+/// [step](git_step).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Keeper<'a> {
     pub(crate) nook: &'a NookDir,
@@ -36,7 +35,7 @@ pub(crate) struct Keeper<'a> {
 }
 
 impl Keeper<'_> {
-    /// Like [`git_step::run_in`]. Must be called where it may block, with a Tokio runtime.
+    /// Must be called where it may block, with a Tokio runtime.
     pub(super) fn run_git<T: Send + 'static>(
         self,
         store: &mut EventStore,
@@ -51,11 +50,9 @@ impl Keeper<'_> {
     }
 }
 
-/// Deletes the directory `dir`. Returns what could not be deleted, for the user.
-///
-/// With a `keeper`, `dir` is moved to its directory first. So its path is free for another
-/// worktree, and whatever is left is tried again with that directory, also if nook is killed
-/// meanwhile.
+/// Returns what could not be deleted, for the user. With a `keeper`, `dir` is moved to its
+/// directory first. So its path is free for another worktree, and whatever is left is tried again
+/// with that directory, also if nook is killed meanwhile.
 pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
     let moved = keeper.and_then(|keeper| {
         let Keeper {
@@ -73,7 +70,6 @@ pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
     }
 }
 
-/// For the user, if there are any `places` from [`task_dir::settle`].
 pub(super) fn kept(places: &[PathBuf]) -> Option<String> {
     let places: Vec<_> = places.iter().map(|place| place.to_string_lossy()).collect();
     (!places.is_empty()).then(|| {
@@ -85,7 +81,6 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<String> {
     })
 }
 
-/// Like [`delete`], for where [`task_dir::take_in`] `moved` a directory.
 pub(super) fn delete_moved(moved: &Path) -> Option<String> {
     delete_here(moved).map(|left| format!("{left}; it tries again later"))
 }

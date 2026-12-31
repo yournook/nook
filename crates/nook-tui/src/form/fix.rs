@@ -1,5 +1,3 @@
-//! The dialog that lets the agent fix what is wrong with a task or its pull request.
-
 use nook_client::text::one_line;
 use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::project::ProjectName;
@@ -18,7 +16,7 @@ use crate::theme::{Hue, Theme};
 
 use ratatui::crossterm::event::KeyCode;
 
-/// How many rows what the agent gets for a fix has at most.
+/// The most rows of what the agent gets for a fix.
 const EVIDENCE_ROWS: usize = 3;
 
 #[derive(Debug, Default)]
@@ -50,8 +48,7 @@ impl Form {
 }
 
 impl App {
-    /// Does what `key` does in the dialog for a fix, as long as no field has the keys.
-    /// Returns whether the dialog is done.
+    /// Only as long as no field has the keys. Returns whether the dialog is done.
     pub(super) fn fix_key(&mut self, form: &mut Form, key: char) -> bool {
         match key {
             'e' if form.fix.plan.plan().is_some() => {
@@ -68,7 +65,7 @@ impl App {
         true
     }
 
-    /// Whether the dialog for a fix also leads to a run with the prompt of the task.
+    /// Whether the dialog also leads to a run with the prompt of the task.
     pub(crate) fn can_run_as_asked(&self, form: &Form) -> bool {
         let task = form.task().and_then(|id| self.spaces.shown().live.task(id));
         task.is_some_and(|overview| Action::Retry.is_possible(overview))
@@ -169,7 +166,6 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
     says
 }
 
-/// What the agent gets about the faults of `plan`, as a list in words.
 fn evidence(plan: &FixPlan) -> String {
     let mut all: Vec<String> = Vec::new();
     for report in &plan.faults {

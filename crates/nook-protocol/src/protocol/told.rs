@@ -1,21 +1,16 @@
-//! Which tasks an answer tells of, and in which project. The engine needs
-//! both to say of each of them why it waits now, and not why it waited when that was recorded.
-//!
-//! The tests compare both with the examples of all messages, so whoever adds a message with a task
-//! hears that it is missing here.
+//! Which tasks an answer tells of, and in which project. The engine needs both to say of each of
+//! them why it waits now, and not why it waited when that was recorded.
 
 use super::{Request, Response};
 use crate::project::ProjectName;
 use crate::status::TaskReport;
 
 impl Request {
-    /// The project that this is about, if it is one.
     #[rustfmt::skip]
     #[must_use]
     pub fn project(&self) -> Option<&ProjectName> {
         match self {
             Self::Run(new) => Some(&new.project),
-            // One line for each request, in the order of the protocol.
             Self::Attach { project, .. }
             | Self::FinishSession { project, .. }
             | Self::ShowChanges { project, .. }

@@ -1,5 +1,5 @@
-//! A time of day, for the person who reads it. The daemon can be on another machine: a time is
-//! what its clock says, shown in the time zone of the person.
+//! The daemon can be on another machine: a time is what its clock says, shown in the time zone of
+//! the person.
 
 use std::time::{Duration, SystemTime};
 
@@ -17,8 +17,8 @@ pub struct Now<'a> {
 }
 
 impl Now<'_> {
-    /// When `time` is, for the person: the time of day, and before it the day unless that is
-    /// today. `None` for a year that no calendar has.
+    /// The time of day, and before it the day unless that is today. This is `None` for a year that
+    /// no calendar has.
     #[must_use]
     pub fn clock(self, time: SystemTime) -> Option<String> {
         let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
@@ -33,8 +33,8 @@ impl Now<'_> {
         Some(there.strftime(format).to_string())
     }
 
-    /// The day of `time` and the time of day, for the person: `Dec 28` and `09:31`. The day has its
-    /// year unless that is this one. `None` for a year that no calendar has.
+    /// Such as `Dec 28` and `09:31`. The day has its year unless that is this one. `None` for a
+    /// year that no calendar has.
     #[must_use]
     pub fn day_and_time(self, time: SystemTime) -> Option<(String, String)> {
         let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
@@ -48,8 +48,8 @@ impl Now<'_> {
         Some((show(day), show("%H:%M")))
     }
 
-    /// When `time` was, for the person, in at most six columns: `09:31` today, `Dec 28` on another
-    /// day of this year, and otherwise `2026`. `None` for a year that no calendar has.
+    /// At most six columns: `09:31` today, `Dec 28` on another day of this year, and otherwise
+    /// `2026`. `None` for a year that no calendar has.
     #[must_use]
     pub fn roughly(self, time: SystemTime) -> Option<String> {
         let (day, clock) = self.day_and_time(time)?;

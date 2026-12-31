@@ -1,4 +1,4 @@
-//! Tests of what a step leaves running, through the binary and the daemon that it starts.
+//! Tests of what a step leaves running.
 
 mod common;
 
@@ -14,13 +14,13 @@ use rustix::process::Pid;
 use serde_json::{Value, json};
 
 impl Project {
-    /// `settings` comes after the agent in `nook.toml`. In it and in `agent`, `LEAVE <name>`
-    /// leaves a process in a session of its own, with `left-by-<name>` in its command.
+    /// In `agent` and `settings`, `LEAVE <name>` leaves a process in a session of its own, with
+    /// `left-by-<name>` in its command.
     fn new(agent: &str, settings: &str) -> Self {
         let home = TempHome::new();
         let leave = home.path().join("leave");
-        // The process that stays writes the file itself, so that it is there under its
-        // last command when the step ends. It ends when the file is gone, or with the test.
+        // The process that stays writes the file itself, so that it is there under its last command
+        // when the step ends.
         let script = format!(
             "#!/bin/sh\n\
              file=\"{}.$1\"\n\
@@ -46,7 +46,6 @@ command = \"{}\"
         Self::create(home, &[], &settings)
     }
 
-    /// The process that `LEAVE <name>` left.
     fn left_by(&self, name: &str) -> Left {
         let file = self.home.path().join(format!("leave.{name}"));
         let pid = fs::read_to_string(file).expect("the process wrote its ID");
@@ -58,7 +57,7 @@ command = \"{}\"
     }
 }
 
-/// A process that Nook did not stop. It ends by itself when the home of the test is gone.
+/// The process ends by itself when the home of the test is gone.
 struct Left(Pid);
 
 #[test]
@@ -83,8 +82,8 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     terminal.send(b"\r");
     // Nothing more is added to the list after this.
     terminal.wait_for_text(LONG, "nook could not push the task");
-    // The last item opens what is seldom needed. Past what the agent did and where it started is
-    // the gate, the last step that left something.
+    // The last item opens what is seldom needed. The gate comes after what the agent did and where
+    // it started.
     terminal.send(b"G\r");
     terminal.wait_for_text(LONG, "Still ran afterwards");
     terminal.send(b"jj");
@@ -121,7 +120,7 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     }
 }
 
-/// As when an agent starts the daemon by hand, with the `TMPDIR` of its task, which goes with the task.
+/// As when an agent starts the daemon by hand, with the `TMPDIR` of its task.
 #[test]
 fn what_a_step_leaves_is_named_also_once_the_temporary_files_of_who_started_the_daemon_are_gone() {
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"LEAVE gate\"\n";

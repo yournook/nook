@@ -9,13 +9,12 @@ use super::TaskGit;
 use crate::repository::prepared::made::LeftOut;
 use crate::system::error::describe;
 
-/// Lets Git take a submodule from a directory.
 pub(crate) const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
 
 pub(crate) const SUBMODULES: [&str; 2] = ["sub", "sub/inner"];
 
-/// A repository with the submodule `sub`, which has the submodule `inner`. Both are filled in, and
-/// the settings of both name a program that leaves a trace.
+/// The submodule `sub` has the submodule `inner`. Both are filled in, and the settings of both name
+/// a program that leaves a trace.
 pub(crate) struct Fixture {
     pub(crate) home: TempHome,
     pub(crate) repo: TestRepo,
@@ -62,7 +61,6 @@ impl Fixture {
         self.repo.git(&[&["-C", dir][..], args].concat())
     }
 
-    /// A program that leaves a trace and then does what `then` says.
     fn program(&self, name: &str, then: &str) -> String {
         let program = self.home.path().join(name);
         let ran = self.home.path().join("ran");
@@ -71,8 +69,7 @@ impl Fixture {
         program.to_str().unwrap().to_owned()
     }
 
-    /// Lets Git fetch what is missing in the repository in `dir`, with a program that leaves a
-    /// trace. It never reads its input, or Git and it would wait for each other.
+    /// The program never reads its input, or Git and it would wait for each other.
     pub(crate) fn fetch_what_is_missing(&self, dir: &str) {
         let program = self.program("upload-pack", "exit 1");
         let url = self.home.path().join("outer");
@@ -99,7 +96,6 @@ impl Fixture {
         self.in_dir(submodule, &git_dir).into()
     }
 
-    /// Whether the program ran since this was asked last.
     pub(crate) fn has_run(&self) -> bool {
         fs::remove_file(self.home.path().join("ran")).is_ok()
     }
@@ -125,7 +121,6 @@ impl Fixture {
         self.in_dir(submodule, &["rev-parse", "HEAD"])
     }
 
-    /// As after an agent.
     pub(crate) fn commit(&self) {
         let git = self.git();
         git.read("HEAD").unwrap();
@@ -135,7 +130,6 @@ impl Fixture {
         git.publish_index().unwrap();
     }
 
-    /// Empty if there is nothing.
     pub(crate) fn committed(&self, path: &str) -> String {
         let format = "--format=%(objectmode) %(objectname)";
         self.repo

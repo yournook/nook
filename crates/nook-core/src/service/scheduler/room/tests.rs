@@ -1,4 +1,4 @@
-//! Tasks and gates that wait for room, see `docs/task-model.md#space-and-memory`.
+//! Protects `docs/task-model.md#space-and-memory`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -31,12 +31,11 @@ use crate::system::task_dir;
 
 const OFTEN: Duration = Duration::from_millis(10);
 
-/// The project `app` on a [`Fake`] machine. The agent of the task 1 waits for the file `go-1` in
-/// the home, that of the task 2 for `go-2`, and so on, and writes a file that Git ignores.
+/// The agent of the task 1 waits for the file `go-1` in the home, that of the task 2 for `go-2`,
+/// and so on, and writes a file that Git ignores.
 struct Fixture {
     app: App,
     fake: Fake,
-    /// What runs in the background, until the test ends.
     background: JoinSet<()>,
 }
 
@@ -66,7 +65,6 @@ impl Fixture {
         }
     }
 
-    /// Looks for room every `interval` from now on.
     fn look_every(&mut self, interval: Duration) -> AbortHandle {
         let scheduler = self.app.scheduler.clone();
         self.background.spawn(scheduler.wait_for_room(interval))
@@ -80,7 +78,6 @@ impl Fixture {
             .unwrap()
     }
 
-    /// Lets the agent of the task `id` end.
     fn go(&self, id: u64) {
         fs::write(self.app.home.path().join(format!("go-{id}")), "").unwrap();
     }
@@ -102,7 +99,6 @@ impl Fixture {
         .await;
     }
 
-    /// Why the next task does not start.
     async fn why(&self) -> String {
         let (scheduler, project) = (&self.app.scheduler, &self.app.project);
         let tasks = scheduler.tasks(project).await.unwrap();
@@ -120,13 +116,11 @@ impl Fixture {
             .collect()
     }
 
-    /// Waits for the turn of an exclusive gate in another project, or has it if no other one does.
     fn join_the_line(&self) -> exclusive::Place {
         let line = &self.app.scheduler.0.line;
         line.join(("other".parse().unwrap(), id_of(9)))
     }
 
-    /// Runs a task to its end, and returns the output that Nook can remove.
     async fn built(&self) -> PathBuf {
         let id = self.request().await.id;
         self.go(id.get());
@@ -142,7 +136,6 @@ impl Fixture {
 }
 
 impl Drop for Fixture {
-    /// Lets agents that still wait exit, even when the test panics.
     fn drop(&mut self) {
         for id in 0..5 {
             let _ = fs::write(self.app.home.path().join(format!("go-{id}")), "");
@@ -167,12 +160,10 @@ async fn a_task_waits_for_space_on_the_disk_says_why_and_starts_when_there_is_so
     let why = format!("{}{HINT}", fixture.short_text());
     assert_eq!(fixture.why().await, why);
 
-    // It looks more than once and starts nothing.
     fixture.look_every(OFTEN);
     let asked = fixture.fake.says().asked;
     until("it looks", || fixture.fake.says().asked > asked + 20).await;
     assert_eq!(fixture.task(1).state, Queued);
-    // What is said is what is free now.
     fixture.fake.says().free = 4_000_000_000;
     until("it is said", || {
         fixture.held()[0].to_string().contains("has 4 GB free")
@@ -222,7 +213,6 @@ async fn the_settings_turn_both_off() {
     for _ in 1..3 {
         assert_eq!(fixture.request().await.state, Preparing);
     }
-    // The gates do not wait either.
     fixture.go(1);
     fixture.go(2);
     for id in 1..3 {
@@ -244,7 +234,6 @@ async fn a_conversation_starts_on_a_full_disk_and_the_person_is_told() {
     fixture.go(1);
     fixture.app.end(task.id).await;
     let short = fixture.short_text();
-    // Also if the agent has ended before the answer is made.
     let answer = as_requested(&fixture.app.open_store(), &task).unwrap();
     assert_eq!(crate::records::hold::warning(&answer.reason), Some(&*short));
     let created = &fixture.app.open_store().events(task.id).unwrap()[0].event;
@@ -275,7 +264,6 @@ async fn checks_that_a_person_asks_for_are_refused_with_the_reason_and_retries_w
     let short = fixture.short_text();
     assert!(error.starts_with(&short), "{error}");
     assert_eq!(fixture.task(1).state, Failed);
-    // Nook makes room all the same, and then nothing waits.
     assert_eq!(fixture.held()[0].to_string(), short);
     scheduler.start_queued().await;
     assert_eq!(fixture.held(), []);
@@ -301,7 +289,6 @@ async fn only_what_was_refused_for_lack_of_room_is_looked_at_again() {
     scheduler.note_refused_update(&project, Hold::Memory);
     assert_eq!(fixture.held(), [Hold::Memory, Hold::Memory]);
 
-    // There is room, so Nook tries the update again.
     fixture.look_every(OFTEN);
     let pushes = scheduler.0.to_push.notified();
     timeout(DEADLINE, pushes).await.expect("it is woken");
@@ -314,7 +301,6 @@ async fn a_refused_update_is_forgotten_if_nothing_is_left_to_push() {
     fixture.fake.says().free = 1_000_000_000;
     let (scheduler, project) = (fixture.app.scheduler.clone(), fixture.app.project.clone());
     scheduler.note_refused_update(&project, Hold::Memory);
-    // Only that is known here, so nothing else ends the wait.
     fixture.look_every(OFTEN);
     until("it is forgotten", || fixture.held().is_empty()).await;
 }
@@ -343,7 +329,6 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
         details.reason
     };
     fixture.fake.says().is_memory_short = true;
-    // By the next request, its agent can already run.
     assert_eq!(fixture.request().await.state, Preparing);
     for _ in 0..2 {
         fixture.request().await;
@@ -351,12 +336,10 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     assert_eq!(told(2).await, "waiting for memory");
     assert_eq!(told(3).await, "waiting for memory");
 
-    // Another lack is not the recorded one.
     fixture.fake.says().is_memory_short = false;
     fixture.fake.says().free = 3_140_000_000;
     assert_eq!(told(2).await, "waiting for space on the disk");
 
-    // There is room, and something else holds the tasks back.
     fixture.fake.says().free = 5_000_000_000;
     let settings = "max_parallel_total = 1\n";
     fs::write(fixture.app.nook.config_file(), settings).unwrap();
@@ -386,15 +369,12 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     }
     assert_eq!(fixture.task(2).reason, "waiting for memory", "as recorded");
 
-    // Nothing is known without the settings.
     fs::write(fixture.app.nook.config_file(), "nonsense").unwrap();
     assert_eq!(told(2).await, "waiting for its turn");
     fs::write(fixture.app.nook.config_file(), "").unwrap();
     fixture.fake.says().is_memory_short = false;
-    // Nothing holds it back any more, and it starts with the next look.
     assert_eq!(told(2).await, "waiting for its turn");
 
-    // What is over is not corrected, whatever it says.
     let stop = scheduler.stop(project, id_of(1)).await.unwrap();
     let mut over = TaskReport::from(stop);
     over.reason = "it asked for memory".to_owned();
@@ -409,7 +389,6 @@ async fn nook_makes_room_by_itself_before_a_task_has_to_wait_for_long() {
     fixture.fake.says().full_with = Some(out.clone());
     assert_eq!(fixture.request().await.state, Queued);
 
-    // It does not wait for the next look.
     fixture.look_every(DEADLINE * 60);
     fixture.go(2);
 
@@ -427,7 +406,6 @@ async fn only_as_much_goes_as_is_needed_and_what_was_left_behind_goes_first() {
     assert!(!one.exists());
     let left = task_dir::create(nook, &project, id_of(1)).unwrap();
     fixture.fake.says().full_with = Some(left.clone());
-    // Nothing that Nook can remove is on the disk with the repository, which stays full.
     let repo = fs::canonicalize(fixture.app.repo.path()).unwrap();
     fixture.fake.says().others = vec![(1, repo.clone(), 1)];
     assert_eq!(fixture.request().await.state, Queued);
@@ -461,7 +439,6 @@ async fn nook_tries_to_make_room_again_after_a_task_ended_or_some_time() {
     };
     looks(&fixture).await;
 
-    // Somebody builds there again.
     fs::create_dir(&out).unwrap();
     looks(&fixture).await;
     assert!(out.exists(), "it is not yet time");
@@ -524,13 +501,11 @@ async fn a_task_still_waits_while_its_settings_or_the_store_cannot_be_read_and_t
     let mut fixture = Fixture::new("");
     fixture.fake.says().free = 1;
     fixture.request().await;
-    // The person makes a mistake when they lower the least free space.
     let settings = fixture.app.nook.config_file();
     fs::write(&settings, "min_free_disk = 1GB").unwrap();
     fixture.app.scheduler.start_queued().await;
     assert_eq!(fixture.held().len(), 1);
 
-    // The store fails, as on a full disk.
     let database = fixture.app.nook.database(&fixture.app.project);
     let aside = database.with_extension("aside");
     fs::rename(&database, &aside).unwrap();
@@ -576,7 +551,6 @@ async fn who_follows_the_project_hears_when_its_tasks_wait_for_room() {
             .for_each(|it| live.apply(it));
     }
 
-    // A conversation waits for no room, also while it is queued.
     let mut of_talk = live.clone();
     let mut talk = of_talk.tasks().next().unwrap().clone();
     talk.talks = true;
@@ -584,13 +558,12 @@ async fn who_follows_the_project_hears_when_its_tasks_wait_for_room() {
     of_talk.apply(Response::Snapshot(Snapshot { seq: 1, tasks }));
     assert_eq!(no_room(&of_talk), [None]);
 
-    // Nothing is recorded when only the room changes, and who waits already is told.
+    // Nothing is recorded when only the room changes.
     let told = Response::NoRoom {
         no_room: Some(Hold::Memory.no_room()),
     };
     {
         let mut next = pin!(follows.next());
-        // The time passes at once when all wait.
         pause();
         let waits = timeout(DEADLINE, &mut next).await;
         assert!(waits.is_err(), "there is nothing to tell yet");
@@ -606,7 +579,6 @@ async fn who_follows_the_project_hears_when_its_tasks_wait_for_room() {
     assert_eq!(no_room(&live), [None]);
 }
 
-/// The tasks 1 and 2, whose agents work.
 async fn two_that_work() -> Fixture {
     let fixture = Fixture::new("");
     for _ in 0..2 {
@@ -646,7 +618,6 @@ async fn gates_of_which_nothing_else_works_do_not_wait_for_ever() {
     assert_eq!(fixture.end(2).await, Passed);
 }
 
-/// Waits until nothing of Nook counts as at work, although tasks are active.
 async fn until_all_rest(fixture: &Fixture) {
     let room = fixture.app.scheduler.supervisor().room();
     until("all rest", || !room.is_at_work()).await;
@@ -711,11 +682,10 @@ async fn an_exclusive_gate_that_waits_for_memory_leaves_the_turn_to_others_and_t
     fixture.fake.says().is_memory_short = true;
     fixture.go(2);
     fixture.until_waiting(2).await;
-    // A gate before the end of an agent does not wait for memory, and could run now.
+    // A gate before the end of an agent does not wait for memory.
     let turn = fixture.join_the_line();
     until("the turn is free", || turn.waits_for().is_none()).await;
 
-    // Nothing else works any more, but another gate has the turn.
     fixture.go(1);
     until("it waits for the turn", || {
         let waiting = fixture.task(2).waiting_check;

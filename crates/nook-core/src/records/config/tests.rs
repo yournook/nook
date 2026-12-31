@@ -60,12 +60,10 @@ fn project(text: &str) -> Result<Settings, Error> {
     Settings::parse(ConfigFile::Project, text)
 }
 
-/// The configuration of a project without a `~/.nook/nook.toml`.
 fn parse(text: &str) -> Result<Config, Error> {
     project(text).map(|settings| config::merge(Settings::default(), settings))
 }
 
-/// Loads the configuration of `repo` without a `~/.nook/nook.toml`.
 fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     let home = TempHome::new();
     super::load(&NookDir::new(home.nook_dir()), repo, branch)
@@ -81,7 +79,6 @@ fn issues(text: &str) -> Vec<Issue> {
     issues_in(&parse(text).unwrap_err())
 }
 
-/// The lines after the first one of the message.
 fn issues_in(error: &Error) -> Vec<Issue> {
     let message = error.to_string();
     let lines = message
@@ -103,8 +100,6 @@ fn issue_paths(text: &str) -> Vec<String> {
     issues(text).into_iter().map(|issue| issue.path).collect()
 }
 
-/// Whether each command is forbidden: one of the defaults, one of each file, and one
-/// that nothing forbids.
 fn forbidden(config: &Config) -> String {
     let lines = [
         "git push",
@@ -312,9 +307,8 @@ fn a_file_needs_neither_an_agent_nor_a_gate() {
     }
 }
 
-/// A setting in `~/.nook/nook.toml`, the same setting in the `nook.toml` of
-/// the project, how to print it, and what applies if it is in neither file,
-/// only in the first, only in the second, and in both.
+/// A setting in the home, the same in the project, how to print it, and what applies if it is in
+/// neither file, only in the first, only in the second, and in both.
 type Row<'a> = (&'a str, &'a str, fn(&Config) -> String, [&'a str; 4]);
 
 fn assert_merged(rows: &[Row<'_>]) {
@@ -384,7 +378,6 @@ fn of_single_values_and_keys_the_one_of_the_project_is_used() {
             |config| format!("{:?}", config.worktree.copy),
             ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
         ),
-        // A project can turn a list off.
         (
             "[worktree]\nshared = [\"h\"]",
             "[worktree]\nshared = []",
@@ -409,7 +402,6 @@ fn of_single_values_and_keys_the_one_of_the_project_is_used() {
             |config| config.take_in_base.to_string(),
             ["true", "true", "false", "false"],
         ),
-        // Another key of the same section does not count.
         (
             "[worktree]\nbase = \"h\"",
             "[worktree]\nsetup = \"p\"",
@@ -620,7 +612,6 @@ fn issues_are_written_to_only_if_a_file_turns_it_on_and_none_turns_it_off() {
     ]);
 }
 
-/// `[[key]]` entries with these names, whose command is `command`.
 fn entries(key: &str, names: &[&str], command: &str) -> String {
     let entry = |name| format!("[[{key}]]\nname = \"{name}\"\ncommand = \"{command}\"\n");
     names.iter().map(entry).collect()
@@ -804,7 +795,6 @@ fn a_sandbox_that_nook_cannot_turn_on_as_written_is_an_error() {
         found(&format!("{kind}\nsandbox = \"yes\"")),
         ["agent[0].sandbox: expected a boolean, found string"]
     );
-    // The kind is what is wrong here.
     let unknown = found("kind = \"other\"\nsandbox = true");
     assert_eq!(unknown.len(), 1, "{unknown:?}");
     assert!(unknown[0].starts_with("agent[0].kind: "), "{unknown:?}");
@@ -856,8 +846,8 @@ fn an_agent_that_probably_has_a_kind_gets_a_hint_that_names_its_file() {
     );
 }
 
-/// The example of a new `nook.toml` that starts with `first`, up to the next line that is
-/// no comment, with only the lines that set something.
+/// The example starts with `first`, and has only the lines that set something, up to the next line
+/// that is no comment.
 fn example(first: &str) -> String {
     let presets = [Preset::named("none").unwrap()];
     let none = Path::new("/none");
@@ -967,7 +957,6 @@ fn the_rules_for_forbidden_commands_of_both_files_apply_and_so_do_the_defaults()
                 "git push; gh pr merge; nook run; of-home x; of-project x",
             ],
         ),
-        // An empty list takes nothing away.
         (
             &off,
             "forbid = []",
@@ -992,7 +981,7 @@ fn a_project_cannot_turn_a_default_off() {
     assert_eq!(paths, expected);
     for issue in &found {
         assert!(issue.message.contains("~/.nook/nook.toml"), "{issue:?}");
-        // The daemon reads it, so it is not one for the program in front of the user.
+        // The daemon reads it, and not the program in front of the user.
         assert!(!issue.message.contains(super::IS_PERSONAL), "{issue:?}");
     }
     assert_eq!(issue_paths("[forbid_default]"), ["forbid_default"]);
@@ -1147,7 +1136,7 @@ fn an_error_names_the_file_and_the_key_path() {
         "~/.nook/nook.toml is not valid:\nworktree.setup: expected a string, found integer"
     );
 
-    // A link to nothing is a mistake, not a missing file.
+    // A link to nothing is a mistake.
     std::fs::remove_file(nook.config_file()).unwrap();
     std::os::unix::fs::symlink("nowhere", nook.config_file()).unwrap();
     let error = load();
@@ -1198,7 +1187,7 @@ fn a_commit_is_read_once_and_a_new_one_is_read_again() {
     init_repo(dir.path(), Some(MINIMAL));
     let first = load(dir.path(), "main").unwrap();
     assert_eq!(first.config, parse(MINIMAL).unwrap());
-    // Git cannot read the file of the commit anymore.
+    // Git cannot read this file anymore.
     let blob = git(dir.path(), &["rev-parse", "main:nook.toml"]);
     let (directory, file) = blob.split_at(2);
     let object = dir.path().join(".git/objects").join(directory).join(file);
@@ -1490,7 +1479,7 @@ fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
     assert!(check("[update]\ncheck = true"));
     assert!(!check("[update]\ncheck = false"));
 
-    // No file says where an update comes from, least of all that of a repository.
+    // No file says where an update comes from.
     let text = "[update]\ncheck = 1\nurl = \"https://example.com\"";
     let message = Settings::parse(ConfigFile::Home, text)
         .unwrap_err()

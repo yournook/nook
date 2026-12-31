@@ -26,7 +26,6 @@ fn default() -> AccountKey {
     claude_code().into()
 }
 
-/// The board of a user with the account `work` too, where new agents use `chosen`.
 fn board(chosen: AccountKey) -> App {
     let mut app = app(Scheme::Plain, Vec::new());
     (app.here().usage, app.here().accounts) = (Some(usage_with_work()), with_work(chosen));
@@ -34,7 +33,6 @@ fn board(chosen: AccountKey) -> App {
     app
 }
 
-/// The same after `keys`, without what the dialog asked when it was opened.
 fn after(chosen: AccountKey, keys: &str) -> App {
     let mut app = board(chosen);
     type_keys(&mut app, keys);
@@ -43,7 +41,6 @@ fn after(chosen: AccountKey, keys: &str) -> App {
     app
 }
 
-/// What the daemon was asked for since the last time.
 fn requests(app: &mut App) -> Vec<Request> {
     let asks = app.asks.drain(..);
     let requests = asks.filter_map(|ask| match ask.want {
@@ -53,7 +50,6 @@ fn requests(app: &mut App) -> Vec<Request> {
     requests.collect()
 }
 
-/// What the last row but one says as an error.
 fn wrong(app: &App) -> &str {
     match &app.bottom {
         Bottom::Wrong(why) => why,
@@ -61,7 +57,7 @@ fn wrong(app: &App) -> &str {
     }
 }
 
-/// The usage of `work`, which was asked for so long ago.
+/// The usage of `work`.
 fn asked_before(ago: Duration) -> Usage {
     let mut usage = usage_of_work([5, 49]);
     usage.answer.as_mut().unwrap().at = now() - ago;
@@ -75,9 +71,9 @@ fn opening_the_dialog_asks_again_only_if_an_account_that_is_not_used_has_no_rece
     for (chosen, of_work, expected) in [
         (default(), unknown.clone(), Request::RefreshUsage),
         (default(), asked_before(RECENT), Request::RefreshUsage),
-        // The daemon looks at least for what decides in place of the choice.
+        // The daemon looks at least for what decides in place of a choice.
         (default(), asked_before(recent), Request::ListAccounts),
-        // The daemon asks the one that is used by itself.
+        // The daemon asks the account in use by itself.
         (work(), unknown, Request::ListAccounts),
     ] {
         let mut app = board(chosen);
@@ -86,7 +82,6 @@ fn opening_the_dialog_asks_again_only_if_an_account_that_is_not_used_has_no_rece
         type_keys(&mut app, "u");
         assert_eq!(requests(&mut app), [expected], "{chosen:?} {of_work:?}");
     }
-    // Without a choice, there can still be a kind that cannot tell its usage.
     let mut app = board(default());
     app.here().accounts = no_added_account();
     app.here().usage.as_mut().unwrap().remove(1);
@@ -119,14 +114,12 @@ fn a_kind_that_cannot_tell_its_usage_is_there_without_numbers_and_says_so() {
         1,
         "{shown}"
     );
-    // Claude Code is at its limit, and nobody knows that of OpenCode.
     assert!(
         shown.contains("No agent of Claude Code can work until"),
         "{shown}"
     );
     assert!(!shown.contains("no agent can work"), "{shown}");
 
-    // It goes if no project uses it and there is nothing to choose.
     app.here()
         .accounts
         .accounts
@@ -153,7 +146,6 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
     }
     assert!(screen(&mut app, SIZE).contains("then use default"));
 
-    // What is left of one can have all of that.
     for account in &mut app.here().accounts.accounts {
         account.is_left_over = account.name == "private";
     }
@@ -168,7 +160,6 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
 fn an_account_that_is_left_over_can_only_be_deleted() {
     let mut app = board(default());
     app.here().accounts = left_over();
-    // It is there also if no project uses the kind.
     app.here().usage = Some(Vec::new());
     type_keys(&mut app, "uj");
     let why = "Adding or removing work did not come to its end, so no agent uses it. D deletes \
@@ -186,7 +177,6 @@ fn an_account_that_is_left_over_can_only_be_deleted() {
         assert_eq!(wrong(&app), why);
         assert!(app.account_dialog.question.is_none());
     }
-    // That was asked when the dialog was opened.
     assert_eq!(requests(&mut app), [Request::ListAccounts]);
 
     type_keys(&mut app, "D");
@@ -220,7 +210,6 @@ fn the_keys_begin_at_the_account_that_is_used_and_stop_at_both_ends() {
         (default(), "ujjj", 3),
         (default(), "ujjjjjjj", 4),
         (default(), "ujjjjjjjk", 3),
-        // It begins there again when it is opened again.
         (default(), "ujjuu", 0),
     ] {
         let app = after(chosen, keys);
@@ -235,7 +224,6 @@ fn the_keys_begin_at_the_account_that_is_used_and_stop_at_both_ends() {
     mouse(&mut app, MouseEventKind::ScrollDown, (50, 12));
     assert_ne!(app.account_choice(), Some(all[0]));
 
-    // The account with the keys was removed.
     type_keys(&mut app, "ukkkkkkuj");
     app.here().accounts = no_added_account();
     assert_eq!(app.account_choice(), Some(all[0]));
@@ -267,7 +255,6 @@ fn a_click_chooses_a_row_and_a_second_one_uses_it() {
     click(&mut app, at);
     assert_eq!(requests(&mut app), [Request::UseAccount(work())]);
 
-    // A question is about the row, so another one cannot be chosen meanwhile.
     type_keys(&mut app, "D");
     render(&mut app, SIZE.0, SIZE.1);
     click(&mut app, at);
@@ -316,7 +303,6 @@ fn removing_asks_first_and_is_not_possible_for_the_default_or_while_an_agent_run
 fn renaming_begins_with_the_name_of_today_and_refuses_that_of_another_account() {
     let mut app = after(default(), "uje");
     assert!(screen(&mut app, SIZE).contains("Another name of work:"));
-    // The name that it has is no other account.
     type_keys(&mut app, "\n");
     let to = |name: &str| Request::RenameAccount {
         account: work(),
@@ -358,7 +344,6 @@ fn a_new_account_needs_a_name_that_is_free_for_its_kind() {
         assert!(wrong(&app).contains(why), "{name}: {}", wrong(&app));
         assert!(app.account_dialog.question.is_some() && app.sign_in.is_none());
     }
-    // Codex has none of that name.
     let app = after(default(), "ujjjj\nwork\n");
     assert!(app.sign_in.is_some() && app.account_dialog.question.is_none());
 
@@ -376,7 +361,6 @@ fn a_letter_of_another_script_says_why_nothing_happens() {
     assert_eq!(wrong(&app), crate::input::LETTER_HINT);
 }
 
-/// The dialog with `running` agents of each account of Claude Code, and the keys at `choice`.
 fn said_with(running: [usize; 2], chosen: AccountKey, keys: &str) -> String {
     let mut app = board(chosen);
     for (account, running) in app.here().accounts.accounts.iter_mut().zip(running) {
@@ -403,7 +387,6 @@ fn the_row_below_says_what_stays_and_what_changes() {
             "uj",
             " 2 running tasks stay with default. New ones will use work. ",
         ),
-        // Those of the account itself do not change.
         (
             [2, 3],
             work(),
@@ -454,7 +437,6 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
     assert_eq!(has(&mut app), [true, false]);
     app.here().accounts.scripts.push(script.clone());
     assert_eq!(has(&mut app), [true, true]);
-    // They are not about Codex.
     type_keys(&mut app, "jjj");
     assert_eq!(has(&mut app), [false, false]);
 
@@ -465,8 +447,8 @@ fn a_variable_that_decides_about_the_login_is_named_if_there_is_a_choice() {
     assert_eq!(has(&mut app), [false, false]);
 }
 
-/// Gives the user `count` scripts, each in a project of its own. The sentence of each takes two
-/// rows at 80 columns.
+/// Each of the `count` scripts is in a project of its own, and its sentence takes two rows at 80
+/// columns.
 fn with_scripts(app: &mut App, count: usize) {
     let scripts = (0..count).map(|nr| Script {
         kind: claude_code(),
@@ -476,8 +458,7 @@ fn with_scripts(app: &mut App, count: usize) {
     app.here().accounts.scripts = scripts.collect();
 }
 
-/// How many of the rows of the dialog are about scripts, and whether the last one of them says
-/// where the rest is.
+/// How many rows are about scripts, and whether the last one says where the rest is.
 fn rows_about_scripts(shown: &str) -> (usize, bool) {
     let rows: Vec<_> = shown.lines().collect();
     let is_first = |row: &&str| row.contains("The choice may have no effect");
@@ -507,7 +488,7 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
         (1, 3, (6, false)),
         (1, 4, (6, true)),
         (1, 40, (6, true)),
-        // More accounts leave less room, down to two rows. After that, the accounts scroll.
+        // More accounts leave less room, down to two rows. Then the accounts scroll.
         (4, 3, (4, true)),
         (5, 40, (3, true)),
         (6, 40, (2, true)),
@@ -531,19 +512,16 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
         assert!(shown.contains("›  added-0  "), "{shown}");
         assert!(shown.contains(buttons), "{shown}");
         assert_eq!(rows_about_scripts(&shown), expected, "{shown}");
-        // More room is no reason for more rows.
         let shown = screen(&mut app, SIZE);
         assert!(rows_about_scripts(&shown).0 <= 6, "{shown}");
     }
 
-    // One sentence alone can need more.
     let mut app = after(default(), "uj");
     with_scripts(&mut app, 1);
     app.here().accounts.scripts[0].projects = vec!["a project ".repeat(50)];
     let shown = screen(&mut app, small);
     assert_eq!(rows_about_scripts(&shown), (6, true), "{shown}");
 
-    // The reason why there are no numbers needs room, too.
     let mut app = after(default(), "uj");
     with_scripts(&mut app, 40);
     let long = "Claude Code did not answer. ".repeat(6);
@@ -631,12 +609,7 @@ fn why_an_account_has_no_numbers_is_said_once() {
         account: work().id,
         ..failed_after(RECENT * 100, [5, 49]).remove(0)
     };
-    for (chosen, keys, count) in [
-        (default(), "u", 0),
-        (default(), "uj", 1),
-        // Then it is among the details of the account.
-        (work(), "u", 1),
-    ] {
+    for (chosen, keys, count) in [(default(), "u", 0), (default(), "uj", 1), (work(), "u", 1)] {
         let mut app = board(chosen);
         app.here().usage.as_mut().unwrap()[1] = failed.clone();
         type_keys(&mut app, keys);
@@ -666,7 +639,6 @@ fn the_buttons_are_those_that_the_row_has() {
     assert!(shown.contains("│  e Rename   D Remove "), "{shown}");
 }
 
-/// The sign-in to the new account `private` with `output` on its terminal, and its number.
 fn signing_in(output: &str) -> (App, u64) {
     let mut app = after(default(), "ujj\nprivate\n");
     requests(&mut app);
@@ -674,7 +646,6 @@ fn signing_in(output: &str) -> (App, u64) {
     (app, number)
 }
 
-/// What was typed for the agent.
 fn typed(app: &mut App) -> Vec<Vec<u8>> {
     let commands = app.to_sign_in.drain(..);
     let typed = commands.filter_map(|command| match command {
@@ -762,7 +733,6 @@ fn every_key_but_ctrl_g_goes_to_the_agent_that_signs_in() {
     assert!(said.contains("The sign-in was cancelled."), "{said}");
 }
 
-/// Where `text` is on a screen of this `size`.
 fn place_of(app: &mut App, size: (u16, u16), text: &str) -> (u16, u16) {
     let shown = screen(app, size);
     let found = shown.lines().zip(0..).find_map(|(line, row)| {
@@ -797,7 +767,6 @@ fn the_wheel_over_a_sign_in_leaves_the_row_behind_it() {
         mouse(&mut app, direction, (50, 12));
         assert_eq!(app.account_choice(), adds);
     }
-    // So this asks for a name again, and chooses no account.
     press(&mut app, control('g'));
     type_keys(&mut app, "\n");
     assert!(app.account_dialog.question.is_some());

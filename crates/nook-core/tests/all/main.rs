@@ -1,8 +1,5 @@
-//! Every integration test of this crate, in one binary.
-//!
-//! macOS checks each new executable on its first run, one at a time, at about
-//! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
-//! these checks for every mutant.
+//! Every integration test of this crate, in one binary, because macOS checks each new executable on
+//! its first run, at about 0.3 s each.
 
 #![allow(
     clippy::disallowed_methods,

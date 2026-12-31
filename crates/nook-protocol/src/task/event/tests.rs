@@ -49,7 +49,6 @@ fn a_run_starts_when_a_task_that_has_ended_is_active_again() {
     }
 }
 
-/// A conversation begins in Running too, but only of a task that had ended.
 #[test]
 fn nook_asks_the_agent_to_solve_a_conflict_from_verifying_and_that_is_no_conversation() {
     for (from, to, asks, talks) in [

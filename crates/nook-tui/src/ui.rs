@@ -1,5 +1,5 @@
-//! What the screens are drawn with: areas that are cut into parts, and one handle that draws
-//! a part and notes what a click or the wheel does there.
+//! What the screens are drawn with. What draws a part also notes what a click or the wheel does
+//! there.
 
 use nook_protocol::board::Group;
 use nook_protocol::pull_request::MergeMethod;
@@ -23,8 +23,7 @@ use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::{Margin, Position, Rect};
 use ratatui::style::{Modifier, Style};
 
-/// What a place on the screen is there for. A click does it, and the wheel moves what is
-/// there.
+/// A click does it, and the wheel moves what is there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Does {
     Nothing,
@@ -32,7 +31,7 @@ pub(crate) enum Does {
     Key(KeyEvent),
     /// The same as the key of this action, if it has one.
     Action(KeyAction),
-    /// Gives the keys to the list of projects, which is opened if it was hidden.
+    /// Also opens the list if it was hidden.
     OpenProjects,
     Projects,
     Show(Entry),
@@ -52,16 +51,16 @@ pub(crate) enum Does {
     /// Beside a dialog, which closes unless it has something that the user wrote.
     Leave,
     Row(Row),
-    /// Gives the group of a project the keys in its dialog, or else its name.
+    /// Gives the keys to the group of a project, or else to its name.
     GroupRow(bool),
     InProject(u64),
     Agent(String),
     Method(MergeMethod),
     Priority(Priority),
     After(TaskId),
-    /// Shows the tab of a new task with the issues, or the other one.
+    /// The one with the issues, or the other one.
     Tab(bool),
-    /// Chooses the item at this place in the list of a dialog, and goes on with it.
+    /// Chooses the item, and goes on with it.
     Pick(usize),
 }
 
@@ -92,17 +91,15 @@ impl Does {
     }
 }
 
-/// Where things were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Hits {
-    /// The places in the order in which they were drawn: one covers those before it.
+    /// In the order in which they were drawn: one covers those before it.
     pub(crate) places: Vec<(Rect, Does)>,
 }
 
 impl Hits {
-    /// The place at `position` that is above the others there. For the wheel, that is the
-    /// uppermost one that it moves.
+    /// The uppermost place there. For the wheel, that is the uppermost one that it moves.
     pub(crate) fn at(&self, position: Position, is_wheel: bool) -> Option<&(Rect, Does)> {
         let mut from_above = self.places.iter().rev();
         from_above.find(|(area, does)| {
@@ -116,8 +113,7 @@ impl Hits {
         text.map(|(area, _)| *area)
     }
 
-    /// The text at `position` that can be selected, with its area. The empty column at each
-    /// side belongs to it, but not to the terminal of an agent.
+    /// The empty column at each side belongs to the text, but not to the terminal of an agent.
     pub(crate) fn text_at(&self, position: Position) -> Option<(Rect, Place)> {
         let mut from_above = self.places.iter().rev();
         from_above.find_map(|&(area, ref does)| match does {
@@ -139,7 +135,6 @@ impl Hits {
     }
 }
 
-/// Cutting an area into parts. What is taken away from one is not in it anymore.
 pub(crate) trait Area: Sized {
     fn row(self, at: u16) -> Rect;
     fn inside(self) -> Rect;
@@ -191,11 +186,9 @@ impl Area for Rect {
     }
 }
 
-/// What a screen is drawn with. What draws a part also notes what a click on it does.
 pub(crate) struct Ui<'a> {
     pub(crate) canvas: Canvas<'a>,
     pub(crate) look: Look,
-    /// The places of what was drawn, as in [`Hits`].
     pub(crate) hits: &'a mut Vec<(Rect, Does)>,
 }
 
@@ -212,8 +205,7 @@ impl Ui<'_> {
         self.look.theme
     }
 
-    /// How many rows a screen keeps at its end: the last one, and the one for a message above
-    /// it. Without hints, one row is for both.
+    /// The last one, and the one for a message above it. Without hints, one row is for both.
     pub(crate) fn last_rows(&self) -> u16 {
         1 + u16::from(self.look.has_hints)
     }
@@ -231,14 +223,13 @@ impl Ui<'_> {
         Rect { width, ..row }
     }
 
-    /// The same, and takes the columns of the text away from `rest`, so that what is put
-    /// next is after it.
+    /// Takes the columns of the text away from `rest`, so that what is put next is after it.
     pub(crate) fn put_next(&mut self, rest: &mut Rect, text: &str, style: Style) -> Rect {
         let at = self.put(*rest, text, style);
         rest.take_left(at.width)
     }
 
-    /// The same at the right end of `rest`, so that what is put last next is before it.
+    /// At the right end of `rest`, so that what is put last next is before it.
     pub(crate) fn put_last(&mut self, rest: &mut Rect, text: &str, style: Style) -> Rect {
         let text = fit(text, rest.width.into());
         let at = rest.take_right(columns(&text));
@@ -252,8 +243,8 @@ impl Ui<'_> {
         }
     }
 
-    /// Draws `all` from the left end of `row` on. One that does not fit is left out. Returns the
-    /// columns that they took, with one empty cell after each.
+    /// A button that does not fit is left out. Returns the columns that they took, with one empty
+    /// cell after each.
     pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) -> u16 {
         let mut rest = Rect { height: 1, ..row };
         for button in all {
@@ -274,17 +265,15 @@ impl Ui<'_> {
         rest.x - row.x
     }
 
-    /// Takes a button and the two empty cells after it from the left of `row`. Returns whether
-    /// there was room for it.
+    /// Also takes the two empty cells after it. Returns whether there was room for the button.
     pub(crate) fn large_button(&mut self, row: &mut Rect, button: &Button) -> bool {
         let used = self.buttons(*row, std::slice::from_ref(button));
         row.take_left(used + 1);
         used > 0
     }
 
-    /// The row at the end of a screen: what can be done now, and at the right the keys
-    /// that only move. Of `moves`, whose parts are separated by two spaces, the last
-    /// ones are left out if there is no room.
+    /// What can be done now, and at the right the keys that only move. The parts of `moves` are
+    /// separated by two spaces, and the last ones are left out if there is no room.
     pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {
         self.fill(row, Hue::Panel);
         let mut rest = row.inset();
@@ -297,15 +286,14 @@ impl Ui<'_> {
         self.put_last(&mut rest, moves, self.theme().fg(Hue::Dim));
     }
 
-    /// Draws the [foot](Self::foot) of the screen, unless the user hides it.
     pub(crate) fn hints(&mut self, row: Rect, all: &[Button], moves: &str) {
         if self.look.has_hints {
             self.foot(row, all, moves);
         }
     }
 
-    /// Draws a border with a title in its upper edge. The end of a title that is a path says
-    /// more than its beginning. Returns what is inside it.
+    /// The end of a title that is a path says more than its beginning. Returns what is inside the
+    /// border.
     pub(crate) fn titled(
         &mut self,
         area: Rect,
@@ -322,8 +310,6 @@ impl Ui<'_> {
         area.inside()
     }
 
-    /// Says something at the right end of the lower edge of the frame `area`, if `hint` is not
-    /// empty.
     pub(crate) fn hint(&mut self, area: Rect, hint: &str) {
         let wanted = columns(hint);
         if wanted > 0 && wanted.saturating_add(6) <= area.width && area.height > 0 {
@@ -334,7 +320,6 @@ impl Ui<'_> {
         }
     }
 
-    /// Draws the cross that closes a dialog in the upper edge of `frame`. Returns where it is.
     fn cross(&mut self, frame: Rect) -> Rect {
         let theme = self.theme();
         let area = Rect {
@@ -353,9 +338,8 @@ impl Ui<'_> {
         area
     }
 
-    /// Draws the `frame` of a screen that is open over the board, with the button of the
-    /// help, because it covers that of the first row. A click on its cross or beside it
-    /// closes it. Returns what is inside it.
+    /// With the button of the help, because the window covers that of the first row. Returns what
+    /// is inside it.
     pub(crate) fn window(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
         self.fill(frame, Hue::Ground);
         let (inside, cross) = self.with_cross(screen, frame, &THICK, title);
@@ -377,14 +361,13 @@ impl Ui<'_> {
         inside
     }
 
-    /// The same for a dialog, which is over everything else and has no button of the help.
+    /// A dialog is over everything else and has no button of the help.
     pub(crate) fn dialog(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
         self.fill(frame, Hue::Panel);
         self.with_cross(screen, frame, &THIN, title).0
     }
 
-    /// The same for a dialog with a field, which a click beside it closes only if the field
-    /// is empty.
+    /// A click beside it closes it only if the field is empty.
     pub(crate) fn form(&mut self, screen: Rect, frame: Rect, title: (&str, Hue)) -> Rect {
         self.fill(frame, Hue::Panel);
         let line = self.theme().edge(title.1);
@@ -417,8 +400,6 @@ impl Ui<'_> {
         (inside, cross)
     }
 
-    /// Writes the address of the page that the window is about in the `rows` of `area`. A
-    /// click on it opens the page.
     pub(crate) fn page_link(&mut self, area: Rect, rows: &[&str]) {
         let mut style = self
             .theme()
@@ -433,7 +414,6 @@ impl Ui<'_> {
         self.hits.push((area, Does::Page));
     }
 
-    /// Draws the background of a row that is chosen or under the pointer.
     pub(crate) fn row_ground(&mut self, row: Rect, chosen: bool) {
         if chosen || self.look.is_over(row) {
             self.fill(row, Hue::Surface);
@@ -444,7 +424,7 @@ impl Ui<'_> {
 /// What tests ask for.
 #[cfg(test)]
 impl Hits {
-    /// The places that nothing covers, with what `what` gives for them.
+    /// The places that nothing covers.
     pub(crate) fn seen<T>(&self, what: impl Fn(&Does) -> Option<T>) -> Vec<(Rect, T)> {
         let covers = |does: &Does| {
             use Does::{Close, Leave, Nothing, Projects};
@@ -481,7 +461,6 @@ impl Hits {
         })
     }
 
-    /// The first place that does this, and that nothing covers.
     pub(crate) fn place(&self, wanted: &Does) -> Option<Rect> {
         let all = self.seen(|does| (does == wanted).then_some(()));
         all.first().map(|(area, ())| *area)

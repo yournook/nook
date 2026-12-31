@@ -1,5 +1,3 @@
-//! Preparing a worktree: copying files, linking directories, and running `worktree.setup`.
-
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder};
 use std::future::ready;
@@ -31,47 +29,35 @@ use crate::system::error::{describe, describe_exit};
 use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
 
-/// One preparation of a worktree.
 #[derive(Debug, Clone, Copy)]
 pub struct Preparation<'a> {
     pub nook: &'a NookDir,
     /// Must be Preparing and have the worktree that [`create`](super::create) made.
     pub task: &'a Task,
     pub project: &'a ProjectName,
-    /// The absolute root of the original repository's working tree, so that the symlinks do not
-    /// depend on the working directory.
+    /// Absolute, so that the symlinks do not depend on the working directory.
     pub repo: &'a Path,
     pub config: &'a config::Worktree,
-    /// What an earlier preparation that did not finish put in the worktree, or `None` for a new
-    /// worktree.
+    /// What an earlier preparation that did not finish put in the worktree. `None` if it is new.
     pub earlier: Option<&'a WorktreePrepared>,
-    /// Whether an agent has run in the worktree already, so that its work can be there.
+    /// Whether the work of an agent can be in the worktree.
     pub has_run: bool,
     /// With the `[env]` of the project applied.
     pub environment: &'a Environment,
-    /// From [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
     pub logs: &'a Path,
 }
 
-/// Prepares the worktree of a task after [`create`](super::create): copies the files of
-/// `worktree.copy` from the repository, symlinks the directories of `worktree.shared` to it, and
-/// runs `worktree.setup` in the worktree with the same environment as the agent and the checks. The
-/// output of setup goes to `setup.stdout` and `setup.stderr` in the log directory.
+/// The copies and links are recorded for [`clean`](super::clean()) before setup runs, and again
+/// after it if setup changed them. What setup made and Git does not ignore is recorded then too,
+/// because it is no part of the change of the task.
 ///
-/// The copies and links are recorded in `store` for [`clean`](super::clean()), before setup runs
-/// and again after it if setup changed them. What setup made and Git does not ignore is recorded
-/// then too, because it is no part of the change of the task. So are the commits that it brought
-/// into the submodules and that no remote is known to have, unless an agent has run.
+/// After an earlier preparation that did not finish, setup runs from the start. A copy that was
+/// edited since is kept, and what an agent or a person has added since is not taken for something
+/// that setup made.
 ///
-/// After an earlier preparation that did not finish, everything is done again, and setup runs from
-/// the start. A copy that was edited since is kept, and so is a link that is there already. What an
-/// agent or a person has added since is not taken for something that setup made.
-///
-/// If a step fails, the task moves to Error with the failure as the reason, and the failure is
-/// returned. On success the state does not change; whoever starts the agent records that
-/// preparation succeeded. If setup still runs when its timeout passes or `cancel` completes, the
-/// task moves to Error. However setup ends, its whole process group is stopped, so that a process
-/// it left behind cannot change the worktree later.
+/// On success the state does not change; whoever starts the agent records that preparation
+/// succeeded. However setup ends, its whole process group is stopped, so that a process it left
+/// behind cannot change the worktree later.
 pub async fn prepare(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -90,21 +76,16 @@ pub async fn prepare(
     result
 }
 
-/// Runs only the setup of a worktree again that was prepared before, because output that the setup
-/// may have made was removed. The copies and links stay as they are. The state of the task does not
-/// change, also if this fails.
+/// Runs only the setup again, because output that it may have made was removed. The state of the
+/// task does not change, also if this fails.
 ///
-/// The setup is that of `preparation`, with which the worktree was prepared, because the branch may
-/// lack what a later one needs. If it fails or takes too long, that of `now`, which a new task
-/// would get, runs after it, unless it is the same one with no more time. The log has the output of
-/// both. If anything else goes wrong, or `cancel` completes, nothing more starts.
+/// The setup is that of `preparation`, because the branch may lack what a later one needs. If it
+/// fails or takes too long, that of `now`, which a new task would get, runs after it. Nothing more
+/// starts if tracked files changed while a setup ran that failed. They stay as they are, because
+/// nook cannot know who changed them.
 ///
-/// Nothing more starts either if tracked files changed while a setup ran that failed. They stay as
-/// they are, because nook cannot know who changed them. `git` is that of the worktree, from
-/// [`TaskGit::reopen`], which has compared what the agent can change.
-///
-/// If both setups ran, the error names what became of each. If tracked files changed, it names
-/// them.
+/// `git` is that of the worktree, from [`TaskGit::reopen`], which has compared what the agent can
+/// change.
 pub(crate) async fn set_up_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -158,9 +139,8 @@ pub(crate) async fn set_up_again(
     )))
 }
 
-/// Runs the setup of `preparation` in a worktree that has its copies and links. With a `line`, the
-/// log keeps what the setup before this one wrote. If it fails and tracked files changed meanwhile,
-/// this is an error that names them.
+/// With a `line`, the log keeps what the setup before this one wrote. If it fails and tracked files
+/// changed meanwhile, this is an error that names them.
 async fn run_again(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -220,17 +200,15 @@ async fn run_steps(
     }
 }
 
-/// How a setup ended by itself or at its timeout, with nothing left of its process group. After
-/// everything else, which is an error, no other setup may start.
+/// How a setup ended by itself or at its timeout. Any other end is an error, after which no other
+/// setup may start.
 #[derive(Debug, PartialEq, Eq)]
 enum SetupEnd {
     Succeeded,
-    /// Why it did not succeed.
     Failed(String),
 }
 
-/// `kept` and `before` are what is in place already. With a `line`, it goes on in the log of the
-/// setup before it.
+/// `kept` and `before` are what is in the worktree already.
 async fn set_up(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -276,10 +254,9 @@ async fn set_up(
     }
 }
 
-/// The untracked paths that are in the worktree before setup runs and that setup did not make: what
-/// nook placed there, of which `before` is the record, and the work of an agent or a person. There
-/// is no such work if no agent has run and no setup has ended. What is there then is from a setup
-/// that was cut short together with the daemon.
+/// The untracked paths that setup did not make: what nook placed, of which `before` is the record,
+/// and the work of an agent or a person. If no agent has run and no setup has ended, there is no
+/// such work: what is there is from a setup that was cut short together with the daemon.
 async fn made_by_others(
     preparation: &Preparation<'_>,
     before: &WorktreePrepared,
@@ -301,9 +278,8 @@ async fn made_by_others(
     Ok(others)
 }
 
-/// `None` if an agent has run in the worktree, because it can have made that, or if nobody can
-/// tell. Then nothing is known to be from the setup, and the worktree stays later if a commit in
-/// there is nowhere else.
+/// `None` if an agent has run in the worktree, because it can have made what is in the submodules,
+/// or if nobody can tell. Then the worktree stays later if a commit in there is nowhere else.
 async fn see_submodules(preparation: &Preparation<'_>) -> Option<Seen> {
     if preparation.has_run {
         return None;
@@ -322,7 +298,6 @@ async fn see_submodules(preparation: &Preparation<'_>) -> Option<Seen> {
         .ok()
 }
 
-/// Except for the copies in `kept`.
 fn place_files(
     repo: &Path,
     worktree: &Path,

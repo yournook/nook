@@ -1,5 +1,3 @@
-//! What is recorded about the checks.
-
 use std::fmt;
 use std::time::Duration;
 
@@ -11,11 +9,10 @@ use crate::exclusive::Holder;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
-/// The data of [`Event::CheckResult`](crate::event::Event::CheckResult). A check finished.
+/// The data of [`Event::CheckResult`](crate::event::Event::CheckResult).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckResult {
     pub name: String,
-    /// What it means for the task if the check did not pass.
     pub on_fail: OnFail,
     pub outcome: CheckOutcome,
     pub exit_code: Option<i32>,
@@ -29,18 +26,16 @@ pub struct CheckResult {
     pub env_hash: String,
     #[serde(rename = "timeout_ms", with = "millis")]
     pub timeout: Duration,
-    /// The run in which the check ran, if this run took its result over instead
-    /// of running it again, because it went on with more time for the checks that
-    /// did not finish.
+    /// The run whose result this run took over, because it went on with more time for the checks
+    /// that did not finish.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken_from: Option<u32>,
-    /// Whether the check could go on from files that it had left when it was stopped at its
-    /// limit. It did not have to do all of its work then, so that it finished does not show that
-    /// the limit is enough for it.
+    /// The check could go on from files that it had left when it was stopped at its limit. So that
+    /// it finished does not show that the limit is enough for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub went_on: bool,
-    /// Whether the check passed although a test runner in it said that it ran no test. False if
-    /// no runner that Nook knows said so.
+    /// The check passed although a test runner in it said that it ran no test. False if no runner
+    /// that Nook knows said so.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ran_no_test: bool,
 }
@@ -52,8 +47,7 @@ impl CheckResult {
         self.outcome == CheckOutcome::Failed && self.exit_code.is_none()
     }
 
-    /// How a person reads that the check did not finish: `did not finish in 45m`.
-    /// `None` if it did.
+    /// Such as `did not finish in 45m`. `None` if the check did.
     #[must_use]
     pub fn did_not_finish(&self) -> Option<String> {
         (self.outcome == CheckOutcome::TimedOut)
@@ -61,19 +55,18 @@ impl CheckResult {
     }
 }
 
-/// The data of [`Event::ChecksPlanned`](crate::event::Event::ChecksPlanned). The checks of a run
-/// are about to begin. Recorded once for a run, before the first of them starts or waits.
+/// The data of [`Event::ChecksPlanned`](crate::event::Event::ChecksPlanned). Recorded once for a
+/// run, before the first check starts or waits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChecksPlanned {
-    /// Every check of the configuration of the run, in the order they run.
+    /// In the order in which they run.
     pub checks: Vec<PlannedCheck>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedCheck {
     pub name: String,
-    /// What it means for the task if the check does not pass. One with
-    /// [`OnFail::Review`] does not run if an earlier one fails the task.
+    /// A check with [`OnFail::Review`] does not run if an earlier one fails the task.
     pub on_fail: OnFail,
 }
 
@@ -81,26 +74,23 @@ pub struct PlannedCheck {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckStarted {
     pub name: String,
-    /// The position of the check among the checks of the task, from 1, in the
-    /// order they run.
+    /// The position among the checks of the task, from 1, in the order they run.
     pub number: u32,
-    /// How many checks the task has, with those that do not run if an earlier
-    /// one fails the task.
+    /// This includes the checks that do not run if an earlier one fails the task.
     pub total: u32,
 }
 
 /// The data of [`Event::CheckWaiting`](crate::event::Event::CheckWaiting). Its text is what the
 /// user reads, such as `mutants waits for task 19`.
 ///
-/// An exclusive check cannot start yet, because that of another task runs. Recorded again
-/// when the turn goes to a third task. Any check can also wait because memory is short.
+/// Recorded again when the turn goes to a third task. Any check can also wait because memory is
+/// short.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckWaiting {
-    /// The name of the check that waits.
     pub name: String,
-    /// The position of the check, as in [`CheckStarted`].
+    /// As in [`CheckStarted`].
     pub number: u32,
-    /// How many checks the task has, as in [`CheckStarted`].
+    /// As in [`CheckStarted`].
     pub total: u32,
     pub waits_for: WaitsFor,
 }
@@ -108,7 +98,7 @@ pub struct CheckWaiting {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum WaitsFor {
-    /// Memory, which is short, see [`crate::room`].
+    /// See [`crate::room`].
     Memory {
         /// Always true.
         memory: bool,
@@ -134,12 +124,10 @@ impl fmt::Display for WaitsFor {
 pub struct OtherTask {
     /// Its project, or `None` if it is the one of the task that waits.
     pub project: Option<ProjectName>,
-    /// Its ID, which only its project knows.
     pub task: TaskId,
 }
 
 impl OtherTask {
-    /// `holder` as a task of `project` sees it.
     #[must_use]
     pub fn seen_from(project: &ProjectName, (of, task): &Holder) -> Self {
         Self {

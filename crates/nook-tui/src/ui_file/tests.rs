@@ -21,8 +21,7 @@ fn started(look: &Look) -> App {
     app
 }
 
-/// Whether each thing that a setting turns off is on: the notification, the bell, the clipboard,
-/// the mark that turns, and the row of keys.
+/// The notification, the bell, the clipboard, the mark that turns, and the row of keys.
 fn does(app: &App) -> [bool; 5] {
     let Motion { is_on: turns, .. } = app.motion();
     let notify = app.notifier.settings;
@@ -35,7 +34,6 @@ fn does(app: &App) -> [bool; 5] {
     ]
 }
 
-/// Each setting with the lines that turn it off.
 const OFF: [(Setting, &str); 5] = [
     (Setting::Desktop, "[notify]\ndesktop = false\n"),
     (Setting::Sound, "[notify]\nsound = false\n"),
@@ -145,7 +143,6 @@ fn a_change_does_not_take_away_what_nobody_has_read() {
     press(&mut app, KeyCode::Char('j'));
     assert_eq!(app.bottom, Bottom::Keys);
 
-    // The same goes for something that goes away on its own.
     let stopped = Bottom::done("Stopped task 1.");
     app.bottom = stopped.clone();
     app.settings_changed(&file("[notify]\nsound = true\n"));
@@ -190,19 +187,16 @@ fn the_watch_tells_the_file_and_ends_with_the_ui() {
         };
         assert_eq!(now, look(&nook));
         drop(receiver);
-        // It ends with the next change that it cannot tell.
         std::fs::remove_file(home.path().join("ui.toml")).unwrap();
         watching.join().unwrap();
     });
 }
 
-/// The rows of the screen.
 fn rows(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {
     let screen = text(&render(app, width, height));
     screen.lines().map(str::to_owned).collect()
 }
 
-/// The row with [`SAID`], and the columns before the window in which that is said.
 fn place_of_said(rows: &[String], is_window: bool) -> (usize, usize) {
     let found = rows.iter().enumerate();
     let mut found = found.filter_map(|(y, row)| Some((y, row.split_once(SAID)?.0)));
@@ -211,7 +205,6 @@ fn place_of_said(rows: &[String], is_window: bool) -> (usize, usize) {
     (y, if is_window { edge - 1 } else { 0 })
 }
 
-/// The rows without the `side` columns at the left and at the right.
 fn inside(rows: &[String], side: usize) -> Vec<String> {
     let rows = rows.iter().map(|row| {
         let all = row.chars().count();
@@ -220,10 +213,8 @@ fn inside(rows: &[String], side: usize) -> Vec<String> {
     rows.collect()
 }
 
-/// Has what `app` says in a row, so that it is found.
 const SAID: &str = "Something was said.";
 
-/// The app on a screen of the size, with or without the hints.
 type Make = fn((u16, u16), bool) -> App;
 
 fn set_hints(app: &mut App, is_on: bool) {
@@ -276,8 +267,7 @@ fn talk(size: (u16, u16), has_hints: bool) -> App {
     app
 }
 
-/// `docs/terminal-ui/settings.md#the-file`: without the row of keys, a screen is like one that
-/// has a row more, from which that row was taken. What is said is then in the last row.
+/// `docs/terminal-ui/settings.md#the-file`
 #[test]
 fn without_hints_every_screen_has_one_row_more_and_says_what_it_says_in_the_last() {
     let screens: [(&str, Make, bool); 7] = [
@@ -324,7 +314,6 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     let shown = usage.strip_prefix(add).expect("the list is beside it");
     assert!(keys.ends_with(shown.trim_start()), "{keys}");
     assert!(keys.contains("space More") && !usage.contains("space More"));
-    // The keys do the same as with the row.
     type_keys(&mut without, " ");
     assert!(without.menu.is_some());
     type_keys(&mut without, "\u{1b}");
@@ -334,8 +323,6 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     assert!(said.contains(SAID) && !said.contains("49%"), "{said}");
     without.bottom = Bottom::Keys;
 
-    // The list is beside the row. A field does not cover it either, but with the hints it is as
-    // wide as they are.
     type_keys(&mut without, "/find");
     let field = last(&mut without);
     assert!(field.starts_with(&format!("{add} /find")), "{field}");
@@ -343,7 +330,6 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     let field = last(&mut with);
     assert!(field.starts_with(" /find"), "{field}");
 
-    // Usage that is too long for the room beside the list does not cover that.
     let narrow = (60, 20);
     let mut app = after(board(narrow, false), "\u{10}");
     app.here().usage = Some(usage_of_both([100, 49], [100, 40]));

@@ -1,9 +1,7 @@
-//! Work of nook itself with git that can be stopped like a gate.
-//!
 //! Git can run for minutes in a large worktree, and a filter such as Git LFS can hang. So all of it
-//! runs in the process group of a [step](crate::run::step). The leader of that group does nothing
-//! but keep it open until the work is done, and every git [joins it](in_group). So the group is
-//! recorded, stopped, and after a crash found as that of a gate is.
+//! runs in the process group of a [step](crate::run::step), whose leader does nothing but keep it
+//! open, and every git [joins it](in_group). So the group is recorded, stopped, and after a crash
+//! found as that of a gate is.
 
 use std::fs;
 use std::io::Write as _;
@@ -27,32 +25,28 @@ use crate::system::spawn;
 use crate::system::supervisor::git_group::in_group;
 use crate::system::supervisor::{ProcessGroup, Supervisor};
 
-/// What the leader does: it reads its standard output, which is a pipe that nook holds open, and
-/// ends with the line that comes once the work is done.
+/// It reads its standard output, a pipe that nook holds open, and ends with the line that comes
+/// once the work is done.
 ///
 /// Only the leader proves to the next daemon that the group is this one, so it must not end before
 /// git and its filters. It ignores the signal that asks the group to end, because a filter can do
-/// that too, and the line comes once git and the filters have ended. If the daemon is gone, no line
-/// comes, so it stays, but not for ever, and ends when the next daemon asks.
+/// that too. If the daemon is gone, no line comes, so it stays, but not for ever, and ends when the
+/// next daemon asks.
 const LEADER: &str = "trap '' TERM; read -r line <&1 || { trap - TERM; exec sleep 86400; }";
 
 pub(crate) enum Worked<T> {
     /// It is over. It failed if git was stopped.
     Done(Result<T, Error>),
-    /// It took too long and was stopped.
     TimedOut,
-    /// A process of it could not be stopped. The work was given up, and can go on at any time after
-    /// this.
+    /// A process of git could not be stopped, so the work can go on at any time after this.
     GoesOn(Error),
 }
 
-/// Does `work` for the task `id` as `step` until `limit` has passed or `over` completes. It blocks,
-/// and git may print to files in the directory `printed`, which `work` has to create before it
-/// calls git.
+/// Git may print to files in the directory `printed`, which `work` has to create before it calls
+/// git.
 ///
-/// But for [`Worked::GoesOn`], `work` has returned then and no process of it is left.
-///
-/// If this fails, `work` has not begun.
+/// But for [`Worked::GoesOn`], `work` has returned then and no process of it is left. If this
+/// fails, `work` has not begun.
 pub(crate) async fn run<T: Send + 'static>(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -70,22 +64,22 @@ pub(crate) async fn run<T: Send + 'static>(
     let (started, group) = oneshot::channel();
     let mut command = StepCommand::without_logs(step, leader, output);
     command.started = Some(started);
-    // A task of its own, because it is left alone if git cannot be stopped.
+    // A task of its own: it is left alone if git cannot be stopped.
     let joining = supervisor.joining();
     let worked = tokio::spawn(async move {
         let mut open = open;
         let group = group.await.ok()?;
-        // The leader outlives the signal that ends the step. So the work learns from the next git,
-        // which does not start, that it is over.
+        // The leader outlives the signal that ends the step. So the next git does not start, and
+        // the work learns that it is over.
         let worked = spawn_blocking(move || in_group((joining, group), &printed, work)).await;
         // A filter can outlive git, and then only the leader still proves the group.
         if let Some(group) = ProcessGroup::orphan(group) {
-            // A git that is stopped fails. What one leaves that has done its work would hold up the
-            // task, and is stopped once the leader has ended.
+            // A process that git leaves after its work would hold up the task, and is stopped once
+            // the leader has ended.
             let is_done = matches!(worked, Ok(Ok(_)));
             group.until_leader_is_alone(!is_done).await;
         }
-        // The leader is gone already if the step was stopped.
+        // The leader can be gone already.
         let _ = open.write_all(b"\n");
         Some(worked.expect("the work does not panic"))
     });
@@ -93,9 +87,8 @@ pub(crate) async fn run<T: Send + 'static>(
     if let Err(error) = ended.stopped {
         return Ok(Worked::GoesOn(error));
     }
-    // The group is gone, so git has ended and no other one starts.
     let worked = worked.await.expect("it does not panic");
-    // There is none if the step was over before the leader ran.
+    // The step was over before the leader ran.
     let not_begun = || Err(Error::other("git was stopped before it started"));
     Ok(match ended.end? {
         End::TimedOut => Worked::TimedOut,
@@ -105,7 +98,7 @@ pub(crate) async fn run<T: Send + 'static>(
     })
 }
 
-/// Like [`run`], but `work` gets the private directory `dir`, which is there only meanwhile.
+/// The private directory `dir` is there only while this runs.
 pub(crate) async fn run_in<T: Send + 'static>(
     supervisor: &Supervisor,
     store: &mut EventStore,
@@ -133,10 +126,8 @@ fn with_dir<T>(dir: &Path, work: impl FnOnce(&Path) -> Result<T, Error>) -> Resu
     worked
 }
 
-/// Deletes what is left in `dir`, the directory of a project, from every run of an earlier daemon.
 /// A run whose Git could not be stopped can have left something although its task has ended.
 pub(crate) fn remove_left(dir: &Path) {
-    // There is none before the first task.
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         if entry.file_name().as_bytes().starts_with(MERGE.as_bytes())
             && let Err(error) = remove_dir(&entry.path())

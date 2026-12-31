@@ -1,5 +1,3 @@
-//! Sessions with an interactive agent, and what it changed in them.
-
 use super::{Controls, Scheduler};
 use crate::Error;
 use crate::records::task::{TaskId, TaskState};
@@ -8,11 +6,8 @@ use crate::repository::project::{ProjectName, Registry};
 use crate::run::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
-    /// Attaches a client to the terminal of the agent of an interactive task. The
-    /// terminal gets the `size` of the client. Waits until the task has started.
-    ///
-    /// Any number of clients can be attached. All of them see the same and can
-    /// type, and the last one that gives a size decides about it.
+    /// Waits until the task has started. Any number of clients can be attached. All of them see the
+    /// same and can type, and the last one that gives a size decides about it.
     pub async fn attach(
         &self,
         project: ProjectName,
@@ -57,9 +52,8 @@ impl Scheduler {
         }
     }
 
-    /// Ends the session of an interactive agent that runs, and returns without waiting
-    /// for that. The task goes on to Verifying, as if the agent had exited with code
-    /// 0. Nothing happens if the agent exits by itself meanwhile.
+    /// Returns without waiting for the end. The task goes on as if the agent had exited with code
+    /// 0.
     pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| {
             this.in_session(&project, id, &[TaskState::Running], |controls| {
@@ -69,12 +63,11 @@ impl Scheduler {
         .await
     }
 
-    /// What the agent of an interactive task has changed since its session started,
-    /// whether it committed it or not, with the number of the computation that found
+    /// What the task has changed, committed or not, with the number of the computation that found
     /// it. Left out if it is the same as at the computation `known`.
     ///
-    /// However many clients ask, the worktree is looked at once in a while. The
-    /// answer is also there while the gates run.
+    /// However many clients ask, the worktree is looked at once in a while. The answer is also
+    /// there while the gates run.
     pub(crate) async fn changes_so_far(
         &self,
         project: ProjectName,
@@ -88,15 +81,13 @@ impl Scheduler {
             let mut changes = changes.lock().expect("comparing files does not panic");
             match changes.as_mut() {
                 Some(changes) => changes.since(known),
-                // The agent is about to start.
                 None => Ok((0, None)),
             }
         })
         .await
     }
 
-    /// Calls `with` with what reaches the interactive task `id`, which has to be in one
-    /// of the `states`.
+    /// The task has to be in one of the `states`.
     fn in_session<T>(
         &self,
         project: &ProjectName,

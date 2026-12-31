@@ -1,35 +1,29 @@
-//! What is recorded about what an agent tells Nook through its hook.
-
 use std::path::PathBuf;
 
 use nook_agent::{Operation, Refusal};
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::OperationRefused`](crate::event::Event::OperationRefused). The agent of the
-/// task was about to do something, and Nook refused it.
-///
-/// It is recorded before the agent is told, and stays when the logs are deleted.
+/// The data of [`Event::OperationRefused`](crate::event::Event::OperationRefused). It is recorded
+/// before the agent is told, and stays when the logs are deleted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperationRefused {
-    /// What Nook [keeps](Operation::to_keep) of the operation.
+    /// What Nook [keeps](Operation::to_keep) of it.
     pub operation: Operation,
     pub refusal: Refusal,
 }
 
 /// The data of [`Event::SessionReported`](crate::event::Event::SessionReported). The conversation
-/// of the agent has another ID or another file than before in this run. Nook chose the ID, or the
-/// agent said it.
+/// of the agent has another ID or another file than before in this run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionReported {
     pub session: String,
-    /// The file in which the agent keeps the conversation, if it has named one.
+    /// This is there if the agent has named the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
 }
 
-/// The data of [`Event::AgentUnheard`](crate::event::Event::AgentUnheard). The agent of the task
-/// has ended, and it never told Nook anything, not even that it had started, although agents of its
-/// kind do.
+/// The data of [`Event::AgentUnheard`](crate::event::Event::AgentUnheard). The agent has ended and
+/// never told Nook anything, not even that it had started, although agents of its kind do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentUnheard {
     pub agent: String,

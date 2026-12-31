@@ -1,5 +1,3 @@
-//! Tests of tasks in a sparse checkout that get the changes of others.
-
 use nook_protocol::event::Event;
 use nook_test_support::git;
 
@@ -13,17 +11,15 @@ use crate::run::earlier::event::{BuiltOn, Taken, Update};
 use crate::run::recovery::recover;
 use crate::run::start::commit_tree;
 
-/// The arguments of Git that decide which files a checkout has.
 type Mode = &'static [&'static str];
 
-/// What leaves out `other`. The tests of `task_git::sparse` have the patterns without cone mode too.
+/// The tests of `task_git::sparse` have the patterns without cone mode too.
 const SPARSE: Mode = &["sparse-checkout", "set", "--cone", "src"];
 
 const MORE: &str = "echo more > added";
 
 impl Fixture {
-    /// With the files `other/changed`, `other/gone`, and `other/same`, which a new worktree does
-    /// not get.
+    /// A new worktree does not get the files in `other`.
     fn sparse(mode: Mode) -> Self {
         let fixture = Self::new();
         for path in ["other/changed", "other/gone", "other/same"] {
@@ -37,7 +33,6 @@ impl Fixture {
         fixture
     }
 
-    /// Task 1 of such a project, which ran `script` and is in pull request 1.
     async fn sparse_with_pull_request(mode: Mode, script: &str) -> Self {
         let runs = script.to_owned();
         let begin = async move || {
@@ -52,8 +47,8 @@ impl Fixture {
         Self::copied(&begins, begin).await
     }
 
-    /// The same, and others have changed the same file since, and files outside the patterns.
-    /// Returns their commit too.
+    /// Others have changed the same file as the task since, and files outside the patterns. Returns
+    /// their commit too.
     async fn sparse_with_conflict(mode: Mode, script: &str) -> (Self, String) {
         let runs = script.to_owned();
         let begin = async move || {
@@ -74,8 +69,7 @@ impl Fixture {
         (fixture, others)
     }
 
-    /// Tasks 1 and 2 of such a project. The second one ran `second` with the changes of the first
-    /// one, which has done `again` since.
+    /// Task 2 ran `second` with the changes of task 1, which has done `again` since.
     async fn sparse_and_behind(mode: Mode, second: &'static str, again: &str) -> Self {
         let line = again.to_owned();
         let begin = async move || {
@@ -89,8 +83,6 @@ impl Fixture {
         Self::copied(&begins, begin).await
     }
 
-    /// Fails unless `commit` has the files outside the patterns as `others` does, and nothing is
-    /// left to commit in the worktree of `task`.
     fn has_others(&self, commit: &str, others: &str, task: &Task) {
         let differs = ["diff-tree", "-r", "--name-only", commit, others];
         let differs = self.repo.git(&[&differs[..], &["--", "other"]].concat());
@@ -100,7 +92,6 @@ impl Fixture {
     }
 }
 
-/// A script that commits `content` for a file outside the patterns.
 fn outside(content: &str) -> String {
     format!(
         "mkdir -p other; echo {content} > other/changed; git add --sparse other/changed; \
@@ -108,7 +99,6 @@ fn outside(content: &str) -> String {
     )
 }
 
-/// Also if the files in the worktree are as before then, because the agent chose its own side.
 #[tokio::test]
 async fn a_conflict_is_solved_by_a_merge_also_in_a_sparse_checkout() {
     for solved in ["both", "mine"] {
@@ -141,8 +131,6 @@ async fn a_conflict_is_solved_by_a_merge_also_in_a_sparse_checkout() {
     }
 }
 
-/// The agent was told of the conflict when it started, so it can solve that before the user types
-/// anything. The task would otherwise be as before, and nobody would hear of the merge.
 #[tokio::test]
 async fn a_conversation_that_is_stopped_after_such_a_merge_has_changed_something() {
     let (fixture, others) = Fixture::sparse_with_conflict(SPARSE, "echo mine > code").await;
@@ -159,7 +147,6 @@ async fn a_conversation_that_is_stopped_after_such_a_merge_has_changed_something
     assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
 }
 
-/// An earlier run left the merge. The user ends the agent without a word, or it goes on by itself.
 #[tokio::test]
 async fn a_merge_that_an_earlier_run_left_is_not_committed_until_an_agent_goes_on_with_it() {
     for (does, state) in [
@@ -217,7 +204,6 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
     assert!(matches!(error, Error::Refused { .. }), "{error:?}");
     assert!(error.to_string().contains(says), "{error}");
 
-    // As the error says.
     git(&task.worktree, &["commit", "-qm", "all of it"]);
     fixture
         .scheduler
@@ -271,7 +257,6 @@ async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
     assert!(task.reason.contains(says), "{}", task.reason);
     assert!(task.worktree.exists());
 
-    // As the error says.
     let file = task.worktree.join("other/changed");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, "both\n").unwrap();
@@ -290,7 +275,7 @@ async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
     assert_eq!(fixture.file_at(&commit, "other/new"), "theirs");
 }
 
-/// Git puts both sides into the file then, and stages that. Nobody would hear of the conflict.
+/// For a file with such attributes, Git puts both sides into it and stages that.
 #[tokio::test]
 async fn an_agent_cannot_hide_a_conflict_outside_the_patterns_with_attributes() {
     let script = format!("echo mine > code; {}", outside("mine"));
@@ -310,7 +295,6 @@ async fn an_agent_cannot_hide_a_conflict_outside_the_patterns_with_attributes() 
     assert!(task.reason.contains(says), "{}", task.reason);
 }
 
-/// The agent of a fix solves it, or leaves the merge to a drop or to the next agent.
 #[tokio::test]
 async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
     for then in ["", "drop", "retry"] {
@@ -325,7 +309,6 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
             .plan_fix(project(), id(2), 0)
             .await
             .unwrap();
-        // The files in the worktree are as before then.
         let merge = format!("git merge -q {theirs} || true; echo ours > code; git add code");
         let script = if then.is_empty() {
             merge
@@ -364,10 +347,8 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
     }
 }
 
-/// No sparse checkout.
 const ORDINARY: Mode = &["config", "core.sparseCheckout", "false"];
 
-/// A line that changes `code` and `other/changed` of a task in the checkout that `mode` makes.
 fn better(mode: Mode) -> String {
     if mode == ORDINARY {
         "echo better > code; echo better > other/changed".to_owned()
@@ -376,8 +357,8 @@ fn better(mode: Mode) -> String {
     }
 }
 
-/// Task 2 of a project, whose daemon was killed in an update: the branch and the files have it, and
-/// the index of the worktree is from before.
+/// The daemon was killed in an update: the branch and the files have the update, and the index of
+/// the worktree is from before.
 async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
     let fixture = Fixture::sparse_and_behind(mode, MORE, &better(mode)).await;
     let first = fixture.task().commit.unwrap();
@@ -459,7 +440,6 @@ async fn a_daemon_that_was_killed_in_an_update_leaves_no_changes_of_others_to_a_
     }
 }
 
-/// The checks were interrupted by the user, and that is said too.
 #[tokio::test]
 async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
     let (fixture, task) = killed_in_an_update(SPARSE).await;
@@ -480,8 +460,6 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
     assert!(left.reason.contains("nook-index"), "{}", left.reason);
 }
 
-/// As with a full disk. No agent starts while the index is from before the update, and nothing else
-/// begins that would read it.
 #[tokio::test]
 async fn an_update_that_could_not_replace_the_index_loses_nothing() {
     for mode in [ORDINARY, SPARSE] {
@@ -496,7 +474,6 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
             assert_eq!(task.state, TaskState::Error);
             assert!(task.reason.contains("nook-index"), "{}", task.reason);
 
-            // The agent commits as anybody would.
             let ran = fixture.home.path().join("ran");
             let script = format!(
                 "touch '{}'; echo again > again; git add again; git commit -qm again",
@@ -546,7 +523,6 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
     }
 }
 
-/// The index is up to date after the update, so this is a change of the agent.
 #[tokio::test]
 async fn what_an_agent_stages_after_an_update_as_it_was_before_is_not_lost() {
     let line = "mkdir -p other; echo new > other/new; git add --sparse other/new; \

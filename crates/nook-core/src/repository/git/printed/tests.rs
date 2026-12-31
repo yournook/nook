@@ -13,7 +13,6 @@ use crate::repository::git::git;
 fn a_git_whose_output_nobody_wants_anymore_is_stopped() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
-    // More than fits into a pipe, so that git cannot end by itself.
     repo.write("a.txt", "x".repeat(1_000_000)).commit("huge");
     let printed = git(repo.path(), ["cat-file", "blob", "HEAD:a.txt"]);
     let mut printed = printed.stream(u64::MAX, "").unwrap();
@@ -23,7 +22,7 @@ fn a_git_whose_output_nobody_wants_anymore_is_stopped() {
 
     drop(printed);
 
-    // One that has ended, but that nobody has waited for, would still be there.
+    // A process that nobody has waited for would still be there.
     assert!(test_kill_process(id).is_err());
 }
 
@@ -48,7 +47,6 @@ fn only_an_output_over_the_limit_is_cut() {
 
 #[test]
 fn a_git_with_more_errors_than_fit_into_a_pipe_ends_and_the_last_ones_are_kept() {
-    // What git prints, or why it failed, first in pieces and then at once.
     let run = |code: u8| {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -64,14 +62,12 @@ fn a_git_with_more_errors_than_fit_into_a_pipe_ends_and_the_last_ones_are_kept()
         [read, bytes.map(|bytes| String::from_utf8(bytes).unwrap())]
     };
     let (sender, ended) = mpsc::channel();
-    // On a thread, because a git that waits for its reader never ends.
     thread::spawn(move || {
         for code in [0, 3] {
             sender.send(run(code)).unwrap();
         }
     });
 
-    // Long enough for every machine. A test that passes does not wait for it.
     let next = || ended.recv_timeout(Duration::from_secs(60)).unwrap();
     let (succeeded, failed) = (next(), next());
 

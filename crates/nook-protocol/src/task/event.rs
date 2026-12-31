@@ -1,5 +1,3 @@
-//! What is recorded about a task and its states.
-
 use std::path::PathBuf;
 
 use nook_agent::ReachedLimit;
@@ -15,7 +13,6 @@ use crate::pattern::PathPattern;
 use crate::queue::Priority;
 use crate::task::{StoppedBy, TaskId, TaskState, TaskTitle};
 
-/// The data of [`Event::TaskCreated`](crate::event::Event::TaskCreated). The task was created.
 /// Always the first event of a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskCreated {
@@ -23,13 +20,12 @@ pub struct TaskCreated {
     pub worktree: PathBuf,
     pub state: TaskState,
     pub reason: String,
-    /// What the user wrote. `None` if they started a conversation without a prompt.
+    /// `None` if the user started a conversation without a prompt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// The files that the user expects the task to change. Empty if the user gave
-    /// no scope.
+    /// Empty if the user gave no scope.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -38,22 +34,18 @@ pub struct TaskCreated {
     pub issue: Option<Issue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<TaskTitle>,
-    /// Whether the label of the issue made the task, so that the issue also changes and
-    /// drops it until it starts.
+    /// The issue then also changes and drops the task until it starts.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_label: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Blocker>,
-    /// The priority that the user gave the task, or that the labels of its issue did if
-    /// `by_label`.
+    /// That of the user, or of the labels of the issue if `by_label`.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }
 
-/// The data of [`Event::StateChanged`](crate::event::Event::StateChanged). The task moved to
-/// another state.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each one is a fact of its own that few changes have"
@@ -65,62 +57,54 @@ pub struct StateChanged {
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision: Option<Decision>,
-    /// What the agent runs with again, if the change starts or queues a retry, or
-    /// starts a conversation.
+    /// There if the change starts or queues a retry, or starts a conversation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry: Option<Retry>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupted: bool,
-    /// Whether the agent goes on in the conversation that it had, because the user resumed the
-    /// task with this change, or because it is an `auto_retry` that found one.
+    /// Whether the agent goes on in its conversation, because the user resumed the task, or because
+    /// it is an `auto_retry` that found one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumes: bool,
-    /// Whether the agent starts in a new conversation if the one in which it was to go on is gone
-    /// by then, because the user asked for a retry in that case. Otherwise they are asked. Without
-    /// `resumes`, it was gone already, and this is that retry. In both cases, the new conversation
-    /// begins with everything that they asked for.
+    /// The user asked for a retry if the conversation is gone by then. Otherwise they are asked.
+    /// Without `resumes`, it was gone already, and this is that retry. In both cases, the new
+    /// conversation begins with everything that they asked for.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub or_anew: bool,
-    /// Whether the state changed because the agent cannot go on in its conversation: that is gone,
-    /// or a variable in the environment decides about the login, without which it goes on again.
-    /// The task is Failed then, and the user is asked what to do.
+    /// The agent cannot go on in its conversation: that is gone, or a variable in the environment
+    /// decides about the login. The task is Failed then, and the user is asked what to do.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversation_gone: bool,
-    /// Whether Nook lost sight of the agent, for example because the daemon was killed, and
-    /// nothing says that it had begun. What it was told then counts as not delivered.
+    /// Nook lost sight of the agent, for example because the daemon was killed, and nothing says
+    /// that it had begun. What it was told then counts as not delivered.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub agent_in_doubt: bool,
-    /// The state from which the task once came to `to`, if this change brings it back
-    /// there after a conversation in which nothing happened. The reason and the decision
-    /// are then those of that time.
+    /// The state from which the task once came to `to`, if this change brings it back there. The
+    /// reason and the decision are then those of that time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub back_from: Option<TaskState>,
-    /// The new limits of the gates that did not finish, if the person let them go on
-    /// with more time in a recheck. The other gates keep their results then. Each
-    /// limit applies to the later runs of the task too.
+    /// The new limits of the gates that did not finish. The other gates keep their results then.
+    /// Each limit applies to the later runs of the task too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub more_time: Vec<GateLimit>,
-    /// The limit of the plan at which the agent stopped, if that is why the state changed.
+    /// The one at which the agent stopped, if that is why the state changed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage_limit: Option<ReachedLimit>,
-    /// Why nothing came of what the agent was told, if that is so. It then counts as not
-    /// delivered.
+    /// Why nothing came of what the agent was told. It then counts as not delivered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unused: Option<Unused>,
-    /// What went wrong, if the agent could fix that by itself. It is there whether or not
-    /// `[retry]` lets it. It is only there if the Git settings were compared after the run, and a
-    /// change of them is recorded before this.
+    /// What the agent could fix by itself, whether or not `[retry]` lets it. It is only there if
+    /// the Git settings were compared after the run, and a change of them is recorded before this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
-    /// Whether Nook started this run by itself, as `[retry]` says. The next change to a state
-    /// that is finished says how the run ended.
+    /// Nook started this run by itself, as `[retry]` says. The next change to a finished state says
+    /// how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
-    /// Whether the task waits for the end of `usage_limit` from this change on, Nook started this
-    /// run by itself because a limit was over, or that run ended before its agent started.
+    /// What this change means for the wait for the end of `usage_limit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_step: Option<LimitStep>,
-    /// What stopped the task, if it is in Error since this change. An older Nook did not record it.
+    /// If the task is in Error since this change. An older Nook did not record it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_by: Option<StoppedBy>,
 }
@@ -128,75 +112,66 @@ pub struct StateChanged {
 /// Follows the reason of a run that ended before the user could stop it.
 pub const STOPPED_TOO: &str = "; the user stopped the task";
 
-/// Why nothing came of what an agent was told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unused {
-    /// The agent did not start, and the task went back to where it was, or its checks ran at once.
-    /// The reason of the change says why.
+    /// The task went back to where it was, or its checks ran at once.
     NotStarted,
-    /// The agent failed, told Nook of no operation, and changed nothing. Its kind often cannot
-    /// tell Nook of what it does, so nobody knows whether it began.
+    /// The agent failed, told Nook of no operation, and changed nothing. Its kind often cannot tell
+    /// Nook of what it does, so nobody knows whether it began.
     ///
-    /// If the task goes on to its checks, they run only because of something else: nothing happened
-    /// in the new conversation, or the agent was never heard and probably did not begin. As in a task
-    /// that goes back, the conversation before that one is the last one again.
+    /// If the task goes on to its checks, the conversation before that one is the last one again,
+    /// as in a task that goes back.
     DidNothing,
 }
 
 impl StateChanged {
-    /// Whether this change starts a new run of the task: a task that had ended
-    /// is active again, or is queued to be, or its agent is [asked](Self::asks_to_solve) to solve a
-    /// conflict.
+    /// A task that had ended is active again, or is queued to be, or its agent is
+    /// [asked](Self::asks_to_solve) to solve a conflict.
     #[must_use]
     pub fn starts_run(&self) -> bool {
         (self.from.is_finished() && !self.to.is_finished()) || self.asks_to_solve()
     }
 
-    /// Whether Nook asks the agent with this change to solve a conflict with the base branch before
-    /// the gates. That is a run of its own, but it goes on with the one before: nobody began it, so
-    /// whatever counts the runs of a person or those of Nook leaves it out.
+    /// Solving a conflict before the gates is a run of its own, but it goes on with the one before:
+    /// nobody began it, so whatever counts the runs of a person or those of Nook leaves it out.
     #[must_use]
     pub fn asks_to_solve(&self) -> bool {
         (self.from, self.to) == (TaskState::Verifying, TaskState::Running)
     }
 
-    /// Whether Nook starts the agent with this change by itself, so that nobody wrote anything for
-    /// the run: an automatic retry, or a resume after a limit.
+    /// Nobody wrote anything for such a run: an automatic retry, or a resume after a limit.
     #[must_use]
     pub fn is_by_nook(&self) -> bool {
         self.auto_retry || self.limit_step == Some(LimitStep::Over)
     }
 
-    /// Whether Nook may start the task again by itself after this end of a run: a retry, or a resume
-    /// once the limit of the plan is over. If an agent ran, both need the Git settings to be
-    /// compared.
+    /// By a retry, or a resume once the limit of the plan is over. If an agent ran, both need the
+    /// Git settings to be compared.
     pub fn lets_nook_go_on(&self) -> bool {
         let waits = [LimitStep::Waits, LimitStep::StillWaits].map(Some);
         self.failure.is_some() || waits.contains(&self.limit_step)
     }
 
-    /// Makes this the end of a run whose task the user stopped before it was recorded. What came of
-    /// the run stays as it is, but Nook does not start the task again by itself.
+    /// The user stopped the task before the end of the run was recorded. What came of the run stays
+    /// as it is, but Nook does not start the task again by itself.
     pub fn stop_by_user(&mut self) {
         (self.failure, self.limit_step) = (None, None);
         self.interrupted = true;
         self.reason.push_str(STOPPED_TOO);
     }
 
-    /// Why the run ended by itself, if the user stopped the task [only before that was
-    /// recorded](Self::stop_by_user). What went wrong after that can follow it.
+    /// If the user stopped the task [only before that was recorded](Self::stop_by_user). What went
+    /// wrong after that can follow it.
     #[must_use]
     pub fn end_before_stop(&self) -> Option<String> {
         let (before, after) = self.reason.rsplit_once(STOPPED_TOO)?;
         self.interrupted.then(|| format!("{before}{after}"))
     }
 
-    /// Whether the user caused this change, so that it is no news to them: they decided,
-    /// they interrupted the task, or they ended a conversation that changed nothing,
-    /// after which the task is where it was. `talked` is whether the run was a
-    /// conversation. A fix that changed nothing goes back the same way, and is news, and so is
-    /// a conversation that never began.
+    /// Whether it is no news to the user: they decided, they interrupted the task, or they ended a
+    /// conversation that changed nothing. A fix that changed nothing goes back the same way, and is
+    /// news, and so is a conversation that never began.
     #[must_use]
     pub fn is_by_user(&self, talked: bool) -> bool {
         if self.unused == Some(Unused::NotStarted) {
@@ -206,9 +181,8 @@ impl StateChanged {
         self.decision.is_some() || self.interrupted || self.back_from.is_some() || goes_back
     }
 
-    /// Whether this change brings the task back to where it was before its last run,
-    /// because the agent changed nothing. Only such an agent leads from Running to a
-    /// verdict, and from Preparing only one whose conversation is gone.
+    /// Only an agent that changed nothing leads from Running to a verdict, and from Preparing only
+    /// one whose conversation is gone.
     #[must_use]
     pub fn goes_back(&self) -> bool {
         self.back_from.is_some()
@@ -216,23 +190,20 @@ impl StateChanged {
                 && matches!(self.to, TaskState::Passed | TaskState::Failed))
     }
 
-    /// Whether the task stopped with this change without having done what it should. A decision of
-    /// a person is no stop, nor is the end of a run that changed nothing.
+    /// A decision of a person is no stop, nor is the end of a run that changed nothing.
     #[must_use]
     pub fn is_stop(&self) -> bool {
         let is_end = matches!(self.to, TaskState::Failed | TaskState::Error);
         self.conversation_gone || (is_end && self.decision.is_none() && !self.goes_back())
     }
 
-    /// The state that tells how the task came to `to`: the one before this change, or
-    /// the one of the time that this change brings back.
+    /// The one before this change, or the one of the time that this change brings back.
     #[must_use]
     pub fn previous_state(&self) -> TaskState {
         self.back_from.unwrap_or(self.from)
     }
 
-    /// Whether the user started a conversation about the task with this change. Every
-    /// other run of a task that had ended starts in another state than Running.
+    /// Every other run of a task that had ended starts in another state than Running.
     #[must_use]
     pub fn starts_conversation(&self) -> bool {
         self.from.is_finished() && self.to == TaskState::Running

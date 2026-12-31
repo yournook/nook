@@ -12,8 +12,6 @@ fn pull_request() -> PullRequest {
     }
 }
 
-/// An open pull request with the last commit, about which GitHub has decided that
-/// nothing stops it, and that has no checks.
 fn decided() -> PullRequestStatus {
     PullRequestStatus {
         state: PullRequestState::Open,
@@ -63,7 +61,6 @@ fn open(status: &PullRequestStatus) -> Open {
     }
 }
 
-/// What a card says after the number of an open pull request.
 fn said(status: &PullRequestStatus) -> String {
     open(status).to_string()
 }
@@ -119,12 +116,10 @@ fn each_open_pull_request_says_whether_it_can_be_merged() {
             false,
         ),
         (behind_with_queue, "✓ ready to merge", true),
-        // Nothing could have passed.
         (draft(), "draft", false),
         (rules(Rules::NeedsApproval), "needs an approval", false),
         (both, "draft, needs an approval", false),
         (with_check(draft(), Running), "▸ checks run, draft", false),
-        // A check that is required and runs blocks it, and is shown as running.
         (
             with_check(rules(Rules::Blocked), Running),
             "▸ checks run",
@@ -170,13 +165,11 @@ fn nothing_counts_until_github_has_decided_about_the_last_commit() {
     let older = with_check(older, PullRequestCheckOutcome::Passed);
     let older = older.before_checks("c0de".to_owned());
     assert_eq!(said(&older), waits);
-    // A draft is one whatever the commit is.
     let draft = PullRequestStatus {
         is_draft: true,
         ..older
     };
     assert_eq!(said(&draft), "▸ waits for GitHub, draft");
-    // GitHub was not asked yet.
     let pull_request = pull_request();
     let asked = readiness(TaskState::Passed, Some("c0de"), Some(&pull_request), None);
     let Readiness::Open(open) = asked else {
@@ -272,7 +265,6 @@ fn what_github_decided_about_a_commit_holds_until_it_decides_again() {
         ..undecided.clone()
     };
     assert_eq!(again.after(&known).rules, Rules::Met);
-    // Not for another commit.
     let other = PullRequestStatus {
         commit: "f00d".to_owned(),
         ..undecided
@@ -319,7 +311,6 @@ fn a_commit_without_checks_has_none_two_minutes_after_the_push() {
     assert!(!settled(pushed - Duration::from_secs(600)));
 }
 
-/// `status`, but about a commit that Nook did not push.
 fn elsewhere(status: PullRequestStatus) -> PullRequestStatus {
     PullRequestStatus {
         commit: "f00d".to_owned(),
@@ -367,7 +358,6 @@ fn commits_from_elsewhere_are_named_first_and_stop_the_merge() {
         assert!(!open.can_be_merged(), "{words}");
         assert_eq!(open.waits(), waits, "{words}");
     }
-    // Another stop is no such commit.
     assert!(!open(&rules(Rules::Behind)).has_other_commits);
     assert!(!open(&decided()).has_other_commits);
 }
@@ -395,7 +385,6 @@ fn the_user_learns_what_to_do_about_commits_from_elsewhere() {
         about(TaskState::Passed, Some(&other)),
         Some("no gate checked them, so merge it on GitHub")
     );
-    // It cannot be merged there either.
     let failed = with_check(other.clone(), PullRequestCheckOutcome::Failed);
     assert_eq!(
         about(TaskState::Passed, Some(&failed)),

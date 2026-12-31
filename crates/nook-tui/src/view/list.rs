@@ -1,4 +1,4 @@
-//! The list in place of the board, where there is no room for its columns.
+//! In place of the board, where there is no room for its columns.
 
 use std::time::SystemTime;
 
@@ -22,7 +22,7 @@ use crate::{notice, talk};
 
 use ratatui::layout::Rect;
 
-/// The fewest columns that the issue leaves to the title in a row of the list.
+/// What the issue leaves to the title in a row of the list.
 const TITLE_BESIDE_ISSUE: usize = 8;
 
 enum Row {
@@ -104,7 +104,7 @@ pub(super) fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area
     }
 }
 
-/// How wide the longest number and the longest age of `tasks` are.
+/// Of the longest number and the longest age.
 pub(crate) fn widths<'a>(tasks: impl Iterator<Item = &'a Task>, now: SystemTime) -> (usize, usize) {
     tasks.fold((1, 2), |(id, longest), overview| {
         let number = width(&overview.id.to_string());
@@ -113,15 +113,13 @@ pub(crate) fn widths<'a>(tasks: impl Iterator<Item = &'a Task>, now: SystemTime)
     })
 }
 
-/// How wide the names of the projects are in a list of tasks that is `width` columns wide, or
-/// 0 if all of them are of one project.
+/// 0 if all tasks are of one project.
 pub(crate) fn project_width(spaces: &Spaces, width: u16) -> u16 {
     let group = spaces.shown_group().map(|_| spaces.on_the_board());
     let names = group.into_iter().flatten().map(|it| columns(&it.label));
     names.max().unwrap_or(0).min(width / 6)
 }
 
-/// A task in the list, with the name of its project in a column of this width, if it has one.
 fn task_row(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -135,12 +133,10 @@ fn task_row(
     let (mark, hue) = standing(overview);
     let dim = theme.fg(Hue::Dim);
     let whole = usize::from(area.width);
-    // Where the title begins.
     let names = if name_width > 0 { 3 + name_width } else { 0 };
     let start = 5 + id_width.max(3) + usize::from(names);
     let mut rest = area;
     ui.row_ground(area, chosen);
-    // A task before or after the selected one says that in place of its age.
     let (age, age_style) = match relations.side {
         Some(side) => (side.word().to_owned(), theme.bold(Hue::Blue)),
         None => (age(overview.state_since, now.at), dim),
@@ -169,8 +165,8 @@ fn task_row(
     ui.put_next(&mut left, &id, dim);
     // Without a name, it has no room, so nothing of it is drawn.
     ui.put(left.take_left(names), &format!(" · {project}"), dim);
-    // The issue takes its room from the title of its row alone, so that the others
-    // stay where they are. A line separates the two numbers, as on a card.
+    // The issue takes its room from the title of its row alone, so that the others stay where they
+    // are.
     let issue = overview.issue.as_ref();
     let ways = issue.map(|issue| {
         let short = format!("#{}", issue.number);
@@ -188,7 +184,6 @@ fn task_row(
         ui.put_next(&mut left, &issue, dim);
         left.take_left(1);
     } else {
-        // A short number leaves its room empty.
         left.take_left(if id_width < 3 { 4 - columns(&id) } else { 1 });
     }
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
@@ -201,7 +196,7 @@ fn task_row(
     ui.put(right, &reason, reason_style);
 }
 
-/// The main things that can be done on the board. The menu has everything.
+/// Only the main things. The menu has everything.
 pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     let keys = app.settings.keys();
     let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];

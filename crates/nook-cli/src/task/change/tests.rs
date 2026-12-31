@@ -11,7 +11,6 @@ fn id(id: u64) -> TaskId {
     TaskId::new(id).expect("the ID is valid")
 }
 
-/// Task 3, which has not started.
 fn report(state: TaskState, reason: String) -> TaskReport {
     TaskReport {
         id: id(3),

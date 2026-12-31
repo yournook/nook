@@ -1,5 +1,3 @@
-//! What was asked in each run of a task.
-
 use nook_protocol::config::OnFail;
 use nook_protocol::event::AgentExtended;
 use nook_protocol::fix::Fault;
@@ -13,7 +11,6 @@ use crate::app::App;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// A run whose agent got `whole` for `prompt`.
 pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> AgentReport {
     AgentReport {
         run,
@@ -33,7 +30,6 @@ pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Age
     }
 }
 
-/// A run that fixes two things, whose agent got `whole` for `prompt`.
 pub(crate) fn fix_run(run: u32, agent: &str, prompt: &str, whole: &str) -> AgentReport {
     let name = "test".to_owned();
     let base = "main".to_owned();
@@ -43,7 +39,6 @@ pub(crate) fn fix_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Agent
     }
 }
 
-/// What the user wrote for `run`.
 pub(crate) fn asked_for(text: &str, run: u32) -> AskedPart {
     AskedPart {
         text: text.to_owned(),
@@ -52,7 +47,6 @@ pub(crate) fn asked_for(text: &str, run: u32) -> AskedPart {
     }
 }
 
-/// `results` of a task whose agent had these `runs`.
 pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results {
     let details = &mut results.details;
     if let Some(last) = runs.last().cloned() {
@@ -76,10 +70,7 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
     results
 }
 
-/// What was asked in a task, after `o`, by the name of the picture: in one that ran once,
-/// in one that was resumed with a text and without one, in one that ran again with another
-/// prompt, in one whose second run was a fix, and in one whose agents got a long text before
-/// the prompt.
+/// After `o`.
 pub(crate) fn asked_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     const ASKED: &str = "Use the new logger in the mailer\n\n\
                          The old one writes to a file that nobody reads.";

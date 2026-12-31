@@ -1,4 +1,4 @@
-//! What clients see of the accounts. Nothing in it is about a login.
+//! What clients see of the accounts has nothing about a login.
 
 use nook_agent::Kind;
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,6 @@ pub struct Override {
 
 const NAMED: usize = 3;
 
-/// `projects` as a sentence names them, which says of the rest only how many there are.
 fn named(projects: &[String]) -> String {
     let (first, rest) = projects.split_at(projects.len().min(NAMED));
     let named = first.join(", ");
@@ -58,7 +57,6 @@ fn named(projects: &[String]) -> String {
 }
 
 impl Override {
-    /// Why the choice has no effect, in a sentence for people.
     #[must_use]
     pub fn describe(&self) -> String {
         let (variable, title) = (&self.variable, self.kind.title());
@@ -76,18 +74,17 @@ impl Override {
     }
 }
 
-/// The command of agents that has another name than the program of their kind, such as a script of
-/// the user. Nook does not know what it does.
+/// The command has another name than the program of its kind, such as a script of the user. Nook
+/// does not know what it does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Script {
     pub kind: Kind,
     pub command: String,
-    /// What people call the projects in which an agent has it. There is at least one.
+    /// What people call the projects in which an agent has it, at least one.
     pub projects: Vec<String>,
 }
 
 impl Script {
-    /// Why the choice may have no effect, in a sentence for people.
     #[must_use]
     pub fn describe(&self) -> String {
         let (projects, title) = (named(&self.projects), self.kind.title());
@@ -101,7 +98,7 @@ impl Script {
 }
 
 impl AccountList {
-    /// Why the choice for `kind` has no effect somewhere, and then why it may have none, each in a
+    /// First why the choice has no effect somewhere, and then why it may have none, each in a
     /// sentence for people.
     pub fn doubts(&self, kind: Kind) -> impl Iterator<Item = String> {
         let overrides = self.overrides.iter().filter(move |it| it.kind == kind);

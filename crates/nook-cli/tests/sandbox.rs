@@ -1,6 +1,6 @@
-//! The sandbox of an agent (#321), with a fake one that a daemon started. What the sandbox does
-//! is for the real one to show. The tests protect `docs/security-model.md#what-nook-protects`,
-//! "The commands of Claude Code and of Codex can run in the sandbox of the agent."
+//! The sandbox of an agent (#321), with a fake one. What the sandbox does is for the real one to
+//! show. The tests protect `docs/security-model.md#what-nook-protects`, "The commands of Claude
+//! Code and of Codex can run in the sandbox of the agent."
 
 mod common;
 
@@ -15,10 +15,9 @@ use nook_core::service::protocol::Response;
 use nook_test_support::{Cli, FakeCli, TempHome, write_executable};
 use serde_json::{Value, json};
 
-/// The registered project `app`. Its agent `claude` has a sandbox, `open` has none, and the
-/// settings of `leaky` let commands out of it. That of `home` would open the data of Nook. All
-/// are the same fake Claude Code. `codex` is a fake Codex with a sandbox that reaches no host
-/// and opens one directory.
+/// The agent `claude` has a sandbox, `open` has none, and the settings of `leaky` let commands out
+/// of it. That of `home` would open the data of Nook. The sandbox of `codex` reaches no host and
+/// opens one directory.
 struct Fixture {
     project: Project,
     claude: FakeCli,
@@ -76,7 +75,6 @@ impl Fixture {
         }
     }
 
-    /// Runs a task with `agent`, which writes a file if it starts, and which must exit with `code`.
     #[track_caller]
     fn run(&self, agent: &str, code: i32) {
         for cli in [&self.claude, &self.codex] {
@@ -85,7 +83,6 @@ impl Fixture {
         self.nook(&["run", "--wait", "--agent", agent, "do it"], code);
     }
 
-    /// Talks with the agent of task 1 until it ends.
     fn talk(&self) {
         self.claude.will_call(&[bash("echo more > work")]);
         let started = self.start_conversation(1);
@@ -99,8 +96,8 @@ impl Fixture {
         home.join(".cache/tool").display().to_string()
     }
 
-    /// What the settings of a run say about the sandbox. `logs` is the directory of its logs,
-    /// such as `1/run-2` for the second run of task 1.
+    /// The directory of the logs of the run is `logs`, such as `1/run-2` for the second run of task
+    /// 1.
     #[track_caller]
     fn sandbox(&self, logs: &str) -> Value {
         let file = format!("projects/app/logs/{logs}/agent.files/settings.json");

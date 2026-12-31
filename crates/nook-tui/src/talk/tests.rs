@@ -34,7 +34,6 @@ fn interactive(overview: Task) -> Task {
     }
 }
 
-/// The board with the interactive task 5, whose agent runs, and others.
 fn board() -> App {
     let running = interactive(task(5, TaskState::Running, "setup finished", 60));
     let failed = task(6, TaskState::Failed, "test: exit code 101", 60);
@@ -43,14 +42,12 @@ fn board() -> App {
     app
 }
 
-/// The conversation of task 5, whose agent has printed `output`.
 fn talk(output: &str) -> App {
     let mut app = board();
     talk_to(&mut app, 5, SIZE, output.as_bytes());
     app
 }
 
-/// What the agent was sent since the last call.
 fn typed(app: &mut App) -> Vec<u8> {
     let commands = app.to_session.drain(..);
     let bytes = commands.filter_map(|command| match command {
@@ -64,8 +61,6 @@ fn is_typing(app: &App) -> bool {
     app.talk.as_ref().unwrap().phase == Phase::Typing
 }
 
-/// The row of the screen that says where the conversation stands, at the time
-/// `at`.
 fn status(app: &mut App, at: SystemTime) -> String {
     let terminal = render_at(app, at, SIZE);
     let screen = text(terminal.backend().buffer());
@@ -99,7 +94,6 @@ fn every_key_reaches_the_agent_but_the_first_ctrl_g() {
     keys.extend((1..=12).map(|number| KeyEvent::from(KeyCode::F(number))));
     let mut app = talk("ready");
     for key in keys {
-        // One that is held is sent again and again.
         for kind in [KeyEventKind::Press, KeyEventKind::Repeat] {
             press(&mut app, KeyEvent { kind, ..key });
             assert!(!typed(&mut app).is_empty(), "{key:?}");
@@ -157,7 +151,6 @@ fn a_letter_of_another_script_with_ctrl_is_not_typed() {
 
     assert_eq!(typed(&mut app), b"");
     assert!(matches!(&app.bottom, Bottom::Wrong(hint) if hint.contains("English")));
-    // As text it is like any other.
     press(&mut app, KeyCode::Char('п'));
     assert_eq!(typed(&mut app), "п".as_bytes());
 }
@@ -172,7 +165,6 @@ fn a_new_message_makes_a_decided_conversation_undecided() {
     press(&mut app, KeyCode::Char('a'));
     assert!(status(&mut app, later).contains("✓ Decided"));
 
-    // It stays so after leaving, and while something is typed but not sent.
     press(&mut app, KeyCode::Char('q'));
     talk_to(&mut app, 5, SIZE, b"ready");
     press(&mut app, KeyCode::Char('x'));
@@ -227,12 +219,10 @@ fn the_agent_works_from_a_message_until_it_is_quiet() {
     let quiet = start + Duration::from_secs(6);
     assert!(status(&mut app, quiet).contains("? Undecided"));
 
-    // It can also begin by itself.
     print(&mut app, "a job has ended");
     assert!(status(&mut app, quiet).contains("▸ Working"));
 }
 
-/// What the daemon is told to be known in each question about the changes.
 fn questions(app: &mut App) -> Vec<Option<u64>> {
     let asks = app.asks.drain(..);
     asks.filter_map(|ask| match ask {
@@ -256,7 +246,6 @@ fn questions(app: &mut App) -> Vec<Option<u64>> {
     .collect()
 }
 
-/// This many changed files, with `lines` new lines in each.
 fn changes(files: u64, lines: u64) -> ChangesSoFar {
     let patch = numbered("+line", lines);
     let file = |number| so_far(&format!("file-{number}"), Change::Added, (lines, 0), &patch);
@@ -271,7 +260,6 @@ fn answer(app: &mut App, answer: Answered) {
     app.changes_answered(number, answer);
 }
 
-/// The whole screen.
 fn shown(app: &mut App, size: (u16, u16)) -> String {
     text(&render(app, size.0, size.1))
 }
@@ -380,7 +368,6 @@ fn d_shows_the_changes_in_place_of_the_agent_on_a_narrow_screen() {
         "{screen}"
     );
 
-    // While the user types, it is a letter like any other.
     press(&mut app, KeyCode::Char('d'));
     assert_eq!(typed(&mut app), b"d");
     press(&mut app, control('g'));
@@ -394,7 +381,6 @@ fn d_shows_the_changes_in_place_of_the_agent_on_a_narrow_screen() {
     press(&mut app, KeyCode::Char('d'));
     assert!(shown(&mut app, NARROW).contains("ready"));
 
-    // Whoever types sees where.
     press(&mut app, KeyCode::Char('d'));
     press(&mut app, KeyCode::Char('i'));
     assert!(is_typing(&app));
@@ -440,7 +426,6 @@ fn the_keys_and_the_wheel_scroll_the_part_they_belong_to() {
     press(&mut app, KeyCode::Char('G'));
     sees(&mut app, "printed 99", "A file-1  +99");
 
-    // The wheel also works while the user types, and a click on the changes stops it.
     press(&mut app, KeyCode::Char('i'));
     let area = app.hits.place(&Does::Changes).unwrap();
     let at = (area.x + 2, area.y + 2);
@@ -471,7 +456,6 @@ fn leaving_closes_the_way_to_the_agent_and_going_back_opens_another() {
 
     press(&mut app, KeyCode::Char('i'));
     talk_to(&mut app, 5, SIZE, b"the whole recording");
-    // What was still on its way from before does not count.
     let what = What::Message(Response::SessionEnded);
     app.session(Update {
         number: first,
@@ -500,7 +484,6 @@ fn the_agent_gets_the_size_of_the_area_where_it_is_drawn() {
         assert_eq!(given, Vec::from_iter(wanted), "{size:?}");
         tell(&mut app, What::Message(Response::SessionResized(expected)));
     }
-    // No size at all is not given to it.
     render(&mut app, 3, 2);
     assert_eq!(app.to_session, []);
 }
@@ -512,7 +495,6 @@ fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
     press(&mut app, control('g'));
     press(&mut app, KeyCode::Char('f'));
     press(&mut app, KeyCode::Char('f'));
-    // The second one is not the key of a fix, which would be refused.
     assert_eq!(app.bottom, Bottom::Keys);
 
     let number = app.talk.as_ref().unwrap().number;
@@ -574,7 +556,6 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     let purpose = app.form.as_ref().map(|form| form.purpose);
     assert_eq!(purpose, Some(Purpose::Act(Action::Fix, id(5))));
     press(&mut app, KeyCode::Esc);
-    // It no longer says that everything is decided.
     press(&mut app, KeyCode::Char('a'));
     let said = "Task 5 is failed, so it cannot be approved.";
     assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
@@ -585,7 +566,6 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     assert_eq!(app.bottom, Bottom::Keys);
 }
 
-/// What the core left out would be refused, and the list behind `space` does not have it either.
 #[test]
 fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
     use ActionKind::{MoreTime, Resume};
@@ -612,7 +592,6 @@ fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
         needs_you.actions = actions.collect();
         give_results(&mut app, read);
         let shown = shown(&mut app, (200, 34));
-        // The board below it has a row of its own.
         let mut rows = shown.lines();
         let row = rows.find(|row| row.contains("q Back")).unwrap();
         assert_eq!(row.contains("t Resume"), has_resume, "{shown}");
@@ -633,7 +612,6 @@ fn a_lost_connection_is_said_and_takes_no_keys() {
     assert_eq!(typed(&mut app), b"");
 }
 
-/// The attempts to attach to the agent since the last call.
 fn opened(app: &mut App) -> usize {
     app.settle_talk();
     let commands = app.to_session.drain(..);
@@ -689,8 +667,7 @@ fn a_lost_agent_is_attached_again_and_no_key_becomes_one_of_the_ui() {
     assert_eq!(typed(&mut app), b"q");
 }
 
-/// Draws the conversation on a screen of `size`. Returns the size of the area where the
-/// agent is drawn, and what was sent to the session.
+/// Returns the size of the area where the agent is drawn, and what was sent to the session.
 fn resize(app: &mut App, size: (u16, u16)) -> (TerminalSize, Vec<Command>) {
     app.to_session.clear();
     render(app, size.0, size.1);
@@ -699,7 +676,6 @@ fn resize(app: &mut App, size: (u16, u16)) -> (TerminalSize, Vec<Command>) {
     (area, std::mem::take(&mut app.to_session))
 }
 
-/// The size with which `commands` open the session, which is all that they do.
 fn opened_with(commands: &[Command]) -> TerminalSize {
     let [Command::Open { size, .. }] = commands else {
         panic!("{commands:?}");
@@ -720,7 +696,6 @@ fn a_lost_agent_is_attached_again_after_a_resize_that_it_could_not_get() {
             press(&mut app, control('g'));
             press(&mut app, KeyCode::Char('f'));
         }
-        // The agent has not started, or its session ends.
         let (second, commands) = resize(&mut app, (200, 60));
         assert_eq!(commands, [], "finishes: {finishes}");
 
@@ -763,12 +738,10 @@ fn a_conversation_that_ended_while_the_way_was_lost_has_ended() {
     assert_eq!(opened(&mut app), 0);
     assert_eq!(app.talk.as_ref().unwrap().phase, Phase::Ended);
 
-    // The button to type to the agent can still have been there when it was clicked.
     app.press(Press::Do(KeyAction::Open));
     assert_eq!(app.talk.as_ref().unwrap().phase, Phase::Ended);
 }
 
-/// The tasks about which the daemon was asked to start a conversation.
 fn started(app: &mut App) -> Vec<TaskId> {
     let asks = app.asks.drain(..);
     let tasks = asks.filter_map(|ask| match ask {
@@ -789,7 +762,6 @@ fn started(app: &mut App) -> Vec<TaskId> {
 fn a_conversation_starts_about_each_stopped_task_and_about_no_other() {
     for state in states() {
         let stopped = transitions().any(|row| (row.0, row.1) == (Some(state), Trigger::Talk));
-        // Cleaned tasks are not on the board, so their details are opened before.
         let mut app = app(Scheme::Plain, vec![task(6, TaskState::Running, "", 1)]);
         for size in [SIZE, (80, 24)] {
             render(&mut app, size.0, size.1);
@@ -923,7 +895,6 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert!(app.talk.is_none() && app.form.is_some());
     assert_eq!(app.later, Some(said.clone()));
 
-    // Not either while `i` asks who it is for, or over the conversation with a lead.
     let mut app = board();
     start(&mut app);
     press(&mut app, KeyCode::Char('i'));
@@ -999,17 +970,14 @@ fn the_mouse_goes_to_an_agent_that_asked_for_it_and_else_scrolls() {
     let at = (area.x + 2, area.y + 3);
     let click = MouseEventKind::Down(MouseButton::Left);
 
-    // The oldest lines have scrolled away.
     print(&mut app, &"line\r\n".repeat(200));
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(typed(&mut app), b"");
     assert!(text(&render(&mut app, SIZE.0, SIZE.1)).contains("↓ 3 more"));
-    // Typing goes back to the end.
     press(&mut app, KeyCode::Char('x'));
     assert!(!text(&render(&mut app, SIZE.0, SIZE.1)).contains("↓ 3 more"));
     typed(&mut app);
 
-    // With a screen of its own there is nothing to scroll.
     print(&mut app, "\x1b[?1049h");
     mouse(&mut app, MouseEventKind::ScrollDown, at);
     assert_eq!(typed(&mut app), b"\x1b[B\x1b[B\x1b[B");
@@ -1019,7 +987,6 @@ fn the_mouse_goes_to_an_agent_that_asked_for_it_and_else_scrolls() {
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(typed(&mut app), b"\x1b[<0;3;4M\x1b[<64;3;4M");
 
-    // While the user does not type, a click only begins to.
     press(&mut app, control('g'));
     mouse(&mut app, click, at);
     assert_eq!(typed(&mut app), b"");
@@ -1159,7 +1126,6 @@ fn only_enter_alone_is_a_message() {
     }
 }
 
-/// Whoever writes a `c` or uses another key with ctrl has not tried to end anything.
 #[test]
 fn only_ctrl_with_c_says_that_it_went_to_the_agent() {
     let c = KeyEvent::from(KeyCode::Char('c'));

@@ -1,5 +1,3 @@
-//! What is recorded about the account of an agent.
-
 use serde::{Deserialize, Serialize};
 
 use super::{AccountId, AccountName};

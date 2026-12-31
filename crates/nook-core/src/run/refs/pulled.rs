@@ -1,10 +1,6 @@
-//! Finding out which branches only moved forward to what the remote has.
-//!
-//! The remote itself is asked. An agent can write the remote-tracking branch, and with it call a
-//! commit of its own one of the remote.
-//!
-//! On GitHub, that is enough to know that the commit is not from the agent, because an agent
-//! [cannot push](crate::repository::no_push) there. It can push to a remote on this machine.
+//! The remote itself is asked, because an agent can write the remote-tracking branch, and with it
+//! call a commit of its own one of the remote. An agent [cannot push](crate::repository::no_push)
+//! to GitHub, but it can push to a remote on this machine.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -21,14 +17,13 @@ use crate::repository::github::{REMOTE, parse_url, run};
 use crate::system::environment::Environment;
 use crate::system::error::describe;
 
-/// A run waits that long for the remote before its gates.
+/// A run waits that long for the remote.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 const PAUSE: Duration = Duration::from_secs(60);
 
-/// The last commit of the branch `base` on [`REMOTE`], which `repo` has then. No ref of it changes.
-/// This blocks for at most twice [`TIMEOUT`]. If the remote was silent just now, it is not asked,
-/// and this fails at once.
+/// Fetches the commit, but changes no ref. This blocks for at most twice [`TIMEOUT`]. If the remote
+/// was silent just now, it is not asked, and this fails at once.
 pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Result<String, Error> {
     unless_silent(repo, (TIMEOUT, PAUSE), || {
         let name = format!("refs/heads/{base}");
@@ -41,8 +36,7 @@ pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Resu
     })
 }
 
-/// Once `ask` has failed after `timeout` or longer, this fails without asking until the `pause` is
-/// over.
+/// Fails without asking for a `pause` after `ask` has failed after `timeout` or longer.
 fn unless_silent<T>(
     repo: &Path,
     (timeout, pause): (Duration, Duration),
@@ -66,8 +60,7 @@ fn unless_silent<T>(
     answer
 }
 
-/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`. Fails if Git
-/// does not say where that is.
+/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub.
 pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> Result<bool, Error> {
     let args = ["remote", "get-url", REMOTE];
     let mut url = Git::new(Hooks::Off, Some(environment), repo).args(args);
@@ -83,7 +76,7 @@ pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> Result<b
     }
 }
 
-/// `None` unless `change` moved a branch of `repo` forward. Nothing else can be a pull.
+/// Only a move forward can be a pull.
 pub(super) fn moved_forward<'a>(repo: &Path, change: &'a RefChange) -> Option<&'a str> {
     let (old, new) = (change.old.as_ref()?, change.new.as_ref()?);
     let is_forward =
@@ -91,9 +84,8 @@ pub(super) fn moved_forward<'a>(repo: &Path, change: &'a RefChange) -> Option<&'
     is_forward.then_some(new)
 }
 
-/// The names of those of the changes that [`moved`](moved_forward) a branch of `repo` to a commit
-/// that the branch with the same name has on the remote now. If the remote does not answer, there
-/// are none. No ref of the repository changes. This blocks.
+/// The changes that [`moved`](moved_forward) to a commit that the branch has on the remote now. If
+/// the remote does not answer, there are none. No ref of the repository changes. This blocks.
 pub(super) fn among(
     repo: &Path,
     environment: &Environment,
@@ -128,13 +120,12 @@ fn or_not_known(change: &RefChange, answer: Result<bool, Error>) -> bool {
     })
 }
 
-/// Without the refs that the remote does not have.
 fn tips<'a>(
     repo: &Path,
     environment: &Environment,
     names: impl Iterator<Item = &'a str>,
 ) -> Result<HashMap<String, String>, Error> {
-    // Git also lists each ref whose name only ends in one of the names.
+    // Git also lists each ref whose name only ends in one of these.
     let args = ["ls-remote", "--quiet", REMOTE].into_iter().chain(names);
     let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: &str| Error::git("ls-remote", detail);

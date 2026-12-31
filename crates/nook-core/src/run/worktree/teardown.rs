@@ -1,5 +1,3 @@
-//! Running `worktree.teardown` in a worktree, and then removing it.
-
 use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
@@ -32,46 +30,35 @@ use crate::system::paths::{NookDir, is_there};
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 
-/// Why a worktree stays that the user locked.
 pub(super) const IS_LOCKED: &str = "it is locked; unlock it with git worktree unlock";
 
-/// What happens in and around the worktree of a task before it is removed, as the counterpart of
-/// the setup in [`prepare`](super::prepare()): the command of the project runs, and what the task
-/// left outside of the worktree goes.
+/// Before a worktree is removed, the command of the project runs, and what the task left outside of
+/// the worktree goes.
 pub struct Teardown<'a> {
     pub nook: &'a NookDir,
     pub supervisor: &'a Supervisor,
     pub project: &'a ProjectName,
-    /// The command, if the project has one, from the same configuration as `environment`. If they
-    /// did not fit together, the command could delete what belongs to somebody else.
+    /// The command is from the same configuration as `environment`. If they did not fit together,
+    /// it could delete what belongs to somebody else.
     pub config: Option<config::Teardown>,
     /// With the `[env]` of the project applied.
     pub environment: Environment,
-    /// From [`NookDir::task_logs`](crate::system::paths::NookDir::task_logs).
     pub logs: PathBuf,
     /// Whether nothing of the task ran when it was looked for before the worktree went. Then
-    /// nothing can have started since: only a process of the task starts another one. `false` at
-    /// first.
+    /// nothing can have started since: only a process of the task starts another one.
     pub is_empty: AtomicBool,
 }
 
-/// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown fails.
-/// Returns why it did not succeed, and what of the worktree could not be deleted, for the reason of
-/// the task. What the teardown leaves in the worktree is deleted.
+/// Returns why the teardown did not succeed, and what of the worktree could not be deleted, for the
+/// reason of the task.
 ///
 /// The processes that the task left are stopped after the command, which may need them, and before
-/// the worktree goes, because they could write in it again.
+/// the worktree goes, because they could write in it again. The teardown does not run in a worktree
+/// that cannot be removed, because the task then stays and still needs what it deletes.
 ///
-/// Without a teardown, this is [`remove_worktree`]. The teardown does not run in a worktree that
-/// cannot be removed, because the task then stays and still needs what it deletes.
-///
-/// `git` is that of the worktree, or `None` if its directory is gone.
-///
-/// Must be called where it may block, with a Tokio runtime, and by the holder of the
+/// `git` is `None` if the directory of the worktree is gone. Must be called where it may block,
+/// with a Tokio runtime, and by the holder of the
 /// [`ProjectLock`](crate::system::lock::ProjectLock).
-///
-/// If this fails, the worktree stays as it is, so the teardown runs again once the worktree can be
-/// removed.
 pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
@@ -124,8 +111,7 @@ pub(super) fn tear_down(
     let teardown_failure = teardown.run(config, store, task).map_err(has_begun)?;
     teardown.empty(store, task);
     // Everything of the task is committed, so only files that the teardown left are lost. But
-    // somebody can have made a commit in a submodule meanwhile, which is on no branch of the
-    // repository.
+    // somebody can have made a commit in a submodule meanwhile.
     let check_again = || {
         // Those from before count too, because the teardown can have checked out another commit.
         let mut submodules = submodules;
@@ -151,15 +137,11 @@ pub(super) fn tear_down(
     })
 }
 
-/// Fails if removing the worktree of `git` by force could lose something, or would fail:
+/// Fails if removing the worktree by force could lose something, or would fail: something other
+/// than the paths `untracked_prepared` is not committed, a commit in a submodule [may be nowhere
+/// else](submodules), or the user locked the worktree.
 ///
-/// - Something other than the paths `untracked_prepared` is not committed. The user can have
-///   changed it since the caller looked.
-/// - A commit in a submodule [may be nowhere else](submodules).
-/// - The user locked the worktree.
-///
-/// Returns the paths of the submodules that are filled in, for [`submodules::check`], which also
-/// says what `before` and `keeper` are for.
+/// Returns the paths of the submodules that are filled in, for [`submodules::check`].
 pub(super) fn check_removable(
     git: &TaskGit,
     untracked_prepared: &[PathBuf],
@@ -173,9 +155,8 @@ pub(super) fn check_removable(
     Ok(submodules)
 }
 
-/// Fails if the worktree of `git` has to stay whatever is not committed in it: it is
-/// [locked, or a commit is only there](check_before_commit), or a commit in one of its `submodules`
-/// [may be nowhere else](submodules). The parameters are as for [`submodules::check`].
+/// Fails if the worktree of `git` has to stay whatever is not committed in it. The parameters are
+/// as for [`submodules::check`].
 pub(super) fn check_not_kept(
     git: &TaskGit,
     submodules: &[PathBuf],
@@ -186,9 +167,8 @@ pub(super) fn check_not_kept(
     submodules::check(git, submodules, before, keeper)
 }
 
-/// Fails if the user locked the worktree of `git`, or if a commit was [left](left_commit) in it
-/// without a branch. Unlike the rest, a commit of what is in the worktree changes nothing about
-/// these.
+/// Fails if the user locked the worktree, or if a commit was [left](left_commit) in it without a
+/// branch. A commit of what is in the worktree changes nothing about these.
 pub(super) fn check_before_commit(git: &TaskGit) -> Result<(), Error> {
     if is_there(&git.git_dir().join("locked"))? {
         let why = not_removed(git.worktree(), IS_LOCKED);
@@ -208,8 +188,7 @@ pub(super) fn check_before_commit(git: &TaskGit) -> Result<(), Error> {
 }
 
 impl Teardown<'_> {
-    /// Runs the command to its end or its timeout. Returns why it did not succeed, also if it could
-    /// not start, as on a full disk.
+    /// Returns why the command did not succeed.
     ///
     /// If the task has no directory for temporary files, the command gets the `TMPDIR` of the
     /// project, and this returns that too. Only the command can remove what the task made
@@ -275,7 +254,6 @@ impl Teardown<'_> {
         })
     }
 
-    /// What takes the files of the worktree of `task` that cannot be deleted.
     pub(super) fn keeper(&self, task: &Task) -> Keeper<'_> {
         Keeper {
             nook: self.nook,
@@ -286,18 +264,16 @@ impl Teardown<'_> {
         }
     }
 
-    /// Makes sure that nothing of `task` runs in its worktree, which goes now, also if something
-    /// could not be stopped, because the user is done with the task.
+    /// The worktree goes also if a process in it could not be stopped, because the user is done
+    /// with the task.
     fn empty(&self, store: &EventStore, task: &Task) {
         let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
         let is_empty = needed_by == NeededBy::Nothing;
         self.is_empty.store(is_empty, Ordering::Relaxed);
     }
 
-    /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary files,
-    /// unless something [can still need them](task_left::remove::NeededBy), and the note that its
-    /// setup has to run again. Does nothing if it is gone too. Returns what nook has moved out of
-    /// the worktree and does not delete, for the user, also if the temporary files stay.
+    /// The temporary files stay if something [can still need them](task_left::remove::NeededBy).
+    /// Returns what nook has moved out of the worktree and does not delete, for the user.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));

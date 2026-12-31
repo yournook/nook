@@ -1,5 +1,3 @@
-//! Rust projects, which Cargo builds.
-
 use crate::rules::CI;
 use crate::{Gate, Parallel, Preset, Rule};
 

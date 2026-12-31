@@ -1,5 +1,3 @@
-//! Opening an issue from the note of a task.
-
 use std::path::Path;
 use std::sync::PoisonError;
 
@@ -14,8 +12,7 @@ use crate::records::task::TaskId;
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
-    /// Drafts an issue from the note of `run` of a task, or from its last note without an
-    /// issue. Asks nobody and changes nothing.
+    /// Takes the note of `run`, or the last one without an issue. Asks nobody and changes nothing.
     pub async fn draft_issue(
         &self,
         project: ProjectName,

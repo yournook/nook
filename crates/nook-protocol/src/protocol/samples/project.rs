@@ -1,5 +1,3 @@
-//! The examples of the messages of `project` and `stop`.
-
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::protocol::samples::Samples;

@@ -1,45 +1,12 @@
-//! Creating the branch and worktree of a task.
+//! Creating, preparing, and removing the branch and worktree of a task.
 //!
-//! A task works on its own branch in its own worktree. The branch maps to the directory by
-//! replacing every `/` with `-`, so `nook/1` lives in `<data dir>/worktrees/<project>/nook-1`. The
-//! mapping is not injective (`feature/login` and `feature-login` share a directory), and it is
-//! applied once, when the task is created. After that the branch and the directory are both read
+//! The mapping of branches to directories is not injective (`feature/login` and `feature-login`
+//! share a directory), and it is applied once, when the task is created. After that both are read
 //! from the stored task and neither is derived from the other.
 //!
-//! The branch starts at the local base branch, which works offline. For a task that needs the
-//! changes of others, [`crate::run::start`] says where it starts, which may need GitHub. No other
-//! branch ever moves.
-//!
-//! A new worktree then gets prepared, in this order: the files of `worktree.copy` are copied from
-//! the original repository, the directories of `worktree.shared` are symlinked to it, and
-//! `worktree.setup` runs in the worktree. A failed step stops the preparation and moves the task to
-//! Error. What was copied and linked is recorded as an event of the task, and so is what setup made
-//! and Git does not ignore.
-//!
-//! [`clean()`] ends a task: it cancels one that has not started, and for a finished one it removes
-//! the worktree and deletes the branch only if it is merged into the base. The worktree is found
-//! through the stored task, never by name. The recorded copies, links, and files of setup do not
-//! count as changes while they are as recorded, so they go with the worktree.
-//!
-//! Dropping a task, which the user gives up, also cancels one that has not started and removes the
-//! worktree, but never the branch. What was not committed is committed to it first. The task can
-//! run again later: `restore` makes a new worktree from the branch, which is prepared like the
-//! first one. If nothing happens in that run, the task is dropped as before, and the new worktree
-//! is removed in the same way.
-//!
-//! A task whose pull request was merged is closed like a dropped one, but its branch is deleted if
-//! it points to the commit that GitHub merged.
-//!
-//! All of these run `worktree.teardown` in the worktree right before they remove it, after every
-//! check that could still refuse. If it fails or takes too long, the worktree is removed all the
-//! same, and the reason of the task says so. Only if somebody made a commit in a submodule
-//! meanwhile that would be lost, the worktree and the task stay, and the error says so.
-//!
 //! [`create`], [`clean()`], dropping, and restoring change the repository's metadata, so each holds
-//! the [`ProjectLock`] of the project while it works, also during the teardown: they run one at a
-//! time per project and in parallel across projects. Only the refs can be compared while a worktree
-//! is created, and its files are written [without the lock](making). `prepare` and everything that
-//! happens inside a worktree do not take it.
+//! the [`ProjectLock`] of the project while it works, also during the teardown. Only the files of a
+//! new worktree are written [without the lock](making).
 
 use std::ffi::OsStr;
 use std::future::pending;
@@ -92,18 +59,12 @@ mod tracked;
 mod unsaved;
 pub(crate) mod walk;
 
-/// How long Git may work while the [`ProjectLock`] is held for it. It only has to make or remove
-/// the entry of a worktree, which takes moments.
+/// For what Git does while the [`ProjectLock`] is held: it only makes or removes the entry of a
+/// worktree, which takes moments.
 const LOCKED_LIMIT: Duration = Duration::from_mins(1);
 
-/// Creates the branch and the worktree of `task`, starting at the local branch `base`, and returns
-/// the full hash of the commit the branch starts at.
-///
-/// The branch and the directory are taken from the stored task. Nothing is fetched, and an existing
-/// branch or directory is never reused or replaced. `repo` is any path inside the repository, and
-/// `lock` the lock file of the project, from
-/// [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock). The whole function holds
-/// the [`ProjectLock`].
+/// Returns the full hash of the commit the branch starts at. Nothing is fetched, and an existing
+/// branch or directory is never reused or replaced.
 pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<String, Error> {
     let _lock = ProjectLock::acquire_to_create(lock)?;
     let base_commit = resolve_branch(repo, base)?;
@@ -113,8 +74,7 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     Ok(base_commit)
 }
 
-/// Fails if the branch of `task` exists, or anything at the path of its worktree. The caller holds
-/// the [`ProjectLock`].
+/// The caller holds the [`ProjectLock`].
 pub(crate) fn ensure_none(repo: &Path, task: &Task) -> Result<(), Error> {
     ensure_free(&task.worktree)?;
     let branch_ref = format!("refs/heads/{}", task.branch);
@@ -130,7 +90,6 @@ pub(crate) fn ensure_none(repo: &Path, task: &Task) -> Result<(), Error> {
     Ok(())
 }
 
-/// The earlier worktree was removed when the task was dropped.
 pub(crate) fn restore(store: &mut EventStore, making: &Making<'_>) -> Result<(), Error> {
     let Making {
         lock, repo, task, ..
@@ -143,7 +102,6 @@ pub(crate) fn restore(store: &mut EventStore, making: &Making<'_>) -> Result<(),
     Ok(())
 }
 
-/// Fails if anything is at `worktree`.
 fn ensure_free(worktree: &Path) -> Result<(), Error> {
     // `symlink_metadata` so that a dangling symlink counts as taken.
     if std::fs::symlink_metadata(worktree).is_ok() {
@@ -155,8 +113,8 @@ fn ensure_free(worktree: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// The entry is locked and has [no files](making::fill) yet. The branch is `new` and starts at that
-/// commit, or is there already.
+/// The entry has [no files](making::fill) yet. Without the commit `new`, the branch is there
+/// already.
 fn register(repo: &Path, task: &Task, new: Option<&str>) -> Result<(), Error> {
     let worktree = &task.worktree;
     if let Some(parent) = worktree.parent() {
@@ -170,8 +128,7 @@ fn register(repo: &Path, task: &Task, new: Option<&str>) -> Result<(), Error> {
     let git = || Git::new(Hooks::On, None, repo);
     // Not with `git worktree add -b`: that does the same, and could not be tried again then.
     if let Some(commit) = new {
-        // The commit hash, not the name of a branch, so the start point cannot move or be
-        // ambiguous.
+        // The hash is used, because the name of a branch could move or be ambiguous.
         git().args(["branch", &task.branch, commit]).run()?;
     }
     let add = ["worktree", "add", "--quiet", "--lock", "--no-checkout"];
@@ -179,9 +136,8 @@ fn register(repo: &Path, task: &Task, new: Option<&str>) -> Result<(), Error> {
     add.reads_worktrees().run()
 }
 
-/// Runs `git worktree remove` for `worktree` with `options`. The caller holds the [`ProjectLock`].
-/// What Git cannot delete of a worktree that it has forgotten is deleted here. Returns what is left
-/// even then, see [`rest::delete`].
+/// The caller holds the [`ProjectLock`]. What Git cannot delete of a worktree that it has forgotten
+/// is deleted here. Returns what is left even then, see [`rest::delete`].
 fn remove_listed(
     repo: &Path,
     options: &[&str],
@@ -208,8 +164,7 @@ fn remove_listed(
     Ok(rest::delete(worktree, keeper))
 }
 
-/// `remove` runs as a step of the task of `keeper`, so that it cannot hold the [`ProjectLock`] for
-/// ever.
+/// This is a step of the task of `keeper`, so that it cannot hold the [`ProjectLock`] for ever.
 fn remove_within(
     worktree: &Path,
     keeper: Keeper<'_>,
@@ -235,11 +190,7 @@ fn remove_within(
     }
 }
 
-/// The working tree that the repository with the Git directory `git_dir` was created with, which
-/// git lists first.
-///
-/// Usually its place says that, as it does to Git. Otherwise Git is asked, and `lock`, the lock
-/// file of the project, which the caller does not hold, is taken for that: Git reads the entries of
+/// The caller does not hold `lock`. It is taken if Git has to be asked: Git reads the entries of
 /// all worktrees for the list, and nook may be making or removing one.
 pub(crate) fn main_worktree(lock: &Path, git_dir: &Path) -> Result<PathBuf, Error> {
     if let Some(folder) = dot_git_parent(git_dir) {

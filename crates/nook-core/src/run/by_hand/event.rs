@@ -1,5 +1,3 @@
-//! Recording the commits that the branch of a task got outside of its runs in the event store.
-
 use crate::records::task::history::History;
 
 pub use nook_protocol::by_hand::event::*;

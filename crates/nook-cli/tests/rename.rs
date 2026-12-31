@@ -1,5 +1,3 @@
-//! Tests of `nook project rename`.
-
 mod common;
 
 use std::path::Path;
@@ -18,7 +16,6 @@ fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .expect("nook should run")
 }
 
-/// The internal and the display name of every registered project.
 fn names(home: &TempHome) -> Vec<(String, String)> {
     Registry::load(&NookDir::new(home.nook_dir()))
         .expect("the registry should load")

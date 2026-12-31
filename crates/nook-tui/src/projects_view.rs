@@ -1,5 +1,3 @@
-//! Drawing the list of projects.
-
 use std::ops::Range;
 use std::time::SystemTime;
 
@@ -27,15 +25,12 @@ use ratatui::style::Modifier;
 /// and an empty one.
 const ABOVE_PROJECTS: u16 = 3;
 
-/// The rows that a project takes, without the empty one after them. A stopped one has another.
+/// Without the empty one after them. A stopped project has another.
 const PROJECT_ROWS: u16 = 2;
 
-/// Where the number, and the name and the counts of a project begin.
 const NUMBER_AT: u16 = 2;
 const NAME_AT: u16 = 4;
 
-/// Where the name begins while there are groups, and where the number and the name of a
-/// project under its group do.
 const NAME_AT_WITH_GROUPS: u16 = 5;
 const MEMBER_AT: u16 = 4;
 const MEMBER_NAME_AT: u16 = 7;
@@ -78,16 +73,14 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
     all
 }
 
-/// Which projects are shown, at least one of them, so that the `shown` one is among them. Each
-/// takes so many rows as `heights` has for it, and `room` is the number of rows for all. The list
-/// moves as little as it can from `scroll`.
+/// The `shown` one is always among them. The list moves as little as it can from `scroll`.
 fn window(heights: &[u16], room: u16, shown: usize, scroll: usize) -> Range<usize> {
     let rows = |of: Range<usize>| heights[of].iter().map(|height| height + 1).sum::<u16>();
     // The last one needs no empty row after it.
     if rows(0..heights.len()) <= room + 1 {
         return 0..heights.len();
     }
-    // Otherwise that row says how many are not shown.
+    // A row says how many are not shown.
     let fits = |of: Range<usize>| rows(of) <= room;
     // If not even the last of them fits, this is `end`, and the shown one is the first below.
     let first_before = |end: usize| (0..end).find(|&first| fits(first..end)).unwrap_or(end);
@@ -103,12 +96,10 @@ fn window(heights: &[u16], room: u16, shown: usize, scroll: usize) -> Range<usiz
 fn stopped(app: &App, entry: &Entry) -> Option<SystemTime> {
     match entry {
         Entry::Project(name) => Some(app.spaces.by_project(name)?.live.stop()?.at),
-        // Its projects say it.
         Entry::Group(_) => None,
     }
 }
 
-/// Draws the list in the rows of `area` between the first and the last one.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
@@ -157,7 +148,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     app.projects.scroll = visible.start;
     let mut ui = ui.within(list);
     let mut y = list.y;
-    // The projects of the group that is shown are lit with it.
     let is_lit = |row: &EntryRow| {
         row.entry == shown || row.is_member && app.spaces.shown_group_has(&row.entry)
     };
@@ -200,8 +190,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     }
 }
 
-/// The rows of a project or a group in `row`: its name, since when it is stopped if it is, and its
-/// counts.
 fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown: bool) {
     let theme = ui.theme();
     let spaces = app.spaces.spaces_of(&entry.entry);
@@ -228,8 +216,7 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
         let dim = theme.fg(Hue::Dim);
         ui.canvas.put(x + number_at, y, &number.to_string(), dim);
     }
-    // A project that lost its connection keeps its last counts, and says so with
-    // a mark after its name. A stopped one has a mark there too.
+    // A project that lost its connection keeps its last counts.
     let is_stale = |space: &&Space| {
         !matches!(space.link, Link::Connecting | Link::Live) && !space.counts().is_zero()
     };
@@ -285,7 +272,6 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
         height: 1,
     };
     let counts = app.spaces.counts_of(&entry.entry);
-    // The counts of a group are those of the projects that are followed.
     let links = spaces.iter().map(|space| &space.link);
     let mut wrong = links.filter(|link| !matches!(link, Link::Live) && counts.is_zero());
     let link = match group {
@@ -296,8 +282,6 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
     say_counts(&mut ui.canvas, theme, area, (counts, link), machine);
 }
 
-/// How many tasks of a project or a group are in each group of the board, or why it cannot
-/// say.
 fn say_counts(
     canvas: &mut Canvas<'_>,
     theme: Theme,
@@ -342,7 +326,6 @@ fn say_counts(
         }
         if *group == Group::NeedsYou {
             let filled = theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD);
-            // One cell of padding on each side, if both are free.
             if gap == 2 && x + used < area.right() {
                 canvas.put(x - 1, area.y, " ", filled);
                 canvas.put(x + used, area.y, " ", filled);

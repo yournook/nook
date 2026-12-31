@@ -1,5 +1,3 @@
-//! Tests of finding the worktree of a task again.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
@@ -9,7 +7,6 @@ use nook_test_support::{TempHome, TestRepo};
 use super::TaskGit;
 use crate::Error;
 
-/// A repository and a worktree of it.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -23,7 +20,6 @@ impl Fixture {
         repo.write("file", "x\n").commit("initial commit");
         let worktree = home.path().join("worktree");
         repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
-        // It cannot be followed, also by root, and is not missing either.
         symlink("loop", home.path().join("loop")).unwrap();
         Self {
             home,
@@ -32,14 +28,12 @@ impl Fixture {
         }
     }
 
-    /// Writes where the repository says that `.git` of the worktree is: at `path` in the home.
     fn point_back_to(&self, path: &str) {
         let pointer = self.repo.path().join(".git/worktrees/worktree/gitdir");
         let path = self.home.path().join(path);
         fs::write(pointer, format!("{}\n", path.display())).unwrap();
     }
 
-    /// Why the worktree is not found, if so. `None` in it is that it is certainly gone.
     fn find(&self) -> Result<(), Option<String>> {
         let gone = || Error::refused("gone");
         let index = self.home.path().join("index");
@@ -69,7 +63,6 @@ fn a_worktree_is_gone_if_it_is_missing_or_not_the_one_that_the_repository_knows(
     assert_eq!(fixture.find(), Err(None));
 }
 
-/// Whoever is told that it is gone gives up for good.
 #[test]
 fn a_worktree_is_not_gone_if_only_something_cannot_be_read() {
     let fixture = Fixture::new();

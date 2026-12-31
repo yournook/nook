@@ -25,7 +25,6 @@ use crate::ui_settings::Keys;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 
-/// What is said with the default keys.
 pub(super) fn said_of(purpose: super::Purpose, response: &Response, goes_on: bool) -> Bottom {
     super::said::said(purpose, response, goes_on, &Keys::default())
 }
@@ -36,8 +35,7 @@ pub(super) fn click_on(app: &mut App, area: Rect) {
     click(app, (area.x, area.y));
 }
 
-/// A task in each state that allows something, with task 1 in `state` chosen. Its
-/// agent left a note.
+/// A task in each state that allows something, with task 1 in `state` chosen.
 pub(super) fn board(state: TaskState, size: (u16, u16)) -> App {
     let mut app = app(
         Scheme::Plain,
@@ -56,7 +54,7 @@ pub(super) fn board(state: TaskState, size: (u16, u16)) -> App {
     app
 }
 
-/// What the daemon was asked to do, without reading the agents.
+/// Leaves out what reads the agents.
 fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
     let asks = app.asks.drain(..).map(answers::asked);
     asks.filter_map(|asked| match asked {
@@ -78,7 +76,6 @@ pub(super) fn only_request(app: &mut App) -> (u64, super::Purpose, Request) {
     all.remove(0)
 }
 
-/// The daemon refuses the only request that was sent.
 #[track_caller]
 pub(super) fn refuse(app: &mut App, error: &str) {
     let (form, purpose, _) = only_request(app);
@@ -94,7 +91,7 @@ pub(super) fn give_agents(app: &mut App, names: &[&str]) {
     app.answered(answers::agents(form, Ok(agents)));
 }
 
-/// The daemon did what was asked, and the task is like `task` now. Nook pushes nothing.
+/// The task is like `task` now. Nook pushes nothing.
 pub(super) fn done(
     app: &mut App,
     (form, purpose, request): (u64, super::Purpose, Request),
@@ -140,7 +137,6 @@ fn a_task_that_never_ran_is_said_to_be_cancelled_and_not_dropped() {
     }
 }
 
-/// Task 1, whose pull request can be merged, after `keys`.
 pub(super) fn ready_to_merge(keys: &str) -> App {
     let mut app = app(Scheme::Plain, vec![with_status(1, github(), 60)]);
     render(&mut app, 120, 34);
@@ -159,7 +155,6 @@ pub(super) fn nothing_sent_yet(app: &mut App, why: &str) {
     );
 }
 
-/// The key of each dialog, with a state that allows it.
 const DIALOGS: [(char, TaskState); 11] = [
     ('n', TaskState::Passed),
     ('a', TaskState::NeedsReview),
@@ -291,7 +286,6 @@ fn a_new_task_gets_the_pasted_prompt_unchanged_and_the_other_rows() {
     });
     assert_eq!(asked.2, expected);
 
-    // It is chosen on the board as soon as it is known.
     let created = task(4, TaskState::Queued, "waits for a slot", 0);
     done(&mut app, asked, created.clone().into());
     assert!(app.form.is_none());
@@ -432,7 +426,6 @@ fn a_new_task_can_begin_a_conversation_and_then_needs_no_prompt() {
         });
         assert_eq!(asked.2, expected);
 
-        // The conversation opens as soon as the task is known.
         let mut created = task(4, TaskState::Queued, "waits for a slot", 0);
         created.interactive = true;
         done(&mut app, asked, created.clone().into());
@@ -548,7 +541,6 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
     let mut app = board(TaskState::NeedsReview, (120, 34));
     type_keys(&mut app, "rToo slow");
     press(&mut app, KeyCode::Enter);
-    // A second enter and more text do not count while the daemon is asked.
     press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "x");
     refuse(&mut app, "Task 1 is passed");
@@ -665,7 +657,7 @@ fn an_answer_after_the_dialog_was_closed_is_still_said() {
     }
 }
 
-/// Decides about the chosen task and gives the answer before or after the event.
+/// The answer comes before or after the event.
 fn decide(app: &mut App, keys: &str, now: &Task, event_first: bool) {
     type_keys(app, keys);
     press(app, KeyCode::Enter);
@@ -751,7 +743,6 @@ fn a_command_can_bring_its_text() {
     nothing_sent(&mut app);
     assert!(screen(&mut app, (120, 34)).contains("Fix it"));
 
-    // Not the number of another task.
     let mut app = board(TaskState::Running, (120, 34));
     type_keys(&mut app, ":stop 3");
     press(&mut app, KeyCode::Enter);
@@ -1051,7 +1042,6 @@ fn a_dialog_on_a_screen_of_any_size_does_not_panic() {
     }
 }
 
-/// The dialog of [`dialogs`] that has this name, on a screen of `size`, drawn.
 fn dialog(name: &str, size: (u16, u16)) -> App {
     let mut all = dialogs();
     let at = all.iter().position(|(it, _)| *it == name);
@@ -1060,7 +1050,6 @@ fn dialog(name: &str, size: (u16, u16)) -> App {
     app
 }
 
-/// Where `text` is on the screen.
 #[track_caller]
 fn place_of(app: &mut App, size: (u16, u16), text: &str) -> (u16, u16) {
     let shown = screen(app, size);
@@ -1071,7 +1060,6 @@ fn place_of(app: &mut App, size: (u16, u16), text: &str) -> (u16, u16) {
     (u16::try_from(x).unwrap(), y)
 }
 
-/// What was asked, with the numbers of the dialogs that asked.
 fn asked_all(app: &mut App) -> Vec<(u64, Asked)> {
     app.asks.drain(..).map(answers::asked).collect()
 }

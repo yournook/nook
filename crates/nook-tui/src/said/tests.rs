@@ -17,7 +17,6 @@ use unicode_segmentation::UnicodeSegmentation;
 const SIZE: (u16, u16) = (120, 34);
 const SAID: &str = "The project is now called api.";
 const MILLI: Duration = Duration::from_millis(1);
-/// Just before the time is over.
 const ALMOST: Duration = STAYS.saturating_sub(MILLI);
 
 fn board() -> App {
@@ -25,18 +24,14 @@ fn board() -> App {
     app(Scheme::Plain, vec![waits])
 }
 
-/// The screen so long after [`now`].
 fn screen(app: &mut App, after: Duration) -> String {
     text(render_at(app, now() + after, SIZE).backend().buffer())
 }
 
-/// What can be on the screen when something is said, and where that is then.
 #[derive(Debug, Clone, Copy)]
 struct Place {
     size: (u16, u16),
-    /// Open it, as [`type_keys`] takes them.
     keys: &'static str,
-    /// The row from the top, and the columns of it that are free.
     y: u16,
     free: (u16, u16),
 }
@@ -44,7 +39,6 @@ struct Place {
 const PLACES: [Place; 6] = {
     let board = Place {
         size: (120, 34),
-        // It hides the list of projects.
         keys: "b",
         y: 32,
         free: (0, 120),
@@ -62,7 +56,6 @@ const PLACES: [Place; 6] = {
     };
     let small = Place {
         size: (80, 24),
-        // The list is not there before it is opened.
         keys: "",
         y: 22,
         free: (0, 80),
@@ -89,8 +82,7 @@ impl Place {
         app
     }
 
-    /// What is before the free columns of the row, what is in them, and what is
-    /// after them.
+    /// What is before the free columns, in them, and after them.
     fn row(self, app: &mut App, after: Duration) -> [String; 3] {
         let terminal = render_at(app, now() + after, self.size);
         let buffer = terminal.backend().buffer();
@@ -243,8 +235,7 @@ fn a_clock_that_is_set_back_does_not_keep_the_message() {
     assert!(!screen(&mut app, STAYS).contains(SAID));
 }
 
-/// When the loop draws if nothing comes in, from a drawing at `first` until one at
-/// `end` or later.
+/// When the loop draws if nothing comes in.
 fn drawings(app: &mut App, first: Duration, end: Duration) -> Vec<(Duration, bool)> {
     let mut drawings = Vec::new();
     let mut at = first;
@@ -266,7 +257,6 @@ fn the_screen_is_drawn_when_the_time_is_over_and_once_a_second_until_then() {
     let mut app = board();
     app.tell(Bottom::done(SAID));
     screen(&mut app, Duration::ZERO);
-    // A drawing for something else, such as news from the daemon, comes between.
     let drawn = drawings(&mut app, Duration::from_millis(500), STAYS + TICK);
 
     let expected = [

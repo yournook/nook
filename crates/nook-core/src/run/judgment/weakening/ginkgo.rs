@@ -1,12 +1,10 @@
-//! The changes to the test files of Go that use Ginkgo and Gomega.
-
 use nook_protocol::event::SignalKind;
 
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, check_rows, ends, first, nothing, put};
 use super::{Change, blocks, lines};
 
-/// Written for this test, in the style of real ones: one imports the names of Ginkgo and
-/// Gomega, and the other one uses them with their packages.
+/// One file imports the names of Ginkgo and Gomega, and the other one uses them with their
+/// packages.
 const FILES: &[(&str, &str)] = &[
     (
         "cart/cart_test.go",
@@ -18,7 +16,6 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
-/// The line from the name of the function of Ginkgo that it calls, if it calls one.
 fn call(line: &str) -> &str {
     let line = line.trim_start().trim_start_matches("var _ = ");
     line.trim_start_matches("ginkgo.")
@@ -130,7 +127,6 @@ fn weaker() -> Vec<Row> {
     ]
 }
 
-/// Moves each `It` to the beginning of the first group.
 fn reordered(content: &str) -> Vec<String> {
     let marked = blocks(is_it, ends, |lines| format!("\0{}\0", lines.concat()));
     let move_it = |content: &String| {

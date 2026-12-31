@@ -4,9 +4,7 @@ use super::risk;
 use crate::records::config::RiskLevel::{self, High, Low, Medium};
 use crate::records::config::{ConfigFile, RiskRule};
 
-/// The pattern of a rule and its level.
 type Rule = (&'static str, RiskLevel);
-/// The same of a rule that matches, and the files that it matches.
 type Matched = (&'static str, RiskLevel, &'static [&'static str]);
 
 #[test]

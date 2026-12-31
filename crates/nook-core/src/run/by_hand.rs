@@ -1,15 +1,12 @@
 //! The commits that the branch of a task has besides those that nook recorded.
 //!
-//! A person can correct a task in its worktree and commit that. The gates have not seen such a
-//! commit, so nothing that is known about the task holds for it. nook says that it is there, and a
-//! recheck takes it over: it becomes the commit of the task, and the gates run on it.
+//! The gates have not seen such a commit, so nothing that is known about the task holds for it.
 //!
 //! Git does not say who made a commit: the agent works with the name of the user. So nook records
 //! where the branch is as soon as a step of a run is [over](nook_protocol::event::BranchLeft),
 //! before anybody can see that the task has ended. What comes later is by a person, unless
 //! something of the run [may still have run](nook_protocol::event::BranchLeft::is_quiet), or the
-//! commits were rewritten: a rebase gives those of the agent new hashes too. What the base branch
-//! has is by neither, and is not listed.
+//! commits were rewritten: a rebase gives those of the agent new hashes too.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -33,17 +30,15 @@ pub mod event;
 pub(crate) mod left;
 pub(crate) mod start;
 
-/// How many commits are named at most, the newest ones.
 const MAX_NAMED: usize = 100;
 
 const MAX_FILES: usize = 10;
 
-/// How much of an author or a subject is kept, in characters.
+/// In characters.
 const MAX_TEXT: usize = 200;
 
-/// What `branch` of `repo` has besides what the `history` of its task says: nothing, also if it is
-/// certain that there is no such branch. `base` is the base branch of the project, if that is
-/// known. Without it, nobody is named for what came after the last run.
+/// Without `base`, nobody is named for what came after the last run. Finds nothing if there is
+/// certainly no such branch.
 pub(crate) fn find(
     repo: &Path,
     base: Option<&str>,
@@ -69,7 +64,7 @@ pub(crate) fn find(
     let base = base.filter(|refs| !refs.is_empty());
     let without_base = base.is_none();
     let by_hand = match &history.by_hand {
-        // It was perhaps found with the base, and then it says more.
+        // What was found with the base says more of the commit.
         Some(known) if without_base && known.commit == commit => known.clone(),
         _ => look(repo, base, (recorded, commit), history)?,
     };
@@ -80,8 +75,8 @@ pub(crate) fn find(
     })
 }
 
-/// The [commits](History::commits_by_hand) of the `history` that one of the commits `has` contains.
-/// The others are no part of the task anymore. This is the only place that decides that.
+/// Those that none of the commits `has` contains are no part of the task anymore. This is the only
+/// place that decides that.
 pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<NewCommit>, Error> {
     let known = &history.commits_by_hand;
     if known.is_empty() || has.is_empty() {
@@ -102,7 +97,7 @@ pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<N
     Ok(kept.cloned().collect())
 }
 
-/// `base` is what the repository has of the base branch, if that is known.
+/// `base` is what the repository has of the base branch.
 fn look(
     repo: &Path,
     base: Option<Vec<String>>,
@@ -135,9 +130,8 @@ fn look(
         }) => Some(hashes(repo, &new(left))?),
         _ => None,
     };
-    // Nook commits what is left before it drops a task, and that drop can be refused.
+    // Nook commits what is left before it drops a task.
     let by = |hash: &String, is_by_nook: bool| match history.made_by.get(hash) {
-        // What a later run leaves says nothing about it.
         Some(&by) => by,
         None if later.contains(hash) && !is_by_nook => CommitBy::Person,
         None if after_agent.as_ref().is_some_and(|it| !it.contains(hash)) => CommitBy::Agent,
@@ -162,8 +156,8 @@ fn look(
     })
 }
 
-/// The newest commits of the branch `base` that `repo` has: here, and on GitHub as it was fetched
-/// last. Empty if there is no such branch.
+/// Returns the commit here, and the one on GitHub as fetched last. Empty if there is no such
+/// branch.
 pub(crate) fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error> {
     let [here, on_github] = ["heads", "remotes/origin"].map(|dir| format!("refs/{dir}/{base}"));
     let format = "--format=%(objectname)";
@@ -185,7 +179,6 @@ impl Range {
     }
 }
 
-/// The newest commit comes first.
 fn walk(repo: &Path, options: &[&str], range: &Range) -> Result<Vec<String>, Error> {
     let max = format!("--max-count={MAX_NAMED}");
     git(repo, ["-c", "log.showSignature=false", "log", "-z"])
@@ -196,10 +189,9 @@ fn walk(repo: &Path, options: &[&str], range: &Range) -> Result<Vec<String>, Err
         .entries()
 }
 
-/// Each commit, and whether nook made it.
 fn lines(repo: &Path, range: &Range) -> Result<Vec<(CommitLine, bool)>, Error> {
     let text = |text: &str| one_line(&text.chars().take(MAX_TEXT).collect::<String>());
-    // The text of a person is last, because it can have the separator in it.
+    // The text of a person can have the separator in it.
     let format = "--format=%H%x1f%(trailers:key=Nook-Task,valueonly)%x1f%an%x1f%s";
     walk(repo, &["--reverse", format], range)?
         .iter()
@@ -230,8 +222,7 @@ fn count(repo: &Path, range: &Range) -> Result<usize, Error> {
     count.map_err(|_| Error::git("rev-list", "unexpected output"))
 }
 
-/// What keeps the commits of `branch` from being taken over in the worktree of `git`: another
-/// branch is checked out, or something is not finished there.
+/// What keeps the commits of `branch` from being taken over.
 fn in_the_way(git: &TaskGit, branch: &str) -> Result<Option<String>, Error> {
     // First, because no branch is checked out during a rebase.
     if let Some(what) = unfinished(git.git_dir())? {
@@ -243,8 +234,7 @@ fn in_the_way(git: &TaskGit, branch: &str) -> Result<Option<String>, Error> {
     }
 }
 
-/// Fails unless the worktree of `git` has `branch` checked out and holds exactly its `commit`,
-/// besides what is `left_out`.
+/// Fails unless the worktree has `branch` checked out and holds exactly its `commit`.
 pub(crate) fn ensure_all_committed(
     git: &TaskGit,
     branch: &str,
@@ -257,8 +247,7 @@ pub(crate) fn ensure_all_committed(
     git.ensure_matches(commit, left_out)
 }
 
-/// A person waits for it, so one thread more asks Git at the same time. No
-/// [step](crate::run::git_step) may run this, because that Git would not be stopped with it.
+/// No [step](crate::run::git_step) may run this, because that Git would not be stopped with it.
 pub(crate) fn worktree_now(
     git: &TaskGit,
     branch: &str,
@@ -278,7 +267,6 @@ pub(crate) fn worktree_now(
     let more = uncommitted.len().saturating_sub(MAX_FILES);
     let files = uncommitted.iter().take(MAX_FILES);
     Ok(WorktreeNow {
-        // Two letters for how it changed and a space are before the path.
         uncommitted: files
             .map(|change| one_line(change.get(3..).unwrap_or(change)))
             .collect(),

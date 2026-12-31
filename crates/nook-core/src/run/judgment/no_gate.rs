@@ -1,5 +1,3 @@
-//! The task has no gate, so nothing was checked.
-
 use nook_protocol::event::{Signal, SignalKind};
 
 use super::Facts;

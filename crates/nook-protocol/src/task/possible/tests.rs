@@ -4,7 +4,6 @@ use super::ActionKind;
 use crate::task::samples::task;
 use crate::task::{BeforeResume, Task, TaskState};
 
-/// What the task allows, without what is not about it alone.
 fn allowed(task: &Task) -> Vec<ActionKind> {
     use ActionKind::{CorrectOther, CorrectSettings, OnGitHub, Wait};
     let all = ActionKind::VARIANTS.iter().copied();
@@ -13,7 +12,6 @@ fn allowed(task: &Task) -> Vec<ActionKind> {
         .collect()
 }
 
-/// A task whose conversation could not go on when a person resumed it from `state`.
 fn lost(state: TaskState, previous: TaskState) -> Task {
     Task {
         before_resume: Some(Box::new(BeforeResume {

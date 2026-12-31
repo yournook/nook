@@ -1,5 +1,4 @@
-//! When a task starts: its priority and the tasks that it waits for, in the dialog for a new
-//! task and in the one that changes a task that has not started.
+//! When a task starts: its priority and the tasks that it waits for.
 
 use std::collections::BTreeSet;
 
@@ -26,16 +25,13 @@ pub(crate) fn turned(priority: Priority, forward: bool) -> Priority {
     }
 }
 
-/// What a dialog says about when its task starts.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Schedule {
     pub(crate) priority: Priority,
-    /// The tasks that it waits for.
     pub(crate) after: BTreeSet<TaskId>,
-    /// Both as they were when the dialog was opened.
+    /// As they were when the dialog was opened.
     first: (Priority, BTreeSet<TaskId>),
-    /// The list to choose those tasks from, while it is open.
     pub(crate) list: Option<TaskList>,
 }
 
@@ -43,12 +39,10 @@ pub(crate) struct Schedule {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct TaskList {
     pub(crate) find: Field,
-    /// The task that is marked. The board can change while the list is open, so its place
-    /// would not do. If it is not in the list, the first one is marked.
+    /// The task that is marked, or the first one if it is not in the list. Its place would not do,
+    /// because the board can change while the list is open.
     pub(crate) at: Option<TaskId>,
-    /// The first row that is shown.
     pub(crate) first: usize,
-    /// What was chosen when the list was opened.
     before: BTreeSet<TaskId>,
 }
 
@@ -97,8 +91,7 @@ impl Form {
     }
 }
 
-/// Those of `tasks` that have what the user looks for in their number, title, or state, the
-/// newest first.
+/// Looks in their number, title, and state. The newest comes first.
 pub(crate) fn matching<'a>(tasks: impl Iterator<Item = &'a Task>, find: &str) -> Vec<&'a Task> {
     let wanted = fold(find.trim());
     let matches = |task: &&Task| {
@@ -111,9 +104,8 @@ pub(crate) fn matching<'a>(tasks: impl Iterator<Item = &'a Task>, find: &str) ->
 }
 
 impl App {
-    /// The tasks that the list of `form` shows, the newest first: those that match what the
-    /// user looks for. A closed one is only there if the task waits for it already, because
-    /// there is nothing to wait for.
+    /// A closed one is only there if the task waits for it already, because there is nothing to
+    /// wait for.
     pub(crate) fn tasks_to_wait_for(&self, form: &Form) -> Vec<&Task> {
         let schedule = &form.schedule;
         let find = schedule.list.as_ref().map_or("", |list| list.find.text());
@@ -177,8 +169,7 @@ impl App {
         form.error = self.circle(form);
     }
 
-    /// The tasks that would wait for each other with what is chosen in `form`. Nothing waits
-    /// for a new task yet, so it is in no circle.
+    /// Nothing waits for a new task yet, so it is in no circle.
     fn circle(&self, form: &Form) -> Option<String> {
         let live = &self.spaces.shown().live;
         let after: Vec<TaskId> = form.schedule.after.iter().copied().collect();
@@ -189,8 +180,7 @@ impl App {
         ))
     }
 
-    /// Those of the chosen tasks that were dropped or cleaned, in the dialog that changes a
-    /// task. It does not start as long as it waits for them.
+    /// A task does not start as long as it waits for one that was dropped or cleaned.
     pub(crate) fn given_up(&self, form: &Form) -> Vec<(TaskId, TaskState)> {
         if !matches!(form.purpose, Purpose::Act(Action::Change, _)) {
             return Vec::new();
@@ -203,8 +193,7 @@ impl App {
             .collect()
     }
 
-    /// Takes the tasks that were dropped or cleaned out of what the task waits for. The
-    /// user still confirms that.
+    /// The user still confirms that.
     pub(crate) fn take_given_up_away(&self, form: &mut Form) {
         for (task, _) in self.given_up(form) {
             form.schedule.after.remove(&task);

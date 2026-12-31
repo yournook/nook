@@ -1,14 +1,10 @@
-//! The tests in a Rust file.
+//! The tests are found in the tokens of the file and not in its syntax tree. The arguments of a
+//! macro such as `proptest!` have no syntax tree, syntax that is newer than this program does not
+//! matter, and a parser calls itself for nested code, so a file that an agent wrote could exhaust
+//! the stack and end the daemon.
 //!
-//! The tests are found in the tokens of the file and not in its syntax tree, for three reasons. The
-//! arguments of a macro such as `proptest!` have tokens but no syntax tree. Syntax that is newer
-//! than this program does not matter. And a parser calls itself for nested code, so a file that an
-//! agent wrote could exhaust the stack and end the daemon.
-//!
-//! A test is a function with an attribute whose last part ends in `test`, such as `#[test]`,
-//! `#[tokio::test]`, or `#[rstest]`, or with `#[test_case]` or `#[quickcheck]`. Every function in
-//! `quickcheck!` is one too. A function is one test, however many such attributes it has, and the
-//! [`cases`] that it runs with are in it. These count as its assertions:
+//! A function is one test, however many attributes such as `#[tokio::test]` or `#[test_case]` it
+//! has, and the [`cases`] that it runs with are in it. These count as its assertions:
 //!
 //! - A macro whose name starts with `assert`, `debug_assert`, or `prop_assert`.
 //! - `panic!` and `unreachable!`, which fail the test from a branch.
@@ -17,9 +13,6 @@
 //!
 //! `unwrap`, `expect`, and `?` do not count. Tests use them mostly to prepare something, so tidying
 //! up a test would often be a signal.
-//!
-//! The conditions of a test are its own and those of everything around it: its modules, a macro,
-//! and the file.
 
 mod cases;
 
@@ -28,12 +21,11 @@ use std::borrow::Cow;
 pub use nook_test_reader::{Test as RustTest, TestFile as RustFile};
 use proc_macro2::{Delimiter, Group, Span, TokenStream, TokenTree};
 
-/// How many brackets may be nested, so that the functions here that call themselves do not exhaust
-/// the stack.
+/// The functions here that call themselves must not exhaust the stack.
 const MAX_DEPTH: usize = 128;
 
-/// How many bytes the conditions of all tests of a file may take. Each test has a copy of those
-/// around it, so a small file could otherwise fill the memory.
+/// In bytes, for all tests of a file. Each test has a copy of those around it, so a small file
+/// could otherwise fill the memory.
 const MAX_CONDITIONS: usize = 16 * 1024 * 1024;
 
 const ASSERTION_MACROS: [&str; 3] = ["assert", "debug_assert", "prop_assert"];
@@ -44,7 +36,7 @@ pub(crate) fn is_rust(path: &str) -> bool {
     extension.is_some_and(|extension| extension.eq_ignore_ascii_case("rs"))
 }
 
-/// In the order of the file, or why they cannot be found.
+/// In the order of the file.
 pub(crate) fn tests_in(source: &str) -> Result<Vec<RustTest>, String> {
     let source = without_shebang(source);
     let tests = match source.parse::<TokenStream>() {
@@ -64,8 +56,7 @@ pub(crate) fn tests_in(source: &str) -> Result<Vec<RustTest>, String> {
     tests
 }
 
-/// Leaves out the text of a first line such as `#!/usr/bin/env cargo`, but not its line break, so
-/// that the line numbers stay the same.
+/// Keeps the line break of the line that it leaves out, so that the line numbers stay the same.
 fn without_shebang(source: &str) -> &str {
     let source = source.trim_start_matches('\u{feff}');
     match source.strip_prefix("#!") {
@@ -89,10 +80,9 @@ fn is_too_deep(tokens: &TokenStream) -> bool {
     false
 }
 
-/// Adds the tests in `tokens`, which are in `module` of the file and under `conditions`, to
-/// `tests`. Macros are searched like any other code. `in_quickcheck` is whether `tokens` are the
-/// arguments of `quickcheck!`, which makes a test of every function. `left` is how many bytes the
-/// conditions of further tests may take.
+/// Macros are searched like any other code. `in_quickcheck` is whether `tokens` are the arguments
+/// of `quickcheck!`, which makes a test of every function. `left` is how many bytes the conditions
+/// of further tests may take.
 fn find(
     tokens: TokenStream,
     module: &str,
@@ -210,13 +200,10 @@ fn both<'a>(outer: &'a [String], own: &[String]) -> Cow<'a, [String]> {
 }
 
 struct Attribute {
-    /// The last part of its path, such as `test` in `#[tokio::test]`, but `case` in
-    /// `#[case::label]`.
+    /// The last part of its path, but `case` in `#[case::label]`.
     name: String,
-    /// What follows `case` in its path.
     label: Option<String>,
     span: Span,
-    /// What is in the parentheses after its name.
     arguments: TokenStream,
     /// The condition of the `cfg_attr` that it is in.
     condition: Option<String>,
@@ -237,8 +224,7 @@ impl Attribute {
         self.name.ends_with("test") || self.name == "quickcheck" || self.makes_a_case()
     }
 
-    /// Whether the function runs once more because of it. test-case has `case` as another name of
-    /// `test_case`.
+    /// test-case has `case` as another name of `test_case`.
     fn makes_a_case(&self) -> bool {
         matches!(&*self.name, "case" | "test_case" | "test_matrix")
     }
@@ -248,8 +234,8 @@ impl Attribute {
     }
 }
 
-/// Adds the attribute with the content `tokens` to `attributes`, and instead of a `cfg_attr` those
-/// in it. `condition` is that of the `cfg_attr` around it.
+/// Adds, instead of a `cfg_attr`, the attributes in it. `condition` is that of the `cfg_attr`
+/// around it.
 fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut Vec<Attribute>) {
     let mut name: Option<String> = None;
     let mut label = None;
@@ -292,8 +278,7 @@ fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut
     }));
 }
 
-/// The attributes such as `#![cfg(unix)]` at the beginning of `tokens`, which belong to what
-/// `tokens` are in.
+/// Attributes such as `#![cfg(unix)]`, which belong to what `tokens` are in.
 fn inner_attributes(tokens: &[TokenTree]) -> Vec<Attribute> {
     let mut attributes = Vec::new();
     for [hash, mark, content] in tokens.as_chunks::<3>().0 {
@@ -324,7 +309,7 @@ fn conditions_of(attributes: &[Attribute]) -> Vec<String> {
 fn conditions_of_test(attributes: &[Attribute]) -> Vec<String> {
     let mut conditions = conditions_of(attributes);
     conditions.extend(ignored_under(attributes));
-    // It is a test if one of these holds, so together they are one condition.
+    // It is a test if one of these holds.
     let test: Option<Vec<&str>> = { attributes.iter() }
         .filter(|a| a.makes_a_test())
         .map(|a| a.condition.as_deref())
@@ -340,7 +325,7 @@ fn ignored_under(attributes: &[Attribute]) -> Vec<String> {
         .collect()
 }
 
-/// The conditions in `tokens` have commas between them and all have to hold.
+/// The conditions have commas between them and all have to hold.
 fn add_conditions(tokens: TokenStream, conditions: &mut Vec<String>) {
     for part in parts(tokens) {
         match part.as_slice() {
@@ -353,7 +338,7 @@ fn add_conditions(tokens: TokenStream, conditions: &mut Vec<String>) {
     }
 }
 
-/// Line breaks, a comma at the end, and the order of what is in `all` or `any` make no difference.
+/// Line breaks, a comma at the end, and the order in `all` or `any` make no difference.
 fn text(condition: &[TokenTree]) -> String {
     match condition {
         [TokenTree::Ident(name), TokenTree::Group(group)] => {

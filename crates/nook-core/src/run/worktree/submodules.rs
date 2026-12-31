@@ -1,19 +1,12 @@
 //! Whether the commits in the submodules of a worktree can be found again once it is gone.
 //!
-//! The repository of a submodule is in the Git directory of the worktree, or in the submodule
-//! itself, and goes with the worktree. So each commit in it that has a name must be somewhere else:
-//! on a remote, as far as a remote-tracking branch says, or in a submodule of the repository
-//! itself. Or the setup [brought it in](nook_protocol::event::WorktreePrepared::in_submodules)
-//! before any agent, or one that leads to it. In a shallow clone, often no remote-tracking branch
-//! does. What the repository names for a submodule proves nothing, also not at the start of the
-//! task, because that can be the work of another agent. A name is a branch, a tag, a stash or any
-//! other ref, what is checked out, each entry of a reflog, and what Git [notes](super::commits)
-//! besides. If nobody can tell, the worktree stays. So does one with a repository that needs the
-//! objects of another one that goes, because the teardown could delete those: a commit that
-//! somebody makes meanwhile could then not be pushed anymore.
-//!
-//! What Git [put aside](commits::put_aside) in the worktree itself is nowhere else either, so the
-//! same check looks at that.
+//! The repository of a submodule goes with the worktree. So each commit in it that has a name must
+//! be somewhere else: on a remote, as far as a remote-tracking branch says, or in a submodule of
+//! the repository itself. Or the setup [brought it
+//! in](nook_protocol::event::WorktreePrepared::in_submodules) before any agent, or one that leads
+//! to it. What the repository names for a submodule proves nothing, because that can be the work of
+//! another agent. A name is any ref, what is checked out, each entry of a reflog, and what Git
+//! [notes](super::commits) besides. If nobody can tell, the worktree stays.
 //!
 //! An agent can write the settings of a submodule, and they can name programs. The commands here
 //! only read refs, commits, and the index, for which Git runs none, and they fetch nothing.
@@ -40,14 +33,12 @@ use crate::system::paths::{NookDir, is_there};
 
 const MODULES: &str = "modules";
 
-/// The file with the objects of a repository that names other directories with some.
+/// The file that names other directories with objects.
 const ALTERNATES: &str = "info/alternates";
 
 /// The status with which Git ends if it only says how a command is used.
 const WRONG_USAGE: i32 = 129;
 
-/// What a person can always do with `worktree` of the repository `common_dir`, also if nobody can
-/// tell what would be lost.
 fn give_up(common_dir: &Path, worktree: &Path) -> String {
     format!(
         "if you need nothing that only the worktree has, such as changes that are not committed, \
@@ -57,8 +48,8 @@ fn give_up(common_dir: &Path, worktree: &Path) -> String {
     )
 }
 
-/// The settings of the repository of a submodule name its files, which may be gone, so the command
-/// names them anew.
+/// The settings of a submodule name the directory of its files, which may be gone, so the command
+/// names one.
 pub(super) fn git_in(repository: &Path) -> String {
     format!("git --git-dir={} --work-tree=.", quoted(repository))
 }
@@ -81,14 +72,13 @@ fn quoted(path: &Path) -> String {
 
 /// Fails if removing the worktree of `git` could lose what Git put aside in it, a commit in a
 /// submodule, or something that is staged in one that is no longer in its place. Also fails if one
-/// needs the objects of another repository that goes. `submodules` are the paths of those that are
-/// filled in, also in other submodules. `before` are the commits that the setup
-/// [brought in](nook_protocol::event::WorktreePrepared::in_submodules). Nothing in the directory of
-/// nook, that of `keeper`, counts as somewhere else, because nook deletes the temporary files and
-/// the worktrees there.
+/// needs the objects of another repository that goes. `submodules` are those that are filled in,
+/// also in other submodules. `before` are the commits that the setup [brought
+/// in](nook_protocol::event::WorktreePrepared::in_submodules). Nothing in the directory of nook
+/// counts as somewhere else, because nook deletes the temporary files and the worktrees there.
 ///
-/// The error is [`Error::Refused`] unless Git failed in one of the submodules, or a file in there
-/// could not be read. Those can be over in a moment.
+/// The error is [`Error::Refused`] unless Git failed or a file could not be read. Those can be over
+/// in a moment.
 pub(super) fn check(
     git: &TaskGit,
     submodules: &[PathBuf],
@@ -103,7 +93,7 @@ pub(super) fn check(
 pub(super) struct Seen {
     /// Where `git submodule` puts them. The others are known only if a commit names them.
     modules: PathBuf,
-    /// What each one has, or `None` if nobody can tell.
+    /// `None` if nobody can tell.
     repositories: BTreeMap<PathBuf, Option<Unknown>>,
 }
 
@@ -116,8 +106,7 @@ struct Unknown {
 }
 
 impl Seen {
-    /// `index` is as for [`TaskGit::open`]. As in [`check`], nothing in the directory of `nook`
-    /// counts as somewhere else.
+    /// As in [`check`], nothing in the directory of `nook` counts as somewhere else.
     pub(super) fn now(nook: &NookDir, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let git = TaskGit::open(worktree, index)?;
         let git_dir = canonical(git.git_dir());
@@ -144,10 +133,9 @@ impl Seen {
         })
     }
 
-    /// The commits with a name that a setup brought in which ran between `before` and this, before
-    /// any agent. It counts as a whole for each repository whether it was there before. If it was,
-    /// a person can have worked in it, also during the setup, so nothing in it is from the setup.
-    /// If it was not, everything in it is, and so is all that this leads to.
+    /// Each repository counts as a whole. If it was there before, a person can have worked in it,
+    /// also during the setup, so nothing in it is from the setup. If it was not, everything in it
+    /// is, and so is all that this leads to.
     pub(super) fn brought_since(&self, before: &Self) -> BTreeSet<String> {
         let mut theirs = HashSet::new();
         for (path, had) in &before.repositories {
@@ -167,9 +155,8 @@ impl Seen {
     }
 }
 
-/// Makes Git forget `worktree`, whose directory is gone, if its Git directory has nothing that
-/// would be lost, for which `before` is as for [`check`]. Git itself would not look. The caller
-/// holds the [`ProjectLock`](crate::system::lock::ProjectLock). Returns what could not be deleted.
+/// Fails if something would be lost: Git itself would not look. The caller holds the
+/// [`ProjectLock`](crate::system::lock::ProjectLock). Returns what could not be deleted.
 pub(super) fn remove_gone(
     repo: &Path,
     worktree: &Path,
@@ -233,7 +220,6 @@ fn check_in(
     let mut not_lost = own.chain(others);
     loop {
         lost.retain(|(_, _, commits)| !commits.is_empty());
-        // Usually nothing is left to look for.
         let Some((repository, name, commits)) = lost.first() else {
             return Ok(());
         };
@@ -263,9 +249,8 @@ fn cannot_tell(name: &str, error: &Error) -> String {
     format!("nobody can tell whether everything in {name} is somewhere else too: {error}")
 }
 
-/// Also those of submodules whose files are gone, each with what it is called in an error.
-/// `git_dir` is the canonical Git directory of the worktree. Fails with the reason if nobody can
-/// tell.
+/// The repositories of submodules whose files are gone count too. Each comes with what it is called
+/// in an error. `git_dir` is canonical. Fails if nobody can tell.
 fn repositories_of(
     worktree: &Path,
     git_dir: &Path,
@@ -316,9 +301,9 @@ fn only_there(repository: &Path, name: &str, commits: &[String]) -> String {
     )
 }
 
-/// Says why the `repository` of the submodule `name` needs objects that the teardown could delete,
-/// if it does, and what a person can do: others than its own in one of the directories `going`.
-/// Fails if its own are in one of those, but not in one of `with_worktree`.
+/// Says why the `repository` needs objects, others than its own, in one of the directories `going`,
+/// which the teardown could delete. Fails if its own are in one of those, but not in one of
+/// `with_worktree`.
 fn needs(
     repository: &Path,
     name: &str,
@@ -350,9 +335,7 @@ fn needs(
     }))
 }
 
-/// The commits `before` and all that they lead to, as far as the `repository` has them. A commit
-/// names those before it, so nobody can add one to them later. And in a repository that the setup
-/// made, nobody else had made one of them.
+/// A commit names those before it, so nobody can add one to them later.
 fn led_to(before: &[String], repository: &Path) -> Result<HashSet<String>, Error> {
     let mut list = git_of(repository, &["rev-list", "--ignore-missing"]).args(before);
     let output = list.output()?;
@@ -368,11 +351,9 @@ fn lines_of(text: &str) -> HashSet<String> {
     text.lines().map(str::to_owned).collect()
 }
 
-/// Those that have a name there, the newest first. A remote in one of the directories `going` does
-/// not count.
+/// The newest commit is first. A remote in one of the directories `going` does not count.
 fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>, Error> {
     let git = |args: &[&str]| git_of(repository, args);
-    // Where the refs and the reflogs are, in the one format or in the other.
     for names in ["refs", "logs", "reftable"] {
         ensure_readable(&repository.join(names))?;
     }
@@ -421,8 +402,8 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
     Ok(commits.text()?.lines().map(str::to_owned).collect())
 }
 
-/// Whether the remote at `url` stays if the directories `going` go. One on this machine has to be
-/// there now, and it has to be clear which repository Git would use.
+/// A remote on this machine has to be there now, and it has to be clear which repository Git would
+/// use.
 fn is_elsewhere(url: &str, going: &[PathBuf]) -> bool {
     let is_word = |text: &str| {
         let is_part = |char: char| char.is_ascii_alphanumeric() || "+-.".contains(char);
@@ -450,8 +431,8 @@ fn is_elsewhere(url: &str, going: &[PathBuf]) -> bool {
     repository.is_some_and(|repository| is_whole_without(&repository, going))
 }
 
-/// `None` if there is none, or if it is not clear which Git would use. That is so for a file, which
-/// can lead to any other place.
+/// `None` also if it is not clear which repository Git would use, as for a file, which can lead to
+/// any other place.
 fn repository_at(path: &str) -> Option<PathBuf> {
     // Where Git looks for it, in this order.
     for end in ["/.git", "", ".git/.git", ".git"] {
@@ -470,8 +451,7 @@ fn repository_at(path: &str) -> Option<PathBuf> {
     None
 }
 
-/// Whether `repository` is still there with all its objects if the directories `going` go. It can
-/// borrow some from another one, as after `git clone --shared`.
+/// A repository can borrow objects from another one, as after `git clone --shared`.
 fn is_whole_without(repository: &Path, going: &[PathBuf]) -> bool {
     objects_of(repository).is_ok_and(|needed| are_whole_without(repository, needed, going))
 }
@@ -517,9 +497,9 @@ fn is_in(path: &Path, dirs: &[PathBuf]) -> bool {
     dirs.iter().any(|dir| path.starts_with(dir))
 }
 
-/// The commits that `repository` still has if the directories `going` go, and that its refs, and
-/// what is checked out there, lead to. What is checked out in another worktree of it does not
-/// count, because that can be the one that goes. None if it does not stay whole.
+/// The commits to which the refs and what is checked out lead. What is checked out in another
+/// worktree does not count, because that can be the one that goes. None if the repository does not
+/// stay whole.
 fn commits_of(repository: &Path, going: &[PathBuf]) -> Result<HashSet<String>, Error> {
     if !are_whole_without(repository, objects_of(repository)?, going) {
         return Ok(HashSet::new());
@@ -527,7 +507,6 @@ fn commits_of(repository: &Path, going: &[PathBuf]) -> Result<HashSet<String>, E
     commits_in(repository, &["--single-worktree", "--all"])
 }
 
-/// Nothing if it fails.
 fn listed_commits(repository: &Path, args: &[&str]) -> HashSet<String> {
     commits_in(repository, args).unwrap_or_default()
 }
@@ -545,8 +524,7 @@ pub(super) fn git_of(repository: &Path, args: &[&str]) -> Git {
         .env(PROTOCOLS, "")
 }
 
-/// Also those of submodules in them. The name of a submodule can have slashes, so they are not all
-/// directly in it.
+/// The name of a submodule can have slashes, so not every repository is directly in `modules`.
 fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
     let mut found = Vec::new();
     for dir in dirs_in(modules)? {
@@ -570,7 +548,7 @@ pub(super) fn dirs_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
     Ok(entries.into_iter().map(|(path, _)| path).collect())
 }
 
-/// Each with whether it is a directory and no link. Nothing if there is no `dir`.
+/// Each entry comes with whether it is a directory and no link.
 fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
     let failed = |error| file_error(dir, &error);
     let entries = match fs::read_dir(dir) {
@@ -586,8 +564,8 @@ fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
     Ok(found)
 }
 
-/// Fails if a file in `dir` or below it cannot be read. Git leaves out such a ref or reflog, says
-/// at most a warning, and ends as if there was none.
+/// Git leaves out a ref or reflog that it cannot read, says at most a warning, and ends as if there
+/// was none. So this fails for such a file.
 pub(super) fn ensure_readable(dir: &Path) -> Result<(), Error> {
     for (path, is_dir) in entries_in(dir)? {
         if is_dir {

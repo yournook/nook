@@ -1,5 +1,4 @@
-//! The parts that every screen is built from, as `docs/terminal-ui-design.md`
-//! describes them: rows, buttons, boxes, and chosen rows.
+//! The parts that every screen is built from, as `docs/terminal-ui-design.md` describes them.
 
 use std::borrow::Cow;
 use std::ops::RangeInclusive;
@@ -14,14 +13,14 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 
-/// What decides how a part looks, apart from the part itself.
+/// Decides how a part looks.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Look {
     pub(crate) theme: Theme,
     pub(crate) pointer: Option<Position>,
     /// One for the whole drawing, so that all marks turn together.
     pub(crate) motion: Motion,
-    /// Whether the last row lists keys. Without it, a message is there and not above it.
+    /// Without the list of keys, a message is in the last row and not above it.
     pub(crate) has_hints: bool,
 }
 
@@ -31,7 +30,7 @@ impl Look {
     }
 }
 
-/// Something that can be done now. A click on it is the same as its key.
+/// A click on it is the same as its key.
 #[derive(Debug, Clone)]
 pub(crate) struct Button {
     press: Press,
@@ -39,7 +38,7 @@ pub(crate) struct Button {
     name: Cow<'static, str>,
     fill: Option<Hue>,
     hue: Option<Hue>,
-    /// Whether its key only says why it cannot be done now. Its name says so too.
+    /// Its key only says why it cannot be done now. Its name says so too.
     is_dim: bool,
 }
 
@@ -59,7 +58,7 @@ impl Button {
         }
     }
 
-    /// One for `action`, with the key that it has in `keys`.
+    /// It has the key of `action` in `keys`.
     pub(crate) fn of(keys: &Keys, action: KeyAction, name: impl Into<Cow<'static, str>>) -> Self {
         Self::new(Press::Do(action), keys::label(keys, action), name)
     }
@@ -127,13 +126,12 @@ pub(crate) fn control(letter: char) -> KeyEvent {
     KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL)
 }
 
-/// The width of a text as the buffer counts it.
+/// As the buffer counts it.
 pub(crate) fn columns(text: &str) -> u16 {
     u16::try_from(width(text)).unwrap_or(u16::MAX)
 }
 
-/// The first row to show of a list with `total` rows and `room` for some of them, so that
-/// the rows `kept` are in view. It moves as little as it can from `first`.
+/// The rows `kept` are in view. It moves as little as it can from `first`.
 pub(crate) fn scrolled(
     first: usize,
     kept: Option<RangeInclusive<usize>>,
@@ -147,8 +145,7 @@ pub(crate) fn scrolled(
     })
 }
 
-/// How many of the `total` rows of a list are above and below the `room` rows from `first`,
-/// for [`Ui::hint`](crate::ui::Ui::hint). Empty if all of them are in view.
+/// For [`Ui::hint`](crate::ui::Ui::hint). Empty if all of the rows are in view.
 pub(crate) fn out_of_view(first: usize, room: usize, total: usize) -> String {
     let below = total.saturating_sub(first + room);
     if first + below == 0 {
@@ -157,9 +154,8 @@ pub(crate) fn out_of_view(first: usize, room: usize, total: usize) -> String {
     format!("↑ {first}  ↓ {below} more")
 }
 
-/// The rows of `error`, and how many of the `rows` of a list are left for it. The
-/// error has the row below the list, and as many of the list as it needs, as long as
-/// one of them is left.
+/// Also returns how many of the `rows` of the list are left. The error has the row below the list,
+/// and as many of the list as it needs, as long as one of them is left.
 pub(crate) fn error_below_list(error: Option<&str>, width: u16, rows: u16) -> (Vec<String>, u16) {
     let Some(error) = error else {
         return (Vec::new(), rows);

@@ -20,7 +20,6 @@ fn commit(hash: &str, by: CommitBy) -> NewCommit {
     NewCommit { line, by }
 }
 
-/// Only new commits, by these.
 fn new(by: &[CommitBy]) -> ByHand {
     ByHand {
         commits: by.iter().map(|&by| commit("c1", by)).collect(),
@@ -31,7 +30,6 @@ fn new(by: &[CommitBy]) -> ByHand {
     }
 }
 
-/// A repository with one commit, the branch `nook/1` that is checked out, and what was recorded.
 struct Branch {
     _home: TempHome,
     repo: TestRepo,
@@ -66,7 +64,6 @@ impl Branch {
         self.repo.head()
     }
 
-    /// The gates ran on the commit of the branch.
     fn record(&mut self) {
         let (commit, created) = (self.repo.head(), true);
         let kept = kept(self.repo.path(), &self.history(), &[&commit]).unwrap();
@@ -90,7 +87,6 @@ impl Branch {
         self.events.push(Event::StateChanged(change));
     }
 
-    /// The setup, the agent, or a gate begins.
     fn begin_step(&mut self) {
         let started = ProcessGroupStarted {
             pgid: 7,
@@ -108,13 +104,11 @@ impl Branch {
         self.events.push(Event::AgentStarted(started));
     }
 
-    /// The agent ends now, and the task with it.
     fn fail(&mut self) {
         self.leave(true);
         self.change(TaskState::Running, Trigger::AgentFailed);
     }
 
-    /// The agent ends now, and Nook records what it left. A gate begins.
     fn begin_gate(&mut self) {
         self.leave(true);
         self.change(TaskState::Running, Trigger::AgentSucceeded);
@@ -122,14 +116,12 @@ impl Branch {
         self.begin_step();
     }
 
-    /// The commits are known, and another run goes on with them, up to where its agent begins.
     fn retry(&mut self) {
         self.change(TaskState::Error, Trigger::Retry);
         self.note_all();
         self.begin_agent();
     }
 
-    /// Records what a look finds.
     fn note_all(&mut self) -> Option<ByHand> {
         self.note_with(Some("main"))
     }
@@ -144,7 +136,6 @@ impl Branch {
         self.note_all().unwrap()
     }
 
-    /// The hashes of the commits by hand of the task.
     fn listed(&self) -> Vec<String> {
         let commits = self.history().commits_by_hand.into_iter();
         commits.map(|commit| commit.line.hash).collect()
@@ -162,7 +153,6 @@ impl Branch {
         find(self.repo.path(), base, "nook/1", &self.history()).unwrap()
     }
 
-    /// Who made the commits, and whether the branch may have moved after the agent.
     fn by(&self) -> (Vec<CommitBy>, bool) {
         let found = self.look().unwrap();
         let by = found.commits.iter().map(|commit| commit.by);
@@ -172,7 +162,6 @@ impl Branch {
 
 #[test]
 fn who_made_a_commit_follows_from_where_the_branch_was_at_the_end_of_the_run() {
-    // The agent made the first, and the person the second.
     for (is_quiet, expected) in [
         (Some(true), [Agent, Person]),
         (Some(false), [Unknown, Unknown]),
@@ -209,13 +198,11 @@ fn only_the_work_of_an_agent_without_gates_is_not_from_after_the_run() {
     let mut branch = Branch::new();
     branch.begin_agent();
     branch.commit("first");
-    // Not known.
     assert_eq!(branch.by(), (vec![Unknown], true));
     branch.leave(true);
     assert_eq!(branch.by(), (vec![Agent], false));
 }
 
-/// The commit was there when Nook read the branch, but the agent had ended long before.
 #[test]
 fn a_commit_is_not_by_the_agent_if_the_branch_was_read_after_the_end_was_shown() {
     let mut branch = Branch::new();
@@ -223,7 +210,6 @@ fn a_commit_is_not_by_the_agent_if_the_branch_was_read_after_the_end_was_shown()
     branch.change(TaskState::Running, Trigger::AgentFailed);
     branch.commit("by whom?");
     branch.leave(true);
-    // It does not hold a planned start back, or no killed daemon could go on by itself.
     assert_eq!(branch.by(), (vec![Unknown], false));
     branch.commit("by a person");
     assert_eq!(branch.by(), (vec![Unknown, Person], true));
@@ -238,7 +224,6 @@ fn a_commit_during_a_setup_that_fails_is_not_by_the_agent() {
     branch.change(TaskState::Preparing, Trigger::PreparationFailed);
     assert_eq!(branch.by(), (vec![Unknown], true));
 
-    // Neither is it by that of the run before.
     let mut branch = Branch::new();
     branch.begin_agent();
     branch.fail();
@@ -256,7 +241,6 @@ fn a_commit_during_a_run_without_an_agent_is_not_by_the_agent() {
     branch.begin_agent();
     branch.fail();
     branch.change(TaskState::Error, Trigger::Recheck);
-    // Before the run has recorded what it takes over.
     branch.begin_step();
     branch.commit("by whom?");
     branch.leave(true);
@@ -274,7 +258,6 @@ fn the_teardown_of_a_task_that_has_ended_does_not_hide_who_made_a_commit() {
     assert_eq!(branch.by(), (vec![Person], true));
 }
 
-/// Goes back to `main` and commits there `on_main` times.
 fn go_on_with_main(branch: &Branch, on_main: usize) {
     branch.repo.git(&["checkout", "-q", "main"]);
     for number in 1..=on_main {
@@ -284,7 +267,6 @@ fn go_on_with_main(branch: &Branch, on_main: usize) {
     branch.repo.git(&["checkout", "-q", "nook/1"]);
 }
 
-/// The agent and then a person committed, and the person rebased both.
 #[test]
 fn a_rebase_brings_no_commit_of_the_base_branch_and_hides_who_made_the_others() {
     for is_recorded in [false, true] {
@@ -310,7 +292,6 @@ fn a_rebase_brings_no_commit_of_the_base_branch_and_hides_who_made_the_others() 
             commits,
             [("by the agent", Unknown), ("by a person", Unknown)]
         );
-        // Those of the base branch are part of the task once a run goes on with them.
         assert!(!branch.history().has_base_commits);
         branch.retry();
         assert!(branch.history().has_base_commits);
@@ -328,15 +309,12 @@ fn a_branch_that_only_caught_up_with_the_base_branch_has_no_commit_of_anybody() 
     assert_eq!(found.describe(), "newer commits of the base branch");
     assert_eq!((found.count, found.commits.len()), (0, 0));
     assert!(found.from_base && found.after_run);
-    // That stays while the base branch is not known, because they would look like those of somebody.
     branch.note();
     assert_eq!(branch.find(None).by_hand.as_deref(), Some(&found));
-    // What a person adds to that is theirs.
     branch.commit("by a person");
     assert_eq!(branch.look().unwrap().describe(), "1 commit by you");
 }
 
-/// GitHub merged something, and the person fetched that and nothing else.
 #[test]
 fn the_base_branch_is_also_known_as_it_was_fetched() {
     let mut branch = Branch::new();
@@ -364,13 +342,11 @@ fn nobody_is_named_for_a_commit_if_the_base_branch_is_not_known() {
         assert_eq!(found.describe(), "1 newer commit");
         assert!(!found.from_base);
     }
-    // That is no last word. Once the base branch is known, nobody has to ask anymore.
     branch.note_with(None);
     let found = branch.find(Some("main"));
     assert!(!found.without_base);
     let found = found.by_hand.unwrap();
     assert_eq!(found.describe(), "1 commit by you");
-    // And what was said about it with the base stays if that is not known for a while.
     branch.note();
     let found = branch.find(None);
     assert!(found.without_base && is_known(&found, &branch.history()));
@@ -380,7 +356,6 @@ fn nobody_is_named_for_a_commit_if_the_base_branch_is_not_known() {
     assert_eq!(by, [Person, Unknown]);
 }
 
-/// The base branch was not known until the next agent began.
 #[test]
 fn a_commit_that_nobody_was_named_for_does_not_become_that_of_the_next_agent() {
     let mut branch = Branch::new();
@@ -395,7 +370,6 @@ fn a_commit_that_nobody_was_named_for_does_not_become_that_of_the_next_agent() {
     assert_eq!(branch.by().0, [Unknown, Agent]);
 }
 
-/// A finding that is not true anymore says nothing about what comes after it.
 #[test]
 fn a_commit_that_was_undone_is_not_listed_and_is_the_same_once_it_is_back() {
     let mut branch = Branch::new();
@@ -412,7 +386,6 @@ fn a_commit_that_was_undone_is_not_listed_and_is_the_same_once_it_is_back() {
     branch.begin_agent();
     assert_eq!(branch.history().commits_by_hand, []);
 
-    // A person takes it back in after the agent has ended.
     branch.fail();
     branch.repo.git(&["reset", "-q", "--hard", &undone]);
     assert_eq!(branch.look(), Some(known));
@@ -448,7 +421,6 @@ fn a_branch_at_the_recorded_commit_and_one_that_is_gone_have_nothing_new() {
     let history = branch.history();
     let nothing = find(branch.repo.path(), Some("main"), "nook/2", &history).unwrap();
     assert_eq!(nothing.by_hand, None);
-    // Without a worktree, nothing says where the branch began.
     let empty = History::read(recorded([Event::TaskCreated(created("nook/1"))]));
     let nothing = find(branch.repo.path(), Some("main"), "nook/1", &empty).unwrap();
     assert_eq!(nothing.by_hand, None);
@@ -471,7 +443,6 @@ fn a_recorded_commit_that_git_does_not_have_is_an_error() {
     .unwrap_err();
 }
 
-/// Nook commits what is left before a drop, which can then be refused.
 #[test]
 fn nook_cannot_tell_whose_the_changes_in_its_own_commit_are() {
     let mut branch = Branch::new();
@@ -544,14 +515,12 @@ fn a_commit_stays_that_of_a_person_when_another_run_goes_on_with_it() {
     branch.retry();
     let kept = branch.history().commits_by_hand;
     assert_eq!(kept, both.commits[1..], "each is there once");
-    // The next run failed before its gates. Its branch has nothing newer than its end.
     branch.fail();
     assert_eq!(branch.by().0, [Agent, Person, Person]);
     branch.retry();
     let kept = branch.history().commits_by_hand;
     assert_eq!(kept, both.commits[1..], "and once after another run too");
 
-    // The recorded commit has both, also if the branch does not anymore.
     branch.record();
     branch.change(TaskState::Running, Trigger::AgentFailed);
     branch.repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
@@ -559,7 +528,6 @@ fn a_commit_stays_that_of_a_person_when_another_run_goes_on_with_it() {
     assert_eq!(found.lost, [both.commits[2].line.clone()]);
     branch.retry();
     assert_eq!(branch.history().commits_by_hand, both.commits[1..]);
-    // The next one has only the first.
     branch.record();
     assert_eq!(branch.history().commits_by_hand, both.commits[1..2]);
 }
@@ -574,7 +542,6 @@ fn a_commit_that_the_agent_dropped_is_not_one_of_the_task_once_its_work_is_recor
     let kept = branch.commit("by a person too");
     branch.retry();
     assert_eq!(branch.listed(), [&*dropped, &*kept]);
-    // It takes only one of them over, with another hash.
     branch.repo.git(&["reset", "-q", "--hard", &start]);
     branch
         .repo
@@ -608,7 +575,6 @@ fn a_commit_that_came_with_a_merge_and_one_that_git_has_deleted_are_told_apart()
     assert_eq!(branch.listed(), [""; 0]);
 }
 
-/// Its run ended before a commit was recorded.
 #[test]
 fn a_commit_that_was_undone_after_a_run_is_not_shown_as_one_of_the_task() {
     let mut branch = Branch::new();
@@ -620,7 +586,6 @@ fn a_commit_that_was_undone_after_a_run_is_not_shown_as_one_of_the_task() {
     branch.retry();
     branch.fail();
     assert!(!branch.history().has_base_commits);
-    // So many come after it that it is not named anymore.
     for number in 1..=100 {
         branch.commit(&format!("commit {number}"));
     }
@@ -633,7 +598,7 @@ fn a_commit_that_was_undone_after_a_run_is_not_shown_as_one_of_the_task() {
     assert_eq!(branch.listed(), [""; 0]);
 }
 
-/// Nobody found the commit after the last run, so nothing but the list says that it was there.
+/// Only the list of the task still says that the commit was there.
 #[test]
 fn a_look_that_finds_nothing_is_news_if_the_task_still_lists_a_commit() {
     let mut branch = Branch::new();
@@ -657,7 +622,6 @@ fn what_an_earlier_run_left_does_not_make_the_commits_of_a_later_agent_those_of_
     branch.fail();
     branch.retry();
     branch.commit("by the agent");
-    // The daemon was killed before it recorded where this run left the branch.
     branch.change(TaskState::Running, Trigger::AgentFailed);
     assert_eq!(branch.by(), (vec![Unknown], true));
 }

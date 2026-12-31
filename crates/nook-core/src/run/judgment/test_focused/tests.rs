@@ -5,8 +5,7 @@ use super::super::Facts;
 use super::super::tests::facts;
 use super::detect;
 
-/// The detail of each signal if `a_test.go` has `before` and then `after`, each after the
-/// package clause.
+/// `before` and `after` are what follows the package clause.
 fn found(before: &str, after: &str) -> Vec<String> {
     let read = |code: &str| {
         let language = language_of("a_test.go").expect("Go is known");
@@ -43,7 +42,6 @@ fn a_test_or_a_group_that_is_now_focused_is_one_signal() {
     assert_eq!(found(PLAIN, &test), [detail("\"Sum::adds two\"", 3)]);
     let group = PLAIN.replace("Describe", "FDescribe");
     assert_eq!(found(PLAIN, &group), [detail("Sum", 2)]);
-    // The tests are in the function, which can be in another file.
     let without_a_test = "var _ = FDescribe(\"Sum\", behavesLikeASum)";
     assert_eq!(found("", without_a_test), [detail("Sum", 2)]);
 }
@@ -60,7 +58,6 @@ fn a_focus_that_was_there_before_or_is_gone_is_no_signal() {
     ] {
         assert_eq!(found(&focused, &after), [""; 0], "{after}");
     }
-    // Another test than before.
     let other = PLAIN.replace("It(\"fails", "FIt(\"fails");
     assert_eq!(found(&focused, &other), [detail("Sum::fails", 4)]);
 }

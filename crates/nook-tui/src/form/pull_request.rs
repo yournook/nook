@@ -1,5 +1,3 @@
-//! The dialog that pushes a task and opens a pull request for it.
-
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::pull_request::Plan;
@@ -25,7 +23,7 @@ impl Form {
         plan.is_some_and(|plan| plan.target.pull_request.is_none())
     }
 
-    /// Takes in what GitHub says. What the user wrote stays.
+    /// What the user wrote stays.
     pub(super) fn take_pull_request_plan(&mut self, plan: Box<Plan>) {
         if self.text.text() == self.first {
             self.fill(&plan.title);
@@ -50,7 +48,7 @@ pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     })
 }
 
-/// What is pushed where, and what Nook writes into the pull request, or what is missing.
+/// Has what Nook writes into the pull request, or what is missing.
 pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let title = format!("Open a pull request for task {task}?");

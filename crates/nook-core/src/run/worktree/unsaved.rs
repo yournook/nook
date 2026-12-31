@@ -11,9 +11,8 @@ use crate::repository::prepared::made::{LeftOut, is_below};
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 
-/// Fails if a file is staged in the worktree of `git` and the commit of nook would have nothing of
-/// it, because the file is as in the last commit, gone, or ignored. What is `left_out` or below one
-/// of `ours` may go. `expected` is as for [`TaskGit::read_to_replace`].
+/// Fails if a file is staged and the commit of nook would have nothing of it, because the file is
+/// as in the last commit, gone, or ignored. What is `left_out` or below one of `ours` may go.
 pub(super) fn check_nothing_only_staged(
     git: &TaskGit,
     expected: &Expected,
@@ -53,9 +52,8 @@ fn changed(diff_index: Git) -> Result<Vec<String>, Error> {
         .entries()
 }
 
-/// A commit that somebody made in the worktree of `git` without a branch and then left, and that no
-/// ref leads to. Only the reflog of the worktree names it, which goes with the worktree. What an
-/// amend or a rebase replaced is none.
+/// A commit that somebody made in the worktree without a branch and then left, and that no ref
+/// leads to. What an amend or a rebase replaced does not count.
 pub(super) fn left_commit(git: &TaskGit) -> Result<Option<String>, Error> {
     let log = git.git(["reflog", "show", "--format=%gs", "HEAD"]).text()?;
     // The newest one is the first.

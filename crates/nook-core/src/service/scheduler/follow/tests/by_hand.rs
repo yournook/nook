@@ -1,5 +1,3 @@
-//! Tests of a pull request that a person opened by hand, and of a branch that they pushed to it.
-
 use nook_test_support::git;
 
 use super::*;
@@ -8,7 +6,6 @@ use crate::service::scheduler::by_hand::Round;
 mod merged;
 
 impl Fixture {
-    /// With `auto_pull_request` off.
     fn without_auto() -> Self {
         let fixture = Self::new();
         let settings = fixture.home.nook_dir().join("nook.toml");
@@ -17,7 +14,6 @@ impl Fixture {
         fixture
     }
 
-    /// Commits `file` in the worktree of task 1. Returns the commit.
     fn commit_by_hand(&self, file: &str) -> String {
         let worktree = self.task().worktree;
         fs::write(worktree.join(file), "by hand\n").unwrap();
@@ -26,7 +22,6 @@ impl Fixture {
         git(&worktree, &["rev-parse", "HEAD"])
     }
 
-    /// Pushes what the worktree of task 1 has, as a person does.
     fn push_by_hand(&self, args: &[&str]) {
         let ssh = self.home.path().join("github/bin/ssh");
         let ssh = format!("core.sshCommand={}", ssh.display());
@@ -35,7 +30,6 @@ impl Fixture {
         git(&self.task().worktree, &[&push, args, &to].concat());
     }
 
-    /// One round that looks for new commits.
     async fn look_for_commits(&self) {
         let scheduler = self.scheduler.clone();
         let registry =
@@ -45,7 +39,6 @@ impl Fixture {
         spawn_blocking(look).await.unwrap();
     }
 
-    /// Asks for the gates on what the branch of task 1 has now, as a person does who looked at it.
     async fn recheck(&self) {
         self.look_for_commits().await;
         let seen = Some(self.task().by_hand.unwrap().commit);
@@ -53,7 +46,6 @@ impl Fixture {
         taken.await.unwrap();
     }
 
-    /// The same, and returns the task once it has passed.
     async fn passes_with_it(&self) -> Task {
         self.recheck().await;
         let task = self.scheduler.wait(&project(), id(1)).await.unwrap();
@@ -62,7 +54,6 @@ impl Fixture {
         task
     }
 
-    /// What the daemon does after a run has passed, once.
     async fn nook_pushes(&self) {
         let scheduler = self.scheduler.clone();
         spawn_blocking(move || scheduler.push_unasked(&project(), id(1)))
@@ -71,7 +62,6 @@ impl Fixture {
     }
 }
 
-/// So does a second try, if the first one ended before Nook knew the pull request that it opened.
 #[tokio::test]
 async fn a_pull_request_that_is_open_since_the_user_confirmed_is_taken() {
     let fixture = Fixture::without_auto();
@@ -88,7 +78,6 @@ async fn a_pull_request_that_is_open_since_the_user_confirmed_is_taken() {
     assert_eq!(opened.await.unwrap().1.number, number);
 }
 
-/// The push of Nook finds the pull request, and has nothing to push.
 #[tokio::test]
 async fn a_pull_request_that_a_person_opened_is_followed_once_nook_pushes() {
     for has_auto in [false, true] {
@@ -115,7 +104,6 @@ async fn a_pull_request_that_a_person_opened_is_followed_once_nook_pushes() {
     }
 }
 
-/// GitHub can name the commit before the gates are over. Then what it says about the commit stays.
 #[tokio::test]
 async fn what_github_said_about_a_commit_before_it_passed_still_counts() {
     let mut fixture = Fixture::with_pull_request("echo ours > code").await;
@@ -138,7 +126,6 @@ async fn what_github_said_about_a_commit_before_it_passed_still_counts() {
     let answered = reviews
         .iter()
         .map(|it| (it.author.as_str(), it.is_answered));
-    // The person knew the first one when they pushed.
     assert_eq!(
         answered.collect::<Vec<_>>(),
         [("mika", true), ("kim", false)]
@@ -158,7 +145,6 @@ async fn a_branch_that_a_person_pushed_with_force_is_followed_after_c_and_p() {
     assert_eq!(fixture.task().pull_request.unwrap().commit, seen);
 }
 
-/// The pull request can have what a person did not mean to hand in yet, or what others pushed.
 #[tokio::test]
 async fn no_gate_starts_by_itself_for_what_was_pushed_by_hand() {
     for is_ours in [true, false] {

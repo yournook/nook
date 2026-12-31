@@ -9,7 +9,6 @@ use crate::event::{Decider, Decision, StateChanged, TaskCreated, Verdict};
 use crate::task::StoppedBy;
 use crate::task::TaskState::{self, Failed, NeedsReview, Passed, Running, Verifying};
 
-/// Applies `trigger` through the public constructors.
 fn apply(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     let reason = "because".to_owned();
     match from {
@@ -23,13 +22,12 @@ fn origins() -> impl Iterator<Item = Option<TaskState>> {
     std::iter::once(None).chain(TaskState::VARIANTS.iter().copied().map(Some))
 }
 
-/// The entries of the table in `formal/` that the code does not have yet, because a later
-/// issue adds them. An entry that the code has does not belong here.
+/// The entries of the table in `formal/` that the code does not have yet, because a later issue
+/// adds them.
 const OPEN: [&str; 0] = [];
 
-/// What is different between the lines of the two tables and is not named in `open`, and
-/// what is named there without being open. A line that refuses a trigger is open if `open`
-/// has the state or the trigger in it that the code does not know.
+/// What differs between the two tables and is not in `open`, and what is in `open` without being
+/// open. A line that refuses a trigger is open if its state or its trigger is in `open`.
 fn differences(in_lean: &str, in_rust: &str, open: &[&str]) -> Vec<String> {
     let lean: BTreeSet<&str> = in_lean.lines().collect();
     let rust: BTreeSet<&str> = in_rust.lines().collect();
@@ -85,8 +83,8 @@ fn an_entry_that_only_one_table_has_is_found_unless_it_is_named_as_open() {
     );
 }
 
-/// The rules of a task are proved about the table in `formal/`, which Lean writes into
-/// this file. A line there is a state, a trigger, and the next state.
+/// Lean writes the table that the proofs are about into this file. A line is a state, a trigger,
+/// and the next state.
 #[test]
 fn the_table_is_the_one_that_the_proofs_are_about() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../formal/table.txt");

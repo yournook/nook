@@ -174,7 +174,6 @@ async fn a_file_is_proposed_for_the_wanted_kinds_and_written_as_it_was_shown() {
     assert_eq!(added.nook_toml, Ok(NookToml::Created(chosen.path.clone())));
     assert_eq!(fs::read_to_string(chosen.path).unwrap(), text);
 
-    // It has a file now, so there is nothing to show.
     assert_eq!(propose(None).await.unwrap(), None);
     let refused = propose(Some(&["rust"])).await.unwrap_err().to_string();
     assert!(refused.contains("not needed anymore"), "{refused}");

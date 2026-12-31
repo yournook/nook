@@ -1,8 +1,6 @@
-//! The directory for the temporary files of one task, with a file that says whose it is.
-//!
-//! Every step gets it as `TMPDIR`, so that what a task made can be told from the files of the rest.
-//! nook removes only a directory with the file that names the task, and with it the configuration
-//! next to it that keeps the Git of the agent from pushing.
+//! The directory for the temporary files of one task, which every step gets as `TMPDIR`. nook
+//! removes only a directory with the file that names the task, and with it the configuration next
+//! to it that keeps the Git of the agent from pushing.
 
 pub(crate) mod gone;
 pub(crate) mod trash;
@@ -23,20 +21,18 @@ use crate::system::private;
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
 
-/// The file in the directory that names the task.
+/// The file that names the task.
 pub(crate) const MARK: &str = ".nook-task";
 
 const MARK_ENTRY: &CStr = c".nook-task";
 
-/// What [`MARK`] has.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Mark {
     project: String,
     task: u64,
 }
 
-/// Makes the directory of a task with its mark, or only what is missing. A program can have
-/// emptied the directory or made it read-only.
+/// Makes only what is missing. A program can have emptied the directory or made it read-only.
 pub(crate) fn create(nook: &NookDir, project: &ProjectName, id: TaskId) -> Result<PathBuf, Error> {
     let dir = nook.task_tmp(project, id);
     let failed = |error| Error::failed(format!("could not prepare {}", dir.display()), error);
@@ -61,25 +57,21 @@ pub(crate) fn create(nook: &NookDir, project: &ProjectName, id: TaskId) -> Resul
     Ok(dir)
 }
 
-/// Writes `contents` to a new file at `path`, in place of the one there. The agent can write in
-/// the directory, so this never writes through a link.
+/// The agent can write in the directory, so this never writes through a link.
 fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
     remove_all(path)?;
     let mut file = private::file().write(true).create_new(true).open(path)?;
     file.write_all(contents)
 }
 
-/// Removes the directory of a task with everything in it, and never follows a link in it.
-/// Returns `None` and leaves the directory if it does not have the mark of this task, because it
-/// may not be nook's. The [configuration for the Git](NookDir::git_config_of_agent) of its agent
-/// goes in each case.
+/// Never follows a link. `None`, and the directory stays, if it does not have the mark of this
+/// task, because it may not be nook's. The [configuration for the
+/// Git](NookDir::git_config_of_agent) of the agent goes in each case.
 ///
 /// If something cannot be deleted, the rest goes all the same. The mark goes last, so that the next
-/// call goes on, also if nook is killed meanwhile.
-///
-/// What nook has moved there out of the worktree goes only if it is [cleared](trash). The rest
-/// moves to where nothing deletes it, or stays with the mark if it cannot be moved. The caller
-/// holds the [`ProjectLock`](crate::system::lock::ProjectLock) of the project.
+/// call goes on, also if nook is killed meanwhile. What nook has moved there out of the worktree
+/// goes only if it is [cleared](trash). The rest moves to where nothing deletes it, or stays with
+/// the mark. The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock) of the project.
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName, id: TaskId) -> Option<Deletion> {
     let dir = nook.task_tmp(project, id);
     let mut deletion = Deletion::default();
@@ -110,8 +102,8 @@ pub(crate) fn remove(nook: &NookDir, project: &ProjectName, id: TaskId) -> Optio
     Some(deletion)
 }
 
-/// What nook has moved out of a worktree of the task and never deletes, as far as it is still
-/// there. What nook still decides about is not in it.
+/// What nook has moved out of a worktree of the task and never deletes. What nook still decides
+/// about is not in it.
 pub(crate) fn kept(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
     let dir = nook.task_tmp(project, id);
     let mut all = trash::all_kept(&dir);
@@ -119,9 +111,9 @@ pub(crate) fn kept(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<Pat
     all
 }
 
-/// Does with what nook has moved out of a worktree of the task what [`remove`] does, also if the
-/// directory has to stay longer. Returns what a person has to look at: what is kept, and each
-/// directory with something that could not be moved there. Under the same lock as [`remove`].
+/// Does what [`remove`] does with what was moved out of a worktree, also if the directory has to
+/// stay longer. Returns what a person has to look at: what is kept, and each directory with
+/// something that could not be moved there. Under the same lock as [`remove`].
 pub(crate) fn settle(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
     let dir = nook.task_tmp(project, id);
     let mut stuck = Vec::new();
@@ -143,7 +135,7 @@ pub(crate) fn settle(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<P
 /// Moves `dir`, which could not be deleted, into the directory of a task, so that its path is free
 /// and that [`remove`] tries again. Returns where it is.
 ///
-/// A link to a directory is refused, because what it leads to would stay where it is.
+/// A link is refused, because what it leads to would stay where it is.
 pub(crate) fn take_in(
     nook: &NookDir,
     project: &ProjectName,

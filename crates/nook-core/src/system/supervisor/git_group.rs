@@ -1,5 +1,5 @@
-//! Running git in a process group that somebody else started, so that it can be stopped together
-//! with the filters and other programs that it starts.
+//! Git joins the group of a step, so that it can be stopped together with the filters and other
+//! programs that it starts.
 
 use std::cell::RefCell;
 use std::fs::{self, File};
@@ -14,18 +14,18 @@ use crate::system::supervisor::Joining;
 struct Group {
     joining: Joining,
     id: u32,
-    /// The directory for the files that they print to.
+    /// For the files that the programs print to.
     printed: PathBuf,
 }
 
 thread_local! {
-    /// That of this thread. The calls of git are deep in functions that others use too. One that
-    /// did not get the group from there would not be stopped with it.
+    /// The group of this thread. The calls of git are deep in functions that others use too, and
+    /// one without the group would not be stopped with it.
     static GROUP: RefCell<Option<Group>> = const { RefCell::new(None) };
 }
 
-/// Does `work`, in which every git joins the process group `id`, also one that `work` does not
-/// start by itself. Once the group is being stopped, each further git fails to start.
+/// Every git in `work` joins the process group `id`. Once the group is being stopped, each further
+/// git fails to start.
 ///
 /// What git prints goes through files in the directory `printed`, which has to exist by then. A
 /// process that left the group could keep a pipe open, and `work` would wait for it.
@@ -62,7 +62,6 @@ pub(crate) fn start(command: &mut Command) -> io::Result<Child> {
     }
 }
 
-/// Like [`spawn::output_with`], but through files if this thread has a group.
 pub(crate) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
     let Some(Group { printed, .. }) = GROUP.with_borrow(Clone::clone) else {
         return spawn::output_with(command, input);

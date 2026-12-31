@@ -1,5 +1,3 @@
-//! Recording the worktree of a task in the event store.
-
 use nook_protocol::event::{Event, WorktreePrepared};
 
 use crate::Error;

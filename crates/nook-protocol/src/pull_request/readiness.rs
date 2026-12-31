@@ -1,12 +1,10 @@
-//! Whether the pull request of a task can be merged now, and if not, why.
+//! [`readiness`] is the only place that decides whether a pull request can be merged now. The card,
+//! the details, and `nook status` all say it in the words of [`Open`].
 //!
-//! [`readiness`] is the only place that decides it. The card, the details, and
-//! `nook status` all say it in the words of [`Open`].
-//!
-//! GitHub can name another commit than the one that Nook pushed last. Either it has not
-//! noticed that push yet, or somebody else pushed. The two are told apart when the answer
-//! arrives, with the help of [`was_there_before_the_last_push`]. A status that is recorded
-//! with another commit is therefore always about commits that Nook did not push.
+//! GitHub can name another commit than the one that Nook pushed last, because it has not noticed
+//! that push yet, or because somebody else pushed. [`was_there_before_the_last_push`] tells the two
+//! apart when the answer arrives. A status that is recorded with another commit is therefore always
+//! about commits that Nook did not push.
 
 use std::fmt;
 
@@ -19,20 +17,19 @@ use crate::task::TaskState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Readiness<'a> {
-    /// No pull request has the last commit of the task, or the task is not Passed: it works
-    /// again, waits for the user, or was closed without a merge.
+    /// No pull request has the last commit of the task, or the task is not Passed.
     NotPushed,
-    /// It needs the user, with the most important reason first.
+    /// The most important reason first.
     NeedsYou(Vec<Problem<'a>>),
     Open(Open),
     Merged,
 }
 
-/// An open pull request that needs nothing of the user.
+/// It needs nothing of the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Open {
-    /// Whether its branch on GitHub has commits that Nook did not push, so no gate checked
-    /// them. GitHub may merge it, but Nook does not.
+    /// Commits that Nook did not push, so no gate checked them. GitHub may merge them, but Nook
+    /// does not.
     pub has_other_commits: bool,
     pub checks: Checks,
     /// What else stops a merge, in words.
@@ -44,15 +41,13 @@ pub enum Checks {
     Run,
     /// GitHub has not decided yet about the last commit.
     Undecided,
-    /// It is in the merge queue, where GitHub runs them once more before it merges.
+    /// GitHub runs them once more in the merge queue before it merges.
     Queued,
     Passed,
-    /// The commit has none.
     None,
 }
 
 impl Open {
-    /// Whether Nook can let GitHub merge it now.
     #[must_use]
     pub fn can_be_merged(&self) -> bool {
         !self.has_other_commits
@@ -60,7 +55,6 @@ impl Open {
             && matches!(self.checks, Checks::Passed | Checks::None)
     }
 
-    /// Whether GitHub has yet to decide something about it.
     #[must_use]
     pub fn waits(&self) -> bool {
         matches!(
@@ -78,7 +72,6 @@ impl fmt::Display for Open {
             Checks::Queued => Some("▸ in the merge queue"),
             _ if self.can_be_merged() => Some("✓ ready to merge"),
             Checks::Passed => Some("✓ checks passed"),
-            // It has no checks that could have passed.
             Checks::None => None,
         };
         // The checks are those of the other commits, and a narrow card cuts the end.
@@ -89,7 +82,6 @@ impl fmt::Display for Open {
     }
 }
 
-/// How far `pull_request` is, from what GitHub said last. `commit` is that of the task.
 #[must_use]
 pub fn readiness<'a>(
     state: TaskState,
@@ -123,7 +115,7 @@ pub fn readiness<'a>(
     ))
 }
 
-/// How far `pull_request` is if nothing is wrong with it.
+/// How far it is if nothing is wrong with it.
 pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) -> Open {
     let mut checks = status.checks.iter();
     let runs = checks.any(|check| check.outcome == PullRequestCheckOutcome::Running);
@@ -160,13 +152,12 @@ pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) ->
     }
 }
 
-/// Whether `pull_request` is open and its branch has commits that Nook did not push.
 fn has_other_commits(pull_request: &PullRequest, status: &PullRequestStatus) -> bool {
     status.state == PullRequestState::Open && status.commit != pull_request.commit
 }
 
-/// What the user has to know about the commits of `pull_request` that Nook did not push, if
-/// it has some, and what they can do unless something is wrong with it.
+/// What the user has to know about commits that Nook did not push, and what they can do unless
+/// something is wrong with the pull request.
 #[must_use]
 pub fn about_other_commits(
     readiness: &Readiness<'_>,
@@ -183,8 +174,8 @@ pub fn about_other_commits(
     }
 }
 
-/// Whether `commit` was on the branch on GitHub before the last push of Nook, as far as the
-/// `events` of the task say: Nook pushed it, or GitHub named it last before that push.
+/// Whether Nook pushed `commit`, or GitHub named it last, before the last push of Nook, as far as
+/// the `events` say.
 #[must_use]
 pub fn was_there_before_the_last_push(events: &[RecordedEvent], commit: &str) -> bool {
     let mut named = None;

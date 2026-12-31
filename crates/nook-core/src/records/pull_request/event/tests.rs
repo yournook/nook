@@ -7,7 +7,7 @@ use crate::records::task::{Task, TaskState};
 use crate::service::protocol::Response;
 use crate::service::subscription::LiveTasks;
 
-/// The task moves on while Nook tries to push it, so the failure can come too late.
+/// The task moves on while Nook tries to push it.
 #[test]
 fn a_failed_push_is_kept_and_told_only_for_the_commit_of_a_passed_task() {
     use TaskState::{NeedsReview, Passed};
@@ -44,7 +44,6 @@ fn a_failed_push_is_kept_and_told_only_for_the_commit_of_a_passed_task() {
 
         let task = store.task(id).unwrap();
         assert_eq!(task.push_failed.as_ref(), expected, "{state:?}");
-        // An open screen has it from the event alone.
         let mut live = LiveTasks::default();
         for event in store.events(id).unwrap() {
             live.apply(Response::Event(Box::new(event)));
@@ -85,7 +84,6 @@ fn a_status_is_made_anew_if_something_else_became_known_about_the_pull_request()
         assert!(!recorded.unwrap());
     }
 
-    // Whatever else the task does has nothing to do with it.
     let seen = Task {
         state: TaskState::Running,
         ..now.clone()

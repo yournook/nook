@@ -1,5 +1,3 @@
-//! Drawing the dialogs that ask before something is done.
-
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
@@ -28,7 +26,7 @@ pub(crate) const VALUE_AT: u16 = 8;
 
 pub(crate) const FIND_AT: u16 = 5;
 
-/// The same as [`VALUE_AT`] in a dialog with a row for the priority, whose name is longer.
+/// Like [`VALUE_AT`], for a dialog with a row for the priority, whose name is longer.
 const VALUE_AT_LONG: u16 = 10;
 
 /// How many rows an error has at least.
@@ -43,8 +41,7 @@ pub(crate) fn centered(screen: Rect, width: u16, height: u16) -> Rect {
     }
 }
 
-/// Draws the open dialog of `app` in the middle of `screen`. Returns where the
-/// cursor belongs, if it has a field.
+/// Returns where the cursor belongs, if the dialog has a field.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     // Another window can cover what this one says.
     let is_on_top = app.top() == Top::Form;
@@ -161,7 +158,6 @@ fn draw_form(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> Optio
     cursor.filter(|_| !form.sending)
 }
 
-/// Writes `lines` into the first rows of `rest`, which it takes away.
 fn put_rows<'a>(
     ui: &mut Ui<'_>,
     rest: &mut Rect,
@@ -172,7 +168,6 @@ fn put_rows<'a>(
     }
 }
 
-/// The parts of a dialog that finds something in a list.
 pub(crate) struct Finder<'a> {
     pub(crate) ui: Ui<'a>,
     pub(crate) frame: Rect,
@@ -181,8 +176,8 @@ pub(crate) struct Finder<'a> {
     pub(crate) last: Rect,
 }
 
-/// Draws the frame of a dialog with a list in the middle of `screen`, and the `error` below the
-/// list, which gives it rows. Of the `height`, `other_rows` are not for the list.
+/// The `error` is below the list, which gives it rows. Of the `height`, `other_rows` are not for
+/// the list.
 pub(crate) fn finder<'a>(
     ui: &'a mut Ui<'_>,
     screen: Rect,
@@ -211,8 +206,7 @@ pub(crate) fn finder<'a>(
     })
 }
 
-/// Draws the row of a dialog with the field that finds something. Returns where the cursor
-/// belongs.
+/// Returns where the cursor belongs.
 pub(crate) fn find_row(
     ui: &mut Ui<'_>,
     mut row: Rect,
@@ -231,8 +225,7 @@ pub(crate) fn put_error(ui: &mut Ui<'_>, area: Rect, error: &[String]) {
     }
 }
 
-/// How many rows there are to type in, in a dialog of this width, if the screen has room
-/// for them.
+/// How many rows there are to type in, if the screen has room for them.
 fn field_rows(form: &Form, frame_width: u16) -> u16 {
     match form.purpose {
         Purpose::New => 7,
@@ -267,8 +260,7 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
     }
 }
 
-/// Draws a row of `form` that has a name in `area`. Returns where the cursor belongs, if it is
-/// there.
+/// Returns where the cursor belongs, if it is in this row.
 fn named_row(
     app: &App,
     form: &mut Form,
@@ -341,7 +333,7 @@ fn named_row(
     at.filter(|_| has_the_keys)
 }
 
-/// Draws the last row of a dialog: its buttons, and then what other keys do.
+/// The `hint` says what other keys do.
 pub(crate) fn foot(ui: &mut Ui<'_>, mut row: Rect, all: &[Button], hint: &str) {
     let used = ui.buttons(row, all);
     row.take_left(used + 1);
@@ -432,7 +424,7 @@ fn hint(app: &App, form: &Form) -> String {
     }
 }
 
-/// A field on its own background, with `hint` in it while it is empty.
+/// The `hint` is in it while it is empty.
 pub(crate) fn field(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -468,9 +460,9 @@ fn agents(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     });
 }
 
-/// The `names` to choose from. The marked one, which is at `at`, is always in view. `does` is
-/// what a click on one does. At an end where names are left out, a mark says how many, and a
-/// click on it chooses the next one there.
+/// The marked name, which is at `at`, is always in view. `does` is what a click on a name does. At
+/// an end where names are left out, a mark says how many, and a click on it chooses the next one
+/// there.
 pub(crate) fn chips(
     ui: &mut Ui<'_>,
     mut area: Rect,
@@ -524,8 +516,8 @@ pub(crate) fn chips(
     }
 }
 
-/// The names that a row of `width` columns shows, of those that take `widths`, with room
-/// for the marks of those that it leaves out. The one at `marked` is among them.
+/// The names that a row of `width` columns shows, with room for the marks of those that it leaves
+/// out. The one at `marked` is among them.
 fn in_view(widths: &[u16], marked: usize, width: u16) -> Range<usize> {
     let fits = |first: usize, end: usize| {
         // `+N` and the empty column between it and the names.

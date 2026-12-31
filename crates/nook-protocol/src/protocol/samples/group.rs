@@ -1,5 +1,3 @@
-//! The examples of the messages about groups of projects.
-
 use crate::project::Project;
 use crate::protocol::samples::Samples;
 use crate::protocol::{

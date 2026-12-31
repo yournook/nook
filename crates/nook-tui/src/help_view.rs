@@ -1,5 +1,3 @@
-//! Drawing the help.
-
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
@@ -12,23 +10,20 @@ use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
-/// How large the help is on a screen with room for it. With long keys it can be higher.
+/// On a screen with room for it. With long keys it can be higher.
 const SIZE: (u16, u16) = (100, 22);
 
 const LIST_WIDTH: u16 = 25;
 
-/// The columns of the help that are not for its text: the list, the border at the right, and what
-/// is empty beside the text.
+/// The list, the border at the right, and what is empty beside the text.
 const BESIDE_TEXT: u16 = LIST_WIDTH + 4;
 
-/// The rows of the help that are not for its text or its link: the border, the row of buttons, and
-/// the three empty ones.
+/// The border, the row of buttons, and the three empty ones.
 const AROUND_TEXT: usize = 6;
 
 const TEXT_AT: u16 = 12;
 
-/// The rows on the screen that the help leaves free: the first one, the one for a
-/// message, and the last one.
+/// The first one, the one for a message, and the last one.
 const FREE_ROWS: u16 = 3;
 
 pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
@@ -70,7 +65,6 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     topics(&mut ui, inside.take_left(LIST_WIDTH - 2), topic);
     inside.take_left(3);
     inside.take_right(1);
-    // The link is above the buttons, and an empty row is around it.
     inside.take_bottom(1);
     let link = inside.take_bottom(u16::try_from(url.len()).unwrap_or(0));
     ui.page_link(link, &url);
@@ -85,8 +79,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     }
 }
 
-/// `url`, which is ASCII, in rows of `room` columns. The first one ends before a part of
-/// the address, if the rest then fits.
+/// The `url` is ASCII. The first row ends before a part of the address, if the rest then fits.
 fn in_two(url: &str, room: usize) -> Vec<&str> {
     let Some(first) = url.get(..=room) else {
         return vec![url];
@@ -109,8 +102,7 @@ fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
     }
 }
 
-/// What the words, the marks, and the keys of `topic` mean, in rows whose text has `room` columns.
-/// Each row has the term with its color, or none, and the text.
+/// Each row has the term with its color, or none, and the text, which has `room` columns.
 fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> {
     let keys = &app.keys();
     let mut rows = Vec::new();

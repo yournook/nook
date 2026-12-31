@@ -1,5 +1,3 @@
-//! The examples of the messages for a restart of the daemon.
-
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 

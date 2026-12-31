@@ -1,5 +1,3 @@
-//! The dialog that runs the gates again, and gives those more time that did not finish.
-
 use nook_protocol::limit::{self, GateLimit};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::TaskId;
@@ -25,9 +23,8 @@ impl Form {
 }
 
 impl App {
-    /// Puts the gates that did not finish into the dialog of a recheck, each in a line
-    /// with the limit that Nook suggests, once the results are read. What the user wrote
-    /// stays.
+    /// Each gate that did not finish is in a line with the limit that Nook suggests. What the user
+    /// wrote stays.
     pub(crate) fn offer_more_time(&mut self) {
         let Some(Purpose::Act(Action::Recheck, task)) = self.form.as_ref().map(|it| it.purpose)
         else {
@@ -49,8 +46,8 @@ impl App {
     }
 }
 
-/// The limits in the field of a recheck: a gate in each line, its name and then its
-/// limit. An empty field asks for a recheck of every gate.
+/// A gate in each line, its name and then its limit. An empty field asks for a recheck of every
+/// gate.
 pub(super) fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
     let lines = text.lines().filter(|line| !line.trim().is_empty());
     lines
@@ -72,8 +69,8 @@ pub(super) fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
         .collect()
 }
 
-/// What the dialog says: how much more time the gates get, or that it takes over the commits of a
-/// person, or that they just run again.
+/// What the dialog says if gates get more time, if it takes over the commits of a person, or if the
+/// gates just run again.
 pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, says: &mut Says) {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let known = app.known(task);
@@ -111,8 +108,7 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, says: &mu
     }
 }
 
-/// A sentence for each gate of the run that decides the state of the task that did not
-/// finish within its limit.
+/// Only for the run that decides the state of the task.
 pub(super) fn unfinished(details: &TaskDetails) -> Vec<String> {
     let run = details.checked_run();
     let checks = details.checks.iter().filter(|check| check.run == run);

@@ -25,9 +25,8 @@ pub struct ChangesSoFar {
 pub struct FileSoFar {
     /// The path, relative to the root of the worktree. Git escapes special characters.
     pub path: String,
-    /// What happened to it. A renamed file is a deleted and an added one.
+    /// A renamed file is a deleted and an added one.
     pub change: Change,
-    /// Its lines, or why they are not there.
     pub content: Content,
 }
 
@@ -39,7 +38,6 @@ pub enum Change {
     Deleted,
 }
 
-/// The lines of a changed file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Content {
@@ -52,10 +50,10 @@ pub enum Content {
     },
     /// It is binary, or it was larger than [`MAX_FILE`].
     Binary,
-    /// It is larger than [`MAX_FILE`].
-    TooLarge { bytes: u64 },
+    TooLarge {
+        bytes: u64,
+    },
     /// It is a directory with a Git repository of its own.
     Repository,
-    /// It cannot be read.
     Unreadable,
 }

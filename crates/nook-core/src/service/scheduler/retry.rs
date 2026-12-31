@@ -1,6 +1,4 @@
-//! A task that failed or ended in an error can be retried: its agent runs again in
-//! the same worktree, as a new run of the task. A retry waits in Queued like a new
-//! task. Unlike a new one, it then already has a worktree and a branch.
+//! A retry runs the agent of a task that has ended again, in the same worktree, as a new run.
 
 use nook_protocol::event::Retry;
 
@@ -15,23 +13,18 @@ use crate::repository::project::ProjectName;
 use crate::run::retry::ensure_retryable;
 
 impl Scheduler {
-    /// Runs the agent of a task that has ended again, in the worktree of the task and
-    /// on top of what is there, as a new run of the task. Returns the task without
-    /// waiting for the agent: Preparing if a slot is free, and Queued otherwise.
+    /// Returns without waiting for the agent.
     ///
     /// The agent gets `prompt` after everything that the user asked for before
     /// ([`nook_protocol::requests`]), and without it only what they wrote when they created the
-    /// task. What they wrote for an earlier run that no agent got, for example because the
-    /// conversation was gone, is the default for `prompt`. With the first prompt again, it
-    /// stays for a later run. An agent that cannot get a prompt when the user talks to it gets
-    /// no default, and the user says it on the terminal. `agent` defaults to the agent
-    /// of the last run. Both `nook.toml` files are read again when the run starts. The
-    /// worktree is not prepared again, and keeps the settings that it was prepared with,
-    /// unless no run has finished preparing it.
-    /// A dropped task gets a new worktree from its branch.
-    /// If the task was created interactive, the user talks to the agent again, and
-    /// there may be no prompt. Otherwise the agent works alone, also after a
-    /// conversation.
+    /// task. What they wrote for an earlier run that no agent got is the default for `prompt`. With
+    /// the first prompt again, it stays for a later run. An agent that cannot get a prompt when the
+    /// user talks to it gets no default.
+    ///
+    /// `agent` defaults to the agent of the last run. The worktree keeps the settings that it was
+    /// prepared with, unless no run has finished preparing it. A dropped task gets a new worktree
+    /// from its branch. If the task was created interactive, the user talks to the agent again.
+    /// Otherwise it works alone, also after a conversation.
     ///
     /// A refusal changes nothing.
     pub async fn retry(
@@ -51,8 +44,7 @@ impl Scheduler {
     }
 }
 
-/// The run that the user asks for if they retry `task` with `prompt` and `agent`. `starts` says
-/// whether that is because the conversation is gone.
+/// `starts` says whether the user retries it because the conversation is gone.
 pub(super) fn retry_by_the_user(
     task: &Task,
     history: &History,
@@ -70,8 +62,8 @@ pub(super) fn retry_by_the_user(
     })
 }
 
-/// The run in which `agent` works on the task `id` in a new conversation, with `prompt`. The default
-/// for that is what the user asked for last if the agent is told everything, as `tells_all` says.
+/// The default for `prompt` is what the user asked for last if the agent is told everything, as
+/// `tells_all` says.
 fn start_over(
     id: TaskId,
     history: &History,

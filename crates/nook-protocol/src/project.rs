@@ -1,6 +1,4 @@
-//! The names of a project, and what clients see of the projects.
-//!
-//! The internal name is a [`ProjectName`], and the one for people is a [`DisplayName`].
+//! The internal name of a project is a [`ProjectName`], and the one for people a [`DisplayName`].
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -15,16 +13,10 @@ pub mod group;
 pub mod protocol;
 
 pub const MAX_NAME_LEN: usize = 64;
-/// The name of a project that has no usable name of its own.
 pub const FALLBACK_NAME: &str = "project";
 
-/// A valid internal project name.
-///
-/// It is also a directory name under `~/.nook`, so it is limited to lowercase
-/// ASCII letters, digits, `-`, `_` and `.`, starts with a letter or a digit,
-/// and is at most 64 bytes long. Uppercase is not allowed because names that
-/// differ only in case would share a directory on a case-insensitive file
-/// system. `register` makes one from the name of the folder.
+/// It is also a directory name under `~/.nook`. Uppercase is not allowed because names that differ
+/// only in case would share a directory on a case-insensitive file system.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct ProjectName(String);
@@ -83,11 +75,7 @@ impl fmt::Display for ProjectName {
     }
 }
 
-/// The name of a project as people see it.
-///
-/// It may contain any characters except control characters, and it is not
-/// shortened or trimmed, but it must not be blank. Projects may share one. It
-/// is not used in a path, so it can change at any time.
+/// The name of a project as people see it. Projects may share one, and it is never used in a path.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct DisplayName(String);
@@ -98,8 +86,6 @@ impl DisplayName {
         &self.0
     }
 
-    /// The name of a folder, made valid: bytes that are not UTF-8 and control
-    /// characters become U+FFFD, and a blank name becomes `project`.
     #[must_use]
     pub fn from_folder(folder: &OsStr) -> Self {
         let name: String = folder
@@ -153,13 +139,11 @@ impl fmt::Display for DisplayName {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
-    /// The internal name the project is registered under. It never changes.
+    /// The internal name, which never changes.
     pub name: ProjectName,
-    /// The name shown to people. It is the name of the folder until it is
-    /// changed, and another project may have the same one.
     pub display_name: DisplayName,
-    /// The Git directory shared by all worktrees of the repository. It is as
-    /// `find_repository` returned it, unless the registry was edited by hand.
+    /// The Git directory shared by all worktrees, as `find_repository` returned it, unless the
+    /// registry was edited by hand.
     pub git_dir: PathBuf,
 }
 

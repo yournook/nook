@@ -1,5 +1,3 @@
-//! Logging setup driven by the `NOOK_LOG` environment variable.
-
 use std::env::{self, VarError};
 use std::fs;
 use std::io::{self, IsTerminal};
@@ -39,10 +37,8 @@ impl LogSink {
     }
 }
 
-/// Installs the global logger for the given sink.
-///
-/// The filter comes from `NOOK_LOG`, in the `tracing` env-filter syntax such as
-/// `nook_core=trace`. An unset or empty variable selects the default level of the sink.
+/// The filter comes from `NOOK_LOG`, in the `tracing` env-filter syntax such as `nook_core=trace`.
+/// If that is unset or empty, the default level of the sink counts.
 pub fn init(sink: LogSink) -> Result<(), Error> {
     let value = match env::var(LOG_ENV_VAR) {
         Ok(value) => value,
@@ -96,12 +92,12 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
 #[cfg(test)]
 pub(crate) fn let_each_thread_log() {
     // With only one subscriber, `tracing` lets the thread that comes to a line first decide for all
-    // threads whether it is logged. That can be one of another test, which has none.
+    // threads whether it is logged.
     static SECOND: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::new()));
     LazyLock::force(&SECOND);
 }
 
-/// What `work` returns, and what the log of the daemon gets from it.
+/// Returns also what the log of the daemon gets from `work`.
 #[cfg(test)]
 pub(crate) fn logged<T>(work: impl FnOnce() -> T) -> (T, String) {
     let_each_thread_log();

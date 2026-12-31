@@ -1,7 +1,6 @@
-//! Projects that many tests begin with, after a run of a task. Nook does it once for a test binary,
-//! and each test gets a copy of the files, as if its own daemon had been started again since. So
-//! nothing of the run is in the memory of that daemon, and a test of that memory must not begin with
-//! a copy.
+//! Projects that many tests begin with, after a run of a task. Each test gets a copy of the files,
+//! as if its own daemon had been started again since. So nothing of the run is in the memory of
+//! that daemon, and a test of that memory must not begin with a copy.
 
 use std::panic::resume_unwind;
 
@@ -14,9 +13,8 @@ use crate::records::store::fixture::{assert_closed, move_events};
 use crate::system::paths::NookDir;
 
 impl App {
-    /// A copy of the project that `begin` makes, in which no task runs anymore. `begins` names it,
-    /// with everything that it depends on. No script in its settings can have the home or the
-    /// process of the test in it.
+    /// `begins` names the project, with everything that it depends on. No script in its settings
+    /// can have the home or the process of the test in it.
     pub(in crate::service::scheduler) async fn copied(
         begins: &[&str],
         begin: impl AsyncFnOnce() -> Self + Send + 'static,
@@ -35,7 +33,6 @@ impl App {
     }
 }
 
-/// The home of the project that `begin` makes, once nothing uses it anymore.
 fn files_of(begin: impl AsyncFnOnce() -> App) -> TempHome {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     let app = runtime.block_on(async {

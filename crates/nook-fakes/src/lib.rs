@@ -1,6 +1,5 @@
-//! What the scripts of tests run, in one program: the fake agents, and a helper that waits, stays, or
-//! leaves its session. The first argument says which. `nook-test-support` has the functions with which
-//! tests use it, and its `README.md` the rules.
+//! What the scripts of tests run, in one program. The first argument says which part.
+//! `nook-test-support` has the functions with which tests use it, and its `README.md` the rules.
 //!
 //! It depends on no crate of Nook, see `Cargo.toml`.
 
@@ -38,14 +37,13 @@ pub fn run() {
     }
 }
 
-/// Ends the process, which can do nothing without what is missing.
 fn fail(why: impl Display) -> ! {
     eprintln!("nook-fakes: {why}");
     exit(255)
 }
 
-/// Prints `text` at once. If nobody can read it anymore, the process ends, as one does that gets
-/// SIGPIPE, which no program in Rust gets.
+/// If nobody can read `text` anymore, the process ends, as one does that gets SIGPIPE, which no
+/// program in Rust gets.
 fn say(text: impl AsRef<[u8]>) {
     let mut out = stdout().lock();
     let said = out.write_all(text.as_ref()).and_then(|()| out.flush());

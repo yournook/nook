@@ -18,7 +18,7 @@ const LOG: &str = "\
 2026-12-29T11:51:32.1038920Z FAILED  these processes were left running:\n\
 2026-12-29T11:51:33.1038920Z \u{1b}[31;1m        FAIL\u{1b}[0m [   1.234s] ( 12/900) nook-core::all stop::it_ends\n";
 
-/// Runs the script for a run with `jobs`, while `issues` are open. Returns what it had `gh` write.
+/// Returns what the script had `gh` write.
 fn written(jobs: &str, issues: &str) -> String {
     let home = TempHome::new();
     let at = |name: &str| home.path().join(name);

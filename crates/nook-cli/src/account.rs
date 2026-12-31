@@ -1,5 +1,3 @@
-//! `nook account`: manage the accounts of the agents.
-
 use std::fmt::Write as _;
 use std::io;
 

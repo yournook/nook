@@ -1,13 +1,9 @@
-//! Tests of `nook task approve` and `nook task reject`, through the binary and
-//! the daemon that it starts.
-
 mod common;
 
 use common::project::Project;
 use nook_core::records::task::TaskState;
 use nook_test_support::{FakeAgent, git};
 
-/// The states in which a task cannot be decided about.
 const NOT_IN_REVIEW: [TaskState; 8] = [
     TaskState::Queued,
     TaskState::Preparing,
@@ -26,7 +22,7 @@ impl Project {
         Self::with_agent(&FakeAgent::new(), gate)
     }
 
-    /// Runs the first task, which needs review, and returns its commit.
+    /// Returns the commit of the task.
     fn task_that_needs_review(&self) -> String {
         self.nook(&["run", "a prompt", "--wait"], 6);
         self.repo.head()
@@ -99,7 +95,6 @@ fn a_commit_added_after_the_checks_stops_the_approval_but_not_the_rejection() {
 
     let details = fixture.details(1);
     assert_eq!(details["state"], "failed");
-    // The decision is about the commit that was checked.
     assert_eq!(details["decision"]["commit"], checked);
 }
 

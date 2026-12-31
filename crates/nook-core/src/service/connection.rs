@@ -1,10 +1,8 @@
-//! One client connection: read a line, answer it, repeat. A subscription or a
-//! session ends that, because it takes over the connection, and both sides send at the same time.
+//! One client connection. A subscription or a session takes it over, because both sides send at the
+//! same time then.
 //!
-//! Lines are read with a size limit. A line over the limit is never buffered
-//! whole: the reader keeps the first bytes, throws the rest away up to the
-//! next newline, and reports the overflow, so a client cannot make the daemon
-//! allocate without bound.
+//! A line over the size limit is never buffered whole, so a client cannot make the daemon allocate
+//! without bound.
 
 use std::collections::BTreeMap;
 use std::convert::Infallible;
@@ -37,21 +35,16 @@ use crate::system::error::describe;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Line {
-    /// A line of at most [`MAX_LINE_BYTES`] bytes is in the buffer, without
-    /// its newline.
+    /// The line is in the buffer, without its newline.
     Complete,
-    /// The line was longer than [`MAX_LINE_BYTES`]. Its rest is discarded, and
-    /// the next read starts at the following line.
+    /// The rest of the line is discarded, and the next read starts at the following line.
     TooLong,
-    /// The peer closed the connection. A final line without a newline is
-    /// dropped: it is not a complete message.
+    /// A final line without a newline is dropped: it is not a complete message.
     Eof,
 }
 
-/// Reads the next line into `buf`, replacing its content.
-///
-/// Reads at most [`MAX_LINE_BYTES`] + 1 bytes: the newline of a line of the
-/// longest allowed size, or one byte too many.
+/// Reads at most [`MAX_LINE_BYTES`] + 1 bytes: the newline of a line of the longest allowed size,
+/// or one byte too many.
 pub(crate) async fn read_line<R: AsyncRead + Unpin>(
     reader: &mut BufReader<R>,
     buf: &mut Vec<u8>,
@@ -70,8 +63,6 @@ pub(crate) async fn read_line<R: AsyncRead + Unpin>(
     }
 }
 
-/// Consumes input up to and including the next newline, or to the end of the
-/// input, without collecting it.
 async fn discard_rest_of_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>) -> io::Result<()> {
     loop {
         let chunk = reader.fill_buf().await?;
@@ -90,22 +81,13 @@ async fn discard_rest_of_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>) -
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Closed {
     ByClient,
-    /// The daemon sent a response for which
-    /// [`Response::stops_the_daemon`] holds, so the daemon stops.
     ToStopDaemon,
     SessionEnded,
 }
 
-/// Serves one connection of `peer` until the client closes it: each line gets one
-/// response line. Errors in a request are answered and never end the
-/// connection, except a version mismatch that stops the daemon: the response
-/// is written first, then the connection ends.
-///
-/// A subscription takes over the connection until the client closes it. From then on the daemon
-/// writes what is new, and reads only which projects the client follows.
-///
-/// A session takes over the connection too, until it ends or the client closes the
-/// connection. So does a sign-in.
+/// Errors in a request are answered and never end the connection, except a version mismatch that
+/// stops the daemon: the response is written first, then the connection ends. A subscription, a
+/// session, and a sign-in take over the connection.
 pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     stream: S,
     peer: Peer,
@@ -175,7 +157,7 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
     }
 }
 
-/// Writes the pieces of `text`, and reads each one only when the client has taken the last.
+/// Reads each piece only when the client has taken the last.
 async fn send_text<W: AsyncWrite + Unpin>(writer: &mut W, mut text: Text) -> io::Result<()> {
     loop {
         let reading = spawn_blocking(move || (text.next(), text));
@@ -188,9 +170,6 @@ async fn send_text<W: AsyncWrite + Unpin>(writer: &mut W, mut text: Text) -> io:
     }
 }
 
-/// Writes what is new in the projects that the client follows until it closes the connection.
-/// `request` and those that come after it say which projects these are.
-///
 /// Each project has a task of its own, which waits until the client has taken what the others had
 /// before it. So a slow client makes the daemon keep at most one batch of each project.
 async fn follow<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
@@ -272,14 +251,12 @@ async fn tell_news(
     let _ = told.send((project.clone(), vec![failed])).await;
 }
 
-/// Something that a client follows as a whole, not by its events.
 enum Changing {
     Usage(Watcher),
     Projects(Box<ProjectsWatcher>),
 }
 
 impl Changing {
-    /// How it is now, and then each time that it has changed.
     async fn next(&mut self) -> Response {
         match self {
             Self::Usage(watcher) => {
@@ -291,7 +268,6 @@ impl Changing {
     }
 }
 
-/// Writes `what` whenever it changes, until the client closes the connection.
 async fn show_each<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     reader: &mut R,
     writer: &mut W,
@@ -310,8 +286,7 @@ async fn show_each<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     }
 }
 
-/// Sends what the agent prints and passes on what the client types, until the
-/// session ends, which the message `last` says, or the client closes the connection.
+/// Sends the message `last` when the session has ended.
 async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     reader: &mut BufReader<R>,
     writer: &mut W,

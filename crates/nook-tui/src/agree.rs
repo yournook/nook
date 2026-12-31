@@ -1,8 +1,5 @@
-//! The issues that wait for a person: the list of them, and the dialog in which the user
-//! reads the text of one that somebody else wrote and agrees to it.
-//!
-//! What is agreed to is the issue that the dialog drew, and not the one that GitHub has by
-//! then. So nobody can agree to a text that they did not have on the screen.
+//! What is agreed to is the issue that the dialog drew, and not the one that GitHub has by then. So
+//! nobody can agree to a text that they did not have on the screen.
 
 use nook_client::text::{everything, one_line};
 use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
@@ -21,11 +18,10 @@ use crate::text::sentence;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use similar::{ChangeTag, TextDiff};
 
-/// What is said about the keys of the sync while Nook does not read the issues.
 const IS_OFF: &str = "nook does not read the issues of this project. \
                       sync = true in [github.issues] turns it on.";
 
-/// What an answer about the sync is for. `ask` is the number of the request.
+/// `ask` is the number of the request.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum AboutSync {
@@ -40,16 +36,13 @@ pub(crate) enum AboutSync {
     },
 }
 
-/// Something that no task comes from before a person does something.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Waiting {
-    /// An issue whose text nobody has agreed to.
     Issue(LeftOut),
     /// Issues that would wait for each other.
     Circle(String),
 }
 
-/// What of `sync` waits for a person, with the issues that they can read first.
 pub(crate) fn waiting(sync: &IssueSync) -> Vec<Waiting> {
     let issues = sync.left_out.iter().filter(|issue| issue.needs_agreement);
     let circles = sync.circles.iter().cloned().map(Waiting::Circle);
@@ -76,12 +69,10 @@ impl AgreeDialog {
     }
 }
 
-/// An issue that the user reads.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Opened {
-    /// The number of the last request for it, so that an answer to another one is not taken
-    /// for its text.
+    /// The number of the last request, so that an answer to another one is not taken for its text.
     ask: u64,
     pub(crate) issue: u64,
     pub(crate) pager: Pager,
@@ -102,7 +93,6 @@ pub(crate) struct Shown {
     pub(crate) plan: AgreementPlan,
     /// Whether the end of the text was on the screen.
     pub(crate) is_read: bool,
-    /// Whether the daemon was told that the user agrees, and has not answered yet.
     pub(crate) is_sending: bool,
     pub(crate) error: Option<String>,
 }
@@ -113,7 +103,6 @@ impl Shown {
     }
 }
 
-/// The lines of `now` that `before` lacks, and the other way round.
 fn changed_lines(before: &str, now: &str) -> Vec<(LineKind, String)> {
     // Without a line break at its end, the last line would be another one.
     let [before, now] = [before, now].map(|text| format!("{text}\n"));
@@ -135,8 +124,7 @@ fn changed_lines(before: &str, now: &str) -> Vec<(LineKind, String)> {
     changes
 }
 
-/// Who wrote the issue, what agreeing means, what changed since the user agreed, and the
-/// whole text that an agent would get, with a line at its left as `nook issue agree` has it.
+/// Has the whole text that an agent would get, as `nook issue agree` has it.
 fn lines_of(plan: &AgreementPlan, machine: &Machine) -> Vec<(LineKind, String)> {
     let blank = || (LineKind::Plain, String::new());
     let author = one_line(&plan.author);
@@ -168,21 +156,17 @@ fn lines_of(plan: &AgreementPlan, machine: &Machine) -> Vec<(LineKind, String)> 
 }
 
 impl App {
-    /// What waits for a person in the issues of the project of the open dialog, or else of the
-    /// shown one.
     pub(crate) fn waiting_issues(&self) -> Vec<Waiting> {
         let of_dialog = { self.agree.as_ref() }.and_then(|it| self.spaces.by_project(&it.project));
         let sync = of_dialog.unwrap_or(self.spaces.shown()).live.issues();
         sync.map_or_default(waiting)
     }
 
-    /// The project whose issues are shown and read. On the board of a group, that is one where
-    /// something waits for a person, or else one whose issues could not be read or cannot get a
-    /// task, or else one whose issues Nook reads. That of the chosen card comes first.
+    /// On the board of a group, that is one where something waits for a person, or else one with a
+    /// problem, or else one whose issues Nook reads. That of the chosen card comes first.
     pub(crate) fn space_with_issues(&self) -> &Space {
         let shown = self.spaces.shown();
         if let Some(dialog) = &self.agree {
-            // The dialog stays with the project that it was opened for.
             return self.spaces.by_project(&dialog.project).unwrap_or(shown);
         }
         if self.spaces.shown_group().is_none() {
@@ -201,7 +185,6 @@ impl App {
         best.unwrap_or(shown)
     }
 
-    /// The project whose issues are shown, if Nook reads them. Says so if it does not.
     fn ensure_sync(&mut self) -> Option<(u64, ProjectKey)> {
         let space = self.space_with_issues();
         if space.live.issues().is_some() {
@@ -211,7 +194,6 @@ impl App {
         None
     }
 
-    /// Has the daemon read the issues now.
     pub(crate) fn read_issues_now(&mut self) {
         let Some((_, project)) = self.ensure_sync() else {
             return;
@@ -225,8 +207,6 @@ impl App {
         self.asks.push(Ask::daemon(machine, request, then));
     }
 
-    /// Takes in an answer about the sync. One of another kind than was asked for is said as
-    /// an error.
     pub(crate) fn sync_answered(&mut self, about: AboutSync, got: Result<Got, String>) {
         match about {
             AboutSync::Read(project) => {
@@ -259,8 +239,6 @@ impl App {
         }
     }
 
-    /// Takes in what came of reading the issues of `project`: how far they are read, and how
-    /// many tasks changed.
     fn issues_synced(&mut self, project: &ProjectKey, result: Result<(IssueSync, usize), String>) {
         let problem = match result {
             Ok((
@@ -359,7 +337,6 @@ impl App {
         };
     }
 
-    /// Agrees to the text that is shown, once its end was on the screen.
     fn agree_to_shown(&mut self) {
         let Some(AgreeDialog { project, open, .. }) = self.agree.as_deref_mut() else {
             return;
@@ -396,7 +373,6 @@ impl App {
         self.asks.push(ask);
     }
 
-    /// Takes in whether the daemon recorded that the user agrees to `issue`.
     fn agreed(&mut self, ask: u64, project: &ProjectKey, issue: u64, result: Result<(), String>) {
         let error = match result {
             Ok(()) => {
@@ -440,7 +416,6 @@ impl App {
         self.open_if_on_github(&name, url);
     }
 
-    /// Does what `key` does while the dialog is open.
     pub(crate) fn agree_key(&mut self, key: KeyEvent) {
         let Some(dialog) = &mut self.agree else {
             return;
@@ -497,7 +472,6 @@ impl App {
         }
     }
 
-    /// Moves the text, or else what is chosen in the list, by `steps` of the wheel.
     pub(crate) fn scroll_agreement(&mut self, steps: isize) {
         let open = self.agree.as_mut().and_then(|dialog| dialog.open.as_mut());
         match open {

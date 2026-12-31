@@ -14,13 +14,11 @@ use ratatui::crossterm::event::{Event, KeyCode};
 
 const POTETO: &str = "/pstack:poteto-mode";
 
-/// The details of a task whose agent had these `runs`.
 fn details(runs: Vec<AgentReport>) -> TaskDetails {
     let overview = task(1, TaskState::Passed, "all checks passed", 60);
     *asked_in(results(&overview), runs).details
 }
 
-/// The lines of the text, without their kinds.
 fn shown(details: &TaskDetails) -> Vec<String> {
     let lines = lines(details, false).into_iter();
     lines.map(|(_, line)| line).collect()
@@ -48,10 +46,8 @@ fn what_nook_added_is_before_after_and_around_the_prompt() {
     // A conversation has the prompt without the blanks at its end.
     let told = "## Asked\nFix a\n## End";
     assert_eq!(added("Fix a\n\n", told), around("## Asked", "## End"));
-    // It is not there as it was written.
     assert_eq!(added("Fix a", "Fix  a"), unclear("Fix  a"));
     assert_eq!(added("", "Hello"), unclear("Hello"));
-    // It is there more than once.
     assert_eq!(added("fix", "/autofix fix"), unclear("/autofix fix"));
     assert_eq!(added("aa", "aaa"), unclear("aaa"));
 }
@@ -83,7 +79,6 @@ fn the_account_of_each_run_is_there_if_there_is_more_than_one() {
         headings(&[&first], true),
         ["Run 1  claude  account default"]
     );
-    // It is there also after the account was removed.
     assert_eq!(
         headings(&[&first, &second], false),
         [
@@ -266,7 +261,6 @@ fn every_run_is_there_with_its_agent_and_the_last_one_first() {
         "2  the user, for run 2: Fix b",
     ];
     assert_eq!(shown(&details), expected);
-    // Only an earlier run got more than the prompt.
     assert_eq!(whole(&details), None);
     assert_eq!(name(&details), "Fix b");
 }
@@ -294,7 +288,6 @@ fn a_conversation_that_began_without_a_prompt_says_so() {
     assert_eq!(name(&details(Vec::new())), "Not recorded");
 }
 
-/// The details of a task that ran once and was resumed with `prompt`.
 fn resumed_with(prompt: Option<&str>) -> Vec<AgentReport> {
     vec![
         agent_run(1, "claude", "Fix a", "Fix a"),
@@ -404,7 +397,6 @@ fn nothing_about_a_resumed_run_is_cut_in_60x24() {
     }
 }
 
-/// The lines of the text in the open details.
 fn shown_of(app: &mut App) -> Vec<String> {
     whole_text(app).lines().map(str::to_owned).collect()
 }
@@ -418,8 +410,6 @@ fn the_name_is_the_first_line_that_has_text_or_what_is_fixed() {
     let expected = "Fix: CI failed: test, conflict with main";
     assert_eq!(name(&details(vec![fix.clone()])), expected);
 
-    // The user resumed the task without a word, once after what they asked for and once
-    // after a fix.
     let asked = agent_run(1, "claude", "Fix a", "Fix a");
     let mut resumed = agent_run(3, "claude", "", "Go on");
     resumed.prompt = None;
@@ -523,7 +513,6 @@ fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// The details of a task whose agent had these `runs`, after `o`.
 fn opened(runs: Vec<AgentReport>) -> App {
     let overview = task(1, TaskState::Passed, "all checks passed", 60);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -535,7 +524,6 @@ fn opened(runs: Vec<AgentReport>) -> App {
     app
 }
 
-/// All lines of the text in view, as they are copied.
 fn whole_text(app: &mut App) -> String {
     let pager = app.details.as_mut().unwrap().pager().unwrap();
     let lines = (0..pager.doc.len()).map(|line| pager.doc.cells(line).concat());
@@ -559,7 +547,6 @@ fn the_whole_text_of_the_last_run_is_the_next_item_as_the_agent_got_it() {
     );
     assert_eq!(whole_text(&mut app), text);
 
-    // Without more than the prompt, there is nothing else to read.
     let mut plain = opened(vec![agent_run(1, "claude", "Fix a", "Fix a")]);
     assert!(!screen(&mut plain).contains("whole text"));
 }
@@ -583,7 +570,6 @@ fn a_long_prompt_does_not_hide_that_there_is_an_earlier_run() {
     assert!(end.contains("The first prompt"), "{end}");
 }
 
-/// The rows of the text that are in view in 80x24.
 fn rows_in_80x24(app: &mut App) -> Vec<String> {
     let shown = text(&render(app, 80, 24));
     let rows = shown
@@ -628,7 +614,6 @@ fn a_long_text_before_the_prompt_leaves_its_start_in_view_in_80x24() {
         "",
     ];
     assert_eq!(rows_in_80x24(&mut app), expected);
-    // What the row names is in the list, and has the rest.
     let drawn = text(&render(&mut app, 80, 24));
     assert!(drawn.contains("  The whole text for the agent"), "{drawn}");
     app.event(Event::Key(KeyCode::Char('j').into()));
@@ -647,7 +632,6 @@ fn a_long_text_before_the_prompt_leaves_its_start_in_view_in_80x24() {
     ];
     assert_eq!(rows_in_80x24(&mut app), expected);
 
-    // More is wrong than fits into a row.
     let mut fix = fix_run(2, "claude", "Fix b", &whole);
     fix.fix.extend(fix.fix.clone());
     let mut app = opened(vec![first, fix]);

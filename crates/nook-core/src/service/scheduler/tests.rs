@@ -22,9 +22,8 @@ use crate::repository::project::ProjectName;
 use crate::system::lock::ProjectLock;
 use crate::system::paths::NookDir;
 
-/// The paused clock moves on only when every task is idle and no blocking
-/// work runs. The timeout therefore passes exactly when both the scheduler
-/// and the waiting client have met the broken store and wait to try again.
+/// The paused clock moves on only when every task is idle and no blocking work runs. So the timeout
+/// passes exactly when both the scheduler and the client wait to try again.
 #[tokio::test(start_paused = true)]
 async fn a_task_whose_store_cannot_be_opened_ends_once_it_can() {
     let app = App::new(&format!("max_parallel = 1\n{DO_NOTHING}"));
@@ -45,7 +44,6 @@ async fn a_task_whose_store_cannot_be_opened_ends_once_it_can() {
     let (first, second) = (request(), request());
     let loaded = load_project(nook, project).unwrap();
 
-    // A file where the directory of the database should be.
     let dir = nook.project_dir(project);
     let aside = app.home.path().join("aside");
     fs::rename(&dir, &aside).unwrap();
@@ -94,9 +92,8 @@ async fn an_error_of_nook_leaves_in_doubt_what_an_agent_got_that_told_of_nothing
     assert!(change.agent_in_doubt);
 }
 
-/// Asks for another run of `kind` of a Failed task of the project `app`. The request reads
-/// the configuration and then waits for `running`, and `meanwhile` happens then. Returns
-/// what the request answered, and the state of the task after it.
+/// The request reads the configuration and then waits for `running`, and `meanwhile` happens then.
+/// Returns its answer, and the state of the task after it.
 async fn another_run_while(
     kind: &str,
     meanwhile: impl FnOnce(&NookDir, &ProjectName, &mut Option<super::Running>),
@@ -199,7 +196,6 @@ async fn the_runs_that_are_over_are_not_kept() {
     assert!(kept <= 2, "{kept} runs are kept");
 }
 
-/// Blocks until `is_so`, and panics if that takes too long.
 #[track_caller]
 fn block_until(what: &str, is_so: impl Fn() -> bool) {
     wait_until(Duration::from_secs(60), || {
@@ -207,14 +203,12 @@ fn block_until(what: &str, is_so: impl Fn() -> bool) {
     });
 }
 
-/// Interrupts a task in the step `during`, and lets `ask` ask for another run of it
-/// when the interrupted one has recorded Error and not yet compared the refs. Goes on
-/// with the interrupted run once `ask` waits for it, and checks that the task is then
-/// in the state `started`.
+/// `ask` asks for another run when the one interrupted in the step `during` has recorded Error and
+/// not yet compared the refs. Checks that the task is then in the state `started`.
 ///
-/// The store signals an event after it has recorded it, and the signal waits while
-/// somebody looks at the channel. That holds the run, and with it the thread of the
-/// test, so everything meanwhile is done on other threads.
+/// The store signals an event after it has recorded it, and the signal waits while somebody looks
+/// at the channel. That holds the run, and with it the thread of the test, so everything meanwhile
+/// is done on other threads.
 pub(super) async fn run_again_while_the_earlier_run_ends(
     during: TaskState,
     started: TaskState,
@@ -235,7 +229,6 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     let store = app.open_store();
     let mut recorded = scheduler.0.stores.subscribe(project);
     let id = app.request().await;
-    // Nothing else is recorded before the step ends. That an agent runs comes after its group.
     let is_last = |event: &Event| match during {
         TaskState::Running => matches!(event, Event::AgentStarted(_)),
         _ => matches!(event, Event::ProcessGroupStarted(_)),
@@ -250,7 +243,6 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     let in_time = timeout(Duration::from_secs(60), step_runs).await.is_ok();
     assert!(in_time, "not {during}: {:?}", store.task(id).unwrap());
 
-    // Known already, so that the run records nothing before Error.
     let commit = app.repo.git(&["rev-parse", "nook/1"]);
     let left = Event::BranchLeft(BranchLeft {
         commit,
@@ -287,7 +279,6 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     let mut asked = holder.await.unwrap();
 
     let Ok(again) = timeout(Duration::from_secs(60), &mut asked).await else {
-        // Lets the request end, because the test cannot end before it.
         drop(scheduler.close());
         scheduler.0.ended.send_replace(());
         panic!("the request and the earlier run wait for each other");

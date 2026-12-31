@@ -3,7 +3,7 @@ use nook_core::run::lead::ASKS_BEFORE;
 
 use crate::Cli;
 
-/// Whether `text` is `pattern`, in which `*` stands for any text, as in a rule of Claude Code.
+/// As in a rule of Claude Code, `*` stands for any text.
 fn matches(pattern: &str, text: &str) -> bool {
     match pattern.split_once('*') {
         None => pattern == text,

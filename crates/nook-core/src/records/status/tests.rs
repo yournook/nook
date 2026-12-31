@@ -25,8 +25,6 @@ use crate::run::fix::{self, Fault};
 use crate::system::logging::logged;
 use crate::system::paths::NookDir;
 
-/// A task in the project `app` whose events and log files are written step
-/// by step.
 struct Fixture {
     _home: TempHome,
     store: EventStore,
@@ -68,8 +66,7 @@ impl Fixture {
             .unwrap();
     }
 
-    /// Starts check `number` of `total` called `name` and, unless `ends` is
-    /// `None`, ends it, and writes its logs in the directory of `run`.
+    /// The check does not end if `ends` is `None`.
     fn check(&mut self, run: u32, number: u32, name: &str, ends: Option<CheckOutcome>) {
         self.starts(number, name);
         if let Some(outcome) = ends {
@@ -121,7 +118,6 @@ impl Fixture {
     }
 
     fn write_logs(&self, run: u32, number: u32) {
-        // Where the checks that run now write them.
         let history = self.store.history(self.task.id).unwrap();
         let dir = if run == history.run() {
             history.check_logs(&self.logs)
@@ -145,7 +141,6 @@ impl Fixture {
         self.store.record_signals(self.task.id, found).unwrap();
     }
 
-    /// Starts another run of the agent.
     fn retry(&mut self, trigger: Trigger, to: TaskState, interactive: bool) {
         let change = StateChanged::new(self.task.state, trigger, "test".to_owned());
         let change = StateChanged {
@@ -161,7 +156,6 @@ impl Fixture {
         self.task = self.store.change_state(self.task.id, change).unwrap();
     }
 
-    /// Ends a conversation in which nothing happened.
     fn go_back(&mut self) {
         let stop = self.store.history(self.task.id).unwrap().stopped.unwrap();
         let back = StateChanged::back_to(stop.change);
@@ -178,7 +172,6 @@ impl Fixture {
         self.task = self.store.change_state(self.task.id, change).unwrap();
     }
 
-    /// Writes what the agent of `run` printed.
     fn agent_says(&self, run: u32, text: &str) {
         let dir = task_log::run_dir(&self.logs, run);
         fs::create_dir_all(&dir).unwrap();
@@ -190,15 +183,13 @@ impl Fixture {
     }
 }
 
-/// The step, run, name, and whether it has ended, of each log.
 fn logs(details: &TaskDetails) -> Vec<(&str, u32, &str, bool)> {
     let logs = details.logs.iter();
     logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
         .collect()
 }
 
-/// The conversation of the first agent was gone, so what the second one leaves is compared with
-/// its own start.
+/// The conversation of the first agent was gone, so the second one has its own start.
 #[test]
 fn what_was_pulled_since_each_start_of_a_run_is_there_once() {
     let moved = |name: &str, old: &str, new: &str| RefChange {
@@ -221,7 +212,6 @@ fn what_was_pulled_since_each_start_of_a_run_is_there_once() {
     assert_eq!(find(&[], &[&main]), slice::from_ref(&main));
     assert_eq!(find(&[], &[&develop]), [main.clone(), develop]);
 
-    // Both were pulled once more while the checks ran.
     let (further, again) = (moved("develop", "a", "c"), moved("main", "b", "c"));
     let all = [main.clone(), further.clone(), again.clone()];
     assert_eq!(find(&[], &[&further, &again]), all);
@@ -329,7 +319,6 @@ fn checks_that_a_restarted_daemon_runs_again_start_clean_and_have_logs_of_their_
         assert_eq!(logs(&details), [agent]);
         assert_eq!(details.runs, run);
 
-        // The settings can have changed, and the first check passes now.
         fixture.plan(&[("lint", Fail), ("test", Fail)]);
         fixture.check(run, 1, "lint", Some(Passed));
         let (first, second) = (in_run("pass-2/check-1"), in_run("pass-2/check-2"));
@@ -352,7 +341,6 @@ fn checks_that_a_restarted_daemon_runs_again_start_clean_and_have_logs_of_their_
             .unwrap();
         fixture.ends("test", Fail, Failed);
         fixture.write_logs(run, 2);
-        // Those of the interrupted checks are still there.
         assert!(run_dir.join("check-2.stdout").exists());
         fs::write(run_dir.join("teardown.stdout"), "").unwrap();
         fixture.change(Trigger::CheckFailed);
@@ -368,7 +356,6 @@ fn checks_that_a_restarted_daemon_runs_again_start_clean_and_have_logs_of_their_
         );
         let left: Vec<_> = details.left_running.iter().map(|left| &left.step).collect();
         assert_eq!(left, [&in_run("check-2"), &second]);
-        // Only the gate that failed in the last pass is to be fixed.
         let gate = Fault::GateNotPassed {
             name: "test".to_owned(),
         };
@@ -403,7 +390,7 @@ fn a_teardown_has_ended_once_the_task_is_closed_and_is_not_the_check_that_was_in
     assert_eq!(logs(&details), [("teardown", 1, "teardown", true)]);
 }
 
-/// Two setups can run in one run, with one log.
+/// Two setups in one run have one log.
 #[test]
 fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
     let mut fixture = Fixture::new();
@@ -422,7 +409,6 @@ fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
     };
     left(&mut fixture, 41);
     left(&mut fixture, 42);
-    // As two daemons after a crash can do it.
     left(&mut fixture, 41);
     fixture.change(Trigger::PreparationFailed);
     fixture.retry(Trigger::Retry, TaskState::Preparing, false);
@@ -452,7 +438,6 @@ fn each_run_has_the_last_message_and_the_note_of_its_agent() {
     fixture.agent_says(1, "working\n");
     assert_eq!(messages(&fixture), [(1, None)], "it is not its last yet");
 
-    // The daemon was killed, so nothing says how the agent ended.
     fixture.change(Trigger::DaemonCrashed);
     assert_eq!(messages(&fixture), [(1, said("working"))]);
 
@@ -473,7 +458,6 @@ fn each_run_has_the_last_message_and_the_note_of_its_agent() {
         [(1, said("working")), (3, said("second"))]
     );
 
-    // The log of a conversation holds what its terminal showed.
     fixture.change(Trigger::CheckFailed);
     fixture.retry(Trigger::Talk, TaskState::Running, true);
     fixture.agent_says(4, "a screen\n");
@@ -487,7 +471,6 @@ fn each_run_has_the_last_message_and_the_note_of_its_agent() {
     let notes: Vec<_> = details.agent_runs.into_iter().map(|run| run.note).collect();
     assert_eq!(notes, [None, Some(note), None]);
 
-    // An issue belongs to the run whose note it is from, also after a later run.
     let issue = NoteIssue {
         number: 61,
         url: "https://github.com/yournook/app/issues/61".to_owned(),
@@ -510,7 +493,7 @@ fn a_run_has_its_operations_if_their_file_is_there_and_the_log_tells_if_it_is_un
     let fixture = Fixture::new();
     let operations = || logged(|| fixture.details().agent_runs.remove(0).operations.log);
     let file = operations::path(&task_log::run_dir(&fixture.logs, 1));
-    // An agent without a hook has no such file, and nothing is wrong with that.
+    // An agent without a hook has no such file.
     assert_eq!(operations(), (None, String::new()));
 
     fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -555,7 +538,6 @@ fn the_checks_logs_risk_and_signals_of_several_runs_are_told_apart() {
     assert_eq!(details.signals.len(), 1);
     assert_eq!(details.risk, Some(risk));
 
-    // The second run is cut short while its second check runs.
     fixture.change(Trigger::Recheck);
     fixture.check(2, 1, "fmt", Some(Passed));
     fixture.check(2, 2, "test", None);
@@ -599,7 +581,7 @@ fn the_checks_logs_risk_and_signals_of_several_runs_are_told_apart() {
     );
     let details_signals: Vec<&str> = details.signals.iter().map(|s| &*s.detail).collect();
     assert_eq!(details_signals, ["third"]);
-    // The check that was cut short keeps its name, and its log has ended.
+    // The check that was cut short keeps its name.
     assert_eq!(
         logs(&details),
         [
@@ -612,7 +594,7 @@ fn the_checks_logs_risk_and_signals_of_several_runs_are_told_apart() {
         ]
     );
     assert_eq!(details.task.state, TaskState::NeedsReview);
-    // The runs of this fixture record no settings, and so no names of checks.
+    // The runs of this fixture record no names of checks.
     assert_eq!(details.unfinished_checks, []);
 }
 
@@ -671,7 +653,7 @@ fn after_a_conversation_in_which_nothing_happened_all_is_as_it_was_before() {
 
 #[test]
 fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
-    // The person approved what the retry did, which no gate has seen.
+    // No gate has seen what the retry did.
     let mut fixture = verifying(&[("test", Fail)]);
     fixture.check(1, 1, "test", Some(CheckOutcome::Failed));
     fixture.change(Trigger::CheckFailed);
@@ -685,7 +667,6 @@ fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
     assert_eq!((details.runs, details.checked_run()), (2, 2));
     assert_eq!(details.stops, 1);
 
-    // A fix that changed nothing leaves the task as that run did.
     fixture.retry(Trigger::Fix, TaskState::Preparing, false);
     fixture.change(Trigger::PreparationSucceeded);
     fixture.change(Trigger::NothingChanged);
@@ -695,7 +676,6 @@ fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
 
 #[test]
 fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
-    // A run without a change leaves the task as it was after the first one.
     let mut fixture = verifying(&[("test", Fail)]);
     fixture.change(Trigger::ChecksPassed);
     fixture.retry(Trigger::Talk, TaskState::Running, true);
@@ -704,7 +684,6 @@ fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
     fixture.go_back();
     assert_eq!(fixture.details().back_in_run, Some(1));
 
-    // One that had checks does not, and neither does one that ended in an error.
     let mut fixture = verifying(&[("test", Fail)]);
     fixture.change(Trigger::CheckFailed);
     fixture.change(Trigger::Recheck);
@@ -719,7 +698,6 @@ fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
     assert_eq!(fixture.task.state, TaskState::Error);
     assert_eq!(fixture.details().back_in_run, Some(4));
 
-    // Neither does one whose conversation was gone, which is why the task is as it is.
     let mut fixture = verifying(&[("test", Fail)]);
     fixture.change(Trigger::SignalsFound);
     fixture.retry(Trigger::Resume, TaskState::Preparing, false);
@@ -728,7 +706,6 @@ fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
     fixture.go_back();
     assert_eq!(fixture.details().back_in_run, Some(2));
 
-    // A decision is about what an earlier run did.
     let mut fixture = verifying(&[("test", Fail)]);
     fixture.change(Trigger::SignalsFound);
     fixture.retry(Trigger::Talk, TaskState::Running, true);
@@ -775,7 +752,6 @@ fn only_a_task_in_which_something_runs_has_an_activity() {
     assert_eq!(checking.activity, Some(activity(false)));
 }
 
-/// A Verifying task that is to run the `gates`.
 fn verifying(gates: &[(&str, OnFail)]) -> Fixture {
     let mut fixture = Fixture::new();
     fixture.change(Trigger::PreparationSucceeded);
@@ -784,7 +760,6 @@ fn verifying(gates: &[(&str, OnFail)]) -> Fixture {
     fixture
 }
 
-/// The step, name, and state of each check without a result.
 fn unfinished(fixture: &Fixture) -> Vec<(String, String, UnfinishedState)> {
     let checks = fixture.details().unfinished_checks.into_iter();
     checks
@@ -883,7 +858,6 @@ fn the_checks_of_a_run_that_was_cut_short_stopped_or_did_not_run() {
     ];
     assert_eq!(unfinished(&fixture), first);
 
-    // Another run has other checks, and those of the first one stay as they are.
     fixture.change(Trigger::Recheck);
     assert_eq!(unfinished(&fixture), first);
     fixture.plan(&[("lint", Fail)]);

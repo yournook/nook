@@ -9,7 +9,7 @@ use crate::records::task::TaskId;
 use crate::repository::project::ProjectName;
 use crate::system::paths::NookDir;
 
-/// Whether the scheduler closes. The paused clock moves on only while nothing else does.
+/// The paused clock moves on only while nothing else does.
 async fn closes(scheduler: &Scheduler) -> bool {
     let closed = scheduler.closed_to_restart();
     timeout(Duration::from_hours(1), closed).await.is_ok()

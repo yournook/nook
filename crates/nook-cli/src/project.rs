@@ -1,5 +1,3 @@
-//! `nook project`: manage the registered projects.
-
 use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;

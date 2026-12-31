@@ -1,5 +1,5 @@
 //! What there is to look at because the task needs a person: each cause that the
-//! [core](nook_protocol::cause) gives, in its order, which of them were seen, and the next one.
+//! [core](nook_protocol::cause) gives, in its order.
 
 use nook_client::text::one_line;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
@@ -22,12 +22,12 @@ use crate::then;
 
 pub(crate) const LOOK_AT: &str = "Look at";
 
-/// Why the task needs a person, as it is remembered once it was seen.
+/// As it is remembered once it was seen.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Reason {
     Signal(Signal),
-    /// Another cause, with what was recorded about it, and which jobs or reviews on GitHub it is
-    /// from: the next ones can fail or say the same again.
+    /// Has what was recorded about it, and which jobs or reviews on GitHub it is from: the next
+    /// ones can fail or say the same again.
     Cause(CauseKind, Option<String>, Vec<String>),
 }
 
@@ -35,7 +35,6 @@ pub(crate) enum Reason {
 /// about as much fits above another text.
 const SHORT: usize = 100;
 
-/// Whether a person decides about the signals of the task because of the cause.
 fn is_about_signals(kind: CauseKind) -> bool {
     matches!(
         kind,
@@ -50,8 +49,7 @@ pub(super) fn has_the_signals(needs_you: &NeedsYou) -> bool {
     { needs_you.causes.iter() }.any(|cause| is_about_signals(cause.kind))
 }
 
-/// One reason for each signal to decide about and for each other cause, with the places that the
-/// reason itself does not show below it.
+/// Each signal to decide about is a reason of its own.
 pub(super) fn reasons(results: &Results, needs_you: &NeedsYou, told: &Told) -> Section {
     let signals = &results.details.signals;
     let mut items: Vec<Item> = Vec::new();
@@ -86,7 +84,6 @@ pub(super) fn reasons(results: &Results, needs_you: &NeedsYou, told: &Told) -> S
     section(LOOK_AT, Tone::Waits, items)
 }
 
-/// All that was recorded about `cause`, if the lines above another text can have no room for it.
 fn whole(cause: &Cause, nth: usize) -> Option<Item> {
     let detail = cause.detail.as_ref()?;
     let is_long = detail.trim().contains('\n') || cause.describe().chars().count() > SHORT;
@@ -100,7 +97,7 @@ fn whole(cause: &Cause, nth: usize) -> Option<Item> {
     })
 }
 
-/// What the user does without a key, which can be too long for the rows of the buttons.
+/// What the user does without a key can be too long for the rows of the buttons.
 pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
     let sentences = then::sentences(task).into_iter().enumerate();
     let items = sentences.map(|(at, does)| Item {
@@ -111,7 +108,6 @@ pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
     (!items.is_empty()).then(|| section("To do yourself", Tone::Waits, items))
 }
 
-/// Which jobs or reviews on GitHub a cause of this `kind` is from.
 fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
     let status = details.pull_request_status.iter();
     let jobs = |is: fn(&PullRequestCheck) -> bool| {
@@ -132,7 +128,7 @@ fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
     }
 }
 
-/// A `text` about a cause of this `kind`, which can begin with the name of a check or a person.
+/// The `text` can begin with the name of a check or a person, which stays as it is.
 fn capital(kind: CauseKind, text: &str) -> String {
     match kind {
         CauseKind::CiFailed | CauseKind::ChangesRequested => text.to_owned(),
@@ -140,7 +136,7 @@ fn capital(kind: CauseKind, text: &str) -> String {
     }
 }
 
-/// The reason for `cause`, which shows its `first` place, or else what was recorded.
+/// Shows the `first` place of the `cause`, or else what was recorded.
 fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -> Item {
     let id = ItemId::Cause(cause.kind, nth);
     let mut item = if let Some(first) = first {
@@ -176,7 +172,7 @@ fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -
     item
 }
 
-/// The item of a place, and whether the text shows what is there. Otherwise it says where that is.
+/// Also returns whether the text shows what is there. Otherwise it says where that is.
 fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
     let details = &results.details;
     let on = { told.machine.name() }.map_or_else(String::new, |name| format!(" on {name}"));
@@ -267,8 +263,7 @@ impl Details {
             .collect()
     }
 
-    /// The next reason that the user has not seen, with its place. After the last one, the first
-    /// one is next.
+    /// Returns its place too. After the last one, the first one is next.
     pub(crate) fn next_reason(&self, looked: &Looked) -> Option<(usize, &Item)> {
         let at = self.at()?;
         let is_left = |(of, item): &(usize, &Item)| *of != at && !self.was_looked_at(item, looked);
@@ -284,14 +279,14 @@ impl Details {
         after.skip(1).cloned().collect()
     }
 
-    /// The same as [`Results::needs_you`], once they were read.
+    /// `None` until the results were read.
     pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
         self.reading.results.as_ref()?.needs_you(overview)
     }
 }
 
 impl Results {
-    /// Why `overview` needs the user and what helps, if that was read of the task as it is now.
+    /// `None` unless that was read of the task as it is now.
     pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
         let details = &self.details;
         let is_now = (details.task.id, details.task.state, details.runs)

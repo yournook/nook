@@ -1,11 +1,10 @@
-//! Sizes as a person writes and reads them: a whole number with `MB`, `GB`, or `TB`, such as
-//! `5GB`. They are decimal, as the system and the makers of disks count: 1 GB is 1000 MB.
+//! Sizes are decimal, as the system and the makers of disks count: 1 GB is 1000 MB.
 
 const MB: u64 = 1_000_000;
 const GB: u64 = 1000 * MB;
 pub const TB: u64 = 1000 * GB;
 
-/// Reads a size such as `500MB`, `5GB`, or `1TB`. A `0` needs no unit.
+/// A size such as `500MB`, `5GB`, or `1TB`. A `0` needs no unit.
 pub fn parse(text: &str) -> Result<u64, String> {
     if text == "0" {
         return Ok(0);
@@ -29,8 +28,7 @@ pub fn parse(text: &str) -> Result<u64, String> {
         .ok_or_else(|| format!("invalid size {text:?}: it is larger than any disk"))
 }
 
-/// `bytes` for a person, such as `5.2 MB` or `5 GB`. It is rounded up, so that a little is not
-/// nothing.
+/// Such as `5.2 MB` or `5 GB`, rounded up, so that a little is not nothing.
 #[must_use]
 pub fn show(bytes: u64) -> String {
     let (unit, name) = unit_of(bytes);
@@ -41,8 +39,7 @@ pub fn show(bytes: u64) -> String {
     }
 }
 
-/// Like [`show`], but rounded down. What is free must not look like more than it is, or it could
-/// look like enough.
+/// Rounded down: what is free must not look like more than it is, or it could look like enough.
 pub(crate) fn show_free(bytes: u64) -> String {
     let (unit, _) = unit_of(bytes);
     show(bytes - bytes % (unit / 10))

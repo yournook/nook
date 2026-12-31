@@ -1,7 +1,5 @@
-//! An earlier task whose changes the task started from has another commit now.
-//!
-//! What the task did can rest on something that is not so anymore, and no gate of the task
-//! shows that, because they ran with the old changes.
+//! What the task did can rest on something that is not so anymore, and no gate shows that, because
+//! they ran with the old changes.
 
 use nook_protocol::event::{Signal, SignalKind};
 

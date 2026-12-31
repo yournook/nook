@@ -1,5 +1,3 @@
-//! The examples of the messages of `usage`.
-
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_agent::Kind;

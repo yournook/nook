@@ -1,21 +1,17 @@
-//! What becomes of one task that an earlier daemon left active.
-//!
 //! | It was | It becomes |
 //! | --- | --- |
 //! | Preparing | Error |
 //! | Running | Error, with how its agent ended if that daemon still knew it |
 //! | Verifying | Verifying, and its checks run again on the commit that was recorded, or on the merge with the base branch if its branch has that already |
 //!
-//! Each of them becomes an Error, and nothing goes on by itself, if somebody had stopped it on
-//! purpose: the user the task or its project, or the daemon everything when it stopped in order.
-//! The task just had not ended yet.
+//! Each of them becomes an Error, and nothing goes on by itself, if the user or the daemon had
+//! stopped it on purpose.
 //!
 //! `[retry]` applies to a task that was Running as it does after a failed agent, and one whose
 //! agent had stopped at a limit of its plan waits for the end of that. For either, the Git settings
 //! have to be compared first, because another run would hide a changed one. A resume after a limit
-//! that never came to its agent [is tried again](crate::records::limit_wait::start). A Verifying
-//! task becomes an Error if its checks cannot run again as they were, and nothing is committed
-//! here.
+//! that never came to its agent [is tried again](crate::records::limit_wait::start). Nothing is
+//! committed here.
 
 use std::cell::LazyCell;
 use std::path::Path;
@@ -47,36 +43,33 @@ use crate::system::paths::NookDir;
 /// daemon, for example because they need all of the memory.
 const MAX_RESTARTS: u32 = 3;
 
-/// After its process group was stopped.
 pub(super) struct Left<'a> {
     pub(super) nook: &'a NookDir,
     pub(super) project: &'a ProjectName,
     pub(super) git_dir: &'a Path,
     pub(super) task: &'a Task,
-    /// That a process of it may still run, if so. No other run may start then.
+    /// That a process of the task may still run. No other run may start then.
     pub(super) still_runs: Option<String>,
-    /// Whether that may be so of its agent. It can still change where the remote is then. To find
-    /// that out can take seconds, and hardly any task needs it, so nobody asks before the answer
-    /// matters. What the agent can change is trusted only as it is after the answer.
+    /// Whether the agent may still run. To find that out can take seconds, so nobody asks before
+    /// the answer matters. The agent can still change where the remote is then, so what it can
+    /// change is trusted only as it is after the answer.
     pub(super) agent_may_run: LazyCell<bool, Box<dyn FnOnce() -> bool + 'a>>,
-    /// Whether the caller settles it again after an error of the store, which can be over soon.
-    /// Otherwise such an error counts as one of the comparison, so that the task ends.
+    /// Whether the caller tries again after an error of the store. Otherwise such an error counts
+    /// as one of the comparison, so that the task ends.
     pub(super) is_repeated: bool,
-    /// The environment with which the remote is asked whether a branch that moved was only pulled.
-    /// `None` if a daemon starts, which would wait for the answer.
+    /// For asking the remote whether a branch that moved was only pulled. `None` if a daemon
+    /// starts, which would wait for the answer.
     pub(super) asks_with: Option<&'a Environment>,
 }
 
 impl Left<'_> {
-    /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
-    /// then. If it is still Verifying, its checks are to run again.
-    ///
-    /// If this fails, the task is as it was.
+    /// If the returned task is still Verifying, its checks are to run again. If this fails, the
+    /// task is as it was.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
-        // Before the task ends, so that this is done again if this daemon is killed too. Why the
-        // worktree cannot be opened at all is said where its settings are compared. Whether a merge
-        // was interrupted is left to who opens it next. For that, Git reads every file, which can
-        // run filters, and the daemon would start only after it.
+        // The move of the branch is finished before the task ends, so that this is done again if
+        // this daemon is killed too. Whether a merge was interrupted is left to who opens the
+        // worktree next: for that, Git reads every file, which can run filters, and the daemon
+        // would start only after it.
         let not_moved = { self.reopen().ok() }.and_then(|git| match git.has_old_index() {
             Ok(true) => git.finish_move().err(),
             Ok(false) => None,
@@ -127,7 +120,7 @@ impl Left<'_> {
                 return Ok(task);
             }
             (TaskState::Verifying, compared) => {
-                // The end of its agent can be there too, and is recorded already.
+                // The end of the agent is recorded already.
                 match (ended, stopped) {
                     (Some(ended), _) if ended.from == TaskState::Verifying => ended,
                     (_, Some(by)) => self.stop(by, "")?,
@@ -144,31 +137,28 @@ impl Left<'_> {
             }
         };
         if change.to == TaskState::Verifying {
-            // The checks can wait for hours until their project is started. What a person changes
-            // meanwhile would be taken for a change by the task if the daemon stopped again.
+            // The checks can wait for hours until their project is started, and a person can change
+            // something meanwhile.
             store.forget_refs_read(self.task.id)?;
         }
         if let Some(error) = not_moved {
-            // A person can go on in the worktree before Nook opens it again.
+            // A person can go on in the worktree meanwhile.
             change.reason = format!("{}; {}", change.reason, describe(&error));
         }
         store.change_state(self.task.id, change)
     }
 
-    /// Opens the worktree, also if its index cannot be brought up to date.
     fn reopen(&self) -> Result<TaskGit, Error> {
         let index = self.nook.task_index(self.project, self.task.id);
         TaskGit::reopen_as_it_is(self.task.id, self.git_dir, &self.task.worktree, index)
     }
 
-    /// Records the refs and the settings that changed since the last run of the task `read` them,
-    /// as that run would have when its agent or its checks ended. The tasks that are still active
-    /// are expected to change their branches. Returns the task, which is an Error if it was
-    /// Verifying and a changed setting stops it.
+    /// Records what changed as the run would have when its agent or its checks ended. The tasks
+    /// that are still active are expected to change their branches. Returns the task, which is an
+    /// Error if it was Verifying and a changed setting stops it.
     ///
-    /// This can [ask the remote](Self::asks_with), and holds no lock meanwhile.
-    ///
-    /// What could be is recorded all the same.
+    /// This can [ask the remote](Self::asks_with), and holds no lock meanwhile. If it fails, what
+    /// could be is recorded all the same.
     fn record_ref_changes(
         &self,
         store: &mut EventStore,
@@ -180,7 +170,7 @@ impl Left<'_> {
         let (id, project) = (self.task.id, self.project);
         let snapshot = Snapshot::kept(store, read)?;
         let lock = self.nook.project_lock(project);
-        // What the remote said in this run before still holds.
+        // What the remote said before still holds.
         let run = store.history(id)?.runs.pop().expect("there is a run");
         let known = run.ref_changes.iter().flat_map(|changed| &changed.pulled);
         let compare = |store: &EventStore| -> Result<_, Error> {
@@ -192,21 +182,20 @@ impl Left<'_> {
             Ok((git, pulled, changes))
         };
         let (mut git, mut pulled, mut changes) = compare(store)?;
-        // Nobody knows anymore what the agent told.
+        // Nobody knows anymore what was heard.
         let heard = HeardOfRefs::Nothing;
-        // As in a run that goes on, for a person can pull while the daemon serves them. If nobody
-        // knows whether a setting changed, the remote can be another repository.
+        // If nobody knows whether a setting changed, the remote can be another repository.
         let mut asks_with = self.asks_with.filter(|environment| {
             let to_ask = || snapshot.to_ask(&changes, heard, self.git_dir, environment);
             git.is_ok() && !to_ask().is_empty()
         });
         if asks_with.is_some() {
-            // Or it would be asked again and again while nothing can be recorded.
+            // With no record of it, the remote is asked again and again.
             store.ensure_writable(id)?;
             if *self.agent_may_run {
                 asks_with = None;
             }
-            // Until that was known, the agent could change all of it, also where the remote is.
+            // Until the agent had ended, it could change all of it, also where the remote is.
             (git, pulled, changes) = compare(store)?;
         }
         let mut found = match asks_with {
@@ -225,16 +214,16 @@ impl Left<'_> {
         git.map(|_| task)
     }
 
-    /// `stopped` is who stopped the task, as far as that is known.
+    /// `stopped` is `None` if nobody is known to have stopped it.
     fn end_agent(
         &self,
         ended: Option<StateChanged>,
         stopped: Option<StopOf>,
     ) -> Result<StateChanged, Error> {
-        // What a successful agent left is not committed yet, and nothing is committed here.
+        // What a successful agent left is not committed here.
         let after = " after the agent had finished";
         Ok(match (ended, stopped) {
-            // The user stopped it before it was recorded, so no other run may follow.
+            // The user stopped the task before this was recorded.
             (Some(mut ended), Some(StopOf::User)) if ended.lets_nook_go_on() => {
                 ended.stop_by_user();
                 ended
@@ -249,15 +238,15 @@ impl Left<'_> {
                     self.crash(REASON.to_owned())?
                 };
                 // The user saw how far the agent of a conversation came. Any other one is Running
-                // only once the settings were read. If they are not kept anymore, its conversation
-                // was gone, and what it changed was compared before the next one was to start.
+                // only once the settings were read. If they are not kept anymore, what it changed
+                // was compared already.
                 change.with_failure((!self.task.talks).then_some(Failure::Agent))
             }
         })
     }
 
     /// Nothing follows by itself while a process of the run may still run, nor if nobody knows
-    /// whether the settings changed or who stopped the task, which `not_compared` tells.
+    /// whether the settings changed or who stopped the task (`not_compared`).
     fn end_run(&self, mut change: StateChanged, not_compared: Option<Error>) -> StateChanged {
         let compared = not_compared.map(|error| why_not_compared(&error));
         if change.lets_nook_go_on()
@@ -294,10 +283,8 @@ impl Left<'_> {
     }
 
     /// How often the checks of the run have begun again if they do so now, and the base branch if
-    /// they run on the merge with that, which the last daemon had not recorded as the commit yet.
-    ///
-    /// Fails if they must not, because they have too often, or because the commit that was recorded
-    /// is not there to be checked.
+    /// they run on the merge with that, which is not recorded as the commit yet. Fails if they must
+    /// not begin again.
     fn next_restart(&self, store: &EventStore) -> Result<(u32, Option<BaseBranch>), Error> {
         let (repo, task) = (self.git_dir, self.task);
         let history = store.history(task.id)?;
@@ -310,7 +297,7 @@ impl Left<'_> {
         let ensure_at = |commit: &str| {
             ensure_at(repo, task.id, &task.branch, commit, "checked again").map_err(|error| {
                 match error {
-                    // Its text is about a wrong name in the settings.
+                    // The text of that error is about the settings.
                     Error::BranchNotFound { branch } => Error::other(format!(
                         "the branch {branch:?} or its commit {commit} is gone"
                     )),
@@ -324,7 +311,7 @@ impl Left<'_> {
                 merged,
                 ..
             }) => ensure_at(merged).is_ok().then(|| base.clone()),
-            // It takes a commit that nothing has recorded for the task yet.
+            // The commit of these changes is not recorded.
             Some(_) => {
                 return Err(Error::other(
                     "the new changes of the earlier tasks were not brought in yet",
@@ -342,7 +329,6 @@ impl Left<'_> {
         Ok((restarts + 1, base))
     }
 
-    /// `after` says how far the task was, if that is known.
     fn stop(&self, by: StopOf, after: &str) -> Result<StateChanged, Error> {
         let (trigger, why) = match by {
             StopOf::User => (Trigger::Interrupted, "the task was interrupted by the user"),
@@ -355,7 +341,6 @@ impl Left<'_> {
         self.cut_short(Trigger::DaemonCrashed, reason)
     }
 
-    /// After this, nobody knows how far the task came.
     fn cut_short(&self, trigger: Trigger, reason: String) -> Result<StateChanged, Error> {
         let logs = self.nook.task_logs(self.project, self.task.id);
         let change = StateChanged::new(self.task.state, trigger, reason)?;

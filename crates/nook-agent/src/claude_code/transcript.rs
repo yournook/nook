@@ -9,7 +9,7 @@ use crate::{Kind, LimitKind, ReachedLimit};
 
 use super::ClaudeCode;
 
-/// A line of the conversation. The others have another `type`, such as `system`.
+/// The other lines have another `type`, such as `system`.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Line {

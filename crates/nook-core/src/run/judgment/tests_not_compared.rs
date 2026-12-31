@@ -1,5 +1,3 @@
-//! The tests of a changed file could not be read.
-
 use nook_protocol::event::{Signal, SignalKind, Subject};
 
 use super::Facts;

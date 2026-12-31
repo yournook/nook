@@ -1,24 +1,13 @@
-//! The log files that hold the output of a task's processes.
+//! Each process writes straight to two files, so nothing reorders the bytes, and what was written
+//! is kept when the daemon crashes. Every [`TRIM_INTERVAL`] the daemon cuts off what is over
+//! [`LIMIT`]. The process does not notice, so the limit never changes a verdict.
 //!
-//! Each process writes its standard output and standard error straight to two
-//! files in the task's log directory, so nothing decodes or reorders the bytes,
-//! and what was written is kept when the daemon crashes.
+//! A later run has a directory of its own below that of the first one, see [`run_dir`], and so have
+//! checks that a daemon runs again, see [`pass_dir`].
 //!
-//! While a process runs, the daemon checks the size of its files every
-//! [`TRIM_INTERVAL`] and cuts off what is over [`LIMIT`], so a file can be larger
-//! for that long. The process is not stopped and does not notice, so the limit
-//! never changes a verdict.
-//!
-//! The first run of a task keeps its logs in the log directory of the task. A
-//! later run, such as a recheck, has a directory of its own below it, so that it
-//! does not replace the logs of an earlier one. [`run_dir`] says where, and
-//! [`step_id`] names a step so that the name is unique across runs. If a daemon runs the checks
-//! of a run again because the one before had stopped, they have a directory below that of the
-//! run, see [`pass_dir`].
-//!
-//! A pipe would give an exact limit, but it changes how processes behave. One
-//! that outlives the step would be killed by its next write, and on macOS Node.js
-//! loses what is still in its buffer when a script calls `process.exit()`.
+//! A pipe would give an exact limit, but a process that outlives the step would be killed by its
+//! next write, and on macOS Node.js loses what is still in its buffer when a script calls
+//! `process.exit()`.
 
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write};
@@ -37,26 +26,20 @@ pub use nook_protocol::task_log::*;
 
 pub mod operations;
 
-/// The largest size of one log file, in bytes.
 pub(crate) const LIMIT: u64 = 64 * 1024 * 1024;
 
-/// The end of a log file whose output was over the limit.
 pub(crate) const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
 
-/// How large a log file can be if another command of the same step goes on in it, see [`go_on`].
-/// The rest is for the output of that one.
+/// The limit of a log in which another command of the same step goes on, see [`go_on`].
 const EARLIER_LIMIT: u64 = LIMIT / 4 * 3;
 
-/// The end of an earlier output that was over [`EARLIER_LIMIT`].
 const EARLIER_CUT: &str =
     "\n[nook: output over 48 MiB was cut off here, to leave room for what follows]\n";
 
-/// How much of the beginning of a log file never changes once it is written.
-/// While the step runs, what comes after it can still be cut off and replaced by
-/// the line that says so.
+/// This much of the beginning of a log file never changes once it is written. While the step runs,
+/// what comes after it can still be cut off.
 pub const SETTLED: u64 = EARLIER_LIMIT - EARLIER_CUT.len() as u64;
 
-/// How often the log files of a running process are trimmed.
 const TRIM_INTERVAL: Duration = Duration::from_millis(100);
 
 /// The name counts from 1 within the run.
@@ -106,12 +89,10 @@ pub fn log_of(logs: &Path, step: Step) -> LogFiles {
     }
 }
 
-/// The logs that exist in `logs`, the directory of one run, in the order the
-/// steps run.
+/// The logs in `logs`, the directory of one run, in the order the steps run.
 #[must_use]
 pub fn existing(logs: &Path) -> Vec<LogFiles> {
     let log_of = |step| log_of(logs, step);
-    // One that cannot be looked up cannot be read either.
     let is_there = |log: &LogFiles| log.stdout.try_exists().unwrap_or(false);
     let before_checks = [Step::Setup, Step::Agent]
         .map(log_of)
@@ -124,9 +105,7 @@ pub fn existing(logs: &Path) -> Vec<LogFiles> {
     before_checks.chain(checks).chain(teardown).collect()
 }
 
-/// The directory of the logs of run `run`, from 1, of a task whose log directory
-/// is `logs`: `logs` itself for the first run, and `run-<run>` in it for a later
-/// one.
+/// The directory is `logs` itself for the first run, and `run-<run>` in it for a later one.
 pub(crate) fn run_dir(logs: &Path, run: u32) -> PathBuf {
     if run <= 1 {
         logs.to_path_buf()
@@ -135,8 +114,7 @@ pub(crate) fn run_dir(logs: &Path, run: u32) -> PathBuf {
     }
 }
 
-/// The ID of `step`, such as `check-1`, in run `run` of a task: the step itself
-/// for the first run, and `run-<run>/<step>` for a later one.
+/// The ID is `step` itself for the first run, and `run-<run>/<step>` for a later one.
 pub(crate) fn step_id(run: u32, step: &str) -> String {
     if run <= 1 {
         step.to_owned()
@@ -145,9 +123,8 @@ pub(crate) fn step_id(run: u32, step: &str) -> String {
     }
 }
 
-/// The directory of the logs of the checks in pass `pass`, from 1, of a run whose directory is
-/// `run`: `run` itself for the first pass, and `pass-<pass>` in it for a later one, which a
-/// daemon began because the one before had stopped during the checks.
+/// The directory is `run` itself for the first pass, and `pass-<pass>` in it for a later one, which
+/// a daemon began because the one before had stopped during the checks.
 pub(crate) fn pass_dir(run: &Path, pass: u32) -> PathBuf {
     if pass <= 1 {
         run.to_path_buf()
@@ -156,8 +133,7 @@ pub(crate) fn pass_dir(run: &Path, pass: u32) -> PathBuf {
     }
 }
 
-/// The name of the check `step` within its run, which says where its logs are in the directory
-/// of the run, like [`pass_dir`].
+/// The path of the logs of the check in the directory of its run, like [`pass_dir`].
 pub(crate) fn pass_step(pass: u32, step: &str) -> String {
     if pass <= 1 {
         step.to_owned()
@@ -170,14 +146,13 @@ pub(crate) fn agent_stdout(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stdout")
 }
 
-/// The file with its standard error, which stays empty if it runs on a terminal.
 pub(crate) fn agent_stderr(logs: &Path) -> PathBuf {
     stream(logs, &Step::Agent.id(), "stderr")
 }
 
-/// The logs of the step with the ID `id`, as [`step_id`] and [`pass_step`] make it, whether they
-/// exist or not. `logs` is the log directory of the task. `None` if no step has such an ID, so
-/// what is returned never leads out of `logs`.
+/// The logs may not exist. `id` is as [`step_id`] and [`pass_step`] make it, and `logs` is the log
+/// directory of the task. `None` if no step has such an ID, so what is returned never leads out of
+/// `logs`.
 pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
     let (run, in_run) = match id.strip_prefix("run-") {
         Some(rest) => rest.split_once('/')?,
@@ -195,7 +170,7 @@ pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
         "teardown" if pass == 1 => Step::Teardown,
         _ => Step::Check(name.strip_prefix("check-")?.parse().ok()?),
     };
-    // A number can be written in more than one way, but only one of them is the ID.
+    // A number can be written in more than one way.
     (step_id(run, &pass_step(pass, &step.id())) == id)
         .then(|| log_of(&pass_dir(&run_dir(logs, run), pass), step))
 }
@@ -211,9 +186,8 @@ pub(crate) fn delete(logs: &Path) -> Result<bool, Error> {
     }
 }
 
-/// Cuts off what is over [`LIMIT`] in `file`, which is open for appending, and
-/// ends it with [`CUT`]. What a process writes meanwhile or later makes the file
-/// too large again, and the next call removes it.
+/// `file` is open for appending, and gets [`CUT`] as its end. The next call cuts off what a process
+/// writes meanwhile or later.
 fn trim(file: &File) -> io::Result<()> {
     cut_off(file, LIMIT, CUT)
 }
@@ -226,8 +200,7 @@ fn cut_off(mut file: &File, limit: u64, line: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// Trims the logs in `logs`, the directory of one run, that a daemon which
-/// crashed left untrimmed.
+/// Trims what a daemon that crashed left. `logs` is the directory of one run.
 pub(crate) fn trim_existing(logs: &Path) {
     for path in existing(logs)
         .into_iter()
@@ -243,7 +216,6 @@ pub(crate) fn trim_existing(logs: &Path) {
     }
 }
 
-/// Keeps the log files of a running process within [`LIMIT`].
 #[derive(Debug)]
 pub(crate) struct Trimmer {
     /// Dropped to tell `trimming` that the process has ended.
@@ -275,7 +247,7 @@ impl Trimmer {
         Self { running, trimming }
     }
 
-    /// Trims the files for the last time. Call it once the process group is gone.
+    /// Call it once the process group is gone.
     pub(crate) async fn finish(self) {
         drop(self.running);
         // A panic is already reported by the panic hook.
@@ -283,18 +255,15 @@ impl Trimmer {
     }
 }
 
-/// Creates `<name>.stdout` and `<name>.stderr` in `logs`, the directory of one
-/// run, for the standard output and error of a step, replacing what an earlier
-/// start of the step wrote, and returns them for the step to write to. The
-/// directory is created if needed. It and the files are accessible only by their
-/// owner. The returned [`Trimmer`] limits their size. Must be called inside a
-/// Tokio runtime.
+/// Creates `<name>.stdout` and `<name>.stderr` in `logs`, the directory of one run, in place of
+/// those of an earlier start of the step. They are accessible only by their owner. Must be called
+/// inside a Tokio runtime.
 pub(crate) fn create(logs: &Path, name: &str) -> Result<([File; 2], Trimmer), Error> {
     open_both(logs, name, |file| file.set_len(0))
 }
 
-/// Like [`create`], but keeps what the earlier start wrote and adds `line` after it, in both
-/// files. Of an output over [`EARLIER_LIMIT`], the end is cut off.
+/// Like [`create`], but keeps what the earlier start wrote, up to [`EARLIER_LIMIT`], and adds
+/// `line` after it.
 pub(crate) fn go_on(logs: &Path, name: &str, line: &str) -> Result<([File; 2], Trimmer), Error> {
     open_both(logs, name, |mut file| {
         cut_off(file, EARLIER_LIMIT, EARLIER_CUT)?;
@@ -326,14 +295,12 @@ fn not_opened(path: &Path, source: io::Error) -> Error {
     )
 }
 
-/// The directory in `logs`, the directory of one run, for the files that the
-/// check `step` writes. It is deleted with the logs.
+/// The files that the check `step` writes are here. They are deleted with the logs.
 pub(crate) fn check_dir(logs: &Path, step: &str) -> PathBuf {
     logs.join(format!("{step}.files"))
 }
 
-/// Creates the empty directory `path`, replacing that of an earlier start of the
-/// check. It is accessible only by its owner.
+/// Replaces the directory of an earlier start of the check. Only its owner can access it.
 pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
     create_empty_dir(path).map_err(|source| {
         Error::failed(
@@ -346,8 +313,6 @@ pub(crate) fn create_check_dir(path: &Path) -> Result<(), Error> {
     })
 }
 
-/// Creates the empty directory `path`, which only its owner can access, in place of an
-/// earlier one.
 fn create_empty_dir(path: &Path) -> io::Result<()> {
     match fs::remove_dir_all(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -355,14 +320,13 @@ fn create_empty_dir(path: &Path) -> io::Result<()> {
     }
 }
 
-/// The directory in `logs`, the directory of one run, for the files that the adapter of the
-/// agent adds. It is deleted with the logs.
+/// The files that the adapter of the agent adds are here. They are deleted with the logs.
 pub(crate) fn agent_files(logs: &Path) -> PathBuf {
     logs.join(format!("{}.files", Step::Agent.id()))
 }
 
-/// Writes `files`, each a name and its contents, into [`agent_files`] of `logs`, in place of
-/// those of an earlier start. Only their owner can access them.
+/// Replaces the `files` of an earlier start, each a name and its contents. Only their owner can
+/// access them.
 pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Result<(), Error> {
     let dir = agent_files(logs);
     let write = || {
@@ -381,9 +345,8 @@ pub(crate) fn write_agent_files(logs: &Path, files: &[(String, String)]) -> Resu
     })
 }
 
-/// Opens a file for appending. On Linux, a process that opens
-/// `/dev/stdout` gets its own offset in the file. Without append mode, it and
-/// the other processes would overwrite each other's output.
+/// On Linux, a process that opens `/dev/stdout` gets its own offset in the file. Without append
+/// mode, it and the others would overwrite each other's output.
 fn open(path: &Path) -> io::Result<File> {
     private::file().append(true).open(path)
 }

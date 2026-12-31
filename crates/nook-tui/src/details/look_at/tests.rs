@@ -26,7 +26,6 @@ fn shown(app: &mut App) -> String {
     screen(app, SIZE)
 }
 
-/// The heading of the reasons without its first words, and the lower edge of the text.
 fn progress(app: &mut App) -> (String, String) {
     let shown = shown(app);
     let mut lines = shown.lines();
@@ -43,13 +42,11 @@ fn progress(app: &mut App) -> (String, String) {
     )
 }
 
-/// Reads what is chosen, and draws it.
 fn read(app: &mut App) {
     answer(app, &named);
     app.settle_details();
 }
 
-/// A task with a signal for each of `paths`, whose first one is shown.
 fn of_files(paths: &[String]) -> (Task, Results) {
     let overview = task(1, TaskState::NeedsReview, "protected file changed", 60);
     let files: Vec<_> = { paths.iter() }.map(|path| (&**path, None)).collect();
@@ -83,7 +80,6 @@ fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
         assert_eq!(progress, (bar.to_owned(), edge));
     };
     is(progress(&mut app), "━━────  1 of 3", next("", 2));
-    // The first `enter` gives the text the keys, and says that it goes on there.
     press(&mut app, KeyCode::Enter);
     is(progress(&mut app), "━━────  1 of 3", next("enter ", 2));
     press(&mut app, KeyCode::Enter);
@@ -94,7 +90,6 @@ fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
     let all = "All looked at  Then  a Approve  r Reject";
     is(progress(&mut app), "━━━━━━  3 of 3", all.to_owned());
 
-    // Then it has nowhere to go, and does nothing.
     let before = shown(&mut app);
     press(&mut app, KeyCode::Enter);
     assert_eq!(shown(&mut app), before);
@@ -122,14 +117,12 @@ fn a_click_on_the_next_reason_goes_there_and_leaves_the_keys_where_they_are() {
         app.details.as_mut().unwrap().pane = pane;
         shown(&mut app);
         let place = app.hits.place(&Does::NextReason).unwrap();
-        // The line of the frame after it does not belong to it.
         let (_, edge) = progress(&mut app);
         assert_eq!(usize::from(place.width), edge.chars().count() + 2);
         click(&mut app, (place.right() - 1, place.y));
         read(&mut app);
         assert_eq!(progress(&mut app).0, "━━━━──  2 of 3");
         assert_eq!(app.details.as_ref().unwrap().pane, pane);
-        // The wheel over it moves the text, and `enter` goes on from there.
         mouse(&mut app, MouseEventKind::ScrollDown, (place.x + 1, place.y));
         app.details.as_mut().unwrap().pane = Pane::Text;
         press(&mut app, KeyCode::Enter);
@@ -157,7 +150,6 @@ fn chosen(app: &App) -> Option<String> {
     item.about.clone()
 }
 
-/// Gives the details the same task with a signal for each of these files.
 fn now_has(app: &mut App, files: &[&str]) {
     let files: Vec<_> = files.iter().map(|&file| file.to_owned()).collect();
     give_results(app, of_files(&files).1);
@@ -170,14 +162,11 @@ fn if_the_chosen_reason_goes_away_the_next_one_is_chosen() {
     press(&mut app, KeyCode::Char('j'));
     read(&mut app);
     assert_eq!(chosen(&app).as_deref(), Some("file-2"));
-    // Another one that comes before it changes nothing.
     now_has(&mut app, &["new", "file-1", "file-2", "file-3", "file-4"]);
     assert_eq!(chosen(&app).as_deref(), Some("file-2"));
     assert_eq!(progress(&mut app).0, "──━━━━────  2 of 5");
-    // The next one can be gone at the same time.
     now_has(&mut app, &["new", "file-1", "file-4"]);
     assert_eq!(chosen(&app).as_deref(), Some("file-4"));
-    // After the last one there is no next, and the first one is chosen.
     now_has(&mut app, &["new", "file-1"]);
     assert_eq!(chosen(&app).as_deref(), Some("new"));
 }
@@ -231,12 +220,9 @@ fn a_review_with_requested_changes_is_what_to_look_at() {
     let shown = shown(&mut app);
     assert!(shown.contains("▸ The review on PR #40"), "{shown}");
     assert_eq!(progress(&mut app).0, "━━  1 of 1");
-    // The pull request is not listed a second time.
     assert!(!shown.contains("│ Pull request"), "{shown}");
 }
 
-/// The title of `place`, its text, the page that it opens, and whether the text shows what is
-/// there, for a task on the machine `on`.
 fn says(results: &Results, place: &Place, on: &str) -> (String, String, Option<String>, bool) {
     let told = Told {
         machine: match on {
@@ -387,7 +373,6 @@ fn only_a_page_on_github_is_opened_and_that_of_the_pull_request_is_shown() {
     assert_eq!(text, "the pull request");
 }
 
-/// The details of a task whose check failed on GitHub and has only a page.
 fn with_a_page() -> App {
     let overview = with_status(1, test_fails_on_github(), 60);
     let mut results = results(&overview);
@@ -456,7 +441,7 @@ fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
     press(&mut app, KeyCode::Char('l'));
     let (_, edge) = progress(&mut app);
     assert!(edge.starts_with("enter Next ● "), "{edge}");
-    // Both say the key in use, and without one the edge says only what is next.
+    // Without a key in use, the edge says only what is next.
     for (keys, next, opens) in [
         ("[\"y\"]", "y Next ● ", "y in the list opens it"),
         ("[]", "Next ● ", "an entry after space in the list opens it"),
@@ -472,7 +457,6 @@ fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
     }
     press(&mut app, KeyCode::Enter);
     assert!(!is_open(&app));
-    // Back in the list, it does what the text says.
     press(&mut app, KeyCode::Char('h'));
     press(&mut app, KeyCode::Char('g'));
     for _ in 0..9 {
@@ -598,7 +582,6 @@ fn a_check_that_fails_again_and_another_review_are_new() {
         let first = results(&overview);
         let mut app = details_of(Scheme::Dark, overview, first);
         assert_eq!(progress(&mut app).0, "━━  1 of 1", "{what}");
-        // Meanwhile the user looks at something else.
         press(&mut app, KeyCode::Char('k'));
 
         let overview = with_status(1, after, 60);
@@ -673,7 +656,6 @@ fn what_was_read_counts_only_for_the_task_as_it_is() {
     assert!(with(&|_| {}));
     assert!(!with(&|task| task.runs += 1));
     assert!(!with(&|task| task.state = TaskState::NeedsReview));
-    // The same state and run, but one more cause.
     assert!(!with(&|task| {
         task.start_failed = Some(StartFailed {
             why: StartReason::AutoRetry,

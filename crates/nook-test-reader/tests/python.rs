@@ -1,8 +1,5 @@
-//! What is found in the test files of Python.
-
 use nook_test_reader::{Marker, Test, language_of};
 
-/// The tests in a file with `code`.
 fn read(code: &str) -> Result<Vec<Test>, String> {
     let language = language_of("tests/test_a.py").expect("the language is known");
     language.tests_in(code).map(|tests| tests.all)
@@ -14,7 +11,6 @@ fn names(code: &str) -> Vec<String> {
     tests.map(|test| test.name).collect()
 }
 
-/// The first test in a file with `code`.
 #[track_caller]
 fn first(code: &str) -> Test {
     let mut tests = read(code).expect(code);
@@ -154,7 +150,6 @@ fn a_test_is_skipped_by_a_decorator_a_marker_or_a_call() {
         "def test_a(): raise SkipTest".to_owned(),
         "def test_a(): raise unittest.SkipTest('slow') from a".to_owned(),
         "class A(TestCase):\n    def test_a(self): self.skipTest('slow')".to_owned(),
-        // What is about all tests of a class or a file.
         format!("@pytest.mark.skip\nclass TestA:\n{method}"),
         format!("@unittest.skip('slow')\nclass A(TestCase):\n{method}"),
         format!("class TestA:\n    pytestmark = pytest.mark.skip\n{method}"),
@@ -206,7 +201,6 @@ fn a_test_is_skipped_by_a_decorator_a_marker_or_a_call() {
     }
 }
 
-/// The first test of `code` has these `conditions` and is not skipped.
 fn check_conditions(code: &str, conditions: &[&str]) {
     let test = first(code);
     let mut count = 0;
@@ -396,7 +390,6 @@ fn assertions_are_counted_wherever_they_are_in_the_test() {
         ),
         ("assert_frame_equal(a, b)", 1),
         ("a().assertIs(b)", 1),
-        // These check nothing.
         ("a.assert_called_once", 0),
         ("a.raises(b); a.fail(); a.warns()", 0),
         ("'assert a' # assert b", 0),

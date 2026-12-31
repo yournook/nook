@@ -1,7 +1,5 @@
-//! The client side of the daemon protocol: connect to the daemon, starting it
-//! first when none runs, and follow projects.
-//!
-//! The functions block. A client needs no async runtime to talk to the daemon.
+//! The client side of the daemon protocol. The functions block: a client needs no async runtime to
+//! talk to the daemon.
 
 pub mod by_hand;
 pub mod clock;
@@ -53,16 +51,14 @@ pub use tell::tell_projects_changed;
 /// The exit code of `nook daemon run` when another daemon holds the lock.
 pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
-/// How long [`connect`] waits for a daemon to come up, and how long a
-/// handshake may take. The daemon shares it out among what it waits for.
+/// How long [`connect`] waits for a daemon, and how long a handshake may take. The daemon shares it
+/// out among what it waits for.
 pub use nook_protocol::start_time::START_TIMEOUT;
 
-/// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
-/// and each step that ends process groups gives them several seconds.
+/// A daemon may first have to finish starting, and each step that ends process groups gives them
+/// several seconds.
 const STOP_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// How often [`connect`] tries the socket, and [`stop_daemon`] the lock, while
-/// they wait.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
 #[derive(Debug)]
@@ -79,8 +75,7 @@ impl Connection {
         self.request_while(request, || true)
     }
 
-    /// Does what [`Connection::request`] does, and gives up as soon as `goes_on` says no. The
-    /// connection is of no use after that.
+    /// Gives up as soon as `goes_on` says no. The connection is of no use after that.
     pub(crate) fn request_while(
         &mut self,
         request: &Request,
@@ -109,8 +104,7 @@ impl Connection {
         self.show_task(project, id, false)
     }
 
-    /// Like [`Connection::task_details`], but only what is recorded. So the daemon asks no Git what
-    /// is in the worktree and on the branch now.
+    /// The daemon asks no Git what is in the worktree and on the branch now.
     pub fn recorded_details(
         &mut self,
         project: ProjectName,
@@ -136,8 +130,7 @@ impl Connection {
         }
     }
 
-    /// Returns when and why the task `id` of `project` stopped and started again. It gives up as
-    /// soon as `goes_on` says no, and the connection is of no use after that.
+    /// Gives up as soon as `goes_on` says no. The connection is of no use after that.
     pub fn task_history(
         &mut self,
         project: ProjectName,
@@ -165,27 +158,25 @@ impl Connection {
         }
     }
 
-    /// Follows the projects that the returned [`Following`] asks for, none at first. Each message
-    /// is a [`Response::Followed`]. The connection is used up.
+    /// The returned [`Following`] asks for the projects, none at first. Each message is a
+    /// [`Response::Followed`]. The connection is used up.
     pub fn follow_projects(self) -> anyhow::Result<(Subscription, Following)> {
         let following = Following(self.second_handle()?);
         Ok((self.into_subscription(), following))
     }
 
-    /// Follows how much of the plan of an agent is used. The connection is used up.
+    /// The connection is used up.
     pub fn watch_usage(self) -> anyhow::Result<Subscription> {
         self.follow(&Request::WatchUsage)
     }
 
-    /// Follows the registered projects and their groups. The connection is used up.
+    /// The connection is used up.
     pub fn watch_projects(self) -> anyhow::Result<Subscription> {
         self.follow(&Request::WatchProjects)
     }
 
-    /// Attaches to the session of the interactive task `id` of `project`, whose
-    /// terminal gets `size`. The connection is used up.
-    ///
-    /// A refusal of the daemon is the first message of the session.
+    /// The terminal of the session gets `size`. The connection is used up. A refusal of the daemon
+    /// is the first message of the session.
     pub fn attach(
         self,
         project: ProjectName,
@@ -199,10 +190,8 @@ impl Connection {
         })
     }
 
-    /// Makes the account `name` for the agents of `kind`, and signs in to it on a terminal that
-    /// gets `size`. The connection is used up, and the sign-in is cancelled when it is closed.
-    ///
-    /// A refusal of the daemon is the first message.
+    /// The terminal gets `size`. The connection is used up, and the sign-in is cancelled when it is
+    /// closed. A refusal of the daemon is the first message.
     pub fn sign_in(
         self,
         kind: Kind,
@@ -219,14 +208,12 @@ impl Connection {
         }
     }
 
-    /// Sends `request`, which is answered with a terminal in which the client can type.
     fn type_in(self, request: &Request) -> anyhow::Result<(Subscription, SessionWriter)> {
         let stream = self.second_handle()?;
         let session = self.follow(request)?;
         Ok((session, SessionWriter::new(stream)))
     }
 
-    /// Sends `request`, whose answer is every message that the daemon sends from then on.
     fn follow(mut self, request: &Request) -> anyhow::Result<Subscription> {
         send(self.reader.get_mut(), request).context("could not talk to the daemon")?;
         Ok(self.into_subscription())
@@ -242,36 +229,31 @@ impl Connection {
         }
     }
 
-    /// The same connection for another thread, which writes to it.
     fn second_handle(&self) -> anyhow::Result<UnixStream> {
         let stream = self.reader.get_ref().try_clone();
         stream.context("could not talk to the daemon")
     }
 }
 
-/// Says which projects a connection follows, see [`Connection::follow_projects`].
 #[derive(Debug)]
 pub struct Following(UnixStream);
 
 impl Following {
-    /// Follows `project` too: its tasks come and then every event that is recorded, or, with
-    /// `after`, only the events after that one. If it was followed already, it begins again.
+    /// The tasks of `project` come and then every event that is recorded, or, with `after`, only
+    /// the events after that one. If it was followed already, it begins again.
     pub fn subscribe(&mut self, project: ProjectName, after: Option<u64>) -> io::Result<()> {
         send(&mut self.0, &Request::Subscribe { project, after })
     }
 
-    /// Follows `project` no longer.
     pub fn unsubscribe(&mut self, project: ProjectName) -> io::Result<()> {
         send(&mut self.0, &Request::Unsubscribe { project })
     }
 }
 
-/// The messages of projects, about the usage, or of a session that a client follows. See
-/// [`nook_protocol::protocol`] for their order.
+/// See [`nook_protocol::protocol`] for the order of the messages.
 #[derive(Debug)]
 pub struct Subscription {
     reader: BufReader<UnixStream>,
-    /// The machine of the daemon, if it is another one.
     host: Option<Host>,
 }
 
@@ -285,24 +267,21 @@ impl Subscription {
         Ok(for_machine(self.host.as_ref(), message))
     }
 
-    /// Whether more has arrived already, so that it is too early to draw a session.
+    /// If more has arrived already, it is too early to draw a session.
     #[must_use]
     pub fn has_more(&self) -> bool {
         !self.reader.buffer().is_empty()
     }
 }
 
-/// What a client that is attached to a session sends. Threads can share it.
-///
-/// The daemon stops reading while the agent does not take its input, so a thread of
-/// its own writes to the connection, and no method waits for the agent.
+/// The daemon stops reading while the agent does not take its input, so a thread of its own writes
+/// to the connection, and no method waits for the agent.
 #[derive(Debug)]
 pub struct SessionWriter {
     stream: Arc<UnixStream>,
     queue: mpsc::Sender<Outgoing>,
 }
 
-/// What the thread of a [`SessionWriter`] deals with.
 #[derive(Debug)]
 enum Outgoing {
     Line(Vec<u8>),
@@ -310,8 +289,7 @@ enum Outgoing {
 }
 
 impl SessionWriter {
-    /// The most bytes of input in one message, so that it stays below the limit of
-    /// a line.
+    /// In bytes, so that one message stays below the limit of a line.
     const MAX_INPUT: usize = 64 * 1024;
 
     /// How long [`SessionWriter::detach`] waits for the daemon to take the input.
@@ -349,8 +327,8 @@ impl SessionWriter {
         self.send(&SessionInput::Resize(size))
     }
 
-    /// Leaves the session. The agent goes on and still gets what was typed, unless
-    /// so much input is waiting that the daemon does not take the rest soon.
+    /// The agent goes on and still gets what was typed, unless so much input is waiting that the
+    /// daemon does not take the rest soon.
     pub fn detach(&self) {
         let (done, flushed) = mpsc::channel();
         // Both fail only if the connection has ended already, or on the timeout.
@@ -368,7 +346,6 @@ impl SessionWriter {
     }
 }
 
-/// What one try at the socket found.
 #[derive(Debug)]
 pub enum Attempt {
     /// A daemon of this protocol version answered the handshake.
@@ -381,9 +358,7 @@ pub enum Attempt {
     /// A daemon of another protocol version answered. An older one with no active
     /// task stops after it answers.
     OtherVersion {
-        /// The protocol version the daemon speaks.
         daemon_protocol: u32,
-        /// How many tasks of the daemon are active.
         active_tasks: u32,
     },
 }
@@ -405,7 +380,6 @@ fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
     parse(&line)
 }
 
-/// The response in `line`, which was read up to its end or that of the connection.
 fn parse(line: &[u8]) -> io::Result<Response> {
     // A daemon that ends while it writes leaves a part of a line, which is no answer.
     if !line.ends_with(b"\n") {
@@ -414,7 +388,6 @@ fn parse(line: &[u8]) -> io::Result<Response> {
     serde_json::from_slice(line).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-/// `response` with its commands as the user calls them for the daemon on `host`.
 fn for_machine(host: Option<&Host>, response: Response) -> Response {
     match host {
         Some(host) => host.commands_of(response),
@@ -422,8 +395,7 @@ fn for_machine(host: Option<&Host>, response: Response) -> Response {
     }
 }
 
-/// What is said if `error` came in place of an answer of the daemon on `host`. The request is
-/// not sent again, because the daemon may have done it.
+/// The request is not sent again, because the daemon may have done it.
 fn no_answer(host: Option<&Host>, error: &io::Error) -> String {
     let what = if has_hung_up(error) {
         match host {
@@ -442,7 +414,6 @@ fn no_answer(host: Option<&Host>, error: &io::Error) -> String {
     format!("{what}; check what was done, and try again")
 }
 
-/// Whether `error` says that the daemon has closed the connection.
 fn has_hung_up(error: &io::Error) -> bool {
     // What macOS answers when a timeout is set on a connection that was closed.
     let refused_a_timeout = Errno::from_io_error(error) == Some(Errno::INVAL);
@@ -457,7 +428,6 @@ fn has_hung_up(error: &io::Error) -> bool {
         )
 }
 
-/// Whether `error` says that nothing came in time.
 fn is_late(error: &io::Error) -> bool {
     // It depends on the system which of the two it is.
     matches!(
@@ -466,14 +436,12 @@ fn is_late(error: &io::Error) -> bool {
     )
 }
 
-/// Connects to the daemon and does the handshake once. It never starts a
-/// daemon.
+/// This never starts a daemon.
 pub fn attempt(daemon: impl Into<Address>) -> anyhow::Result<Attempt> {
     attempt_within(daemon, START_TIMEOUT)
 }
 
-/// Does what [`attempt`] does, but waits only for `limit` until the daemon answers. The
-/// limit must not be zero.
+/// The `limit` must not be zero.
 pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Result<Attempt> {
     let nook = match daemon.into() {
         Address::Local(nook) => nook,
@@ -498,8 +466,7 @@ pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Re
     handshake(stream, limit)
 }
 
-/// Sends the hello and returns the answer, for which it waits only for `limit`. A
-/// connection that is welcome has no timeout afterwards.
+/// A connection that is welcome has no timeout afterwards.
 fn say_hello(reader: &mut BufReader<UnixStream>, limit: Duration) -> io::Result<Response> {
     reader.get_ref().set_read_timeout(Some(limit))?;
     let hello = Request::Hello {
@@ -514,7 +481,6 @@ fn say_hello(reader: &mut BufReader<UnixStream>, limit: Duration) -> io::Result<
     Ok(response)
 }
 
-/// Does the handshake on `stream`, which is connected to a daemon.
 fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     let mut reader = BufReader::new(stream);
     let response = match say_hello(&mut reader, limit) {
@@ -547,10 +513,9 @@ fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
     }
 }
 
-/// Starts `nook daemon run` of the nook `program` in the background. It moves to a
-/// session of its own, so Ctrl-C in the user's terminal does not reach it, and neither
-/// it nor anything it starts can use that terminal. It outlives this process, and also the
-/// directory for temporary files that this one may have, such as that of a task whose agent
+/// The daemon moves to a session of its own, so Ctrl-C in the user's terminal does not reach it,
+/// and neither it nor anything it starts can use that terminal. It outlives this process, and also
+/// the directory for temporary files that this one may have, such as that of a task whose agent
 /// runs `nook`. So it uses that of the system.
 pub fn spawn_daemon(program: &Path) -> anyhow::Result<Child> {
     Command::new(program)
@@ -565,7 +530,6 @@ pub fn spawn_daemon(program: &Path) -> anyhow::Result<Child> {
         .context("could not start the daemon")
 }
 
-/// Reads what an exited starter wrote to its standard error.
 fn stderr_of(child: &mut Child) -> String {
     let mut stderr = String::new();
     if let Some(mut pipe) = child.stderr.take() {
@@ -575,21 +539,16 @@ fn stderr_of(child: &mut Child) -> String {
     stderr.trim().to_owned()
 }
 
-/// Connects to the daemon of this protocol version, starting one if none is
-/// running.
+/// Connects to the daemon of this protocol version, starting one if none is running.
 ///
-/// A socket file with no listener, which a crash or a reboot leaves behind,
-/// counts as no daemon. This function never removes the file: the daemon
-/// removes a stale socket while it holds the lock, which is race-free. When
-/// two commands start a daemon at once, the lock lets one win, and the other
-/// starter exits with code 3. The loop then finds the winner's socket. A daemon
-/// that somebody stops before it answers exits with code 0, and is started again.
+/// This never removes a socket file with no listener: the daemon does while it holds the lock,
+/// which is race-free. When two commands start a daemon at once, the lock lets one win, and the
+/// other starter exits with code 3. A daemon that somebody stops before it answers exits with code
+/// 0, and is started again.
 ///
-/// A daemon of an older protocol version with no active task stops on its own
-/// after it answers, and this function starts a new one. One with active tasks
-/// is left alone, and so is one of a newer version.
-///
-/// On another machine, the nook there starts the daemon.
+/// A daemon of an older protocol version with no active task stops on its own after it answers, and
+/// this function starts a new one. One with active tasks is left alone, and so is one of a newer
+/// version.
 pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
     let nook = match daemon.into() {
         Address::Local(nook) => nook,
@@ -598,7 +557,7 @@ pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
     connect_within(&nook, START_TIMEOUT)
 }
 
-/// Does what [`connect`] says for the daemon of `nook`, with `limit` for its start and for its answer.
+/// The `limit` is for the start of the daemon and for its answer.
 fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection> {
     let deadline = Instant::now() + limit;
     let mut starter: Option<Child> = None;
@@ -664,9 +623,9 @@ fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection>
     }
 }
 
-/// What [`connect`] says when its time is over. A daemon that holds the lock is healthy, but it can
-/// have much to do before it opens its socket, such as after a crash, and one that stops can wait
-/// for its tasks. `reason` is what the daemon that this process started has said if it has ended.
+/// A daemon that holds the lock is healthy, but it can have much to do before it opens its socket,
+/// such as after a crash, and one that stops can wait for its tasks. `reason` is what the daemon
+/// that this process started has said if it has ended.
 fn no_daemon_yet(nook: &NookDir, reason: &str) -> String {
     let seconds = START_TIMEOUT.as_secs();
     if let Ok(LockHolder::Daemon(_)) = LockHolder::find(nook) {
@@ -682,11 +641,11 @@ fn no_daemon_yet(nook: &NookDir, reason: &str) -> String {
     )
 }
 
-/// Stops the daemon of `nook` and waits until it has released its lock, which
-/// it does after it has stopped its tasks. Returns whether a daemon ran.
+/// Waits until the daemon has released its lock, which it does after it has stopped its tasks.
+/// Returns whether a daemon ran.
 ///
-/// It sends `SIGTERM` instead of a request, so it also stops a daemon of
-/// another protocol version, and one that has not opened its socket yet.
+/// It sends `SIGTERM` instead of a request, so it also stops a daemon of another protocol version,
+/// and one that has not opened its socket yet.
 pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
     let deadline = Instant::now() + STOP_TIMEOUT;
     let mut found = false;

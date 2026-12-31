@@ -1,5 +1,3 @@
-//! Command-line interface for nook.
-
 mod account;
 mod board;
 mod daemon;

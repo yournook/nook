@@ -27,7 +27,6 @@ impl Fixture {
         TaskGit::open(self.repo.path(), self.home.path().join("index")).unwrap()
     }
 
-    /// Why the worktree has to stay, if `ours` is from Nook.
     fn only_staged(&self, ours: &[&str]) -> Option<String> {
         let ours: HashSet<PathBuf> = ours.iter().map(PathBuf::from).collect();
         let (expected, left_out) = (Expected::default(), LeftOut::default());
@@ -35,7 +34,6 @@ impl Fixture {
         checked.err().map(|error| error.to_string())
     }
 
-    /// Makes a commit without a branch, and goes back to `main`.
     fn commit_without_a_branch(&self) -> String {
         self.repo.git(&["switch", "-q", "--detach"]);
         let commit = self.repo.write("code", "two\n").commit("two");
@@ -49,12 +47,10 @@ fn only_what_the_commit_of_nook_would_not_have_counts_as_only_staged() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;
     assert_eq!(fixture.only_staged(&[]), None);
-    // The files have a later version of what is staged.
     repo.write("code", "two\n").write("new", "one\n");
     repo.git(&["add", "."]);
     repo.write("code", "three\n").write("new", "two\n");
     assert_eq!(fixture.only_staged(&[]), None);
-    // A deletion holds nothing.
     repo.git(&["reset", "-q", "--hard"]);
     repo.git(&["rm", "-q", "--cached", "code"]);
     assert_eq!(fixture.only_staged(&[]), None);
@@ -88,7 +84,6 @@ fn a_commit_that_was_left_without_a_branch_counts_until_something_has_it() {
     assert_eq!(left_commit(&fixture.git()).unwrap(), None);
 }
 
-/// Nobody lost these, so a drop does not ask about them.
 #[test]
 fn a_commit_that_was_replaced_or_only_looked_at_is_not_a_left_one() {
     let fixture = Fixture::new();

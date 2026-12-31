@@ -1,5 +1,3 @@
-//! The examples of the messages of `status`.
-
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::account::event::samples::sample_account;
@@ -245,7 +243,6 @@ pub fn sample_sync() -> IssueSync {
     }
 }
 
-/// One check in every state.
 fn sample_unfinished() -> Vec<UnfinishedCheck> {
     let states = [
         UnfinishedState::Running,

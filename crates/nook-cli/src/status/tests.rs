@@ -168,7 +168,6 @@ fn a_task_that_stopped_at_a_limit_says_when_it_is_resumed_or_why_it_is_not() {
         after_limit(&resumed, now).as_deref(),
         Some("resumes at 02:05, `nook task no-resume 1` prevents that")
     );
-    // It is no retry.
     assert_eq!(retries(&resumed, now).as_deref(), Some("0 of 2"));
 
     let waits = task(StartReport {
@@ -179,7 +178,6 @@ fn a_task_that_stopped_at_a_limit_says_when_it_is_resumed_or_why_it_is_not() {
     assert_eq!(short_reason(&waits, now), format!("usage limit · {why}"));
     assert_eq!(after_limit(&waits, now).as_deref(), Some(why));
 
-    // It was due and did not start. A person can still end the tries.
     let failed = |why| {
         let detail = "the worktree is gone".to_owned();
         let failed = task(StartReport {
@@ -201,7 +199,6 @@ fn an_hour() -> Now<'static> {
     }
 }
 
-/// The task 1, which has stopped.
 pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
     TaskReport {
         id: TaskId::new(1).expect("the ID is valid"),
@@ -382,7 +379,6 @@ fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters(
     };
     let rest = "\nadded by nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
                 the variable AGENT_CONFIG\n";
-    // The prompt is there once, with its run or as a part.
     assert_eq!(
         agent_sections(slice::from_ref(&run), &[part(AskedBy::User)]),
         format!("\nprompt\n  Fix it\n{rest}")

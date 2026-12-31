@@ -1,23 +1,15 @@
-//! The tests of JavaScript and TypeScript: those of Jest, Vitest, Mocha, Jasmine, the test
-//! runner of Node, Playwright Test, and Cypress.
+//! The tests of JavaScript and TypeScript: those of Jest, Vitest, Mocha, Jasmine, the test runner
+//! of Node, Playwright Test, and Cypress. All of these use the same names, so nothing looks at what
+//! a file imports.
 //!
-//! `it` and `test` are tests and `describe` is a group, also after a context such as `t` in
-//! `t.test`. All of these programs use the same names, so nothing looks at what a file
-//! imports. A word after the name says more, such as `only` in `test.only`, and so do the
-//! options `skip`, `todo`, and `only`. A call with another word, such as `test.step`, is no
-//! test. A test without a function never runs.
+//! A call with an unknown word, such as `test.step`, is no test. A test without a function never
+//! runs.
 //!
-//! The rows of `test.each` are only data, like the table of a test in Go. They do not belong
-//! to the code of the test, so fewer of them do not make it another one.
+//! The rows of `test.each` are only data. They do not belong to the code of the test, so fewer of
+//! them do not make it another one.
 //!
-//! These count as assertions:
-//!
-//! - What `expect` compares, such as `expect(a).toBe(b)`. `expect(a)` alone checks nothing.
-//! - `expect.assertions(n)`, and `t.plan(n)` of Node, as `n`.
-//! - `assert` and its methods, also after something else, such as `t.assert.equal`.
-//! - `should`, as Chai and Cypress have it.
-//! - A property that Chai checks when it is read, such as `expect(a).to.be.true`.
-//! - A function whose name starts with `assert` or `expect`.
+//! Alone, `expect(a)` checks nothing. A property that Chai checks when it is read, such as
+//! `expect(a).to.be.true`, is an assertion.
 
 use tree_sitter::Node;
 use tree_sitter_language::LanguageFn;
@@ -42,8 +34,8 @@ pub(crate) static TSX: Language = language(
     tree_sitter_typescript::LANGUAGE_TSX,
 );
 
-/// What a test gets as its context, and Chai. Their members have the names of the functions
-/// that are also used alone, such as `t.test`, `ctx.expect`, and `chai.expect`.
+/// What a test gets as its context, and Chai. Their members have the names of the functions that
+/// are also used alone, such as `t.test` and `chai.expect`.
 const CONTEXTS: &[&str] = &["t", "ctx", "context", "testInfo", "chai"];
 
 const COMPARED: &[&str] = &["expect", "expectAsync", "expectTypeOf"];
@@ -86,8 +78,7 @@ const fn language(
     }
 }
 
-/// Whether the file `path` with one of the `extensions` is named like a test or is in a
-/// directory for tests. What is in `fixtures` is read by tests and can be wrong on purpose.
+/// What is in `fixtures` is read by tests and can be wrong on purpose.
 fn is_test_file(path: &str, extensions: &[&str]) -> bool {
     let (directories, name) = path.rsplit_once('/').unwrap_or(("", path));
     let mut directories = directories.split('/');
@@ -182,14 +173,13 @@ impl<'t, 's> Chain<'t, 's> {
         self.words.last().unwrap_or(&"")
     }
 
-    /// Whether it is the result of a function such as `expect`, or what follows it.
     fn is_compared(&self) -> bool {
         COMPARED.contains(&self.first()) && !self.given.is_empty()
     }
 }
 
-/// Whether the function `name` makes a test. `None` if it makes no group either. An `f`
-/// before the name focuses it, and an `x` skips it.
+/// `None` if it makes neither a test nor a group. An `f` before the name focuses it, and an `x`
+/// skips it.
 fn is_test(name: &str) -> Option<bool> {
     match name.strip_prefix(['f', 'x']).unwrap_or(name) {
         "it" | "test" | "specify" => Some(true),
@@ -219,7 +209,6 @@ fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     arguments.map_or_else(Vec::new, items)
 }
 
-/// What the call `node`, the last one of `place`, is for the tests.
 fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Role<'t> {
     let source = place.source;
     let chain = Chain::called(node, source);
@@ -236,8 +225,7 @@ fn call<'t>(node: Node<'t>, place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// What `call`, which calls `chain`, says about the test or the group that it makes, and
-/// whether it is a test. `None` if it makes neither.
+/// Also whether it is a test. `None` if `call` makes neither a test nor a group.
 fn declared<'t>(call: Node<'t>, chain: &Chain<'t, '_>, source: &str) -> Option<(bool, Scope<'t>)> {
     let first = chain.first();
     let mut is_test = is_test(first)?;
@@ -294,7 +282,7 @@ fn declared<'t>(call: Node<'t>, chain: &Chain<'t, '_>, source: &str) -> Option<(
     Some((is_test, scope))
 }
 
-/// Adds what `option` of a test or a group says to `scope`, such as `skip: true`.
+/// Such as `skip: true`.
 fn read_option(option: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     // `{ skip }` has no key and no value.
     let key = option.child_by_field_name("key").unwrap_or(option);
@@ -310,14 +298,13 @@ fn read_option(option: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     }
 }
 
-/// What has to be false for a skip that gets `value` not to happen. `None` if it always
-/// happens, because `value` is true or says why.
+/// What has to be false for no skip to happen. `None` if it always happens, because `value` is true
+/// or says why.
 fn unless(value: Node<'_>, source: &str) -> Option<String> {
     let is_always = value.kind() == "true" || is_text(value);
     (!is_always).then(|| code(value, source))
 }
 
-/// The assertions that `call`, which calls `chain`, stands for.
 fn assertions<'t>(call: Node<'_>, chain: &Chain<'_, '_>, source: &str) -> Role<'t> {
     let is_assertion = match chain.words[..] {
         ["expect", "assertions"] | ["t", "plan"] => {
@@ -328,7 +315,6 @@ fn assertions<'t>(call: Node<'_>, chain: &Chain<'_, '_>, source: &str) -> Role<'
             return Role::Assertions(count.unwrap_or(1));
         }
         ["expect", "hasAssertions" | "fail" | "unreachable"] => true,
-        // It only prints.
         ["console", ..] => false,
         [name, ..] if COMPARED.contains(&name) => chain.is_compared(),
         _ => {
@@ -346,13 +332,11 @@ fn assertions<'t>(call: Node<'_>, chain: &Chain<'_, '_>, source: &str) -> Role<'
     }
 }
 
-/// Whether `member` is a property that checks something when it is read.
 fn is_checked(member: Node<'_>, source: &str) -> bool {
     let chain = Chain::of(member, source);
     CHECKED.contains(&chain.last()) && (chain.is_compared() || chain.words.contains(&"should"))
 }
 
-/// Whether `call`, the last but one of `place`, skips what it is in when it is reached.
 fn is_skip(call: Node<'_>, place: &Place<'_, '_>) -> bool {
     let source = place.source;
     let chain = Chain::called(call, source);
@@ -369,8 +353,8 @@ fn is_skipping(chain: &Chain<'_, '_>) -> bool {
     }
 }
 
-/// Whether every function between `place` and its test or group is given to a call or called
-/// where it is written. Nothing here tells whether another one, such as a helper, is called.
+/// Nothing here tells whether a function is called that is neither given to a call nor called where
+/// it is written, such as a helper.
 fn is_run(place: &Place<'_, '_>) -> bool {
     // The skip itself can be a call of `test`.
     let above = &place.path[..place.path.len() - 2];
@@ -383,7 +367,7 @@ fn is_run(place: &Place<'_, '_>) -> bool {
     })
 }
 
-/// What has to hold for `inner` to run whenever `outer` does, see [`Language::condition`].
+/// See [`Language::condition`].
 fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     match outer.kind() {
         "for_statement" | "for_in_statement" | "while_statement" => Some("a loop".to_owned()),
@@ -400,7 +384,6 @@ fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     }
 }
 
-/// The condition of `outer`, such as an `if`, under which `inner` runs, if it has one.
 fn decides(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     let field = |name| outer.child_by_field_name(name);
     let is = |name| field(name) == Some(inner);

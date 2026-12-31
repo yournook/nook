@@ -1,6 +1,3 @@
-//! Operations that change a repository's metadata run one at a time per
-//! project, against real git.
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -140,8 +137,7 @@ impl Drop for ReleaseOnDrop<'_> {
     }
 }
 
-/// The sleep only gives a broken implementation the chance to show. The pass
-/// does not depend on it.
+/// The sleep only gives a broken implementation the chance to show.
 #[test]
 fn a_second_worktree_add_waits_while_the_first_is_held_in_the_same_project() {
     let mut fixture = Fixture::new();

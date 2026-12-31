@@ -1,6 +1,3 @@
-//! The state of the details of one task: the list of what there is to look at,
-//! what is chosen in it, and the text of that.
-
 use nook_client::text::one_line;
 use nook_protocol::cause::CauseKind;
 use nook_protocol::config::OnFail;
@@ -52,12 +49,10 @@ pub(crate) use signals::{Looked, fit_about, kind_of, was_looked_at};
 pub(crate) use status::Status;
 pub(crate) use text::TextState;
 
-/// What the details say that is not in the results.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Told {
-    /// Whether they say the account of each run, because there is more than one.
+    /// Set if there is more than one account.
     pub(crate) names_accounts: bool,
-    /// Where the task is, for its paths and commands.
     pub(crate) machine: Machine,
 }
 
@@ -86,15 +81,15 @@ pub(crate) struct Details {
     pub(crate) sections: Vec<Section>,
     more: Option<Section>,
     shows_more: bool,
-    /// What the user chose. Until then, the first thing to look at is chosen,
-    /// which can be another one when the task goes on.
+    /// Until the user chooses, it is the first thing to look at, which can be another one when the
+    /// task goes on.
     chosen: Option<ItemId>,
     pub(crate) pane: Pane,
     text: Option<Text>,
     pub(crate) scroll: usize,
-    /// What was looked for in the text, in the form that [`fold`] gives.
+    /// In the form that `fold` gives.
     pub(crate) search: Option<String>,
-    /// The details from which these were opened, to go back to.
+    /// These were opened from there, to go back to.
     before: Option<Box<Details>>,
     told: Told,
 }
@@ -139,8 +134,6 @@ impl Details {
         }
     }
 
-    /// Takes in how many operations the agent of `run` has done now, and whether there were
-    /// more.
     pub(crate) fn take_count(&mut self, run: u32, count: (usize, bool)) {
         if let Some(results) = &mut self.reading.results {
             operations::count(&mut results.details, run, count);
@@ -159,8 +152,8 @@ impl Details {
         }
     }
 
-    /// Takes in what was read. If the chosen reason is gone, the next one after it is chosen, or
-    /// else the pull request that it was about, in whose text the user stays where they were.
+    /// If the chosen reason is gone, the next one after it is chosen, or else the pull request that
+    /// it was about, in whose text the user stays where they were.
     pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
         if let Ok(results) = &results {
             let after = self.reasons_after();
@@ -188,8 +181,7 @@ impl Details {
         self.reading.take(revision, results);
     }
 
-    /// Makes the text that of the chosen item. `number` was not used
-    /// before.
+    /// `number` was not used before.
     pub(crate) fn settle(&mut self, number: u64, keys: &Keys) {
         let Some(item) = self.current() else {
             self.text = None;
@@ -211,8 +203,7 @@ impl Details {
             if text.show == show {
                 return;
             }
-            // What is said about the same thing changed, so the user stays where
-            // they were in it.
+            // The same thing has a new text, so the user stays where they were in it.
             if let (TextState::Ready(pagers), false) =
                 (&mut text.state, matches!(show, Show::Read(_)))
                 && let Some(doc) = doc_of(&show)
@@ -254,7 +245,6 @@ impl Details {
         self.items().nth(self.at()?)
     }
 
-    /// What to look at first.
     fn first(&self) -> Option<usize> {
         let details = &self.reading.results.as_ref()?.details;
         let failed_the_task = |step: &str| {
@@ -307,7 +297,6 @@ impl Details {
         self.current().is_some_and(|item| item.id != ItemId::Asked)
     }
 
-    /// Moves the choice by `steps` items. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
         if let Some(at) = self.at() {
             self.choose(at.saturating_add_signed(steps));
@@ -315,7 +304,7 @@ impl Details {
     }
 }
 
-/// Everything there is to look at, in the order in which a person needs it.
+/// In the order in which a person needs it.
 fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let details = &results.details;
     let state = details.task.state;
@@ -416,7 +405,6 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all
 }
 
-/// A section with `items`, unless there are none.
 fn section_of_any(title: &str, tone: Tone, items: Vec<Item>) -> Option<Section> {
     (!items.is_empty()).then(|| section(title, tone, items))
 }
@@ -430,7 +418,6 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
     }
 }
 
-/// `name`, with the number of the run if there are several.
 fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
     if details.agent_runs.len() > 1 {
         format!("{name}  run {run}")

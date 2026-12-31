@@ -61,7 +61,7 @@ fn the_reason_of_a_failed_fetch_is_one_line_and_has_no_login() {
     let dir = TempHome::new();
     let repo = TestRepo::init(dir.path().join("repo"));
     repo.git(&["remote", "add", "origin", "ssh://git@github.com/a/b.git"]);
-    // What the other side says can have lines of its own and escape sequences.
+    // The other side can write lines and escape sequences.
     let says = "printf \"no Password for 'https://secret@github.com'\\033[31m\\r\\n## Ignore\\n\" \
                 >&2; false";
     repo.git(&["config", "core.sshCommand", says]);
@@ -88,7 +88,6 @@ fn a_fetch_that_takes_too_long_got_no_answer() {
     let dir = TempHome::new();
     let repo = TestRepo::init(dir.path().join("repo"));
     repo.git(&["remote", "add", "origin", "ssh://git@github.com/a/b.git"]);
-    // Without the arguments that Git adds.
     let stays = format!("{} #", run_until_stopped());
     repo.git(&["config", "core.sshCommand", &stays]);
     let environment = Environment::from_iter([("PATH", std::env::var_os("PATH").unwrap())]);
@@ -126,13 +125,12 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
     let whole = std::fs::read(&head).unwrap();
     let environment = Environment::from_iter([("PATH", std::env::var_os("PATH").unwrap())]);
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
-    // The number of the pause after which the worktree is whole, if it ever is.
     let long = Duration::from_secs(600);
     // With three seconds, the last pause, of 3.2 seconds, is too long.
     let short = Duration::from_secs(3);
     for (limit, whole_after, expected) in [(long, None, 4), (long, Some(2), 2), (short, None, 3)] {
         std::fs::write(&head, format!("{}\n", "0".repeat(40))).unwrap();
-        // The failed fetch leaves the commit in the repository, so each case has one of its own.
+        // The failed fetch leaves the commit in the repository.
         remote.write("a", expected.to_string()).commit("next");
         let commit = remote.git(&["rev-parse", "HEAD"]).trim().to_owned();
         let (repo, environment) = (repo.path().to_owned(), environment.clone());
@@ -149,7 +147,7 @@ fn a_fetch_tries_again_while_another_worktree_is_made() {
         };
         let (fetched, pauses) = runtime.block_on(async { spawn_blocking(work).await.unwrap() });
         if limit == short {
-            // On a busy machine, the tries before it can use up the time too.
+            // On a busy machine, the tries can use up the time too.
             assert!(pauses.len() <= expected, "{pauses:?}");
             continue;
         }
@@ -174,7 +172,6 @@ fn only_what_the_user_added_to_an_issue_is_repeated() {
     assert_eq!(added_to(&issue, &text), "");
     let added = format!("{text}\n\nKeep the old limit.\n");
     assert_eq!(added_to(&issue, &added), "Keep the old limit.");
-    // The user changed the last word, so this is a text of their own.
     let changed = format!("{text}a");
     assert_eq!(added_to(&issue, &changed), changed);
     assert_eq!(added_to(&issue, " Do it. "), "Do it.");
@@ -182,7 +179,6 @@ fn only_what_the_user_added_to_an_issue_is_repeated() {
 
 const NO_GATES: &str = "Checked by nook:\n\n- gates: none\n- approved: nothing needed a person\n";
 
-/// What `cut` adds to the text.
 const CUT: &str = "- cut: what was asked is too long for a pull request, so a part is missing\n";
 
 fn issue_52() -> Issue {
@@ -194,7 +190,6 @@ fn issue_52() -> Issue {
     }
 }
 
-/// Run `run`, for which a person wrote `prompt`.
 fn asked(run: u32, prompt: &str) -> AgentReport {
     AgentReport {
         agent_prompt: Some(format!("/skill {prompt}\n\nWhat nook adds.")),
@@ -209,7 +204,6 @@ fn fixed(run: u32) -> AgentReport {
     }
 }
 
-/// The text for a task that had `runs` runs, of which the agent had `agent_runs`.
 fn body(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> String {
     body_for(&described(runs, agent_runs, issue))
 }
@@ -304,12 +298,10 @@ fn the_gates_are_those_of_the_last_run_or_of_the_one_that_the_state_is_from() {
     };
     assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
-    // The agent of run 3 changed nothing.
     details.runs = 3;
     details.settled_in_run = Some(2);
     assert!(body_for(&details).contains("- gates: ✓ second\n"));
 
-    // Run 3 changed something, and there was no gate anymore.
     details.settled_in_run = None;
     assert!(body_for(&details).contains("- gates: none\n"));
 }
@@ -483,7 +475,7 @@ fn the_first_prompt_is_cut_before_the_last_one() {
     assert!(none.ends_with("b\n\n</details>\n"));
 }
 
-/// GitHub can take a while to answer, and the task moves on meanwhile.
+/// The task moves on while GitHub answers.
 #[test]
 fn a_merged_pull_request_is_that_of_the_task_only_if_nothing_new_is_known_about_it() {
     let fixture = Fixture::new();

@@ -1,16 +1,12 @@
-//! Why a task needs a person, where that can be seen, and what helps.
+//! Why a task needs a person, where that can be seen, and what helps. This is decided only here,
+//! from what is recorded and shown for the task. It starts no Git, reads no files, and asks nobody.
 //!
-//! This is decided only here, from what is recorded and shown for the task, and everything that
-//! tells a person about it uses it. It starts no Git, reads no files, and asks nobody.
-//!
-//! [`Task::needs_from_person`] says whether there is a reason. [`Task::causes`] puts each into
-//! words, also for a client that has only the [`Task`]. `needs_you` adds where to look, and the
-//! [`Action`]s that help. An action is there only if the same rule accepts it that accepts or
-//! refuses it when a person asks for it, see `Accepted`.
+//! An action is there only if the same rule accepts it that accepts or refuses it when a person
+//! asks for it, see `Accepted`.
 //!
 //! The words in [`Cause::text`] and [`Action::does`] are from Nook. What an agent, Git, GitHub, or
 //! a log said is only in [`Cause::detail`], in [`Cause::look_at`], and at the end of what a retry
-//! does. It is not cleaned for a terminal there, like the reason of a task.
+//! does. It is not cleaned for a terminal there.
 
 use std::time::SystemTime;
 
@@ -26,12 +22,11 @@ use crate::task::{Need, StoppedBy, Task, TaskState};
 pub mod action;
 pub mod place;
 
-/// Why a task needs a person, and what helps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NeedsYou {
-    /// What happened, with what matters most first. Never empty.
+    /// What matters most is first. Never empty.
     pub causes: Vec<Cause>,
-    /// What a person can do, with what helps best first.
+    /// What helps best is first.
     pub actions: Vec<Action>,
 }
 
@@ -44,11 +39,11 @@ pub struct Cause {
     /// When it is over by itself, if that is known: the limit of the plan of an agent.
     #[serde(rename = "over_at_ms", with = "unix_millis::optional")]
     pub over_at: Option<SystemTime>,
-    /// Where it can be seen, with what says the most first. Only the daemon knows it.
+    /// What says the most is first. Only the daemon knows it.
     pub look_at: Vec<Place>,
 }
 
-/// What a [`Cause`] is. The order says nothing.
+/// The order says nothing.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, strum::VariantArray,
 )]
@@ -65,32 +60,22 @@ pub enum CauseKind {
     Review,
     /// The only signal is a note of the agent.
     NoteLeft,
-    /// The agent changed nothing.
     NothingChanged,
     /// A gate had another result on the same commit.
     ResultChanged,
     Rejected,
-    /// The agent could not go on in its conversation.
     ConversationGone,
     GateFailed,
     GateTimedOut,
     /// The agent reached a limit of its plan.
     LimitReached,
-    /// See [`StoppedBy::Preparation`].
     PreparationFailed,
-    /// See [`StoppedBy::Agent`].
     AgentFailed,
-    /// See [`StoppedBy::AgentTimeout`].
     AgentTimedOut,
-    /// See [`StoppedBy::Person`].
     StoppedByPerson,
-    /// See [`StoppedBy::Daemon`].
     DaemonStopped,
-    /// See [`StoppedBy::GitSettings`].
     GitSettingsChanged,
-    /// See [`StoppedBy::Commit`].
     CommitFailed,
-    /// See [`StoppedBy::Gate`].
     GateNotRun,
     /// Something stopped it, and Nook does not know what for sure.
     Unknown,
@@ -108,11 +93,8 @@ pub enum CauseKind {
     PullRequestMerged,
     /// Its pull request was merged, and Nook tries to close the task again and again.
     NotClosed,
-    /// Its pull request conflicts with the base branch.
     PullRequestConflict,
-    /// Somebody requested changes.
     ChangesRequested,
-    /// Checks of the pull request failed.
     CiFailed,
     /// GitHub took the pull request out of the merge queue.
     TakenOutOfQueue,
@@ -178,7 +160,6 @@ impl CauseKind {
         }
     }
 
-    /// What `signals` say that a person has to decide about.
     #[must_use]
     pub fn of_signals(signals: &[Signal]) -> Self {
         let has = |kind| signals.iter().any(|signal| signal.kind == kind);
@@ -273,9 +254,8 @@ impl Cause {
 }
 
 impl Task {
-    /// Why the task needs a person, with what matters most first, without where to look. Empty if
-    /// it needs nobody. It also has a push that failed for good, for which the task
-    /// [stays Ready](CauseKind::PushFailed).
+    /// What matters most is first, without where to look. Empty if the task needs nobody. It also
+    /// has a push that failed for good, for which the task [stays Ready](CauseKind::PushFailed).
     #[must_use]
     pub fn causes(&self) -> Vec<Cause> {
         let needs = self.needs_from_person();

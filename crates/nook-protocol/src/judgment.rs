@@ -1,7 +1,6 @@
-//! What is recorded about whether a task that no check failed can be trusted.
-//!
-//! What speaks against it is a [`Signal`](event::Signal), and how much harm it does if it is
-//! wrong is its [`Risk`](risk::event::Risk).
+//! Whether a task that no check failed can be trusted. What speaks against it is a
+//! [`Signal`](event::Signal), and how much harm it does if it is wrong is its
+//! [`Risk`](risk::event::Risk).
 
 use event::Signal;
 
@@ -11,11 +10,9 @@ pub mod event;
 pub mod no_gate;
 pub mod risk;
 
-/// What is between the first cause and how many others there are, and what is after that.
 const MORE: [&str; 2] = [", and ", " more: "];
 
-/// Why a task with `signals` needs a person. The first cause is whole at the beginning, where also
-/// a client with little room shows it, and then it says how many others there are, and names them.
+/// The first cause is whole at the beginning, where also a client with little room shows it.
 #[must_use]
 pub fn reason_of(signals: &[Signal]) -> String {
     let mut details = signals.iter().map(|signal| &*signal.detail);

@@ -73,7 +73,6 @@ fn a_patch_of_a_file_has_only_that_file_whatever_its_name_and_the_settings_say()
     let base = repo.commit("base");
     repo.git(&["config", "diff.noprefix", "true"]);
     repo.git(&["config", "diff.external", "false"]);
-    // The agent says that its files are binary.
     repo.write(".gitattributes", "* -diff\n");
     repo.write("[ab].txt", "two\n").write("a.txt", "two\n");
     repo.write("検索 1.txt", "two\n");
@@ -119,7 +118,7 @@ fn a_patch_over_the_limit_is_cut_and_says_so() {
     assert!(patch.ends_with(CUT.as_bytes()));
 }
 
-/// Git warns about each of these lines, which is more than fits into a pipe.
+/// Git's warnings about these lines are more than fits into a pipe.
 #[test]
 fn a_patch_is_read_although_many_lines_of_the_attributes_are_wrong() {
     let home = TempHome::new();
@@ -134,7 +133,6 @@ fn a_patch_is_read_although_many_lines_of_the_attributes_are_wrong() {
     // On a thread, because a git that waits for its reader never ends.
     thread::spawn(move || sender.send(text(file_patch(&dir, &base, &commit, "a.txt"))));
 
-    // Long enough for every machine. A test that passes does not wait for it.
     let patch = read.recv_timeout(Duration::from_secs(60)).unwrap();
 
     assert!(patch.ends_with("\n-one\n+two\n"), "{patch}");

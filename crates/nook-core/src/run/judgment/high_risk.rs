@@ -1,5 +1,3 @@
-//! The task changed a file that makes its risk high.
-
 use std::collections::BTreeMap;
 
 use nook_protocol::event::{Signal, SignalKind, Subject};

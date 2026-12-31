@@ -1,12 +1,9 @@
-//! What would be fixed of a task.
-
 use nook_protocol::fix::{Fault, FaultReport, FixPlan};
 use nook_protocol::pull_request::Problem;
 use nook_protocol::task::TaskState;
 
 use crate::app::App;
 
-/// What would be fixed of the chosen task, as the daemon finds it.
 pub(crate) fn fix_plan(app: &App) -> FixPlan {
     let overview = app
         .current()

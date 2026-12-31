@@ -79,7 +79,6 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
         Group::NeedsYou
     );
 
-    // The agent answered, and Nook pushed.
     let answered = with_review(github(), "mika", ReviewVerdict::ChangesRequested, true);
     observe(&mut app, 2, answered);
 
@@ -93,7 +92,6 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains("1 need you"), "{screen}");
 
-    // And it comes back when the reviewer asks again.
     let again = with_review(
         with_review(github(), "mika", ReviewVerdict::ChangesRequested, true),
         "lee",
@@ -106,7 +104,6 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
     assert_eq!(ids(&app.spaces.shown().board(), Group::NeedsYou), [2, 1]);
 }
 
-/// Whether the board shows `needle` `seconds` after [`now`].
 fn shows(app: &mut App, seconds: u64, needle: &str, size: (u16, u16)) -> bool {
     let at = now() + Duration::from_secs(seconds);
     let screen = text(render_at(app, at, size).backend().buffer());
@@ -202,6 +199,5 @@ fn a_merged_task_leaves_the_board_without_a_key_press() {
         Vec::<u64>::new()
     );
     assert_eq!(app.spaces.shown().board().closed, 1);
-    // What was chosen moves to the task that is left.
     assert_eq!(app.spaces.shown().selected, TaskId::new(1));
 }

@@ -1,5 +1,3 @@
-//! What a task is, and what to do next, at the top of its details.
-
 use nook_client::clock::Now;
 use nook_client::text::{WAITS_FOR_YOU, quiet};
 use nook_protocol::event::Verdict;
@@ -17,7 +15,6 @@ use crate::text::sentence;
 use crate::then::Then;
 use crate::ui_settings::Keys;
 
-/// Where a task stands, on one line.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Status {
     pub(crate) mark: Mark,
@@ -62,7 +59,7 @@ impl Status {
             }
             _ => reason(overview, now),
         };
-        // It can have changed after the results were read, and is said here for every state.
+        // It can have changed after the results were read.
         let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
         let found = note(overview);
         let new = found.clone().filter(|new| !more.contains(new));
@@ -86,8 +83,7 @@ impl Status {
     }
 }
 
-/// How many automatic retries a task had that has stopped, and why no more come, once there is
-/// something to say about them.
+/// Only for a task that has stopped: how many retries it had, and why no more come.
 fn retries(overview: &Task) -> Option<String> {
     let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
     let report = { overview.retries.report() }.filter(|_| has_stopped)?;
@@ -95,8 +91,7 @@ fn retries(overview: &Task) -> Option<String> {
     (!is_new).then(|| format!("retries: {}", report.describe()))
 }
 
-/// How it is called where a task stands, and what comes next, in a few words. What comes next for a
-/// task that needs the user is what [`Then`] says. The text is for [`fill`].
+/// What comes next for a task that needs the user is what [`Then`] says. The text is for [`fill`].
 fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     let again = if overview.next_start().is_some() {
         "Next: the agent, by itself"
@@ -147,7 +142,6 @@ pub(super) fn next_of_ready(overview: &Task) -> &'static str {
     }
 }
 
-/// Why Nook could not push the task or open its pull request, if that happened.
 pub(super) fn not_pushed(details: &TaskDetails) -> Option<Section> {
     let failed = details.push_failed.as_ref()?;
     let title = if details.pull_request.is_some() {

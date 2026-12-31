@@ -16,7 +16,6 @@ fn only_what_the_repository_allows_is_offered_with_the_default_first() {
     assert_eq!(methods([true; 3], "REBASE"), [Rebase, Merge, Squash]);
     assert_eq!(methods([false, true, true], "SQUASH"), [Squash, Rebase]);
     assert_eq!(methods([true, false, false], "SQUASH"), [Merge]);
-    // One that Nook does not know.
     assert_eq!(methods([true; 3], "QUEUE"), [Merge, Squash, Rebase]);
     assert_eq!(methods([false; 3], "MERGE"), []);
 }

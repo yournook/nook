@@ -1,10 +1,8 @@
-//! One key, or two that are pressed one after the other, such as `i t`.
-
 use std::fmt;
 
 use super::{Key, Reader, is_kept_by_macos, parse};
 
-/// What is pressed for an action. With a second key, the first one only waits for it.
+/// With a second key, the first one only waits for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sequence {
     pub first: Key,
@@ -40,7 +38,7 @@ impl Sequence {
         }
     }
 
-    /// Whether `other` cannot be pressed without this, because it is the same or goes on after it.
+    /// Whether `other` cannot be pressed without this.
     pub(super) fn begins(self, other: Self) -> bool {
         self.first == other.first && (self.then.is_none() || self.then == other.then)
     }

@@ -1,5 +1,5 @@
-//! The keys that a person can change, as they are in use: what each does, and how a text names it.
-//! Which there are is said by the table of the [core](KeyAction).
+//! The keys that a person can change, as they are in use. Which there are is said by the table of
+//! the [core](KeyAction).
 
 use crate::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
 
@@ -19,9 +19,9 @@ const CARDS: isize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Press {
-    /// The same as this key, which cannot be changed.
+    /// This key cannot be changed.
     Key(KeyEvent),
-    /// This, also if it has no key.
+    /// Also if it has no key.
     Do(KeyAction),
 }
 
@@ -72,12 +72,12 @@ pub(crate) fn named(event: KeyEvent) -> Option<Key> {
     })
 }
 
-/// Whether `event` is a key of `action`, and not only the first of two.
+/// `false` if the key is only the first of two.
 pub(crate) fn has(keys: &Keys, action: KeyAction, event: KeyEvent) -> bool {
     named(event).is_some_and(|key| keys.of(action).contains(&key.into()))
 }
 
-/// What does `action` after `:`, if that can be typed.
+/// What to type after `:`.
 fn command(action: KeyAction) -> Option<&'static str> {
     match action {
         KeyAction::Help => Some("help"),
@@ -103,7 +103,7 @@ pub(crate) fn label(keys: &Keys, action: KeyAction) -> String {
     key
 }
 
-/// The [`label`] of `action` in a conversation, where the user stops typing first if they are.
+/// For a conversation, where the user stops typing first if they are.
 pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> String {
     match label(keys, action) {
         key if is_typing && !key.is_empty() => format!("ctrl+g {key}"),
@@ -111,7 +111,7 @@ pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> S
     }
 }
 
-/// The [`label`] of `action` for a text that has to say something: without a key, what else does it.
+/// For a text that has to say something: without a key, it is what else does the `action`.
 pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     let key = label(keys, action);
     // `:talk` is about the agent of a task.
@@ -129,7 +129,7 @@ pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     }
 }
 
-/// The keys of two actions that belong together, such as `ctrl+j/k`.
+/// For two actions that belong together, such as `ctrl+j/k`.
 pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     let [first, second] = [first, second].map(|action| name(keys, action));
     let is_two = first.contains(' ') || second.contains(' ');
@@ -140,8 +140,7 @@ pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     }
 }
 
-/// Which keys do `action` of the list of projects from the board, as the beginning of a sentence
-/// that says what it `does`.
+/// From the board, as the beginning of a sentence that says what `action` `does`.
 pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String {
     let key = name(&keys.on(Window::Projects), action);
     match label(&keys.on(Window::Board), KeyAction::Projects) {
@@ -157,7 +156,7 @@ pub(crate) fn goes_on(keys: &Keys) -> String {
     }
 }
 
-/// What the keys of two actions that only move do, for the last row. Empty if one has no key.
+/// For the last row. Empty if one of the actions has no key.
 pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
     match both.map(|action| keys.of(action).first()) {
         [Some(first), Some(second)] => format!("{first} {second} {does}"),
@@ -223,7 +222,7 @@ impl App {
         self.settings.keys().on(self.in_front().window())
     }
 
-    /// What the key `event` alone does here, if that is something that can have another key.
+    /// `None` if what the key does cannot have another key.
     pub(crate) fn action_of(&self, event: KeyEvent) -> Option<KeyAction> {
         let (key, screen) = (named(event)?, self.screen()?);
         if self.types_to_the_lead() {
@@ -417,7 +416,7 @@ pub(crate) fn letter(action: Action) -> char {
     default_of(action.key()).code.as_char().unwrap()
 }
 
-/// What is pressed for the same as `press`, with the default keys.
+/// With the default keys.
 #[cfg(test)]
 pub(crate) fn pressed(press: Press) -> KeyEvent {
     match press {
@@ -426,7 +425,6 @@ pub(crate) fn pressed(press: Press) -> KeyEvent {
     }
 }
 
-/// The action with `default` as its key, for a test that presses it on any screen.
 #[cfg(test)]
 pub(crate) fn action_with(default: char) -> KeyAction {
     let key = KeyEvent::from(KeyCode::Char(default));

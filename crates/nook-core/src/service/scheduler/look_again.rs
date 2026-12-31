@@ -1,10 +1,9 @@
 //! Going on with the tasks of an earlier daemon once the system says what still runs of them, see
 //! [`crate::run::recovery::unsaid`].
 //!
-//! Until then, such a task is active as it was. It keeps its slot, no other run of it can start, and a
-//! person can stop it like any other. If this daemon is killed first, nothing is recorded, and the next
-//! one finds the task as this one did. If somebody stops the daemon in order, that is a stop of the task
-//! too, as of each one that is active then, and the next daemon records it.
+//! Until then, such a task is active: it keeps its slot, and a person can stop it. If this daemon
+//! is killed first, nothing is recorded, and the next one finds the task as this one did. A stop of
+//! the daemon in order is a stop of the task too, which the next daemon records.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -24,11 +23,8 @@ use crate::system::error::describe;
 const FAILURE: &str = "could not record what becomes of a task left active by an earlier daemon";
 
 impl Scheduler {
-    /// Takes over what the system has not `said` yet, and returns what looks at it again until that is
-    /// known. Each task then goes on as after the start of the daemon.
-    ///
-    /// Has to come before anything else starts, so that the tasks keep their slots, and before a client
-    /// is served, who could not stop them.
+    /// Call this before anything else starts, so that the tasks keep their slots, and before a
+    /// client is served, who could not stop them.
     pub(crate) fn look_again(&self, unsaid: Unsaid) -> impl Future<Output = ()> + Send + use<> {
         let (mut stops, mut waiting) = (HashMap::new(), HashMap::new());
         if let Some(running) = self.running().as_mut() {
@@ -50,7 +46,6 @@ impl Scheduler {
             };
             let settle = |open: OpenTask| {
                 if let Some(known) = waiting.remove(&(open.project.clone(), open.task.id)) {
-                    // Nobody waits for it anymore if the daemon stops.
                     let _ = known.send(open);
                 }
             };
@@ -67,8 +62,7 @@ impl Scheduler {
         async move { this.blocking(looks).await }
     }
 
-    /// Goes on with a task once it `is_known` what still runs of it. `interruption` is that of its
-    /// controls.
+    /// `interruption` is that of the controls of the task.
     async fn settle_once(self, is_known: oneshot::Receiver<OpenTask>, interruption: Interruption) {
         let open = tokio::select! {
             biased;
@@ -102,8 +96,6 @@ impl Scheduler {
             .await;
     }
 
-    /// Records what becomes of the task that is `open`, and lets its checks run again if they are to.
-    /// Returns whether they run.
     async fn settle_open(&self, open: OpenTask, stop: &Interruption) -> Result<bool, Error> {
         let (project, id) = (open.project.clone(), open.task.id);
         let open = Arc::new(open);
@@ -126,11 +118,10 @@ impl Scheduler {
             if self.run_checks(&project, task, stop).await? {
                 return Ok(true);
             }
-            // Somebody has stopped it right then, which the store knows now.
         }
     }
 
-    /// Runs the checks of `task` again, unless somebody has stopped it. Returns whether they run.
+    /// Returns whether the checks run, which they do not if somebody has stopped the task.
     async fn run_checks(
         &self,
         project: &ProjectName,

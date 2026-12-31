@@ -1,5 +1,3 @@
-//! What a client sends to clean or drop a task, and what it gets.
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -12,26 +10,23 @@ use crate::task::Task;
 #[cfg(doc)]
 use crate::worktree::{DropOutcome, Outcome};
 
-/// The answer to [`Request::CleanTask`], with an [`Outcome`], and to
-/// [`Request::DropTask`], with a [`DropOutcome`].
+/// The `O` is an [`Outcome`] or a [`DropOutcome`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ended<O> {
     pub task: Box<TaskReport>,
     pub worktree: PathBuf,
     pub outcome: O,
-    /// Why the teardown did not succeed, such as `the teardown exited with code 1, see its
-    /// log`. The worktree is gone all the same. The reason of the task says it too.
+    /// Such as `the teardown exited with code 1, see its log`. The worktree is gone all the same.
+    /// The reason of the task says it too.
     pub teardown_failure: Option<String>,
-    /// Which files of the worktree could not be deleted, and why, such as `Nook could not delete
-    /// /w/file: Operation not permitted`. The worktree is gone for Git all the same. Also names
-    /// what Nook moved out of the worktree and does not delete, see
-    /// [`TaskDetails::kept_output`](crate::status::TaskDetails::kept_output). The reason of the
-    /// task says it too.
+    /// Which files of the worktree could not be deleted, and why. The worktree is gone for Git all
+    /// the same. Also names what Nook moved out of it and does not delete, see
+    /// [`TaskDetails::kept_output`](crate::status::TaskDetails::kept_output).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<String>,
 }
 
-/// What did not go well when a worktree was removed, which is gone all the same.
+/// The worktree is gone all the same.
 #[derive(Debug, Clone, Default)]
 pub struct Problems {
     pub teardown_failure: Option<String>,
@@ -39,13 +34,11 @@ pub struct Problems {
 }
 
 impl Problems {
-    /// Adds what else could not be deleted.
     pub fn add_left(&mut self, left: Option<String>) {
         let all = [self.left.take(), left].into_iter().flatten();
         self.left = all.reduce(|before, more| format!("{before}; {more}"));
     }
 
-    /// Each problem, for the reason of the task.
     pub fn details(&self) -> impl Iterator<Item = String> {
         [&self.teardown_failure, &self.left]
             .into_iter()
@@ -111,7 +104,6 @@ pub mod samples {
         })
     }
 
-    /// Has every outcome of a cleaning.
     #[must_use]
     pub fn all() -> Samples {
         let mut responses = vec![

@@ -1,5 +1,4 @@
-//! What the log says of a question to the system that was slow, or that nobody waited for any
-//! longer.
+//! What the log says of a question to the system that was slow or given up.
 
 use std::time::Duration;
 
@@ -10,7 +9,6 @@ const SLOW: Duration = Duration::from_secs(1);
 
 /// It is given up if it is dropped without an answer.
 struct Question {
-    /// Such as `which processes run`.
     what: String,
     asked: Instant,
     is_answered: bool,
@@ -36,8 +34,6 @@ impl Drop for Question {
     }
 }
 
-/// One that was given up before it was slow says nothing about the system: its answer was not
-/// needed anymore, or it began right before the end.
 fn said(what: &str, took: Duration, is_answered: bool) -> Option<String> {
     let seconds = took.as_secs_f64();
     (took >= SLOW).then(|| {

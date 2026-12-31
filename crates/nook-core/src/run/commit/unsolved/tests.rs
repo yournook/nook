@@ -1,5 +1,4 @@
-//! What counts as solved. The way from the agent to that is in
-//! `service/scheduler/follow/tests/solve.rs`.
+//! The way from the agent to this is in `service/scheduler/follow/tests/solve.rs`.
 
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -33,9 +32,8 @@ fn only_a_complete_block_at_the_beginning_of_lines_counts() {
     for (text, expected) in [
         ("", vec![]),
         (block, vec![block]),
-        // The end of the file can have no line end.
         (bare, vec![bare]),
-        // With the common version, as `merge.conflictStyle` can ask for it.
+        // With the common version, as with `merge.conflictStyle`.
         (
             "<<<<<<< a\nx\n||||||| b\ny\n=======\nz\n>>>>>>> c\n",
             vec!["<<<<<<< a\nx\n||||||| b\ny\n=======\nz\n>>>>>>> c\n"],
@@ -44,24 +42,21 @@ fn only_a_complete_block_at_the_beginning_of_lines_counts() {
             "<<<<<<< a\r\n=======\r\n>>>>>>> b\r\n",
             vec!["<<<<<<< a\r\n=======\r\n>>>>>>> b\r\n"],
         ),
-        // As `conflict-marker-size` can ask for it.
+        // With `conflict-marker-size`.
         (
             "<<<<<<<< a\n=======\n========\n>>>>>>> x\n>>>>>>>> b\n",
             vec!["<<<<<<<< a\n=======\n========\n>>>>>>> x\n>>>>>>>> b\n"],
         ),
-        // The second line is one of a side.
         (
             "<<<<<<< a\n<<<<<<<< x\n=======\n>>>>>>> b\n",
             vec!["<<<<<<< a\n<<<<<<<< x\n=======\n>>>>>>> b\n"],
         ),
         ("<<<<<< a\n======\n>>>>>> b\n", vec![]),
-        // One part is missing, or the order is another one.
         ("<<<<<<< a\n>>>>>>> b\n", vec![]),
         ("=======\n>>>>>>> b\n", vec![]),
         ("<<<<<<< a\n=======\n", vec![]),
         ("=======\n<<<<<<< a\n>>>>>>> b\n", vec![]),
         (">>>>>>> b\n=======\n<<<<<<< a\n", vec![]),
-        // Not at the beginning of a line, or not such a line.
         (" <<<<<<< a\n=======\n>>>>>>> b\n", vec![]),
         ("<<<<<<< a\n ======= \n>>>>>>> b\n", vec![]),
         ("<<<<<<<< a\n=======\n>>>>>>> b\n", vec![]),
@@ -79,14 +74,12 @@ fn each_block_counts_also_one_in_another_one() {
     assert_eq!(blocks(&outer), [outer.as_str(), inner]);
     let two = format!("{inner}between\n{}", inner.replace('1', "5"));
     assert_eq!(blocks(&two).len(), 2);
-    // The line without an end is one of a side.
     let open = "<<<<<<< a\n<<<<<<< x\n=======\n>>>>>>> b\n";
     assert_eq!(blocks(open), ["<<<<<<< x\n=======\n>>>>>>> b\n"]);
     let open = "<<<<<<< a\n=======\n<<<<<<< x\n>>>>>>> b\n";
     assert_eq!(blocks(open), [open]);
 }
 
-/// A text in which many lines are like markers of this `length`, or of the next one.
 fn text(length: usize) -> impl Strategy<Value = String> {
     let sign = select(vec!["<", "=", ">", "|"]);
     let like_a_marker = (sign, length..=length + 1, select(vec!["", " a", "x"]));
@@ -100,7 +93,6 @@ fn text(length: usize) -> impl Strategy<Value = String> {
 }
 
 proptest! {
-    // Each starts Git.
     #![proptest_config(ProptestConfig::with_cases(64))]
 
     #[test]
@@ -117,7 +109,6 @@ proptest! {
         let size = format!("--marker-size={length}");
         let merged = git(home.path(), ["merge-file", "-p", &size]).args(names).output().unwrap();
 
-        // It ends with the number of conflicts, or with 255.
         let conflicts = merged.status.code().unwrap();
         prop_assert!(conflicts < 128, "{merged:?}");
         let [ours, _, theirs] = texts.map(|text| marked(text.as_bytes(), length));
@@ -131,7 +122,6 @@ fn file(object: &str) -> Entry {
     Entry::new("100644", object)
 }
 
-/// What is unmerged at `path`, which is new on both sides.
 fn sides(path: &str, entries: [Option<Entry>; 2]) -> Unmerged {
     let sides = Sides {
         entries,
@@ -170,8 +160,8 @@ fn the_sides_of_what_is_unmerged_are_read_by_their_stage() {
 const BLOCK: &str = "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> main\n";
 const ON_PURPOSE: &str = "<<<<<<< one\na\n=======\nb\n>>>>>>> two\n";
 
-/// A repository with a conflict in `code`, `kept` and `gone`. Each side has a file `test` with a
-/// block that somebody wants there.
+/// A conflict in `code`, `kept` and `gone`. Each side has a file `test` with a block that somebody
+/// wants there.
 struct Conflicting {
     _home: TempHome,
     repo: TestRepo,
@@ -207,7 +197,6 @@ impl Conflicting {
         }
     }
 
-    /// The files that are not solved after a commit in which `code` has this text.
     fn left_with(&self, code: &str, unmerged: &Unmerged) -> Vec<String> {
         let commit = self.commit_with(code);
         let left = files_left(self.repo.path(), &self.conflict, &commit, unmerged).unwrap();
@@ -230,21 +219,17 @@ impl Conflicting {
 fn a_block_counts_only_in_a_file_of_the_conflict_and_if_no_side_had_it() {
     let it = Conflicting::new();
     let none = Unmerged::new();
-    // The file `test` has one all the time, and nobody asks about this file.
     it.repo.write("other", BLOCK);
     assert_eq!(it.left_with("both\n", &none), [""; 0]);
     assert_eq!(it.left_with(BLOCK, &none), ["code"]);
-    // Whoever puts the block of a side into another file of the conflict has not made a new one.
     assert_eq!(it.left_with(ON_PURPOSE, &none), [""; 0]);
     it.repo.write("test", BLOCK);
     assert_eq!(it.left_with("both\n", &none), ["test"]);
-    // Git can have named a file in another way, or the conflict is that of another merge.
     it.repo.write("test", ON_PURPOSE);
     let other = sides("other", [None, None]);
     assert_eq!(it.left_with("both\n\n", &other), ["other"]);
 }
 
-/// Git writes shorter ones only into the files with the attribute.
 #[test]
 fn a_block_with_short_markers_counts_if_an_attribute_makes_them_short() {
     let it = Conflicting::new();
@@ -262,13 +247,11 @@ fn a_block_with_short_markers_counts_if_an_attribute_makes_them_short() {
         let attributes = format!("code conflict-marker-size{value}\n");
         it.repo.write(".gitattributes", &attributes);
         assert_eq!(it.left_with(short, &none), expected, "{value}");
-        // Whoever solves it can have a heading with a line below it.
         assert_eq!(it.left_with("both\n=====\n", &none), [""; 0], "{value}");
         assert_eq!(it.left_with(BLOCK, &none), ["code"], "{value}");
     }
 }
 
-/// The next agent and the user are told only about those that are left.
 #[test]
 fn a_file_that_is_solved_is_not_named_anymore() {
     let mut it = Conflicting::new();
@@ -286,13 +269,10 @@ fn a_file_without_markers_is_not_solved_as_long_as_it_is_what_git_left() {
     let it = Conflicting::new();
     let gone = || Some(file(&it.blob("nook/1:gone")));
     for (path, entries, text, expected) in [
-        // One side deleted it, and Git left that of the other one there.
         ("gone", [gone(), None], "x\n", vec!["gone"]),
         ("gone", [None, gone()], "y\n", vec!["gone"]),
-        // Somebody took it away.
         ("away", [Some(file("aa")), None], "z\n", vec![]),
         ("away", [None, Some(file("aa"))], "xx\n", vec![]),
-        // Both gave it another name.
         ("away", [None, None], "yy\n", vec![]),
     ] {
         let left = it.left_with(text, &sides(path, entries));
@@ -300,7 +280,6 @@ fn a_file_without_markers_is_not_solved_as_long_as_it_is_what_git_left() {
     }
 }
 
-/// Whoever takes the markers out has decided, also if one side is what is left then.
 #[test]
 fn a_file_of_text_is_solved_if_one_side_is_thrown_away() {
     let it = Conflicting::new();
@@ -311,7 +290,6 @@ fn a_file_of_text_is_solved_if_one_side_is_thrown_away() {
         (["", "", ""], true, vec!["code"]),
         (["\0", "", ""], false, vec!["code"]),
         (["", "\0", ""], false, vec!["code"]),
-        // Both sides made text of it.
         (["", "", "\0"], false, vec!["code"]),
         ([&*late, &*late, &*late], false, vec![]),
     ] {
@@ -334,7 +312,6 @@ fn a_file_of_text_is_solved_if_one_side_is_thrown_away() {
         let left = Unmerged::from([("code".to_owned(), left)]);
         let found = it.left_with(&texts[0], &left);
         assert_eq!(found, expected, "{is_never_text} {ends:?}");
-        // Git never leaves that of the other side if the task has one, so somebody chose it.
         for text in [&*texts[1], "both\n"] {
             let found = it.left_with(text, &left);
             assert_eq!(found, [""; 0], "{is_never_text} {ends:?} {text:?}");
@@ -342,7 +319,6 @@ fn a_file_of_text_is_solved_if_one_side_is_thrown_away() {
     }
 }
 
-/// The commit does not have an ignored file that the task had deleted, and nobody took it away.
 #[test]
 fn a_file_that_git_left_beside_the_commit_is_not_solved() {
     let it = Conflicting::new();
@@ -356,7 +332,6 @@ fn a_file_that_git_left_beside_the_commit_is_not_solved() {
     }
 }
 
-/// Git merges it by itself then, so it says nothing about the content.
 #[test]
 fn another_mode_solves_no_conflict_about_what_is_in_a_file() {
     let it = Conflicting::new();
@@ -367,7 +342,6 @@ fn another_mode_solves_no_conflict_about_what_is_in_a_file() {
     assert_eq!(it.left_with("mine\n", &left), ["code"]);
 }
 
-/// Only whether it can be executed is in conflict then.
 #[test]
 fn a_file_with_the_same_text_on_both_sides_has_no_markers_that_somebody_took_out() {
     let it = Conflicting::new();
@@ -379,7 +353,6 @@ fn a_file_with_the_same_text_on_both_sides_has_no_markers_that_somebody_took_out
     };
     let as_left = entries(["100644", "100755"]);
     assert_eq!(it.left_with("same\n", &as_left), ["code"]);
-    // Somebody chose the mode of the other side.
     let chosen = entries(["100755", "100644"]);
     assert_eq!(it.left_with("same\n", &chosen), [""; 0]);
 }
@@ -401,7 +374,6 @@ fn an_attribute_or_a_setting_can_keep_git_from_writing_markers() {
             .filter(|(_, sides)| sides.is_never_text);
         never.map(|(path, _)| path).collect::<Vec<_>>()
     };
-    // Git merges as text if nobody has said what a name stands for.
     assert_eq!(never_text(), ["binary", "none"]);
     it.repo.git(&["config", "merge.default", "own"]);
     assert_eq!(never_text(), ["binary", "none"]);
@@ -411,7 +383,6 @@ fn an_attribute_or_a_setting_can_keep_git_from_writing_markers() {
     assert_eq!(never_text(), ["binary", "none", "own"]);
 }
 
-/// Without that, the side of the task would count as what somebody chose.
 #[test]
 fn what_is_unmerged_is_known_with_whether_git_merges_it_as_text() {
     let it = Conflicting::new();
@@ -427,7 +398,6 @@ fn what_is_unmerged_is_known_with_whether_git_merges_it_as_text() {
     assert!(left["code"].is_never_text && !left["test"].is_never_text);
 }
 
-/// The commit from before has no merge, so nothing of it is left there.
 #[test]
 fn a_commit_without_the_merge_has_the_whole_conflict_again() {
     let it = Conflicting::new();
@@ -460,7 +430,7 @@ fn only_a_submodule_is_a_directory_in_the_worktree() {
     assert_eq!(is_at(&module), [false, true, false]);
 }
 
-/// Git writes no markers into a link either, and its target is not text to look for some in.
+/// Git writes no markers into a link.
 #[test]
 fn a_link_is_solved_like_every_other_file_without_markers() {
     let it = Conflicting::new();
@@ -470,7 +440,6 @@ fn a_link_is_solved_like_every_other_file_without_markers() {
     it.commit_with("both\n");
     let mine = it.blob("HEAD:link");
     let as_link = || Some(Entry::new("120000", &mine));
-    // Also if the other side has a file of text.
     let text = || Some(file(&it.blob("main:code")));
     for (at, (entries, expected)) in [
         ([as_link(), text()], vec!["link"]),
@@ -483,11 +452,9 @@ fn a_link_is_solved_like_every_other_file_without_markers() {
         let left = it.left_with(&format!("{at}\n"), &unmerged(entries));
         assert_eq!(left, expected, "{at}");
     }
-    // Also if the task has the file of text, and Git left that.
     let mine = file(&it.blob(&format!("{}:code", it.conflict.commit)));
     let entries = [mine, Entry::new("120000", "aa")].map(Some);
     assert_eq!(it.left_with("mine\n", &sides("code", entries)), ["code"]);
-    // One side deleted it, and somebody decided for something new.
     let theirs = Some(Entry::new("120000", "aa"));
     assert_eq!(it.left_with("3\n", &unmerged([None, theirs])), [""; 0]);
     fs::remove_file(&link).unwrap();
@@ -495,7 +462,7 @@ fn a_link_is_solved_like_every_other_file_without_markers() {
     assert_eq!(it.left_with("4\n", &unmerged([None, None])), [""; 0]);
 }
 
-/// Nothing in a later commit says that Git had it as unmerged.
+/// No later commit says that Git had it as unmerged.
 #[test]
 fn a_file_that_was_not_solved_stays_that_until_it_changes() {
     let it = Conflicting::new();
@@ -503,30 +470,25 @@ fn a_file_that_was_not_solved_stays_that_until_it_changes() {
     let repo = it.repo.path();
     let left = |before: &str, now: &str| {
         let mut conflict = it.conflict.clone();
-        // Nobody has the last one, because one side deleted it.
         conflict.files = ["code", "gone", "away"].map(str::to_owned).to_vec();
         not_changed(repo, &conflict, before, now).unwrap()
     };
     let every = ["code", "gone", "away"];
     assert_eq!(left(&before, &before), every);
-    // As it is recorded before the commit that has it.
     let tree = it.blob(&format!("{before}^{{tree}}"));
     assert_eq!(left(&tree, &before), every);
     let now = it.commit_with("both\n");
     assert_eq!(left(&before, &now), ["gone", "away"]);
-    // Only its mode was in conflict, so nothing else can solve that.
     it.repo.git(&["update-index", "--chmod=+x", "gone"]);
     it.repo.git(&["commit", "-q", "-m", "can be executed"]);
     assert_eq!(left(&before, &it.repo.head()), ["away"]);
     it.repo.delete("gone").write("away", "x\n");
     let now = it.commit_with("both\n");
     assert_eq!(left(&before, &now), [""; 0]);
-    // Nobody can tell what was there.
     assert_eq!(left(&"0123456789".repeat(4), &now), every);
 }
 
-/// A rebase by a person and a cleanup of Git take the commit of before away. Nobody could commit
-/// anything anymore if that was an error.
+/// Nobody could commit anything anymore if a missing commit was an error.
 #[test]
 fn a_side_that_the_repository_does_not_have_anymore_has_no_blocks() {
     let mut it = Conflicting::new();

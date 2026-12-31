@@ -1,4 +1,4 @@
-//! Reading and removing files that an agent can have changed, and finding out what is there.
+//! Reading and removing files that an agent can have changed.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Read as _};
@@ -16,7 +16,7 @@ mod gone;
 pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     let read = || {
         let mut content = Vec::new();
-        // The agent can put a FIFO in its place, which would wait for a writer.
+        // Opening a FIFO of the agent would wait for a writer.
         OpenOptions::new()
             .read(true)
             .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
@@ -50,8 +50,8 @@ pub(crate) fn file_error(path: &Path, error: &io::Error) -> Error {
     Error::other(format!("could not use {}: {error}", path.display()))
 }
 
-/// The canonical form of `path`, which git prints for worktrees. If `path` no longer exists, that
-/// of the nearest directory above it that does is used.
+/// The canonical form of `path`, as git prints it for worktrees. Without `path`, that of the
+/// nearest directory above it is used.
 pub(crate) fn canonical(path: &Path) -> PathBuf {
     path.canonicalize()
         .unwrap_or_else(|_| match (path.parent(), path.file_name()) {

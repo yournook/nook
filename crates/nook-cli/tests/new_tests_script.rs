@@ -1,5 +1,4 @@
-//! Tests of `scripts/new-tests.sh`, which runs new tests several times, with a fake `cargo`
-//! that only prints what it was asked for.
+//! Tests of `scripts/new-tests.sh` with a fake `cargo` that only prints what it was asked for.
 
 use std::process::Output;
 
@@ -9,7 +8,6 @@ const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/new-tes
 const FILE: &str = "crates/nook-core/src/tests.rs";
 const OLD: &str = "#[test]\nfn is_old() {\n    a();\n}\n";
 
-/// A repository whose `main` has one test.
 fn repo(home: &TempHome) -> TestRepo {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write(FILE, OLD);
@@ -35,7 +33,6 @@ fn only_new_tests_run_several_times() {
     let home = TempHome::new();
     let repo = repo(&home);
     repo.git(&["switch", "-qc", "work"]);
-    // One before the old one, one that got another name, a helper, and one in another crate.
     repo.write(
         FILE,
         format!(

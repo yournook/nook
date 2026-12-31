@@ -1,21 +1,17 @@
-//! What is recorded about the worktree of a task.
-
 use serde::{Deserialize, Serialize};
 
 use crate::task::TaskId;
 
-/// The data of [`Event::WorktreeCreated`](crate::event::Event::WorktreeCreated). The branch and the
-/// worktree of the task were created. Recorded once, also for a task that runs several times.
+/// Recorded once, also for a task that runs several times.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreeCreated {
-    /// The commit that the task branch started at, which the changes of every run
-    /// are counted against.
+    /// The task branch started at it, and the changes of every run are counted against it.
     pub base_commit: String,
-    /// The tasks whose changes that commit has, because this one needs them.
+    /// The commit has their changes, because this task needs them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contains: Vec<TaskId>,
-    /// The commit of the base branch that GitHub named, if the task started with it because
-    /// the branch here did not have it.
+    /// The commit that GitHub named, if the task started with it because the base branch here did
+    /// not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_github: Option<String>,
 }

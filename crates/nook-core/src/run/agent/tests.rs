@@ -41,11 +41,9 @@ use crate::run::terminal::{Host, channel};
 use crate::system::environment::Environment;
 use crate::system::supervisor::Supervisor;
 
-/// How long something may take on a slow computer.
 const DEADLINE: Duration = Duration::from_secs(60);
 
-/// Runs the agent of `run` as a task does, on the terminal of `host` if there is one, until
-/// `cancel` completes. It left what `left` says, and `unchanged` is as for [`converse`].
+/// `left` says what the agent left, and `unchanged` is as for [`converse`].
 async fn work(
     (supervisor, store): (&Supervisor, &mut EventStore),
     mut run: AgentRun<'_>,
@@ -93,9 +91,7 @@ async fn work(
     timeout(DEADLINE, works).await.expect("the agent ends")
 }
 
-/// The task after a conversation with an agent of this `kind` that runs no hook, and what no
-/// agent got then. The task was created with `prompt`, and `left` and `unchanged` are as for
-/// [`converse`].
+/// Returns the task, and what no agent got. The agent runs no hook.
 async fn talks(
     kind: Option<Kind>,
     interactive_args: &[&str],
@@ -203,8 +199,7 @@ async fn a_conversation_whose_agent_did_not_start_goes_back() {
     assert!(task.reason.starts_with(says), "{}", task.reason);
 }
 
-/// What no agent got after one of this `kind`, which was told "a" and did these `steps`. It
-/// left everything as it was if `untouched`. The user talks to it if `talks`.
+/// Returns what no agent got after an agent that was told "a" and did these `steps`.
 async fn left_after(
     kind: Option<Kind>,
     steps: &[Step],
@@ -214,7 +209,6 @@ async fn left_after(
     left_after_start(kind, steps, untouched, talks, true).await
 }
 
-/// Like [`left_after`], but the command of the agent is missing unless it `is_there`.
 async fn left_after_start(
     kind: Option<Kind>,
     steps: &[Step],
@@ -298,7 +292,6 @@ async fn an_agent_that_failed_without_a_sign_of_work_did_not_get_the_prompt() {
         (silent, fails(), false, false),
         (silent, vec![Step::Exit(0)], true, false),
         (silent, vec![tells, Step::Exit(1)], true, false),
-        // Nobody knows more about it.
         (None, fails(), true, false),
     ] {
         for talks in [false, true] {
@@ -342,9 +335,7 @@ async fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_
     for (nr, (kind, command, takes, records)) in [
         (None, "claude", true, true),
         (claude, "wrapper", true, true),
-        // Nobody knows what it is.
         (None, "wrapper", false, false),
-        // Its kind has only the login that it finds by itself.
         (Some("codex".parse().unwrap()), "codex", true, false),
     ]
     .into_iter()
@@ -382,7 +373,6 @@ async fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_
         };
         let before = store.events(task.id).unwrap().len();
 
-        // The second time, there is nothing new to record.
         for _ in 0..2 {
             let supervisor = Supervisor::new();
             let (taken, account) = take_account(&supervisor, &run, pending()).await;
@@ -413,7 +403,6 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
         transcript: None,
         account: Some(account),
     };
-    // The account has no home, and that of the conversation is not there at all.
     let file = "[chosen]\nclaude-code = \"0000000a\"\n\
                 [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
     let mut store = fixture.open();
@@ -432,7 +421,6 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
     for (nr, (conversation, file, expected)) in [
         (None, file, Some("work")),
         (Some(&conversation), file, Some("gone")),
-        // Nobody knows which one was chosen.
         (None, "account = 7", None),
     ]
     .into_iter()
@@ -470,21 +458,17 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
     }
 }
 
-/// What happens while an agent waits because its account is being removed.
 #[derive(Debug, Clone, Copy)]
 enum Meanwhile {
     Stays,
     Goes,
     UserStops,
     DaemonStops,
-    /// The account stays, but the project is stopped by then. A person starts it again once the
-    /// task waits for that.
     ProjectStops,
-    /// The account is there, but a variable decides about the login.
     IsOverridden,
 }
 
-/// Waits until `is_so`, or until the run of the task `is_over`, which the test then notices.
+/// Waits also only until the run of the task `is_over`, which the test then notices.
 async fn until(is_over: &Cell<bool>, is_so: impl Fn() -> bool) {
     let waited = async {
         while !is_so() && !is_over.get() {
@@ -494,7 +478,6 @@ async fn until(is_over: &Cell<bool>, is_so: impl Fn() -> bool) {
     timeout(DEADLINE, waited).await.expect("it is so in time");
 }
 
-/// An agent that gets its prompt, whether the user talks to it or not.
 fn that_is_told(kind: Option<Kind>, command: String) -> Agent {
     Agent {
         name: "fake".to_owned(),
@@ -509,10 +492,8 @@ fn that_is_told(kind: Option<Kind>, command: String) -> Agent {
     }
 }
 
-/// The task whose agent was told "go on" in a conversation of an account that is being
-/// removed, after what happens `meanwhile`, and the texts that were for an agent. The agent
-/// exits with code 0, and gets the text `if_gone` in a new conversation. The user talks to it
-/// if there is a `left`, which is as for [`converse`].
+/// The agent was told "go on" in a conversation of an account that is being removed. The user talks
+/// to it if there is a `left`. Returns also the texts that were for an agent.
 async fn waits(
     meanwhile: Meanwhile,
     if_gone: Option<&str>,
@@ -574,7 +555,6 @@ async fn waits(
         look: LOOK,
     };
     let (supervisor, stops, is_over) = (Supervisor::new(), Notify::new(), Cell::new(false));
-    // The task rests while it waits for a start of the project.
     let _works = supervisor.room().work();
     let runs = async {
         let (with, host) = ((&supervisor, &mut store), talks.then_some(host));
@@ -590,7 +570,6 @@ async fn waits(
             Meanwhile::Stays => fs::write(&file, there).unwrap(),
             Meanwhile::Goes => fs::write(&file, "").unwrap(),
             Meanwhile::UserStops => {
-                // Also if the account is gone by then, the stop is the reason.
                 fs::write(&file, "").unwrap();
                 stops.notify_one();
             }
@@ -604,18 +583,15 @@ async fn waits(
             }
             Meanwhile::IsOverridden => {}
         }
-        // After a stop, the removal goes on, so nothing else ends the wait.
         let goes_on = matches!(meanwhile, Meanwhile::UserStops | Meanwhile::DaemonStops);
         goes_on.then_some(removal)
     };
     let (ended, _removal) = tokio::join!(runs, happens);
-    // An agent that failed can be retried by Nook, but not one that the user stopped.
     let is_stopped = matches!(meanwhile, Meanwhile::UserStops);
     assert_eq!(was_interrupted(&store, task.id), is_stopped);
     (ended.unwrap(), texts_of(&store, task.id))
 }
 
-/// Whether the user stopped the last run of the task `id`.
 fn was_interrupted(store: &EventStore, id: TaskId) -> bool {
     let events = store.events(id).unwrap().into_iter().rev();
     let mut changes = events.filter_map(|recorded| match recorded.event {
@@ -625,7 +601,6 @@ fn was_interrupted(store: &EventStore, id: TaskId) -> bool {
     changes.next().unwrap()
 }
 
-/// The texts that were for an agent of the task `id`.
 fn texts_of(store: &EventStore, id: TaskId) -> Vec<String> {
     let events = store.events(id).unwrap().into_iter();
     let texts = events.filter_map(|recorded| match recorded.event {
@@ -665,7 +640,6 @@ async fn an_agent_whose_account_is_being_removed_waits_for_the_end_of_that() {
             assert_eq!(texts.len(), 1, "{texts:?}");
         }
     }
-    // Only the start after that counts.
     for talks in [false, true] {
         let (task, texts) = waits(
             Meanwhile::ProjectStops,
@@ -676,7 +650,6 @@ async fn an_agent_whose_account_is_being_removed_waits_for_the_end_of_that() {
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
         assert_eq!(texts.len(), 1, "{texts:?}");
     }
-    // Without the user, it begins again, but not after somebody stopped it.
     for (meanwhile, state, count) in [
         (Meanwhile::Goes, TaskState::Verifying, 2),
         (Meanwhile::UserStops, TaskState::Error, 1),
@@ -687,8 +660,6 @@ async fn an_agent_whose_account_is_being_removed_waits_for_the_end_of_that() {
     }
 }
 
-/// Also if the user talks to the agent, and whether or not the task could go back to what it
-/// was: only a Failed one keeps its verdict and says what to do.
 #[tokio::test]
 async fn a_variable_in_the_way_of_a_conversation_is_named_with_both_ways_to_go_on() {
     let says = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
@@ -703,25 +674,21 @@ async fn a_variable_in_the_way_of_a_conversation_is_named_with_both_ways_to_go_o
         assert_eq!(task.state, TaskState::Failed, "{what}");
         assert_eq!((task.reason.as_str(), texts.len()), (says, 0), "{what}");
     }
-    // Without the user, it begins again if they said so.
     let (task, texts) = waits(Meanwhile::IsOverridden, Some("anew"), None).await;
     assert_eq!((task.state, texts.len()), (TaskState::Verifying, 1));
 }
 
 const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
-/// A record in which something was said.
 const SAID: &str = "{\"type\":\"user\"}\n";
 
-/// The state and the reason of a task whose agent was to go on in a conversation and did
-/// these `steps` instead, without a word to Nook. They run in the directory of the record,
-/// which has the text `before` if there is one. The user talks to the agent if `talks`.
+/// The agent was to go on in a conversation and did these `steps` instead, in the directory of the
+/// record, which has the text `before`. Returns the state and the reason of the task.
 async fn goes_on(steps: &[Step], before: Option<&str>, talks: bool) -> (TaskState, String) {
     let (task, _) = goes_on_or(None, steps, before, talks).await;
     (task.state, task.reason)
 }
 
-/// Like [`goes_on`], with a text for the agent `if_gone`. Returns the task and the texts that its agent got.
 async fn goes_on_or(
     if_gone: Option<&str>,
     steps: &[Step],
@@ -786,7 +753,6 @@ async fn goes_on_or(
     let (with, host) = ((&Supervisor::new(), &mut store), talks.then_some(host));
     let task = work(with, run, host, pending(), Left::Changes, None).await;
     let task = task.unwrap();
-    // Only what an agent did wrong by itself may let Nook start it again without asking.
     let last = store.events(task.id).unwrap().pop().unwrap().event;
     let Event::StateChanged(last) = last else {
         panic!("{last:?}");
@@ -804,8 +770,7 @@ async fn an_agent_with_another_text_starts_a_new_conversation_if_the_last_one_is
     let fails = [Step::Stderr(unknown), Step::Exit(1)];
     let exits = "the agent exited with code 1";
     for (steps, before, texts, failure, reason) in [
-        // It is found out before the start, and by the agent. Only a new conversation gets what the
-        // settings of the agent say.
+        // Only a new conversation gets what the settings of the agent say.
         (&[Step::Exit(1)][..], None, &["Do anew"][..], true, exits),
         (&fails, Some(SAID), &["go on", "Do anew"], true, exits),
         (&[Step::Exit(1)], Some(SAID), &["go on"], true, exits),
@@ -832,7 +797,6 @@ async fn an_agent_with_another_text_starts_a_new_conversation_if_the_last_one_is
     }
 }
 
-/// The settings can be on a disk that does not answer anymore.
 #[tokio::test]
 async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_change() {
     let interrupted = "the agent was interrupted by the user";
@@ -884,7 +848,6 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
             ended
         };
         let happens = async {
-            // It has its account before that.
             until(&is_over, || accounts.users() > 0).await;
             if by_user {
                 stops.notify_one();
@@ -900,7 +863,6 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
     }
 }
 
-/// A task whose agent was told "Do it." in a conversation, and what its agent has.
 struct Told {
     fixture: Fixture,
     store: EventStore,
@@ -915,7 +877,6 @@ struct Told {
 }
 
 impl Told {
-    /// The task is Preparing.
     fn new() -> Self {
         let fixture = Fixture::new();
         let mut store = fixture.open();
@@ -938,7 +899,6 @@ impl Told {
         }
     }
 
-    /// Its store, and the run of its agent, which has another text for a new conversation.
     fn parts(&mut self) -> (&mut EventStore, AgentRun<'_>) {
         let run = AgentRun {
             task: &self.task,
@@ -960,9 +920,8 @@ impl Told {
         (&mut self.store, run)
     }
 
-    /// Its agent starts, and finds that its conversation is gone. `changed_refs` then finds
-    /// what it changed, unless the user stops the task before. Returns the reason of the task
-    /// if that ended it.
+    /// The agent starts, and finds that its conversation is gone. Returns the reason of the task if
+    /// that ended it.
     async fn leaves(
         &mut self,
         changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
@@ -1006,7 +965,6 @@ impl Told {
             }
             Ran::Over { task, is_compared } => {
                 assert_eq!((task.state, state), (TaskState::Error, TaskState::Error));
-                // If it was, there is something that ended the task.
                 let run = self.store.history(id).unwrap().runs.pop().unwrap();
                 assert_eq!(is_compared, !run.ref_changes.is_empty());
                 Some(task.reason)
@@ -1014,14 +972,12 @@ impl Told {
         }
     }
 
-    /// What the user wrote that no agent got.
     fn undelivered(&self) -> Vec<String> {
         let history = self.store.history(self.task.id).unwrap();
         history.undelivered.prompts().to_vec()
     }
 }
 
-/// The next agent is compared with what this one left, so nothing would find it later.
 #[tokio::test]
 async fn no_agent_starts_in_a_new_conversation_after_one_that_changed_a_git_setting() {
     let changed = |name: &str| RefsChanged {
@@ -1044,7 +1000,6 @@ async fn no_agent_starts_in_a_new_conversation_after_one_that_changed_a_git_sett
     }
 }
 
-/// GitHub can take long to say whether a branch was pulled.
 #[tokio::test]
 async fn an_agent_whose_conversation_is_gone_can_be_stopped_while_nook_looks_what_it_changed() {
     let mut stopped = Told::new();
@@ -1063,7 +1018,7 @@ async fn an_agent_whose_conversation_is_gone_can_be_stopped_while_nook_looks_wha
     assert_eq!(unknown.undelivered(), ["Do it."]);
 }
 
-/// What follows can take a while, and the next daemon would retry an agent that only failed.
+/// If the end was not kept, the next daemon would retry an agent that only failed.
 #[tokio::test]
 async fn that_a_conversation_is_gone_is_kept_if_that_ends_the_task() {
     for if_gone in [None, Some("anew")] {
@@ -1094,7 +1049,6 @@ async fn that_a_conversation_is_gone_is_kept_if_that_ends_the_task() {
         let look = || ready(Ok(()));
         let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
         let (given, ()) = given.await.unwrap().unwrap();
-        // The daemon is gone before it records what comes of it.
         let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
                            WHEN NEW.kind IN ('state_changed', 'conversation_left')
                            BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
@@ -1111,13 +1065,11 @@ async fn that_a_conversation_is_gone_is_kept_if_that_ends_the_task() {
         let ran = timeout(DEADLINE, ran).await.expect("it ends");
         assert!(matches!(ran, Err(Error::EventStore { .. })), "{ran:?}");
         let kept = store.kept(id).unwrap().ended;
-        // Otherwise, another agent was to start.
         let is_gone = kept.map(|ended| ended.conversation_gone);
         assert_eq!(is_gone, if_gone.is_none().then_some(true));
     }
 }
 
-/// The branch of the task of `told` is at this commit of the repository in `home`.
 fn with_branch(told: &mut Told, home: &TempHome) -> (TestRepo, String) {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.git(&["checkout", "--quiet", "-b", &told.task.branch]);
@@ -1127,7 +1079,6 @@ fn with_branch(told: &mut Told, home: &TempHome) -> (TestRepo, String) {
     (repo, commit)
 }
 
-/// Where the last step of the task `id` left its branch, as it was recorded.
 fn recorded_branch(store: &EventStore, id: TaskId) -> Option<String> {
     let events = store.events(id).unwrap().into_iter().rev();
     let mut commits = events.filter_map(|recorded| match recorded.event {
@@ -1137,7 +1088,6 @@ fn recorded_branch(store: &EventStore, id: TaskId) -> Option<String> {
     commits.next()
 }
 
-/// The task is shown as ended a little later all the same.
 #[tokio::test]
 async fn where_the_agent_left_the_branch_is_recorded_also_if_what_it_said_cannot_be() {
     let (mut told, home) = (Told::new(), TempHome::new());
@@ -1169,7 +1119,6 @@ async fn where_the_agent_left_the_branch_is_recorded_also_if_what_it_said_cannot
     assert_eq!(recorded_branch(store, id).as_ref(), Some(&by_agent));
 }
 
-/// The disk can be full for a moment.
 #[tokio::test]
 async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhile() {
     let store_fails = || Error::EventStore {
@@ -1191,7 +1140,6 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
         };
         let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
         let (given, ()) = given.await.unwrap().unwrap();
-        // The look can take a while, and it reads no other project.
         assert_eq!(looks.get(), 1);
         let ran = super::run(
             &supervisor,
@@ -1209,7 +1157,6 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
         if is_store {
             assert!(matches!(ran, Err(Error::EventStore { .. })), "{ran:?}");
             assert_eq!(state, TaskState::Running);
-            // Whoever records it later knows that the agent failed.
             assert_eq!(kept.unwrap().failure, Some(Failure::Agent));
         } else {
             let Ok(Ran::Over { is_compared, .. }) = ran else {
@@ -1221,8 +1168,6 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
     }
 }
 
-/// Nook looks at the worktree for a silent agent after it compared the refs, and waits for other
-/// work in the project before.
 #[tokio::test]
 async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retried() {
     for by in [None, Some(StopOf::Daemon), Some(StopOf::User)] {
@@ -1232,7 +1177,6 @@ async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retri
         let fails = "/usr/bin/false".to_owned();
         told.agent = that_is_told(Some(Kind::new(&OTHER_AGENT)), fails);
         let id = told.task.id;
-        // The stop comes from another part of the daemon.
         let mut other = told.fixture.open();
         let looks = async {
             if let Some(by) = by {
@@ -1265,7 +1209,6 @@ async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retri
         else {
             panic!("it had no conversation");
         };
-        // The stop came later, and changes only what the end says.
         assert!(is_compared, "{by:?}");
         let events = store.events(id).unwrap();
         let Event::StateChanged(end) = &events.last().unwrap().event else {
@@ -1275,7 +1218,6 @@ async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retri
         let failure = (!is_by_user).then_some(Failure::Agent);
         assert_eq!(end.failure, failure, "{by:?}: {}", end.reason);
         assert_eq!(end.interrupted, is_by_user, "{by:?}");
-        // What it says about the agent stays.
         assert!(end.unused.is_some(), "{by:?}");
         assert!(ended.reason.starts_with("the agent "), "{}", ended.reason);
         let says = ended.reason.ends_with("; the user stopped the task");
@@ -1283,7 +1225,6 @@ async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retri
     }
 }
 
-/// Whoever stops a task can remove its worktree too.
 #[tokio::test]
 async fn a_stop_is_why_no_agent_starts_also_if_nook_cannot_look_at_the_worktree_then() {
     let gone = "the worktree is gone";
@@ -1336,7 +1277,6 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         daemon_stopping: false,
         stopped: Ok(()),
     };
-    // The wait status of a process that exited with code 1.
     let exits = || End::Exited(ExitStatus::from_raw(1 << 8));
     let is = |ended| failure(&Ok(ended), None);
     assert_eq!(is(ended(exits())), Some(Failure::Agent));
@@ -1368,7 +1308,6 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         ..ended(exits())
     };
     assert!(!waits(is_left, Some(sample_limit())));
-    // Nobody knows yet whether a process is left. That is looked for before the next start.
     let stopping = Ended {
         daemon_stopping: true,
         ..ended(exits())
@@ -1409,7 +1348,6 @@ async fn an_agent_that_ends_at_once_because_its_conversation_is_gone_is_no_error
             TaskState::Error,
             "the agent exited with code 1",
         ),
-        // It did its work.
         (
             vec![Step::Stdout(unknown.clone()), removes(), Step::Exit(0)],
             true,
@@ -1445,7 +1383,6 @@ async fn an_agent_that_goes_on_stopped_only_at_a_limit_that_it_added_to_the_reco
         (SAID, Some(long), at_limit),
         (&earlier, Some(format!("{earlier}{limit}")), at_limit),
         (&earlier, Some(format!("{earlier}{SAID}")), failed),
-        // Another file, a shorter one, and a longer one with another start.
         (&earlier, Some(limit.to_owned()), failed),
         (&earlier, Some(format!("{limit}{SAID}{limit}")), failed),
     ] {

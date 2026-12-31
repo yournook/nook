@@ -1,5 +1,5 @@
-//! `nook hook`: what an agent runs when it starts and before and after each of its operations,
-//! see [`nook_core::run::operation`].
+//! What an agent runs when it starts and before and after each of its operations, see
+//! [`nook_core::run::operation`].
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};

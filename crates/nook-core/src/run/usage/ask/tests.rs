@@ -19,11 +19,8 @@ use crate::system::paths::NookDir;
 
 const LONG: Duration = Duration::from_secs(30);
 
-/// The answer of the kind that `nook init` writes, which its adapter can read.
 const RECORDED: &str = include_str!("../../../../tests/fixtures/claude-usage.jsonl");
 
-/// A home with the project `app`, whose agent has the name `main` and runs `program` in
-/// the home.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -36,7 +33,6 @@ fn asker(home: &TempHome, environment: Environment) -> Asker {
     Asker { nook, accounts }
 }
 
-/// The name of the program that has a kind without saying so.
 fn known_program() -> &'static str {
     Kind::of_template().program()
 }
@@ -56,12 +52,10 @@ fn recorded() -> Report {
 }
 
 impl Fixture {
-    /// `script` is what the agent does, if there is one. It has no `kind`.
     fn new(script: Option<&str>) -> Self {
         Self::with_program(known_program(), "", script)
     }
 
-    /// The agent runs `program` and also has the line `kind`.
     fn with_program(program: &str, kind: &str, script: Option<&str>) -> Self {
         let home = TempHome::new();
         let path = home.path().join(program);
@@ -91,30 +85,23 @@ impl Fixture {
         fs::read_to_string(self.home.path().join(name)).unwrap()
     }
 
-    /// The ID of the process group of the agent.
     fn group(&self) -> u32 {
         group_in(&self.home.path().join("pid"))
     }
 
-    /// The agent has the kind `codex` and runs `script`.
     fn codex(script: &str) -> Self {
         Self::with_program("wrapper", &kind_line(codex()), Some(script))
     }
 
-    /// What came of asking for the usage of the kind that `nook init` writes.
     async fn ask(&self, begins: impl FnOnce()) -> Finding {
         self.asker.ask(Kind::of_template(), begins).await
     }
 
-    /// Waits until the agent has written its ID into the file `name`. It writes `pid`
-    /// when it starts.
     async fn has_written(&self, name: &str) {
         let file = self.home.path().join(name);
         spawn_blocking(move || group_in(&file)).await.unwrap();
     }
 
-    /// Lets the clock that measures the limits jump by `time` once the agent has written
-    /// the file `name`.
     async fn jump(&self, time: Duration, name: &str) {
         self.has_written(name).await;
         pause();
@@ -130,7 +117,6 @@ impl Fixture {
     }
 }
 
-/// The ID of an agent, which it writes into the file `pid`.
 fn group_in(pid: &Path) -> u32 {
     wait_until(LONG, || {
         let text = fs::read_to_string(pid).unwrap_or_default();
@@ -185,8 +171,6 @@ async fn a_wrapper_is_asked_only_if_it_has_a_kind() {
     assert_eq!(wrapper("").ask(never).await, Finding::NotUsed);
 }
 
-/// Answers like `codex app-server`, writes down what it is asked, and then waits for the
-/// end of its input.
 const TALKING: &str = "read -r hello\necho \"$hello\" > \"$home/asked\"\n\
     echo '{\"id\":1,\"result\":{}}'\n\
     read -r ready\nread -r question\n\

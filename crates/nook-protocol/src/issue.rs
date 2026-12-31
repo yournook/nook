@@ -1,6 +1,4 @@
-//! The issues of a repository on GitHub, which a task can be started from.
-//!
-//! Anyone can write an issue in a public repository, so nothing in it is trusted.
+//! Issues on GitHub. Anyone can write one in a public repository, so nothing in it is trusted.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,21 +9,19 @@ pub mod depends_on;
 pub mod event;
 pub mod known;
 
-/// An issue on GitHub, with its text as it was when it was read.
+/// With its text as it was when it was read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Issue {
     pub number: u64,
     pub url: String,
     pub title: String,
-    /// Its text, which is empty if nobody wrote one.
+    /// This is empty if nobody wrote one.
     pub body: String,
 }
 
 impl Issue {
-    /// The title and the text, as an agent gets them.
-    ///
-    /// A title that begins with ASCII punctuation, such as `--help` or `/clear`, could be
-    /// an option or a command for the agent, so it does not come first.
+    /// A title that begins with ASCII punctuation, such as `--help` or `/clear`, could be an option
+    /// or a command for the agent, so it does not come first.
     #[must_use]
     pub fn text(&self) -> String {
         let (title, body) = (self.title.trim(), self.body.trim_end());
@@ -41,7 +37,6 @@ impl Issue {
         text
     }
 
-    /// [`Issue::text`], and after it what the user `added`, in a paragraph of its own.
     #[must_use]
     pub fn text_with(&self, added: Option<&str>) -> String {
         let text = self.text();
@@ -51,13 +46,12 @@ impl Issue {
         }
     }
 
-    /// Whether an agent gets the same from both.
     #[must_use]
     pub fn has_text_of(&self, other: &Self) -> bool {
         (&self.title, &self.body) == (&other.title, &other.body)
     }
 
-    /// This issue without what could control a terminal, and with its title on one line.
+    /// Without what could control a terminal, and with the title on one line.
     #[must_use]
     pub fn cleaned(self) -> Self {
         Self {
@@ -68,8 +62,7 @@ impl Issue {
     }
 }
 
-/// An issue that the user named by its number. The answer to
-/// [`Request::ReadIssue`](crate::protocol::Request::ReadIssue).
+/// The answer to [`Request::ReadIssue`](crate::protocol::Request::ReadIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NamedIssue {
     #[serde(flatten)]
@@ -77,7 +70,6 @@ pub struct NamedIssue {
     pub is_closed: bool,
 }
 
-/// An issue in the list of the open ones.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenIssue {
     #[serde(flatten)]
@@ -85,13 +77,11 @@ pub struct OpenIssue {
     pub labels: Vec<String>,
 }
 
-/// The open issues of a repository. The answer to
-/// [`Request::ListIssues`](crate::protocol::Request::ListIssues).
+/// The answer to [`Request::ListIssues`](crate::protocol::Request::ListIssues).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenIssues {
-    /// The issues, the newest first.
+    /// The newest first.
     pub issues: Vec<OpenIssue>,
-    /// Whether there are older ones that are not in the list.
     pub has_more: bool,
 }
 

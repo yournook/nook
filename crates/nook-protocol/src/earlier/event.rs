@@ -1,5 +1,3 @@
-//! What is recorded about the changes of earlier tasks that the branch of a task has.
-
 use serde::{Deserialize, Serialize};
 
 #[cfg(doc)]
@@ -7,18 +5,16 @@ use crate::event::Event;
 use crate::pull_request::BaseBranch;
 use crate::task::TaskId;
 
-/// The data of [`Event::ChangesTaken`]. The branch of the task has the changes of the tasks
-/// that it needs, as they were in these commits. Recorded with the worktree when the branch is
-/// made, and with the commit to verify when it has got newer ones.
+/// The data of [`Event::ChangesTaken`]. Recorded with the worktree when the branch is made, and
+/// with the commit to verify when it has got newer changes.
 ///
-/// Also the data of [`Event::StartFound`], which is recorded right before the branch is made at
-/// the start. So a daemon that is killed right after that leaves what the branch has. Alone, it
-/// does not say that there is a branch.
+/// Also the data of [`Event::StartFound`], which is recorded right before the branch is made at the
+/// start. So a daemon that is killed right after that leaves what the branch has. Alone, it does
+/// not say that there is a branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BuiltOn {
     /// The commit that has all of them. What the task changed is compared with it.
     pub start: String,
-    /// The tasks, by their numbers.
     pub of: Vec<Taken>,
     /// The commit of the base branch that GitHub named, if the start has it and the branch
     /// in the repository did not.
@@ -40,16 +36,14 @@ impl BuiltOn {
     }
 }
 
-/// The data of [`Event::UpdateConflicted`]. Newer changes of the earlier tasks, or of the base
-/// branch, conflict with those of the task, so the branch did not get them. The agent of the
-/// task can solve that.
+/// The data of [`Event::UpdateConflicted`]. The branch did not get the newer changes, and the agent
+/// of the task can solve that.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpdateConflict {
-    /// The commit of the task that conflicts.
     pub commit: String,
     /// What the branch is built on once the agent has merged the start of it.
     pub built_on: BuiltOn,
-    /// The files in conflict, each on one line, because an agent is told them.
+    /// Each is on one line, because an agent is told them.
     #[serde(deserialize_with = "crate::github::files")]
     pub files: Vec<String>,
     /// The base branch, if Nook took that in by itself before the gates. `None` if somebody
@@ -66,13 +60,11 @@ pub struct UpdateConflict {
 }
 
 impl UpdateConflict {
-    /// Whether the branch has the merge already, but not solved.
     #[must_use]
     pub fn is_merged(&self) -> bool {
         self.left_in.is_some()
     }
 
-    /// Whether Nook found it before the gates, when it took something in by itself.
     #[must_use]
     pub fn is_before_gates(&self) -> bool {
         self.base.is_some()
@@ -99,15 +91,15 @@ impl UpdateConflict {
 }
 
 /// The data of [`Event::UpdatePrepared`], recorded when the checks of a task run with newer
-/// changes of the earlier tasks, or of the base branch. Nook merged those with the commit of the
-/// task, and the run moves the branch to the merge.
+/// changes. Nook merged those with the commit of the task, and the run moves the branch to the
+/// merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Update {
     pub commit: String,
     /// What the branch is built on once it has the update.
     pub built_on: BuiltOn,
     pub merged: String,
-    /// The base branch, as in [`UpdateConflict::base`].
+    /// As in [`UpdateConflict::base`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseBranch>,
 }

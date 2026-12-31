@@ -1,5 +1,3 @@
-//! Interrupting and stopping a task.
-
 use super::Scheduler;
 use crate::Error;
 use crate::records::store::kept::StopOf;
@@ -13,12 +11,10 @@ use crate::records::transition::Trigger;
 use nook_protocol::event::StateChanged;
 
 impl Scheduler {
-    /// Interrupts a task and returns without waiting for its end. An active
-    /// task stops what it runs and ends in Error. A waiting or queued one is cancelled,
-    /// so it ends in Cleaned without having started, unless it waits to run
-    /// again: that one has a worktree, which [`clean`](Self::clean) removes. One
-    /// that has ended is left as it is, but it is not resumed by itself: a client that waits for
-    /// the end does not see that it was too late.
+    /// Returns without waiting for the end of the task. A waiting or queued one ends in Cleaned
+    /// without having started, unless it waits to run again: that one has a worktree, which
+    /// [`clean`](Self::clean) removes. One that has ended is left as it is, but it is not resumed
+    /// by itself: a client that waits for the end does not see that it was too late.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| this.interrupt_now(project, id))
             .await
@@ -61,15 +57,12 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Stops an active task: stops the process group of the step that runs,
-    /// waits until the task has ended, and returns it. It is then in Error,
-    /// unless it ended in another way before the step could be stopped.
+    /// Returns the task once it has ended. It is then in Error, unless it ended in another way
+    /// before the step could be stopped. If only a conversation was stopped, after which the checks
+    /// run by themselves, this does not wait for them, and returns the task Verifying.
     ///
-    /// If only a conversation was stopped, after which the checks run by themselves, this does not
-    /// wait for them, and returns the task Verifying. Another stop ends the checks.
-    ///
-    /// The run can go on for a moment after that: Nook still compares what the agent changed in
-    /// the repository, which waits for whatever else works there. The user does not wait for that.
+    /// The run can go on for a moment after that: Nook still compares what the agent changed in the
+    /// repository, which waits for whatever else works there.
     pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         let name = project.clone();
         let interruption = self.blocking(move |this| this.interrupt_active(name, id));
@@ -84,7 +77,6 @@ impl Scheduler {
         }
     }
 
-    /// Stops the run of an active task, and returns what tells what came of that.
     pub(super) fn interrupt_active(
         &self,
         project: ProjectName,
@@ -92,12 +84,11 @@ impl Scheduler {
     ) -> Result<Interruption, Error> {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         let mut store = self.open_store(&project)?;
-        // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
         if let Some(controls) = running.controls.get(&(project, id))
             // A task that has just ended can still have its controls. Its end does not know of this
-            // stop, and Nook may start it again, so the user is told.
+            // stop, so the user is told.
             && { &controls.interruption }.stop_task(|| store.keep_stop(StopOf::User, |of| of == id))
         {
             return Ok(controls.interruption.clone());

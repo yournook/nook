@@ -9,7 +9,6 @@ fn kind() -> Kind {
     Kind::of_template()
 }
 
-/// How long the fake answer takes.
 const ANSWER: Duration = Duration::from_secs(5);
 
 #[test]

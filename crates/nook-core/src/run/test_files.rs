@@ -1,7 +1,4 @@
-//! The tests in the files that a task changed, in every language that nook compares.
-//!
-//! Both versions of a file are read from Git, and nothing is run. The tests of Rust are found by
-//! [`rust_tests`], and those of the other languages by [`nook_test_reader`].
+//! The tests in the files that a task changed, read from Git. Nothing is run.
 
 use nook_protocol::event::DiffSummary;
 use nook_test_reader::{Language, TestFile, Tests, language_of};
@@ -13,7 +10,6 @@ use crate::run::rust_tests::{self, RustFile};
 /// In bytes.
 const MAX_SIZE: usize = 4 << 20;
 
-/// The changed files that can hold tests.
 #[derive(Debug)]
 pub(crate) struct TestFiles {
     pub(crate) rust: Vec<RustFile>,
@@ -27,7 +23,6 @@ enum Reader {
 }
 
 impl Reader {
-    /// `None` if the file `path` holds no tests that nook compares.
     fn of(path: &str) -> Option<Self> {
         if rust_tests::is_rust(path) {
             return Some(Self::Rust);
@@ -43,9 +38,6 @@ impl Reader {
     }
 }
 
-/// Reads the tests of every file with tests in `changes`, as they are in the base commit and in
-/// `commit`.
-///
 /// A file that cannot be read is not an error here: its [`TestFile`] says so.
 pub(crate) fn read(git: &TaskGit, changes: &DiffSummary, commit: &str) -> Result<TestFiles, Error> {
     let mut files = TestFiles {

@@ -1,8 +1,6 @@
-//! Tests of what becomes of the local branch when a merged task is closed, and of what
-//! another task that runs meanwhile says about it.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "Following a pull request changes nothing on GitHub." and
-//! "A changed branch or tag needs a person."
+//! What becomes of the local branch when a merged task is closed. These tests protect
+//! `docs/security-model.md#what-nook-protects`, "Following a pull request changes nothing on
+//! GitHub." and "A changed branch or tag needs a person."
 
 use std::path::PathBuf;
 
@@ -15,14 +13,12 @@ use crate::service::scheduler::fixture::until;
 use crate::service::scheduler::{NewTask, Work};
 
 impl Fixture {
-    /// The commit of the local branch of task 1, if there is one.
     fn local_branch(&self) -> Option<String> {
         let args = ["for-each-ref", "--format=%(objectname)", BRANCH];
         let found = self.repo.git(&args);
         (!found.is_empty()).then_some(found)
     }
 
-    /// Merges pull request 1 and closes task 1. Returns the reason of the task.
     async fn merge(&mut self) -> String {
         self.github.merge(1, Merge::Squash);
         self.round().await;
@@ -32,13 +28,11 @@ impl Fixture {
         task.reason
     }
 
-    /// The directory of the worktree of task 1.
     fn worktree(&self) -> PathBuf {
         self.store().task(id(1)).unwrap().worktree
     }
 
-    /// Starts another task, which runs `script` after [`go_on`](Self::go_on). Returns once
-    /// its agent runs.
+    /// The task runs `script` after [`go_on`](Self::go_on). Returns once its agent runs.
     async fn start_another(&self, script: &str) -> TaskId {
         let started = self.home.path().join("started");
         let go = self.home.path().join("go");
@@ -56,8 +50,6 @@ impl Fixture {
         id
     }
 
-    /// Lets the task `id` from [`start_another`](Self::start_another) go on until it stops.
-    /// Returns its state and the refs that its signals name, each with its old and new value.
     async fn go_on(&self, id: TaskId) -> (TaskState, Vec<ChangedRef>) {
         fs::write(self.home.path().join("go"), "").unwrap();
         let task = self.scheduler.wait(&project(), id).await.unwrap();
@@ -123,7 +115,6 @@ async fn changes_that_were_not_committed_are_kept_on_the_branch() {
     assert_eq!(left, "by a person");
 }
 
-/// Nobody looks when this task closes, so it has to say what Nook does not delete.
 #[tokio::test]
 async fn a_merged_task_names_the_output_that_nook_keeps_and_closes_all_the_same() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -145,7 +136,6 @@ async fn a_merged_task_names_the_output_that_nook_keeps_and_closes_all_the_same(
     assert_eq!(fixture.local_branch(), None, "the branch goes as always");
 }
 
-/// GitHub merged something else than Nook pushed, so the branch may have what was lost.
 #[tokio::test]
 async fn the_branch_is_kept_if_the_pull_request_was_merged_with_another_commit() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -197,7 +187,6 @@ async fn a_branch_that_git_does_not_delete_is_kept_and_the_task_is_closed() {
     assert_eq!(fixture.local_branch(), commit);
 }
 
-/// As after a crash between the two, or if the user removed the worktree.
 #[tokio::test]
 async fn the_branch_is_deleted_if_the_worktree_is_gone_already() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -266,7 +255,6 @@ async fn an_agent_that_makes_the_deleted_branch_again_gets_a_signal() {
     assert_eq!(ended, (TaskState::NeedsReview, vec![made]));
 }
 
-/// It was not Nook that deleted it, so the task that runs says so.
 #[tokio::test]
 async fn a_branch_that_was_gone_before_the_merge_is_still_a_signal() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -285,8 +273,7 @@ async fn a_branch_that_was_gone_before_the_merge_is_still_a_signal() {
     assert_eq!(ended, (TaskState::NeedsReview, vec![deleted]));
 }
 
-/// The stop comes after the settings were compared and before the end of the agent is recorded. It
-/// changes that end, but not that they were compared.
+/// The stop comes after the settings were compared and before the end of the agent is recorded.
 #[tokio::test]
 async fn what_a_person_changes_after_they_stopped_a_failed_agent_is_not_from_the_agent() {
     let fixture = Fixture::new();
@@ -305,7 +292,6 @@ async fn what_a_person_changes_after_they_stopped_a_failed_agent_is_not_from_the
         .git(&["config", "remote.origin.uploadpack", program]);
     let script = "git commit -q --allow-empty -m more; git branch -f other HEAD; exit 1";
     let person = async {
-        // Only the branch is still to be asked about then.
         until("the remote is asked", || asked.exists()).await;
         fixture.repo.git(&["config", "core.hooksPath", "hooks"]);
         assert!(fixture.store().keep_stop(StopOf::User, |of| of == id(1)));
@@ -317,7 +303,6 @@ async fn what_a_person_changes_after_they_stopped_a_failed_agent_is_not_from_the
     assert_eq!(task.state, TaskState::Error);
     let says = "the agent exited with code 1; the user stopped the task";
     assert_eq!(task.reason, says);
-    // Nothing comes after the end of the task that could still compare.
     fixture.scheduler.close().join_all().await;
     let run = { fixture.store().history(id(1)).unwrap().runs.pop() }.unwrap();
     let changes = { run.ref_changes.iter() }.flat_map(|found| &found.changes);
@@ -326,7 +311,6 @@ async fn what_a_person_changes_after_they_stopped_a_failed_agent_is_not_from_the
     assert_eq!(fixture.store().stop().unwrap(), None);
 }
 
-/// The remote can take long to answer, and the run of a failed agent asks it before it ends.
 #[tokio::test]
 async fn the_remote_is_asked_once_about_what_changed_while_an_agent_ran_that_failed() {
     let fixture = Fixture::new();
@@ -355,7 +339,6 @@ async fn the_remote_is_asked_once_about_what_changed_while_an_agent_ran_that_fai
         .pop()
         .unwrap();
     assert_eq!(run.ref_changes.len(), 1, "{run:?}");
-    // Nothing comes after the end of the task that could still ask.
     fixture.scheduler.close().join_all().await;
     assert_eq!(fs::read_to_string(asked).unwrap(), "asked\n");
 }

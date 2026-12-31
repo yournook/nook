@@ -1,5 +1,3 @@
-//! What clients see and what is recorded about the worktrees of tasks.
-
 pub use clean::{KeptBecause, Outcome};
 pub use drop_task::DropOutcome;
 pub use protocol::Ended;

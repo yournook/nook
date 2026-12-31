@@ -23,7 +23,6 @@ fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// Reads the results of the open details, as the reader does.
 fn read(app: &mut App) {
     let task = app.details.as_ref().unwrap().task;
     let results = results_of(app, task);
@@ -37,19 +36,16 @@ fn click_at(app: &mut App, at: (u16, u16)) {
     }
 }
 
-/// Clicks at the right end of the place that does this.
 fn click(app: &mut App, does: &Does) {
     screen(app);
     let area = app.hits.place(does).unwrap();
     click_at(app, (area.right() - 1, area.y));
 }
 
-/// The task of the open details.
 fn open_task(app: &App) -> Option<u64> {
     app.details.as_ref().map(|open| open.task.get())
 }
 
-/// The lists of the open details that are about other tasks and issues.
 fn lists(app: &App) -> Vec<String> {
     let mut rows = Vec::new();
     for section in &app.details.as_ref().unwrap().sections {
@@ -114,7 +110,6 @@ fn a_task_says_how_many_wait_for_it_and_its_priority_until_it_starts() {
     let of = |number| notes(live.task(id(number)).unwrap());
     let both = |full: &str, short: &str| Some([full.to_owned(), short.to_owned()]);
 
-    // Task 2 needed it, and is not held back anymore.
     assert_eq!(of(1), None);
     assert_eq!(of(2), both("2 wait for this", "2 wait"));
     let three = both("urgent · 1 waits for this", "urgent · 1 waits");
@@ -178,7 +173,6 @@ fn a_card_says_first_what_does_not_go_on_by_itself() {
     let expected = "#7 is not planned · #8 cannot be read · after task 1, #5";
     assert_eq!(why_it_waits(&of_issues), expected);
 
-    // A task that it is stuck behind is named once, also if it needs it directly.
     let mut stuck = waits_for(9, &[(1, Dropped)], None);
     let dropped = |task| Holder {
         task: id(task),
@@ -188,7 +182,6 @@ fn a_card_says_first_what_does_not_go_on_by_itself() {
     let expected = "task 1 was dropped · task 2 was dropped";
     assert_eq!(why_it_waits(&stuck), expected);
 
-    // Nothing is known to hold it back yet.
     assert_eq!(said(&[]), "a task is not done");
 }
 
@@ -212,7 +205,6 @@ fn tasks_that_wait_are_in_the_order_in_which_they_start() {
     let app = related(Scheme::Plain, 3);
     let board = app.spaces.shown().board();
     let queued = board.column(Group::Queued).iter();
-    // Nobody knows when 7 and 8 start.
     let order: Vec<u64> = queued.map(|id| id.get()).collect();
     assert_eq!(order, [3, 5, 4, 7, 8]);
 }
@@ -241,7 +233,6 @@ fn the_details_list_what_a_task_depends_on_and_what_needs_it() {
         "Task 5  Drop the old settings, Waiting",
     ];
     assert_eq!(lists(&app), expected);
-    // Before the task starts, they are right after what was asked.
     assert_eq!(app.details.unwrap().sections[1].title, "Depends on");
 
     let app = related_details(Scheme::Plain, 2);
@@ -253,13 +244,11 @@ fn the_details_list_what_a_task_depends_on_and_what_needs_it() {
         "Task 4  Write the manual, Waiting",
     ];
     assert_eq!(lists(&app), expected);
-    // Later, what the task did comes first.
     let details = app.details.unwrap();
     let titles = details.sections.iter().map(|section| &section.title);
     let titles: Vec<&String> = titles.collect();
     assert_eq!(titles[titles.len() - 2..], ["Depends on", "Needed by"]);
 
-    // A task that nothing belongs to has no list.
     let alone = vec![task(1, TaskState::Error, "a", 1)];
     let mut app = fixtures::app(Scheme::Plain, alone);
     app.open_details();
@@ -284,7 +273,6 @@ fn the_text_about_another_task_says_why_it_is_where_it_is() {
             assert!(shown.contains(&format!("│ {says} ")), "{says}\n{shown}");
         }
     }
-    // How long an agent is quiet would not go on there.
     let mut app = related_details(Scheme::Plain, 3);
     press_keys(&mut app, "j");
     let shown = screen(&mut app);
@@ -342,7 +330,6 @@ fn the_lists_follow_the_other_tasks_and_come_with_the_results() {
 fn enter_goes_through_a_chain_of_three_tasks_and_esc_all_the_way_back() {
     for back in [KeyCode::Esc, KeyCode::Char('q')] {
         let mut app = related_details(Scheme::Plain, 5);
-        // The last one is merged, so it is not on the board.
         for (keys, task) in [("j\n", 3), ("j\n", 2), ("G\nGkk\n", 1)] {
             press_keys(&mut app, keys);
             assert_eq!(open_task(&app), Some(task));
@@ -353,11 +340,9 @@ fn enter_goes_through_a_chain_of_three_tasks_and_esc_all_the_way_back() {
         for (task, chosen) in [(2, 1), (3, 2), (5, 3)] {
             press(&mut app, back);
             assert_eq!(open_task(&app), Some(task));
-            // Nobody followed the task meanwhile, so its results are read again.
             let details = app.details.as_ref().unwrap();
             assert!(details.reading.known().is_none());
             read(&mut app);
-            // The same item is chosen as before.
             let shown = screen(&mut app);
             let says = format!("enter opens task {chosen}.");
             assert!(shown.contains(&says), "{says}\n{shown}");
@@ -372,7 +357,6 @@ fn enter_goes_through_a_chain_of_three_tasks_and_esc_all_the_way_back() {
 fn a_click_goes_from_task_to_task_and_the_button_goes_back() {
     let mut app = related_details(Scheme::Plain, 5);
     for task in [3, 2] {
-        // What the task depends on is right after what was asked.
         click(&mut app, &Does::Item(1));
         assert_eq!(open_task(&app), Some(task));
         read(&mut app);
@@ -382,7 +366,6 @@ fn a_click_goes_from_task_to_task_and_the_button_goes_back() {
         assert_eq!(open_task(&app), task);
     }
 
-    // The cross closes all of them.
     let mut app = related_details(Scheme::Plain, 5);
     click(&mut app, &Does::Item(1));
     assert_eq!(open_task(&app), Some(3));
@@ -402,7 +385,6 @@ fn enter_and_a_click_on_anything_else_do_what_they_did() {
     assert_eq!((open_task(&app), pane(&app)), (Some(3), Pane::Text));
     press(&mut app, KeyCode::Esc);
 
-    // The text about a task can be read without opening that.
     press_keys(&mut app, "jl");
     assert_eq!((open_task(&app), pane(&app)), (Some(3), Pane::Text));
     press(&mut app, KeyCode::Esc);

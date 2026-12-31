@@ -1,5 +1,4 @@
-//! On the board of a group: which project a new task goes to, and dialogs that name the
-//! project they are about.
+//! On the board of a group: which project a new task goes to, and dialogs that name their project.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,12 +18,11 @@ use ratatui::layout::Rect;
 
 const LABEL_WIDTH: usize = 24;
 
-/// What the dialog for a new task has for the projects of a group.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForGroup {
     pub(crate) has_projects: bool,
-    /// What belongs to the projects that were chosen before, by the numbers of their spaces.
+    /// For the projects that were chosen before, by the numbers of their spaces.
     aside: BTreeMap<u64, Aside>,
     /// The task that was open behind the dialog until another project was chosen, and whether
     /// that was a conversation.
@@ -34,12 +32,11 @@ pub(crate) struct ForGroup {
     pub(crate) started: Option<(Card, bool)>,
 }
 
-/// What the user did in the dialog for a project that is not chosen now.
+/// What the user did for a project that is not chosen now.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 struct Aside {
     picker: Picker,
-    /// The tasks to wait for.
     after: BTreeSet<TaskId>,
 }
 
@@ -66,9 +63,9 @@ impl ForGroup {
 }
 
 impl Form {
-    /// Why a new task cannot start yet with the agent that the user marked for it: whether
-    /// the project called `label` has it is not known, or the user has not seen that it has
-    /// none. Another agent never takes its place without a word.
+    /// Fails while it is not known whether the project called `label` has the agent that the user
+    /// marked, or while the user has not seen that it has none. Another agent never takes its place
+    /// without a word.
     pub(crate) fn ensure_agent(&self, label: &str) -> Result<(), String> {
         if let (Some(marked), None) = (&self.chosen, &self.agents) {
             return Err(one_line(&format!(
@@ -86,8 +83,8 @@ impl Form {
         self.chosen.is_some() && matches!(self.agents, Some(Err(_)))
     }
 
-    /// What the user has to know about the agent that they marked for a new task, once the
-    /// agents of the project called `label` were read, or could not be.
+    /// For the agent that the user marked, once the agents of the project called `label` were read,
+    /// or could not be.
     pub(crate) fn about_the_agent(&self, label: &str) -> Option<String> {
         let marked = self
             .chosen
@@ -109,8 +106,7 @@ impl Form {
 }
 
 impl App {
-    /// What the open dialog `form` says below its rows: what went wrong, or else what there
-    /// is to know about the marked agent.
+    /// What went wrong, or else what there is to know about the marked agent.
     pub(crate) fn said_in(&self, form: &Form) -> Option<String> {
         let about_agent = || form.about_the_agent(&self.spaces.shown().label);
         form.error.clone().or_else(about_agent)
@@ -127,17 +123,14 @@ impl App {
         }
     }
 
-    /// Reads the agents again if the user marked one and they could not be read. The dialog
-    /// says that meanwhile.
     pub(crate) fn read_agents_again(&mut self, form: &mut Form) {
         form.agents = None;
         form.error = form.ensure_agent(&self.spaces.shown().label).err();
         self.ask_for_agents(form);
     }
 
-    /// Makes the project with the space `number` the one that what the user does is for, as
-    /// [`Self::turn_to`] does. If the board that is shown does not have its tasks anymore,
-    /// its own board is shown.
+    /// Goes on as [`Self::turn_to`] does. If the board that is shown does not have the tasks of the
+    /// project anymore, its own board is shown.
     fn go_to_project(&mut self, number: u64) {
         let there = self.spaces.on_the_board();
         if there.iter().any(|space| space.number == number) {
@@ -157,8 +150,8 @@ impl App {
         }
     }
 
-    /// Goes on after the user closed the dialog with `group`: to the task that was started
-    /// before, or else to the one that was open behind the dialog, unless that is gone.
+    /// Goes to the task that was started before, or else to the one that was open behind the
+    /// dialog, unless that is gone.
     pub(crate) fn go_back_behind(&mut self, group: &ForGroup) {
         if let Some((card, talks)) = group.started {
             self.go_to_started(card, talks);
@@ -178,16 +171,16 @@ impl App {
         }
     }
 
-    /// Chooses the new task `card`, and opens its conversation if it `talks`. Its event can
-    /// have come already, or comes later.
+    /// Opens the conversation of the new task if it `talks`. Its event can have come already, or
+    /// comes later.
     fn go_to_started(&mut self, card: Card, talks: bool) {
         self.go_to_project(card.space);
         self.follow_started(Some((card, talks)));
         self.sync();
     }
 
-    /// Has the new task in `started` chosen once its board has it. A project that is gone from
-    /// nook has none, and another one has other tasks.
+    /// Has the new task in `started` chosen once its board has it. A project that is gone from nook
+    /// has none.
     pub(crate) fn follow_started(&mut self, started: Option<(Card, bool)>) {
         let Some((card, talks)) = started else {
             return;
@@ -197,8 +190,7 @@ impl App {
         }
     }
 
-    /// Goes on once `task` was started from the dialog `open`: to that task, or to what the
-    /// user wrote for another project.
+    /// Goes to the new `task`, or to what the user wrote for another project.
     pub(crate) fn go_on_after_new(&mut self, task: TaskId, open: Form) {
         let Some(space) = self.spaces.by_project(&open.project) else {
             return;
@@ -219,8 +211,8 @@ impl App {
         }
     }
 
-    /// Opens the dialog again with what the user wrote in `open` for another project
-    /// than the shown one, where tasks were started. Returns whether there is such a project.
+    /// Only for what the user wrote for another project than the shown one, where tasks were
+    /// started. Returns whether there is such a project.
     fn go_on_with_the_rest(&mut self, started: (Card, bool), open: Form) -> bool {
         // A project can have left the group meanwhile.
         let there = self.spaces.on_the_board();
@@ -249,8 +241,6 @@ impl App {
         true
     }
 
-    /// Lets the new task of `form` go to the project with the space `number`. What the user
-    /// wrote stays. The agents, the issues, and the tasks to wait for are those of the project.
     pub(crate) fn put_into(&mut self, form: &mut Form, number: u64) {
         form.row = Some(Row::Project);
         let before = self.spaces.shown().number;
@@ -263,7 +253,7 @@ impl App {
             return;
         }
         form.group.behind = form.group.behind.or(open);
-        // What was asked about the project before is not taken for an answer about this one.
+        // An answer about the project before is not taken for one about this project.
         form.number = self.next_number();
         form.project = self.spaces.shown().project.clone();
         form.error = None;
@@ -283,7 +273,6 @@ impl App {
         }
     }
 
-    /// Lets the new task of `form` go to the next project of the group, or to the previous one.
     pub(crate) fn turn_project(&mut self, form: &mut Form, forward: bool) {
         let shown = self.spaces.shown().number;
         let spaces = self.spaces.on_the_board();
@@ -302,12 +291,12 @@ impl App {
         chips(ui, area, &names, at, does);
     }
 
-    /// The `title` of a dialog about `task`. On the board of a group, it names the project.
+    /// On the board of a group, the title names the project.
     pub(crate) fn titled(&self, title: &str, task: Option<TaskId>) -> String {
         self.titled_in(Some(self.spaces.shown()), title, task)
     }
 
-    /// The same for the project of `space`, which can be another one than the chosen task has.
+    /// The project of `space` can be another one than the chosen task has.
     pub(crate) fn titled_in(
         &self,
         space: Option<&Space>,

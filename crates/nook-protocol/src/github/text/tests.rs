@@ -65,7 +65,6 @@ fn what_shows_nothing_has_no_name() {
         assert_eq!(found.name, "(no name)", "{raw:?}");
         assert_eq!(found.exact, "(no name)", "{raw:?}");
     }
-    // One character that shows is enough.
     let found = read("\u{200b}a", "\u{200b}a", &Value::Null);
     assert_eq!(found.name, "\u{200b}a");
     assert_eq!(found.exact, "\u{200b}a");

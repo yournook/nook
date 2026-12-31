@@ -1,20 +1,16 @@
-//! Pushing the tasks that pass, and opening their pull requests, without being asked.
+//! What is to be pushed is derived from the event store each time, see
+//! [`is_left_to_nook`](crate::records::pull_request::is_left_to_nook). So nothing has to be
+//! remembered over a restart, and a push that was cut short is done again.
 //!
-//! What is to be pushed is derived from the event store each time: a Passed task whose
-//! checked commit is in no pull request, see
-//! [`is_left_to_nook`](crate::records::pull_request::is_left_to_nook). Nothing has to be remembered
-//! over a restart, and a push that was cut short is simply done again.
+//! A task is pushed only if its last run was started with that setting on and it still is. Turning
+//! it on therefore pushes no task that passed before.
 //!
-//! A task is pushed only if its last run was started with that setting on and it still
-//! is. Turning it on therefore pushes no task that passed before.
+//! If only the connection failed, a push is done again once GitHub answers, see `follow.rs`, after
+//! more time each time. Any other failure needs the user, so nothing is tried again.
 //!
-//! A push that fails is recorded. If only the connection failed, it is done again once GitHub
-//! answers, see `follow.rs`, which asks also if it has nothing else to ask. After each failure in a
-//! row, more time has to pass. Any other reason needs the user, so nothing is tried again.
-//!
-//! A task that started from the changes of others waits for their merge. If they were merged
-//! with a squash or a rebase, its branch is brought up to date first, see [`crate::run::earlier`].
-//! That is another run, and the end of it comes back here.
+//! A task that started from the changes of others waits for their merge. After a squash or a
+//! rebase, its branch is brought up to date first, see [`crate::run::earlier`]. The end of that run
+//! comes back here.
 
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -31,20 +27,15 @@ use crate::records::task::TaskId;
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::error::describe;
 
-/// Why Nook updates a task that it is about to push.
 const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
 
-/// The longest time from a push without a connection to the next one.
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
 
-/// How far Nook got with a task that it pushes without being asked.
 enum Push {
     Over,
-    /// A person had its commit merged already.
     Merged,
     /// Its pull request is in the merge queue, and GitHub would merge it without the new commit.
     Waits,
-    /// Its branch has to be brought up to date first.
     NeedsUpdate {
         commit: String,
     },
@@ -55,11 +46,10 @@ impl Scheduler {
         let mut pushes = JoinSet::new();
         loop {
             let this = self.clone();
-            // A panic is already reported by the panic hook.
             let to_push = spawn_blocking(move || this.tasks_to_push()).await;
             for (project, id) in to_push.unwrap_or_default() {
                 let this = self.clone();
-                // Each on its own, because a hook can make one push take long.
+                // A hook can make one push take long.
                 pushes.spawn_blocking(move || this.push_unasked(&project, id));
             }
             while pushes.try_join_next().is_some() {}
@@ -93,12 +83,10 @@ impl Scheduler {
         found
     }
 
-    /// The tasks of `project` that Nook has yet to push without being asked.
     pub(super) fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
         self.left_to_nook(project, false)
     }
 
-    /// Pushes the tasks of `project` again that had no connection, as far as that is due.
     pub(super) fn repeat_pushes(&self, project: &ProjectName) -> Result<(), Error> {
         let store = self.open_store(project)?;
         for id in self.left_to_nook(project, true)? {
@@ -110,8 +98,7 @@ impl Scheduler {
         Ok(())
     }
 
-    /// The tasks that Nook pushes: those whose push has failed for want of a connection, or the
-    /// others.
+    /// These are the tasks whose push has failed for want of a connection, or the others.
     fn left_to_nook(&self, project: &ProjectName, has_failed: bool) -> Result<Vec<TaskId>, Error> {
         let store = self.open_store(project)?;
         let mut tasks = store.tasks()?;
@@ -120,8 +107,8 @@ impl Scheduler {
             // Without starting git for the settings.
             return Ok(Vec::new());
         }
-        // First, because without it every task that passed is read again each time, and
-        // they add up. Settings that cannot be read fail the push, which tells the user.
+        // This is first, because otherwise every task that passed is read again each time. Settings
+        // that cannot be read fail the push, which tells the user.
         if let Ok((_, loaded)) = load_project(&self.0.nook, project)
             && !loaded.config.auto_pull_request
         {
@@ -144,8 +131,8 @@ impl Scheduler {
         let pushed = match self.try_push_unasked(project, id) {
             Ok(Push::Over) => Ok(()),
             Ok(Push::Merged) => {
-                // Nook may not have heard of the merge yet, and would find the same task again at once.
-                // Whoever hears of it comes back here.
+                // Nook may not have heard of the merge yet, and would find the same task again at
+                // once.
                 pushing.looks_again = false;
                 Ok(())
             }
@@ -193,15 +180,15 @@ impl Scheduler {
         match pushed {
             Ok(push) => Ok(push),
             Err(Error::MergedAlready { .. }) => {
-                // One that Nook follows already is asked about soon. Both loops would wake each other
-                // without a pause as long as the merge cannot be recorded.
+                // Only a new merge counts, or both loops would wake each other without a pause as
+                // long as the merge cannot be recorded.
                 let is_new = !lacks_commit(&self.open_store(project)?.task(id)?);
                 if is_new {
                     self.0.pushed.notify_one();
                 }
                 Ok(Push::Merged)
             }
-            // Nook has not heard of that yet. It does within a minute, and looks again from then on.
+            // Nook has not heard yet that it is in the queue. It looks again once it does.
             Err(Error::InMergeQueue { .. }) => Ok(Push::Waits),
             Err(error) => {
                 self.leave_to_user(project, id, commit, &error, false)?;
@@ -210,7 +197,6 @@ impl Scheduler {
         }
     }
 
-    /// Brings the branch of the Passed task `id` up to date before it is pushed.
     fn update_unasked(
         &self,
         project: &ProjectName,
@@ -228,7 +214,6 @@ impl Scheduler {
         }
     }
 
-    /// Records that `error` kept Nook from pushing `commit` of the task `id`.
     fn leave_to_user(
         &self,
         project: &ProjectName,
@@ -254,8 +239,7 @@ impl Scheduler {
     }
 }
 
-/// Whether a push that had no connection is due again at `now`, by the `events` of its task. It is
-/// at first, and then after a minute, and after about twice as long each time.
+/// A push is due at first, then after a minute, and then after about twice as long each time.
 fn is_due(events: &[RecordedEvent], now: SystemTime) -> bool {
     let since = events.iter().rev().take_while(|recorded| {
         !matches!(

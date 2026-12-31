@@ -1,11 +1,9 @@
-//! What is recorded about the start of an agent.
-
 use nook_agent::{Arg, Sandbox, Start};
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::AgentPrompted`](crate::event::Event::AgentPrompted): the whole text for
-/// the agent, put together right before its start, because the settings can change while a task is
-/// queued. There is no such event for an interactive agent that was started without a prompt.
+/// The data of [`Event::AgentPrompted`](crate::event::Event::AgentPrompted). The text is put
+/// together right before the start, because the settings can change while a task is queued. There
+/// is no such event for an interactive agent that was started without a prompt.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPrompted {
     pub agent: String,
@@ -19,17 +17,16 @@ pub struct AgentPrompted {
     pub anew_because: Option<String>,
 }
 
-/// The data of [`Event::AgentExtended`](crate::event::Event::AgentExtended): what Nook added to
-/// what `nook.toml` says about the start of an agent, because of its `kind`.
-///
-/// It is recorded right before the start, and only if there is something.
+/// The data of [`Event::AgentExtended`](crate::event::Event::AgentExtended): what Nook added to the
+/// start of an agent because of its `kind`. It is recorded right before the start, and only if
+/// there is something.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentExtended {
     pub args: Vec<String>,
     /// The names of the variables, in order. Their values are left out, because they can
     /// have settings of the user in them.
     pub variables: Vec<String>,
-    /// The sandbox that Nook turned on, with what it opens, or `None` if it turned none on.
+    /// This is `None` if Nook turned no sandbox on.
     pub sandbox: Option<Sandbox>,
 }
 
@@ -65,21 +62,17 @@ impl AgentExtended {
     }
 }
 
-/// The data of [`Event::AgentStarted`](crate::event::Event::AgentStarted): the command of the agent
-/// runs.
-///
-/// [`Event::ProcessGroupStarted`](crate::event::Event::ProcessGroupStarted) is recorded before,
-/// while the command can still turn out to be missing. So only this event says that there was an
-/// agent, which could get what it was told.
+/// The data of [`Event::AgentStarted`](crate::event::Event::AgentStarted). Only this event says
+/// that there was an agent, which could get what it was told:
+/// [`Event::ProcessGroupStarted`](crate::event::Event::ProcessGroupStarted) is recorded while the
+/// command can still turn out to be missing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentStarted {
-    /// The ID of its process group.
     pub pgid: u32,
 }
 
 /// The data of [`Event::ConversationLeft`](crate::event::Event::ConversationLeft): the agent cannot
-/// go on in its conversation, and Nook starts one in a new conversation in the same run. The task
-/// stays Running.
+/// go on in its conversation, and Nook starts one in a new conversation in the same run.
 ///
 /// It is recorded as soon as that is known. So whatever ends the run before the next start, what
 /// the agent was told counts as not delivered.

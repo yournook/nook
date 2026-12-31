@@ -1,6 +1,3 @@
-//! The commits that a person added to the branch of a task, on the card, in the details, and in the
-//! dialog that takes them over.
-
 use nook_protocol::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
 use nook_protocol::config::OnFail;
 use nook_protocol::protocol::Request;
@@ -35,7 +32,7 @@ fn line(number: usize) -> CommitLine {
     }
 }
 
-/// New commits by these, on a branch that does not have `lost` others anymore.
+/// The branch does not have `lost` other commits anymore.
 fn found(by: &[CommitBy], lost: usize) -> ByHand {
     let commits = by.iter().enumerate();
     ByHand {
@@ -53,7 +50,6 @@ fn found(by: &[CommitBy], lost: usize) -> ByHand {
     }
 }
 
-/// `overview` with that on its branch.
 fn with(overview: Task, found: ByHand) -> Task {
     Task {
         by_hand: Some(Box::new(found)),
@@ -65,7 +61,7 @@ pub(crate) fn with_new_commits(overview: Task) -> Task {
     with(overview, found(&[Person], 0))
 }
 
-/// A task that was stopped while a gate ran, as in the report.
+/// It was stopped while a gate ran.
 fn stopped() -> Task {
     Task {
         previous_state: Some(TaskState::Verifying),
@@ -78,8 +74,6 @@ fn stopped() -> Task {
     }
 }
 
-/// What is known about `overview`, whose run took over a commit before, with a file that is not
-/// committed if `is_dirty`.
 fn known(overview: &Task, is_dirty: bool) -> Results {
     let files = [("src/limit.rs", Some((12, 5)))];
     let messages = ["Add the limit", "Correct the limit"];
@@ -99,7 +93,6 @@ fn known(overview: &Task, is_dirty: bool) -> Results {
     results
 }
 
-/// The dialog of `c` about `overview`.
 fn dialog(scheme: Scheme, size: (u16, u16), overview: Task, is_dirty: bool) -> App {
     let results = known(&overview, is_dirty);
     let mut app = app(scheme, vec![overview]);
@@ -165,7 +158,6 @@ fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// The commit that the last request says that the user saw, if one was sent.
 fn sent(app: &mut App) -> Option<String> {
     let (_, asked) = answers::asked(app.asks.pop()?);
     let Asked::Do(_, _, request) = asked else {
@@ -229,7 +221,6 @@ fn commits_of_which_nook_cannot_tell_who_made_them_are_named_so_and_need_one_ent
     assert!(sent(&mut app).is_some());
 }
 
-/// Whether `c` is offered for `overview`, and what it opens.
 fn of_c(overview: &Task) -> (bool, Option<Action>) {
     let offered = Action::offered(overview).contains(&Action::Recheck);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);

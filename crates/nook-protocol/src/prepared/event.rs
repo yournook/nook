@@ -1,30 +1,24 @@
-//! What is recorded about a prepared worktree.
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::WorktreePrepared`](crate::event::Event::WorktreePrepared): what nook put in
-/// the worktree, so that cleaning the task can tell it from the work of the agent. The last one
-/// counts.
+/// What nook put in the worktree, so that cleaning the task can tell it from the work of the agent.
+/// The last one counts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorktreePrepared {
     pub copied: Vec<CopiedFile>,
     pub shared: Vec<SharedLink>,
-    /// What `worktree.setup` made, or `None` if no setup has ended yet or there is none.
+    /// `None` if no `worktree.setup` has ended yet or there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<MadeBySetup>,
-    /// The commits that `worktree.setup` brought into the submodules before any agent was in the
-    /// worktree: those that a branch, a tag, or something else names in a repository that was not
-    /// there before it, and that no remote is known to have. The setup got them from somewhere
-    /// else, so they and all that they lead to do not keep the worktree. Usually there are none,
-    /// except in a shallow submodule.
+    /// The commits that `worktree.setup` brought into the submodules before any agent was there,
+    /// and that no remote is known to have. They and all that they lead to do not keep the
+    /// worktree.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub in_submodules: Vec<String>,
 }
 
-/// The untracked files that are in a worktree after `worktree.setup` and that Git does not
-/// ignore, in [`WorktreePrepared`].
+/// The untracked files after `worktree.setup` that Git does not ignore.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeBySetup {
     pub entries: Vec<MadeEntry>,
@@ -34,25 +28,22 @@ pub struct MadeBySetup {
     pub directories: Vec<PathBuf>,
 }
 
-/// A file or a directory that the setup made, in [`MadeBySetup`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeEntry {
     /// The line for the `.gitignore` in the root of the repository that makes Git ignore it.
     pub ignore: String,
-    /// Whether nook recorded a directory and not every file in it. Whatever is changed in
-    /// there is then no part of the change either.
+    /// Whether nook did not record every file in it. Whatever is changed in there is then no part
+    /// of the change.
     pub as_a_whole: bool,
 }
 
-/// One file in [`WorktreePrepared`], copied by nook or made by the setup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CopiedFile {
-    /// The path of the file, relative to the worktree.
+    /// Relative to the worktree.
     pub path: PathBuf,
     pub sha256: String,
 }
 
-/// One symlink in [`WorktreePrepared`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SharedLink {
     pub path: PathBuf,

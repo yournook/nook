@@ -1,6 +1,5 @@
 use super::depends_on;
 
-/// The issues as `#12` or `owner/name#12`.
 fn found(body: &str) -> Vec<String> {
     let found = depends_on(body, "yournook/app").into_iter();
     found

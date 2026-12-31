@@ -1,5 +1,3 @@
-//! Reading what git prints while it runs, so that nobody has to keep all of it.
-
 use std::io::{self, Read, Take, Write};
 use std::process::{Child, ChildStdout, Stdio};
 use std::thread::{self, JoinHandle};
@@ -8,12 +6,10 @@ use super::Git;
 use crate::Error;
 use crate::system::supervisor::git_group;
 
-/// How many bytes are kept of what git says about errors. They are the last ones, because the
-/// reason of a failure comes after all warnings.
+/// The last bytes of the errors are kept, because the reason of a failure comes after all warnings.
 const SAID: usize = 4096;
 
 impl Git {
-    /// At most `limit` bytes of it. `cut` follows if git has more.
     pub(crate) fn stream(mut self, limit: u64, cut: &'static str) -> Result<Printed, Error> {
         self.command
             .stdin(self.input.take().map_or_else(Stdio::null, Stdio::from))
@@ -22,11 +18,10 @@ impl Git {
         let mut child = git_group::start(&mut self.command).map_err(|error| self.failed(error))?;
         let stdout = child.stdout.take().expect("the output is a pipe");
         let mut stderr = child.stderr.take().expect("the errors are a pipe");
-        // Git waits when a pipe is full. `GIT_TRACE`, or a warning about each line of a file,
-        // fills that of the errors, so they are read while the output is.
+        // Git waits when a pipe is full, as with `GIT_TRACE`, so the errors are read while the
+        // output is.
         let said = thread::spawn(move || {
             let mut end = End(Vec::new());
-            // What cannot be read is missing in the error.
             let _ = io::copy(&mut stderr, &mut end);
             end.0
         });
@@ -41,20 +36,18 @@ impl Git {
     }
 }
 
-/// What a git prints, while it runs. Git waits while nobody reads, and is stopped when this
-/// is dropped. The last read fails if git does.
+/// Git waits while nobody reads, and is stopped when this is dropped. The last read fails if git
+/// does.
 #[derive(Debug)]
 pub(crate) struct Printed {
     git: Git,
     child: Child,
-    /// Reads what git says about errors, and returns the end of it.
     said: Option<JoinHandle<Vec<u8>>>,
     stdout: Take<ChildStdout>,
     cut: &'static str,
     end: Option<&'static [u8]>,
 }
 
-/// The last [`SAID`] bytes of what is written to it.
 struct End(Vec<u8>);
 
 impl Write for End {
@@ -75,16 +68,14 @@ impl Printed {
         match self.read_to_end(&mut bytes) {
             Ok(_) => Ok(bytes),
             Err(error) => {
-                // It is an `Error` already if git has failed.
                 let failed = error.downcast();
                 Err(failed.unwrap_or_else(|error| self.git.failed(error)))
             }
         }
     }
 
-    /// Returns what follows the output.
     fn finish(&mut self) -> io::Result<&'static [u8]> {
-        // One more byte tells whether git had more than fits. At the end, there is none.
+        // One more byte tells whether git had more than fits.
         self.stdout.set_limit(1);
         if self.stdout.read(&mut [0])? == 1 {
             return Ok(self.cut.as_bytes());
@@ -118,7 +109,6 @@ impl Read for Printed {
 
 impl Drop for Printed {
     fn drop(&mut self) {
-        // Both fail only if it has ended already.
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

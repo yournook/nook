@@ -98,8 +98,8 @@ fn what_the_daemon_says_names_the_commands_for_the_other_machine() {
     assert_eq!(commands, REPORTS);
 }
 
-/// Every sample of an answer after `edit`, which says whether it is about this one. No task needs a
-/// person in them.
+/// The samples after `edit`, which says whether it is about this one. No task needs a person in
+/// them.
 fn answers(edit: impl Fn(&mut Value) -> bool) -> Vec<Response> {
     let samples = ANSWERS.into_iter();
     let values = samples.flat_map(|it| Deserializer::from_str(it).into_iter::<Value>());
@@ -165,7 +165,6 @@ fn the_reason_of_a_task_is_for_the_other_machine_only_if_it_is_an_error_of_nook(
     assert!(kinds(|it| matches!(it, Response::Event(_))));
 }
 
-/// The reason of a task and the detail of its cause, for a task of `build`, if both are `text`.
 fn reason_and_detail(state: TaskState, kind: CauseKind, text: &str) -> (String, String) {
     let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
     let Some(Response::Task(mut task)) = answers(|it| it["type"] == "task").pop() else {

@@ -1,5 +1,3 @@
-//! The examples of the messages of `pull_request`.
-
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};

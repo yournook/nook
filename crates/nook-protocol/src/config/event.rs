@@ -1,5 +1,3 @@
-//! What is recorded about the configuration of a task.
-
 use std::num::NonZeroUsize;
 
 use nook_shell::Rules;
@@ -8,33 +6,27 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Agent, Gate, LoadedConfig, Protect, RetryRule, RiskRule, Worktree};
 
 /// The data of [`Event::ConfigRecorded`](crate::event::Event::ConfigRecorded), recorded right after
-/// the task left the queue: the settings of both files, merged, as the task runs with them. A later
-/// change of either file does not reach it.
+/// the task left the queue. A later change of either file does not reach the task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigRecorded {
     /// The commit that the `nook.toml` of the repository was read from, or that
     /// has none.
     pub config_commit: String,
     pub max_parallel: NonZeroUsize,
-    /// The agents, each with the file it is from. The first is the default.
+    /// The first is the default.
     pub agents: Vec<Agent>,
     pub gates: Vec<Gate>,
-    /// The rules for protected files, each with the file it is from.
     pub protect: Vec<Protect>,
-    /// The commands that the agent must not run.
     pub forbid: Rules,
     pub risk: Vec<RiskRule>,
-    /// Whether Nook pushes the task on its own when it has passed.
     pub auto_pull_request: bool,
-    /// Which failures Nook retries by itself, and how often. The one that was recorded first
-    /// counts for every run of the task.
+    /// The rule that was recorded first counts for every run of the task.
     #[serde(default, skip_serializing_if = "RetryRule::is_off")]
     pub retry: RetryRule,
-    /// How the worktree was prepared. After a retry that prepared it again, `copy`
-    /// and `shared` also name what an earlier run had put there.
+    /// After a retry that prepared the worktree again, `copy` and `shared` also name what an
+    /// earlier run had put there.
     pub worktree: Worktree,
-    /// The names of the variables in `[env]`, in order. Their values are left
-    /// out, because they can be secrets.
+    /// Only the names of the variables, because their values can be secrets.
     pub env: Vec<String>,
 }
 

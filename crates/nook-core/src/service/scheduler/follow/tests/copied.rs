@@ -1,7 +1,6 @@
-//! What many tests begin with. Nook does it once for a test binary, and each test gets a copy of
-//! the files, as if its own daemon had done it just now and was then started again. So nothing of it
-//! is in the memory of that daemon. The tests that [`one_daemon`] names are about that memory, and
-//! must not begin with a copy.
+//! What many tests begin with. Each test gets a copy of the files, as if its own daemon had done it
+//! just now and was then started again. The tests that [`one_daemon`] names are about the memory of
+//! that daemon, and must not begin with a copy.
 
 use std::panic::resume_unwind;
 
@@ -13,8 +12,7 @@ use super::*;
 use crate::records::store::fixture::{EARLIER_BOOT, assert_closed, move_events};
 
 impl Fixture {
-    /// A copy of the fixture that `begin` makes. `begins` names it, with everything that
-    /// it depends on.
+    /// `begins` names the fixture, with everything that it depends on.
     pub(super) async fn copied(
         begins: &[&str],
         begin: impl AsyncFnOnce() -> Self + Send + 'static,
@@ -33,22 +31,20 @@ impl Fixture {
         copied.unwrap_or_else(|error| resume_unwind(error.into_panic()))
     }
 
-    /// Task 1, which passed.
     pub(super) async fn with_first() -> Self {
         Self::with_passed(&[(&[], "echo mine > code")]).await
     }
 
-    /// Tasks 1 and 2, which passed and need nothing of each other.
     pub(super) async fn with_two() -> Self {
         Self::with_passed(&[(&[], "echo mine > code"), (&[], "echo two > two")]).await
     }
 
-    /// Tasks 1 and 2, which passed. The second one has the changes of the first one.
+    /// Task 2 has the changes of task 1.
     pub(super) async fn with_one_on_another() -> Self {
         Self::with_passed(&[(&[], "echo mine > code"), (&[1], "echo more > added")]).await
     }
 
-    /// Tasks that passed one after the other: those that each one needs, and what its agent ran.
+    /// Each task has those that it needs, and what its agent ran.
     async fn with_passed(tasks: &'static [(&'static [u64], &'static str)]) -> Self {
         let begin = async move || {
             let fixture = Self::new();
@@ -60,7 +56,7 @@ impl Fixture {
         Self::copied(&["with_passed", &format!("{tasks:?}")], begin).await
     }
 
-    /// Lets the events be about this home, and as old as they were when the original was filled.
+    /// Keeps the events as old as they were when the original was filled.
     fn move_events(&self, original: &Original) {
         let home = self.home.path();
         let [was, is] = [&*original.path, home].map(|home| environment(home).hash().to_string());
@@ -68,7 +64,6 @@ impl Fixture {
     }
 }
 
-/// The home of the fixture that `begin` makes, once nothing uses it anymore.
 fn files_of(begin: impl AsyncFnOnce() -> Fixture) -> TempHome {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     let fixture = runtime.block_on(async {
@@ -99,8 +94,8 @@ fn files_of(begin: impl AsyncFnOnce() -> Fixture) -> TempHome {
     home
 }
 
-/// The mode and the name of everything in the home, except for the objects of Git, whose names
-/// have the time of the commits in them, and the files that an open database has.
+/// Leaves out the objects of Git, whose names have the time of the commits in them, and the files
+/// that an open database has.
 fn files(fixture: &Fixture) -> Vec<String> {
     let home = fixture.home.path();
     let mut files = Vec::new();
@@ -131,7 +126,6 @@ async fn a_copy_is_as_if_nook_had_done_it_in_this_home() {
     made.push(task.id).await;
     made.until_over(1).await;
 
-    // At least the second one is a copy of what another test may have begun.
     for _ in 0..2 {
         let copy = Fixture::with_pull_request(script).await;
 
@@ -144,7 +138,6 @@ async fn a_copy_is_as_if_nook_had_done_it_in_this_home() {
         assert_eq!(kinds(&copy), kinds(&made));
         let task = copy.task();
         assert!(task.worktree.starts_with(copy.home.path()));
-        // Nothing is a change, also for a command that does not refresh the index.
         for dir in [copy.repo.path(), &task.worktree] {
             assert_eq!(nook_test_support::git(dir, &["diff-files"]), "");
         }
@@ -197,7 +190,6 @@ async fn nook_does_not_look_for_the_processes_of_the_original_in_a_copy() {
     assert!(boots.iter().all(|boot| boot == EARLIER_BOOT), "{boots:?}");
 }
 
-/// What one test does is in no other copy.
 #[tokio::test]
 async fn a_change_of_one_copy_is_in_no_other() {
     let script = "echo mine > code";

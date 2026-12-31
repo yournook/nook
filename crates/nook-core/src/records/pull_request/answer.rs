@@ -1,5 +1,3 @@
-//! Asking GitHub for the pull requests of a repository, in one request.
-
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -16,17 +14,16 @@ use crate::repository::github::{
     Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable,
 };
 
-/// How many pull requests one request asks for. GitHub limits how much one may ask for.
+/// GitHub limits how much one request may ask for.
 pub(crate) const BATCH: usize = 20;
 
-/// The longest text of a comment that is kept, in characters. GitHub has the rest.
+/// The most characters that are kept. GitHub has the rest.
 const LONGEST_COMMENT: usize = 4000;
 
-/// What is asked about each pull request. Only people who can write to the repository
-/// can request changes, because anyone can review in a public one. `mergeStateStatus`
-/// says whether a rule of the repository stops the merge. Every page says both whether
-/// there is one before it and one after it, so that no answer has to be read as a guess.
-/// The merge queue names no commit of the pull request, see [`MergeQueue`].
+/// Only people who can write to the repository can request changes, because anyone can review in a
+/// public one. `mergeStateStatus` says whether a rule of the repository stops the merge. Every page
+/// says both whether there is one before it and one after it, so that no answer has to be read as a
+/// guess.
 const FRAGMENTS: &str = "fragment fields on PullRequest {
   state isDraft mergeable mergeStateStatus reviewDecision headRefOid baseRefName
   baseRef { target { oid } }
@@ -64,8 +61,6 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
 fragment said on Comment { body authorAssociation author { login } }";
 
 impl GitHub<'_> {
-    /// What GitHub says about the pull requests `numbers`, at most [`BATCH`]. One that it
-    /// says nothing about is missing.
     pub(crate) fn status_of(
         &self,
         numbers: &[u64],
@@ -73,20 +68,17 @@ impl GitHub<'_> {
         read_statuses(&mut self.ask(&[statuses(PULLS, numbers)])?, PULLS, numbers)
     }
 
-    /// The log of the job `job` on GitHub Actions, as the job wrote it.
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
         self.read(&format!("actions/jobs/{job}/logs"))
     }
 }
 
-/// The name of the part with the pull requests.
 pub(crate) const PULLS: &str = "repository";
 
-/// The same for those that were closed. They are in a part of their own, so that what is wrong with
-/// one of them is no reason to know nothing of an open one.
+/// The closed pull requests have a part of their own, so that what is wrong with one of them is no
+/// reason to know nothing of an open one.
 pub(crate) const CLOSED_PULLS: &str = "closed";
 
-/// Asks in the part `name` for the status of the pull requests `numbers`, at most [`BATCH`].
 pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
     let mut fields = String::new();
     for number in numbers {
@@ -103,7 +95,6 @@ pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
     }
 }
 
-/// Reads what GitHub said to [`statuses`] in the part `name`. One that it says nothing about is missing.
 pub(crate) fn read_statuses(
     answers: &mut Answers,
     name: &str,
@@ -130,7 +121,7 @@ struct Pull {
     #[serde(deserialize_with = "nullable")]
     review_decision: Option<String>,
     head_ref_oid: String,
-    /// As it is, because Git finds the branch by it.
+    /// Git finds the branch by this name.
     base_ref_name: String,
     #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
@@ -166,13 +157,11 @@ struct Target {
     oid: String,
 }
 
-/// The place of a pull request in the merge queue.
 #[derive(Debug, Deserialize)]
 struct Entry {
     id: String,
 }
 
-/// The last time that a pull request left the merge queue.
 #[derive(Debug, Deserialize)]
 struct Removed {
     id: String,
@@ -200,7 +189,7 @@ struct PageInfo {
 }
 
 impl<T> List<T> {
-    /// What is in the list. Sets `has_more` if GitHub has more than that.
+    /// Sets `has_more` if GitHub has more.
     fn entries(self, has_more: &mut bool) -> Vec<T> {
         *has_more |= self.page_info.has_next_page || self.page_info.has_previous_page;
         self.nodes
@@ -367,10 +356,8 @@ impl From<Pull> for PullRequestStatus {
     }
 }
 
-/// What the rules of the repository say, from GitHub's `mergeStateStatus` and
-/// `reviewDecision`. GitHub says `BEHIND` only if the branch has to be up to date. A draft
-/// hides every rule but the one about reviews, and a conflict or a failed check needs the
-/// user anyway.
+/// GitHub says `BEHIND` only if the branch has to be up to date. A draft hides every rule but the
+/// one about reviews, and a conflict or a failed check needs the user anyway.
 fn rules(merge_state: &str, review: Option<&str>) -> Rules {
     let needs_approval = matches!(review, Some("REVIEW_REQUIRED" | "CHANGES_REQUESTED"));
     match merge_state {
@@ -382,7 +369,7 @@ fn rules(merge_state: &str, review: Option<&str>) -> Rules {
     }
 }
 
-/// Where a pull request is in the merge queue, with `head` as the commit that was queued.
+/// `head` is the commit that was queued.
 fn merge_queue(
     is_enabled: bool,
     entry: Option<Entry>,
@@ -498,7 +485,7 @@ impl Opinion {
 }
 
 impl Said {
-    /// This as a comment, unless it has no text, as most approvals.
+    /// `None` if there is no text, as in most approvals.
     fn comment(self, path: Option<&str>, line: Option<u64>) -> Option<Comment> {
         let body = kept_of_comment(&self.body);
         if body.is_empty() {
@@ -518,8 +505,7 @@ fn login(author: Option<Author>) -> String {
     author.map_or_else(|| "ghost".to_owned(), |author| author.login)
 }
 
-/// What is kept of a comment with this `text`: at most [`LONGEST_COMMENT`] characters, and
-/// `…` if there were more.
+/// Keeps at most [`LONGEST_COMMENT`] characters, and adds `…` if there were more.
 pub(crate) fn kept_of_comment(text: &str) -> String {
     // Every kind of line break becomes one that a quote of the comment marks.
     let text = plain(text.trim());

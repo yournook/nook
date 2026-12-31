@@ -1,10 +1,7 @@
-//! Other branches or tags, or shared Git settings, changed while the task ran.
-//!
 //! nook cannot tell for certain whether the agent or a person changed a ref, so all of them are one
-//! signal that says what probably happened. If what was heard of the agents of several runs
-//! differs, there is one for each. What is known to be from elsewhere is not here, see
-//! [`refs`](crate::run::refs). A setting is here only if it changed in an earlier run, because the
-//! run itself ends in an Error.
+//! signal for each thing that was heard of the agents. What is known to be from elsewhere is not
+//! here, see [`refs`](crate::run::refs). A setting is here only if it changed in an earlier run,
+//! because the run itself ends in an Error.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,7 +10,7 @@ use nook_protocol::event::{HeardOfRefs, RefChange, Signal, SignalKind, Subject};
 use super::Facts;
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
-    // The refs are compared twice in a run, and again in every later one.
+    // The refs are compared several times.
     let mut settings: BTreeSet<&RefChange> = BTreeSet::new();
     let mut refs: BTreeMap<HeardOfRefs, BTreeSet<&RefChange>> = BTreeMap::new();
     for changed in facts.ref_changes {

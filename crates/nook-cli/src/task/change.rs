@@ -1,4 +1,4 @@
-//! `nook task change`: what the user changes about a task that has not started.
+//! What the user changes about a task that has not started.
 
 use nook_core::records::pull_request::YOU_DECIDE;
 use nook_core::records::queue::{Priority, Reschedule};

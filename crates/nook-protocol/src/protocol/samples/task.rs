@@ -1,5 +1,3 @@
-//! The examples of the messages of `task`.
-
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::status::sample_task;

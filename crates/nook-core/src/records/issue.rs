@@ -1,19 +1,9 @@
-//! The issues of a repository on GitHub, which a task can be started from.
+//! Anyone can write an issue in a public repository, so nothing in it is trusted. A person reads
+//! the text and starts the task. Only an issue of a member of the repository becomes a task by its
+//! label alone, and that of anybody else once a person has agreed to its text, see [`agreement`].
+//! That text is recorded with the task.
 //!
-//! Anyone can write an issue in a public repository, so nothing in it is trusted. A person
-//! reads the text, in Nook or on GitHub, and starts the task. Only an issue of a member of
-//! the repository becomes a task by its label alone, and that of anybody else once a person
-//! has agreed to its text, see [`agreement`]. The text that the task began with is recorded
-//! with it, whatever happens to the issue afterwards.
-//!
-//! What a client does with an issue is here, so that every client makes the same task of
-//! it: [`Issue::cleaned`] when it arrives, [`Issue::text`] or [`Issue::text_with`] for the
-//! prompt, and [`BranchName::for_issue`](crate::repository::branch::BranchName::for_issue), which
-//! the daemon uses if the client names no branch.
-//!
-//! The issues with the label of `[github.issues]` are read all the time, and kept in the
-//! database with what blocks each of them. That is [`known`]. The scheduler makes tasks of
-//! them, see `service/scheduler/follow/label.rs`.
+//! What a client does with an issue is here, so that every client makes the same task of it.
 
 use std::collections::HashSet;
 use std::panic::resume_unwind;
@@ -37,11 +27,10 @@ pub mod event;
 pub mod known;
 pub(crate) mod report;
 
-/// How many entries GitHub gives at once, which is the most it allows.
+/// GitHub gives at most so many entries at once.
 const PAGE: usize = 100;
 
-/// How many pages are read. A repository with more issues than that has only its newest
-/// ones listed.
+/// A repository with more issues has only its newest ones listed.
 const PAGES: usize = 10;
 
 #[derive(Debug, Deserialize)]
@@ -72,8 +61,7 @@ impl From<Entry> for OpenIssue {
     }
 }
 
-/// A field that only some answers have. One that is missing is `None`, and `null` is
-/// refused, which `Option` would read as missing.
+/// A missing field is `None`, and `null` is refused, which `Option` would read as missing.
 fn only_if_there<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -87,7 +75,6 @@ struct Label {
     name: String,
 }
 
-/// Asks GitHub for the open issues of the repository that `repo` pushes to.
 pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<OpenIssues, Error> {
     let repository = repository_of(repo)?;
     let page = |page: usize| {
@@ -103,12 +90,12 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
     let mut entries = page(1)()?;
     let mut others = Vec::new();
     if entries.len() == PAGE {
-        // All at once, because GitHub does not say how many there are.
+        // GitHub does not say how many there are.
         others.extend((2..=PAGES).map(|number| spawn_blocking(page(number))));
     }
     let mut others = others.into_iter();
     let mut issues = Vec::new();
-    // An issue that is opened meanwhile moves the last one of a page to the next page.
+    // An issue that is opened meanwhile moves the last one of a page to the next.
     let mut seen = HashSet::new();
     let has_more = loop {
         let is_full = entries.len() == PAGE;
@@ -118,7 +105,7 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
                 .filter(|entry| entry.pull_request.is_none() && seen.insert(entry.number))
                 .map(OpenIssue::from),
         );
-        // What comes after the last page is not waited for, and an error there means nothing.
+        // An error after the last page means nothing.
         let next = others.next().filter(|_| is_full);
         let Some(next) = next else {
             break is_full;
@@ -129,8 +116,7 @@ pub(crate) fn open_issues(repo: &Path, environment: &Environment) -> Result<Open
     Ok(OpenIssues { issues, has_more })
 }
 
-/// Asks GitHub for the issue `number` of the repository that `repo` pushes to, whether it
-/// is open or closed.
+/// The issue can be open or closed.
 pub(crate) fn named_issue(
     repo: &Path,
     environment: &Environment,
@@ -156,7 +142,7 @@ pub(crate) fn named_issue(
             "#{number} is a pull request and not an issue"
         )));
     }
-    // GitHub answers for an issue that was moved with the one in the other repository.
+    // GitHub answers for a moved issue with the one in the other repository.
     if entry.number != number {
         let url = entry.html_url;
         return Err(Error::other(format!("issue #{number} was moved to {url}")));

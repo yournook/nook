@@ -1,8 +1,6 @@
-//! Tests of telling a branch that a person changed while a task ran from one that the agent
-//! changed (#348), with fake agents that tell Nook what they do.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "A changed branch or tag needs a person." and
-//! "A branch that moved to what GitHub has does not need a person."
+//! Tests of telling a branch that a person changed while a task ran from one that the agent changed
+//! (#348). They protect `docs/security-model.md#what-nook-protects`, "A changed branch or tag needs
+//! a person." and "A branch that moved to what GitHub has does not need a person."
 
 mod common;
 
@@ -21,14 +19,13 @@ const BY_A_PERSON: &str = "probably by you or another program, because nook hear
 const UNKNOWN: &str =
     "by the agent, by you, or by another program: nook does not know what the agent ran";
 
-/// The registered project `app`, whose `main` is also on the remote `origin`. The agent `fake`
-/// tells Nook what it does, and `plain` is the same program without its kind.
+/// The branch `main` is also on the remote `origin`. The agent `fake` tells Nook what it does, and
+/// `plain` is the same program without its kind.
 struct Fixture {
     project: Project,
     /// Another clone, from which somebody pushes to `origin`.
     colleague: TestRepo,
     agent: FakeCli,
-    /// What `origin` is, if it is on GitHub.
     github: Option<FakeGitHub>,
 }
 
@@ -45,12 +42,12 @@ impl Fixture {
         Self::with(Cli::ClaudeCode, "true")
     }
 
-    /// `gate` is the command of the only gate. `{home}` in it is the home directory.
+    /// In `gate`, `{home}` is the home directory.
     fn with(cli: Cli, gate: &str) -> Self {
         Self::of(TempHome::new(), None, cli, gate)
     }
 
-    /// One whose `origin` is on GitHub, where no agent can push.
+    /// No agent can push to this `origin`.
     fn on_github(gate: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -102,14 +99,12 @@ impl Fixture {
         }
     }
 
-    /// Pushes a new commit to `main` of the remote.
     fn publish(&self, name: &str) {
         self.colleague.write(name, "x\n");
         self.colleague.commit(name);
         self.colleague.git(&["push", "--quiet", "origin", "main"]);
     }
 
-    /// What a person does who updates `main`.
     fn pull(&self) {
         self.publish("published");
         self.pull_published();
@@ -126,26 +121,24 @@ impl Fixture {
         self.repo.git(&["-c", &instead, "pull", "--quiet"]);
     }
 
-    /// The [`path`](Project::path) of `name`, for a script.
     fn shown(&self, name: &str) -> String {
         self.path(name).display().to_string()
     }
 
-    /// Waits until task 1 has ended, and returns what `nook status 1 --json` says about it.
     #[track_caller]
     fn ended(&self) -> Value {
         self.wait_until_ended(1);
         self.details(1)
     }
 
-    /// Runs a task of `agent` that makes these calls. While it runs, a person does `act`.
+    /// While the task runs, a person does `act`.
     #[track_caller]
     fn run_as(&self, agent: &str, calls: &[(&str, Value)], act: impl FnOnce()) -> Value {
         self.run_agent(agent, calls, act);
         self.ended()
     }
 
-    /// Does what [`run_as`](Self::run_as) does, up to where the agent may end.
+    /// The same as [`run_as`](Self::run_as), up to where the agent may end.
     #[track_caller]
     fn run_agent(&self, agent: &str, calls: &[(&str, Value)], act: impl FnOnce()) {
         let go = wait_until_exists(&format!("'{}'", self.shown("go")));
@@ -166,7 +159,7 @@ impl Fixture {
         self.run_as("fake", calls, act)
     }
 
-    /// Runs a script of the agent that Nook only knows by its name.
+    /// Nook knows this agent only by its name.
     #[track_caller]
     fn run_script(&self, script: &str) -> Value {
         let path = self.shown("script.sh");
@@ -181,15 +174,12 @@ fn assert_passed(task: &Value) {
     assert_eq!(task["signals"], json!([]));
 }
 
-/// Asserts that `task` says that only `main` was pulled, from the commit `old` to `new`.
 #[track_caller]
 fn assert_main_was_pulled(task: &Value, old: &str, new: &str) {
     let main = json!([{ "name": "refs/heads/main", "old": old, "new": new }]);
     assert_eq!(task["pulled"], main, "{task}");
 }
 
-/// Asserts that `task` needs a look because of one entry that names exactly `refs` and says
-/// `probably` who changed them.
 #[track_caller]
 fn assert_one_entry(task: &Value, refs: &[&str], probably: &str) {
     assert_eq!(task["state"], "needs_review", "{task}");
@@ -347,7 +337,6 @@ fn a_pull_counts_if_a_git_setting_changed_too() {
 
 #[test]
 fn main_that_was_pulled_from_github_leaves_the_task_passed_and_is_in_the_details() {
-    // Whatever Nook heard of the agent.
     let could = [bash("git update-ref --stdin < /dev/null")];
     for (agent, calls) in [("fake", &could[..]), ("plain", &[])] {
         let fixture = Fixture::on_github("true");

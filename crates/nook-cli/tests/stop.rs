@@ -1,5 +1,3 @@
-//! Tests of `nook daemon stop`.
-
 mod common;
 
 use std::process::Output;

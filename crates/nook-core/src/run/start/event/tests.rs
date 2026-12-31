@@ -38,7 +38,6 @@ fn a_task_waits_with_its_conflict_until_a_task_in_it_has_another_commit() {
     };
     store.record_start_conflict(id, conflict.clone()).unwrap();
 
-    // Something else that happens to one of them solves nothing.
     store.record_note(after[0], note("read me")).unwrap();
     let task = store.task(id).unwrap();
     assert_eq!(task.state, TaskState::Waiting);

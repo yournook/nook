@@ -1,5 +1,4 @@
-//! Which build output goes and when, and what makes it again, see
-//! `docs/security-model.md#what-nook-protects`, "Build output can go before the worktree."
+//! Protects `docs/security-model.md#what-nook-protects`, "Build output can go before the worktree."
 
 use std::fs;
 
@@ -23,8 +22,8 @@ fn nothing_is_removed_for_a_project_whose_disk_is_away() {
     });
 }
 
-/// The setup makes `deps/`, without which the gate fails, and the gate makes `out/`. The agent
-/// changes a file, and what it is asked for says how the task ends.
+/// The setup makes `deps/`, without which the gate fails, and the gate makes `out/`. The prompt
+/// says how the task ends.
 const NOOK_TOML: &str = r#"
 [[agent]]
 name = "fake"
@@ -53,11 +52,8 @@ mkdir -p deps && echo x > deps/made && echo x >> "$NOOK_WORKTREE/../setups"
 reclaim = ["out", "deps", "src"]
 "#;
 
-/// What the setup does while there is a file `no-setup`: it leaves something that Git does not
-/// ignore, and fails.
 const FAILS: &str = "echo x > half; exit 1";
 
-/// [`NOOK_TOML`] with `lines` in place of its setup.
 fn with_setup(lines: &str) -> String {
     let (before, rest) = NOOK_TOML.split_once("setup = ").unwrap();
     let (_, after) = rest.split_once("\n'''\n").unwrap();
@@ -95,18 +91,15 @@ impl App {
         self.end(id).await
     }
 
-    /// Removes the output of every task, however long ago it ended.
     async fn reclaim_all(&self) {
         self.reclaim_at(SystemTime::now() + AFTER_OTHERS).await;
     }
 
-    /// Commits `nook_toml` to the default branch, for the tasks from now on.
     fn configure(&self, nook_toml: &str) {
         self.repo.write_nook_toml(nook_toml);
         self.repo.commit("change the settings");
     }
 
-    /// A file next to the worktrees, which a setup looks for or writes.
     fn beside(&self, name: &str) -> PathBuf {
         self.nook.worktrees(&self.project).join(name)
     }
@@ -115,7 +108,6 @@ impl App {
         self.repo.git(&["rev-parse", &task.branch])
     }
 
-    /// How often the setup of any task has run.
     fn setups(&self) -> usize {
         let setups = fs::read_to_string(self.beside("setups"));
         setups.unwrap().lines().count()
@@ -132,7 +124,6 @@ async fn output_of_an_approved_task_goes_after_an_hour_and_its_commits_stay() {
     let decided = app.scheduler.decide(app.project.clone(), id, None, approve);
     let task = decided.await.unwrap().0;
     assert_eq!(task.state, TaskState::Passed);
-    // The approval came later, but it is no step.
     assert_eq!(idle_since(&app.open_store(), &task).unwrap(), ended);
     let commit = app.commit_of(&task);
     let has = |dir: &str| task.worktree.join(dir).exists();
@@ -178,9 +169,7 @@ async fn a_retry_and_a_recheck_make_the_output_again_and_run_the_setup_only_if_i
     assert_eq!(app.setups(), 3);
 
     for setups in [4, 4] {
-        // The second one finds everything, so it does not need the setup.
         let again = app.recheck(waits.id).await;
-        // Without the setup, the gate would fail.
         assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
         assert!(there(&waits));
         assert_eq!(app.setups(), setups);
@@ -205,7 +194,6 @@ async fn a_worktree_that_was_ready_stays_ready_if_its_setup_fails_when_it_runs_a
     assert_eq!(app.setups(), 2);
 }
 
-/// The branch of an old task can lack what a later setup needs.
 #[tokio::test]
 async fn the_setup_of_the_worktree_runs_again_also_if_the_project_has_another_one_or_none() {
     let app = App::that_builds();
@@ -252,18 +240,17 @@ async fn the_setup_of_a_new_task_runs_if_that_of_the_worktree_fails_and_the_log_
     assert_eq!(log("stdout"), format!("of the worktree\n{line}of now\n"));
     assert_eq!(log("stderr"), line);
 
-    // What the worktree got when it was prepared stays, so the file to copy is not looked for.
+    // The file to copy is not looked for again.
     let corrected = "mkdir -p deps && echo now > deps/made && echo x > other-half";
     app.configure(&with_setup(&format!(
         "setup = \"{corrected}\"\ncopy = [\"missing\"]"
     )));
-    // An agent can write these, and nobody has committed them to the default branch.
     let of_the_agent = with_setup("setup = \"exit 9\"");
     app.repo.write_nook_toml(&of_the_agent);
     fs::write(failed.worktree.join("nook.toml"), &of_the_agent).unwrap();
     let again = app.retry(failed.id).await;
     assert_eq!(again.state, TaskState::Failed, "{}", again.reason);
-    // What either setup left is no change of the task, or else the gate would not run.
+    // What either setup left is no change of the task, or the gate would not run.
     let again = app.recheck(waits.id).await;
     assert_eq!(again.state, TaskState::NeedsReview, "{}", again.reason);
 
@@ -305,7 +292,7 @@ async fn a_task_ends_if_a_setup_that_failed_changed_a_tracked_file_until_that_is
     }
 }
 
-/// The setup fails only the first time, so the end of the task shows whether it ran twice.
+/// The end of the task shows whether the setup ran twice.
 #[tokio::test]
 async fn a_setup_that_is_still_the_same_runs_twice_only_if_it_has_more_time_now() {
     let nook_toml = |timeout: &str| {
@@ -385,7 +372,6 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
     assert!(!moved.exists());
     assert!(temporary.join("other").exists());
 
-    // The same after a person removed the worktree.
     fs::create_dir_all(&moved).unwrap();
     fs::remove_dir_all(&task.worktree).unwrap();
     app.reclaim_at(task.state_since + AFTER_PASSED).await;
@@ -393,7 +379,6 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
     assert!(!Trash::is_left(&temporary));
 }
 
-/// The daemon was killed before it knew whether somebody needs what it had moved out.
 #[tokio::test]
 async fn output_that_nobody_decided_about_stays_and_the_task_says_where() {
     let app = App::that_builds();
@@ -418,7 +403,7 @@ async fn output_that_nobody_decided_about_stays_and_the_task_says_where() {
     assert!(place.join("tool/.git/objects").exists());
 }
 
-/// Git sees a difference, so nobody can say that it is not needed, and its place is taken.
+/// Git sees a difference, and the place of the output is taken.
 #[tokio::test]
 async fn output_that_cannot_get_back_stays_and_the_task_says_where() {
     let app = App::that_builds();
@@ -451,7 +436,6 @@ async fn output_goes_also_if_the_daemon_was_killed_before_it_recorded_the_worktr
     app.reclaim_all().await;
     assert!(!output.exists());
 
-    // The same with the worktree that a dropped task gets again, whose setup then fails.
     let dropped = app.scheduler.drop_task(app.project.clone(), task.id, None);
     dropped.await.unwrap();
     let worktree = task.worktree.to_str().unwrap();
@@ -465,7 +449,6 @@ async fn output_goes_also_if_the_daemon_was_killed_before_it_recorded_the_worktr
     assert!(!output.exists());
 }
 
-/// The agent can write the file that says which repository the worktree is of.
 #[tokio::test]
 async fn nothing_goes_from_a_worktree_that_became_one_of_another_repository() {
     let app = App::that_builds();
@@ -485,7 +468,6 @@ async fn nothing_goes_from_a_worktree_that_became_one_of_another_repository() {
     assert!(!moved.exists(), "this was out of the worktree before");
 }
 
-/// The task ended because the directory was there.
 #[tokio::test]
 async fn the_output_of_a_person_stays_where_a_task_would_have_had_its_worktree() {
     let app = App::that_builds();
@@ -506,7 +488,6 @@ async fn the_output_of_a_person_stays_where_a_task_would_have_had_its_worktree()
     app.reclaim_all().await;
     assert!(person.join("out").exists());
 
-    // The same once the task had a worktree that was removed.
     let removed = app
         .repo
         .git(&["worktree", "remove", "--force", person.to_str().unwrap()]);
@@ -537,7 +518,6 @@ async fn a_full_disk_takes_what_passed_first_then_what_failed_and_the_oldest_of_
         assert_eq!(task.state, state, "{}", task.reason);
         tasks.push(task);
     }
-    // Somebody goes on with the last one, which has to keep its output.
     let queued = tasks.last().unwrap();
     let mut store = app.open_store();
     let reason = "the user retries it".to_owned();
@@ -581,7 +561,6 @@ async fn nothing_more_goes_once_there_is_enough_room() {
     assert!(task.worktree.join("out").exists());
 }
 
-/// The task is dropped at once, and its worktree is deleted later.
 #[tokio::test]
 async fn no_output_goes_for_space_that_a_dropped_task_is_about_to_free() {
     let app = App::that_builds();
@@ -641,8 +620,8 @@ fn what_failed_or_waits_for_a_person_stays_for_a_day() {
     }
 }
 
-/// Such as the server of sccache. Later builds go through it, also those of the user, and it
-/// needs the `TMPDIR` that it was started with.
+/// This can be the server of sccache. Later builds go through it, and it needs the `TMPDIR` that it
+/// was started with.
 #[tokio::test]
 async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_mark() {
     for is_dropped in [true, false] {
@@ -662,7 +641,7 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
         let temporary = app.nook.task_tmp(&app.project, id);
         assert!(temporary.join("pid").exists());
         assert!(!task.worktree.exists() && !note.exists());
-        // Once it has ended, the mark still says that this can go.
+        // The mark still says that the directory can go.
         kill_process(server, Signal::KILL).unwrap();
         let removed = task_dir::remove(&app.nook, &app.project, id);
         assert!(removed.is_some());
@@ -670,14 +649,11 @@ async fn a_server_that_goes_on_keeps_the_temporary_files_of_its_task_with_their_
     }
 }
 
-/// Closes a task that left something with `close`, and checks that only its branch and its logs
-/// are there after it.
 async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
     let (app, task, pid) = that_leaves("").await;
     let temporary = app.nook.task_tmp(&app.project, task.id);
     let note = app.nook.setup_again(&app.project, task.id);
     fs::write(&note, "x").unwrap();
-    // It is not of this task, and nothing says whose it is.
     let unmarked = app.nook.task_tmp(&app.project, TaskId::new(99).unwrap());
     fs::create_dir(&unmarked).unwrap();
     let of_git = app.nook.git_config_of_agent(&app.project, task.id);

@@ -1,5 +1,4 @@
-//! Tasks that somebody stopped, and whose daemon was gone before they had ended. The next one
-//! must not let them go on by itself.
+//! The daemon was gone before the stopped tasks had ended. The next one must not let them go on.
 
 use std::fs;
 use std::path::PathBuf;
@@ -14,20 +13,17 @@ use crate::records::store::kept::StopOf;
 use crate::records::task::{TaskId, TaskState};
 use crate::system::lock::ProjectLock;
 
-/// Each in another state of the task.
 const STEPS: [&str; 3] = ["setup", "agent", "gate"];
 
 const BY_USER: &str = "the task was interrupted by the user";
 
-/// The steps that have started, in order.
 fn started(app: &App) -> Vec<String> {
     let started = fs::read_to_string(app.home.path().join("started")).unwrap_or_default();
     started.lines().map(str::to_owned).collect()
 }
 
-/// A project that retries a failed agent, and a task of it that is at `step`. Each step says that it
-/// has started, and waits for the file with its name in the home. The gate fails if the file `fails`
-/// is there.
+/// Each step says that it has started, and waits for the file with its name in the home. The gate
+/// fails if the file `fails` is there.
 async fn app_at(step: &str) -> (App, TaskId) {
     let home = TempHome::new();
     let at = |name: &str| format!("'{}'", home.path().join(name).display());
@@ -53,8 +49,7 @@ async fn app_at(step: &str) -> (App, TaskId) {
     (app, id)
 }
 
-/// Lets another daemon find the task, which is still active, and checks that it only says `why`
-/// the task has ended.
+/// Another daemon finds the task, which is still active, and only says `why` it has ended.
 async fn nothing_goes_on(app: &mut App, id: TaskId, why: &str) {
     let task = |app: &App| app.open_store().task(id).unwrap();
     assert!(task(app).state.is_active());
@@ -80,7 +75,7 @@ async fn nothing_goes_on_by_itself_after_the_daemon_was_stopped_in_order() {
     }
 }
 
-/// Another program can hold the lock of a database, such as one that makes a backup.
+/// Another program, such as one that makes a backup, can hold the lock.
 #[tokio::test]
 async fn a_locked_database_does_not_keep_the_daemon_from_the_other_projects() {
     let app = App::new("");
@@ -111,7 +106,7 @@ async fn a_task_that_the_user_stopped_does_not_go_on_if_the_daemon_is_killed_bef
     for step in STEPS {
         let (mut app, id) = app_at(step).await;
 
-        // Nothing else runs on this thread until the tasks are gone, so none of them hears of it.
+        // Nothing else runs on this thread until the tasks are gone.
         let project = app.project.clone();
         app.scheduler.interrupt_active(project, id).unwrap();
         kill(&app).await;
@@ -125,7 +120,6 @@ async fn each_way_to_stop_a_task_is_kept_before_the_task_has_ended() {
     for whole_project in [true, false] {
         for step in ["agent", "gate"] {
             let (mut app, id) = app_at(step).await;
-            // What changed is compared under it, so the run gets no further than that.
             let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
             let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
             let stopping = tokio::spawn(async move {
@@ -145,7 +139,7 @@ async fn each_way_to_stop_a_task_is_kept_before_the_task_has_ended() {
             until("the task is told", is_told).await;
             let kept = app.open_store().kept(id).unwrap().stopped;
             kill(&app).await;
-            // Whoever asked waits on a thread of its own, which a killed daemon does not leave.
+            // Whoever asked waits on a thread, which a killed daemon does not leave.
             app.scheduler.0.ended.send_replace(());
             let _ = stopping.await.unwrap();
             drop(lock);
@@ -178,12 +172,10 @@ async fn a_task_is_stopped_also_if_that_cannot_be_kept() {
     }
 }
 
-/// What changed is compared after the last check, and nothing asks for a stop anymore then.
 #[tokio::test]
 async fn a_task_whose_checks_fail_while_the_user_stops_it_is_not_retried() {
     for stops in [false, true] {
         let (app, id) = app_at("gate").await;
-        // The settings are compared under it, so the run gets no further than that.
         let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
         for file in ["fails", "gate"] {
             fs::write(app.home.path().join(file), "").unwrap();
@@ -222,8 +214,8 @@ async fn a_setting_that_changed_before_the_user_stopped_the_agent_is_found() {
     assert_eq!(names, ["config core.hookspath"]);
 }
 
-/// A task whose gate failed, and whose setup has to run again before its checks do. It changes a Git
-/// setting then, after which it does `then`. The file `again` in the home says that it has begun.
+/// The gate of the task failed, and its setup has to run again. That changes a Git setting, and
+/// then does `then`. The file `again` in the home says that it has begun.
 async fn sets_up_again(then: &str) -> (App, TaskId) {
     let home = TempHome::new();
     let at = |name: &str| format!("'{}'", home.path().join(name).display());

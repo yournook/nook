@@ -1,5 +1,3 @@
-//! Finding the place where a person sees what happened.
-
 use nook_protocol::event::{Signal, SignalKind, Subject};
 
 use super::CauseKind;
@@ -11,11 +9,9 @@ use crate::run::fix;
 
 pub use nook_protocol::cause::place::*;
 
-/// Which run a cause is from. Only the [history](History) knows it, because the last run can be one
-/// that says nothing about it.
+/// Which run a cause is from. The last run can be one that says nothing about it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Runs {
-    /// The one that ended the task as it is.
     pub(super) stopped: u32,
     /// The one of the agent whose work is to be judged.
     pub(super) judged: u32,
@@ -34,7 +30,7 @@ impl Runs {
     }
 }
 
-/// Where `cause` can be seen, each place once. `runs` are those of the same task.
+/// Each place is named once.
 pub(super) fn of(cause: CauseKind, details: &TaskDetails, runs: &Runs) -> Vec<Place> {
     let page = || { details.pull_request.iter() }.map(|open| page_of(&open.url));
     let worktree = || Place::Worktree {
@@ -123,7 +119,6 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
                 said.into_iter().collect()
             }
             // An unheard agent that an older Nook recorded has its run only in the detail.
-            // The detail of the others says all.
             SignalKind::AgentUnheard
             | SignalKind::EarlierTaskChanged
             | SignalKind::BaseConflict
@@ -142,8 +137,7 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
     }
 }
 
-/// What the agent of the run `run` said last. One that talked to the user on a terminal has no last
-/// message, so its log is there.
+/// An agent that talked to the user on a terminal has no last message, so its log is there.
 fn last_words(details: &TaskDetails, run: u32, runs: &Runs) -> Option<Place> {
     let step = task_log::step_id(run, &Step::Agent.id());
     let log = details.logs.iter().find(|log| log.step == step)?;
@@ -155,8 +149,8 @@ fn last_words(details: &TaskDetails, run: u32, runs: &Runs) -> Option<Place> {
     })
 }
 
-/// The log of the check `name`. If it had another result before, also those of the runs on the same
-/// commit that ended otherwise, the last one first.
+/// If the check had another result before, also the logs of the runs on the same commit that ended
+/// otherwise, the last one first.
 fn logs_of(name: &str, kind: SignalKind, details: &TaskDetails) -> Vec<Place> {
     let run = details.checked_run();
     let is_it = |check: &CheckReport| check.run == run && check.result.name == name;
@@ -180,8 +174,7 @@ fn log_of(check: &CheckReport, details: &TaskDetails) -> Option<Place> {
     Some(of_step(log))
 }
 
-/// The log of the last step that ran in the run `run`, which stopped the task, if there is one. A
-/// teardown stopped nothing.
+/// `None` also for a teardown, which stopped nothing.
 fn last_log(details: &TaskDetails, run: u32) -> Option<Place> {
     let mut logs = details.logs.iter().filter(|log| log.run == run);
     logs.rfind(|log| !log.step.ends_with("teardown"))
@@ -196,7 +189,6 @@ fn of_step(log: &StepLog) -> Place {
     }
 }
 
-/// The logs of the checks on GitHub that Nook has, and the pages of the others.
 fn checks(details: &TaskDetails, is: impl Fn(&PullRequestCheck) -> bool) -> Vec<Place> {
     let checks = { details.pull_request_status.iter() }.flat_map(|status| &status.checks);
     let places = checks.filter(|check| is(check)).filter_map(|check| {

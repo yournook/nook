@@ -19,19 +19,15 @@ use crate::system::supervisor::{Role, Supervisor};
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// A step that makes the file `ran`, and what became of it.
 struct Ran {
     ended: Result<Ended, Error>,
     has_run: bool,
-    /// The group that others may join, if somebody was told about it.
     told: Option<u32>,
     recorded: Vec<ProcessGroupStarted>,
-    /// The groups of the agents of which it is recorded that they run.
     agents: Vec<u32>,
 }
 
 impl Ran {
-    /// Runs the step for the only task, or for one that is not there, unless `cancel` completes.
     async fn new(
         supervisor: &Supervisor,
         has_task: bool,
@@ -40,7 +36,6 @@ impl Ran {
         Self::of("touch", true, supervisor, has_task, cancel).await
     }
 
-    /// Like [`new`](Self::new), but with another `program`, which is an agent if it `is_agent`.
     async fn of(
         program: &str,
         is_agent: bool,
@@ -86,8 +81,6 @@ impl Ran {
         }
     }
 
-    /// Checks that the command did not run, that nobody heard of the group, and that nothing says
-    /// that there was an agent.
     #[track_caller]
     fn assert_not_run(&self) {
         assert!(!self.has_run);
@@ -96,7 +89,6 @@ impl Ran {
     }
 }
 
-/// A supervisor whose `nook` runs `script`.
 fn with_nook(home: &Path, script: &str) -> Supervisor {
     let nook = home.join("nook");
     write_executable(&nook, &format!("#!/bin/sh\n{script}\n"));
@@ -114,12 +106,11 @@ async fn a_step_runs_once_its_group_is_recorded_and_others_hear_of_it() {
         panic!("{:?}", ran.recorded);
     };
     assert_eq!(ran.told, Some(group.pgid));
-    // The next daemon knows it by each of them.
     assert!(group.leader_started.is_some());
     assert!(group.mark.is_some());
 }
 
-/// Only what an agent was told can be delivered, so only of an agent it is recorded that it ran.
+/// Only what an agent was told can be delivered.
 #[tokio::test]
 async fn it_is_recorded_that_an_agent_runs_but_not_that_another_step_does() {
     for is_agent in [true, false] {
@@ -142,8 +133,7 @@ async fn a_step_whose_group_cannot_be_recorded_never_runs() {
     assert!(error.contains("99"), "{error}");
 }
 
-/// As when somebody stops the task while the group is being recorded. The process takes no notice of
-/// SIGTERM, so to stop it would not keep its command from running.
+/// As when somebody stops the task while the group is being recorded. The process ignores SIGTERM.
 #[tokio::test]
 async fn a_step_that_is_over_before_it_is_let_go_never_runs() {
     let home = TempHome::new();
@@ -187,7 +177,7 @@ async fn a_nook_that_does_not_start_the_command_is_an_error_and_no_result() {
     assert!(error.contains("was nook replaced"), "{error}");
 }
 
-/// As when the system is short of memory. The command never ran, so it has not failed either.
+/// As when the system is short of memory.
 #[tokio::test]
 async fn a_step_that_is_killed_while_it_waits_is_an_error_and_no_result() {
     let home = TempHome::new();
@@ -200,14 +190,12 @@ async fn a_step_that_is_killed_while_it_waits_is_an_error_and_no_result() {
     assert_eq!(error, says);
 }
 
-/// The shutdown begins once the step is let go, and the process ends only by its signal.
 #[tokio::test]
 async fn a_step_that_a_shutdown_ends_while_it_waits_says_that_the_daemon_stops() {
     let home = TempHome::new();
     let supervisor = with_nook(home.path(), &format!("exec {}", run_until_stopped()));
     let (is_let_go, let_go) = oneshot::channel();
     let cancel = async {
-        // It is polled first right before the step is let go.
         is_let_go.send(()).unwrap();
         pending::<()>().await;
     };

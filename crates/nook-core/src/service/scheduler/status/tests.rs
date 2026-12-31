@@ -1,5 +1,5 @@
-//! What the list of the tasks and the details say of what is not in the task itself: a history that
-//! cannot be read, the settings, and what holds back a gate.
+//! The tests are about what the list of the tasks and the details say of what is not in the task
+//! itself.
 
 use std::fs;
 
@@ -24,7 +24,7 @@ name = "test"
 command = "exit 1"
 "#;
 
-/// What is in the way is not in the task, and is gone as soon as somebody corrected it.
+/// What is in the way is gone as soon as somebody corrected it.
 #[tokio::test]
 async fn what_refuses_the_commands_now_is_said_with_the_task() {
     let app = App::new(FAILS);

@@ -91,8 +91,7 @@ fn a_color_is_rounded_to_the_nearest_fixed_one_and_never_to_one_of_a_theme() {
     assert_eq!(of(DARK[Hue::Red as usize]), Color::Indexed(211));
 }
 
-/// What each style of `theme` gives to a letter, for every hue. The value of a color is that
-/// which the terminal gets.
+/// The value of a color is that which the terminal gets.
 fn table(theme: Theme) -> String {
     let look = |style: Style, kept: u32| {
         let mut cell = Cell::new("x");
@@ -146,7 +145,7 @@ fn table(theme: Theme) -> String {
     out + "\nselected " + &look(theme.selected(), 100) + "\n"
 }
 
-/// The screens in the golden files have the dark colors, so this is what checks the others.
+/// The screens in the golden files have the dark colors, so this checks the others.
 #[test]
 fn every_style_has_its_look_in_light_in_256_colors_and_without_colors() {
     for (name, scheme, depth) in [

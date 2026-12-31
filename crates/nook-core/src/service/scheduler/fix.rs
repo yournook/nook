@@ -1,8 +1,7 @@
-//! Letting the agent fix what is wrong with a task, see [`crate::run::fix`].
+//! Letting the agent fix what is wrong with a task.
 //!
-//! GitHub is asked again before the user sees what is wrong and after they confirmed it,
-//! because the last answer can be a minute old. If GitHub does not answer, the last answer
-//! counts.
+//! GitHub is asked again before the user sees what is wrong and after they confirmed it, because
+//! the last answer can be a minute old. If GitHub does not answer, the last answer counts.
 
 use nook_protocol::event::Retry;
 
@@ -18,7 +17,6 @@ use crate::repository::project::ProjectName;
 use crate::run::fix::{self, Fault, FixPlan};
 use crate::system::error::describe;
 
-/// What [`Scheduler::fix`] is asked for.
 pub(super) struct Confirmed {
     pub(super) faults: Vec<Fault>,
     pub(super) prompt: String,
@@ -27,8 +25,8 @@ pub(super) struct Confirmed {
 }
 
 impl Scheduler {
-    /// Finds out what [`Scheduler::fix`] would do for a task, with room in the text for `adds`
-    /// more bytes. Asks GitHub about its pull request and starts nothing.
+    /// Leaves room in the text for `adds` more bytes. Asks GitHub about the pull request and starts
+    /// nothing.
     pub async fn plan_fix(
         &self,
         project: ProjectName,
@@ -46,19 +44,12 @@ impl Scheduler {
         .await
     }
 
-    /// Runs the agent of a task that can be fixed again to fix `faults`, which is what
-    /// the user saw and confirmed, in the worktree of the task and on top of what is there.
-    /// Returns the task without waiting for the agent: Preparing if a slot is free, and
-    /// Queued otherwise.
+    /// `faults` are what the user saw and confirmed. The agent gets `prompt`, with what the user
+    /// wrote after the event `as_of`, the last one that the plan with this text knew. What is older
+    /// was in the plan, so it is missing only if the user took it out.
     ///
-    /// The agent gets `prompt`, with what the user wrote after the event `as_of` that no agent
-    /// got. That is the last one that the plan with this text knew. What is older was in the plan,
-    /// so it is missing only if the user took it out.
-    /// The agent works alone, also if the task was created interactive.
-    /// `agent` defaults to that of the last run. If it changes nothing, the task is again
-    /// as it was. Otherwise every gate runs.
-    ///
-    /// A refusal changes nothing but what is known about the pull request.
+    /// The agent works alone, also if the task was created interactive. If it changes nothing, the
+    /// task is again as it was. A refusal changes nothing but what is known about the pull request.
     pub async fn fix(
         &self,
         project: ProjectName,
@@ -106,7 +97,6 @@ impl Scheduler {
     }
 }
 
-/// The run that the user asks for if they fix the task of `details` as they `confirmed`.
 pub(super) fn by_the_user(
     details: &TaskDetails,
     history: &History,

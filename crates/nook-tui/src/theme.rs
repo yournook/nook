@@ -1,10 +1,8 @@
 //! The colors of the UI, by name, and what a terminal can show of them.
 //!
-//! The two sets are those of `docs/terminal-ui-design.md`, and a test compares
-//! them with it. Everything is drawn with the exact colors. For a terminal with
-//! 256 colors they are rounded at the very end, so that a faded color is mixed
-//! from exact ones too. Without colors, a [`Theme`] gives bold, dim, and reversed
-//! text in their place.
+//! The two sets are those of `docs/terminal-ui-design.md`, and a test compares them with it. For a
+//! terminal with 256 colors they are rounded at the very end, so that a faded color is mixed from
+//! exact ones too.
 
 use std::ffi::OsStr;
 
@@ -53,7 +51,7 @@ impl Depth {
     }
 }
 
-/// A color by what it is for. The design says where each one is used.
+/// The design says where each one is used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hue {
     Ground,
@@ -129,8 +127,7 @@ const LIGHT: Palette = [
     0x00f3_e5c3,
 ];
 
-/// How much of a color stays behind an open task, in percent. The rest of the way
-/// it goes to the ground.
+/// In percent. The rest of the way, a color goes to the ground.
 pub(crate) const BEHIND_A_TASK: u32 = 35;
 
 pub(crate) const BESIDE_THE_LIST: u32 = 50;
@@ -152,10 +149,8 @@ impl Theme {
         Self { palette, depth }
     }
 
-    /// The theme for this environment. With `NO_COLOR` set and not empty, or
-    /// `TERM=dumb`, it has no colors and the terminal is not asked. Otherwise the
-    /// terminal is asked for its background, and one that does not answer gets
-    /// the dark colors.
+    /// With `NO_COLOR` set and not empty, or `TERM=dumb`, there are no colors and the terminal is
+    /// not asked. One that does not answer gets the dark colors.
     pub(crate) fn detect(
         no_color: Option<&OsStr>,
         term: Option<&OsStr>,
@@ -176,7 +171,6 @@ impl Theme {
         self.palette.is_some()
     }
 
-    /// Text or lines in a color, on what is there.
     pub(crate) fn fg(self, hue: Hue) -> Style {
         match (self.color(hue), hue) {
             (Some(color), _) => Style::new().fg(color),
@@ -189,7 +183,6 @@ impl Theme {
         self.fg(hue).add_modifier(Modifier::BOLD)
     }
 
-    /// Bold if `is_marked`, such as in the row that is chosen.
     pub(crate) fn marked(self, hue: Hue, is_marked: bool) -> Style {
         if is_marked {
             self.bold(hue)
@@ -198,7 +191,7 @@ impl Theme {
         }
     }
 
-    /// The border of the part that has the keys. Without colors it is bold.
+    /// For the part that has the keys. Without colors it is bold.
     pub(crate) fn edge(self, hue: Hue) -> Style {
         match self.palette {
             Some(_) => self.fg(hue),
@@ -206,7 +199,6 @@ impl Theme {
         }
     }
 
-    /// A background with nothing on it yet.
     pub(crate) fn ground(self, hue: Hue) -> Style {
         match self.color(hue) {
             Some(color) => self.fg(Hue::Text).bg(color),
@@ -214,7 +206,7 @@ impl Theme {
         }
     }
 
-    /// Text on a background of a loud color. Without colors it is reversed.
+    /// Without colors it is reversed.
     pub(crate) fn filled(self, hue: Hue) -> Style {
         match self.color(hue) {
             Some(color) => self.fg(Hue::Ink).bg(color),
@@ -222,8 +214,8 @@ impl Theme {
         }
     }
 
-    /// Text that is selected with the mouse. Without colors it is reversed, and
-    /// underlined, because what it is on can be reversed already.
+    /// Without colors it is reversed, and underlined, because what it is on can be reversed
+    /// already.
     pub(crate) fn selected(self) -> Style {
         match self.palette {
             Some(_) => self.filled(Hue::Blue),
@@ -231,8 +223,7 @@ impl Theme {
         }
     }
 
-    /// Moves the colors of a cell towards the ground, so that `kept` percent of
-    /// them stay, as behind an open task.
+    /// Moves the colors towards the ground, so that `kept` percent of them stay.
     pub(crate) fn fade(self, cell: &mut Cell, kept: u32) {
         let Some(palette) = self.palette else {
             cell.modifier = Modifier::DIM;
@@ -253,7 +244,6 @@ impl Theme {
         (cell.fg, cell.bg) = (mix(cell.fg), mix(cell.bg));
     }
 
-    /// Turns the colors of `cells` into those that the terminal has.
     pub(crate) fn fit(self, cells: &mut [Cell]) {
         if self.depth == Depth::Exact {
             return;
@@ -271,8 +261,7 @@ impl Theme {
     }
 }
 
-/// The nearest of the 240 fixed colors of a terminal with 256 colors. The first 16
-/// are not fixed: a theme of the terminal can change them.
+/// Of the 240 fixed colors. The first 16 are not fixed: a theme of the terminal can change them.
 fn nearest(color: Color) -> Color {
     let Color::Rgb(red, green, blue) = color else {
         return color;
@@ -288,7 +277,7 @@ fn nearest(color: Color) -> Color {
         .map_or(color, Color::Indexed)
 }
 
-/// The red, green, and blue of a fixed color: a cube of 6 levels, and 24 grays.
+/// A cube of 6 levels, and 24 grays.
 fn fixed(index: u8) -> [u8; 3] {
     let level = |step: u8| if step == 0 { 0 } else { 55 + 40 * step };
     if index >= 232 {

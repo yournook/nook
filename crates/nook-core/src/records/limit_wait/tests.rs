@@ -14,7 +14,6 @@ fn at(seconds: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(seconds)
 }
 
-/// The end of an agent that stopped at a limit which is over at `end`.
 fn limited(end: Option<u64>) -> StateChanged {
     let stop = StateChanged::new(
         TaskState::Running,
@@ -45,7 +44,6 @@ fn a_person_can_keep_nook_from_resuming_a_task_that_waits_for_a_limit() {
     assert_eq!(refused, says);
     store.change_state(id, limited(Some(5_000))).unwrap();
 
-    // Also if Nook could not start it when that was due.
     let planned = store.task(id).unwrap().next_start().unwrap();
     store
         .record_start_failed(id, planned, "no settings".to_owned())

@@ -1,4 +1,3 @@
-//! Tests of what the issues of the tasks say after a round, with a GitHub that is a directory.
 //! No agent runs: the tests record what became of the tasks.
 
 use std::os::unix::fs::symlink;
@@ -47,7 +46,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// With `settings` for every project, and the issues 7 and 8.
     fn new(settings: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -82,12 +80,10 @@ impl Fixture {
         EventStore::create(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
     }
 
-    /// The next task, which is Preparing and was made from the issue `number`.
     fn create(&self, number: u64) -> TaskId {
         create_in(&mut self.store(), number)
     }
 
-    /// Another project whose repository is a clone of the same one on GitHub.
     fn clone_project(&self) -> (TestRepo, EventStore) {
         let clone = TestRepo::init(self.home.path().join("clone"));
         clone.write_nook_toml("");
@@ -102,7 +98,6 @@ impl Fixture {
         self.store().task(id).unwrap()
     }
 
-    /// Brings the task into each of these states.
     fn go(&self, id: TaskId, states: &[TaskState]) {
         for &to in states {
             let from = self.task(id).state;
@@ -127,12 +122,11 @@ impl Fixture {
         self.memory = Some(self.scheduler.report_once(memory).await);
     }
 
-    /// As if the daemon had been started again.
     fn restart(&mut self) {
         self.memory = Some(Memory::default());
     }
 
-    /// The texts of the comments on the issue `number`, without the marker of Nook.
+    /// The texts come without the marker of Nook.
     fn comments(&self, number: u64) -> Vec<String> {
         let comments = self.github.issue_comments(number).into_values();
         comments
@@ -143,12 +137,10 @@ impl Fixture {
             .collect()
     }
 
-    /// How often `gh` ran.
     fn requests(&self) -> usize {
         self.github.requests().len()
     }
 
-    /// Why the details of the task say that its issue could not be written to.
     async fn problem(&self, id: TaskId) -> Option<String> {
         let project = project();
         let details = self.scheduler.task_details(&project, id);
@@ -204,7 +196,6 @@ async fn one_comment_changes_with_the_state_of_the_task() {
     let first = fixture.github.issue_comments(7);
     assert_eq!(fixture.comments(7), [says(1, "an agent works on it")]);
 
-    // Nothing is sent as long as the comment would say the same.
     let before = fixture.requests();
     fixture.go(id, &[Running]);
     fixture.round().await;
@@ -269,7 +260,6 @@ async fn the_issues_of_tasks_that_were_closed_before_it_was_turned_on_stay_as_th
     fixture.round().await;
     assert_eq!(fixture.requests(), 0);
 
-    // It may run again.
     fixture.go(id, &[Queued]);
     fixture.round().await;
     assert_eq!(fixture.comments(7), [says(1, "waits for its turn")]);
@@ -301,7 +291,6 @@ async fn a_failure_changes_no_task_and_is_tried_again_after_longer_and_longer_pa
     let why = "This issue is locked (HTTP 403)";
     assert_eq!(fixture.problem(id).await.as_deref(), Some(why));
 
-    // Another task does not wait for this one.
     fixture.github.refuse_comments(None);
     fixture.create(8);
     fixture.round().await;
@@ -313,7 +302,6 @@ async fn a_failure_changes_no_task_and_is_tried_again_after_longer_and_longer_pa
     assert_eq!(fixture.comments(7), [says(1, "passed")]);
     assert_eq!(fixture.problem(id).await, None);
 
-    // The next failure begins with a short pause again.
     fixture.github.refuse_comments(Some("This issue is locked"));
     fixture.go(id, &[Failed]);
     fixture.round().await;
@@ -370,7 +358,6 @@ async fn after_a_restart_nook_finds_the_comment_whose_answer_was_lost_among_thos
     let lost = fixture.problem(id).await;
     assert_eq!(lost.as_deref(), Some("connection reset by peer"));
 
-    // Somebody copies all of it, and it comes first.
     fixture.github.add_foreign_comment(7, 4, &sent);
     fixture.github.lose_answers(false);
     fixture.go(id, &[Running, Verifying]);
@@ -508,7 +495,6 @@ async fn no_text_of_an_agent_no_path_and_no_secret_gets_into_the_comment() {
         shown.extend(comments.chain(fixture.github.issue_labels(7)));
     }
 
-    // Each state left a comment, and those that run or need a person a label.
     assert!(shown.len() >= 14, "{shown:?}");
     for text in shown {
         for part in ["ghp_", "secret", "Users", "mika", ".env"] {
@@ -528,7 +514,6 @@ async fn labels_follow_the_state_and_only_those_of_nook_are_removed() {
     fixture.round().await;
     assert_eq!(fixture.github.issue_labels(7), ["nook: needs review"]);
 
-    // A daemon that ended before it heard that a label was set still removes it.
     fixture.github.lose_answers(true);
     fixture.go(id, &[Verifying]);
     fixture.round().await;
@@ -562,7 +547,6 @@ async fn a_label_that_github_refuses_does_not_keep_the_comment_from_being_writte
     assert_eq!(fixture.problem(id).await, None);
     assert_eq!(fixture.github.issue_comments(7).len(), 1);
 
-    // Without the labels, the one that is there goes, and the comment stays.
     fixture.set(WRITE);
     fixture.round().await;
     assert_eq!(fixture.github.issue_labels(7), Vec::<String>::new());
@@ -630,7 +614,6 @@ async fn no_label_is_removed_while_a_project_that_may_need_it_cannot_be_read() {
     clone.write_nook_toml("[").commit("break it");
     fixture.go(id, &[Running, Verifying, Passed]);
     fixture.round().await;
-    // The rest is written.
     assert!(fixture.comments(7).contains(&says(1, "passed")));
     let requests = fixture.requests();
     fixture.round().await;
@@ -684,7 +667,6 @@ async fn a_project_without_readable_settings_shares_an_issue_also_by_a_newer_nam
     }
 }
 
-/// The task of the unreadable project has not heard of the newer name.
 #[tokio::test]
 async fn a_project_without_readable_settings_keeps_the_label_of_an_issue_that_was_renamed() {
     let mut fixture = Fixture::new(LABELS);
@@ -789,8 +771,6 @@ async fn a_label_that_was_removed_for_another_task_comes_back_when_it_is_needed_
     fixture.round().await;
     assert_eq!(fixture.github.issue_labels(7), RUNNING);
 
-    // The label is removed for the first task, while the second one gets no further than its
-    // comment.
     fixture.set(WRITE);
     fixture.go(two, &[Running, Verifying]);
     fixture.github.refuse_comments(Some("This issue is locked"));
@@ -885,14 +865,12 @@ async fn after_a_rename_of_the_repository_nook_goes_on_with_the_same_comment() {
     fixture.round().await;
     let need = "somebody has to look at the changes";
     assert_eq!(fixture.comments(7), [waits(1, "needs review", need)]);
-    // Another task may know the issue by the new name and need the label.
     let both = ["nook: needs review", "nook: running"];
     assert_eq!(fixture.github.issue_labels(7), both);
     fixture.round().await;
     assert_eq!(fixture.github.issue_labels(7), ["nook: needs review"]);
     assert_eq!(fixture.problem(id).await, None);
 
-    // The new name is known from now on.
     fixture.restart();
     let before = fixture.requests();
     fixture.go(id, &[Passed]);
@@ -905,7 +883,6 @@ async fn after_a_rename_of_the_repository_nook_goes_on_with_the_same_comment() {
     let last = fixture.github.issue_comments(7);
     assert!(last.keys().eq(first.keys()), "{last:?}");
 
-    // A task that begins now has an address with either name.
     fixture.create(7);
     fixture.round().await;
     let second = says(2, "an agent works on it");
@@ -924,7 +901,6 @@ async fn a_label_is_set_after_a_rename_also_if_the_comment_stays_as_it_is() {
     assert_eq!(fixture.problem(id).await, None);
 }
 
-/// A task whose issue has the address that it got with the new name of the repository.
 fn create_renamed(store: &mut EventStore) -> TaskId {
     let issue = Issue {
         url: "https://github.com/yournook/renamed/issues/7".to_owned(),
@@ -982,7 +958,6 @@ async fn a_label_that_a_newer_task_removed_after_a_rename_comes_back_once_the_ol
     fixture.round().await;
     fixture.go(new, &[Running, Verifying, Passed]);
     fixture.round().await;
-    // Nothing told Nook yet that the older task has the same issue.
     assert_eq!(fixture.github.issue_labels(7), none());
 
     fixture.go(old, &[Running, Verifying]);
@@ -1032,7 +1007,6 @@ async fn another_login_writes_a_comment_of_its_own_and_goes_on_with_that() {
     fixture.github.switch_login();
     fixture.go(id, &[Running, Verifying]);
 
-    // It has no right to write at all yet.
     fixture.github.refuse_comments(Some("Must have access"));
     fixture.round().await;
     assert_eq!(fixture.comments(7), [says(1, "an agent works on it")]);
@@ -1079,7 +1053,6 @@ async fn another_login_that_may_change_the_comment_goes_on_with_it_also_after_a_
     let checked = says(1, "the changes are being checked");
     assert_eq!(fixture.comments(7), with_others(checked));
 
-    // It may change every comment, but only that of Nook is one for Nook to change.
     fixture.github.delete_comment(7, ours);
     fixture.go(id, &[Passed]);
     fixture.round().await;
@@ -1135,7 +1108,6 @@ async fn a_comment_that_may_have_changed_is_corrected_when_the_task_goes_back() 
         fixture.go(id, &[Running, Verifying, Passed]);
         fixture.round().await;
 
-        // GitHub changes the comment, but Nook does not hear of it, nor what it says now.
         fixture.github.lose_answers(true);
         fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
         fixture.go(id, &[Failed]);
@@ -1152,7 +1124,6 @@ async fn a_comment_that_may_have_changed_is_corrected_when_the_task_goes_back() 
                 let report = &mut job.report;
                 report.write(&github, job.place.number, &job.change, save, |_| Ok(()))
             };
-            // Nothing after this gets into the database.
             spawn_blocking(write).await.unwrap().unwrap_err();
         } else {
             fixture.round().await;
@@ -1237,7 +1208,6 @@ async fn a_task_at_a_limit_still_says_so_after_a_conversation_in_which_nothing_h
     let limit = "the agent reached a limit of its plan";
     assert_eq!(fixture.comments(7), stopped(limit));
 
-    // The setup of the next run fails, and another such conversation changes nothing about it.
     fixture.go(id, &[Preparing]);
     let stop = change(Preparing, Error, "the setup failed");
     fixture.store().change_state(id, stop.clone()).unwrap();
@@ -1351,7 +1321,6 @@ fn nothing_is_written_for_a_project_whose_disk_is_away() {
         memory.paces.insert(key.clone(), Pace::default());
         assert!(scheduler.issues_to_write(&mut memory).is_empty());
         assert!(memory.paces.contains_key(&key), "its pauses begin again");
-        // It went away after the round began. The next round has to try it again.
         assert!(!scheduler.write_issue(jobs.remove(0)));
         let doubted = scheduler.doubt_label(slice::from_ref(&key), Label::Running);
         assert!(doubted.is_err(), "the label would be lost");

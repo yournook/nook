@@ -1,9 +1,3 @@
-//! A person approving or rejecting a task that needs review.
-//!
-//! One decision covers the whole task, with every signal it has. It records who
-//! decided, why, and about which commit, so that the commit that was checked is
-//! the one that was decided about.
-
 use std::path::Path;
 
 use nook_protocol::event::{Decider, Decision, StateChanged, Verdict};
@@ -17,22 +11,16 @@ use crate::system::lock::ProjectLock;
 
 pub(crate) mod event;
 
-/// Records that a person decided `verdict` about task `id`, which moves it to
-/// Passed or Failed.
+/// `shown` is the run whose results the person saw, as in [`Task::runs`], and the decision is
+/// refused if it is not the last one. The commit would not tell, because a recheck judges the same
+/// one again.
 ///
-/// `shown` is the run whose results the person saw, as in [`Task::runs`], and the
-/// decision is refused if it is not the last one. The commit would not tell, because a
-/// recheck judges the same one again.
+/// An approval also needs the task branch to still point to the last recorded commit, so that
+/// nothing that was not checked is approved.
 ///
-/// The decision is about the last commit recorded for the task. An approval
-/// also needs the task branch to still point to that commit, so that nothing
-/// that was not checked is approved; a rejection does not, because it changes
-/// no code. Nothing is merged, and the worktree and the branch stay.
-///
-/// `repo` is any path inside the repository, and `lock` the lock file of the
-/// project, from [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock).
-/// The [`ProjectLock`] is held while the task is read and changed, so that the
-/// task is not cleaned meanwhile.
+/// `lock` is that of [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock). The
+/// [`ProjectLock`] is held while the task is read and changed, so that the task is not cleaned
+/// meanwhile.
 pub fn decide(
     store: &mut EventStore,
     lock: &Path,
@@ -62,7 +50,6 @@ pub fn decide(
     store.change_state(id, StateChanged::decided(task.state, decision)?)
 }
 
-/// The commit that a decision about `task` with this `history` is about.
 fn ensure_decidable<'a>(task: &Task, history: &'a History) -> Result<&'a str, Error> {
     let id = task.id;
     if task.state != TaskState::NeedsReview {

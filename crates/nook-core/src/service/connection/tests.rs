@@ -86,13 +86,10 @@ async fn an_overlong_line_that_ends_the_input_ends_the_connection() {
     assert_eq!(lines[1].0, Line::Eof);
 }
 
-/// Writes `input` to a connection served by the engine, closes it, and
-/// returns the response lines.
 async fn exchange(input: Vec<u8>) -> Vec<Response> {
     exchange_until_closed(input).await.0
 }
 
-/// Like [`exchange`], and also returns why the connection ended.
 async fn exchange_until_closed(input: Vec<u8>) -> (Vec<Response>, Closed) {
     let (client, server) = duplex(64 * 1024);
     let engine = Engine::idle();
@@ -190,7 +187,6 @@ async fn a_subscription_before_the_handshake_is_refused_and_the_connection_goes_
     assert_eq!(responses[2], Response::Pong);
 }
 
-/// A client that follows projects of a daemon.
 struct Client {
     home: TempHome,
     scheduler: Scheduler,
@@ -211,7 +207,6 @@ impl Client {
         let environment = std::iter::empty::<(&str, &str)>().collect();
         let scheduler = Scheduler::new(nook, Arc::default(), environment);
         let engine = Arc::new(Engine::new(scheduler.clone()));
-        // The daemon can write hardly anything that the client has not taken.
         let (client, server) = duplex(1024);
         let serving = tokio::spawn({
             let engine = Arc::clone(&engine);
@@ -249,8 +244,8 @@ impl Client {
         stopped.unwrap();
     }
 
-    /// The project and the type of each message that comes until the daemon has nothing more to
-    /// say. While the clock is paused, that is certain and takes no time.
+    /// The messages until the daemon has nothing more to say. While the clock is paused, that is
+    /// certain and takes no time.
     async fn told(&mut self) -> Vec<String> {
         let mut told = Vec::new();
         while let Ok(line) = timeout(Duration::from_secs(1), self.messages.next_line()).await {
@@ -265,7 +260,6 @@ impl Client {
     }
 }
 
-/// What a client that begins to follow `project` hears first.
 fn all_of(project: &str) -> [String; 6] {
     [
         "snapshot",
@@ -283,7 +277,6 @@ async fn following_one_project_more_or_less_changes_nothing_for_the_others() {
     let mut client = Client::connect(&["app", "web"]).await;
     client.subscribe("app", None).await;
     assert_eq!(client.told().await, all_of("app"));
-    // A daemon that starts again does not wait for the end of a subscription.
     client.engine.all_answered().await;
 
     client.subscribe("web", None).await;
@@ -406,7 +399,6 @@ async fn a_text_comes_in_pieces_as_they_are_taken_and_the_connection_goes_on() {
             };
             lengths.push(piece.bytes.len());
             if lengths.len() == 1 {
-                // A daemon that starts again does not wait for a client that reads slowly.
                 engine.all_answered().await;
             }
             if piece.is_last {

@@ -1,15 +1,12 @@
-//! The conversations that the agents of a task had, and the words that ask the user about one that
-//! is gone. [`resume`](crate::run::resume) goes on in them.
+//! [`resume`](crate::run::resume) goes on in these conversations.
 
 use std::path::PathBuf;
 
 use nook_agent::Kind;
 use nook_protocol::event::{AccountUsed, SessionReported};
 
-/// What the user is asked about a task whose conversation is gone.
 pub(crate) const ANEW: &str = "; retry the task in a new conversation?";
 
-/// How the advice begins if a variable is [in the way](crate::run::resume::in_the_way).
 pub(crate) const AGAIN: &str = ": remove the variable and resume the task again";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,22 +15,20 @@ pub struct Conversation {
     pub(crate) kind: Option<Kind>,
     pub(crate) session: String,
     pub(crate) transcript: Option<PathBuf>,
-    /// The account in which it began. No other one can go on in it. `None` for the one that every
-    /// agent finds by itself.
+    /// No other account can go on in the conversation. `None` is the one that every agent finds by
+    /// itself.
     pub(crate) account: Option<AccountUsed>,
 }
 
-/// The conversations in the runs of a task, as far as one of them can go on.
 #[derive(Debug, Default)]
 pub(crate) struct Conversations {
     /// That of the last run whose agent started, if its ID is known.
     last: Option<Conversation>,
-    /// The last one before that run.
     before: Option<Conversation>,
 }
 
 impl Conversations {
-    /// An agent starts, which goes on in the last conversation if it `resumes`.
+    /// The agent goes on in the last conversation if it `resumes`.
     pub(crate) fn begin(&mut self, resumes: bool) {
         self.before.clone_from(&self.last);
         if !resumes {
@@ -67,14 +62,13 @@ impl Conversations {
     }
 }
 
-/// The reason in what [`is_gone`](crate::run::resume::is_gone) says, without what the user is
-/// asked. For a new conversation that began without that question.
+/// Keeps only the reason in what [`is_gone`](crate::run::resume::is_gone) says, for a new
+/// conversation that began without that question.
 pub(crate) fn without_question(asks: &str) -> &str {
     let why = asks.strip_suffix(ANEW).unwrap_or(asks);
     without_advice(why)
 }
 
-/// What the user is asked, without that advice.
 fn without_advice(asks: &str) -> &str {
     asks.split_once(AGAIN).map_or(asks, |(why, _)| why)
 }

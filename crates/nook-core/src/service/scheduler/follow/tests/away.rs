@@ -1,12 +1,11 @@
-//! Tests of the removal of a worktree that is cut short. A later drop must not take the files
-//! that are gone for something that the agent deleted.
+//! The removal of a worktree that is cut short. A later drop must not take the files that are gone
+//! for something that the agent deleted.
 
 use nook_test_support::{stay_after, wait_until_written};
 
 use super::*;
 
 impl Fixture {
-    /// Drops task 1, whose worktree must be gone then, and whose branch must be as before.
     async fn drop_without_a_trace(&self, commit: &str) {
         let dropped = self.scheduler.drop_task(project(), id(1), None).await;
         dropped.unwrap();
@@ -21,8 +20,7 @@ impl Fixture {
     }
 }
 
-/// Git deletes the files of a worktree and then forgets it. The teardown, which runs after every
-/// check of Nook, makes that fail here.
+/// The teardown runs after every check of Nook, and here it makes Git fail to forget the worktree.
 #[tokio::test]
 async fn a_worktree_that_git_cannot_forget_keeps_every_file() {
     let fixture = Fixture::new();
@@ -44,7 +42,6 @@ async fn a_worktree_that_git_cannot_forget_keeps_every_file() {
     fixture.drop_without_a_trace(&task.commit.unwrap()).await;
 }
 
-/// A person can have moved it to another disk. Nobody would know of what stays there.
 #[tokio::test]
 async fn a_worktree_behind_a_link_loses_its_files_too() {
     let fixture = Fixture::with_first().await;
@@ -60,7 +57,6 @@ async fn a_worktree_behind_a_link_loses_its_files_too() {
     assert_eq!(left, 0);
 }
 
-/// What was not committed is still on the disk that is away.
 #[tokio::test]
 async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
     let fixture = Fixture::with_first().await;
@@ -82,7 +78,6 @@ async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
     assert!(refused.starts_with(&says), "{refused}");
     assert_eq!(fixture.task().state, TaskState::Passed);
 
-    // The disk is back, and the work with it.
     fs::remove_file(&task.worktree).unwrap();
     fs::rename(&away, &task.worktree).unwrap();
     let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
@@ -91,7 +86,6 @@ async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
     fixture.repo.git(&["cat-file", "-e", "nook/1:note"]);
 }
 
-/// Without a teardown, nothing else can have made the file, so it can be work of the agent.
 #[tokio::test]
 async fn what_a_process_writes_while_it_is_stopped_is_not_lost() {
     let fixture = Fixture::new();
@@ -115,7 +109,6 @@ async fn what_a_process_writes_while_it_is_stopped_is_not_lost() {
     fixture.repo.git(&["cat-file", "-e", "nook/1:late"]);
 }
 
-/// The directory of the worktree is moved away then, and Git still knows it.
 #[tokio::test]
 async fn a_drop_goes_on_after_the_daemon_was_killed_while_it_removed_the_worktree() {
     let fixture = Fixture::with_first().await;

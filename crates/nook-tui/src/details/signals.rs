@@ -1,4 +1,4 @@
-//! The signals of a task, and which of them the user has looked at.
+//! The signals of a task, and which of them the user has seen.
 
 use std::collections::BTreeSet;
 
@@ -15,8 +15,7 @@ use super::text::TextState;
 use super::{Details, Reason, Section, of_run, section};
 use crate::text::{fit, fit_end, sentence};
 
-/// The reasons that the user has seen, each with the task, the run, and the
-/// commit that it was found in.
+/// A reason counts as seen only in the run and for the commit that it was found in.
 pub(crate) type Looked = BTreeSet<LookedAt>;
 
 type LookedAt = (TaskId, u32, Option<String>, Reason);
@@ -53,8 +52,7 @@ pub(super) fn is_about_a_sentence(signal: &Signal) -> bool {
     )
 }
 
-/// What [`about_of`] says in at most `room` columns. The end of a path matters most, and
-/// the beginning of a sentence.
+/// The end of a path matters most, and the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match &signal.subject {
@@ -68,13 +66,12 @@ pub(crate) fn kind_of(signal: &Signal) -> String {
 }
 
 impl Details {
-    /// What is remembered of `item` once the user has seen it, if it is a reason.
     fn seen_as(&self, item: &Item) -> Option<LookedAt> {
         let results = self.reading.results.as_ref()?;
         Some(looked_key(&results.details, item.reason.as_ref()?))
     }
 
-    /// Notes that the chosen reason was seen, if what it is about is shown.
+    /// Only if what the reason is about is shown.
     pub(crate) fn note_looked(&self, looked: &mut Looked) {
         if matches!(self.text(), Some(TextState::Ready(_))) {
             looked.extend(self.current().and_then(|item| self.seen_as(item)));
@@ -96,7 +93,7 @@ impl Details {
         results.map_or(0, |results| results.details.signals.len())
     }
 
-    /// What the user decided, if it is known and still counts.
+    /// `None` if it does not count anymore.
     pub(super) fn verdict(&self) -> Option<&Verdict> {
         let results = self.reading.results.as_ref()?;
         let decision = results.details.decision.as_ref()?;
@@ -114,8 +111,7 @@ impl Details {
     }
 }
 
-/// The item of a signal. It shows what the signal is about: the file in the
-/// diff, the log of the check, or the whole note.
+/// Shows what the signal is about: the file in the diff, the log of the check, or the whole note.
 pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
     let left = |run: u32| {
         let mut runs = details.agent_runs.iter();
@@ -184,8 +180,8 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         }
     };
     let about = about_of(signal);
-    // What a note says is on the next line, and so is how many tests moved or refs changed, or what
-    // did in another repository.
+    // The next line has what a note says, how many tests moved or refs changed, and what did in
+    // another repository.
     let is_below = matches!(
         signal.subject,
         Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })

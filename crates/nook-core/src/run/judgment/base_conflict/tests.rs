@@ -34,7 +34,6 @@ fn a_conflict_with_the_base_branch_is_a_signal_that_names_the_branch_the_files_a
         (Some(&conflict), true, Some([conflicts, in_vain])),
         (Some(&not_asked), false, Some([conflicts, gone])),
         (Some(&merged), true, Some([is_there, in_vain])),
-        // A person looks at it after a later run.
         (Some(&merged), false, Some([is_there, ""])),
     ] {
         let found = facts(&changes, |facts| {

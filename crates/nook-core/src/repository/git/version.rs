@@ -1,11 +1,9 @@
-//! The oldest Git that nook works with.
-//!
-//! Of what nook needs, Git got the attributes from a commit (`GIT_ATTR_SOURCE`) last, in 2.41, and
-//! an older one ignores that without a word. The limit is a little above it, at the Git of Ubuntu
-//! 24.04, because CI can run the tests with that one, and few people have one in between.
+//! The newest thing that nook needs of Git is `GIT_ATTR_SOURCE`, from 2.41, and an older one
+//! ignores it without a word. The limit is the Git of Ubuntu 24.04, because CI can run the tests
+//! with that one.
 //!
 //! A Git that is too old is refused where a person asks for something, and never when the daemon
-//! starts or when it goes on by itself.
+//! starts or goes on by itself.
 
 use std::path::Path;
 
@@ -16,7 +14,7 @@ use crate::system::environment::Environment;
 /// The job "Oldest Git" in `.github/workflows/ci.yml` and `docs/install.md` name it too.
 const OLDEST: (u32, u32) = (2, 43);
 
-/// `environment` is that of the tasks, or else that of nook itself counts.
+/// `None` is the environment of nook itself.
 pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(), Error> {
     let git = Git::new(Hooks::Off, environment, Path::new("/"));
     let said = git.args(["version"]).text()?;
@@ -37,8 +35,7 @@ pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(),
     )))
 }
 
-/// The version in `said`, the output of `git version`, if it is older than [`OLDEST`]. One that
-/// nook cannot read is not taken for old.
+/// A version that nook cannot read is not taken for old.
 fn too_old(said: &str) -> Option<&str> {
     let version = said.trim().strip_prefix("git version ")?;
     let mut numbers = version.split('.').map(str::parse);

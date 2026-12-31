@@ -1,7 +1,5 @@
-//! The sign-in to a new account: the terminal on which the daemon runs the agent for it.
-//!
-//! Every key but `ctrl+g` goes to the agent. Closing the way to the daemon cancels the sign-in,
-//! and the daemon then leaves nothing of the account.
+//! Every key but `ctrl+g` goes to the agent. Closing the way to the daemon cancels the sign-in, and
+//! the daemon then leaves nothing of the account.
 
 use nook_protocol::account::AccountName;
 use nook_protocol::config::Kind;
@@ -25,11 +23,9 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 use vt100::Parser;
 
-/// The most rows of why there is no account.
 const FAILURE_ROWS: usize = 3;
 
-/// The rows on the screen that it leaves free: the first one, the one for a message, and the
-/// last one.
+/// The first one, the one for a message, and the last one stay free.
 const FREE_ROWS: u16 = 3;
 
 pub(crate) struct SignIn {
@@ -38,7 +34,7 @@ pub(crate) struct SignIn {
     kind: Kind,
     name: AccountName,
     pub(crate) parser: Parser,
-    /// The size that the terminal was given last, once there was one to give.
+    /// The size that the terminal was given last.
     size: Option<TerminalSize>,
     failure: Option<String>,
 }
@@ -67,8 +63,7 @@ impl std::fmt::Debug for SignIn {
 }
 
 impl App {
-    /// Lets the user sign in to the new account `name`. It begins once the size of its terminal
-    /// is known.
+    /// It begins once the size of its terminal is known.
     pub(crate) fn begin_sign_in(&mut self, kind: Kind, name: AccountName) {
         let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
         self.sign_in = Some(Box::new(SignIn {
@@ -121,7 +116,7 @@ impl App {
         true
     }
 
-    /// Takes in what comes from the sign-in. Returns it if it is of another session.
+    /// Returns `update` if it is of another session.
     pub(crate) fn sign_in_said(&mut self, update: Update) -> Option<Update> {
         let sign_in = self.sign_in.as_mut();
         let Some(sign_in) = sign_in.filter(|it| it.number == update.number) else {
@@ -148,8 +143,6 @@ impl App {
         None
     }
 
-    /// Begins the sign-in as soon as the size of its terminal is known, and passes on another
-    /// size.
     pub(crate) fn settle_sign_in(&mut self) {
         let area = self.hits.text(Place::SignIn);
         let Some(sign_in) = &mut self.sign_in else {
@@ -172,8 +165,7 @@ impl App {
     }
 }
 
-/// Draws the sign-in over the whole `screen`, because the address of a login is long. Returns
-/// where the cursor is.
+/// Over the whole `screen`, because the address of a login is long. Returns where the cursor is.
 pub(crate) fn draw(
     sign_in: &SignIn,
     selection: Option<&mut Selection>,

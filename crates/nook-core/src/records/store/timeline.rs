@@ -1,5 +1,3 @@
-//! Reads the [history](crate::records::timeline) of a task.
-
 use nook_protocol::event::from_millis;
 
 use super::{EVENTS_OF_TASK, EventStore, each_event};
@@ -8,8 +6,7 @@ use crate::records::task::TaskId;
 use crate::records::timeline::{Reader, Timeline};
 
 impl EventStore {
-    /// When and why the task `id` stopped and started again. An event that cannot be read spoils
-    /// nothing else, as for the task itself.
+    /// An event that cannot be read spoils nothing else.
     pub(crate) fn timeline(&self, id: TaskId) -> Result<Timeline, Error> {
         self.task(id)?;
         let mut reader = Reader::new();

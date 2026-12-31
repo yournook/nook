@@ -16,7 +16,6 @@ use crate::system::boot::boot_id;
 use crate::system::left::group::{Members, Patience, Proof, Recorded};
 
 impl Unsaid {
-    /// The task of `app` with these `groups`, of which nobody has said anything yet.
     fn of_task(app: &App, mut groups: Vec<Group>) -> Self {
         nobody_says(groups.iter_mut().collect());
         let open = OpenTask {
@@ -32,12 +31,10 @@ impl Unsaid {
     }
 }
 
-/// Nobody stops a task.
 fn goes_on(_: &ProjectName, _: TaskId) -> bool {
     false
 }
 
-/// What a look finds of `running`, which it proves.
 fn proven(running: &Started) -> Vec<Members> {
     vec![if running.runs() {
         there(running, Proof::Proven)
@@ -46,8 +43,7 @@ fn proven(running: &Started) -> Vec<Members> {
     }]
 }
 
-/// The system is slow at the first look, which is longer than a start of the daemon can wait. The
-/// signals come then, and SIGKILL to what ignores the first one.
+/// The first look takes longer than a start of the daemon can wait.
 #[tokio::test(start_paused = true)]
 async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
     let app = App::new();
@@ -71,7 +67,6 @@ async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
         let list = async |_: &[Recorded<'_>], _: &Patience| {
             lists.set(lists.get() + 1);
             if lists.get() > 2 {
-                // After SIGKILL.
                 wait_until_ended(&running);
             }
             Ok(proven(&running))
@@ -91,7 +86,6 @@ async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
     let second = Duration::from_secs(10) + PAUSE;
     assert_eq!(asked_at.first(), Some(&Duration::ZERO), "at once");
     assert!(asked_at.iter().any(|at| *at >= second), "{asked_at:?}");
-    // The first one gets ten seconds and no more, and the second one ends what ignores SIGTERM after 15.
     let settled = settled.get().unwrap();
     let moment = Duration::from_secs(1);
     let expected = second + Duration::from_secs(15);
@@ -101,8 +95,7 @@ async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
     );
 }
 
-/// SIGTERM comes late in a look and ends all that proved the group, and nobody says anything until that look
-/// is over. A pause would take the time in which what is left still proves the group.
+/// In a pause, the time could pass in which what is left still proves the group.
 #[tokio::test(start_paused = true)]
 async fn the_next_look_comes_at_once_after_a_signal_whose_end_nobody_has_seen() {
     let app = App::new();
@@ -149,7 +142,6 @@ async fn the_next_look_comes_at_once_after_a_signal_whose_end_nobody_has_seen() 
     assert_eq!(*looked_at.borrow(), [0, 20]);
 }
 
-/// The daemon must not ask for ever, and a person has to know then.
 #[tokio::test(start_paused = true)]
 async fn it_is_looked_again_for_five_minutes_and_then_a_person_has_to_look() {
     let app = App::new();
@@ -181,7 +173,6 @@ async fn it_is_looked_again_for_five_minutes_and_then_a_person_has_to_look() {
     assert!(of_task.runs() && of_teardown.runs());
 }
 
-/// Nothing of it runs, and what has its ID now is nobody's business.
 #[tokio::test(start_paused = true)]
 async fn an_id_that_was_given_out_again_before_the_second_look_gets_no_signal() {
     let app = App::new();
@@ -208,7 +199,6 @@ async fn an_id_that_was_given_out_again_before_the_second_look_gets_no_signal() 
     assert!(running.runs());
 }
 
-/// Whoever stops a task does not want its agent to go on. Nobody could say anything of it at that look.
 #[tokio::test(start_paused = true)]
 async fn what_runs_of_a_task_that_a_person_stopped_meanwhile_is_stopped_once_it_is_proven() {
     let app = App::new();
@@ -239,8 +229,6 @@ async fn what_runs_of_a_task_that_a_person_stopped_meanwhile_is_stopped_once_it_
     assert!(!running.runs());
 }
 
-/// Everything was said of the first group, and nothing proved it. It ends while nobody can say anything
-/// of the other one, so nothing of the task may still run.
 #[tokio::test(start_paused = true)]
 async fn a_group_that_nothing_proved_can_end_while_its_task_waits_for_the_other_one() {
     let app = App::new();
@@ -278,8 +266,8 @@ async fn a_group_that_nothing_proved_can_end_while_its_task_waits_for_the_other_
     assert_eq!(looks.get(), 2);
 }
 
-/// Each task is settled as soon as it can be. The first one is known at the second look, a person stops
-/// the second one before the third, and nobody ever says anything of the last one.
+/// The first one is known at the second look, a person stops the second one before the third, and
+/// nobody ever says anything of the last one.
 #[tokio::test(start_paused = true)]
 async fn a_task_waits_for_no_other_one() {
     let app = App::new();
@@ -294,7 +282,6 @@ async fn a_task_waits_for_no_other_one() {
     let looks = RefCell::new(Vec::new());
     let look = async |mut groups: Vec<&mut Group>| {
         looks.borrow_mut().push(groups.len());
-        // One of the two groups of the first task, then both, and nothing of the others.
         let of_first = match looks.borrow().len() {
             look @ 1..=2 => look,
             _ => 0,
@@ -322,13 +309,11 @@ async fn a_task_waits_for_no_other_one() {
     unsaid.look_again_with(look, is_stopped, settle).await;
 
     let looks = looks.borrow();
-    // The groups of the one that is known are not looked at anymore, and those of the stopped one are.
     assert_eq!(looks[..4], [6, 6, 4, 4]);
     let expected = [(1, 2), (2, 3), (3, looks.len())];
     assert_eq!(*settled.borrow(), expected);
 }
 
-/// Another step of the task can run by the time of the next look.
 #[tokio::test]
 async fn a_group_of_no_active_task_is_kept_only_if_it_is_open_and_its_start_is_known() {
     let app = App::new();
@@ -347,13 +332,11 @@ async fn a_group_of_no_active_task_is_kept_only_if_it_is_open_and_its_start_is_k
     }
 }
 
-/// The start of a daemon in which nobody says what runs of the task, whose step is `started`.
 async fn starts_unsaid(app: &mut App, started: ProcessGroupStarted) -> Recovered {
     app.store.record_process_group(app.id, started).unwrap();
     recover_without_an_answer(&app.nook).await
 }
 
-/// Looks again, and settles each task with the store of the app.
 async fn look_again(app: &App, unsaid: Unsaid) -> Vec<TaskState> {
     let settled = RefCell::new(Vec::new());
     let settle = |open: OpenTask| settled.borrow_mut().push(open);
@@ -371,7 +354,6 @@ async fn look_again(app: &App, unsaid: Unsaid) -> Vec<TaskState> {
     states
 }
 
-/// Nothing says of it that it ended, or that something may run, until somebody knows.
 #[tokio::test]
 async fn an_active_task_stays_so_until_the_same_daemon_has_looked_again() {
     for state in [Preparing, Running] {
@@ -400,7 +382,6 @@ async fn an_active_task_stays_so_until_the_same_daemon_has_looked_again() {
     }
 }
 
-/// The daemon was killed while it looked again.
 #[tokio::test]
 async fn the_next_daemon_finds_a_task_that_nobody_could_say_anything_of_as_it_was() {
     let mut app = App::preparing();
@@ -417,7 +398,6 @@ async fn the_next_daemon_finds_a_task_that_nobody_could_say_anything_of_as_it_wa
     assert_eq!(app.left(), []);
 }
 
-/// Nothing is stopped then, however often it is looked again.
 #[tokio::test]
 async fn a_task_does_not_wait_for_an_answer_if_the_boot_is_not_known() {
     let mut app = App::preparing();
@@ -436,7 +416,6 @@ async fn a_task_does_not_wait_for_an_answer_if_the_boot_is_not_known() {
     assert_eq!(app.left().len(), 1);
 }
 
-/// The task is over, so its files can go at any moment. Whoever removes them has to know at once.
 #[tokio::test]
 async fn a_teardown_is_recorded_at_the_start_and_stopped_once_it_is_proven() {
     let mut app = App::new();
@@ -456,7 +435,6 @@ async fn a_teardown_is_recorded_at_the_start_and_stopped_once_it_is_proven() {
     assert_eq!(app.left(), left);
 }
 
-/// The one that is known does not wait for the other one of the same project.
 #[tokio::test]
 async fn only_the_task_that_nobody_could_say_anything_of_waits() {
     let mut app = App::preparing();
@@ -487,7 +465,6 @@ async fn only_the_task_that_nobody_could_say_anything_of_waits() {
     assert_eq!(running.each_ref().map(Started::runs), [false, true]);
 }
 
-/// After all that time, it is as before: the task ends, and says that something may still run of it.
 #[tokio::test]
 async fn a_task_of_which_nobody_can_say_anything_ends_with_what_may_still_run() {
     let mut app = App::preparing();
@@ -500,7 +477,6 @@ async fn a_task_of_which_nobody_can_say_anything_ends_with_what_may_still_run() 
     let look = async |groups: Vec<&mut Group>| nobody_says(groups);
     let settled = RefCell::new(Vec::new());
     let settle = |open: OpenTask| settled.borrow_mut().push(open);
-    // Nobody waits for the five minutes.
     tokio::time::pause();
     unsaid.look_again_with(look, goes_on, settle).await;
     tokio::time::resume();

@@ -1,19 +1,18 @@
 //! The mark that turns while something runs, and how long it has been running.
 //!
-//! Both follow from the time of the drawing alone. So all marks of a drawing are the
-//! same, and a drawing of a given time is always the same.
+//! Both follow from the time of the drawing alone, so that all marks of a drawing are the same.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::text::age;
 
-/// How long the mark stays as it is. It goes around once a second.
+/// The mark goes around once a second.
 const STEP: Duration = Duration::from_millis(100);
 
-/// What the mark goes through. Each is one cell wide.
+/// Each is one cell wide.
 pub(crate) const TURN: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-/// The mark of what runs while the motion is turned off.
+/// For what runs while the motion is turned off.
 const AT_REST: &str = "▸";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,8 +46,7 @@ impl Motion {
         STEP.saturating_sub(Duration::from_nanos(into_the_step))
     }
 
-    /// How long something has been running that began at `since`: `45s`, `1m 20s`, or
-    /// `1h 5m`. A time in the future is `0s`.
+    /// `45s`, `1m 20s`, or `1h 5m`. A time in the future is `0s`.
     pub(crate) fn running_for(self, since: SystemTime) -> String {
         let seconds = self
             .now

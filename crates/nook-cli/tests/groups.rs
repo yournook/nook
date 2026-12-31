@@ -1,6 +1,3 @@
-//! Tests of `nook group`, `nook project join`, and `nook project leave`, through the binary
-//! and the daemon.
-
 mod common;
 
 use common::project::{FAKE, Project, add_project};
@@ -42,7 +39,6 @@ fn a_group_is_made_renamed_and_removed_and_its_projects_keep_their_tasks() {
         "no group yet; to make one, run `nook group add <NAME>` in a project\n"
     );
 
-    // The project of the current directory, or those that are named.
     let made = fixture.prints(&["group", "add", "shop"]);
     assert_eq!(made, "made the group \"shop\" of app\n");
     let made = fixture.prints(&["group", "add", "店 1", "web", "docs"]);
@@ -87,7 +83,6 @@ fn a_project_moves_into_a_group_and_out_and_an_empty_group_goes_and_that_is_said
     let left = fixture.prints(&["project", "leave", "web"]);
     assert_eq!(left, format!("the project \"web\" is in no group\n{gone}"));
 
-    // The same if a new group takes the last project, and if nook forgets it.
     fixture.prints(&["group", "add", "shop"]);
     let made = fixture.prints(&["group", "add", "other"]);
     assert_eq!(made, format!("made the group \"other\" of app\n{gone}"));
@@ -113,7 +108,6 @@ fn a_mistyped_group_is_not_made_and_the_error_says_which_there_are() {
         assert!(said.contains("the groups are \"shop\""), "{said}");
         assert!(said.contains("`nook group add \"shpo\"`"), "{said}");
     }
-    // Two groups cannot look the same, and a name cannot draw on the terminal.
     let said = fixture.refused(&["group", "add", "ＳＨＯＰ"]);
     assert!(said.contains("there is a group \"shop\" already"), "{said}");
     let said = stderr_of(&fixture.nook(&["group", "add", "a\u{1b}[2J"], 2));

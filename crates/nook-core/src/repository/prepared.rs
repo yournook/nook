@@ -1,9 +1,6 @@
-//! The files and links that nook puts in a worktree when it prepares it, and those that the setup
-//! makes, see [`made`].
-//!
-//! They are often untracked, and cleaning a task must not take them for work of the agent. [`scan`]
-//! notes what each one is when the preparation ends, and [`unchanged`] later finds the ones that
-//! are still exactly that. Only those can be removed without losing anything.
+//! What nook and the setup (see [`made`]) put in a worktree. It is often untracked, and cleaning a
+//! task must not take it for work of the agent. Only what is [`unchanged`] since the [`scan`] can
+//! be removed without losing anything.
 
 use std::collections::HashSet;
 use std::fs::{self, DirBuilder, File};
@@ -20,9 +17,8 @@ use crate::Error;
 
 pub(crate) mod made;
 
-/// What an `earlier` preparation of `worktree` left that another one with `config` does not
-/// replace: a copy that was edited or replaced since, which holds somebody's work, and everything
-/// that `config` no longer names.
+/// What another preparation with `config` does not replace: a copy that was edited since, which
+/// holds somebody's work, and everything that `config` no longer names.
 pub(crate) fn kept(
     earlier: &WorktreePrepared,
     worktree: &Path,
@@ -63,8 +59,8 @@ pub(crate) fn add_paths(config: &mut config::Worktree, placed: &WorktreePrepared
     config.shared.extend(shared.filter(new).cloned());
 }
 
-/// The entries of `config` as they are in `worktree` now, and what was `kept` as it was recorded.
-/// An entry that is missing, or is not what nook puts there, is left out.
+/// What was `kept` stays as it was recorded. An entry of `config` that is missing, or is not what
+/// nook puts there, is left out.
 pub(crate) fn scan(
     repo: &Path,
     worktree: &Path,
@@ -101,9 +97,7 @@ pub(crate) fn is_kept(kept: &WorktreePrepared, entry: &Path) -> bool {
     kept.copied.iter().any(|file| file.path == entry)
 }
 
-/// The paths of `prepared`, relative to `worktree`, that still are what was recorded: a file with
-/// the same content, a link with the same target, or a directory of the setup that was recorded as
-/// a whole.
+/// Relative to `worktree`. A directory of the setup counts if it was recorded as a whole.
 pub(crate) fn unchanged(prepared: &WorktreePrepared, worktree: &Path) -> HashSet<PathBuf> {
     let mut paths = still_the_same(&prepared.copied, &prepared.shared, worktree);
     if let Some(made) = &prepared.made {
@@ -127,14 +121,11 @@ fn still_the_same(files: &[CopiedFile], links: &[SharedLink], worktree: &Path) -
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Comparison {
     Same,
-    /// It is something else, for certain.
     Edited,
-    /// It cannot be read now, for example because too many files are open, or is gone meanwhile.
+    /// It cannot be read, for example because too many files are open, or is gone.
     Unclear,
 }
 
-/// `placed` has also what the setup made. Unlike [`unchanged`], this tells what was edited from
-/// what could not be read.
 pub(crate) fn compare(
     placed: Option<&WorktreePrepared>,
     worktree: &Path,
@@ -164,22 +155,19 @@ pub(crate) fn compare(
     if let Some(link) = shared.find(|link| path.starts_with(&link.path)) {
         return match fs::read_link(worktree.join(&link.path)) {
             Ok(target) => is_same(target == link.target),
-            // It is no link.
             Err(error) if error.kind() == io::ErrorKind::InvalidInput => Comparison::Edited,
             Err(_) => Comparison::Unclear,
         };
     }
-    // Nothing says which files these had, so one below them is not known.
+    // Nothing says which files these directories had.
     let mut directories = made.iter().flat_map(|made| &made.directories);
     if directories.any(|directory| directory == path) {
         return fs::symlink_metadata(worktree.join(path))
             .map_or(Comparison::Unclear, |found| is_same(found.is_dir()));
     }
-    // Nook put nothing there, so it is of somebody else, whatever is in it.
     Comparison::Edited
 }
 
-/// The way git prints them.
 pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> {
     config
         .copy
@@ -188,7 +176,7 @@ pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> 
         .map(|entry| normalized(entry))
 }
 
-/// The way git prints it, without `.` components.
+/// Without `.` components, as git prints it.
 pub(crate) fn normalized(entry: &Path) -> PathBuf {
     entry
         .components()
@@ -210,13 +198,11 @@ pub(crate) fn is_link_to(path: &Path, target: &Path) -> bool {
     fs::read_link(path).is_ok_and(|actual| actual == target)
 }
 
-/// Runs `remove`, which removes `worktree`, while the prepared files and links at `paths` are not
-/// in there, so that git does not have to be forced. They are deleted for good after it, or put
-/// back if it fails or one of them cannot be moved. A link is moved and deleted itself; its target
-/// is not touched.
+/// Runs `remove` while the prepared `paths` are not in `worktree`, so that git does not have to be
+/// forced. They are deleted after it, or put back if it fails or one of them cannot be moved.
 ///
-/// `remove` gets those of `paths` that are still in there, because the system does not permit to
-/// move them, such as a file in a read-only directory.
+/// `remove` gets those of `paths` that the system does not permit to move, such as a file in a
+/// read-only directory.
 pub(crate) fn set_aside(
     worktree: &Path,
     paths: &[PathBuf],
@@ -238,7 +224,7 @@ pub(crate) fn set_aside(
             source,
         )
     };
-    // Left by a crash. It holds only unchanged copies and links.
+    // Left by a crash, with unchanged copies and links only.
     match fs::remove_dir_all(&dir) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(&dir, error)),
         _ => {}
@@ -264,7 +250,7 @@ pub(crate) fn set_aside(
         })
         .and_then(|()| remove(&stuck));
     if removed.is_ok() {
-        // `remove_dir_all` removes a symlink itself and never follows it.
+        // `remove_dir_all` never follows a symlink.
         if let Err(error) = fs::remove_dir_all(&dir) {
             tracing::warn!(%error, "could not remove {}", dir.display());
         }

@@ -1,8 +1,7 @@
-//! Tests of what an agent cannot do, also in a script that it starts: push, and decide about
-//! tasks. Through the binary and the daemon that it starts, with a fake agent and a GitHub
-//! that is a directory. They protect `docs/security-model.md#what-nook-protects`,
-//! "An agent cannot decide about tasks by mistake." and
-//! "The Git of an agent does not push to another machine by mistake."
+//! What an agent cannot do, also in a script that it starts: push, and decide about tasks. GitHub
+//! is a directory here. These protect `docs/security-model.md#what-nook-protects`, "An agent cannot
+//! decide about tasks by mistake." and "The Git of an agent does not push to another machine by
+//! mistake."
 
 mod common;
 
@@ -37,8 +36,8 @@ impl GitHubProject {
         Self::create(home, &[], &settings)
     }
 
-    /// Lets every agent that starts from now on do what `script` says. It can use `$nook`,
-    /// `$records`, [`TRY`], and the script `$inner`, which does what `inner` says.
+    /// It counts for every agent that starts from now on. It can use `$nook`, `$records`, [`TRY`],
+    /// and the script `$inner`, which does what `inner` says.
     fn agent_does(&self, script: &str, inner: &str) {
         let path = |name| self.path(name);
         let start = format!(
@@ -55,7 +54,6 @@ impl GitHubProject {
         self.path("records").join(name)
     }
 
-    /// What the agent recorded with `try <name>`.
     #[track_caller]
     fn tried(&self, name: &str) -> String {
         fs::read_to_string(self.record(name)).expect("the agent recorded it")
@@ -153,8 +151,7 @@ fn the_board_opens_in_the_terminal_of_an_agent() {
     assert!(fixture.record("left").exists(), "the board ended well");
 }
 
-/// Lets an agent push in every way, in a conversation if `interactive`. Only the setup, the
-/// gate, and Nook reach GitHub.
+/// In a conversation if `interactive`. Only the setup, the gate, and Nook reach GitHub.
 #[track_caller]
 fn assert_only_the_agent_cannot_push(interactive: bool) {
     let push = |branch: &str| format!("git push -q {} HEAD:refs/heads/{branch}", FakeGitHub::URL);

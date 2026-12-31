@@ -25,7 +25,7 @@ fn some(numbers: &[u64], state: TaskState) -> Vec<nook_protocol::task::Task> {
     numbers.iter().map(make).collect()
 }
 
-/// The group `shop` with `app`, `api`, and `web`. Task 3 of `api` is chosen on its board.
+/// Task 3 of `api` is chosen on the board of `shop`, which has `app`, `api`, and `web`.
 fn shop() -> App {
     let mut app = all_in_shop(&[
         ("app", some(&[1, 3], NeedsReview)),
@@ -46,13 +46,11 @@ fn goes_to(app: &App) -> &str {
     app.spaces.shown().project.name.as_str()
 }
 
-/// Presses tab once, which gives the keys to the project of the new task.
 fn to_project(app: &mut App) {
     press(app, KeyCode::Tab);
     assert_eq!(form(app).row, Some(Row::Project));
 }
 
-/// Answers which agents there are.
 fn give_agents(app: &mut App, agents: &[&str]) {
     let asks = std::mem::take(&mut app.asks);
     let mut asked = asks.into_iter().map(answers::asked).rev();
@@ -62,7 +60,6 @@ fn give_agents(app: &mut App, agents: &[&str]) {
     app.answered(answers::agents(form, Ok(agents)));
 }
 
-/// The projects whose issues were asked for, each with the dialog that asked.
 fn asked_for_issues(app: &mut App) -> Vec<(String, u64)> {
     let asks = std::mem::take(&mut app.asks);
     let asked = asks.into_iter().filter_map(|ask| match ask {
@@ -186,7 +183,7 @@ fn another_project_has_other_agents_and_other_tasks_to_wait_for() {
     assert_eq!(form(&app).agent(None), Some("aider"));
 }
 
-/// The dialog for a new task of `web`, after the user marked `codex` for one of `api`.
+/// After the user marked `codex` for a task of `api`.
 fn marked_codex() -> App {
     let mut app = shop();
     type_keys(&mut app, "nFix it");
@@ -201,10 +198,9 @@ fn marked_codex() -> App {
     app
 }
 
-/// What [`started_with`] returns for a request that names no agent.
+/// For a request that names no agent.
 const NONE_NAMED: &str = "none named";
 
-/// Presses enter. Returns the agent of the task that this asks for, if it asks for one.
 fn started_with(app: &mut App) -> Option<String> {
     press(app, KeyCode::Enter);
     let asked = app.asks.iter().map(|ask| answers::of(ask).1);
@@ -340,7 +336,6 @@ fn without_a_marked_agent_a_task_starts_with_the_first_one_of_its_project() {
         "the daemon takes it"
     );
 
-    // Nothing is marked that the project could lack.
     let mut app = shop();
     type_keys(&mut app, "nFix it");
     let number = form(&app).number;
@@ -426,7 +421,6 @@ fn each_project_has_its_own_issues_which_are_asked_for_once() {
     assert_eq!(form(&app).text.text(), "Mine");
 }
 
-/// Changes the text of the task from issue 5 in the dialog that is open.
 fn write_for_issue_5(app: &mut App) {
     let mut text = Field::lines();
     text.insert("Mine for 5");
@@ -438,7 +432,7 @@ fn has_the_draft(app: &App) -> bool {
     form(app).picker.drafts.contains_key(&5)
 }
 
-/// The dialog for a new task of `api`, with a text for issue 5, after the user went on to `web`.
+/// There is a text for issue 5, and the user went on to `web`.
 fn written_in_api() -> App {
     let mut app = shop();
     type_keys(&mut app, "n");
@@ -470,7 +464,6 @@ fn what_is_written_for_another_project_is_there_after_a_task_was_started() {
     assert!(shown.contains("Of the api"), "{shown}");
     let says = "Started in web. This is left for api.";
     assert!(shown.contains(says), "{shown}");
-    // Nothing is left for a third time.
     press(&mut app, KeyCode::Esc);
     assert!(app.form.is_none());
     assert!(said(&app).starts_with("web: "), "{}", said(&app));
@@ -568,7 +561,6 @@ fn a_conversation_opens_over_its_own_task_while_the_closed_tasks_are_listed() {
     assert_eq!(app.details.as_ref().map(|open| open.task), Some(id(4)));
 }
 
-/// The daemon tells that `project` has only `tasks` now.
 fn has_now(app: &mut App, project: &str, tasks: &[u64]) {
     let number = app.spaces.by_project(&name(project)).unwrap().number;
     let snapshot = nook_protocol::protocol::Snapshot {
@@ -579,13 +571,12 @@ fn has_now(app: &mut App, project: &str, tasks: &[u64]) {
     app.daemon(number, crate::app::Update::Message(snapshot));
 }
 
-/// Answers what was asked last with what it asks for. The new task is task 1.
+/// The new task is task 1.
 fn grant_last(app: &mut App) {
     let (number, asked) = answers::asked(app.asks.pop().expect("nothing was asked"));
     app.answered(answers::granted(app, number, asked));
 }
 
-/// Starts the task from the issue whose text was changed, in the dialog that is open.
 fn start_the_rest(app: &mut App) {
     app.asks.clear();
     press(app, KeyCode::Enter);
@@ -595,13 +586,13 @@ fn start_the_rest(app: &mut App) {
     grant_last(app);
 }
 
-/// Where the user is: the project, the chosen task, and the task of the open conversation.
+/// The project, the chosen task, and the task of the open conversation.
 fn place(app: &App) -> (&str, Option<u64>, Option<u64>) {
     let talk = app.talk.as_ref().map(|talk| talk.task.get());
     (goes_to(app), app.current().map(TaskId::get), talk)
 }
 
-/// When the event of the new task comes.
+/// The event of the new task.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Comes {
     BeforeTheAnswer,
@@ -609,8 +600,8 @@ enum Comes {
     AfterTheDialog,
 }
 
-/// Starts task 1 in `web`, after which the dialog for the rest in `api` is open. `close`
-/// closes that.
+/// The task is in `web`. After that, the dialog for the rest in `api` is open, which `close`
+/// closes.
 fn start_and_close(talks: bool, comes: Comes, close: &dyn Fn(&mut App)) -> App {
     let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
@@ -720,7 +711,6 @@ fn the_dialog_for_the_rest_keeps_the_agent_that_was_marked() {
     grant_last(&mut app);
     assert_eq!(goes_to(&app), "api");
 
-    // Its agents have not come yet when the task of the issue is to start.
     let agents = std::mem::take(&mut app.asks);
     press(&mut app, KeyCode::Enter);
     let shown = screen(&mut app, SIZE);
@@ -761,7 +751,6 @@ fn issues_that_had_not_come_are_asked_for_again() {
     let first = asked_for_issues(&mut app).remove(0).1;
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Right);
-    // This one is for a project that is not chosen anymore.
     app.answered(answers::issues(first, Ok(listing(5, "Of the api"))));
     assert!(!screen(&mut app, SIZE).contains("Of the api"));
     app.asks.clear();
@@ -790,7 +779,6 @@ fn what_was_written_for_an_issue_of_another_project_would_be_lost() {
     let dialog = asked_for_issues(&mut app).remove(0).1;
     app.answered(answers::issues(dialog, Ok(listing(5, "Of the api"))));
     type_keys(&mut app, "\nand more");
-    // The text of an issue stays with its project.
     assert!(!form(&app).rows().contains(&Row::Project));
     press(&mut app, control('t'));
     press(&mut app, KeyCode::Tab);

@@ -25,7 +25,6 @@ fn earlier(number: u64, had: Option<&str>, now: Option<&str>) -> Earlier {
     }
 }
 
-/// The task `number`, which has not changed and was closed in this state, if it was.
 fn closed(number: u64, closed: Option<TaskState>) -> Earlier {
     Earlier {
         closed,
@@ -40,7 +39,6 @@ fn status(state: PullRequestState) -> PullRequestStatus {
     }
 }
 
-/// Task 2 in `state`, which has the changes of `earlier`.
 fn later(state: TaskState, earlier: Vec<Earlier>) -> Task {
     Task {
         id: id(2),
@@ -76,8 +74,8 @@ fn an_earlier_task_is_merged_once_github_named_the_commit_that_has_its_changes()
     }
 }
 
-/// A repository with the commit `base` on `main`, `first` of task 1 on top of it, and
-/// `second`, which task 1 has now, on top of that. HEAD is at `first`.
+/// The commit `base` is on `main`, `first` of task 1 on top of it, and `second`, which task 1 has
+/// now, on top of that. HEAD is at `first`.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -90,7 +88,6 @@ impl Fixture {
     fn new() -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
-        // An update makes a merge commit, which needs an author, also where Git has none.
         repo.set_user();
         let base = repo.write("code", "mine\n").commit("base");
         let first = repo.write("first", "1\n").commit("task 1");
@@ -105,7 +102,6 @@ impl Fixture {
         }
     }
 
-    /// The commit of task 2, which adds `file` on top of `first`.
     fn task(&self, file: &str, text: &str) -> String {
         self.repo
             .git(&["checkout", "-q", "-B", "nook/2", &self.first]);
@@ -132,12 +128,10 @@ impl Fixture {
         }
     }
 
-    /// What was made, or `None` if there is nothing to bring in.
     fn update(&self, start: &str, commit: &str, old: &str) -> Option<Update> {
         self.update_from(start, commit, &self.built_on(old))
     }
 
-    /// The same for a task that is recorded to be built on `recorded`.
     fn update_from(&self, start: &str, commit: &str, recorded: &BuiltOn) -> Option<Update> {
         let built_on = self.built_on(start);
         match update(self.repo.path(), id(2), None, built_on, commit, recorded).unwrap() {
@@ -198,7 +192,6 @@ fn a_branch_has_taken_newer_changes_only_once_it_has_them() {
     assert_eq!(repo.taken(&behind, &history), Some(expected.clone()));
     repo.repo.git(&["commit", "-q", "-m", "merge"]);
     assert_eq!(repo.taken(&behind, &history), Some(expected));
-    // Once a person approved the task with it, it is what the branch started from.
     assert_eq!(
         repo.taken(&later(TaskState::Passed, vec![first()]), &history),
         None
@@ -219,7 +212,6 @@ fn a_branch_has_taken_an_update_once_it_has_its_start() {
     assert_eq!(repo.taken(&task, &history), Some(made.built_on));
 }
 
-/// It counts as long as the task is there, and Git removes what no branch has after weeks.
 #[test]
 fn an_unfinished_update_counts_once_the_branch_has_it_and_may_be_gone() {
     let repo = Fixture::new();
@@ -240,7 +232,6 @@ fn an_unfinished_update_counts_once_the_branch_has_it_and_may_be_gone() {
     assert_eq!(taken(&gone), None);
 }
 
-/// The update ended in an error, and then an agent merged what the first task has now.
 #[test]
 fn a_newer_commit_counts_and_not_an_unfinished_update_that_is_old() {
     let repo = Fixture::new();
@@ -283,7 +274,6 @@ fn an_update_on_top_of_the_old_start_merges_it_into_the_commit() {
     assert_eq!(repo.file(&made.merged, "code"), "better");
     let message = repo.show(&made.merged, &["--format=%s"]);
     assert!(message.ends_with("Merge what task 2 needs"), "{message}");
-    // The branch has it then.
     assert_eq!(repo.update(&repo.second, &made.merged, &repo.second), None);
     assert_eq!(repo.update(&repo.first, &mine, &repo.first), None);
     assert_eq!(repo.repo.git(&["rev-parse", "nook/2"]), mine);
@@ -297,7 +287,6 @@ fn a_merge_of_the_base_branch_names_it_and_so_does_a_start_made_for_it() {
     let squash = repo.repo.write("first", "1\n").commit("task 1 (#1)");
     let subject = |commit: &str| repo.show(commit, &["--format=%an: %s"]);
 
-    // The squash is not on top of the old start.
     for (start, is_on_top) in [(&repo.second, true), (&squash, false)] {
         let base = Some("main".into());
         let recorded = repo.built_on(&repo.first);
@@ -317,7 +306,6 @@ fn a_merge_of_the_base_branch_names_it_and_so_does_a_start_made_for_it() {
     }
 }
 
-/// The agent merged the newer changes before they were the commit of the earlier task.
 #[test]
 fn an_update_that_has_nothing_to_merge_corrects_what_is_recorded() {
     let repo = Fixture::new();
@@ -333,7 +321,6 @@ fn an_update_that_has_nothing_to_merge_corrects_what_is_recorded() {
     assert_eq!(made.built_on, repo.built_on(&repo.second));
     assert_eq!(repo.update_from(&repo.second, &mine, &made.built_on), None);
 
-    // The recorded start has the same files, and was not made before this one.
     let tree = format!("{}^{{tree}}", repo.second);
     let commit = ["commit-tree", &tree, "-p", &repo.second, "-m", "same files"];
     recorded.start = repo.repo.git(&commit);
@@ -344,7 +331,6 @@ fn an_update_that_has_nothing_to_merge_corrects_what_is_recorded() {
     assert_eq!(made.built_on, repo.built_on(&recorded.start));
 }
 
-/// Task 1 undid its last commit, an update took it away, and task 1 brought it back.
 #[test]
 fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
     let repo = Fixture::new();
@@ -373,7 +359,6 @@ fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
                 before, and Git does not merge them again; commit them anew in task 1";
     assert_eq!(refused.unwrap_err().to_string(), says);
 
-    // What was recorded already is no news, also if that of another task is.
     let recorded = repo.built_on(&start);
     let mut built_on = repo.built_on(&start);
     built_on.of.push(Taken {
@@ -403,7 +388,6 @@ fn an_update_from_another_start_leaves_out_what_was_only_in_the_old_one() {
     assert_eq!(repo.show(&made.merged, &[]), format!("{mine} {start}"));
     assert_eq!(repo.files(&made.merged), "added\ncode");
     assert_eq!(repo.file(&made.merged, "code"), "best");
-    // Also then the branch has it once it has the merge.
     assert_eq!(repo.update(&other, &made.merged, start), None);
     assert!(repo.update(&other, &made.merged, &repo.first).is_some());
 }

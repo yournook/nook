@@ -1,5 +1,4 @@
-//! What holds for the tests of every language. The language here has the grammar of Go, and
-//! groups of tests with names, which Go does not have.
+//! The language here has the grammar of Go, and groups of tests with names, which Go does not have.
 
 use nook_test_reader::{Language, Place, Role, Scope, Test, Tests};
 use tree_sitter::Node;
@@ -12,8 +11,7 @@ static CALLS: Language = Language {
     condition,
 };
 
-/// `group(NAME, ...)`, `test(NAME, ...)`, both also with `focused_`, `skipped_`, or `slow_`
-/// before it, `skip()`, and `check()`.
+/// A `focused_`, `skipped_`, or `slow_` can be before `group` and `test`.
 fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     let node = place.path[place.path.len() - 1];
     if node.kind() != "call_expression" {
@@ -46,7 +44,7 @@ fn condition(outer: Node<'_>, _: Node<'_>, _: &str) -> Option<String> {
     (outer.kind() == "if_statement").then(|| "an if".to_owned())
 }
 
-/// The tests in a file whose fourth line is the first one of `calls`.
+/// The first line of `calls` is the fourth one of the file.
 #[track_caller]
 fn found(calls: &str) -> Vec<Test> {
     let source = format!("package a\n\nfunc f() {{\n{calls}\n}}\n");

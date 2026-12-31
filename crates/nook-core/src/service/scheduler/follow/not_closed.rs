@@ -2,7 +2,7 @@
 //!
 //! This is only in memory, so a daemon that starts tries at once. A try can take long and mostly
 //! fails like the one before, so the times between two tries get longer as long as the error stays
-//! the same. A client that follows the project hears each time that what a person is told changes.
+//! the same.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -18,10 +18,8 @@ use crate::service::protocol::TaskNotClosed;
 use crate::service::scheduler::Scheduler;
 use crate::system::error::describe;
 
-/// The longest time from one try to the next.
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
 
-/// The tries for each merged task that is still open because closing it failed.
 #[derive(Debug, Default)]
 pub(crate) struct Unclosed(HashMap<(ProjectName, TaskId), Tries>);
 
@@ -29,11 +27,10 @@ pub(crate) struct Unclosed(HashMap<(ProjectName, TaskId), Tries>);
 struct Tries {
     /// The event of the state that the task had. In another state, everything begins anew.
     state_event: u64,
-    /// Whether the first of them was also when Nook heard of the merge. Otherwise it is recorded
-    /// that the task is merged and open, and everybody sees that already.
+    /// Whether the first try was when Nook heard of the merge. Otherwise it is recorded that the
+    /// task is merged and open, and everybody sees that already.
     since_merge: bool,
     count: u32,
-    /// What was in the way last, as a person is told it.
     why: NotClosed,
     /// How many tries in a row found just that.
     alike: u32,
@@ -41,7 +38,7 @@ struct Tries {
 }
 
 impl Tries {
-    /// What a person is told, if it is more than that the task is merged and open.
+    /// `None` if a person is told no more than that the task is merged and open.
     fn told(&self) -> Option<NotClosed> {
         if self.count > 1 {
             return Some(self.why.clone());
@@ -51,7 +48,6 @@ impl Tries {
 }
 
 impl Unclosed {
-    /// The tasks of `project` about which a person is told something, by their number.
     pub(crate) fn of(&self, project: &ProjectName) -> Vec<TaskNotClosed> {
         let of_project = self.0.iter().filter(|((name, _), _)| name == project);
         let told = of_project.filter_map(|((_, task), tries)| {
@@ -80,8 +76,7 @@ impl Unclosed {
         { self.0.get(&(project.clone(), id)) }.map_or(0, |tries| tries.count)
     }
 
-    /// Notes at `now` that closing `task` failed because of `why`. Returns whether that is another
-    /// error than the last time.
+    /// Returns whether that is another error than the last time.
     fn note(
         &mut self,
         project: &ProjectName,
@@ -108,8 +103,8 @@ impl Unclosed {
         !is_alike
     }
 
-    /// Notes at `now` that nobody could try yet to close `task`, because a person does something
-    /// with it. That is no try, so it changes nothing if there was one.
+    /// Nobody could try to close `task`, because a person does something with it. That is no try,
+    /// so it changes nothing if there was one.
     fn note_busy(&mut self, project: &ProjectName, task: &Task, since_merge: bool, now: Instant) {
         let known = self.0.get(&(project.clone(), task.id));
         if known.is_some_and(|tries| tries.state_event == task.state_event) {
@@ -144,13 +139,11 @@ impl Unclosed {
 }
 
 impl Scheduler {
-    /// The merged tasks that could not be closed, for a client that shows them.
     pub(crate) fn unclosed(&self) -> watch::Receiver<Unclosed> {
         self.0.unclosed.subscribe()
     }
 
-    /// Changes what is known about them, and tells those who follow `project` if a person is told
-    /// something else then.
+    /// Tells those who follow `project` if a person is told something else then.
     fn change_unclosed<T>(
         &self,
         project: &ProjectName,
@@ -165,13 +158,11 @@ impl Scheduler {
         changed.expect("the change is made at once")
     }
 
-    /// Whether it is time to try to close the merged `task`.
     pub(super) fn is_due_to_close(&self, project: &ProjectName, task: &Task) -> bool {
         { self.0.unclosed.borrow() }.is_due(project, task, Instant::now())
     }
 
-    /// Notes that closing `task` failed because of `why`, and writes that to the log if it is
-    /// another error than the last time. `since_merge` is whether Nook heard of the merge just now.
+    /// `since_merge` is whether Nook heard of the merge just now.
     pub(super) fn note_not_closed(
         &self,
         project: &ProjectName,
@@ -188,8 +179,6 @@ impl Scheduler {
         }
     }
 
-    /// Notes that `task` could not even be tried to close, because a person does something with it.
-    /// `since_merge` is as in [`Scheduler::note_not_closed`].
     pub(super) fn note_not_tried(&self, project: &ProjectName, task: &Task, since_merge: bool) {
         self.change_unclosed(project, |unclosed| {
             unclosed.note_busy(project, task, since_merge, Instant::now());
@@ -204,8 +193,7 @@ impl Scheduler {
         self.change_unclosed(project, |unclosed| unclosed.forget(project, ids));
     }
 
-    /// Lets the next try for the task `id` begin at once, if there is to be one, because a person
-    /// may have removed what is in the way.
+    /// A person may have removed what is in the way, so the next try begins at once.
     pub(in crate::service::scheduler) fn close_soon(&self, project: &ProjectName, id: TaskId) {
         let is_known = self.change_unclosed(project, |unclosed| {
             let tries = unclosed.0.get_mut(&(project.clone(), id));
@@ -216,7 +204,6 @@ impl Scheduler {
         }
     }
 
-    /// What a person is told about `task`, if closing it failed since it is in its state.
     pub(in crate::service::scheduler) fn why_not_closed(
         &self,
         project: &ProjectName,

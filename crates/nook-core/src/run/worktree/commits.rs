@@ -1,18 +1,14 @@
 //! The commits that only the Git directory of a worktree names, which goes with it.
 //!
-//! The objects of a commit are in the repository, but Git deletes them some time after nothing
-//! names the commit anymore. A commit that somebody made on a detached `HEAD` is on no branch: only
-//! the reflog of that `HEAD` has it, or a ref of the worktree itself. What the branch of the task
-//! had once is in the reflog of the branch, which stays.
-//!
-//! Git also notes commits in files of that directory, which are in no ref and no reflog, and which
-//! `git status` does not show:
+//! Git deletes the objects of a commit some time after nothing names it anymore. A commit that
+//! somebody made on a detached `HEAD` is only in the reflog of that `HEAD`, or in a ref of the
+//! worktree. Git also notes commits in files of that directory, which `git status` does not show:
 //!
 //! | File | Does it count? |
 //! |---|---|
-//! | `MERGE_AUTOSTASH`, `rebase-merge/autostash`, `rebase-apply/autostash` | [Yes](put_aside). It is what was not committed before `git merge --autostash` or `git rebase --autostash`, and nothing else has it until that ends |
+//! | `MERGE_AUTOSTASH`, `rebase-merge/autostash`, `rebase-apply/autostash` | [Yes](put_aside). It is what was not committed before, and nothing else has it |
 //! | `ORIG_HEAD` | Yes. It is where `HEAD` was before a merge, a rebase, or a reset, also if there is no reflog |
-//! | `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `BISECT_HEAD`, and all else in `rebase-merge`, `rebase-apply`, and `sequencer` | Not by itself. Something [is not finished](unfinished) then, and only a person knows what is to become of it |
+//! | `MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `BISECT_HEAD`, and all else in `rebase-merge`, `rebase-apply`, and `sequencer` | Not by itself. Something [is not finished](unfinished) then |
 //! | `FETCH_HEAD` | No. Another repository has it |
 //! | `AUTO_MERGE` | No. It is a tree that Git made from two commits |
 
@@ -27,20 +23,16 @@ use crate::repository::git::{Git, git};
 use crate::system::error::describe;
 use crate::system::files::{file_error, read_if_exists};
 
-/// The refs that each worktree has for itself.
 const OWN_REFS: [&str; 3] = ["refs/worktree", "refs/bisect", "refs/rewritten"];
 
-/// Where Git notes what it put aside, until it brings that back.
 const PUT_ASIDE: [&str; 3] = [
     "MERGE_AUTOSTASH",
     "rebase-merge/autostash",
     "rebase-apply/autostash",
 ];
 
-/// Where `HEAD` was before Git last moved it far.
 const ORIG_HEAD: &str = "ORIG_HEAD";
 
-/// What is there only while something is not finished, with what that is.
 const UNFINISHED: [(&str, &str); 7] = [
     ("MERGE_HEAD", "merge"),
     ("rebase-merge", "rebase"),
@@ -51,18 +43,17 @@ const UNFINISHED: [(&str, &str); 7] = [
     ("BISECT_LOG", "bisect"),
 ];
 
-/// How long the name of a commit is, with SHA-1 and with SHA-256.
+/// With SHA-1 and with SHA-256.
 const HASH_LENGTHS: [usize; 2] = [40, 64];
 
 /// The commits that `git_dir` names, with those that it `noted`, and to which no ref of the
-/// repository `common_dir` leads, nor the reflog of a branch, which stays. Whoever keeps these
-/// keeps all: a commit to which another one of them leads is left out, however many there are.
+/// repository `common_dir` leads, nor the reflog of a branch, which stays. A commit to which
+/// another one of them leads is left out.
 fn named_only_in(
     git_dir: &Path,
     common_dir: &Path,
     noted: BTreeSet<String>,
 ) -> Result<Vec<String>, Error> {
-    // Where the refs and the reflogs are, in the one format or in the other.
     for names in ["logs", "refs", "reftable"] {
         ensure_readable(&git_dir.join(names))?;
     }
@@ -83,9 +74,6 @@ fn named_only_in(
     Ok(newest.map(str::to_owned).collect())
 }
 
-/// The commits that files of `repository` name besides the refs, as far as it still has them: what
-/// was [put aside](put_aside), and `ORIG_HEAD`.
-///
 /// A [damaged](Notes::damaged) note is [`Error::Refused`].
 pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
     let names = [&PUT_ASIDE[..], &[ORIG_HEAD]].concat();
@@ -97,11 +85,9 @@ pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
     }
 }
 
-/// The commit with the changes that Git put aside in the worktree of `git_dir`, if no ref of the
-/// repository `common_dir` leads to it.
-///
-/// A [damaged](Notes::damaged) note is [`Error::Refused`], which names the commits that would be
-/// lost too.
+/// The commit with the changes that Git put aside, or `None` also if a ref of the repository
+/// `common_dir` leads to it. A [damaged](Notes::damaged) note is [`Error::Refused`], which names
+/// the commits that would be lost too.
 pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<String>, Error> {
     let aside = Notes::read(&PUT_ASIDE, git_dir, common_dir)?;
     if let Some(file) = aside.damaged {
@@ -123,12 +109,10 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
     Ok(None)
 }
 
-/// What files of a Git directory say about commits.
 struct Notes {
     /// Those that the repository still has.
     commits: BTreeSet<String>,
-    /// The first of them that names none, as after a full disk. It stays so until a person deletes
-    /// it.
+    /// The first note that names no commit, as after a full disk.
     damaged: Option<PathBuf>,
 }
 
@@ -165,10 +149,8 @@ impl Notes {
     }
 }
 
-/// The error for a person that `file`, in which Git notes a commit of `repository`, is
-/// [damaged](Notes::damaged). It says what they can do, and names the commits `lost`, which are
-/// known and would go too. What damaged the file can also have damaged what names those, and then
-/// it says that nobody knows them.
+/// What damaged `file` can also have damaged what names the commits `lost`. Then the error says
+/// that nobody knows them.
 fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> Error {
     let file = file.display();
     let git = git_in(repository);
@@ -198,7 +180,6 @@ fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> 
     ))
 }
 
-/// What Git has begun in the worktree of `git_dir` and not finished, such as a merge.
 pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> {
     for (name, what) in UNFINISHED {
         let path = git_dir.join(name);
@@ -218,7 +199,6 @@ pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> 
     Ok(None)
 }
 
-/// As far as the reflog of the ref `name` says.
 fn once_at(in_worktree: impl Fn(&[&str]) -> Git, name: &str) -> Result<BTreeSet<String>, Error> {
     if !in_worktree(&["reflog", "exists", name]).succeeds()? {
         return Ok(BTreeSet::new());

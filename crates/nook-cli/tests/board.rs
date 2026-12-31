@@ -1,5 +1,4 @@
-//! Tests of the board that `nook` opens, on a pseudo-terminal, against a real
-//! daemon and fake agents.
+//! The board that `nook` opens, on a pseudo-terminal, against a real daemon and fake agents.
 
 mod common;
 
@@ -16,15 +15,13 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use serde_json::Value;
 
-/// A repository `dir` in the home, registered as `project`, whose agent is the
-/// script `agent` and whose gate passes.
-/// What every `nook.toml` has here. `{agent}` is the program.
+/// `{agent}` is the program.
 const SETTINGS: &str = "max_parallel = 2\n\
      [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"{prompt}\"]\n\
      [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
      [pull_request]\nauto = false\n";
 
-/// A repository `dir` in the home that nook does not know, with a `nook.toml`, committed.
+/// Nook does not know it. Its `nook.toml` is committed.
 fn committed_repo(home: &TempHome, dir: &str) -> TestRepo {
     let repo = TestRepo::init(home.path().join(dir));
     repo.set_user();
@@ -44,31 +41,27 @@ impl Project {
         Self::create(home, &[], &SETTINGS.replace("{agent}", "{home}/agent.sh"))
     }
 
-    /// Registers another project, `name`, whose agent is the script in the directory `agent`.
+    /// Its agent is the script in the directory `agent`.
     fn add_with_agent(&self, name: &str, agent: &str) -> TestRepo {
         let agent = format!("{{home}}/{agent}/agent.sh");
         let settings = SETTINGS.replace("{agent}", &agent);
         add_project(&self.home, name, name, &[], &settings)
     }
 
-    /// Registers another project, `name`, with the same agent.
     fn add_project(&self, name: &str) -> TestRepo {
         self.add_with_agent(name, ".")
     }
 
-    /// The board on a terminal of the size.
     fn board(&self, options: &TerminalOptions) -> Terminal {
         Terminal::spawn(self.command(&[]), options)
     }
 
-    /// The tasks of `nook status --json`.
     #[track_caller]
     fn listed(&self) -> Vec<Value> {
         let tasks = self.json(&["status", "--json"])["tasks"].take();
         serde_json::from_value(tasks).expect("it has a list of tasks")
     }
 
-    /// Has the mark of what runs stand still.
     fn turn_the_motion_off(&self) {
         let settings = self.home.nook_dir().join("ui.toml");
         std::fs::write(settings, "[screen]\nmotion = false\n").expect("the file is written");
@@ -79,9 +72,7 @@ fn size(rows: u16, cols: u16) -> TerminalOptions {
     TerminalOptions::default().size(rows, cols)
 }
 
-/// Waits until a board with a task is drawn to its end. The
-/// screen arrives from top to bottom, so only its last line says that all of it
-/// is there.
+/// The screen arrives from top to bottom, so only its last line says that all of it is there.
 fn wait_for_tasks(terminal: &Terminal) {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
@@ -90,7 +81,6 @@ fn wait_for_tasks(terminal: &Terminal) {
     });
 }
 
-/// Presses `q` twice.
 fn leave(terminal: &Terminal) {
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "Press q again to leave nook. The tasks keep running.");
@@ -146,7 +136,6 @@ fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
             "failed" => "✗",
             "error" => "!",
             "passed" => "✓",
-            // A cleaned task is counted, not shown.
             "cleaned" => {
                 assert!(!screen.contains(&format!("{id} ")), "{screen}");
                 continue;
@@ -201,8 +190,7 @@ fn the_mark_of_a_running_task_turns_unless_the_motion_is_off() {
     }
 }
 
-/// How much CPU the process has taken, in seconds, from `ps`. On macOS it counts in
-/// steps of 10 ms.
+/// In seconds, from `ps`. On macOS it counts in steps of 10 ms.
 fn cpu_seconds(pid: u32) -> f64 {
     let output = Command::new("ps")
         .args(["-o", "time=", "-p", &pid.to_string()])
@@ -215,9 +203,7 @@ fn cpu_seconds(pid: u32) -> f64 {
     })
 }
 
-/// Prints the CPU time, the frames, and the bytes of open boards with three working
-/// tasks, with the motion and without it. All boards are open at the same time, so that
-/// both ways see the same load. Run it with
+/// All boards are open at the same time, so that both ways see the same load. Run it with
 ///
 /// ```text
 /// cargo test --release -p nook-cli cpu_of_an_open_board -- --ignored --nocapture
@@ -333,14 +319,11 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
         (list && board && others && text.contains("✓1")).then_some(())
     });
 
-    // A task of the project that is not shown needs the user: the list says it
-    // and marks the project, and the board stays that of `app`.
     fixture.nook_in(other.path(), &["run", "the task of other"], 0);
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         (text.contains("●2 other") && text.contains("?1")).then_some(())
     });
-    // The list of `app` follows its own events while that board is shown.
     fixture.nook(&["run", "the second task of app"], 0);
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
@@ -350,7 +333,6 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     assert!(screen.contains("●2 other"), "{screen}");
     assert!(!screen.contains("the task of other"), "{screen}");
 
-    // `2` in the list shows its board and takes the mark away.
     terminal.send(b"\x102\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
@@ -371,7 +353,6 @@ fn open_details_show_the_gates_and_the_changes_as_soon_as_there_are_any() {
     let terminal = fixture.board(&size(30, 120));
 
     terminal.wait_for_text(LONG, "change a file");
-    // They can be open while the task runs, so the results are read again.
     terminal.send(b"\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
@@ -433,7 +414,6 @@ fn typed_text_of_another_language_finds_a_task_and_the_cursor_follows_it() {
 
 #[test]
 fn the_colors_follow_the_background_of_the_terminal_and_the_environment() {
-    // The mark of a task that failed and the mark of one that passed.
     let colors = |options: TerminalOptions| {
         let fixture = Project::new(&FakeAgent::new());
         fixture.nook(&["daemon", "start"], 0);
@@ -545,7 +525,6 @@ fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
     });
 }
 
-/// The screen with the list of the keys, which is closed again.
 fn keys_of_space(terminal: &Terminal) -> String {
     terminal.send(b" ");
     terminal.wait_for_text(LONG, "What you can do here");
@@ -607,7 +586,6 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_the_keys_
 {
     let fixture = Project::new(&FakeAgent::new());
     fixture.nook(&["daemon", "start"], 0);
-    // Each of the numbers 4 to 7 is there.
     for project in ["b", "c", "d", "e", "f", "g"] {
         fixture.add_project(project);
     }
@@ -634,7 +612,6 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_the_keys_
     leave_and_wait(terminal);
 }
 
-/// A repository that no project is registered for.
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -644,14 +621,12 @@ fn unregistered() -> (TempHome, TestRepo) {
     (home, repo)
 }
 
-/// Opens the board in `dir`.
 fn board_in(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(NOOK);
     command.current_dir(dir);
     Terminal::spawn(command, &size(30, 140))
 }
 
-/// Waits until the first row says that the board of `project` is shown.
 fn wait_for_board_of(terminal: &Terminal, project: &str) {
     let head = format!(" {project} ");
     terminal.wait_for(LONG, |screen| {
@@ -666,7 +641,6 @@ fn leave_and_wait(mut terminal: Terminal) {
     assert!(terminal.wait_for_exit(LONG).success());
 }
 
-/// The projects `app` and `other`, of which the board of `other` was open last.
 fn other_was_open_last() -> (Project, TestRepo) {
     let fixture = Project::new(&FakeAgent::new());
     let other = fixture.add_project("other");
@@ -726,7 +700,6 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     terminal.send(b"\x101\r");
     terminal.wait_for_text(LONG, "shop group of 2");
     terminal.wait_for_text(LONG, "the task of other");
-    // The search chooses the card of the second project.
     let choose_other_and_leave = |terminal: Terminal| {
         terminal.send(b"/of other\r");
         terminal.wait_for_text(LONG, "┏━ ✓ 1 · other");
@@ -734,7 +707,6 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     };
     choose_other_and_leave(terminal);
 
-    // The next one does not forget it before a card is chosen.
     let terminal = board_in(&fixture.home, fixture.home.path());
     terminal.wait_for_text(LONG, "shop group of 2");
     terminal.wait_for_text(LONG, "the task of other");
@@ -860,8 +832,8 @@ fn the_unregistered_repository_is_offered_first_and_enter_adds_it() {
     leave_and_wait(terminal);
 }
 
-/// Opens the board on a terminal that does not answer, prints the pid of the
-/// board, and ends without a drop, so the terminal is gone but not the board.
+/// The terminal does not answer. This prints the pid of the board, and ends without a drop, so the
+/// terminal is gone but not the board.
 #[test]
 #[ignore = "runs only as the process that `a_board_ends_if_its_terminal_is_closed_while_it_starts` starts"]
 fn closed_terminal_fixture() {
@@ -918,19 +890,18 @@ fn a_board_ends_if_its_terminal_is_closed_while_it_starts() {
     }
 }
 
-/// Waits until the board says that the list of projects has no project.
 fn wait_for_no_project(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "No projects yet. n adds one.");
 }
 
-/// Writes `text` into the field of a dialog, one key after the other.
+/// One key after the other.
 fn type_text(terminal: &Terminal, text: &str) {
     for char in text.chars() {
         terminal.send(char.to_string().as_bytes());
     }
 }
 
-/// The agent of a project that waits at `gate`, so that its tasks stay active.
+/// It waits at `gate`, so that its tasks stay active.
 fn waiting_agent(home: &TempHome) -> (FakeAgent, PathBuf) {
     let gate = home.path().join("gate");
     let agent = FakeAgent::new()
@@ -948,7 +919,6 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "No open tasks.");
 
-    // Add it: the list has the keys, `n` opens the dialog, and the text narrows it.
     terminal.send(b"\x10");
     terminal.send(b"n");
     terminal.wait_for_text(LONG, "Add a project");
@@ -965,10 +935,8 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
             state => Err(state.map(str::to_owned)),
         }
     });
-    // The board that is shown follows the project that was just added.
     terminal.wait_for_text(LONG, "the task of shop");
 
-    // Rename it.
     terminal.send(b"\x10");
     terminal.send(b"e");
     terminal.wait_for_text(LONG, "Project shop");
@@ -981,7 +949,6 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
         (text.contains("store") && !text.contains("Project shop")).then_some(())
     });
 
-    // Remove it. Nothing of the repository is deleted.
     terminal.send(b"D");
     terminal.wait_for_text(LONG, "Remove store from nook");
     terminal.send(b"\r");
@@ -995,7 +962,6 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
     assert!(shop.path().join("nook.toml").exists());
     assert!(shop.path().join(".git").exists());
 
-    // Add it again: its tasks are back.
     terminal.send(b"n");
     terminal.wait_for_text(LONG, "Add a project");
     terminal.wait_for_text(LONG, "~/code/shop");
@@ -1031,7 +997,6 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
 
     open_gate(&gate);
     fixture.wait_for_state(1, "passed");
-    // The same dialog tries again, now that every task has ended.
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Removed app from nook. Its repository is as it was.");
     wait_for_no_project(&terminal);
@@ -1069,7 +1034,6 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     let second = &fixture.listed()[1];
     assert_eq!(second["held_back_by"][0]["task"], 1, "{second}");
 
-    // The new task is chosen.
     terminal.wait_for_text(LONG, "┏━ · 2");
     terminal.send(b"C");
     terminal.wait_for_text(LONG, "Change when task 2 starts");

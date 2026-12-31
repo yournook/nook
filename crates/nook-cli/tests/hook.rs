@@ -1,5 +1,4 @@
-//! Tests of `nook hook`, which an agent runs before each operation, with a fake agent of each
-//! kind that a daemon started.
+//! Tests of `nook hook` with a fake agent of each kind that a daemon started.
 
 mod common;
 
@@ -29,15 +28,15 @@ use nook_test_support::{
 use rustix::process::Pid;
 use serde_json::{Value, json};
 
-/// Writes the configuration of the user, who trusts the hooks of `nook` if `runs_hooks` is true, and
-/// returns the options that the agent needs for it.
+/// The user trusts the hooks of `nook` if `runs_hooks` is true. Returns the options that the agent
+/// needs for it.
 fn configure(home: &TempHome, agent: &FakeCli, nook: &Path, runs_hooks: bool) -> Vec<String> {
     let own = format!("cat >> {}", home.path().join("own-hook").display());
     agent.configure(home.path(), &own, nook, runs_hooks)
 }
 
-/// Makes a test for each kind of agent out of each of these functions. What does not depend on the
-/// hook of the agent has one test, with Claude Code.
+/// Makes a test for each kind of agent out of each function. What does not depend on the hook of
+/// the agent has one test, with Claude Code.
 macro_rules! for_every_kind {
     ($($test:ident)*) => {
         mod claude_code {
@@ -113,7 +112,7 @@ impl CliProject {
         Self { project, agent }
     }
 
-    /// Runs a task whose agent makes these calls, and returns what became of each.
+    /// Returns what became of each call.
     #[track_caller]
     fn run_with(&self, nook: &Path, calls: &[(&str, Value)]) -> Vec<(String, Option<String>)> {
         self.agent.will_call(calls);
@@ -130,7 +129,6 @@ impl CliProject {
         self.run_with(Path::new(NOOK), calls)
     }
 
-    /// What `nook status 1 --json` says about the last run of the agent.
     #[track_caller]
     fn last_run(&self) -> Value {
         let mut details = self.details(1);
@@ -138,8 +136,7 @@ impl CliProject {
         { runs.and_then(Vec::pop) }.expect("the agent ran")
     }
 
-    /// What `nook task log 1 --operations` says with these other arguments, without how
-    /// long ago each operation was.
+    /// Without how long ago each operation was.
     #[track_caller]
     fn operations(&self, args: &[&str]) -> Vec<String> {
         let printed = self.prints(&[&["task", "log", "1", "--operations"], args].concat());
@@ -150,8 +147,7 @@ impl CliProject {
         lines.collect()
     }
 
-    /// Starts a conversation about task 1 whose agent makes these calls, and waits until
-    /// the task has stopped.
+    /// Waits until the task has stopped.
     #[track_caller]
     fn talk(&self, calls: &[(&str, Value)]) -> Task {
         self.agent.will_call(calls);
@@ -160,7 +156,6 @@ impl CliProject {
         self.wait_until_ended(1)
     }
 
-    /// What the database has of what the agent of task 1 told Nook.
     fn told_events(&self) -> Vec<Value> {
         let told = self.events(1).into_iter().filter_map(|event| match event {
             Event::OperationRefused(refused) => Some(json!(refused)),
@@ -170,7 +165,7 @@ impl CliProject {
         told.collect()
     }
 
-    /// A command that puts the secret of its run into the file `name`.
+    /// The command puts the secret of its run into the file `name`.
     fn tell_secret(&self, name: &str) -> (&'static str, Value) {
         let path = self.path(name);
         bash(&format!(
@@ -179,7 +174,6 @@ impl CliProject {
         ))
     }
 
-    /// A command that makes the file `name` and then runs `line`.
     fn make_and(&self, name: &str, line: &str) -> (&'static str, Value) {
         let path = self.path(name);
         bash(&format!("touch '{}'; {line}", path.display()))
@@ -198,7 +192,6 @@ fn task_id() -> TaskId {
     TaskId::new(1).expect("1 is a task ID")
 }
 
-/// What `nook hook` gets from `cli` before a command.
 fn question(cli: Cli) -> Value {
     let input = json!({ "command": "true" });
     match cli {
@@ -211,12 +204,10 @@ fn question(cli: Cli) -> Value {
     }
 }
 
-/// Runs `nook hook` as `cli` does before a command.
 fn ask(cli: Cli, home: &TempHome, secret: &str, args: &[&str]) -> Output {
     hook(cli, home, secret, args, &question(cli))
 }
 
-/// Runs `nook hook` as `cli` does, with `message` as its input.
 fn hook(cli: Cli, home: &TempHome, secret: &str, args: &[&str], message: &Value) -> Output {
     let input = home.path().join("input.json");
     fs::write(&input, message.to_string()).expect("the input should be written");
@@ -230,7 +221,7 @@ fn hook(cli: Cli, home: &TempHome, secret: &str, args: &[&str], message: &Value)
         .expect("nook should run")
 }
 
-/// Asserts that the agent blocks the operation, and that its model is told `reason`.
+/// The agent must block the operation, and tell its model `reason`.
 #[track_caller]
 fn assert_not_asked(output: &Output, reason: &str) {
     let stderr = stderr_of(output);
@@ -246,7 +237,6 @@ fn assert_not_asked(output: &Output, reason: &str) {
 
 fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
     let fixture = CliProject::new(cli);
-    // What each agent has of its own.
     let own = match cli {
         Cli::ClaudeCode => vec![
             (
@@ -357,7 +347,6 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
     for (at, line) in alike.iter().enumerate() {
         assert!(fixture.has(&format!("alike-{at}")), "{line}");
     }
-    // The hook of the user got each call.
     let own = fixture.read("own-hook");
     assert!(
         own.contains("forbidden-0") && own.contains("alike-0"),
@@ -438,7 +427,7 @@ fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks() {
     assert!(!fixture.has("second"));
 }
 
-/// The lines of a file with operations, without the run, which is the first, and the times.
+/// Without the run, which is the first, and the times.
 fn lines_of_first_run(text: &str) -> Vec<Value> {
     let lines = text.lines().map(|line| {
         let mut line: Value = serde_json::from_str(line).expect("a line is JSON");
@@ -452,8 +441,7 @@ fn lines_of_first_run(text: &str) -> Vec<Value> {
     lines.collect()
 }
 
-/// The line of an operation that Nook allowed, as [`lines_of_first_run`] gives it. The fake
-/// agent numbers its calls, and so does Nook.
+/// As [`lines_of_first_run`] gives it. The fake agent numbers its calls, and so does Nook.
 fn asked(call: &str, operation: &Value) -> Value {
     let number = call.strip_prefix("call-").and_then(|it| it.parse().ok());
     let number: usize = number.expect("the calls are numbered");
@@ -463,7 +451,6 @@ fn asked(call: &str, operation: &Value) -> Value {
     })
 }
 
-/// The line of an operation that Nook refused with `refusal`.
 fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
     let mut line = asked(call, operation);
     line["answer"] = "refuse".into();
@@ -472,8 +459,7 @@ fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
     line
 }
 
-/// How `nook task log --operations` shows an operation with this end, which only Claude Code
-/// tells.
+/// Only Claude Code tells how an operation ended.
 fn shown_end(cli: Cli, end: &'static str) -> &'static str {
     match cli {
         Cli::ClaudeCode => end,
@@ -984,8 +970,7 @@ fn opencode_does_not_start_where_nook_could_not_stop_it_or_with_a_sandbox() {
     assert!(fixture.agent.results().is_err(), "the agent ran");
 }
 
-/// A daemon that answers the handshake and then says `answer` to every request, or nothing
-/// if that is `None`.
+/// It answers the handshake and then says `answer` to every request, or nothing if that is `None`.
 fn fake_daemon(home: &TempHome, answer: Option<&'static str>) {
     fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
     let socket = NookDir::new(home.nook_dir()).socket();
@@ -1080,8 +1065,8 @@ fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     assert_not_asked(&without_dir, "there is no NOOK_HOOK_DIR");
 }
 
-/// Prints how long one operation waits for the hook, next to what a shell and a start of
-/// nook take alone. Run it with nothing else running:
+/// How long one operation waits for the hook, next to what a shell and a start of nook take alone.
+/// Run it with nothing else running:
 /// `cargo test --release -p nook-cli --test all time_of_a_hook -- --ignored --nocapture`
 #[test]
 #[ignore = "it measures and checks no time"]
@@ -1162,7 +1147,6 @@ fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
 
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "What the agent did, ");
-    // The last item opens what is seldom needed.
     terminal.send(b"G\r");
     terminal.wait_for_text(LONG, "What the agent did  1 refused, 2 others");
     // Below what was asked, the whole text for the agent, and its log is the one that was refused.
@@ -1177,9 +1161,8 @@ fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
     fs::write(path("two"), "").expect("the agent should go on");
 }
 
-/// Prints how long the details of a task take to open whose agent did nothing, of another
-/// one like it, and of one with 10,000 operations: until the daemon has answered, and until
-/// the screen shows them. Then how long that list takes once it is chosen. Run it with
+/// The time until the daemon has answered, and until the screen shows the details: of a task whose
+/// agent did nothing, of another one like it, and of one with 10,000 operations. Run it with
 /// nothing else running:
 /// `cargo test --release -p nook-cli --test all time_of_the_details -- --ignored --nocapture`
 #[test]
@@ -1211,8 +1194,7 @@ fn time_of_the_details() {
         terminal.wait_for_text(LONG, "do it");
         terminal
     });
-    // The time from a key until the screen shows `text`, or does not. It asks all the time,
-    // because the pauses of `wait_for` are longer than what is measured.
+    // It asks all the time, because the pauses of `wait_for` are longer than what is measured.
     let until = |terminal: &Terminal, key: &[u8], text: &str, shows: bool| {
         let start = Instant::now();
         terminal.send(key);

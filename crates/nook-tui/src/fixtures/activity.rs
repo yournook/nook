@@ -1,5 +1,3 @@
-//! What is quiet, and agents that wait for the user.
-
 use std::time::Duration;
 
 use nook_protocol::activity::Activity;
@@ -9,7 +7,6 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 use super::*;
 use crate::app::{App, Update};
 
-/// What runs, which has printed nothing for `seconds`.
 fn activity(seconds: u64, waits_for_user: bool) -> Activity {
     Activity {
         last_output: Some(now() - Duration::from_secs(seconds)),
@@ -18,13 +15,12 @@ fn activity(seconds: u64, waits_for_user: bool) -> Activity {
     }
 }
 
-/// `overview`, in which what runs has printed nothing for `seconds`.
 pub(crate) fn quiet_for(mut overview: Task, seconds: u64) -> Task {
     overview.activity = Some(activity(seconds, false));
     overview
 }
 
-/// Task `id` with a conversation of ten minutes, in which it is the user's turn.
+/// It is the user's turn.
 pub(crate) fn waits_for_the_user(id: u64) -> Task {
     let mut overview = task(id, TaskState::Running, "the worktree is ready", 600);
     overview.interactive = true;
@@ -32,8 +28,6 @@ pub(crate) fn waits_for_the_user(id: u64) -> Task {
     overview
 }
 
-/// Tells the app that the agent of task `id` printed something `seconds` ago, and
-/// whether it waits for the user.
 pub(crate) fn act(app: &mut App, id: u64, seconds: u64, waits_for_user: bool) {
     let message = Response::Activity(TaskActivity {
         task: TaskId::new(id).unwrap(),
@@ -42,8 +36,7 @@ pub(crate) fn act(app: &mut App, id: u64, seconds: u64, waits_for_user: bool) {
     from_daemon(app, Update::Message(message));
 }
 
-/// The board of [`like_the_design`] with a conversation about task 18 that waits for the
-/// user, an agent that is quiet beside one that is not, and a gate that is quiet.
+/// The conversation about task 18 waits for the user. One agent and one gate are quiet.
 pub(crate) fn like_the_design_and_quiet() -> Vec<Task> {
     let (mut tasks, _) = like_the_design();
     // Task 18 has its slot.

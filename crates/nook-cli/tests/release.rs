@@ -1,6 +1,5 @@
-//! Tests of `scripts/release.sh`, which makes the files of a release, and of
-//! `scripts/install.sh`, which installs nook from them. No test uses the network: the files
-//! come from a directory, a server of the test, or a fake `curl`.
+//! Tests of `scripts/release.sh` and `scripts/install.sh`. No test uses the network: the files come
+//! from a directory, a server of the test, or a fake `curl`.
 
 use std::env::consts::{ARCH, OS};
 use std::fs;
@@ -49,8 +48,7 @@ fn names_in(directory: &Path) -> Vec<String> {
     names
 }
 
-/// A home with the files of a release in `files`, programs that come first in `PATH` in
-/// `bin`, and a directory for temporary files.
+/// The files of a release are in `files`, and programs that come first in `PATH` in `bin`.
 struct Machine {
     home: TempHome,
 }
@@ -116,7 +114,6 @@ impl Machine {
         succeeded(&self.release(&["assemble", "files"]));
     }
 
-    /// Makes `uname` say that this is another system.
     fn runs_on(&self, system: &str, machine: &str) {
         let uname =
             format!("#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; esac\n");
@@ -138,7 +135,6 @@ impl Machine {
         self.path(".local/bin/nook")
     }
 
-    /// Puts an old nook where the script installs, and returns its text.
     fn install_an_old_one(&self) -> &'static str {
         let old = "#!/bin/sh\necho nook 0.0.1\n";
         fs::create_dir_all(self.path(".local/bin")).expect("the directory should be created");
@@ -146,7 +142,6 @@ impl Machine {
         old
     }
 
-    /// Runs `script`, which has to fail and say `says`, and checks that it changed nothing.
     #[track_caller]
     fn assert_refused(&self, script: &mut Command, says: &str) {
         let old = self.install_an_old_one();
@@ -562,8 +557,8 @@ fn the_tag_has_to_be_the_version() {
     }
 }
 
-/// A repository with the script and two commits, and `gh` as a program that records how it
-/// is called. It says that there is a release only if there is a file `released`.
+/// The program `gh` records how it is called. It says that there is a release only if there is a
+/// file `released`.
 fn repository(machine: &Machine) -> TestRepo {
     let repo = TestRepo::init(machine.path("repo"));
     for (name, from) in [("scripts/release.sh", RELEASE), ("Cargo.toml", CARGO_TOML)] {

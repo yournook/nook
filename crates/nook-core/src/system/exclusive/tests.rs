@@ -13,7 +13,6 @@ fn holder(project: &str, id: u64) -> Holder {
 fn the_turn_goes_to_the_one_that_came_first() {
     let line = Line::default();
     let first = line.join(holder("app", 1));
-    // The same ID in another project is another task.
     let second = line.clone().join(holder("web", 1));
     let third = line.join(holder("app", 2));
 
@@ -25,7 +24,6 @@ fn the_turn_goes_to_the_one_that_came_first() {
     assert_eq!(second.waits_for(), None);
     assert_eq!(third.waits_for(), Some(holder("web", 1)));
 
-    // It comes again, after the one that waits.
     let again = line.join(holder("app", 1));
     drop(second);
     assert_eq!(third.waits_for(), None);

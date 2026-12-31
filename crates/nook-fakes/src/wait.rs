@@ -25,7 +25,6 @@ impl Test {
         test_kill_process(self.0).is_ok()
     }
 
-    /// Goes on once `is_over`, and ends this process if the test is gone before.
     pub(crate) fn wait_until(self, is_over: impl Fn() -> bool) {
         while !is_over() {
             if !self.is_there() {

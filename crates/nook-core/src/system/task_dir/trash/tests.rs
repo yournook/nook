@@ -4,7 +4,6 @@ use nook_test_support::TempHome;
 
 use super::*;
 
-/// The directory `7` for the temporary files of a task, in a home of its own.
 struct Own(TempHome);
 
 impl Own {
@@ -18,7 +17,6 @@ impl Own {
         self.0.path().join(path)
     }
 
-    /// Makes a file with everything above it.
     fn write(&self, path: &str) {
         let path = self.path(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -41,7 +39,6 @@ impl Own {
         all_kept(&self.path("7"))
     }
 
-    /// Moves the directory `name`, with a file in it, to `trash`.
     fn take(&self, trash: &mut Trash, name: &str) -> String {
         self.write(&format!("{name}/file"));
         let from = open(self.0.path(), NO_LINK, Mode::empty()).unwrap();
@@ -49,7 +46,6 @@ impl Own {
     }
 }
 
-/// As a daemon leaves it that is killed.
 #[test]
 fn the_next_one_deletes_what_is_cleared_and_keeps_the_rest_for_good() {
     let own = Own::new();
@@ -121,11 +117,9 @@ fn what_cannot_be_moved_to_where_it_stays_is_not_deleted_either() {
     let says = format!("could not move {} to where it stays", place.display());
     assert!(log.contains(&says), "{log}");
     assert_eq!(stuck(), [&*place]);
-    // Nobody decided about this one either.
     own.write("7/.nook-reclaimed-z/5/file");
 
     trash.delete().unwrap();
-    // The next one can still be used.
     own.trash().delete().unwrap();
 
     assert!(place.join("file").exists());
@@ -141,7 +135,6 @@ fn what_cannot_be_moved_to_where_it_stays_is_not_deleted_either() {
     assert_eq!(stuck(), Vec::<PathBuf>::new());
 }
 
-/// A program of the task can write in the directory.
 #[test]
 fn what_only_has_the_name_of_a_trash_is_none() {
     let own = Own::new();
@@ -176,7 +169,7 @@ fn a_new_one_takes_a_name_that_is_free() {
     );
 }
 
-/// Whoever made it does not hold the lock any more while it deletes.
+/// Whoever made the trash holds no lock while it deletes.
 #[test]
 fn one_that_is_gone_meanwhile_is_not_stuck() {
     let own = Own::new();
@@ -202,7 +195,6 @@ fn a_person_finds_what_is_kept_until_it_is_gone() {
     fs::remove_dir_all(own.path("7.kept/2")).unwrap();
     assert_eq!(own.kept(), [own.path("7.kept/10")]);
 
-    // Nobody can tell what is there.
     fs::remove_dir_all(own.path("7.kept")).unwrap();
     own.write("7.kept");
     assert_eq!(own.kept(), [own.path("7.kept")]);

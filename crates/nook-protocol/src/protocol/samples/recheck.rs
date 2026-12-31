@@ -1,5 +1,3 @@
-//! The examples of the messages of `recheck`.
-
 use std::time::Duration;
 
 use crate::limit::GateLimit;

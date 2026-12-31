@@ -1,6 +1,5 @@
-//! Projects that are stopped while an agent gets ready, and in which a person changes something
-//! before they start them again. The agent is not to blame for that, and it finds what is there
-//! then.
+//! A person changes something while a project is stopped and an agent gets ready. The agent is not
+//! to blame for that.
 
 use std::cell::RefCell;
 use std::fs;
@@ -19,38 +18,30 @@ use crate::system::lock::ProjectLock;
 
 const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
-/// The account of the agent, as in the file with all of them.
 const ACCOUNT: &str = "[chosen]\nclaude-code = \"0000000a\"\n\
                        [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
-/// The file for which the agent waits in its last conversation.
+/// The agent waits for this file in its last conversation.
 const AGENT: &str = "agent";
 
-/// What the start of the agent waits for when the project is stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
-    /// Its account, which is being removed.
     Account,
-    /// The lock of the project, to look at the branches and the settings.
     Snapshot,
-    /// An agent that is about to say that it does not know its last conversation.
     Anew,
 }
 
-/// The project `app`, whose agent is a script that notes in `started` that it has begun.
 struct Fixture {
-    /// What the script waits for. It is dropped first, so nothing waits for it longer than the test.
+    /// This is dropped first, so nothing waits for it longer than the test.
     silent: RefCell<Option<SilentFile>>,
     app: App,
     id: TaskId,
 }
 
 impl Fixture {
-    /// Its task has no worktree yet, and starts with a retry.
     fn new() -> Self {
         Self::with_task(false)
     }
 
-    /// The same with a task that is a conversation if it is `interactive`.
     fn with_task(interactive: bool) -> Self {
         let home = TempHome::new();
         let at = |name: &str| format!("'{}'", home.path().join(name).display());
@@ -64,8 +55,8 @@ impl Fixture {
             at("fails"),
         );
         write_executable(&home.path().join("agent.sh"), &agent);
-        // The scripts are named as the worktree sees them, because the path of the home must not be
-        // in a commit, see `TempHome::copy_of`.
+        // The path is relative, because that of the home must not be in a commit, see
+        // `TempHome::copy_of`.
         let toml = "[retry]\nmax = 1\nwait = \"1h\"\n\
              [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"../../../../agent.sh\"\n\
              args = [\"--\", \"{prompt}\"]\ninteractive_args = [\"--\", \"{prompt}\"]\n\
@@ -86,12 +77,10 @@ impl Fixture {
         Self { silent, app, id }
     }
 
-    /// Lets the agent of the last conversation go on.
     fn go_on(&self) {
         self.silent.take();
     }
 
-    /// Ends the removal of the account, if one is `unfinished`.
     fn unlock_account<T>(&self, unfinished: &mut Option<T>) {
         if let Some(unfinished) = unfinished.take() {
             fs::write(self.app.nook.accounts_file(), ACCOUNT).unwrap();
@@ -107,7 +96,6 @@ impl Fixture {
         self.at(name).exists()
     }
 
-    /// Lets the task run once to its end. The agent changes nothing, and fails if it `fails`.
     async fn run_once(&self, fails: bool) -> Task {
         if fails {
             fs::write(self.at("fails"), "").unwrap();
@@ -124,7 +112,6 @@ impl Fixture {
         retry.await.unwrap();
     }
 
-    /// Lets the last agent have a conversation that it does not know anymore when it is to go on.
     fn had_a_conversation(&self) {
         let record = self.at("record");
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
@@ -136,7 +123,6 @@ impl Fixture {
         store.record_session(self.id, session).unwrap();
     }
 
-    /// Lets Nook retry the task by itself now, in the conversation of its last agent.
     async fn retry_by_itself(&self) {
         self.had_a_conversation();
         let mut store = self.app.open_store();
@@ -158,9 +144,8 @@ impl Fixture {
         start.await.unwrap();
     }
 
-    /// Lets the agent get ready, stops the project while that waits for what `at` says, and lets it
-    /// go on. The user talks to the agent if `talks`, after an earlier run. Returns once the
-    /// task waits for the start of its project.
+    /// Stops the project while the agent waits for what `at` says. The user talks to it if `talks`,
+    /// after an earlier run. Returns once the task waits for the start of its project.
     async fn stop_at(&self, at: At, talks: bool) {
         let (scheduler, project) = (&self.app.scheduler, &self.app.project);
         if talks {
@@ -196,7 +181,6 @@ impl Fixture {
             if at == At::Snapshot {
                 lock = Some(ProjectLock::acquire(&self.app.nook.project_lock(project)).unwrap());
                 self.unlock_account(&mut removal);
-                // It gets that just before.
                 let has_account = || scheduler.0.accounts.users() > 0;
                 until("the agent has its account", has_account).await;
             }
@@ -220,8 +204,6 @@ impl Fixture {
         assert_eq!(self.task().state, state, "{at:?} {talks}");
     }
 
-    /// What a person can do in a stopped project: change a setting of Git, make a branch, and
-    /// write into the worktree.
     fn change(&self) {
         let repo = &self.app.repo;
         repo.git(&["config", "core.hooksPath", "hooks"]);
@@ -233,7 +215,6 @@ impl Fixture {
         self.app.open_store().task(self.id).unwrap()
     }
 
-    /// The texts that were for an agent.
     fn texts(&self) -> Vec<String> {
         let events = self.app.open_store().events(self.id).unwrap().into_iter();
         let texts = events.filter_map(|recorded| match recorded.event {
@@ -243,7 +224,6 @@ impl Fixture {
         texts.collect()
     }
 
-    /// Whether the task is as it was before the last run, because nothing happened in that.
     fn went_back(&self) -> bool {
         let events = self.app.open_store().events(self.id).unwrap().into_iter();
         let mut changes = events.rev().filter_map(|recorded| match recorded.event {
@@ -253,7 +233,6 @@ impl Fixture {
         changes.next().unwrap().back_from.is_some()
     }
 
-    /// The names of the refs and settings that changed in the last run, as Nook recorded it.
     fn blamed_for(&self) -> Vec<String> {
         let history = self.app.open_store().history(self.id).unwrap();
         { history.runs.last().unwrap().ref_changes.iter() }
@@ -262,8 +241,6 @@ impl Fixture {
     }
 }
 
-/// Lets the project be stopped at `at` and a person change what they want, and checks that the
-/// agent starts after that and is not blamed.
 async fn starts_after_a_stop(at: At, talks: bool) {
     let fixture = Fixture::new();
     fixture.stop_at(at, talks).await;
@@ -274,13 +251,10 @@ async fn starts_after_a_stop(at: At, talks: bool) {
     let ended = fixture.app.end(fixture.id).await;
 
     assert_eq!(fixture.blamed_for(), Vec::<String>::new(), "{at:?} {talks}");
-    // Its checks pass, and only that it ran no hook needs a person.
     assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
-    // Nobody wrote anything in the conversation, and the file of the person is no change by it.
     assert_eq!(fixture.went_back(), talks, "{}", ended.reason);
     let started = fs::read_to_string(fixture.at("started")).unwrap();
     assert_eq!(started, "x\n", "{at:?} {talks}");
-    // Also if the project was stopped since the last conversation was found to be gone.
     let history = fixture.app.open_store().history(fixture.id).unwrap();
     let began = history.began_again();
     let says = "its conversation could not go on, so the agent started a new one: ";
@@ -288,7 +262,6 @@ async fn starts_after_a_stop(at: At, talks: bool) {
     assert_eq!(is_said, at == At::Anew, "{at:?} {talks}: {began:?}");
 }
 
-/// Nothing happened in the conversation, so it is as if there had been none.
 #[tokio::test]
 async fn a_conversation_that_waits_for_the_start_of_its_project_goes_back_if_it_is_stopped() {
     let fixture = Fixture::new();
@@ -303,8 +276,6 @@ async fn a_conversation_that_waits_for_the_start_of_its_project_goes_back_if_it_
     assert!(!fixture.has("started"));
 }
 
-/// Nobody wrote anything in the conversation, so a task that was dropped is dropped again, and its
-/// worktree is removed.
 #[tokio::test]
 async fn a_dropped_task_is_dropped_again_after_a_silent_conversation() {
     let fixture = Fixture::with_task(true);
@@ -338,7 +309,6 @@ async fn an_agent_starts_in_a_new_conversation_only_after_the_start_of_its_proje
     starts_after_a_stop(At::Anew, false).await;
 }
 
-/// The agent whose conversation was gone started, but it did not get anything.
 #[tokio::test]
 async fn what_the_user_wrote_stays_if_the_task_is_stopped_before_a_new_conversation_starts() {
     let fixture = Fixture::new();
@@ -356,8 +326,7 @@ async fn what_the_user_wrote_stays_if_the_task_is_stopped_before_a_new_conversat
     assert!(!fixture.has("started"));
 }
 
-/// The user writes a text for a resume, and wants a retry if that cannot be. The conversation turns
-/// out to be gone, and the task `is_stopped` before the next agent of the run starts, or not.
+/// The task `is_stopped` before the next agent of the run starts, or not.
 #[tokio::test]
 async fn a_text_for_a_conversation_that_is_gone_reaches_the_next_agent_once_and_is_asked_once() {
     const TEXT: &str = "Keep the old name.";
@@ -382,14 +351,12 @@ async fn a_text_for_a_conversation_that_is_gone_reaches_the_next_agent_once_and_
             stop.await.unwrap();
             fixture.app.end(fixture.id).await;
             let history = fixture.app.open_store().history(fixture.id).unwrap();
-            // The first agent failed without a word to Nook, so the first prompt is in doubt too.
             assert_eq!(history.undelivered.prompts(), ["Do it.", TEXT]);
             scheduler.start_project(project.clone()).await.unwrap();
             fixture.retry().await;
         }
         fixture.app.end(fixture.id).await;
 
-        // One text for the agent whose conversation was gone, and one for the next one.
         let texts = fixture.texts().split_off(before);
         let counts: Vec<_> = texts.iter().map(|it| it.matches(TEXT).count()).collect();
         assert_eq!(counts, [1, 1], "{is_stopped}: {texts:?}");
@@ -418,7 +385,6 @@ async fn what_a_person_changes_in_a_stopped_project_is_not_from_the_task_also_af
 
         assert_eq!(fixture.task().state, TaskState::Error, "{at:?}");
         assert_eq!(fixture.blamed_for(), Vec::<String>::new(), "{at:?}");
-        // Nook can retry the task only if it had an agent, also if that lost its conversation.
         let failure = (at == At::Anew).then_some(Failure::Agent);
         assert_eq!(fixture.task().retries.failure(), failure, "{at:?}");
     }

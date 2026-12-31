@@ -40,7 +40,6 @@ fn a_merged_task_that_is_open_needs_a_person_unless_the_first_try_to_close_it_fa
     assert_eq!(needs(Some(NotClosed::MayPass)), "[]");
     let fails = NotClosed::Fails("busy".to_owned());
     assert_eq!(needs(Some(fails.clone())), "[NotClosed(\"busy\")]");
-    // It says nothing about a pull request that is open.
     let mut open = merged(Some(fails));
     open.pull_request_status = None;
     assert!(!open.needs_person());

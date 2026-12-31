@@ -1,8 +1,7 @@
 //! The way down into directories that a task can have made as deep as it likes.
 //!
-//! The daemon can have only some files open, 256 on macOS, and needs them for all projects. So only
-//! the last directories of the way stay open. One further up is opened again on the way back, and
-//! has to be the same one as before.
+//! The daemon can have only some files open, 256 on macOS, so only the last directories of the way
+//! stay open. One further up is opened again on the way back, and has to be the same one as before.
 
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString};
@@ -13,7 +12,7 @@ use rustix::io::Errno;
 
 use crate::system::delete::NO_LINK;
 
-/// How many directories stay open. Hardly any project is deeper.
+/// Hardly any project is deeper than this.
 const OPEN: usize = 32;
 
 /// Its device and inode numbers.
@@ -24,7 +23,6 @@ fn identity(dir: impl AsFd) -> Result<Identity, Errno> {
     Ok((i128::from(stat.st_dev), stat.st_ino))
 }
 
-/// Fails with `STALE` if `name` is another directory than `before`, or gone.
 fn open_again(parent: &OwnedFd, name: &CStr, before: Identity) -> Result<OwnedFd, Errno> {
     match openat(parent, name, NO_LINK, Mode::empty()) {
         Ok(dir) if identity(&dir)? == before => Ok(dir),
@@ -33,12 +31,10 @@ fn open_again(parent: &OwnedFd, name: &CStr, before: Identity) -> Result<OwnedFd
     }
 }
 
-/// The way from the directory `top` down to another one in it, or to `top` itself.
 pub(crate) struct Descent<'a> {
     top: &'a OwnedFd,
     names: Vec<(CString, Identity)>,
-    /// The last directories of the way, the deepest one last. Empty if that is `top`, or if it has
-    /// to be opened again.
+    /// The deepest directory is last. Empty at `top`, or if the directory has to be opened again.
     open: VecDeque<OwnedFd>,
 }
 
@@ -51,8 +47,7 @@ impl<'a> Descent<'a> {
         }
     }
 
-    /// Fails if the directory cannot be opened again, with `STALE` if one on the way is gone or
-    /// another one has its name.
+    /// Fails with `STALE` if a directory on the way is gone or another one has its name.
     pub(crate) fn here(&mut self) -> Result<&OwnedFd, Errno> {
         if self.open.is_empty() {
             let mut open = VecDeque::new();
@@ -65,21 +60,18 @@ impl<'a> Descent<'a> {
         Ok(self.open.back().unwrap_or(self.top))
     }
 
-    /// `dir` is `name` in the directory that the way leads to.
     pub(crate) fn enter(&mut self, name: &CStr, dir: OwnedFd) -> Result<(), Errno> {
         self.names.push((name.to_owned(), identity(&dir)?));
         push(&mut self.open, dir);
         Ok(())
     }
 
-    /// Returns the name of the directory that it leaves, or `None` at the top.
     pub(crate) fn leave(&mut self) -> Option<CString> {
         let left = self.open.pop_back();
         let (name, _) = self.names.pop()?;
         if self.open.is_empty()
             && let Some((left, (_, before))) = left.zip(self.names.last())
         {
-            // From the top it would be a long way. That is left for one that somebody has moved.
             self.open.extend(open_again(&left, c"..", *before));
         }
         Some(name)
@@ -103,14 +95,11 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// The name of each directory of [`make_deep`].
     const DEEP: &CStr = c"a-rather-long-name";
 
-    /// So many levels that the daemon cannot have all of them open, and that no system looks up
-    /// their path.
+    /// The daemon cannot have so many directories open, and no system looks up their path.
     pub(crate) const LEVELS: usize = 300;
 
-    /// Makes [`LEVELS`] directories in `dir`, each in the one before, and returns the deepest one.
     pub(crate) fn make_deep(dir: &Path) -> OwnedFd {
         let mut last = open(dir);
         for _ in 0..LEVELS {
@@ -145,7 +134,6 @@ pub(crate) mod tests {
         }
         assert_eq!(way.open.len(), OPEN);
         while let Some(before) = met.pop() {
-            // Each one is open already, so nobody takes the long way from the top.
             assert_eq!(way.open.is_empty(), met.is_empty());
             assert_eq!(identity(way.here().unwrap()).unwrap(), before);
             let left = way.leave();
@@ -169,8 +157,6 @@ pub(crate) mod tests {
         for _ in 0..OPEN + 2 {
             go_down(&mut way);
         }
-        // Only these two are not open now. The second one is somewhere else, and the first one is
-        // found from the top.
         let before = [&first, &second].map(|dir| identity(open(dir)).unwrap());
         fs::rename(&second, home.path().join("moved")).unwrap();
         for _ in 0..OPEN {

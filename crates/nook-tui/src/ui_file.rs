@@ -1,5 +1,5 @@
-//! The settings of `~/.nook/ui.toml` in the terminal UI, which watches that file: a change
-//! applies at once, and the UI says what it took and what is wrong.
+//! The terminal UI watches `~/.nook/ui.toml`: a change applies at once, and the UI says what it
+//! took and what is wrong.
 
 use std::sync::mpsc::Sender;
 use std::thread;
@@ -14,7 +14,6 @@ use crate::app::{App, Bottom};
 use crate::keys::label;
 use crate::ui_settings::{InUse, Look, Said, Setting, UI_FILE, look};
 
-/// How long it is from one look at the file to the next.
 const PAUSE: Duration = Duration::from_millis(500);
 
 /// Tells a change from a file that somebody is still writing.
@@ -25,8 +24,7 @@ struct Watch {
 }
 
 impl Watch {
-    /// Takes in a look, and returns it if the UI has to be told: it is new, and the one before
-    /// found the same.
+    /// A look counts if it is new and the one before found the same.
     fn next(&mut self, now: Look) -> Option<Look> {
         if now != self.last {
             self.last = now;
@@ -40,7 +38,6 @@ impl Watch {
     }
 }
 
-/// Tells `sender` each change of the file after `told`, until the UI is gone.
 pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
     let last = told.clone();
     let mut watch = Watch { told, last };
@@ -64,8 +61,8 @@ impl App {
         }
     }
 
-    /// Uses the file as it is now. What there is to say takes the place only of what was said
-    /// about the file before, because the user may not have read anything else yet.
+    /// What there is to say takes the place only of what was said about the file before, because
+    /// the user may not have read anything else yet.
     pub(crate) fn settings_changed(&mut self, look: &Look) {
         let keys = self.settings.keys().clone();
         let said = self.settings.change(look);
@@ -94,7 +91,7 @@ impl App {
         self.say_what_waited();
     }
 
-    /// What there is to say about the changes of the file that nobody was told yet.
+    /// What nobody was told yet about the changes of the file.
     pub(crate) fn take_about_settings(&mut self) -> Option<Bottom> {
         message(&*self.about_settings.take()?)
     }
@@ -110,7 +107,7 @@ impl App {
     }
 }
 
-/// Whether `text` has `key` as a word, or as two if it is two keys.
+/// As a word, or as two if it is two keys.
 fn names(text: &str, key: &str) -> bool {
     let words = text.split_whitespace();
     let words: Vec<_> = words.map(|it| it.trim_end_matches(['.', ','])).collect();
@@ -118,7 +115,7 @@ fn names(text: &str, key: &str) -> bool {
     !key.is_empty() && words.windows(key.len()).any(|it| it == key)
 }
 
-/// The first thing that is wrong, and how many more there are. One row has no room for all.
+/// One row has no room for all.
 fn first_of(wrong: &[String]) -> Option<String> {
     let (first, others) = wrong.split_first()?;
     let first = one_line(first);
@@ -128,7 +125,6 @@ fn first_of(wrong: &[String]) -> Option<String> {
     })
 }
 
-/// What to say about a change of the file, if anything.
 fn message(said: &Said) -> Option<Bottom> {
     let settings = said.took.iter();
     let settings = settings.map(|(setting, is_on)| format!("{setting} = {is_on}"));

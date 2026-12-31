@@ -1,10 +1,8 @@
 //! Leaving out the answers of a terminal that come too late.
 //!
-//! At the start the UI asks the terminal for its colors, and goes on without them
-//! after a second. A terminal that is slower than that, such as one behind a slow
-//! connection, still answers. `crossterm` does not know these answers and reports
-//! them as keys: `ESC ] 11;rgb:0000/0000/0000 ESC \` is `alt+]`, the characters, and
-//! `alt+\`. The `:` in it would open the command line, and what the user types next
+//! At the start the UI asks the terminal for its colors, and goes on without them after a second.
+//! `crossterm` reports a later answer as keys: `ESC ] 11;rgb:0000/0000/0000 ESC \` is `alt+]`, the
+//! characters, and `alt+\`. The `:` in it would open the command line, and what the user types next
 //! would go there.
 
 use std::collections::VecDeque;
@@ -13,12 +11,10 @@ use std::time::Duration;
 
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
-/// How long the rest of an answer may take after a part of it. An `alt+]` that the
-/// user pressed waits this long too.
+/// How long the rest of an answer may take. An `alt+]` that the user pressed waits this long too.
 const GAP: Duration = Duration::from_millis(50);
 
-/// The next event of the terminal, or `None` if there is none for `within`. Without
-/// `within` it waits as long as it takes.
+/// `None` if there is no event for `within`. Without `within` it waits as long as it takes.
 pub(crate) fn next_event(within: Option<Duration>) -> io::Result<Option<Event>> {
     match within {
         Some(within) if !event::poll(within)? => Ok(None),
@@ -28,7 +24,7 @@ pub(crate) fn next_event(within: Option<Duration>) -> io::Result<Option<Event>> 
 
 pub(crate) struct Events<N> {
     next: N,
-    /// What was read to see whether it is an answer, and is none.
+    /// Was read to see whether it is an answer, and is none.
     unread: VecDeque<Event>,
 }
 
@@ -82,7 +78,7 @@ impl<N: FnMut(Option<Duration>) -> io::Result<Option<Event>>> Events<N> {
     }
 }
 
-/// What the answers for the color of the text and of the background begin with.
+/// For the color of the text and of the background.
 const COLORS: [&str; 2] = ["10;rgb", "11;rgb"];
 
 fn is_color(text: &str) -> bool {
@@ -112,7 +108,6 @@ fn is_bell(event: &Event) -> bool {
         if key.code == KeyCode::Char('g') && key.modifiers == KeyModifiers::CONTROL)
 }
 
-/// The character that `event` types.
 fn character(event: &Event) -> Option<char> {
     match event {
         Event::Key(key) if (key.modifiers - KeyModifiers::SHIFT).is_empty() => key.code.as_char(),

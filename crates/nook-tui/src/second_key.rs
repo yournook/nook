@@ -1,8 +1,7 @@
-//! Two keys one after the other: the first one waits, and the last row names what can follow.
-//! `talk` on the board waits too, for the key that says to whom.
+//! Two keys one after the other. `talk` on the board waits too, for the key that says to whom.
 //!
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
-//! limit, because the row says that it does.
+//! limit, because the last row says that it does.
 
 use crate::app::{App, Bottom};
 use crate::input::Top;
@@ -19,19 +18,17 @@ use crate::ui_settings::{Key, KeyAction, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
-/// What is before the names of those who can be talked to.
 const ASKS: &str = " Talk to ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FirstKey {
-    /// Nothing follows a `talk` without a key, so that only a click answers.
+    /// `None` for a `talk` without a key, which only a click answers.
     key: Option<Key>,
     /// Whether it is `talk`, which asks for one of `to`.
     asks: bool,
     screen: Screen,
     chosen: Chosen,
-    /// Who was there to talk to on the board. What is chosen can change meanwhile, but these keys
-    /// stay with those that the row names.
+    /// What is chosen can change meanwhile, but the keys stay with those that the row names.
     to: Option<TalkTo>,
     /// Whether the question to leave was there, which the same two keys answer.
     leaves: bool,
@@ -53,8 +50,6 @@ impl App {
         }
     }
 
-    /// What `event` begins here, if another key has to follow it. `leaves` is whether the question
-    /// to leave was there.
     pub(crate) fn begins(&self, event: KeyEvent, leaves: bool) -> Option<FirstKey> {
         if self.types_to_the_lead() {
             // Only a click on a button for a key of the lead comes here then.
@@ -78,19 +73,17 @@ impl App {
         }
     }
 
-    /// `talk` on the board asks who it is for.
     pub(crate) fn ask_who_to_talk_to(&mut self) {
         let key = self.keys().of(KeyAction::Talk).first().map(|it| it.first);
         self.bottom = Bottom::Waits(self.first_key(key, true, false));
     }
 
-    /// Whether the window and the board are still those where `first` was pressed.
     fn is_where_it_was(&self, first: &FirstKey) -> bool {
         self.in_front() == first.screen && self.spaces.shown_entry() == first.chosen.shown
     }
 
-    /// What can follow `first` now, with the keys in use. Nothing does if what it was pressed for
-    /// is not there anymore, so that the second key is not for something else.
+    /// Nothing does if what it was pressed for is not there anymore, so that the second key is not
+    /// for something else.
     fn follows(&self, first: &FirstKey) -> Vec<(Key, KeyAction)> {
         let Some(key) = first.key.filter(|_| self.is_where_it_was(first)) else {
             return Vec::new();
@@ -106,7 +99,6 @@ impl App {
         all
     }
 
-    /// Does what `event` does after `first`, if anything.
     pub(crate) fn second_key(&mut self, first: FirstKey, event: KeyEvent) {
         let key = named(event);
         let all = self.follows(&first);
@@ -129,8 +121,7 @@ impl App {
         }
     }
 
-    /// Does what a click does while a first key waits: what a name in the row says, or nothing.
-    /// Returns whether one waited.
+    /// Returns whether a first key waited.
     pub(crate) fn click_after(&mut self, does: &Does) -> bool {
         if self.top() != Top::Waits {
             return false;
@@ -138,7 +129,6 @@ impl App {
         let before = std::mem::replace(&mut self.bottom, Bottom::Keys);
         if let (Bottom::Waits(first), Does::Action(action)) = (before, does) {
             let mut all = self.follows(&first).into_iter();
-            // A name can be clicked without a key too.
             let answers = first.asks
                 && self.is_where_it_was(&first)
                 && TalkTo::has(first.to.as_ref(), *action) == Some(true);
@@ -149,10 +139,8 @@ impl App {
         true
     }
 
-    /// Draws in `row` what can follow `first`.
     pub(crate) fn draw_what_follows(&self, first: &FirstKey, ui: &mut Ui<'_>, mut row: Rect) {
         ui.fill(row, Hue::Panel);
-        // A click beside the names ends it.
         ui.hits.push((row, Does::Nothing));
         let style = ui.theme().fg(Hue::Dim);
         let before = match first.key {

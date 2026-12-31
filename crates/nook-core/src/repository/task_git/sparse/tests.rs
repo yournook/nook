@@ -15,8 +15,8 @@ use crate::repository::bases::Bases;
 use crate::repository::changes::{Changes, Compared};
 use crate::repository::prepared::made::LeftOut;
 
-/// What puts only `app` and the files at the root in the worktree, with cone mode and without.
-/// With a sparse index, that of the worktree has one entry for all of `other`.
+/// Only `app` and the files at the root are in the worktree. With a sparse index, that of the
+/// worktree has one entry for all of `other`.
 pub(super) const MODES: [&[&str]; 3] = [
     &["sparse-checkout", "set", "--cone", "app"],
     &["sparse-checkout", "set", "--cone", "--sparse-index", "app"],
@@ -25,7 +25,6 @@ pub(super) const MODES: [&[&str]; 3] = [
 
 pub(super) const NONE: [&str; 0] = [];
 
-/// A worktree of a repository with the files `code`, `app/code`, and `other/file`.
 pub(super) struct Sparse {
     pub(super) home: TempHome,
     pub(super) repo: TestRepo,
@@ -39,7 +38,6 @@ impl Sparse {
         Self::in_home(home)
     }
 
-    /// With the files that are in `home` already.
     pub(super) fn in_home(home: TempHome) -> Self {
         Self {
             repo: TestRepo::at(home.path().join("repo")),
@@ -48,7 +46,6 @@ impl Sparse {
         }
     }
 
-    /// With what `add` adds to the first commit. It is no copy, so `add` can be anything.
     pub(super) fn with(mode: &[&str], add: impl FnOnce(&TestRepo)) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -85,8 +82,6 @@ impl Sparse {
         TaskGit::open(&self.worktree, self.home.path().join("index")).unwrap()
     }
 
-    /// What differs from the commit before a check, and before the worktree goes, which has to
-    /// be the same.
     pub(super) fn changes(&self) -> Vec<String> {
         let git = self.open();
         let mut changes = git.uncommitted().unwrap().changes;
@@ -140,7 +135,7 @@ fn only_a_file_that_is_outside_and_not_there_is_no_change() {
     }
 }
 
-/// Nook made such an index before it knew about sparse checkouts, and an agent can too.
+/// An older Nook or an agent can have made such an index.
 #[test]
 fn the_bits_in_the_index_of_the_worktree_do_not_count() {
     for mode in MODES {
@@ -161,7 +156,6 @@ fn the_bits_in_the_index_of_the_worktree_do_not_count() {
     }
 }
 
-/// What somebody has staged is nowhere else.
 #[test]
 fn what_is_staged_outside_the_patterns_or_in_conflict_is_a_change() {
     for mode in MODES {
@@ -195,7 +189,6 @@ fn what_is_staged_outside_the_patterns_or_in_conflict_is_a_change() {
     }
 }
 
-/// A commit of the files in the worktree would not have it.
 #[test]
 fn an_index_with_something_that_nothing_else_has_is_not_replaced() {
     for mode in MODES {
@@ -230,7 +223,6 @@ fn an_index_with_something_that_nothing_else_has_is_not_replaced() {
         assert!(error.starts_with("other/theirs is in conflict and "));
         sparse.git(&["reset", "--quiet"]);
 
-        // What is in the worktree counts inside, as without a sparse checkout.
         sparse.write("app/code", "staged\n");
         sparse.git(&["add", "app/code"]);
         sparse.delete("app/code");
@@ -266,7 +258,6 @@ fn patterns_that_cannot_be_read_are_an_error() {
 #[test]
 fn what_a_crash_left_beside_the_index_does_not_matter() {
     let sparse = Sparse::new(MODES[0]);
-    // Something has to be changed in the copy.
     sparse.git(&["read-tree", "--empty"]);
     sparse.git(&["read-tree", "HEAD"]);
     for name in ["own", "own.lock", "paths"] {
@@ -276,7 +267,6 @@ fn what_a_crash_left_beside_the_index_does_not_matter() {
     assert_eq!(sparse.changes(), NONE);
 }
 
-/// Changes the index of the worktree `dir` as `lines` say.
 pub(super) fn index_info(dir: &Path, lines: &str) {
     let input = dir.with_extension("input");
     fs::write(&input, lines).unwrap();
@@ -289,7 +279,6 @@ pub(super) fn index_info(dir: &Path, lines: &str) {
 fn patterns_that_change_or_are_turned_off_count_as_they_are_now() {
     for mode in MODES {
         let sparse = Sparse::new(mode);
-        // The same index is filled again, as during a conversation.
         let git = sparse.open();
         let differing = || {
             git.read("HEAD").unwrap();
@@ -314,7 +303,7 @@ fn patterns_that_change_or_are_turned_off_count_as_they_are_now() {
         ]);
         fs::write(&patterns, "/*\n").unwrap();
         assert_eq!(sparse.changes(), [" D other/file"]);
-        // With no file inside, Git prints none, and says so with its status.
+        // With no file inside, Git says so with its status.
         fs::write(&patterns, "/none\n").unwrap();
         for path in ["code", "app/code"] {
             sparse.delete(path);
@@ -323,7 +312,7 @@ fn patterns_that_change_or_are_turned_off_count_as_they_are_now() {
     }
 }
 
-/// Git prints the path of a file as it is, and a name can be one that no file can have here.
+/// Git prints a path as it is, and a name can be one that no file can have here.
 #[test]
 fn a_file_with_an_unusual_name_outside_the_patterns_is_no_change() {
     let long = "x".repeat(300);
@@ -349,7 +338,6 @@ fn a_file_with_an_unusual_name_outside_the_patterns_is_no_change() {
     }
 }
 
-/// `name` as Git reads it in quotes, with each byte as a number.
 fn quoted(name: &[u8]) -> String {
     let bytes: Vec<_> = name.iter().map(|byte| format!("\\{byte:03o}")).collect();
     format!("\"{}\"", bytes.concat())
@@ -364,12 +352,10 @@ fn what_is_in_the_place_of_a_directory_outside_the_patterns_is_a_change() {
         assert_eq!(sparse.changes(), ["?? other"]);
         sparse.delete("other");
 
-        // Behind it, there is a file with this name.
         symlink("app", &other).unwrap();
         assert_eq!(sparse.changes(), ["?? other"]);
         sparse.delete("other");
 
-        // Nobody can tell what is behind it.
         symlink("other", &other).unwrap();
         let error = sparse.open().uncommitted().unwrap_err().to_string();
         assert!(error.starts_with("could not use "), "{error}");
@@ -377,13 +363,12 @@ fn what_is_in_the_place_of_a_directory_outside_the_patterns_is_a_change() {
     }
 }
 
-/// Git reads only a file that is as new as the index, which the copy of the index must not hide.
+/// Git reads only a file that is as new as the index, which the copy must not hide.
 #[test]
 fn a_change_within_the_second_of_the_index_is_seen() {
     let sparse = Sparse::new(MODES[0]);
     let file = sparse.worktree.join("code");
     let index = sparse.git(&["rev-parse", "--path-format=absolute", "--git-path", "index"]);
-    // Until all three are in the same second.
     let second = loop {
         sparse.write("code", "x\n");
         let before = fs::metadata(&file).unwrap().ctime();
@@ -429,7 +414,7 @@ fn a_conversation_sees_only_what_changed_in_a_sparse_checkout() {
     }
 }
 
-/// As for a gate before the agent ends, whose git gets its input in another way.
+/// The git of a gate before the agent ends gets its input in another way.
 #[test]
 fn a_sparse_checkout_is_compared_also_in_a_process_group() {
     let sparse = Sparse::new(MODES[0]);
@@ -443,7 +428,6 @@ fn a_sparse_checkout_is_compared_also_in_a_process_group() {
     });
 }
 
-/// As when the task gets newer changes of the tasks that it is built on.
 #[test]
 fn the_branch_of_a_sparse_checkout_moves_on() {
     for mode in MODES {
@@ -454,7 +438,6 @@ fn the_branch_of_a_sparse_checkout_moves_on() {
         }
         let newer = sparse.repo.commit("newer");
 
-        // The merge would overwrite this.
         sparse.write("other/file", "mine\n");
         sparse.open().move_to(&newer).unwrap_err();
         let file = sparse.worktree.join("other/file");
@@ -512,7 +495,6 @@ fn a_sparse_checkout_with_submodules_is_compared_and_committed() {
     assert_eq!(matches(), Ok(()));
 
     repo.git(&["sparse-checkout", "set", "--no-cone", "/*", "!/sub"]);
-    // Git leaves one that is filled in.
     assert!(repo.path().join("sub/file").exists());
     repo.write("sub/file", "y\n");
     assert_eq!(fixture.changes(), [" M sub/file"]);

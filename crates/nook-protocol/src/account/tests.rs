@@ -1,5 +1,3 @@
-//! The accounts without a daemon, with a fake agent that signs in and out.
-
 use super::{AccountId, AccountName, DEFAULT};
 
 fn name(name: &str) -> AccountName {

@@ -1,5 +1,3 @@
-//! Deleting the logs of closed tasks.
-
 #[cfg(test)]
 mod tests;
 
@@ -14,13 +12,13 @@ use crate::records::task_log;
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::lock::ProjectLock;
 
-/// How many closed tasks of a project keep their logs and their diff. Those that were closed
-/// before them lose both, so that the files of a project do not grow for ever.
+/// The other closed tasks lose their logs and their diff, so that the files of a project do not
+/// grow for ever.
 const KEPT: usize = 20;
 
 impl Scheduler {
-    /// Deletes the logs and the diffs of all closed tasks of `project` but the [`KEPT`] that were
-    /// closed last. If something else has the lock of the project, the next look does it.
+    /// All closed tasks but the [`KEPT`] that were closed last keep none. If something else has the
+    /// lock of the project, the next look does it.
     pub(super) fn delete_old_logs(&self, project: &ProjectName) -> Result<(), Error> {
         let nook = &self.0.nook;
         // A retry of a dropped task takes the lock too.
@@ -44,9 +42,8 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Deletes the logs of task `id`, or of every closed task of `project` if
-    /// `id` is `None`. Returns the tasks that had logs, ordered by ID. The
-    /// recorded events are kept.
+    /// Deletes those of every closed task if `id` is `None`. Returns the tasks that had logs,
+    /// ordered by ID. The recorded events are kept.
     pub async fn delete_logs(
         &self,
         project: ProjectName,
@@ -56,8 +53,7 @@ impl Scheduler {
         let nook = self.0.nook.clone();
         let name = project.clone();
         self.with_store(&project, move |store| {
-            // A retry of a dropped task takes the lock too, so no process writes to
-            // the logs of a task that is closed here.
+            // A retry of a dropped task takes the lock too, so no process writes to the logs.
             let _lock = ProjectLock::acquire(&nook.project_lock(&name))?;
             let closed = if let Some(id) = id {
                 let state = store.task(id)?.state;

@@ -47,7 +47,6 @@ fn git_is_asked_again_until_a_new_worktree_is_whole_or_for_a_moment() {
     }
 }
 
-/// Whoever waits for the answer would wait for all pauses.
 #[test]
 fn git_is_not_asked_again_if_it_fails_for_another_reason() {
     let home = TempHome::new();

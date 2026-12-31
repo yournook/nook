@@ -1,5 +1,3 @@
-//! The task has the same files as its base commit.
-
 use nook_protocol::event::{Signal, SignalKind};
 
 use super::Facts;

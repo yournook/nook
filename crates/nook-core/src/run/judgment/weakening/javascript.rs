@@ -1,12 +1,9 @@
-//! The changes to the test files of JavaScript and TypeScript, for each framework.
-
 use nook_protocol::event::SignalKind;
 
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, check_rows, ends, first, nothing, put};
 use super::{Change, blocks, found, lines, to_the_end};
 
-/// A file of `tests/fixtures/weakening/javascript/`. All of them were written for this test,
-/// in the style of real ones.
+/// A file of `tests/fixtures/weakening/javascript/`.
 macro_rules! file {
     ($path:literal) => {
         &[(
@@ -46,7 +43,6 @@ fn has_f(line: &str) -> bool {
     starts(line, &["it", "describe("])
 }
 
-/// A test with a name in quotes and no rows.
 fn is_plain(line: &str) -> bool {
     starts(line, &["it(\"", "test(\""])
 }
@@ -91,7 +87,6 @@ fn letter(letter: char) -> impl Fn(&str) -> String {
     }
 }
 
-/// Leaves only `test("name")` of a test, with `word` after the name of the function.
 fn only_the_name(word: &'static str) -> impl Fn(&[&str]) -> String {
     move |lines| {
         let (name, _) = lines[0].split_once("\", ").expect("a name and a function");
@@ -118,8 +113,7 @@ fn renamed(line: &str) -> String {
     format!("{before}now {name}")
 }
 
-/// Makes the changes that every framework has to the file with so many `tests`, `groups`,
-/// and `assertions`, and those of `weaker` and `harmless`, and checks the signals.
+/// The numbers are how many the file has.
 fn check(
     files: &'static [(&'static str, &'static str)],
     [tests, groups, assertions]: [usize; 3],
@@ -206,7 +200,6 @@ fn every_way_to_weaken_or_focus_a_test_of_jest_gives_a_signal() {
     ];
     let one_row = put("[[1, 3]]", "[[1, 3], [2, 6], [0, 0]]");
     let harmless: Vec<(_, Change)> = vec![
-        // Rows are only data, as in a table of Go.
         (
             "fewer rows",
             lines(|line| line.contains("it.each("), one_row),
@@ -408,7 +401,6 @@ fn tests_whose_name_is_a_variable_are_told_apart_by_their_code_and_then_by_their
             [&three, &String::new()],
             &["the test name was removed from a.test.js:1"],
         ),
-        // Both have other code, so only their places tell which is which.
         ([&one, &one], [&test("two", 1), &test("four", 1)], &[]),
         (
             [&one, &three],

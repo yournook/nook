@@ -1,4 +1,4 @@
-//! The parts of the text that an agent gets, and the prompt of a task in the event store.
+//! The parts of the text that an agent gets.
 
 use nook_protocol::event::Event;
 use nook_protocol::requests::Requests;
@@ -13,22 +13,19 @@ pub use nook_protocol::prompt::*;
 
 pub(crate) mod parts;
 
-/// How long everything that the user asked for can be, in bytes. The agent gets it as one argument
-/// of its program, and `ARGUMENT` is what Linux allows for one. The rest is for what Nook and the
-/// settings of the agent put around it.
+/// How many bytes everything has that the user asked for. The agent gets it as one argument, and
+/// `ARGUMENT` is what Linux allows for one. The rest is for what Nook and the settings of the agent
+/// put around it.
 pub const LONGEST_TEXT: usize = 120 * 1024;
 
-/// How many texts the user can write before the headings that they get count too. So many
-/// headings are in the rest.
+/// The user can write so many texts before the headings that they get count too.
 const FREE_HEADINGS: usize = 16;
 
-/// How many bytes such a heading has at most.
 const HEADING: usize = 48;
 
 impl EventStore {
-    /// Changes what the task `id` is asked, or adds to what its next automatic retry is told, as
-    /// [`Task::prompt_edit`] says. Returns the task as it is then. Its place in the queue and the
-    /// time of the retry stay.
+    /// Adds to what the next automatic retry is told instead, if [`Task::prompt_edit`] says so. The
+    /// place of the task in the queue and the time of the retry stay.
     pub(crate) fn edit_prompt(&mut self, id: TaskId, new: &NewPrompt) -> Result<Task, Error> {
         let history = self.history(id)?;
         self.record_checked(id, |task| {
@@ -44,9 +41,8 @@ impl EventStore {
 }
 
 impl History {
-    /// Refuses the text `new` for another run if an agent in a new conversation could not get it
-    /// after everything that was asked before. One that only repeats the first or the last text
-    /// adds nothing.
+    /// Refuses `new` if an agent in a new conversation could not get it after everything that was
+    /// asked before. One that only repeats the first or the last text adds nothing.
     pub(crate) fn ensure_fits(&self, new: &str) -> Result<(), Error> {
         if Requests::of(&self.asked).is_new(new) {
             ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)?;
@@ -54,8 +50,8 @@ impl History {
         Ok(())
     }
 
-    /// Like [`Self::ensure_fits`] for an agent that is told everything, so also what came after
-    /// the first text if `new` repeats that.
+    /// An agent that is told everything also gets what came after the first text if `new` repeats
+    /// that.
     pub(crate) fn ensure_all_fits(&self, new: &str) -> Result<(), Error> {
         if self.asked.last().is_some_and(|last| last.text == new) {
             return Ok(());
@@ -63,8 +59,8 @@ impl History {
         ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)
     }
 
-    /// Refuses `agent` for a run in which it works alone if the task was created to talk and it
-    /// would be told nothing: until now, it may have run only with its `interactive_args`.
+    /// Refuses `agent` if it would be told nothing: until now, the task may have run only with its
+    /// `interactive_args`.
     pub(crate) fn ensure_told_alone(&self, agent: &Agent) -> Result<(), Error> {
         if self.was_created_to_talk() && !agent.args.iter().any(|arg| arg.contains(PROMPT)) {
             return Err(Error::other(format!(
@@ -77,7 +73,7 @@ impl History {
     }
 }
 
-/// Refuses `new` if an agent cannot get it after the `earlier` texts.
+/// An agent gets `new` after the `earlier` texts.
 pub(crate) fn ensure_fits<'a>(
     earlier: impl IntoIterator<Item = &'a str>,
     new: &str,

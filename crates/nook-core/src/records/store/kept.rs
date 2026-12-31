@@ -1,22 +1,19 @@
-//! What a daemon keeps about a run that is still on, for the one that starts after it. It is no
-//! event: the [store](crate::records::store::EventStore::kept) has it until the run ends.
+//! What a daemon keeps about a run that is still on, for the one that starts after it, see
+//! [store](crate::records::store::EventStore::kept).
 
 use nook_protocol::event::{RefsRead, StateChanged};
 use serde::{Deserialize, Serialize};
 
-/// What is known of a run beyond its events. Each part is kept as soon as it is known, so any of
-/// them can be missing.
+/// Each part is kept as soon as it is known, so any of them can be missing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Kept {
-    /// What the refs and the settings were. `None` before they were read, and once what changed
-    /// since is recorded.
+    /// `None` before they were read, and once what changed since is recorded.
     pub(crate) read: Option<RefsRead>,
-    /// How the agent ended, or the checks if something stopped them, from then until that is
-    /// recorded for the task. What changed is compared meanwhile, which can take a while.
+    /// This is kept until the end of the step is recorded for the task. What changed is compared
+    /// meanwhile, which can take a while.
     pub(crate) ended: Option<StateChanged>,
-    /// Who asked for the run to stop, from before its process is signalled. `ended` says more
-    /// once it is there.
+    /// This is kept before the process is signalled. `ended` says more once it is there.
     pub(crate) stopped: Option<StopOf>,
     /// Who else asked for that after `stopped`. It counts once that is forgotten.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -24,7 +21,6 @@ pub(crate) struct Kept {
 }
 
 impl Kept {
-    /// Notes that `by` stops the run too. Whoever was first stays.
     pub(crate) fn stop(&mut self, by: StopOf) {
         if *self.stopped.get_or_insert(by) != by {
             self.stopped_too = Some(by);
@@ -37,7 +33,7 @@ impl Kept {
     }
 }
 
-/// Who stops a run on purpose. Nothing goes on by itself then.
+/// Nothing goes on by itself after such a stop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum StopOf {

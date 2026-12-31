@@ -29,7 +29,6 @@ pub(super) fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// Opens the only task.
 pub(super) fn opened(
     overview: Task,
     results: Results,
@@ -41,14 +40,12 @@ pub(super) fn opened(
     app
 }
 
-/// Presses a key, and reads what is chosen then.
 pub(super) fn press_and_read(app: &mut App, code: KeyCode) -> String {
     press(app, code);
     answer(app, &named);
     screen(app)
 }
 
-/// The column and the row of `what` on the screen.
 pub(super) fn place(screen: &str, what: &str) -> (u16, u16) {
     let found = screen.lines().zip(0..).find_map(|(line, row)| {
         let (before, _) = line.split_once(what)?;
@@ -57,7 +54,6 @@ pub(super) fn place(screen: &str, what: &str) -> (u16, u16) {
     found.unwrap_or_else(|| panic!("no {what:?} on:\n{screen}"))
 }
 
-/// A run of the agent that said `message` and left `note`, if there are any.
 pub(super) fn said(run: u32, message: Option<&str>, left: Option<AgentNote>) -> AgentReport {
     AgentReport {
         last_message: message.map(|text| LastMessage {
@@ -84,7 +80,6 @@ fn tests_that_moved_are_one_reason_that_shows_each_of_them() {
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
-    // The row of the kind does not repeat the line below it.
     let row = shown.lines().find(|line| line.contains("▸ Test weakened"));
     assert!(!row.unwrap().contains("2 tests"), "{shown}");
     let below = shown
@@ -112,7 +107,6 @@ fn branches_that_changed_are_one_reason_that_shows_each_of_them() {
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
-    // The row of the kind does not repeat the line below it.
     let row = shown.lines().find(|line| line.contains("▸ Ref changed"));
     assert!(!row.unwrap().contains("2 branches"), "{shown}");
     let below = { shown.lines() }.any(|line| line.contains("   2 branches or tags"));
@@ -284,7 +278,6 @@ fn a_commit_shows_only_what_it_changed() {
         answer(&mut app, &named);
         let shown = screen(&mut app);
         for other in messages {
-            // In the list, and in the text if it is the chosen one.
             let times = 1 + usize::from(other == message);
             assert_eq!(shown.matches(other).count(), times, "{message}: {shown}");
         }
@@ -655,14 +648,12 @@ fn the_new_keys_do_nothing_in_the_details_before_anything_was_read() {
     assert!(screen(&mut app).contains("Reading the results"));
 }
 
-/// The details of the only task, which passed and has the pull request 40.
 pub(super) fn of_pull_request(overview: Task) -> App {
     let files = [("src/mailer.rs", Some((12, 5)))];
     let results = changed(results(&overview), &["Use the new logger"], &files);
     opened(overview, results, &named)
 }
 
-/// The row with the steps and the one with the state, without the frame.
 pub(super) fn header(app: &mut App) -> [String; 2] {
     let screen = screen(app);
     let top = usize::from(app.hits.window().0.y);
@@ -805,7 +796,6 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
         assert!(screen.contains(&format!("│   {below} ")), "{screen}");
         assert!(screen.contains(&format!("╭─ {title}")), "{screen}");
         assert!(screen.contains("the remote said "), "{screen}");
-        // It is not said a second time below that.
         for heading in ["│ not pushed", "│ No pull request"] {
             assert!(!screen.contains(heading), "{screen}");
         }
@@ -892,13 +882,11 @@ fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_ne
     }
 }
 
-/// The titles of the lists of the details, as they are shown.
 fn titles(app: &App) -> Vec<String> {
     let shown = app.details.as_ref().unwrap().shown();
     shown.map(|section| section.title.clone()).collect()
 }
 
-/// A task that ran twice, needs a decision, and has a message of each run.
 fn with_much_beside_it() -> App {
     let (overview, results) = several_signals();
     let runs = [1, 2].map(|run| said(run, Some("Done."), None));
@@ -930,7 +918,6 @@ fn what_is_seldom_needed_is_behind_one_item_that_enter_and_a_click_open() {
         assert_eq!(opened[kept], "What the agent said");
         assert!(opened.contains(&"History  stopped 1 time".to_owned()));
         assert!(!opened.contains(&"more".to_owned()));
-        // The first of it is chosen.
         let chosen = app.details.as_ref().unwrap().current().unwrap();
         assert_eq!(chosen.title, "Last message  run 2");
     }

@@ -21,7 +21,6 @@ fn what_has_room_is_told_as_it_is() {
 
 #[test]
 fn a_part_of_nook_is_cut_only_if_it_has_no_room() {
-    // What is around the text of the only part.
     let around = between(&[("A", "", false)]).len();
     let whole = "a".repeat(LIMIT - around);
     let text = between(&[("A", &whole, false)]);

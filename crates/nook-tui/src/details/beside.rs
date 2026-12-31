@@ -1,5 +1,3 @@
-//! What is beside a task: what it left running, what was pulled, and what its setup made.
-
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, left_command, made_rule, one_line};
 use nook_protocol::event::{MadeEntry, RefChange};
 use nook_protocol::status::{LeftRunning, TaskDetails};
@@ -9,7 +7,7 @@ use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
 use crate::text::sentence;
 
-/// What happened beside the work of the task and does not count for its state.
+/// It does not count for the state of the task.
 pub(super) fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
     let left = details
         .left_running
@@ -75,7 +73,6 @@ fn pulled(change: &RefChange) -> Item {
     }
 }
 
-/// What the setup made and Git does not ignore, if there is something.
 pub(super) fn made_by_setup(made: &[MadeEntry]) -> Option<Section> {
     if made.is_empty() {
         return None;

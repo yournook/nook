@@ -1,8 +1,6 @@
-//! Whether a merge with the base branch can be brought into a worktree by just writing files.
-//!
-//! Nobody asked for that merge. So its files are looked at before the branch moves, and a merge
-//! that needs more than that is left out. Then the move takes moments and needs no network, no
-//! filter can hang in it, and the worktree matches the commit after it.
+//! Nobody asked for a merge with the base branch. So one that needs more than writing files is left
+//! out. Then the move takes moments and needs no network, no filter can hang in it, and the
+//! worktree matches the commit after it.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -13,8 +11,8 @@ use crate::repository::git::{Git, git};
 use crate::repository::task_git::GITLINK;
 use crate::run::commit::ALL_SUBMODULES;
 
-/// Makes sure that Git has just plain files to write to get from `commit` to `merged`, and that the
-/// repository `repo` has them all. The files are written to a new directory in `dir` to see that.
+/// The files are written to a new directory in `dir` to see that Git can write them, so the
+/// repository has them all then.
 pub(super) fn ensure_plain(
     repo: &Path,
     dir: &Path,
@@ -23,18 +21,18 @@ pub(super) fn ensure_plain(
 ) -> Result<(), Error> {
     let left_out = |why: &str| Err(Error::other(format!("the merge {why}")));
     if changes_submodule(repo, commit, merged)? {
-        // The move would leave its files as they are, and no commit matches them then.
+        // Git would leave the files of the submodule as they are.
         return left_out("changes a submodule");
     }
     if shows_ignored(repo, commit, merged)? {
-        // One of them can hold a password, and Nook commits every file that Git shows.
+        // Nook commits every file that Git shows, also one with a password.
         return left_out("changes a .gitignore, so files that were ignored could be committed");
     }
     let changed = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
     let changed = || git(repo, changed).args([commit, merged]);
     let attributes = changed().args(["--", ":(glob)**/.gitattributes"]);
     if !attributes.bytes()?.is_empty() {
-        // Files that it does not change could look changed after it.
+        // Other files could look changed after it.
         return left_out("changes a .gitattributes");
     }
     let added = changed().args(["--diff-filter=A"]).entries()?;
@@ -74,7 +72,7 @@ pub(super) fn ensure_plain(
     git_there().args(["read-tree", merged]).run()?;
     let write = git_there().args(["checkout-index", "-z", "--stdin"]);
     reads_list(write)?.run()?;
-    // It says with its status that files are missing, which is so for all that do not change.
+    // The status of this command says that files are missing.
     let refresh = ["update-index", "-q", "--refresh"];
     git_there().args(refresh).find()?;
     let differ = ["diff-files", "--name-only", "-z", "--diff-filter=d"];
@@ -92,20 +90,18 @@ fn failed(path: &Path, error: std::io::Error) -> Error {
     Error::failed(format!("could not write {}", path.display()), error)
 }
 
-/// The first file with a filter, and that, in what `git check-attr -z` printed: a path, the
-/// attribute, and its value for each file.
+/// `git check-attr -z` prints a path, the attribute, and its value for each file.
 pub(crate) fn first_filter(printed: &[String]) -> Option<(&str, &str)> {
     printed.chunks(3).find_map(|entry| match entry {
         [_, _, value] if ["unspecified", "unset"].contains(&&**value) => None,
         [path, _, value] => Some((&**path, &**value)),
-        // Nothing that Git prints, so nobody knows.
+        // Git never prints this.
         _ => Some(("?", "?")),
     })
 }
 
-/// The first of the `added` paths for which `merged` has another one that differs from it, or from
-/// a directory of it, only in upper and lower case, if the disk of `repo` takes both for the same.
-/// The worktree can only have one of them then, and never matches the commit.
+/// The worktree can only have one of two paths that the disk takes for the same, and never matches
+/// the commit then. Directories count too.
 fn differs_in_case<'a>(
     repo: &Path,
     merged: &str,
@@ -116,7 +112,7 @@ fn differs_in_case<'a>(
         return Ok(None);
     }
     let all = git(repo, ["ls-tree", "-r", "-z", "--name-only", merged]).entries()?;
-    // How each path and each directory of one is written, by what the disk takes it for.
+    // Each spelling of a path, by what the disk takes it for.
     let mut written: HashMap<String, HashSet<&Path>> = HashMap::new();
     for path in all.iter().flat_map(|path| Path::new(path).ancestors()) {
         written.entry(folded(path)).or_default().insert(path);
@@ -138,8 +134,7 @@ fn changes_submodule(repo: &Path, commit: &str, merged: &str) -> Result<bool, Er
     Ok(modes.any(|mode| mode == GITLINK))
 }
 
-/// Whether Git may ignore fewer files with the `.gitignore` files of `merged` than with those of
-/// `commit`. A line that is only added cannot do that, unless it says what not to ignore.
+/// A line that is only added to a `.gitignore` cannot do that, unless it says what not to ignore.
 fn shows_ignored(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error> {
     let patch = ["diff-tree", "-r", "-p", "--unified=0", "--text"];
     let patch = git(repo, patch).args(["--no-ext-diff", "--no-textconv", "--no-renames"]);
@@ -147,7 +142,7 @@ fn shows_ignored(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error>
     let patch = patch.text()?;
     let mut is_content = false;
     Ok(patch.lines().any(|line| {
-        // The names of the files begin with the same characters as the lines in them.
+        // The names of the files begin with the same characters.
         is_content = line.starts_with("@@") || is_content && !line.starts_with("diff ");
         // Git skips a byte order mark.
         let shows = line.starts_with("+!") || line.starts_with("+\u{feff}!");
@@ -155,8 +150,7 @@ fn shows_ignored(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error>
     }))
 }
 
-/// Reads the files that differ between `commit` and `merged`. A partial clone fetches those that it
-/// lacks, and does it all at once here.
+/// A partial clone fetches the files that it lacks, all at once here.
 fn get_files(repo: &Path, commit: &str, merged: &str) -> Result<(), Error> {
     let read = ["diff-tree", "-r", "--numstat", "--no-ext-diff"];
     let read = git(repo, read).args(["--no-textconv", "--no-renames"]);

@@ -1,5 +1,3 @@
-//! The examples of the messages of `queue`.
-
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::dependency::Holder;
@@ -9,7 +7,6 @@ use crate::queue::{Priority, Reschedule, TakenOver, Turn, event};
 use crate::start::event::samples::sample_conflict;
 use crate::task::{TaskId, TaskState};
 
-/// A turn of which everything is known.
 #[must_use]
 pub fn sample_turn() -> Turn {
     Turn {

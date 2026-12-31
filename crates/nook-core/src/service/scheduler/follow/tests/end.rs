@@ -1,5 +1,3 @@
-//! Tests of merging and closing the pull request of a task once the user has confirmed it.
-
 use nook_test_support::git;
 use serde_json::json;
 use strum::VariantArray as _;
@@ -9,7 +7,7 @@ use crate::Error;
 use crate::records::pull_request::{MergeMethod, MergePlan, MergeTarget, reviews_said};
 
 impl Fixture {
-    /// Task 1, whose pull request 1 can be merged. Nook has not heard of that yet.
+    /// Nook has not heard yet that the pull request can be merged.
     async fn ready_to_merge() -> Self {
         let fixture = Self::with_pull_request("echo mine > code").await;
         fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
@@ -38,7 +36,6 @@ impl Fixture {
         closed.await
     }
 
-    /// What the file `code` is on the base branch of GitHub.
     fn code_on_main(&self) -> String {
         let remote = self.github.repository();
         let remote = remote.to_str().unwrap();
@@ -46,15 +43,12 @@ impl Fixture {
     }
 }
 
-/// Merges the pull request of a task with `method`, which GitHub has to know as `name`, and
-/// checks that the merge has so many `parents`.
 async fn merges(method: MergeMethod, name: &str, parents: usize) {
     let fixture = Fixture::pushed_here("echo mine > code").await;
     fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
     let worktree = fixture.details().await.worktree;
     let commit = fixture.github.branch("nook/1").unwrap();
 
-    // The plan asks GitHub itself, and does nothing there.
     let plan = fixture.plan_merge().await.unwrap();
     let expected = MergeTarget {
         repository: "yournook/app".to_owned(),
@@ -81,7 +75,6 @@ async fn merges(method: MergeMethod, name: &str, parents: usize) {
     let asked = json!({ "sha": commit, "merge_method": name });
     assert_eq!(fixture.github.merges(), [asked]);
 
-    // An answer that got lost is asked for again, and nothing is merged twice.
     let again = fixture.confirm(plan.target, method).await.unwrap();
     assert_eq!(again.state, TaskState::Merged);
     assert_eq!(fixture.github.merges().len(), 1);
@@ -114,7 +107,6 @@ async fn the_plan_has_only_what_the_repository_allows() {
     assert!(matches!(error, Error::GitHub { .. }), "{error}");
 }
 
-/// Nobody could take the commit over after the merge, because that closes the task.
 #[tokio::test]
 async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_be_read() {
     let fixture = Fixture::ready_to_merge().await;
@@ -127,7 +119,6 @@ async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_b
     git(&["commit", "--quiet", "-m", "Correct it"]);
     let lacks = "the branch has 1 commit by you that is not in pull request #1; let the gates run \
                  on it with c, or undo it";
-    // No round has looked since.
     let error = fixture.confirm(target.clone(), method).await.unwrap_err();
     assert_eq!(error.to_string(), lacks);
     let error = fixture.plan_merge().await.unwrap_err();
@@ -135,7 +126,6 @@ async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_b
 
     git(&["reset", "--quiet", "--hard", "HEAD~1"]);
     fixture.plan_merge().await.unwrap();
-    // The branch names an object that is not there.
     let place = fixture.repo.path().join(".git/refs/heads/nook/1");
     let good = fs::read_to_string(&place).unwrap();
     fs::write(&place, format!("{}\n", "1".repeat(40))).unwrap();
@@ -154,7 +144,6 @@ async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_b
     assert_eq!(merged.state, TaskState::Merged);
 }
 
-/// The settings name the base branch. Whether there are new commits does not depend on that.
 #[tokio::test]
 async fn settings_that_are_not_valid_keep_only_a_branch_with_new_commits_from_being_merged() {
     let fixture = Fixture::ready_to_merge().await;
@@ -172,7 +161,6 @@ async fn settings_that_are_not_valid_keep_only_a_branch_with_new_commits_from_be
     assert!(refused.to_string().contains(says), "{refused}");
 
     git(&worktree, &["reset", "--quiet", "--hard", "HEAD~1"]);
-    // Closing the task needs the settings, and is tried again.
     fixture.confirm(target, MergeMethod::Merge).await.unwrap();
     assert_eq!(fixture.github.merges().len(), 1);
 }
@@ -250,7 +238,6 @@ async fn a_pull_request_with_a_conflict_is_not_merged() {
 async fn a_push_at_the_moment_of_the_merge_is_not_merged() {
     let fixture = Fixture::ready_to_merge().await;
     let target = fixture.plan_merge().await.unwrap().target;
-    // It arrives after Nook asked for the last time.
     let other = fixture.github.push_before_merge("nook/1");
 
     let refused = fixture.confirm(target, MergeMethod::Merge).await;
@@ -289,7 +276,6 @@ async fn a_commit_from_elsewhere_is_named_and_not_merged() {
         Some("no gate checked them, so merge it on GitHub")
     );
 
-    // What is wrong with it still needs the user.
     fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);
     let error = fixture.plan_merge().await.unwrap_err();
     let failed = "pull request #1 cannot be merged now: CI failed: test";
@@ -306,14 +292,12 @@ async fn a_commit_from_elsewhere_is_named_and_not_merged() {
     assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
 }
 
-/// GitHub answers about each commit that was on the branch before the last push of Nook.
 #[tokio::test]
 async fn right_after_a_push_nook_waits_until_github_names_the_new_commit() {
     let mut fixture = Fixture::ready_to_merge().await;
     fixture.round().await;
     assert_eq!(fixture.readiness(), "✓ ready to merge");
     let pushed_before = fixture.github.branch("nook/1").unwrap();
-    // Somebody else forces a push, and takes it back.
     let tree = format!("{pushed_before}^{{tree}}");
     let author = ["-c", "user.name=Mika", "-c", "user.email=mika@example.com"];
     let commit = ["commit-tree", &tree, "-m", "Without a parent"];
@@ -337,12 +321,10 @@ async fn right_after_a_push_nook_waits_until_github_names_the_new_commit() {
         commit: pushed.clone(),
         into_queue: false,
     };
-    // GitHub never named this one to Nook, but what Nook pushed has it in it.
     let never_named = fixture.repo.head();
 
     for behind in [pushed_before, forced, never_named] {
         fixture.github_names(&behind);
-        // They do not count for the new commit.
         fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
         let refused = fixture.confirm(target.clone(), MergeMethod::Merge).await;
 
@@ -384,7 +366,6 @@ async fn a_merge_that_github_refuses_says_why_and_changes_nothing() {
     assert_eq!(refused.unwrap_err().to_string(), expected);
     assert_eq!(fixture.task().state, TaskState::Passed);
 
-    // The refusal left nothing behind that would stop the next try.
     fixture.github.refuse_merges(None);
     let merged = fixture.confirm(target, MergeMethod::Merge).await.unwrap();
     assert_eq!(merged.state, TaskState::Merged);
@@ -405,7 +386,6 @@ async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
     let fixture = Fixture::pushed_here("echo mine > code").await;
     let commit = fixture.github.branch("nook/1");
 
-    // The user has seen another number.
     let error = fixture.close(2).await.unwrap_err();
     assert_eq!(error.to_string(), "task 1 has no open pull request");
     fixture.github.refuse_closes(Some("Must have write access"));
@@ -415,7 +395,6 @@ async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
     assert_eq!(fixture.status().state, PullRequestState::Open);
     fixture.github.refuse_closes(None);
 
-    // Its checks still run, which does not matter.
     let task = fixture.close(1).await.unwrap();
 
     assert_eq!(fixture.github.comments(1), Vec::<String>::new());
@@ -425,7 +404,6 @@ async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
     assert_eq!(fixture.github.branch("nook/1"), commit);
     assert_eq!(fixture.code_on_main(), "base");
 
-    // Closing it again changes nothing, and there is nothing to merge any more.
     let events = fixture.events();
     fixture.close(1).await.unwrap();
     assert_eq!(fixture.events(), events);
@@ -439,7 +417,6 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
     let reason = "Another way\nis \"better\".";
 
-    // Without the reason, it stays open.
     let github = &fixture.github;
     github.refuse_comments(Some("Resource not accessible"));
     let error = fixture.close_because(1, Some(reason)).await.unwrap_err();
@@ -449,7 +426,6 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
     assert_eq!(fixture.status().state, PullRequestState::Open);
     github.refuse_comments(None);
 
-    // It is written once, also if only the next try closes the pull request.
     github.refuse_closes(Some("Try again"));
     fixture.close_because(1, Some(reason)).await.unwrap_err();
     assert_eq!(github.comments(1), [reason]);
@@ -547,6 +523,5 @@ async fn a_task_that_got_a_pull_request_since_it_was_read_is_not_kept_from_pushi
     let error = keep(&seen).unwrap_err();
 
     assert!(matches!(error, Error::PushInProgress { .. }), "{error}");
-    // The next try has seen it.
     keep(&store.task(id(1)).unwrap()).unwrap();
 }

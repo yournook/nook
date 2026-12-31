@@ -37,7 +37,6 @@ fn what_is_drawn_within_half_a_second_of_a_key_is_no_work() {
     turn.stirred(at(6_000));
     assert!(turn.printed(at(6_001)));
 
-    // Also after a message, which stirs it too.
     turn.told(at(20_000));
     assert!(turn.printed(at(20_001)));
     let mut turn = Turn::new(at(0));

@@ -1,5 +1,3 @@
-//! Going through the syntax tree of a file once, for every language.
-//!
 //! No function here calls itself, so a file that an agent wrote cannot exhaust the stack.
 
 use std::collections::BTreeMap;
@@ -13,24 +11,19 @@ use crate::{Focus, Marker, Test, Tests};
 /// How deep the syntax tree may be. A block in a block is about four deeper.
 const MAX_DEPTH: usize = 1024;
 
-/// How many bytes the names, the code, and the conditions of all tests of a file may take.
-/// Each test has a copy of what is around it, so a small file could otherwise fill the memory.
+/// In bytes of names, code, and conditions. Each test has a copy of what is around it, so a small
+/// file could otherwise fill the memory.
 const MAX_TEXT: usize = 16 << 20;
 
-/// What a language needs so that its tests are found.
 pub struct Language {
     pub name: &'static str,
-    /// Whether the file with this path, relative to the repository root, can hold tests
-    /// that run.
+    /// Whether a file with this path, relative to the repository root, can hold tests.
     pub is_test_file: fn(&str) -> bool,
-    /// Its grammar.
     pub grammar: LanguageFn,
-    /// What a place is for the tests.
     pub role: for<'t> fn(&Place<'_, 't>) -> Role<'t>,
-    /// What has to hold for the second node, a child of the first one, to run whenever the
-    /// first one does, such as the condition of an `if` for its block. It is asked only
-    /// about the nodes between a [`Role::Skip`] or a [`Role::Marker`] and the test or group
-    /// that it is in.
+    /// What has to hold for the second node, a child of the first one, to run whenever the first
+    /// one does. It is asked only about the nodes between a [`Role::Skip`] or a [`Role::Marker`]
+    /// and the test or group that it is in.
     pub condition: fn(Node<'_>, Node<'_>, &str) -> Option<String>,
 }
 
@@ -45,7 +38,6 @@ pub enum Role<'t> {
     Other,
     /// It can have tests in it. One without a name only bounds what a skip in it is about.
     Group(Scope<'t>),
-    /// It is a test.
     Test(Scope<'t>),
     /// What is around it, a test or every test of a group, does not run if this is reached.
     Skip,
@@ -54,15 +46,14 @@ pub enum Role<'t> {
     Marker(Vec<String>),
     /// It can fail the test around it.
     Assertion,
-    /// It says that so many assertions have to run in the test around it.
+    /// So many assertions have to run in the test around it.
     Assertions(usize),
 }
 
-/// What is known about a test or a group where it begins.
 #[derive(Debug, Default)]
 pub struct Scope<'t> {
     pub name: String,
-    /// Its code after the name. It matters only for a test and for what is focused.
+    /// After the name. It matters only for a test and for what is focused.
     pub body: Vec<Node<'t>>,
     pub is_focused: bool,
     pub is_skipped: bool,
@@ -75,8 +66,8 @@ impl Language {
         parser
             .set_language(&self.grammar.into())
             .expect("the grammar fits the parser");
-        // Stops once the parser knows that there is an error. Until then, it tries several
-        // ways to go on, so this can be long after the place of the error, or at the end.
+        // Until the parser knows that there is an error, it tries several ways to go on, so this
+        // can be long after the place of the error, or at the end.
         let mut wrong_at = 0;
         let mut stop = |state: &ParseState| {
             wrong_at = state.current_byte_offset();
@@ -157,15 +148,15 @@ struct Open {
 }
 
 impl Open {
-    /// Adds `condition`, and returns what [`Test::conditions`] calls it.
+    /// Returns what [`Test::conditions`] calls it.
     fn add_condition(&mut self, condition: &str) -> String {
         let count = self.conditions.entry(condition.to_owned()).or_default();
         *count += 1;
         numbered(condition, *count)
     }
 
-    /// Takes note of a skip that is reached if `around` holds, which can be empty, and returns
-    /// the conditions that it adds.
+    /// The skip is reached if `around` holds, which can be empty. Returns the conditions that it
+    /// adds.
     fn skip(&mut self, around: &str) -> Vec<String> {
         if around.is_empty() {
             self.is_skipped = true;
@@ -181,7 +172,6 @@ fn numbered(condition: &str, number: usize) -> String {
 }
 
 impl Found {
-    /// Takes note of what `node`, the last one of `place`, is.
     fn enter(
         &mut self,
         language: &Language,
@@ -274,7 +264,6 @@ impl Found {
         Ok(())
     }
 
-    /// The code of all nodes of `body`, as [`text`] gives it.
     fn code(&mut self, body: &[Node<'_>], source: &str) -> Result<String, String> {
         let size = body.iter().map(|node| node.byte_range().len()).sum();
         take(&mut self.left, size)?;
@@ -282,8 +271,8 @@ impl Found {
         Ok(code.join(" "))
     }
 
-    /// Ends the test or group with `depth` nodes in the path to it, if there is one. What
-    /// was found in it is about every test in it, also about those before.
+    /// What was found in the test or group that ends here is about every test in it, also about
+    /// those before.
     fn leave(&mut self, depth: usize) -> Result<(), String> {
         let Some(open) = self.open.pop_if(|open| open.depth == depth) else {
             return Ok(());
@@ -307,14 +296,13 @@ impl Found {
     }
 }
 
-/// Takes `size` bytes of those that are `left`.
 fn take(left: &mut usize, size: usize) -> Result<(), String> {
     let rest = left.checked_sub(size);
     *left = rest.ok_or("its tests take too much memory")?;
     Ok(())
 }
 
-/// What decides whether `place` in `open` is reached. Empty if it always is.
+/// Empty if `place` is always reached.
 fn deciding(open: &Open, language: &Language, place: &Place<'_, '_>) -> String {
     // The test itself, such as a call with its body, is no condition.
     let inside = &place.path[open.depth..];
@@ -329,25 +317,23 @@ fn line(node: Node<'_>) -> u32 {
     u32::try_from(node.start_position().row + 1).unwrap_or(u32::MAX)
 }
 
-/// The nodes in `list` without the comments and the punctuation.
+/// Without the comments and the punctuation.
 pub(crate) fn items(list: Node<'_>) -> Vec<Node<'_>> {
     let mut cursor = list.walk();
     let items = list.named_children(&mut cursor);
     items.filter(|item| !item.is_extra()).collect()
 }
 
-/// `text` on one line, because a person reads it.
 pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The code of `node`, as [`text`] gives it, without a space at the end.
+/// As [`text`] gives it, without a space at the end.
 pub(crate) fn code(node: Node<'_>, source: &str) -> String {
     text(node, source).trim_end().to_owned()
 }
 
-/// The code of `node` with a space between its tokens and without comments, so that it
-/// does not depend on how it is formatted.
+/// With a space between the tokens and without comments, so that it does not depend on the format.
 pub(crate) fn text(node: Node<'_>, source: &str) -> String {
     let mut text = String::new();
     // The nodes that are left, the next one last.

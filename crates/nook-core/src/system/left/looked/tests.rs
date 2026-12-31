@@ -20,22 +20,17 @@ async fn an_environment_that_cannot_be_read_is_asked_for_again_and_never_taken_f
     let empty: Answer = || Ok(String::new());
     let fails: Answer = || Err(io::Error::other("too many open files"));
     let refused: Answer = || Err(io::ErrorKind::PermissionDenied.into());
-    // Whether it is asked for the environment, whether the system can lack it, what it says the first
-    // time and then, how often it is asked, and what is known then.
     for (shows, can_lack, first, then, times, environment, is_whole) in [
         (true, true, shown, fails, 1, "A=1", true),
         (true, false, shown, fails, 1, "A=1", true),
         (true, true, fails, shown, 2, "A=1", true),
         (true, false, fails, shown, 2, "A=1", true),
         (true, false, fails, fails, 3, "", false),
-        // As in the middle of `exec`, or for good.
         (true, true, empty, shown, 2, "A=1", true),
         (true, true, empty, empty, 3, "", true),
         // macOS never shows that of its own programs.
         (true, false, empty, shown, 1, "", true),
-        // Of another user.
         (true, true, refused, shown, 1, "", true),
-        // Right before a signal, nobody waits for it.
         (false, true, empty, shown, 1, "", true),
         (false, true, fails, shown, 1, "", true),
     ] {

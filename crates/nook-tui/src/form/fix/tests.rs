@@ -12,7 +12,6 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::KeyCode;
 
-/// Answers what would be fixed, and draws it.
 #[track_caller]
 fn give_fix_plan(app: &mut App, plan: Result<FixPlan, &str>) -> String {
     let Some((form, Asked::Fix(_, task))) = app.asks.pop().map(answers::asked) else {
@@ -24,8 +23,6 @@ fn give_fix_plan(app: &mut App, plan: Result<FixPlan, &str>) -> String {
     screen(app, (120, 34))
 }
 
-/// A task whose pull request is as GitHub says in `status`, with the dialog for a
-/// fix open, and what would be fixed.
 fn fixing(status: PullRequestStatus) -> (App, FixPlan) {
     let mut app = app(Scheme::Plain, vec![with_status(1, status, 60)]);
     render(&mut app, 120, 34);
@@ -126,7 +123,6 @@ fn a_fix_that_is_not_needed_any_more_says_why_and_starts_nothing() {
     let shown = give_fix_plan(&mut app, Err(why));
 
     assert!(shown.contains("There is nothing left to fix"), "{shown}");
-    // Another enter only looks again.
     press(&mut app, KeyCode::Enter);
     assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Fix(..))]));
 }
@@ -186,7 +182,6 @@ fn a_fix_that_the_user_leaves_as_it_is_goes_with_what_its_last_plan_knew() {
         give_fix_plan(&mut app, Ok(plan.clone()));
     }
 
-    // The text is again the one of the plan before.
     press(&mut app, KeyCode::Backspace);
     press(&mut app, KeyCode::Enter);
     let Request::FixTask { as_of, prompt, .. } = only_request(&mut app).2 else {
@@ -211,7 +206,6 @@ fn the_dialog_for_a_fix_leads_to_a_conversation_and_to_dropping_a_closed_one() {
     let request = only_request(&mut app).2;
     assert!(matches!(request, Request::DropTask { .. }), "{request:?}");
 
-    // Only a closed pull request can be dropped from here.
     let (mut app, plan) = fixing(failed_and_in_conflict());
     give_fix_plan(&mut app, Ok(plan));
     type_keys(&mut app, "D");

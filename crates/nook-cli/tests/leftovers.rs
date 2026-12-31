@@ -1,6 +1,5 @@
-//! Tests of removing what a task left behind after a crash, through the binary and the daemon that
-//! it starts. They protect `docs/security-model.md#what-nook-protects`,
-//! "What is left is looked for later."
+//! Tests of removing what a task left behind after a crash. They protect
+//! `docs/security-model.md#what-nook-protects`, "What is left is looked for later."
 
 mod common;
 
@@ -21,7 +20,6 @@ use rustix::process::{Pid, Signal, kill_process};
 /// not.
 const LEFT: &str = "leftovers::runs_until_the_test_ends";
 
-/// Where [`LEFT`] writes its ID, and the ID of the test.
 const FILE_VAR: &str = "NOOK_TEST_LEFT_FILE";
 const TEST_VAR: &str = "NOOK_TEST_LEFT_BY";
 

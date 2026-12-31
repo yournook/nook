@@ -1,9 +1,5 @@
-//! The Core Engine: what the daemon does with a request, independent of how
-//! the request arrived.
-//!
-//! The engine knows nothing of sockets, connections or JSON lines. The daemon
-//! reaches it through [`crate::service::protocol::Session`], and the TUI of a later
-//! phase can call it directly.
+//! What the daemon does with a request. The engine knows nothing of sockets, connections or JSON
+//! lines.
 
 use std::sync::Arc;
 
@@ -27,7 +23,6 @@ pub struct Engine {
     answering: watch::Sender<usize>,
 }
 
-/// A request that is being answered, until this is dropped.
 #[derive(Debug)]
 pub(crate) struct Answering<'a>(&'a watch::Sender<usize>);
 
@@ -55,11 +50,9 @@ impl Engine {
 
     pub(crate) async fn all_answered(&self) {
         let mut answering = self.answering.subscribe();
-        // It fails only without the sender, which is in here.
         let _ = answering.wait_for(|&count| count == 0).await;
     }
 
-    /// An engine that has no project and no task.
     #[cfg(test)]
     pub(crate) fn idle() -> Self {
         Self::new(Scheduler::new(
@@ -69,8 +62,6 @@ impl Engine {
         ))
     }
 
-    /// The number of active tasks of every project: those in Preparing,
-    /// Running, or Verifying.
     #[must_use]
     pub fn active_tasks(&self) -> u32 {
         self.scheduler.active_tasks()
@@ -80,8 +71,7 @@ impl Engine {
         &self.meter
     }
 
-    /// Does what `request` asks, unless `peer`, which has sent it, is an agent that may not
-    /// ask for this, and returns the reply for the client.
+    /// Refuses what `peer` may not ask for because it is an agent.
     pub async fn handle(&self, request: Request, peer: Peer) -> Reply {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
@@ -99,8 +89,7 @@ impl Engine {
         })
     }
 
-    /// The `response` about `project` in which each task says why it waits now. Every answer goes
-    /// through here, so no request has to think of it.
+    /// Every answer goes through here, so that no request has to think of why its tasks wait.
     async fn as_of_now(&self, project: ProjectName, mut response: Response) -> Response {
         let told = self.scheduler.blocking(move |scheduler| {
             scheduler.tell_why_now(&project, response.tasks_mut());

@@ -17,13 +17,11 @@ use ratatui::{Terminal, TerminalOptions, Viewport};
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
-/// The screen so long after [`now`].
 fn screen(app: &mut App, millis: u64, size: (u16, u16)) -> Buffer {
     let at = now() + Duration::from_millis(millis);
     render_at(app, at, size).backend().buffer().clone()
 }
 
-/// What each cell that is not the same showed, and what it shows now.
 fn changes(before: &Buffer, after: &Buffer) -> Vec<(String, String)> {
     assert_eq!(before.area, after.area);
     let cells = before.content.iter().zip(&after.content);
@@ -36,13 +34,11 @@ fn changes(before: &Buffer, after: &Buffer) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every mark of what runs that is on the screen.
 fn marks(screen: &Buffer) -> Vec<&str> {
     let symbols = screen.content.iter().map(Cell::symbol);
     symbols.filter(|symbol| TURN.contains(symbol)).collect()
 }
 
-/// The only row with `what` in it.
 fn row_with(screen: &Buffer, what: &str) -> String {
     let screen = text(screen);
     let rows: Vec<&str> = screen.lines().filter(|row| row.contains(what)).collect();
@@ -58,7 +54,6 @@ fn three_working_tasks() -> Vec<Task> {
     ]
 }
 
-/// The details of task 19 while its third gate runs.
 fn details(size: (u16, u16)) -> App {
     let (overview, results) = third_gate_runs();
     let mut app = app(Scheme::Dark, vec![overview]);
@@ -98,7 +93,6 @@ fn of_a_working_card_only_the_mark_changes_and_the_other_cards_stay() {
 fn the_gate_that_runs_shows_how_long_and_the_other_gates_do_not_change() {
     for size in SIZES {
         let mut app = details(size);
-        // The rows of the gates in the list, up to its border.
         let gates = |screen: &Buffer| {
             ["✓ format", "✓ lint", "1m 2"].map(|what| {
                 let row = row_with(screen, what);
@@ -127,7 +121,6 @@ fn all_marks_on_the_screen_are_the_same_at_any_time() {
         let mut details = details(size);
         for millis in (0..2000).step_by(50) {
             let expected = TURN[usize::try_from(millis / 100 % 10).unwrap()];
-            // The three cards, and then the step, the state, and the gate.
             for app in [&mut board, &mut details] {
                 let shown = screen(app, millis, size);
                 let marks = marks(&shown);
@@ -140,7 +133,6 @@ fn all_marks_on_the_screen_are_the_same_at_any_time() {
     }
 }
 
-/// How long the loop waits after a drawing 30 ms after a turn, once the choice stands still.
 fn waits(app: &mut App, size: (u16, u16)) -> Duration {
     screen(app, 30, size);
     screen(app, 1030, size);
@@ -228,7 +220,6 @@ fn without_the_motion_the_mark_of_what_runs_stands_still() {
                 assert_eq!(changes(&first, &screen(app, millis, size)), []);
             }
         }
-        // The time of the gate goes on.
         let later = text(&screen(&mut details, 1000, size));
         assert!(later.contains("1m 21s"), "{later}");
     }

@@ -1,5 +1,3 @@
-//! The dialog that drops a task, or cancels one that has never run.
-
 use nook_client::text::one_line;
 use nook_protocol::task::{Task, TaskId};
 use nook_protocol::worktree::{DropOutcome, Ended};
@@ -36,7 +34,7 @@ pub(crate) fn says(task: TaskId, overview: Option<&Task>, theme: Theme, says: &m
     says.lines(&["", WHY], text);
 }
 
-/// What is said after a task was dropped, also if its teardown did not succeed or files are left.
+/// Also says that the teardown did not succeed or that files are left.
 pub(super) fn said(ended: &Ended<DropOutcome>, keys: &Keys) -> String {
     let id = ended.task.id;
     let where_it_is = fill(keys, SHOWS_CLOSED);

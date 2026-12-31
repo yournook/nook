@@ -1,5 +1,3 @@
-//! What a person writes for a task that no agent works on yet, in its dialog and in the details.
-
 use nook_protocol::prompt::{Expected, NewPrompt};
 use nook_protocol::protocol::Request;
 use nook_protocol::requests::{AskedBy, AskedPart};
@@ -14,7 +12,7 @@ use ratatui::crossterm::event::KeyCode;
 
 const ASKED: &str = "Sort the search results\n\nThe newest one is first.";
 
-/// The task 1, which has not started and is asked [`ASKED`].
+/// It has not started.
 pub(crate) fn unstarted(state: TaskState) -> Task {
     Task {
         prompt: Some(ASKED.to_owned()),
@@ -22,7 +20,7 @@ pub(crate) fn unstarted(state: TaskState) -> Task {
     }
 }
 
-/// The task 1, whose gate failed. Nook retries it in 40 seconds.
+/// Its gate failed, and Nook retries it in 40 seconds.
 pub(crate) fn waits_for_retry() -> Task {
     Task {
         prompt: Some(ASKED.to_owned()),
@@ -30,7 +28,6 @@ pub(crate) fn waits_for_retry() -> Task {
     }
 }
 
-/// The board with `overview`, after `keys`.
 pub(crate) fn with_text(scheme: Scheme, size: (u16, u16), overview: Task, keys: &str) -> App {
     let mut app = app(scheme, vec![overview]);
     render(&mut app, size.0, size.1);
@@ -41,9 +38,6 @@ pub(crate) fn with_text(scheme: Scheme, size: (u16, u16), overview: Task, keys: 
     app
 }
 
-/// The dialog for a task that has not started, for one from an issue, for a conversation, and
-/// for one that started meanwhile. After that, the board and the
-/// details with the key, and everything that a task was asked.
 pub(crate) fn prompt_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let shown = |overview, keys: &str| with_text(scheme, size, overview, keys);
     let from_issue = Task {
@@ -107,7 +101,6 @@ fn assert_shows(app: &mut App, expected: &str) {
     assert!(screen.contains(expected), "{expected}\n{screen}");
 }
 
-/// Presses `enter`, and returns what the daemon is asked to take then.
 #[track_caller]
 fn confirm(app: &mut App) -> NewPrompt {
     app.asks.clear();
@@ -226,7 +219,6 @@ fn the_dialog_says_that_somebody_else_changed_the_text_before_it_is_replaced() {
     put(&mut app, theirs(Some("\nSort by name\nand by age")));
     assert_shows(&mut app, says);
     assert_shows(&mut app, "it: Sort by name");
-    // It is still said after an error that has nothing to do with it.
     let sent = confirm(&mut app);
     assert_eq!(sent.expects, seen(&before));
     answers::refuse_last(&mut app, "the daemon does not answer");

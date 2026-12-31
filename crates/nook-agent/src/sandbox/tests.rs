@@ -14,7 +14,6 @@ fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
         fs::create_dir_all(dir).unwrap();
         fs::write(dir.join(program), "").unwrap();
     }
-    // A directory of that name is no program.
     fs::create_dir_all(bwrap.join("socat")).unwrap();
     let check = |os, dirs: &[&PathBuf]| {
         let path = std::env::join_paths(dirs).unwrap();
@@ -40,7 +39,6 @@ fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/// A directory with a home folder in it, which is deleted at the end.
 struct Home(PathBuf);
 
 impl Home {
@@ -50,13 +48,11 @@ impl Home {
         Self(root.canonicalize().unwrap())
     }
 
-    /// The path of `below` in the home folder.
     fn path(&self, below: &str) -> String {
         let path = self.0.join("home").join(below);
         path.to_str().unwrap().to_owned()
     }
 
-    /// What an agent with this home gets for the directory `write`.
     fn writable(&self, write: &str) -> Result<Vec<String>, String> {
         let sandbox = Sandbox {
             write: vec![write.to_owned()],

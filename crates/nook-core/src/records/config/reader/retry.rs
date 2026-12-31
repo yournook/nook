@@ -1,5 +1,3 @@
-//! The `[retry]` section.
-
 use std::time::Duration;
 
 use strum::VariantArray as _;
@@ -16,7 +14,7 @@ pub(crate) struct RetrySettings {
 }
 
 impl RetrySettings {
-    /// The rule of a project with these settings, whose other keys are those of `home`.
+    /// The keys that the project does not set are those of `home`.
     pub(crate) fn or(self, home: Self) -> RetryRule {
         let default = RetryRule::default();
         RetryRule {

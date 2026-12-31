@@ -1,6 +1,3 @@
-//! What may be done with a task after the user resumed it and its conversation was gone. Only the
-//! events matter, so no daemon runs here.
-
 use std::path::Path;
 
 use nook_protocol::event::{
@@ -19,7 +16,6 @@ use crate::run::earlier::event::samples::sample_conflict;
 use crate::run::fix::{self, Fault};
 use crate::run::recheck::ensure_recheckable;
 
-/// How a task ended before the user resumed it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum End {
     GateFailed,
@@ -43,7 +39,6 @@ const ENDS: [End; 8] = [
     End::RejectedAndDropped,
 ];
 
-/// What happens from the resume on, up to the end in which the conversation is gone.
 const LOST: [&[Trigger]; 3] = [
     &[Trigger::Resume, Trigger::ConversationGone],
     &[
@@ -58,12 +53,10 @@ const LOST: [&[Trigger]; 3] = [
     ],
 ];
 
-/// The events of a task, and what they say.
 #[derive(Clone)]
 struct Told(Vec<Event>);
 
 impl Told {
-    /// `conflicts` is whether newer changes of an earlier task conflict with it.
     fn ended(end: End, conflicts: bool) -> Self {
         let conflict = sample_conflict();
         let commit = conflict.commit.clone();
@@ -133,7 +126,6 @@ impl Told {
         self.0.push(Event::StateChanged(change));
     }
 
-    /// Lets `triggers` happen one after the other. Those that start an agent say which one.
     fn fire(&mut self, triggers: &[Trigger]) {
         for &trigger in triggers {
             let reason = trigger.to_string();
@@ -148,7 +140,6 @@ impl Told {
         }
     }
 
-    /// The user talks to the agent, and nothing happens.
     fn talk_in_vain(&mut self) {
         self.fire(&[Trigger::Talk]);
         let stop = self.history().if_untouched().unwrap();
@@ -170,7 +161,6 @@ impl Told {
     }
 }
 
-/// What the task answers to those who want to do something with it.
 #[derive(Debug, PartialEq, Eq)]
 struct Answers {
     can_be_rechecked: bool,
@@ -192,7 +182,6 @@ fn a_task_whose_conversation_is_gone_allows_what_it_allowed_before_the_resume() 
                 assert_eq!(told.task().state, TaskState::Failed);
                 assert_eq!(told.answers(), answers, "{end:?}, {conflicts}, {lost:?}");
 
-                // Resumed in vain once more.
                 let mut again = told.clone();
                 again.fire(lost);
                 assert_eq!(again.answers(), answers, "{end:?}, {conflicts}, twice");
@@ -205,7 +194,6 @@ fn a_task_whose_conversation_is_gone_allows_what_it_allowed_before_the_resume() 
     }
 }
 
-/// The test above compares, and this one says what is compared.
 #[test]
 fn a_rejection_and_a_verdict_are_not_forgotten_with_the_conversation() {
     let lost = |end| {
@@ -236,7 +224,7 @@ fn a_rejection_and_a_verdict_are_not_forgotten_with_the_conversation() {
         "{faults:?}"
     );
 
-    // An approval was for a Passed task. It does not come back with one that is Failed.
+    // An approval was for a Passed task, and this one is Failed.
     let stopped = lost(End::Approved).history().stopped.unwrap();
     assert_eq!(stopped.change.decision, None);
 }
@@ -262,7 +250,6 @@ fn a_run_that_ends_in_another_way_says_itself_what_may_be_done() {
             TaskState::NeedsReview,
         ),
     ] {
-        // Also if the conversation was gone in an earlier run.
         for start in [
             &[Trigger::Resume][..],
             &[Trigger::Resume, Trigger::ConversationGone, Trigger::Retry],

@@ -1,5 +1,3 @@
-//! Small projects for the tests of the kinds.
-
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -7,8 +5,7 @@ use toml::{Table, Value};
 
 use crate::{Preset, draft};
 
-/// The file of the kind `preset` for a project with `files`, each a name and its content. The
-/// `args` of its agent are the commands that the agent may run.
+/// The `args` of the agent in the file are the commands that the agent may run.
 pub(crate) fn file(preset: &str, files: &[(&str, &str)]) -> Table {
     let dir = tempfile::tempdir().unwrap();
     for (name, content) in files {
@@ -35,8 +32,7 @@ fn write(dir: &Path, name: &str, content: &str) {
     std::fs::write(path, content).unwrap();
 }
 
-/// Runs the command `gate` as Nook does after a task. `before` has the files of the project,
-/// and the task writes each content in `changes` to its file, or removes the file.
+/// Runs `gate` as Nook does after a task. A change to `None` removes the file.
 pub(crate) fn run_gate(
     gate: &str,
     before: &[(&str, &str)],

@@ -12,7 +12,6 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::{Event, KeyCode};
 
-/// The key of what a person can do, and what it is in the transition table.
 const TRIGGERS: [(char, &[Trigger]); 7] = [
     ('a', &[Trigger::Approve]),
     ('r', &[Trigger::Reject]),
@@ -23,14 +22,10 @@ const TRIGGERS: [(char, &[Trigger]); 7] = [
     ('D', &[Trigger::Drop]),
 ];
 
-/// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
-/// something to push, and the others where one is open. `C` and `E` are for a task that has
-/// not started, and `f` for one that failed.
 const KEYS: [char; 13] = [
     'a', 'r', 's', 'C', 'f', 't', 'T', 'E', 'c', 'p', 'm', 'X', 'D',
 ];
 
-/// The details of a task in `state`, also of one that is not on the board.
 fn details_in(state: TaskState) -> App {
     let overview = task(1, TaskState::Running, "", 1);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -137,7 +132,6 @@ fn a_rejected_task_can_run_again_but_is_not_checked_again() {
     assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
 }
 
-/// A task whose conversation could not go on when the user resumed it from `state`.
 fn lost(state: TaskState, previous: TaskState) -> Task {
     Task {
         previous_state: Some(TaskState::Running),

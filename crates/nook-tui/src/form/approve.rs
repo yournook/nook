@@ -1,5 +1,3 @@
-//! The dialog that approves a task, once the user has seen the reasons why it needs them.
-
 use nook_protocol::event::SignalKind;
 use nook_protocol::protocol::Response;
 use nook_protocol::task::TaskId;
@@ -16,8 +14,8 @@ use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
 
 impl App {
-    /// Refuses as long as the dialog has not shown the results of `task`, unless they
-    /// cannot be read. `what` is what it shows of them.
+    /// Refuses as long as the dialog has not shown the results of `task`, unless they cannot be
+    /// read. `what` names them.
     pub(super) fn ensure_seen(&self, form: &Form, task: TaskId, what: &str) -> Result<(), String> {
         match self.known(task) {
             Known::Reading => Err(format!("The {what} are still being read.")),
@@ -32,8 +30,7 @@ impl App {
         }
     }
 
-    /// Whether the user approved a task that can get a pull request now. The daemon may
-    /// answer before the event of the approval comes.
+    /// The daemon may answer before the event of the approval comes.
     pub(super) fn can_be_pushed_after(
         &self,
         project: &ProjectKey,
@@ -50,8 +47,7 @@ impl App {
     }
 }
 
-/// Every reason why the task needs the user, and how many of them they have not
-/// looked at.
+/// Every reason why the task needs the user, and how many they have not looked at.
 pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     says.title = format!("Approve task {task}?");

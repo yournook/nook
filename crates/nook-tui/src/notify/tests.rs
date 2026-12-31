@@ -16,14 +16,13 @@ use crate::theme::{Depth, Scheme, Theme};
 
 use ratatui::crossterm::event::Event as Input;
 
-/// The numbers of the spaces of `api`, which is shown, and `web`.
 const API: u64 = 1;
 const WEB: u64 = 2;
 
 const ONE: &str = "\x1b]9;nook: web · task 1 failed · Task number 1 · a gate did not pass: \
                    changed\x1b\\\x07";
 
-/// `api` and `web`, each with the running tasks 1 to 3.
+/// Each project has the running tasks 1 to 3.
 fn app() -> App {
     let mut app = App::new(
         spaces(&["api", "web"]),
@@ -57,7 +56,6 @@ fn to(state: TaskState) -> StateChanged {
     changed_state(TaskState::Verifying, state)
 }
 
-/// Tells the app whether the agent of task 1 of the space `number` waits.
 fn waits(app: &mut App, number: u64, waits_for_user: bool) {
     let message = Response::Activity(TaskActivity {
         task: TaskId::new(1).unwrap(),
@@ -131,7 +129,7 @@ fn opening_a_conversation_keeps_what_is_told_about_other_tasks() {
     assert_eq!(sent(&mut app), ONE);
 }
 
-/// Everything that is sent from now on, until well after the tasks were gathered.
+/// Until well after the tasks were gathered.
 fn sent(app: &mut App) -> String {
     let start = Instant::now();
     let mut sent = Vec::new();

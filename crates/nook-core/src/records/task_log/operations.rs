@@ -1,13 +1,9 @@
-//! The file with the operations of one run of an agent, next to the logs of the run.
+//! An operation has its line before the agent gets the answer, so none is missing after a crash of
+//! the daemon. How it ended comes later, if the agent says so, in another line with the same
+//! `call`. `docs/status-json/agent-runs.md` describes the lines.
 //!
-//! Each line is JSON. An operation has its line before the agent gets the answer, so none is
-//! missing after a crash of the daemon. How it ended comes later, if the agent says so, in
-//! another line with the same `call`. `docs/status-json/agent-runs.md` describes the lines.
-//!
-//! Each operation has its number, so [`count`] reads only the end of the file.
-//!
-//! The file has the limit of a log. Unlike the output of a process, it is written by the
-//! daemon alone, so it never gets larger than that.
+//! Each operation has its number, so [`count`] reads only the end of the file. Only the daemon
+//! writes the file, so it never gets larger than the limit of a log.
 
 use std::fs::File;
 use std::io::{self, Read, Seek as _, SeekFrom, Write as _};
@@ -25,7 +21,7 @@ const CUT: &str = "operations over the limit of 64 MiB were left out";
 /// How many bytes of the end [`count`] looks at first. An operation is rarely as long.
 const TAIL: u64 = 65_536;
 
-/// How many bytes of the end [`count`] looks at next, before it reads the whole file.
+/// [`count`] looks at so many bytes next, before it reads the whole file.
 const LONG_TAIL: u64 = 1_048_576;
 
 pub(crate) fn path(logs: &Path) -> PathBuf {
@@ -41,8 +37,7 @@ pub(crate) struct OperationLog {
 }
 
 impl OperationLog {
-    /// Creates the empty file in `logs`, which is created if needed. Only their owner can
-    /// access them.
+    /// Also creates `logs` if needed. Only their owner can access them.
     pub(crate) fn create(logs: &Path) -> Result<Self, Error> {
         let path = path(logs);
         let open = || {
@@ -68,8 +63,8 @@ impl OperationLog {
         self.last
     }
 
-    /// Adds `line`, or the line that says that something was left out if there is no room for
-    /// both. Nothing follows that one.
+    /// Adds the line that says that something was left out if there is no room for both. Nothing
+    /// follows that one.
     pub(crate) fn add(&mut self, line: &Line) -> io::Result<()> {
         if self.is_cut {
             return Ok(());
@@ -89,8 +84,8 @@ fn text(line: &Line) -> io::Result<String> {
     Ok(serde_json::to_string(line)? + "\n")
 }
 
-/// How many operations are in the file `path`, and whether there were more than fit. It reads
-/// from the end only as much as it needs, so a long list takes no longer than a short one.
+/// Also returns whether there were more operations than fit. Reads from the end only as much as it
+/// needs, so a long list takes no longer than a short one.
 pub(crate) fn count(path: &Path) -> io::Result<(usize, bool)> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();
@@ -100,7 +95,7 @@ pub(crate) fn count(path: &Path) -> io::Result<(usize, bool)> {
         file.seek(SeekFrom::Start(from))?;
         let mut tail = Vec::new();
         file.read_to_end(&mut tail)?;
-        // The first line can have begun before `from`, and is then no whole one.
+        // The first line can have begun before `from`.
         for line in tail.rsplit(|&byte| byte == b'\n') {
             match Line::read(line) {
                 Some(Line::Operation(last)) => return Ok((last.number, is_cut)),

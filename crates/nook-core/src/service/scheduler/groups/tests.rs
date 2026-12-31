@@ -11,7 +11,6 @@ fn groups(list: &ProjectList) -> Vec<(&str, usize)> {
         .collect()
 }
 
-/// The groups that the client hears of, which must have changed.
 async fn hears(watcher: &mut ProjectsWatcher) -> Vec<(String, usize)> {
     assert!(watcher.changed.has_changed().unwrap(), "nobody told it");
     let list = watcher.next().await;

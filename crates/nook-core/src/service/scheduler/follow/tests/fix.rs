@@ -1,5 +1,5 @@
-//! Tests of fixing what is wrong with a task and its pull request. The agent runs its
-//! prompt, so a test sends one of its own for the fix, as a user who changed the text.
+//! The agent runs its prompt, so a test sends one of its own for the fix, as a user who changed the
+//! text.
 
 use std::iter::empty;
 
@@ -20,7 +20,6 @@ impl Fixture {
         self.scheduler.plan_fix(project(), id(1), 0).await
     }
 
-    /// Confirms `faults` and lets the agent run `script` for them.
     async fn fix(&self, faults: Vec<Fault>, script: &str) -> Result<Task, Error> {
         let (script, scheduler) = (script.to_owned(), &self.scheduler);
         let fix = scheduler.fix(project(), id(1), faults, script, 0, None);
@@ -28,7 +27,6 @@ impl Fixture {
         scheduler.wait(&project(), id(1)).await
     }
 
-    /// Lets the only check of pull request 1 fail with `log`.
     fn fail_check(&self, log: &str) {
         self.github.set_job_log(100, log);
         self.github.set_checks(1, &[("test", Some("FAILURE"))]);
@@ -41,7 +39,6 @@ fn check_failed() -> Vec<Fault> {
     }]
 }
 
-/// What the user sees about each fault.
 fn shown(plan: &FixPlan) -> Vec<(String, Vec<&str>)> {
     let faults = plan.faults.iter();
     faults
@@ -74,7 +71,6 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
         ],
     );
 
-    // No round has asked GitHub yet.
     let plan = fixture.plan().await.unwrap();
 
     let expected = [
@@ -107,13 +103,11 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     assert!(!plan.prompt.contains("was cut"), "{}", plan.prompt);
     assert_eq!(fixture.task().state, TaskState::Passed);
 
-    // What Nook says about all of it leaves room for the longest text that the user may add.
     let adds = LONGEST_TEXT - "echo mine > code".len();
     let planned = fixture.scheduler.plan_fix(project(), id(1), adds).await;
     let whole = planned.unwrap().prompt_with(&"y".repeat(adds));
     with_added(&whole, empty()).unwrap();
 
-    // One fix is for all of it, and can merge what Nook fetched.
     let script = format!("git merge -q {theirs} || true; echo ours > code; git commit -qam Merge");
     let task = fixture.fix(plan.faults(), &script).await.unwrap();
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
@@ -169,10 +163,8 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
             "{adds}: {}",
             plan.prompt.len()
         );
-        // The user sees everything.
         assert_eq!(plan.faults.len(), 42);
         assert_eq!(plan.faults[0].details.len(), 60);
-        // How to merge is only in this text.
         assert!(whole.contains(&merge), "{adds}: {}", plan.prompt);
         let told = whole
             .matches("\n## Fix the check that failed on GitHub")
@@ -184,7 +176,6 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         assert_eq!(cuts_files, !tells_all, "{adds}: {}", plan.prompt);
     }
 
-    // It conflicts with an earlier task too.
     let mut details = fixture.details().await;
     let files = (1..=60).map(|i| format!("code-of-a-file-with-a-long-name-{i}"));
     details.update_conflict = Some(Box::new(UpdateConflict {
@@ -201,7 +192,6 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
     }
 }
 
-/// To merge one of them solves the other, unless the pull request goes into another branch.
 #[tokio::test]
 async fn a_conflict_that_nook_found_too_is_named_once() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -243,7 +233,6 @@ async fn a_conflict_that_nook_found_too_is_named_once() {
         assert!(plan.prompt.contains("run `git merge ba5e2`"), "{of:?}");
         let merge = format!("run `git merge {theirs}`");
         assert_eq!(plan.prompt.contains(&merge), names_github, "{of:?}");
-        // What Nook found itself is not on GitHub.
         assert_eq!(plan.pull_request.is_some(), names_github, "{of:?}");
     }
 }
@@ -282,7 +271,6 @@ async fn a_fix_says_how_to_merge_also_if_the_user_wrote_many_texts() {
         );
         assert!(plan.prompt.contains(&merge), "{count}: {}", plan.prompt);
         assert!(!plan.prompt.contains("What else is wrong"), "{count}");
-        // What still fits can also be written after the plan was made.
         let history = fixture.store().history(id(1)).unwrap();
         let headings = (count + 1 - 16) * 48;
         let rest = "y".repeat(LONGEST_TEXT - size - headings);
@@ -359,7 +347,6 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
             assert!(told.contains("nook cut this comment here."), "{shown:?}");
             let whole = planned.prompt_with(&"y".repeat(adds)).len();
             assert!(whole <= kib(96), "{whole}: {shown:?}");
-            // The logs have more of it, but the comments a good part too.
             let length = |heading: &str| {
                 let mut parts = told.split("\n## ");
                 parts.find(|part| part.starts_with(heading)).unwrap().len()
@@ -368,10 +355,8 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
             assert!(said < log && log < 3 * said, "{log}, {said}: {shown:?}");
         }
         assert!(all <= kib(121), "{shown:?}");
-        // The user sees the same as ever.
         assert_eq!(planned.faults[1].details, ["the end of the log"]);
 
-        // Without a log, the comments have all of the room.
         github.set_checks(1, &[("test", Some("SUCCESS"))]);
         let planned = plan().await.unwrap();
         assert_eq!(planned.faults.len(), 1);
@@ -390,7 +375,6 @@ async fn both_logs_of_a_gate_share_the_room_and_a_short_one_leaves_its_part_to_t
         let fixture = Fixture::with_gate(&gate);
         fixture.run("echo bad > code").await;
 
-        // It leaves room for a part of one long log.
         let adds = kib(76);
         let planned = fixture.scheduler.plan_fix(project(), id(1), adds);
         let told = planned.await.unwrap().prompt;
@@ -446,7 +430,6 @@ async fn nothing_starts_if_something_else_is_wrong_than_the_user_confirmed() {
     let details = fixture.details().await;
     assert_eq!((details.task.state, details.runs), (TaskState::Passed, 1));
 
-    // Without an answer, what GitHub said last counts.
     fixture.fail_check("it broke\n");
     fixture.plan().await.unwrap();
     github.fail(Some("no route to host"));
@@ -482,7 +465,6 @@ async fn a_fix_that_changes_nothing_leaves_the_task_as_it_was() {
     assert!(fixture.task().commit_to_push().is_err());
     assert_eq!(fixture.plan().await.unwrap().faults(), faults);
 
-    // A conversation does not repeat what Nook wrote for the fix.
     let told = fixture.talk().await;
     assert!(!told.contains("in the last run"), "{told}");
     assert_eq!(fixture.say("true").await.state, TaskState::Passed);
@@ -565,7 +547,6 @@ async fn a_fix_is_told_what_was_added_and_a_retry_is_not_told_about_the_fix() {
 
     let runs = fixture.details().await.agent_runs;
     let got = |at: usize| runs[at].agent_prompt.clone().unwrap();
-    // The user confirmed the text of the fix, so nothing is put before it.
     assert!(got(2).starts_with("echo no > code\n"), "{}", got(2));
     let now = format!("{asked}What the user asks for now\n\necho good > code\n");
     assert!(got(3).contains(&now), "{}", got(3));
@@ -652,7 +633,6 @@ async fn only_a_task_that_was_done_again_after_the_close_may_go_to_another_pull_
     assert!(plan.prompt.contains("> We keep the old one."));
     assert!(!is_left(&fixture));
 
-    // Nothing new, so there is nothing to open another one for.
     fixture.fix(plan.faults(), "true").await.unwrap();
     assert!(!is_left(&fixture));
     fixture

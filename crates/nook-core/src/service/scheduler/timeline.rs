@@ -1,5 +1,3 @@
-//! The [history](crate::records::timeline) of a task.
-
 use super::Scheduler;
 use crate::Error;
 use crate::records::task::TaskId;

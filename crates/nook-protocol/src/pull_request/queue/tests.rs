@@ -60,7 +60,6 @@ fn what_the_queue_did_is_about_the_commit_that_was_queued() {
     };
     let first = merged.clone().after(&at("old", queued("1", "old")));
     assert_eq!(first.commit, "old");
-    // The same answer, once more.
     assert_eq!(merged.clone().after(&first).commit, "old");
     assert_eq!(merged.after(&at("old", NotQueued)).commit, "new");
 }

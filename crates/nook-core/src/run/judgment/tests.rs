@@ -17,7 +17,6 @@ use crate::records::task::earlier_checks::EarlierChecks;
 use crate::records::transition::Trigger;
 use crate::system::paths::NookDir;
 
-/// What `find` returns for a task that made `changes` and has nothing else.
 pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T) -> T {
     let config = LoadedConfig {
         config: Config {
@@ -77,8 +76,6 @@ fn low() -> Risk {
     }
 }
 
-/// What [`judge`] returns for a low risk and `signals`, and the events it
-/// records.
 fn judged(signals: Vec<Signal>) -> ((Trigger, String), Vec<Event>) {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());

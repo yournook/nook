@@ -1,7 +1,6 @@
 //! What `ps` and `lsof` say about processes, on a system without `/proc`.
 //!
-//! The mutation tests of CI run on Linux, which does not compile this file, so
-//! `scripts/mutants.py` leaves it out there. Its tests run on macOS.
+//! Linux does not compile this file, so `scripts/mutants.py` leaves it out there.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File};
@@ -18,17 +17,14 @@ use super::group::{Asked, Listed};
 use super::stop::Running;
 use crate::system::supervisor::git_group;
 
-/// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
 
-/// Opens a pipe for the trace of a step, whose two ends are a file on the disk that has no name
-/// anymore.
+/// The two ends of the pipe are a file on the disk that has no name anymore. macOS tells the pipes
+/// of [`io::pipe`] apart only by an address in its memory, which another one can get later, but the
+/// number of a file is never used again. If there can be no such file, as on a full disk, this is a
+/// pipe without a [mark](mark_of).
 ///
-/// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one
-/// can get later. The number of a file is never used again. If there can be no such file, as on a
-/// full disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
-///
-/// It is made as `name`, which only one caller at a time may use.
+/// Only one caller at a time may use `name`.
 pub(crate) fn trace_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
     named_pipe(name).or_else(|error| {
         tracing::warn!(%error, "could not create a pipe with a mark");
@@ -99,13 +95,12 @@ pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
 }
 
 async fn open_files(which: &[&str]) -> io::Result<String> {
-    // Without names of hosts and ports, which take long to look up. `-b` as in `working_dirs`: the
-    // number of a pipe is known also without the calls that can hang.
+    // The names of hosts and ports take long to look up. With `-b`, the number of a pipe is known
+    // without the calls that can hang.
     let args = ["-w", "-b", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
     output_of("/usr/sbin/lsof", &[&args, which].concat()).await
 }
 
-/// `None` if the process has exited or `ps` does not say.
 pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
     let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
     let listed = output_of("/bin/ps", &args).await;
@@ -113,7 +108,7 @@ pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
     listed.ok()?.lines().find_map(process)
 }
 
-/// Like [`process_with`], for a caller that may block. In a step, `ps` is stopped with that.
+/// For a caller that may block. In a step, `ps` is stopped with that.
 pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
     let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
     let listed = git_group::output(&mut command("/bin/ps", &args), Stdio::null());
@@ -125,15 +120,14 @@ pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
 /// Without those that have exited. Without their arguments, `ps` is several times as fast.
 pub(super) async fn listed() -> io::Result<Vec<Listed>> {
     let output = finished("/bin/ps", &["-A", "-o", "pid=,pgid=,stat="]).await?;
-    // It lists what there is, so it does not fail because a process has ended.
+    // `ps` does not fail here because a process has ended.
     if !output.status.success() {
         return Err(io::Error::other(format!("ps failed: {}", output.status)));
     }
     listed_in(&String::from_utf8_lossy(&output.stdout))
 }
 
-/// Fails if a line is another one than [`listed`] asks `ps` for, because the list is not whole
-/// then.
+/// Fails if a line is not as [`listed`] asks `ps` for, because the list is not whole then.
 fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
     let mut listed = Vec::new();
     for line in printed.lines() {
@@ -149,8 +143,8 @@ fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
     Ok(listed)
 }
 
-/// `None` if the process has exited or `ps` does not say it. Its environment takes `ps` a second
-/// call, so it is only there if it `shows` that. It fails if `ps` does not say it.
+/// `None` if the process has exited or `ps` does not say it. The environment takes a second call,
+/// so it is only there if `shows` asks for it.
 pub(super) async fn with_environment(
     id: u32,
     shows: bool,
@@ -167,17 +161,15 @@ pub(super) async fn with_environment(
     Some((process, environment))
 }
 
-/// `None` if `ps -E` prints another command than that of `process`: it has ended or started another
-/// program since `process` was read.
+/// `None` if `ps -E` prints another command: the process has ended or started another program.
 fn environment_in(whole: &str, process: &LeftProcess) -> Option<String> {
     let environment = whole.trim_start().strip_prefix(&process.command)?;
     Some(environment.trim().to_owned())
 }
 
-/// Without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    // It prints the environment right after the arguments. Without them, an argument that
-    // names the worktree would count. Each of the two takes 0.1 s or more, so they run at once.
+    // `ps` prints the environment right after the arguments, and an argument that names the
+    // worktree must not count. Each of the two takes 0.1 s or more, so they run at once.
     let (processes, with_environment) = tokio::try_join!(
         output_of("/bin/ps", &["-Aww", "-o", COLUMNS]),
         output_of("/bin/ps", &["-AEww", "-o", "pid=,command="]),
@@ -187,8 +179,8 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
     let running = processes.lines().filter_map(process).map(|process| {
-        // It has no line, or one with another command, if it started, ended, or started another
-        // program between the two. It is listed all the same, or it would count as ended.
+        // A process that started, ended, or started another program between the two is listed all
+        // the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
         let environment = whole.and_then(|whole| environment_in(whole, &process));
         Running {
@@ -199,12 +191,10 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
     Ok(running.collect())
 }
 
-/// By ID, without those that cannot be read.
 pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
     let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
     let ids = ids.join(",");
-    // With `-b`, it avoids the calls of the system that wait for a network drive that does not
-    // answer.
+    // With `-b`, `lsof` avoids the calls that wait for a network drive that does not answer.
     let args = ["-w", "-b", "-a", "-p", &ids, "-d", "cwd", "-F", "pn"];
     let files = output_of("/usr/sbin/lsof", &args).await?;
     let (mut pid, mut dirs) = (None, HashMap::new());
@@ -218,7 +208,6 @@ pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathB
     Ok(dirs)
 }
 
-/// `None` if the process has exited.
 fn process(line: &str) -> Option<LeftProcess> {
     let mut rest = line.trim_start();
     let mut next = || {
@@ -236,7 +225,7 @@ fn process(line: &str) -> Option<LeftProcess> {
     })
 }
 
-/// What it prints is the same whoever runs nook.
+/// The output is the same whoever runs nook.
 fn command(program: &str, args: &[&str]) -> std::process::Command {
     let mut command = std::process::Command::new(program);
     command
@@ -250,7 +239,7 @@ fn command(program: &str, args: &[&str]) -> std::process::Command {
     command
 }
 
-/// The exit code says nothing: `lsof` and `ps` fail if one of many processes has ended meanwhile.
+/// `lsof` and `ps` fail if one of many processes has ended, so the exit code says nothing.
 async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
     let output = finished(program, args).await?;
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())

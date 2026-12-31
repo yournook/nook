@@ -77,7 +77,6 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
     keep_answer(&nook, version("99.0.0")).unwrap();
     assert_eq!(look(&nook, now).unwrap(), found(Some("99.0.0"), false));
     assert_eq!(look(&nook, now).unwrap(), found(None, false));
-    // The next answer is told again, also if it is shorter in the file.
     keep_answer(&nook, version("99.0.0")).unwrap();
     keep_answer(&nook, version("9.0.0")).unwrap();
     assert_eq!(look(&nook, now).unwrap(), found(Some("9.0.0"), false));

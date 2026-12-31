@@ -1,5 +1,3 @@
-//! What the asking thread answers, and what the user sees then.
-
 use nook_client::text::one_line;
 use nook_protocol::board::Group;
 use nook_protocol::protocol::Response;
@@ -118,8 +116,7 @@ impl App {
         self.settle_details();
     }
 
-    /// Takes in what the daemon did for the dialog `form`. The dialog closes if it is
-    /// still open.
+    /// Closes the dialog if it is still open.
     fn was_done(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, response: &Response) {
         let goes_on = self.can_be_pushed_after(project, purpose, response);
         if let Some(open) = self.form.take_if(|open| open.number == form) {
@@ -131,8 +128,7 @@ impl App {
         self.tell_about(project, said);
     }
 
-    /// Says why the daemon did not do what the dialog `form` asked for: in the dialog,
-    /// if it is still open, or else at the bottom.
+    /// Says it in the dialog, if it is still open, or else at the bottom.
     fn was_refused(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, error: &str) {
         if let Some(mut open) = self.form.take_if(|open| open.number == form) {
             open.sending = false;
@@ -162,10 +158,9 @@ impl App {
         self.tell_about(project, wrong);
     }
 
-    /// Chooses what the user sees after something was done. An open task stays
-    /// open, unless it was dropped or merged, because nothing comes next. On the board, the next
-    /// task that needs the user is chosen in place of one that does not need them
-    /// anymore, unless a pull request is offered for that.
+    /// An open task stays open, unless it was dropped or merged. On the board, the next task that
+    /// needs the user is chosen in place of one that does not need them anymore, unless a pull
+    /// request is offered for that.
     fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
         let (project, purpose, place) = (open.project.clone(), open.purpose, open.place);
         let task = match response {
@@ -224,7 +219,7 @@ impl App {
         }
     }
 
-    /// The task of `project` as it is when it is in the state that `task` says.
+    /// Has the state that `task` says.
     pub(super) fn told(&self, project: &ProjectKey, task: &TaskReport) -> Option<Task> {
         let overview = self.spaces.by_project(project)?.live.task(task.id)?;
         Some(Task {
@@ -236,7 +231,7 @@ impl App {
         })
     }
 
-    /// Says `what`, or does so once the dialog or the field in the last row is closed.
+    /// Waits until the dialog or the field in the last row is closed.
     pub(crate) fn tell(&mut self, what: Bottom) {
         if self.has_dialog() || self.bottom.asks() {
             self.later = Some(what);
@@ -245,7 +240,7 @@ impl App {
         }
     }
 
-    /// Says what waited, if no dialog and no field is open and nothing else is said.
+    /// Only if no dialog and no field is open and nothing else is said.
     pub(crate) fn say_what_waited(&mut self) {
         if self.bottom == Bottom::Keys
             && !self.has_dialog()
@@ -255,9 +250,8 @@ impl App {
         }
     }
 
-    /// Says `what` as [`Self::tell`] does. If the board of `project` is not the one
-    /// that is shown, or if that has other projects too, it begins with the label of the
-    /// project, so that it is clear where it happened.
+    /// Like [`Self::tell`]. If not only the board of `project` is shown, it begins with the label
+    /// of the project, so that it is clear where it happened.
     pub(crate) fn tell_about(&mut self, project: &ProjectKey, what: Bottom) {
         if self.spaces.shown_entry() == Entry::Project(project.clone()) {
             return self.tell(what);

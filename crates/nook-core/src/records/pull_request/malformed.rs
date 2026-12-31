@@ -1,15 +1,9 @@
-//! What Nook does with an answer of GitHub that it cannot read: it refuses it.
+//! Nook refuses an answer of GitHub that it cannot read. A default for something that GitHub did
+//! not say, such as a `pageInfo` read as "there are no more pages", fails here.
 //!
-//! Each test holds one complete, valid answer of a reader, and the few places where GitHub
-//! may leave something out. `assert_malformed_answers_refused` changes every other value of
-//! the answer to `null`, to a value of another JSON type, and away, and the reader has to
-//! refuse each of them. So a default for something that GitHub did not say, such as a
-//! `pageInfo` read as "there are no more pages", fails here.
-//!
-//! The tests call what the rest of Nook calls, with a `gh` that prints the answer, and
-//! name no type that only the reader uses. The nullability is that of
-//! <https://docs.github.com/public/fpt/schema.docs.graphql> for GraphQL, and that of the
-//! REST documentation for the rest.
+//! The tests name no type that only the reader uses. The nullability is that of
+//! <https://docs.github.com/public/fpt/schema.docs.graphql> for GraphQL, and that of the REST
+//! documentation for the rest.
 
 use std::path::Path;
 
@@ -25,7 +19,6 @@ use crate::Error;
 use crate::records::issue::{answer, named_issue, open_issues};
 use crate::system::environment::Environment;
 
-/// Runs `work` on a thread that may wait for `gh`, as the daemon does.
 fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
     runtime
@@ -33,7 +26,6 @@ fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
         .unwrap()
 }
 
-/// Whether `read` goes on with each answer, for `assert_malformed_answers_refused`.
 fn check_github(
     valid: &Value,
     allowed: &'static [Allow],
@@ -55,7 +47,6 @@ fn check_github(
     });
 }
 
-/// Like `check_github`, for what is asked of the repository that `repo` pushes to.
 fn check_issues(
     valid: &Value,
     allowed: &'static [Allow],
@@ -84,7 +75,6 @@ fn said(body: &str) -> Value {
     json!({ "body": body, "authorAssociation": "MEMBER", "author": { "login": "mika" } })
 }
 
-/// What GitHub says about pull request 7, with a value for every field that is asked.
 fn pull_request() -> Value {
     let run = json!({
         "__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
@@ -317,7 +307,6 @@ fn an_issue_is_refused_if_it_cannot_be_read() {
     });
 }
 
-/// Issue 8 as GitHub gives it in the request for the pull requests.
 fn labeled_issue() -> Value {
     let whole = |node: Value| json!({ "pageInfo": { "hasNextPage": false }, "nodes": [node] });
     let blocker = json!({ "number": 4, "repository": { "nameWithOwner": "yournook/app" } });
@@ -369,7 +358,6 @@ fn the_labeled_issues_are_refused_if_the_list_cannot_be_read() {
     assert!(is_read(&valid, read));
 }
 
-/// Whether `read` goes on with `answer`.
 fn is_read(
     answer: &Value,
     read: impl Fn(&GitHub<'_>) -> Result<(), Error> + Send + 'static,
@@ -470,7 +458,6 @@ fn a_status_is_refused_if_github_could_not_read_a_part_of_it() {
     let nowhere = json!([{ "message": "No access" }]);
     assert_eq!(status_after(|_| {}, nowhere), refused);
 
-    // A pull request that GitHub does not show is no reason to know nothing of the others.
     let gone = |pull: &mut Value| *pull = Value::Null;
     assert_eq!(status_after(gone, at(json!(["repository", "p7"]))), Ok(0));
 }

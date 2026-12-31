@@ -1,6 +1,3 @@
-//! Tests of `nook task log` and `nook task diff`, through the binary and the
-//! daemon.
-
 mod common;
 
 use std::ffi::OsStr;
@@ -21,8 +18,7 @@ use nook_test_support::{FakeAgent, Step, TempHome, stderr_of, wait_until, wait_u
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 
 impl Project {
-    /// A project with these checks, as names and commands. `{home}` in a command
-    /// stands for the home directory.
+    /// In a command, `{home}` stands for the home directory.
     fn new(agent: &FakeAgent, checks: &[(&str, &str)]) -> Self {
         let home = TempHome::new();
         let _ = agent.write_to(home.path());
@@ -47,13 +43,11 @@ two
         Self::create(home, &files, &config)
     }
 
-    /// Runs nook, which must succeed, and returns the bytes it printed.
     #[track_caller]
     fn bytes(&self, args: &[&str]) -> Vec<u8> {
         self.nook(args, 0).stdout
     }
 
-    /// Starts nook with its output in a pipe.
     fn spawn(&self, args: &[&str]) -> Child {
         self.command(args)
             .stdout(Stdio::piped())
@@ -62,7 +56,6 @@ two
             .expect("nook should start")
     }
 
-    /// What nook prints when its standard output is a terminal.
     fn in_terminal(&self, args: &[&str]) -> String {
         const END: &str = "<the end>";
         let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a terminal opens");
@@ -99,7 +92,6 @@ two
             .replace("\r\n", "\n")
     }
 
-    /// Waits until task 1 has a log of `step`.
     fn wait_for_log(&self, step: &str) {
         wait_until(LONG, || {
             let steps = self.prints(&["task", "log", "1"]);
@@ -113,15 +105,13 @@ two
     }
 }
 
-/// Reads up to the first newline.
 fn first_line(reader: &mut impl BufRead) -> String {
     let mut line = String::new();
     reader.read_line(&mut line).expect("a line is read");
     line
 }
 
-/// What a process prints after `reader` has read its beginning, once it has
-/// ended without an error.
+/// What a process prints after `reader` has read its beginning.
 fn rest(mut child: Child, mut reader: impl Read) -> Vec<u8> {
     let mut rest = Vec::new();
     reader.read_to_end(&mut rest).expect("the output is read");
@@ -378,7 +368,7 @@ fn a_task_that_changed_nothing_has_an_empty_diff() {
 
 #[test]
 fn what_does_not_exist_is_an_error_that_names_the_steps() {
-    // The agent fails, so the check does not run and there is no diff.
+    // The agent fails, so there is no diff.
     let fixture = Project::new(&FakeAgent::new().exit(1), &[("test", "true")]);
     fixture.nook(&["run", "a prompt", "--wait"], 5);
     assert_eq!(fixture.task(1).state, TaskState::Error);

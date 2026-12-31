@@ -1,6 +1,3 @@
-//! Drawing the rows of a dialog that say when a task starts, and the list of the tasks that
-//! it can wait for.
-
 use nook_protocol::task::{Task, TaskId};
 
 use crate::app::App;
@@ -16,14 +13,11 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// How tall the list is, and how many of its rows are not for tasks.
 const HEIGHT: u16 = 19;
 const OTHER_ROWS: u16 = 7;
 
-/// How wide the longest state is.
 const STATE_WIDTH: u16 = 12;
 
-/// What the dialog that changes a task says above its rows.
 pub(crate) fn says(app: &App, form: &Form, theme: Theme) -> Vec<(String, Style)> {
     let given_up = app.given_up(form).into_iter().map(|(earlier, state)| {
         let why = format!("Task {earlier} was {state}, so this one never starts.");
@@ -64,7 +58,7 @@ pub(crate) fn earlier(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     ui.put(area.inset(), &said, ui.theme().fg(hue));
 }
 
-/// Draws the list in the middle of `screen`. Returns where the cursor belongs.
+/// Returns where the cursor belongs.
 pub(crate) fn draw(
     app: &App,
     form: &mut Form,

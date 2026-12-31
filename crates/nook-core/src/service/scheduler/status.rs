@@ -1,5 +1,3 @@
-//! What the tasks of a project are and do now.
-
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
@@ -20,12 +18,10 @@ use crate::service::cause::{Accepted, InTheWay, NeedsYou, needs_you};
 use crate::system::error::describe;
 use crate::system::task_dir;
 
-/// A project with its settings, or why they cannot be read.
 type Settings = Result<(Project, LoadedConfig), String>;
 
 impl Scheduler {
-    /// The current state of every task of `project`, ordered by ID, what its agent or its gate
-    /// does, and what a person can do about those that need one.
+    /// The reports are ordered by ID.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let (this, name) = (self.clone(), project.clone());
@@ -47,8 +43,8 @@ impl Scheduler {
         .await
     }
 
-    /// Why `task` needs a person, and what helps. If its history cannot be read, only why, so that
-    /// one task does not hide the others. `settings` keeps them from one task to the next.
+    /// If the history cannot be read, this says only why, so that one task does not hide the
+    /// others. `settings` keeps them from one task to the next.
     fn what_it_needs(
         &self,
         project: &ProjectName,
@@ -86,7 +82,6 @@ impl Scheduler {
         load_project(&self.0.nook, project).map_err(|error| describe(&error))
     }
 
-    /// What Nook accepts now for `task`.
     fn accepted(
         &self,
         store: &EventStore,
@@ -102,7 +97,6 @@ impl Scheduler {
             Ok((project, loaded)) => {
                 let config = &loaded.config;
                 let fix = config.agent(history.agent()).map(drop);
-                // As if the user asked for it without a text. It counts only if the task allows it.
                 let retry = retry_by_the_user(task, history, config, None, None, GoesOn::No);
                 let why = |refused: Result<(), Error>| refused.err().map(|error| describe(&error));
                 InTheWay {
@@ -117,7 +111,6 @@ impl Scheduler {
         Ok(Accepted::of(task, history, not_done, in_the_way))
     }
 
-    /// Why no gate of the ended `task` can start now, if something holds it back.
     fn no_room_for(
         &self,
         store: &EventStore,
@@ -142,7 +135,6 @@ impl Scheduler {
         }
     }
 
-    /// What a resume of `task` does now, or why it cannot be resumed.
     fn if_resumed(
         &self,
         task: &Task,
@@ -155,16 +147,13 @@ impl Scheduler {
         resume::if_resumed(task, history, accounts, config)
     }
 
-    /// The [`Config::kind_hints`] of `project`, or none if its settings cannot be read, which
-    /// a new task reports. The daemon keeps the settings, so this usually starts no git. A
-    /// command would have to start it each time.
+    /// There are none if the settings cannot be read. The daemon keeps the settings, so this
+    /// usually starts no git.
     pub(crate) async fn kind_hints(&self, project: &ProjectName) -> Vec<String> {
         let config = self.config_of(project).await;
         config.as_ref().map_or_else(Vec::new, Config::kind_hints)
     }
 
-    /// What the agent or the gate of every task of `project` that is active does now, for
-    /// [`Task::tell`].
     pub(crate) async fn activities(&self, project: &ProjectName) -> BTreeMap<TaskId, Activity> {
         let project = project.clone();
         self.blocking(move |this| this.read_activities(&project))
@@ -184,31 +173,27 @@ impl Scheduler {
         activities.flatten().collect()
     }
 
-    /// Whether a task of `project` is active, so that its activity can change.
+    /// Whether the activity of a task can change.
     pub(crate) fn runs_a_task(&self, project: &ProjectName) -> bool {
         let running = self.running();
         let mut controls = running.iter().flat_map(|running| running.controls.keys());
         controls.any(|(name, _)| name == project)
     }
 
-    /// Everything that was recorded about the result of a task so far, what its agent or its gate
-    /// does, and what a person can do about it if it needs one. Also what is in its worktree now,
-    /// and new commits on its branch are recorded.
+    /// Also looks at the worktree, and records new commits on the branch.
     pub async fn task_details(
         &self,
         project: &ProjectName,
         id: TaskId,
     ) -> Result<TaskDetails, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        // First, because the details have the commits that it finds.
         let worktree_now = self.look_at_worktree(project, id).await;
         let mut details = self.recorded_details(project, id).await?;
         details.worktree_now = worktree_now;
         Ok(details)
     }
 
-    /// Like [`task_details`](Self::task_details), but without a look at the branch and the
-    /// worktree, for which Git reads every file.
+    /// Does not look at the branch and the worktree, for which Git reads every file.
     pub(crate) async fn recorded_details(
         &self,
         project: &ProjectName,

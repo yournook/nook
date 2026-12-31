@@ -1,5 +1,5 @@
-//! Tests of what the commands say about output that Nook took out of a worktree and does not delete,
-//! through the binary and the daemon.
+//! Tests of what the commands say about output that Nook took out of a worktree and does not
+//! delete.
 
 mod common;
 
@@ -20,8 +20,8 @@ impl Project {
     }
 }
 
-/// The daemon was killed after it had moved a directory out of the worktree and before it knew
-/// whether somebody needs it. Somebody had made a repository in it.
+/// The daemon was killed before it knew whether somebody needs the directory that it had moved out.
+/// Somebody had made a repository in it.
 #[test]
 fn a_task_and_its_closing_name_what_nook_moved_out_and_does_not_delete() {
     let fixture = Project::new();
@@ -59,7 +59,6 @@ fn a_task_and_its_closing_name_what_nook_moved_out_and_does_not_delete() {
     let text = fixture.prints(&["status", "1"]);
     let section = format!("\n{title}\n  {place}\n  nook moved this out of the worktree");
     assert!(text.contains(&section), "{text}");
-    // Once the person has dealt with it, nothing is said any more.
     fs::remove_dir_all(place).expect("it goes");
     assert_eq!(kept(), json!([]));
 }

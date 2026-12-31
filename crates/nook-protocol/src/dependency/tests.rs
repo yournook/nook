@@ -131,7 +131,6 @@ fn a_task_that_was_given_up_is_named_once() {
 
 #[test]
 fn a_circle_is_found_with_the_tasks_in_it() {
-    // 2 needs 1, 3 needs 2, 4 needs 1 and 3, and 5 needs nothing.
     let needs = [ids([]), ids([1]), ids([2]), ids([1, 3]), ids([])];
     let found = |id, after: &[TaskId]| {
         let needs_of = |task: TaskId| {

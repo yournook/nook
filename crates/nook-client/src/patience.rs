@@ -1,8 +1,6 @@
-//! How long a client waits for the daemon.
-//!
-//! The daemon or the network can hang without a word, for example when a laptop has slept
-//! while `ssh` was connected. So every request has a limit, except for those that wait for
-//! something without an end.
+//! The daemon or the network can hang without a word, for example when a laptop has slept while
+//! `ssh` was connected. So every request has a limit, except for those that wait for something
+//! without an end.
 
 use std::error::Error;
 use std::fmt;
@@ -31,8 +29,7 @@ const LONG: Duration = Duration::from_mins(30);
 pub(crate) struct Patience(Option<Duration>);
 
 impl Patience {
-    /// Between two pieces of a text. The daemon reads each of them only when the one before
-    /// was taken.
+    /// The daemon reads each piece of a text only when the one before was taken.
     pub(crate) const BETWEEN_PIECES: Self = Self(Some(SHORT));
 
     pub(crate) fn for_answer(request: &Request) -> Self {
@@ -115,7 +112,6 @@ impl Patience {
         })
     }
 
-    /// Sends `request` and waits for the answer for as long as `goes_on` says yes.
     pub(crate) fn exchange(
         self,
         reader: &mut BufReader<UnixStream>,
@@ -126,8 +122,7 @@ impl Patience {
         self.receive(reader, goes_on)
     }
 
-    /// Waits for the next response for as long as `goes_on` says yes. It fails with
-    /// [`io::ErrorKind::TimedOut`] if nothing comes for too long.
+    /// Fails with [`io::ErrorKind::TimedOut`] if nothing comes for too long.
     pub(crate) fn receive(
         self,
         reader: &mut BufReader<UnixStream>,
@@ -165,7 +160,6 @@ impl Patience {
 pub struct NotWanted;
 
 impl NotWanted {
-    /// Whether `error` comes from that.
     #[must_use]
     pub fn is_reason_of(error: &anyhow::Error) -> bool {
         error.chain().any(|cause| {

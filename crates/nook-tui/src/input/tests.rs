@@ -30,7 +30,6 @@ fn ctrl_c(app: &mut App) {
     );
 }
 
-/// What is in the open field.
 fn typed(app: &App) -> &str {
     match &app.bottom {
         Bottom::Find(field) | Bottom::Command(field) => field.text(),
@@ -38,7 +37,6 @@ fn typed(app: &App) -> &str {
     }
 }
 
-/// Two tasks that need the user, one working, one queued, one ready.
 fn board() -> Vec<Task> {
     vec![
         task(1, TaskState::Queued, "waits for a slot", 40),
@@ -228,7 +226,6 @@ fn pasted_text_does_nothing_outside_a_field_so_a_pasted_qq_does_not_leave() {
 fn the_first_task_that_needs_the_user_is_chosen_at_the_start() {
     let app = drawn(132, 40);
 
-    // Failed before Error.
     assert_eq!(app.spaces.shown().selected, Some(id(4)));
 }
 
@@ -324,7 +321,6 @@ fn the_list_goes_through_the_groups_with_j_and_k_and_has_no_columns() {
         press(&mut app, KeyCode::Char('j'));
         seen.push(app.spaces.shown().selected.unwrap().get());
     }
-    // Needs you, Working, Queued, Ready.
     assert_eq!(seen, [4, 5, 6, 2, 1, 3]);
     press(&mut app, KeyCode::Char('l'));
     press(&mut app, KeyCode::Char('h'));
@@ -489,7 +485,6 @@ fn n_and_shift_n_go_to_the_next_and_the_previous_match_and_round() {
     let mut app = drawn(132, 40);
     type_keys(&mut app, "/exit code");
     press(&mut app, KeyCode::Enter);
-    // The list order is Needs you, Working, Queued, Ready: 4, 5, ...
     assert_eq!(
         app.spaces.shown().selected,
         Some(id(5)),
@@ -558,7 +553,6 @@ fn when_the_task_leaves_the_board_the_card_at_its_place_is_chosen() {
     );
 }
 
-/// The middle of the card of task `number`, as the last drawing put it.
 fn middle_of(app: &App, number: u64) -> (u16, u16) {
     let card = app.hits.place(&Does::Task(card_of(app, number)));
     let area = card.unwrap_or_else(|| panic!("task {number} is not on the screen"));
@@ -658,7 +652,6 @@ fn ctrl(app: &mut App, letter: char) {
     key(app, code, KeyModifiers::CONTROL, KeyEventKind::Press);
 }
 
-/// Eight tasks in one column.
 fn column(width: u16, height: u16) -> App {
     let tasks = (1..=8).map(|id| task(id, TaskState::Running, "started", id));
     let mut app = app(Scheme::Dark, tasks.collect());
@@ -670,7 +663,6 @@ fn column(width: u16, height: u16) -> App {
 fn g_goes_to_the_first_and_shift_g_to_the_last_and_ctrl_d_and_u_move_three() {
     for size in [(132, 40), (80, 24)] {
         let mut app = column(size.0, size.1);
-        // The newest is the first.
         assert_eq!(app.spaces.shown().selected, Some(id(8)));
         let mut seen = Vec::new();
         let mut note = |app: &App| seen.push(app.spaces.shown().selected.unwrap().get());
@@ -705,17 +697,14 @@ fn the_new_keys_of_the_board_do_nothing_without_a_task() {
     assert_eq!(text(&render(&mut app, 132, 40)), empty);
 }
 
-/// A screen by its name, and how to make it.
 type Made = (&'static str, Box<dyn Fn() -> App>);
 
-/// The screens that have buttons.
 fn with_buttons() -> Vec<Made> {
     let opened = |keys: &'static str| {
         move || {
             let (tasks, _) = like_the_design();
             let mut app = app(Scheme::Dark, tasks);
             render(&mut app, 132, 40);
-            // A failed task, whose log has two streams.
             app.spaces.shown_mut().select(id(17));
             let overview = app.spaces.shown().selected_task().unwrap().clone();
             let results = checked(results(&overview), "test", 1, OnFail::Fail);

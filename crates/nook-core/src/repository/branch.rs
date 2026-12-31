@@ -1,6 +1,3 @@
-//! The branches of a repository: the names that tasks may use, the default branch, and the base
-//! branch.
-//!
 //! Only local refs are used and nothing is fetched.
 
 use std::path::Path;
@@ -16,10 +13,7 @@ pub(crate) use default::default_branch_at;
 
 mod default;
 
-/// Checks that `name` is a branch name git accepts and that it stays what it was written as.
-///
-/// Names such as `@{-1}`, which git would expand to another branch, are refused, and so are names
-/// that start with `-`, which git would take for an option.
+/// Refuses also names that git would expand, such as `@{-1}`, or take for an option.
 pub fn parse(repo: &Path, name: &str) -> Result<BranchName, Error> {
     let invalid = || Error::other(format!("{name:?} is not a valid branch name"));
     if name.starts_with('-') {
@@ -34,8 +28,7 @@ pub fn parse(repo: &Path, name: &str) -> Result<BranchName, Error> {
     }
 }
 
-/// The names of the local branches, and of those on `origin` as far as the repository knows them. A
-/// new branch with the name of one on `origin` could not be pushed.
+/// Also the branches on `origin`, because a new branch with such a name could not be pushed.
 pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
     const LOCAL: &str = "refs/heads/";
     const ORIGIN: &str = "refs/remotes/origin/";
@@ -47,7 +40,6 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
     Ok(names.map(str::to_owned).collect())
 }
 
-/// The full hash.
 pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
     let not_found = || Error::BranchNotFound {
         branch: branch.to_owned(),
@@ -61,7 +53,7 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     if let Some(commit) = commit {
         return Ok(commit);
     }
-    // Git says the same of a ref that it cannot read. This tells them apart.
+    // Git says the same of a ref that it cannot read.
     Err(if exists(repo, &name)? {
         Error::other(format!(
             "the branch {branch:?} is there, but Git cannot read its commit"
@@ -71,7 +63,7 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     })
 }
 
-/// Also true for a ref that names no commit. Fails if it cannot be read.
+/// Also true for a ref that names no commit.
 fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
     let look = |name: &str| {
         let mut look = git(repo, ["show-ref", "--exists", name]);
@@ -90,7 +82,6 @@ fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
     })
 }
 
-/// Fails unless the local branch `branch` of task `id` still points to the commit `checked`.
 /// `action` is what the failure refuses, such as `approved`.
 pub(crate) fn ensure_at(
     repo: &Path,

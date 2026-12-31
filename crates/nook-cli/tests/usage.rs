@@ -1,5 +1,5 @@
-//! Tests of the usage of Claude Code and Codex in the terminal UI, against a real daemon and
-//! a fake `claude` and `codex`.
+//! Tests of the usage of Claude Code and Codex in the terminal UI, with a fake `claude` and
+//! `codex`.
 
 mod common;
 
@@ -11,11 +11,11 @@ use nook_test_support::{
     TempHome, TestRepo, live_processes_in_group, run_until_stopped, wait_until, write_executable,
 };
 
-/// What Claude Code answered once. The times of it are over, so a test moves them.
+/// What Claude Code answered once. Its times are over, so a test moves them.
 const RECORDED: &str = include_str!("../../nook-core/tests/fixtures/claude-usage.jsonl");
 
 impl Project {
-    /// The agent is a fake `claude`, which adds a line to a file, and then runs `script`.
+    /// The fake `claude` adds a line to a file, and then runs `script`.
     fn new(script: &str) -> Self {
         let home = TempHome::new();
         let asked = home.path().join("asked");
@@ -27,7 +27,6 @@ impl Project {
         Self::create(home, &[], settings)
     }
 
-    /// Adds the registered project `web`, whose agent runs `script` as a fake `codex`.
     fn with_codex(self, script: &str) -> Self {
         write_executable(&self.path("codex"), &format!("#!/bin/sh\n{script}\n"));
         let settings = "[[agent]]\nname = \"main\"\nkind = \"codex\"\n\
@@ -37,21 +36,20 @@ impl Project {
         self
     }
 
-    /// How often the fake `claude` was asked.
     fn asked(&self) -> usize {
         let asked = fs::read_to_string(self.path("asked"));
         asked.unwrap_or_default().lines().count()
     }
 }
 
-/// A fake `claude` that answers as the real one did, with times that are not over.
+/// It answers as the real one did, with times that are not over.
 fn answering() -> String {
     let answer = RECORDED.replace("\"2026-12-", "\"2999-12-");
     format!("cat <<'END'\n{answer}END")
 }
 
-/// A fake `codex` that answers only what `codex app-server` is asked in the right order. The
-/// 5 hours are used to 30 %, and end on 2100-01-01 at 12:00 UTC.
+/// It answers only what `codex app-server` is asked in the right order. The 5 hours are used to 30
+/// %, and end on 2100-01-01 at 12:00 UTC.
 fn codex() -> String {
     let answer = r#"{"id":2,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":30,"windowDurationMins":300,"resetsAt":4102488000},"secondary":{"usedPercent":12,"windowDurationMins":10080,"resetsAt":4102488000}}}}"#;
     format!(

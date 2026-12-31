@@ -1,5 +1,3 @@
-//! Drawing the details of a task, as a dialog over the board.
-
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
@@ -31,10 +29,8 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// How wide the list is beside the text.
 const LIST_WIDTH: u16 = 46;
 
-/// How tall the list is above the text.
 const LIST_HEIGHT: u16 = 9;
 
 /// The rows of a screen from which the actions have a row of their own.
@@ -47,9 +43,8 @@ fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String 
     }
 }
 
-/// Draws the details of `app` over the faded `screen`. Returns the last row in the
-/// frame, with an empty one above it for a message. Draws nothing if there is no
-/// room or no details are open.
+/// Returns the last row in the frame, with an empty one above it for a message. Draws nothing if
+/// there is no room or no details are open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
     let board = app.board();
     let project = app.names(app.spaces.shown());
@@ -135,8 +130,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     Some(last_row)
 }
 
-/// The buttons of `actions` for the last row, and of the conversation and of a merge that is
-/// not possible now if they are not large. The latter is where that of a possible one would be.
+/// The conversation and the merge are left out if they are large. A merge that is not possible now
+/// is where that of a possible one would be.
 fn small_buttons(
     overview: &Task,
     actions: &[Action],
@@ -157,14 +152,13 @@ fn small_buttons(
     all
 }
 
-/// Whether the pull request that Nook opened for the task is still open, or no
-/// answer of GitHub says it is not. A push goes to an open one only.
+/// Also if no answer of GitHub says anything else. A push goes to an open pull request only.
 fn pull_request_is_open(overview: &Task) -> bool {
     let status = overview.pull_request_status.as_ref();
     status.is_none_or(|status| status.state == PullRequestState::Open)
 }
 
-/// Where the details are, if there is room for them.
+/// `None` if there is no room.
 pub(crate) fn frame_in(screen: Rect, layout: Layout, link: &Link) -> Option<Rect> {
     // The notice under the head stays in view.
     let notice = !matches!(link, Link::Connecting | Link::Live);
@@ -193,7 +187,6 @@ fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
     (list, text)
 }
 
-/// What the large button for `action` is called. The task has `reasons` things for the user.
 pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String {
     let pushes = overview.pull_request.is_some() && pull_request_is_open(overview);
     match action {
@@ -217,8 +210,7 @@ pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String
     }
 }
 
-/// The large buttons of a task for which nothing is said to be the best: for `actions`, for the
-/// conversation, and for a merge that is not possible now.
+/// For a task for which nothing is said to be the best.
 fn large_buttons(
     overview: &Task,
     actions: &[Action],
@@ -298,7 +290,6 @@ fn keys_of(
     (all, moves)
 }
 
-/// What the window of a task says above its parts.
 pub(crate) struct Head<'a> {
     pub(crate) overview: &'a Task,
     pub(crate) project: Option<String>,
@@ -307,12 +298,11 @@ pub(crate) struct Head<'a> {
     pub(crate) hue: Hue,
     pub(crate) status: Status,
     pub(crate) status_hue: Hue,
-    /// What the user can do about the status.
     pub(crate) next: Option<Button>,
 }
 
-/// Draws the window of a task in `frame`, with its `head`. Returns the area for its parts,
-/// and the last row in the frame, with an empty one above it for a message.
+/// Returns the area for its parts, and the last row in the frame, with an empty one above it for a
+/// message.
 pub(crate) fn window(
     ui: &mut Ui<'_>,
     screen: Rect,
@@ -330,8 +320,6 @@ pub(crate) fn window(
     (body, last)
 }
 
-/// The title, the number, the run if it is given, and the age of the task, in the upper
-/// edge of `frame`.
 fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     let (theme, overview) = (ui.theme(), head.overview);
     let mut row = frame.row(0);
@@ -359,7 +347,6 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     }
 }
 
-/// The steps of the task, and what comes next.
 fn steps_line(ui: &mut Ui<'_>, row: Rect, head: &Head<'_>) {
     let theme = ui.theme();
     let mut row = row.inset();
@@ -379,7 +366,6 @@ fn steps_line(ui: &mut Ui<'_>, row: Rect, head: &Head<'_>) {
     }
 }
 
-/// Where the task stands.
 fn status_line(ui: &mut Ui<'_>, mut row: Rect, head: &Head<'_>) {
     let (theme, status) = (ui.theme(), &head.status);
     ui.fill(row, Hue::Panel);
@@ -398,7 +384,7 @@ fn status_line(ui: &mut Ui<'_>, mut row: Rect, head: &Head<'_>) {
     ui.put(said, &status.more, theme.fg(Hue::Text));
 }
 
-/// The border of a part, which has a color while the part has the keys.
+/// It has a color while the part has the keys.
 pub(crate) fn pane_border(theme: Theme, has_the_keys: bool, hue: Hue) -> Style {
     if has_the_keys {
         theme.edge(hue)
@@ -432,7 +418,6 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
             rows.push(Row::Item(at, item));
             let about = item.about.as_deref().map(|about| {
                 let fitted = item.signal().and_then(|signal| fit_about(signal, room - 2));
-                // The end of a path matters most, and the beginning of a reason.
                 let fit = if item.is_about_a_sentence() {
                     fit
                 } else {
@@ -504,8 +489,8 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
     details.scroll = first;
 }
 
-/// Draws a part of a bar for each reason, thick if it was `seen`, and how many were. Without room
-/// for the bar, there is only the number.
+/// A part of the bar is thick if its reason was `seen`. Without room for the bar, there is only the
+/// number.
 fn draw_seen(ui: &mut Ui<'_>, mut row: Rect, seen: &[bool]) {
     let theme = ui.theme();
     let count = seen.iter().filter(|seen| **seen).count();
@@ -526,8 +511,8 @@ fn draw_seen(ui: &mut Ui<'_>, mut row: Rect, seen: &[bool]) {
     ui.put(row, &said, theme.fg(Hue::Dim));
 }
 
-/// Says in the lower edge of the text in `area` which reason is next, or what comes after the last
-/// one. The key that goes there is before it, and a `hint` is at the right end of that edge.
+/// Says in the lower edge of the text which reason is next, or what comes after the last one. A
+/// `hint` is at the right end of that edge.
 fn draw_next(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -652,7 +637,6 @@ pub(crate) fn silence(unreachable: &PullRequestUnreachable, now: SystemTime) -> 
     )
 }
 
-/// Draws the text of the chosen item. Returns what is said at the right end of its lower edge.
 fn draw_text(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -749,7 +733,7 @@ fn draw_note(
     }
 }
 
-/// The text that stands still in `place` while something is selected there, and what is.
+/// What stands still in `place` while something is selected there, and the selection.
 pub(crate) fn still_in<'a>(
     selection: &'a mut Option<&mut Selection>,
     place: Place,
@@ -759,9 +743,8 @@ pub(crate) fn still_in<'a>(
     Some((selection.pager()?, span))
 }
 
-/// Draws the part of `pager` that is in view in `area`, with an empty column at each
-/// side, and with what was looked for and what is selected. Returns which lines these
-/// are, or nothing if they are all.
+/// There is an empty column at each side. Returns which lines are in view, or nothing if they are
+/// all.
 pub(crate) fn pager_rows(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -807,7 +790,6 @@ pub(crate) fn pager_rows(
     }
 }
 
-/// A row of the text, with what was found and what is selected in it.
 fn text_row(
     canvas: &mut Canvas<'_>,
     (mut x, y): (u16, u16),

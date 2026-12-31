@@ -1,16 +1,12 @@
-//! The comment that says on an issue what became of its task, and the labels that say it in
-//! short. The scheduler decides when, see `service/scheduler/issue_report.rs`.
+//! Anyone who can read the repository can read the comment and the labels. So they are made only of
+//! texts that are written out here, of numbers, and of the page of the pull request. A reason, a
+//! note, the name of a file, or an error can hold what an agent wrote, a path of this machine, or a
+//! secret, and none of them is ever copied, see [`Change::of`].
 //!
-//! Anyone who can read the repository can read both. So they are made only of texts that are
-//! written out here, of numbers, and of the page of the pull request. The reason of a state, a
-//! note, the name of a file, or an error can hold what an agent wrote, a path of this machine,
-//! or a secret, and none of them is ever copied, see [`Change::of`].
-//!
-//! A comment begins with a marker that no other task has, also not one with the same number
-//! in another database. It is stored before the comment is sent. So Nook finds a comment again
-//! whose ID it never got, because it was killed or the answer was lost. Anybody can copy the
-//! marker, so it counts only in a comment that the login of `gh` wrote. A comment whose ID is
-//! known is the one of Nook also if another login wrote it, as long as this one may change it.
+//! A comment begins with a marker that no other task has, which is stored before the comment is
+//! sent. So Nook finds a comment again whose ID it never got. Anybody can copy the marker, so it
+//! counts only in a comment that the login of `gh` wrote. A comment whose ID is known is the one of
+//! Nook also if another login wrote it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -48,12 +44,10 @@ impl Label {
 pub(crate) struct Change {
     text: String,
     pub(crate) label: Option<Label>,
-    /// The labels that the issue is to have, for this task or for another one.
     pub(crate) labels_of_issue: BTreeSet<Label>,
 }
 
 impl Change {
-    /// What the issue of `task` is to say if these `signals` were found.
     pub(crate) fn of(task: &Task, signals: &[SignalKind]) -> Self {
         let needs = needs_of(task, signals);
         let label = if task.state.is_active() {
@@ -92,7 +86,7 @@ impl Change {
         }
     }
 
-    /// Lets the issue keep every label, because it is not known which of them its tasks need.
+    /// Nobody knows which of the labels the tasks of the issue need.
     pub(crate) fn keep_labels(&mut self) {
         self.labels_of_issue = [Label::Running, Label::NeedsReview].into();
     }
@@ -114,7 +108,6 @@ fn says(state: TaskState) -> &'static str {
     }
 }
 
-/// Why the task waits for a person, or nothing if it does not.
 /// [`Task::needs_from_person`] decides that, for the board too.
 fn needs_of(task: &Task, signals: &[SignalKind]) -> Vec<&'static str> {
     let mut words = Vec::new();
@@ -177,36 +170,32 @@ fn needs_look(signal: SignalKind) -> &'static str {
     }
 }
 
-/// The repository that `issue` is in, as `owner/name`.
 pub(crate) fn repository_of_issue(issue: &Issue) -> Option<String> {
     let (repository, _) = issue.url.rsplit_once("/issues/")?;
     parse_url(repository)
 }
 
-/// What Nook wrote to the issue of a task, and what it needs to find that again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct IssueReport {
     /// The first line of the comment, which GitHub does not show.
     marker: String,
-    /// The repository that the issue is in, if GitHub said that it is not called any more what
-    /// the address of the issue says.
+    /// What the repository is called now, if GitHub said that this is not what the address of the
+    /// issue says.
     renamed: Option<String>,
-    /// The comment, if Nook knows of one.
     comment: Option<Comment>,
     /// The labels that Nook tried to set and did not remove since. One is `true` if GitHub said
     /// that it is set, and nothing began to remove it since, also not for another task.
     labels: BTreeMap<Label, bool>,
-    /// Whether the issue is not there any more, so that nothing is written.
+    /// Nothing is written if the issue is gone.
     is_gone: bool,
-    /// Why the last try failed, if it did.
     pub(crate) problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Comment {
     id: u64,
-    /// Its text after the marker. `None` if it is not known, because Nook sent another one and
-    /// GitHub did not say what became of it.
+    /// The text after the marker. `None` if Nook sent another one and GitHub did not say what
+    /// became of it.
     text: Option<String>,
 }
 
@@ -224,7 +213,6 @@ impl IssueReport {
         }
     }
 
-    /// Whether there is nothing to write for `change`.
     pub(crate) fn has(&self, change: &Change) -> bool {
         self.is_gone
             || self.says(&change.text)
@@ -238,13 +226,12 @@ impl IssueReport {
         comment.is_some_and(|comment| comment.text.as_deref() == Some(text))
     }
 
-    /// The repository that the issue is in now, if its address says that it is in `given`.
+    /// `given` is the repository in the address of the issue.
     pub(crate) fn repository<'a>(&'a self, given: &'a str) -> &'a str {
         self.renamed.as_deref().unwrap_or(given)
     }
 
-    /// Counts `label` as one that may not be set, because it is removed from the issue. Returns
-    /// whether that is new.
+    /// `label` is removed from the issue, so it may not be set. Returns whether that is new.
     pub(crate) fn doubt(&mut self, label: Label) -> bool {
         self.labels.get_mut(&label).is_some_and(std::mem::take)
     }
@@ -254,7 +241,6 @@ impl IssueReport {
         change.label.filter(|label| !is_set(label))
     }
 
-    /// The labels that Nook set and that no task needs any more.
     fn left_over(&self, change: &Change) -> Vec<Label> {
         let labels = self.labels.keys().copied();
         labels
@@ -262,9 +248,9 @@ impl IssueReport {
             .collect()
     }
 
-    /// Lets the issue `number` say what `change` has. `save` stores this before each step that
-    /// Nook could not find out about later. `doubt` lets the reports of the other tasks of the
-    /// issue [doubt](Self::doubt) a label before it is removed.
+    /// `save` stores this before each step that Nook could not find out about later. `doubt` lets
+    /// the reports of the other tasks of the issue [doubt](Self::doubt) a label before it is
+    /// removed.
     ///
     /// `github` is the repository in the address of the issue.
     pub(crate) fn write(
@@ -281,7 +267,7 @@ impl IssueReport {
         if self.is_gone {
             return Ok(());
         }
-        // The comment says more than the labels, so it is kept whatever becomes of them.
+        // The comment is kept whatever becomes of the labels.
         save(self)?;
         if self.renamed == before && !self.left_over(&change).is_empty() {
             // GitHub removes a label by an older name of the repository without a word.
@@ -291,15 +277,13 @@ impl IssueReport {
             }
         }
         if self.renamed != before {
-            // Tasks that know the issue by this name may need its labels, which the next round
-            // finds out.
+            // Tasks that know the issue by this name may need its labels.
             change.keep_labels();
         }
         let before = self.renamed.clone();
         let Err(error) = self.write_labels(github, number, &change, &mut save, &mut doubt) else {
             return Ok(());
         };
-        // Nothing may have asked yet where the issue is.
         self.look(github, number)?;
         if self.is_gone {
             Ok(())
@@ -325,8 +309,7 @@ impl IssueReport {
             self.labels.insert(label, true);
         }
         for label in self.left_over(change) {
-            // Whoever needs it again sets it again, also if Nook is killed before it knows that
-            // the label is gone.
+            // Whoever needs the label again sets it again, also if Nook is killed now.
             self.doubt(label);
             save(self)?;
             doubt(label)?;
@@ -360,9 +343,9 @@ impl IssueReport {
                     self.comment = Some(Comment { id, text });
                     return Ok(());
                 }
-                // GitHub says in many ways that the comment, the issue, or the repository is
-                // not there any more, or that this login must not change the comment. It says
-                // some of them for other reasons too, so only what it has now tells.
+                // GitHub says in many ways that the comment, the issue, or the repository is gone,
+                // or that this login must not change the comment. It says some of them for other
+                // reasons too, so only what it has now tells.
                 Err(error) => refused = Some((id, error)),
             }
         }
@@ -388,7 +371,7 @@ impl IssueReport {
         Ok(())
     }
 
-    /// Looks for the comment, and keeps where the issue is now.
+    /// Also keeps where the issue is now.
     fn look(&mut self, github: &GitHub<'_>, number: u64) -> Result<Found, Error> {
         let known = self.comment.as_ref().map(|comment| comment.id);
         let here = self.now_at(github);
@@ -417,14 +400,12 @@ enum Found {
     Comment(Comment),
 }
 
-/// The name of the part that asks for the comments.
 const COMMENTS: &str = "report";
 
 impl GitHub<'_> {
-    /// Looks for the comment `known` on the issue `number`. If it is not there or the login must
-    /// not change it, looks for one that begins with `marker` and that the login wrote. Also
-    /// returns what the repository is called now: GitHub finds one by an older name in this
-    /// request, but does not write to it.
+    /// If `known` is not there or the login must not change it, looks for a comment that begins
+    /// with `marker` and that the login wrote. Also returns what the repository is called now:
+    /// GitHub finds one by an older name in this request, but does not write to it.
     fn find_comment(
         &self,
         number: u64,
@@ -450,7 +431,6 @@ impl GitHub<'_> {
             let answer = answer.ok_or_else(|| Error::NoAccessToRepository {
                 repository: self.repository.to_owned(),
             })?;
-            // GitHub answers for an issue that was moved with the one in the other repository.
             let here = &answer.repository;
             let issue = { answer.issue }
                 .filter(|issue| issue.number == number && issue.repository == *here);
@@ -497,13 +477,13 @@ impl GitHub<'_> {
             .map(|IgnoredAny| ())
     }
 
-    /// Removes `label` from the issue `number`, unless it is not there. It looks first,
-    /// because GitHub refuses that as it refuses a login that does not see the repository.
+    /// Looks first whether the label is there, because GitHub refuses a missing one as it refuses a
+    /// login that does not see the repository.
     fn remove_label(&self, number: u64, label: Label) -> Result<(), Error> {
         let path = format!("issues/{number}/labels");
         // An issue has at most 100.
         let labels: Vec<Named> = self.get(&format!("{path}?per_page=100"))?;
-        // The repository can have it in capitals, and GitHub takes both for the same.
+        // GitHub does not tell labels apart by their case.
         let is_it = |there: &&Named| there.name.eq_ignore_ascii_case(label.name());
         if let Some(there) = labels.iter().find(is_it) {
             self.delete(&format!("{path}/{}", query_value(&there.name)))?;
@@ -512,8 +492,7 @@ impl GitHub<'_> {
     }
 }
 
-/// The ID in the address of a comment, which the other requests need. The field `databaseId`
-/// is too small for it.
+/// The other requests need this ID. The field `databaseId` is too small for it.
 fn id_in(url: &str) -> Result<u64, Error> {
     let id = url.rsplit_once("#issuecomment-");
     id.and_then(|(_, id)| id.parse().ok())

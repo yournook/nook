@@ -1,5 +1,3 @@
-//! `nook task`: manage the tasks of a project.
-
 mod by_hand;
 pub mod change;
 pub mod fix;

@@ -1,10 +1,8 @@
-//! Repositories that many tests begin with. Each is built once for a test binary, and a
-//! test gets a copy of the files, which starts no process. Only a copied commit needs one,
-//! to refresh its index.
+//! Each repository is built once for a test binary, and a test gets a copy of the files.
 //!
-//! They are in a directory next to the test binary and not in memory, because nextest,
-//! and with it `cargo mutants`, runs every test in a process of its own. A binary that was
-//! built again begins with none, because the code that builds them may have changed.
+//! They are in a directory next to the test binary and not in memory, because nextest, and with it
+//! `cargo mutants`, runs every test in a process of its own. A binary that was built again begins
+//! with none, because the code that builds them may have changed.
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -14,8 +12,8 @@ use std::time::UNIX_EPOCH;
 /// Names another directory for them, for a test of how they are built.
 const DIRECTORY: &str = "NOOK_TEST_REPOSITORIES";
 
-/// The directory `name`, which `fill` fills if no test of this binary did so before. It
-/// is given an empty directory. The result must not be changed, only [copied](copy).
+/// An empty directory is given to `fill` if no test of this binary filled it before. The result
+/// must not be changed, only [copied](copy).
 #[track_caller]
 pub(crate) fn once(name: &str, fill: impl FnOnce(&Path)) -> PathBuf {
     static SHARED: OnceLock<PathBuf> = OnceLock::new();
@@ -41,7 +39,6 @@ pub(crate) fn once(name: &str, fill: impl FnOnce(&Path)) -> PathBuf {
     built
 }
 
-/// The directory for the repositories of the test binary `binary` as it was built last.
 /// Deletes those of earlier builds.
 fn directory_of(binary: &Path) -> PathBuf {
     let built = fs::metadata(binary).and_then(|metadata| metadata.modified());
@@ -60,7 +57,6 @@ fn directory_of(binary: &Path) -> PathBuf {
     directory
 }
 
-/// Copies the files in `from` to `to`, which is created if needed.
 #[track_caller]
 pub(crate) fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).expect("directory should be created");

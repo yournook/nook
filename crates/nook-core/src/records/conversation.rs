@@ -1,12 +1,8 @@
-//! Talking with the agent about a task that has stopped.
+//! A conversation is another run of the task, with an interactive agent. Unlike a retry, it starts
+//! also if the task is Passed or Needs review, and does not wait for a slot, because a person is
+//! waiting.
 //!
-//! A conversation is another run of the task, like a retry: an interactive agent
-//! starts in the worktree of the task, on top of what is there. It differs from a
-//! retry in three ways. It starts also if the task is Passed or Needs review, it
-//! does not wait for a slot, because a person is waiting, and the agent is first
-//! told why the task stopped instead of being asked to do it again.
-//!
-//! The agent gets that text as its prompt. It is written from the events of the task
+//! The agent is first told why the task stopped. That text is written from the events of the task
 //! alone, and recorded like every other prompt.
 
 use std::fmt::Write as _;
@@ -29,12 +25,9 @@ use crate::records::task::{Task, TaskState};
 use crate::repository::github::line;
 use crate::system::error::describe_exit_code;
 
-/// The most signals that the agent is told about. More would make the prompt longer
-/// than it helps, and the diff shows them too.
+/// More signals would make the prompt longer than it helps.
 const MAX_SIGNALS: usize = 50;
 
-/// Fails unless the user can start a conversation about `task`: it has stopped and
-/// was not closed.
 pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
     let why = match task.state {
         TaskState::NeedsReview | TaskState::Passed | TaskState::Failed | TaskState::Error => {
@@ -51,9 +44,7 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
     Err(Error::other(format!("task {id} is {state}; {why}")))
 }
 
-/// What the agent is told at the start of the conversation that `events` end in, or
-/// `None` if they end in another run. `task` is the task that they belong to, and
-/// `logs` its log directory.
+/// `None` if `events` do not end in a conversation. `logs` is the log directory of the task.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
     let before = at_start(task, logs, events, StateChanged::starts_conversation)?;
     let (stands, undelivered) = (&before.stands, &before.undelivered);
@@ -62,19 +53,16 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
 
 pub(crate) struct BeforeRun<'a> {
     pub(crate) start: &'a StateChanged,
-    /// The state of the task and its reason, for the agent. A resume whose conversation could not
-    /// go on does not count.
+    /// The state of the task and its reason. A resume whose conversation could not go on does not
+    /// count.
     pub(crate) stands: String,
-    /// What the agent could fix by itself, if the task stopped because of that.
     pub(crate) failure: Option<Failure>,
-    /// Its state and reason are those of the task now, in the run.
     pub(crate) details: TaskDetails,
-    /// What the user wrote before the run that no agent got, the oldest first.
+    /// What the user wrote and no agent got, the oldest first.
     pub(crate) undelivered: Vec<String>,
 }
 
-/// What the task was before the run that `events` end in. `None` if `is_meant` does not hold for
-/// the change that started that run.
+/// `None` if `is_meant` does not hold for the change that started the run that `events` end in.
 pub(crate) fn at_start<'a>(
     task: &Task,
     logs: &Path,
@@ -85,7 +73,6 @@ pub(crate) fn at_start<'a>(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
     let (before, rest) = events.split_at(start);
-    // The user can still add to an automatic retry while it waits for a slot.
     let added = { rest.iter() }.filter(|it| matches!(it.event, Event::PromptAdded(_)));
     let start = match &rest[0].event {
         Event::StateChanged(change) if is_meant(change) => change,
@@ -98,10 +85,9 @@ pub(crate) fn at_start<'a>(
             Event::StateChanged(change) => Some(change),
             _ => None,
         });
-    // The end of a run that changed nothing names no failure. The one from before it still holds.
+    // The end of a run that changed nothing names no failure, so the one before still holds.
     let as_it_was = before.iter().fold(None, Task::after);
     // That a conversation could not go on is for the user, and changed nothing about the task.
-    // Everything else is about the task as it is now: a dropped one is not closed anymore.
     let reason = stop.map_or_else(String::new, |stop| stop.reason.clone());
     let (state, why) = match as_it_was.as_ref().and_then(Task::lost) {
         Some(before) => (before.state, &before.reason),
@@ -118,8 +104,7 @@ pub(crate) fn at_start<'a>(
     })
 }
 
-/// Says what there is to know about the stopped task of `details`, which `stands` as [`BeforeRun`]
-/// says. No agent got what the user wrote in `undelivered` yet.
+/// `stands` is as in [`BeforeRun`]. No agent got `undelivered` yet.
 fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> String {
     let task = &details.task;
     let beginning = format!(
@@ -210,7 +195,6 @@ fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> Stri
     parts.between(&beginning, "")
 }
 
-/// Where the pull request stands, and what the agent needs to solve its problems.
 fn pull_request(
     details: &TaskDetails,
     open: &PullRequest,
@@ -265,7 +249,7 @@ fn check_on_github(check: &PullRequestCheck) -> String {
     text
 }
 
-/// How to solve a conflict with the branch `base`, and `when` the agent is to do it.
+/// `when` says when the agent is to solve the conflict.
 pub(crate) fn conflict_with(base: &str, conflict: Option<&Conflict>, when: &str) -> String {
     let mut text = format!("It conflicts with its base branch {base}");
     match conflict {
@@ -302,7 +286,7 @@ pub(crate) fn comments<'a>(all: impl IntoIterator<Item = &'a Comment>) -> String
     all.into_iter().map(one).collect::<Vec<_>>().join("\n\n")
 }
 
-/// `text` of somebody else, marked as such in each line.
+/// Marks the text of somebody else in each line.
 pub(crate) fn quote(text: &str) -> String {
     let lines = text.lines().map(|line| format!("> {line}"));
     let lines: Vec<String> = lines.map(|line| line.trim_end().to_owned()).collect();
@@ -316,7 +300,7 @@ pub(crate) fn how_it_ended(result: &CheckResult) -> String {
     }
 }
 
-/// A line for each gate that did not pass, or `None` if there is none.
+/// `None` if every gate passed.
 pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
     let failed: Vec<String> = details
         .checks
@@ -332,8 +316,6 @@ pub(crate) fn failed_gates(details: &TaskDetails) -> Option<String> {
     (!failed.is_empty()).then(|| failed.join("\n"))
 }
 
-/// How the gate `name`, which did not pass, `ended`, and where its output is: in `files`, those of
-/// its standard output and error, if they are there.
 pub(crate) fn gate(name: &str, ended: &str, files: Option<[&Path; 2]>) -> String {
     let mut line = format!("- {name} {ended}");
     if let Some([stdout, stderr]) = files {

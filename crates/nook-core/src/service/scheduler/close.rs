@@ -1,9 +1,8 @@
 //! Closing the scheduler of a daemon that stops in order.
 //!
-//! Every step has a few seconds to record how it ended, and some need longer: they compare what
-//! changed, or wait for a lock. The daemon then goes without them, and to the next one they would
-//! look like tasks of a daemon that crashed, which go on by themselves. So this is kept first, for
-//! all of them at once, whatever step each is in.
+//! Every step has a few seconds to record how it ended, and some need longer. To the next daemon
+//! they would look like tasks of a daemon that crashed, which go on by themselves. So the stop is
+//! kept first, for all of them at once.
 
 use tokio::task::JoinSet;
 use tokio::time::timeout;
@@ -17,10 +16,8 @@ use crate::system::paths::has_database;
 use crate::system::supervisor::GRACE;
 
 impl Scheduler {
-    /// Keeps that the daemon stops the tasks that are active, for the
-    /// [recovery](crate::run::recovery) of those that do not end in time. Has to come after
-    /// [`close`](Self::close), so that no other task becomes active, and before anything of them is
-    /// stopped.
+    /// Has to come after [`close`](Self::close), so that no other task becomes active, and before
+    /// anything of the tasks is stopped.
     ///
     /// All projects are done at the same time, because another program can hold the lock of one
     /// database for longer than there is time.
@@ -56,8 +53,8 @@ impl Scheduler {
         }
     }
 
-    /// The tasks are those that the store of `project` says are active, and not only those that
-    /// run: one whose end could not be recorded is there too.
+    /// Asks the store which tasks are active, because one whose end could not be recorded is active
+    /// there although it does not run.
     fn keep_stop_of_all(&self, project: &ProjectName) -> Result<(), Error> {
         if has_database(&self.0.nook, project)? {
             self.open_store(project)?

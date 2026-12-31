@@ -1,5 +1,5 @@
-//! Tests of what happens between the start of a step and the record of its process group, through
-//! the binary and the daemon. A trigger in the database makes the daemon stay there.
+//! Tests of what happens between the start of a step and the record of its process group. A trigger
+//! in the database makes the daemon stay there.
 
 mod common;
 
@@ -25,10 +25,8 @@ use serde_json::Value;
 const FOR_EVER: &str = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) \
                         SELECT count(*) FROM n";
 
-/// What a trigger does so that the record fails as on a full disk.
 const FAIL: &str = "SELECT RAISE(ABORT, 'database or disk is full')";
 
-/// What has run once a task has passed.
 const PASSED: [&str; 3] = ["setup", "agent", "gate"];
 
 impl CliProject {
@@ -68,15 +66,14 @@ impl CliProject {
         command.spawn().expect("nook should start")
     }
 
-    /// The commands that have run, in order.
     fn ran(&self) -> Vec<String> {
         let ran = fs::read_to_string(self.path("ran")).unwrap_or_default();
         ran.lines().map(str::to_owned).collect()
     }
 
-    /// Waits until the daemon has started a process for `command` and is `held`, kills the daemon,
-    /// and checks that only the commands `before` have run. `client` is what asked for it.
-    /// Then checks that the next daemon leaves none of the other processes.
+    /// Kills the daemon once it has started a process for `command` and is `held`. Only the
+    /// commands `before` may have run, and the next daemon must leave none of the other processes.
+    /// `client` is what asked for it.
     #[track_caller]
     fn crash(&self, held: &Held, command: &str, before: &[&str], client: Option<Child>) {
         let daemon = pid_in_lock(&self.home).expect("a daemon runs");
@@ -109,7 +106,7 @@ impl CliProject {
     }
 }
 
-/// Lets `database` do `what` when a process group is recorded and `when` is true.
+/// Does `what` when a process group is recorded and `when` is true.
 fn at_record(database: &Connection, when: &str, what: &str) {
     let trigger = format!(
         "CREATE TRIGGER held BEFORE INSERT ON events \
@@ -127,7 +124,7 @@ struct Held {
 }
 
 impl Held {
-    /// The record in `database` after `more` other ones from now on does `what`.
+    /// The record after `more` other ones from now on does `what`.
     fn new(database: &Path, more: i32, what: &str) -> Self {
         let database = Connection::open(database).expect("the database should open");
         let before = groups(&database, "true") + more;
@@ -138,8 +135,7 @@ impl Held {
         Self { database, before }
     }
 
-    /// The process that `daemon` has started and now cannot record, with its arguments. Those of
-    /// the steps before it are recorded.
+    /// The process that `daemon` has started and now cannot record, with its arguments.
     fn process_of(&self, daemon: Pid) -> Option<(Pid, String)> {
         // Asked first: an earlier step that is not recorded yet looks the same.
         if groups(&self.database, "true") != self.before {
@@ -163,7 +159,6 @@ impl Held {
     }
 }
 
-/// How many process groups are recorded in `database` for which `also` is true.
 fn groups(database: &Connection, also: &str) -> i32 {
     let count =
         format!("SELECT count(*) FROM events WHERE kind = 'process_group_started' AND {also}");
@@ -171,17 +166,15 @@ fn groups(database: &Connection, also: &str) -> i32 {
     count.expect("they are counted")
 }
 
-/// Waits until the process `pid` is gone.
 #[track_caller]
 fn wait_for_end(pid: Pid) {
     wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("alive"));
 }
 
-/// The step of Git that makes the worktree of a new task, before its setup.
+/// The step of Git that makes the worktree.
 const OF_GIT: i32 = 1;
 
-/// Kills the daemon while it records the step after `more` other ones of a new task, when the
-/// commands `before` have run.
+/// Kills the daemon while it records the step after `more` other ones of a new task.
 #[track_caller]
 fn assert_never_runs(more: i32, command: &str, before: &[&str]) {
     let fixture = CliProject::new();
@@ -252,7 +245,6 @@ fn a_teardown_that_is_not_recorded_does_not_run_after_a_crash() {
     let command = "null /bin/sh -c echo teardown";
     fixture.crash(&held, command, &PASSED, Some(clean));
 
-    // It runs once the task is cleaned after all.
     fixture.nook(&["task", "clean", "1"], 0);
     assert_eq!(fixture.ran().last().expect("it ran"), "teardown");
 }
@@ -278,7 +270,6 @@ fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_cl
         .expect("the teardown is recorded");
     let teardown = Pid::from_raw(teardown).expect("the ID is valid");
 
-    // It could start another daemon.
     clean.kill().expect("nook should be stopped");
     clean.wait().expect("nook can be waited for");
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
@@ -299,8 +290,8 @@ fn a_teardown_that_runs_is_stopped_after_a_crash_and_runs_again_with_the_next_cl
 /// The system loads such a library into each program that it does not protect, so `nook` could not
 /// start before the setup has built it.
 ///
-/// Git and the shells that nook starts need the protection of macOS for that. On a computer without
-/// it, such as those of GitHub, not even they start, so there is nothing to test.
+/// On a computer without the protection of macOS, such as those of GitHub, not even Git and the
+/// shells start, so there is nothing to test.
 #[test]
 fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
     let home = TempHome::new();

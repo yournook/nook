@@ -13,13 +13,11 @@ pub(super) fn fact(task: &TaskReport) -> Option<String> {
     ))
 }
 
-/// What comes first in the reason of a task, in the list. What an agent committed in a run that
-/// failed is only in the details.
+/// What an agent committed in a run that failed is only in the details.
 pub(super) fn note(task: &TaskReport) -> Option<String> {
     task.by_hand.as_ref()?.note()
 }
 
-/// The new commits, what is not committed, and the commits of the task that are not from its agent.
 pub(super) fn sections(details: &TaskDetails) -> String {
     let mut text = String::new();
     if let Some(found) = &details.task.by_hand {

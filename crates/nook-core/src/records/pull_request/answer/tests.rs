@@ -142,7 +142,7 @@ fn a_failed_check_that_is_not_in_the_list_is_noticed() {
     assert!(cut.has_more);
     assert_eq!(cut.checks[1].outcome, PullRequestCheckOutcome::Failed);
 
-    // Nor one that runs, so that the checks do not seem to have passed.
+    // The checks must not seem to have passed.
     let running = read(with_checks(pull(), "PENDING", true, &nodes));
     assert_eq!(running.checks[1].outcome, PullRequestCheckOutcome::Running);
     let whole = read(with_checks(pull(), "PENDING", false, &nodes));
@@ -182,7 +182,6 @@ fn a_list_that_github_cuts_at_either_end_is_noticed() {
         ("/reviews", true),
         ("/reviewThreads", true),
         ("/reviewThreads/nodes/0/comments", true),
-        // Nobody has to know the rest of what is resolved.
         ("/reviewThreads/nodes/1/comments", false),
         ("/comments", true),
         ("/commits/nodes/0/commit/statusCheckRollup/contexts", true),
@@ -266,7 +265,6 @@ fn a_draft_and_the_rules_of_the_repository_are_read() {
     let mut draft = pull();
     draft["isDraft"] = json!(true);
     assert!(read(draft).is_draft);
-    // GitHub has not worked the rules out yet.
     let before = read(pull());
     assert_eq!((before.is_draft, before.rules), (false, Rules::Unknown));
 }

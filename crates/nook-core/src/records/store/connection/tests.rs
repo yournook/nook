@@ -10,11 +10,9 @@ use crate::records::store::fixture::Fixture;
 use crate::records::store::{BUSY_TIMEOUT, configure};
 use crate::system::error::describe;
 
-/// Only a limit, for a machine that is busy.
 const LONGEST: Duration = Duration::from_secs(60);
 
-/// Whether `f` ends while something has the turn of the database at `path`, and does not wait for
-/// it. It has to end afterwards.
+/// Whether `f` ends without waiting for the turn of the database. It has to end afterwards.
 fn ends_meanwhile(path: &Path, f: impl FnOnce() + Send) -> bool {
     let (has_ended, ended) = mpsc::channel();
     thread::scope(|scope| {
@@ -44,12 +42,10 @@ fn ends_meanwhile(path: &Path, f: impl FnOnce() + Send) -> bool {
     })
 }
 
-/// The moment in which SQLite closes the file is too short to be hit on purpose. With a pause of a
-/// millisecond there, `tests/store_processes.rs` failed in each run if nothing waited.
+/// The moment in which SQLite closes the file is too short to be hit on purpose.
 #[test]
 fn a_connection_is_not_opened_while_another_one_is_opened_or_closed() {
     let path = Path::new("/nook-test/opened.db");
-    // It is kept, because closing it would wait too.
     let mut conn = None;
 
     let open = || conn = Some(SharedConnection::open(path, Connection::open_in_memory));
@@ -104,7 +100,7 @@ fn a_connection_is_opened_once_another_one_has_ended_what_it_writes() {
             configure(&conn, &path).unwrap();
             conn.pragma_query_value(None, "journal_mode", |row| row.get(0))
         });
-        // Long enough for the first try. On a slower machine, that finds the database free.
+        // Long enough for the first try, except on a slow machine.
         thread::sleep(Duration::from_millis(100));
         writes.execute_batch("COMMIT").unwrap();
         mode.join().unwrap().unwrap()

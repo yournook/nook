@@ -2,8 +2,7 @@ use std::process::Command;
 
 use crate::fixture::run_gate;
 
-/// Whether `gate` passes for a task that writes each content to its file, or removes the
-/// file, and what it prints. `old.rb` and `gone.rb` are there before the task.
+/// The files `old.rb` and `gone.rb` are there before the task. A change to `None` removes the file.
 fn run(gate: &str, changes: &[(&str, Option<&str>)]) -> (bool, String) {
     let before = [("old.rb", "old\n"), ("gone.rb", "gone\n")];
     let output = run_gate(gate, &before, changes);

@@ -1,8 +1,5 @@
-//! Looking at the branch of a task right before its agent starts.
-//!
 //! A person can commit while the task waits for its slot, is prepared, or waits for an account.
-//! What a person started goes on with that. What nook began by itself does not: the task goes back
-//! to where it was, and what nook had planned for it is planned again once the commits are gone.
+//! What a person started goes on with that. What nook began by itself goes back to where it was.
 //! But an agent that is to solve a conflict before the gates goes on: its run has made changes by
 //! then, and to go back would hide them.
 
@@ -18,10 +15,8 @@ use crate::records::task::{Task, TaskId};
 use crate::run::by_hand::event::is_known;
 use crate::system::error::describe;
 
-/// Records what the branch of the task `id`, whose agent starts next, has besides the recorded
-/// commit, because nobody could tell later whose that is. `base` is the base branch of the project.
-///
-/// If this fails, the task is where it was before the run.
+/// Records what the branch has besides the recorded commit, because nobody could tell later whose
+/// that is. If this fails, the task is where it was before the run.
 pub(crate) async fn ensure_may_start(
     store: &mut EventStore,
     repo: &Path,
@@ -54,7 +49,7 @@ pub(crate) async fn ensure_may_start(
         Ok((_, true)) => Ok(()),
         Ok((found, false)) => store.record(id, Event::CommitsFound(found)),
         Err(error) => {
-            // The agent can work all the same, and goes on with whatever there is.
+            // The agent can work without this look.
             let error = describe(&error);
             tracing::warn!(task = %id, error, "could not look for new commits");
             Ok(())
@@ -62,7 +57,7 @@ pub(crate) async fn ensure_may_start(
     }
 }
 
-/// Why nook may not start the agent of a task by itself after it `looked` at the branch.
+/// Only for an agent that nook starts by itself.
 pub(crate) fn why_not(looked: Result<Option<&ByHand>, &Error>) -> Option<String> {
     match looked {
         Ok(found) => {
@@ -79,8 +74,8 @@ pub(crate) fn why_not(looked: Result<Option<&ByHand>, &Error>) -> Option<String>
     }
 }
 
-/// Brings `task`, which nook has begun to run again by itself, back to where `stop` had put it,
-/// because of `why`. Its agent has not started. Fails if the user has stopped it meanwhile.
+/// Brings the task back to where `stop` had put it, because of `why`. Its agent has not started.
+/// Fails if the user has stopped it meanwhile.
 pub(crate) fn give_back(
     store: &mut EventStore,
     task: &Task,

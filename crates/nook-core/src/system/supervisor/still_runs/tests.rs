@@ -6,7 +6,6 @@ use tokio::time::Instant;
 
 use super::{LIST_INTERVAL, StillRuns, groups_and_sessions};
 
-/// A list that returns `each` of these, one after the other, and how many are left.
 fn lists(
     each: impl IntoIterator<Item = io::Result<Vec<i32>>>,
 ) -> (
@@ -43,7 +42,7 @@ async fn whoever_waits_for_a_shutdown_shares_each_list_of_the_processes() {
 
     let (first, second, third) = tokio::join!(waited(7), waited(8), waited(11));
 
-    // A list that fails says nothing about any of them, and it takes two in a row without one.
+    // A list that fails says nothing, and it takes two in a row without the group.
     assert_eq!(third, 2 * LIST_INTERVAL);
     assert_eq!(first, 3 * LIST_INTERVAL);
     assert_eq!(second, 5 * LIST_INTERVAL);

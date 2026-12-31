@@ -1,8 +1,5 @@
-//! Helpers that make nook's tests deterministic.
-//!
-//! This crate is a dev-dependency only. It does not depend on `nook-core`, so
-//! the unit tests of `nook-core` can use it without linking a second copy of
-//! `nook-core`'s types.
+//! This crate does not depend on `nook-core`, so the unit tests of `nook-core` can use it without
+//! linking a second copy of `nook-core`'s types.
 //!
 //! See the `README.md` of this crate for how to write a test with it.
 

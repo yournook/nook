@@ -72,7 +72,6 @@ fn an_answer_that_nobody_wants_anymore_is_not_waited_for() {
 fn an_answer_that_comes_in_parts_is_put_together_and_each_part_gives_new_time() {
     let (mut client, mut daemon) = pair();
     let answer = b"{\"type\":\"pong\"}\n";
-    // The last part has the end of the line.
     let mut parts = answer.chunks(4);
     // Each look finds a new part, and all of them together take longer than this.
     let patience = Patience(Some(LOOK * 2));

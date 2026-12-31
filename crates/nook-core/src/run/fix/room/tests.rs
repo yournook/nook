@@ -4,8 +4,6 @@ use crate::run::fix::{Fault, LONGEST_FIX};
 
 #[test]
 fn nook_has_room_for_its_own_words_however_much_the_user_asked_for() {
-    // The most that can be there, with a branch of 255 bytes: 16 earlier headings and the last
-    // one do not count as text.
     let beginning = 400 + 255;
     let most = LONGEST_TEXT + beginning + 17 * 48;
     assert!(limit(most) <= LONGEST_FIX);
@@ -17,7 +15,6 @@ fn a_list_has_what_fits_and_the_number_of_the_others() {
     let more = |count| format!("{count} more, for which there is no room here");
     assert_eq!(listed(&items, 13), items);
     assert_eq!(listed(&items, 12), ["a", "bb", &more(1)]);
-    // Not a later one that is shorter.
     assert_eq!(listed(&items, 8), ["a", &more(2)]);
     assert_eq!(listed(&items, 3), [more(3)]);
     assert_eq!(listed(&[], 0), [""; 0]);

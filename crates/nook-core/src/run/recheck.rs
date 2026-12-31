@@ -1,12 +1,9 @@
-//! What a recheck of a task starts from: the commit that an earlier run verified.
+//! A recheck runs the checks again on the commit that an earlier run verified, without the agent.
+//! It never takes the state of the worktree for the truth: it only finds out whether the worktree
+//! still holds the commit.
 //!
-//! A recheck runs the checks again on that commit, without the agent. Everything it needs is in the
-//! [`History`] of the task, so that a recheck never takes the state of the worktree for the truth:
-//! it only finds out whether the worktree still holds the commit.
-//!
-//! A recheck can give the gates that did not finish more time. Only they run again then, because
-//! the others have a result for the commit. The new limits apply to the later runs of the task too,
-//! and never to another task.
+//! If it gives gates more time, only they run again. The new limits apply to the later runs of the
+//! task too, and never to another task.
 
 use nook_protocol::event::{CheckOutcome, DiffSummary};
 use nook_protocol::limit::GateLimit;
@@ -16,9 +13,6 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::run::by_hand::ByHand;
 
-/// The commit that a recheck of the task `id` with this `history` runs the checks on, and what the
-/// task changed.
-///
 /// If this fails, the commit of an earlier run does not count, because the agent may have changed
 /// the worktree since.
 pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSummary), Error> {
@@ -28,8 +22,7 @@ pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSumm
         .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))
 }
 
-/// The commit that the checks of the task `id` run on: the one that its run takes over, if it does,
-/// or else the [`verified`] one.
+/// The commit that the run takes over, or else the [`verified`] one.
 pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
     match &history.taken {
         Some(taken) => Ok(&taken.commit),
@@ -37,8 +30,7 @@ pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
     }
 }
 
-/// Fails unless the person has `seen` the commit at which the branch of the task `id` is, if nook
-/// `found` that it is not the recorded one.
+/// Fails only if nook `found` that the commit of the branch is not the recorded one.
 pub(crate) fn ensure_seen(
     id: TaskId,
     found: Option<&ByHand>,
@@ -56,8 +48,7 @@ pub(crate) fn ensure_seen(
     )))
 }
 
-/// Fails unless the gates of `task` with this `history` may run again: on the recorded commit, with
-/// `more_time` for some of them, or on what its branch has instead, if nook found that.
+/// The gates may run on the recorded commit, or on what nook found on the branch instead.
 pub(crate) fn ensure_checkable(
     task: &Task,
     history: &History,
@@ -65,11 +56,10 @@ pub(crate) fn ensure_checkable(
 ) -> Result<(), Error> {
     let id = task.id;
     if task.by_hand.is_none() {
-        // Otherwise, what the task is was said about other changes.
         ensure_recheckable(task, history)?;
         return ensure_more_time_fits(task, history, more_time);
     }
-    // A recheck does not do that, and the gates would fail or pass without it.
+    // A recheck does not make the worktree ready.
     if !history.is_ready() {
         return Err(Error::other(format!(
             "the worktree of task {id} was never ready, so no gate can run in it; retry the task \
@@ -84,8 +74,8 @@ pub(crate) fn ensure_checkable(
     Ok(())
 }
 
-/// Fails unless each of `more_time` is a gate that did not finish in the last run of the `task`
-/// with this `history`, and gets a limit that a `nook.toml` could have. It names each gate once.
+/// More time is only for gates that did not finish in the last run, each named once, with a limit
+/// that a `nook.toml` could have.
 pub(crate) fn ensure_more_time_fits(
     task: &Task,
     history: &History,
@@ -123,8 +113,7 @@ pub(crate) fn ensure_more_time_fits(
     Ok(())
 }
 
-/// Fails unless the checks of `task` may run again: it needs review, failed, or ended in an error,
-/// and its last change of state is not a rejection by a person.
+/// No recheck after a rejection by a person.
 pub(crate) fn ensure_recheckable(task: &Task, history: &History) -> Result<(), Error> {
     if !matches!(
         task.verdict_state(),

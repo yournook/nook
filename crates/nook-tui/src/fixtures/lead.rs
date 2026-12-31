@@ -1,5 +1,3 @@
-//! The lead of a project: the row after `i`, and the conversation with it.
-
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
 
@@ -17,7 +15,7 @@ pub(crate) fn open_lead(app: &App) -> &LeadTalk {
         .expect("a conversation with a lead is open")
 }
 
-/// What the daemon is asked about leads, and forgets it with everything else that is asked.
+/// Forgets everything else that is asked.
 pub(crate) fn lead_asks(app: &mut App) -> Vec<(Then, Request)> {
     let asks = app
         .asks
@@ -29,7 +27,7 @@ pub(crate) fn lead_asks(app: &mut App) -> Vec<(Then, Request)> {
     asks.collect()
 }
 
-/// Answers the one thing that the daemon is asked about a lead, which is `what`.
+/// Fails unless `what` is the only thing that is asked about a lead.
 #[track_caller]
 pub(crate) fn answer_lead(app: &mut App, what: Asked, got: Result<Response, &str>) {
     let mut asks = lead_asks(app);
@@ -43,29 +41,25 @@ pub(crate) fn answer_lead(app: &mut App, what: Asked, got: Result<Response, &str
     app.answered(Answer { then, got });
 }
 
-/// The text of `screen` without its frames, in one line, so that a sentence is found that has
-/// more than one row.
+/// Leaves out the frames, so that a sentence is found that has more than one row.
 pub(crate) fn in_one_line(screen: &str) -> String {
     let words = screen.split(|char: char| char.is_whitespace() || char == '┃');
     let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
     words.join(" ")
 }
 
-/// Tells the app what comes from the terminal of the lead.
 pub(crate) fn tell_lead(app: &mut App, what: What) {
     let number = open_lead(app).number;
     app.session(SessionUpdate { number, what });
 }
 
-/// Has the program of the lead print `output`.
 pub(crate) fn print_lead(app: &mut App, output: &str) {
     let bytes = output.as_bytes().to_vec();
     let output = Response::SessionOutput(SessionOutput { bytes });
     tell_lead(app, What::Message(output));
 }
 
-/// The size that the terminal of the lead was asked for with, if it was. Forgets what else was to
-/// be done to it.
+/// Forgets what else was to be done to the terminal.
 pub(crate) fn attached(app: &mut App) -> Option<TerminalSize> {
     app.to_session.drain(..).find_map(|command| match command {
         Command::OpenLead { size, .. } => Some(size),
@@ -73,7 +67,7 @@ pub(crate) fn attached(app: &mut App) -> Option<TerminalSize> {
     })
 }
 
-/// Opens the conversation with the lead `of` a project, which prints `output`. The keys go to it.
+/// The keys go to the conversation.
 pub(crate) fn talk_to_lead(
     app: &mut App,
     of: crate::machine::ProjectKey,
@@ -90,7 +84,7 @@ pub(crate) fn talk_to_lead(
     print_lead(app, output);
 }
 
-/// The conversation of the design: the lead of the project `app` has made a task.
+/// The lead of the project `app` has made a task.
 pub(crate) fn lead_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = grouped(scheme);
     let output = "\x1b[35m>\x1b[m \x1b[2mmake it a task\x1b[m\r\n\r\n\

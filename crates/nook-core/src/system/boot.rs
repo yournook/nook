@@ -1,5 +1,3 @@
-//! Telling one boot of the machine from another.
-
 use std::io;
 
 /// Changes on every reboot.

@@ -1,5 +1,3 @@
-//! Tests of `nook run`, through the binary and the daemon that it starts.
-
 mod common;
 
 use std::fs;
@@ -26,8 +24,7 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process};
 
 impl Project {
-    /// It has one slot. The checks are the command `check`, and `setup` runs before the agent
-    /// unless it is empty.
+    /// It has one slot. An empty `setup` does not run.
     fn new(agent: &FakeAgent, setup: &str, check: &str) -> Self {
         let home = TempHome::new();
         let _ = agent.write_to(home.path());
@@ -42,7 +39,6 @@ impl Project {
         Self::create(home, &[], &settings)
     }
 
-    /// `nook run "a prompt"` with `args`, in the repository.
     fn nook_run(&self, args: &[&str]) -> Command {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command
@@ -119,7 +115,6 @@ fn renaming_the_project_while_a_task_runs_moves_nothing() {
         "renamed the project \"app\" to \"Shop API\"\n"
     );
     fixture.wait_for_states(&[TaskState::Running]);
-    // The agent goes on, and the task is found under the new name.
     let json = fixture.json(&["status", "--json"]);
     assert_eq!(json["project"], "app");
     assert_eq!(json["project_name"], "Shop API");
@@ -336,7 +331,6 @@ fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
     fixture.wait_for_states(&[TaskState::Running, TaskState::Cleaned]);
 }
 
-/// The task that a fake daemon runs.
 fn preparing_task() -> TaskReport {
     TaskReport {
         id: first_task(),
@@ -356,10 +350,9 @@ fn preparing_task() -> TaskReport {
     }
 }
 
-/// A daemon that finds the project of `fixture` and accepts a task. `answer` gives what it answers
-/// to a request to wait for the task or to interrupt it, which can take a while. It names each
-/// request that it has answered or left without an answer, and `None` for each connection that a
-/// client has closed.
+/// The daemon accepts a task. `answer` gives what it answers to a request to wait for the task or
+/// to interrupt it, which can take a while. It names each request that it is done with, and `None`
+/// for each connection that a client has closed.
 fn fake_daemon(
     fixture: &Project,
     answer: impl Fn(&Request) -> Option<Response> + Send + Sync + 'static,
@@ -408,7 +401,6 @@ fn fake_daemon(
     requests
 }
 
-/// Waits until a fake daemon says what is `expected`.
 #[track_caller]
 fn next_is(
     requests: &mpsc::Receiver<Option<Request>>,
@@ -576,8 +568,7 @@ fn outside_a_project_it_says_how_to_add_one() {
     );
 }
 
-/// Two agents, of which only the first has a `prompt` of its own, with `{task}`
-/// in the middle. Returns the scripts of both.
+/// Only the first agent has a `prompt` of its own, with `{task}` in the middle.
 fn with_two_agents(fixture: &Project) -> [AgentScript; 2] {
     let scripts = ["first", "second"].map(|name| {
         let dir = fixture.path(name);

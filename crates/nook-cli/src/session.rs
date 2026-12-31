@@ -1,9 +1,6 @@
-//! Talking to an interactive agent: the terminal of the user shows the one that
-//! the daemon runs the agent on.
-//!
-//! What the agent prints never goes to the user's terminal as it is. It is the
-//! recording of the whole session, with questions to the terminal that were
-//! answered long ago. It goes to a `vt100` parser, and the screen of that is drawn.
+//! What the agent prints never goes to the user's terminal as it is. It is the recording of the
+//! whole session, with questions to the terminal that were answered long ago. It goes to a `vt100`
+//! parser, and the screen of that is drawn.
 
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Read, Write};
@@ -31,10 +28,9 @@ use crate::{Here, host};
 /// How long the screen may stay as it is while more output keeps arriving.
 const REDRAW: Duration = Duration::from_millis(50);
 
-/// The key `ctrl+g`, the only one that does not go to the agent.
+/// `ctrl+g`, the only key that does not go to the agent.
 const PREFIX: u8 = 0x07;
 
-/// Fails if the user cannot see or type in a session here.
 pub fn ensure_terminal() -> anyhow::Result<()> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
@@ -43,7 +39,6 @@ pub fn ensure_terminal() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Lets the user sign in to the new account `name` of the agents of `kind`, and returns it.
 pub fn sign_in(
     connection: Connection,
     kind: Kind,
@@ -94,9 +89,8 @@ pub enum Left {
     Detached,
 }
 
-/// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
-/// login, its last screen stays on the terminal, because only the agent has said why. So it does
-/// after every end if it `stays`.
+/// If the agent ended a sign-in without a login, its last screen stays on the terminal, because
+/// only the agent has said why. So it does after every end if it `stays`.
 pub fn show(
     (mut session, writer): (Subscription, SessionWriter),
     stays: bool,
@@ -148,8 +142,7 @@ pub fn show(
     }
 }
 
-/// Passes a change of the window size on, and leaves the session when the process
-/// is asked to end, so that the terminal is given back.
+/// Leaves the session when the process is asked to end, so that the terminal is given back.
 fn follow_signals(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) -> anyhow::Result<()> {
     let mut signals =
         Signals::new([SIGWINCH, SIGTERM, SIGHUP]).context("could not listen for signals")?;
@@ -197,7 +190,6 @@ fn detach(writer: &SessionWriter, detached: &AtomicBool) {
     writer.detach();
 }
 
-/// Tells the keys for the agent from those for nook.
 #[derive(Default)]
 struct Keys {
     after_prefix: bool,
@@ -231,7 +223,7 @@ impl Keys {
     }
 }
 
-/// The size of the user's terminal, or the usual one if it does not tell.
+/// The usual size if the terminal does not tell.
 pub fn window_size() -> TerminalSize {
     let (rows, cols) = tcgetwinsize(io::stdout()).map_or((0, 0), |size| (size.ws_row, size.ws_col));
     TerminalSize {
@@ -244,8 +236,7 @@ fn blank(rows: NonZeroU16, cols: NonZeroU16) -> Parser {
     Parser::new(rows, cols, 0)
 }
 
-/// The user's terminal while it shows a session: in raw mode and on the alternate
-/// screen. Both are undone when the value is dropped.
+/// In raw mode and on the alternate screen. Both are undone when the value is dropped.
 struct Display {
     /// The terminal of the agent.
     parser: Parser,
@@ -274,8 +265,8 @@ impl Display {
         Ok(display)
     }
 
-    /// Draws what has changed. If another client made the terminal of the agent
-    /// larger than the window, the rest is cut off.
+    /// If another client made the terminal of the agent larger than the window, the rest is cut
+    /// off.
     fn draw(&mut self) -> io::Result<()> {
         let window = window_size();
         let mut screen = self.parser.screen().clone();
@@ -327,7 +318,7 @@ impl Drop for Display {
     }
 }
 
-/// What `screen` shows, without the empty rows below it, for a terminal in raw mode.
+/// Without the empty rows below it, for a terminal in raw mode.
 fn text_of(screen: &Screen) -> String {
     let contents = screen.contents();
     contents.lines().flat_map(|row| [row, "\r\n"]).collect()

@@ -1,6 +1,3 @@
-//! Drawing the conversation with an interactive agent and what it has changed, in place
-//! of the details of its task.
-
 use std::ops::Range;
 
 use nook_client::clock::Now;
@@ -26,7 +23,6 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use vt100::{Cell, Screen};
 
-/// How much of the width the terminal takes if the changes are beside it.
 const TERMINAL_PERCENT: u32 = 52;
 
 pub(crate) struct Drawn {
@@ -35,8 +31,7 @@ pub(crate) struct Drawn {
     pub(crate) cursor: Option<(u16, u16)>,
 }
 
-/// Draws the conversation of `app` over the faded `screen`. Draws nothing if there is
-/// no room or no conversation is open.
+/// Draws nothing if there is no room or no conversation is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let talk = app.talk.as_ref()?;
     let space = app.spaces.shown();
@@ -115,7 +110,6 @@ fn title_of(talk: &Talk, types: &str) -> String {
     title.to_owned()
 }
 
-/// Draws the terminal of the agent. Returns where its cursor is, if the user types.
 fn draw_terminal(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -150,8 +144,7 @@ fn draw_terminal(
     Some(at).filter(|&at| is_shown && inside.contains(at.into()))
 }
 
-/// Draws what the agent has changed. `is_chosen` is whether the keys are for it while
-/// the user does not type.
+/// `is_chosen` is whether the keys are for it while the user does not type.
 fn draw_changes(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -195,7 +188,6 @@ fn draw_changes(
     ui.hint(area, &hint);
 }
 
-/// Where the conversation stands, in which color, and what the user can say about it.
 fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Button>) {
     let next = "Next: the gates";
     let keys = &app.settings.keys().on(Window::Talk);
@@ -302,8 +294,7 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     (all, moves)
 }
 
-/// Draws what the agent has on its `screen`. `marks` has the cells of each row that are
-/// selected, if any are.
+/// `marks` has the cells of each row that are selected.
 pub(crate) fn draw_screen(
     canvas: &mut Canvas<'_>,
     theme: Theme,
@@ -332,8 +323,8 @@ pub(crate) fn draw_screen(
     }
 }
 
-/// What to draw for `cell`, which is as wide as the agent expects. The parser and the
-/// UI can disagree about a cluster of several code points.
+/// As wide as the agent expects. The parser and the UI can disagree about a cluster of several code
+/// points.
 fn symbol(cell: &Cell) -> &str {
     let room = if cell.is_wide() { 2 } else { 1 };
     let whole = cell.contents();
@@ -345,8 +336,8 @@ fn symbol(cell: &Cell) -> &str {
     fits.unwrap_or(if room == 2 { "  " } else { " " })
 }
 
-/// The look that the agent gave to `cell`. Its usual colors are those of the UI, and
-/// the first 16 those of the terminal. Without colors, only the rest is left.
+/// The usual colors are those of the UI, and the first 16 those of the terminal. Without colors,
+/// only the rest of the look is left.
 fn style(theme: Theme, cell: &Cell) -> Style {
     let usual = theme.ground(Hue::Ground);
     let (mut fg, mut bg) = (usual.fg, usual.bg);

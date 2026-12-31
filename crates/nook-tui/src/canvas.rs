@@ -1,5 +1,3 @@
-//! Writing text into the buffer of a frame, clipped to an area.
-
 use std::num::NonZeroU16;
 
 use ratatui::buffer::{Buffer, Cell, CellDiffOption};
@@ -37,16 +35,14 @@ pub(crate) const THICK: Border = Border {
     vertical: "┃",
 };
 
-/// Empties `cell` for something in `style`. The background stays, unless `style` has one.
+/// The background stays, unless `style` has one.
 fn empty(cell: &mut Cell, style: Style) {
     let ground = cell.bg;
     cell.reset();
     cell.set_bg(ground).set_style(style);
 }
 
-/// A buffer that can be written to only inside `clip`, which lies inside it.
-/// Nothing that is drawn can reach outside, so no size of terminal can make a
-/// drawing panic.
+/// Nothing can be drawn outside of `clip`, so no size of terminal can make a drawing panic.
 pub(crate) struct Canvas<'a> {
     buffer: &'a mut Buffer,
     clip: Rect,
@@ -65,9 +61,8 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Writes `text`, which has no line break, from the cell (`x`, `y`) on, as
-    /// far as it lies inside the clip. The background stays, unless `style` has
-    /// one. Returns the columns that it took.
+    /// `text` has no line break. The background stays, unless `style` has one. Returns the columns
+    /// that it took.
     pub(crate) fn put(&mut self, x: u16, y: u16, text: &str, style: Style) -> u16 {
         if y < self.clip.top() || y >= self.clip.bottom() {
             return 0;
@@ -102,8 +97,8 @@ impl<'a> Canvas<'a> {
         column.saturating_sub(x)
     }
 
-    /// Writes `symbol`, which is one column wide, into `count` cells from (`x`, `y`) on. Most
-    /// cells of a drawing are written here, so the symbol is not measured for each.
+    /// `symbol` is one column wide. Most cells of a drawing are written here, so it is not measured
+    /// for each.
     pub(crate) fn repeat(&mut self, x: u16, y: u16, symbol: &str, count: u16, style: Style) {
         let row = self.clip.intersection(Rect::new(x, y, count, 1));
         if row.is_empty() {
@@ -136,7 +131,7 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Fades everything that was drawn, so that `kept` percent of the colors stay.
+    /// `kept` is the percentage of the colors that stays.
     pub(crate) fn fade(&mut self, theme: Theme, kept: u32) {
         for position in self.clip.positions() {
             theme.fade(&mut self.buffer[position], kept);
@@ -153,8 +148,7 @@ impl<'a> Canvas<'a> {
         theme.fit(&mut self.buffer.content);
     }
 
-    /// Empties `area`, with the characters that reach into it from the left, and
-    /// gives it a background.
+    /// Also empties the characters that reach into `area` from the left.
     pub(crate) fn fill(&mut self, area: Rect, ground: Style) {
         let area = self.clip.intersection(area);
         if area.is_empty() {

@@ -1,5 +1,5 @@
-//! Tests of which of several recorded starts a task is built on, if it can be more than one.
-//! They protect `docs/task-model.md#when-an-earlier-task-changes`.
+//! Which of several recorded starts a task is built on. These tests protect
+//! `docs/task-model.md#when-an-earlier-task-changes`.
 
 use nook_protocol::event::{Event, Rescheduled};
 
@@ -10,8 +10,7 @@ const MORE: &str = "echo more > added";
 const WAITS_FOR_BOTH: &str = "it waits for the merge of task 1 and task 2";
 
 impl Fixture {
-    /// Lets task `number` need those in `after` from now on, as `nook task change` does while a
-    /// retry of it waits.
+    /// Does what `nook task change` does while a retry of the task waits.
     fn change_needs(&self, number: u64, after: &[u64]) {
         let store = &mut self.store();
         let changed = Event::Rescheduled(Rescheduled {
@@ -23,7 +22,6 @@ impl Fixture {
         store.record(id(number), changed).unwrap();
     }
 
-    /// Updates task `number`, and returns its details once its checks have ended.
     async fn updated(&self, number: u64) -> TaskDetails {
         let updated = self.scheduler.update(project(), id(number)).await;
         updated.unwrap();
@@ -32,8 +30,7 @@ impl Fixture {
         self.details_of(number).await
     }
 
-    /// Lets a git that outlived its daemon finish: the branch and the worktree of task 2 are
-    /// at `commit`, whatever a later run has made.
+    /// Leaves what a git that outlived its daemon leaves when it finishes.
     fn make_worktree_at(&self, commit: &str) {
         let worktree = self.store().task(id(2)).unwrap().worktree;
         let path = worktree.to_str().unwrap();
@@ -43,8 +40,8 @@ impl Fixture {
         self.repo.git(&add);
     }
 
-    /// Changes task 1 with `line`, once the agent of a task has made the file `started`. Then
-    /// that agent goes on.
+    /// Waits until the agent of a task has made the file `started`, and lets that agent go on after
+    /// the change.
     async fn change_the_first_meanwhile(&self, line: &str) {
         let started = self.home.path().join("started");
         let is_there = move || started.exists().then_some(()).ok_or("not started");
@@ -56,7 +53,6 @@ impl Fixture {
         fs::write(self.home.path().join("go"), "").unwrap();
     }
 
-    /// A script that waits for `change_the_first_meanwhile` before it goes on.
     fn after_the_change(&self, script: &str) -> String {
         let [started, go] = ["started", "go"].map(|name| self.home.path().join(name));
         let wait = wait_until_exists(&format!("'{}'", go.display()));
@@ -121,7 +117,6 @@ async fn a_task_counts_as_started_from_the_newer_commit_that_its_agent_merged() 
     assert_eq!(task.too_early().as_deref(), Some(waits));
 }
 
-/// The first task is still running when the second one ends, so its commit is not known yet.
 #[tokio::test]
 async fn an_update_corrects_the_start_if_the_agent_merged_a_commit_before_nook_knew_it() {
     let fixture = Fixture::with_first().await;
@@ -158,7 +153,6 @@ async fn an_update_corrects_the_start_if_the_agent_merged_a_commit_before_nook_k
     assert!(!fixture.store().task(id(2)).unwrap().is_behind());
 }
 
-/// The start is a merge that Nook made, and no commit has that and the newer changes too.
 #[tokio::test]
 async fn a_task_is_behind_until_its_start_has_the_newer_commit_that_its_agent_merged() {
     let fixture = Fixture::with_two().await;
@@ -182,7 +176,6 @@ async fn a_task_is_behind_until_its_start_has_the_newer_commit_that_its_agent_me
     assert_eq!(task.too_early().as_deref(), Some(WAITS_FOR_BOTH));
 }
 
-/// Task 3 needs task 2 too since it started, and only the update brings that in.
 #[tokio::test]
 async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_another_one() {
     let fixture = Fixture::with_two().await;
@@ -219,7 +212,6 @@ async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_anot
     assert_eq!(task.too_early().as_deref(), Some(WAITS_FOR_BOTH));
 }
 
-/// Task 1 has the changes of task 2, so its commit is the start of both, and so is the next one.
 #[tokio::test]
 async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
     let fixture = Fixture::with_two().await;
@@ -252,8 +244,6 @@ async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
     assert_eq!(changed(&third), ["code"]);
 }
 
-/// The git of the first run went on after its daemon was killed, and made the branch when the
-/// second run had found another start.
 #[tokio::test]
 async fn a_task_is_built_on_the_start_that_its_branch_was_made_at_and_not_on_a_later_one() {
     let fixture = Fixture::with_first().await;

@@ -1,8 +1,7 @@
 //! The commands that a text of Nook names, for a user who works with another machine.
 //!
-//! The daemon does not know from where it is asked, so it says `nook task drop 3`. Whoever
-//! pastes that on their own machine would drop the task there that has the same number. The
-//! same goes for the settings in `~/.nook/nook.toml`, which each machine has.
+//! The daemon does not know from where it is asked, so it says `nook task drop 3`. Whoever pastes
+//! that on their own machine would drop the task there that has the same number.
 
 use nook_protocol::cause::{Cause, CauseKind};
 use nook_protocol::config::IS_PERSONAL;
@@ -17,20 +16,18 @@ use crate::ssh::Host;
 /// What `nook --host` refuses, because it is about the machine on which it runs.
 const ONLY_THERE: [&str; 5] = ["daemon", "hook", "init", "project relocate", "self"];
 
-/// The settings of the user for every project.
 const SETTINGS: &str = "~/.nook/nook.toml";
 
 impl Host {
-    /// How the user calls nook with `arguments` for the daemon there.
     #[must_use]
     pub fn command(&self, arguments: &str) -> String {
         format!("nook --host {self} {arguments}")
     }
 
-    /// `text`, which Nook wrote, with each command in backticks as the user calls it for the
-    /// daemon there. One that has to run there is said to be on that machine, and so are a
-    /// command of `gh`, whose login each machine has for itself, and the settings of the user,
-    /// unless it is one that [the program here reads](IS_PERSONAL).
+    /// Each command in backticks becomes what the user calls for the daemon there. One that has to
+    /// run there is said to be on that machine, and so are a command of `gh`, whose login each
+    /// machine has for itself, and the settings of the user, unless it is one that [the program
+    /// here reads](IS_PERSONAL).
     #[must_use]
     pub fn commands_in(&self, text: &str) -> String {
         let mut parts = text.split("`nook ");
@@ -60,8 +57,7 @@ impl Host {
         named.join(IS_PERSONAL)
     }
 
-    /// `response` of the daemon there, with the commands in what Nook wrote as
-    /// [`Self::commands_in`] gives them. What a person or an agent wrote stays.
+    /// Changes what Nook wrote with [`Self::commands_in`]. What a person or an agent wrote stays.
     pub(crate) fn commands_of(&self, mut response: Response) -> Response {
         if let Response::Followed { project, news } = response {
             let news = Box::new(self.commands_of(*news));
@@ -144,9 +140,9 @@ impl Host {
         }
     }
 
-    /// Why a task is in `state`. Nook wrote all of it only if the state is Error, because of an
-    /// error of its own or of the settings. In any other, a person or an agent can have written
-    /// a part, so only the sentence about the missing gate is for the machine there.
+    /// Nook wrote all of a reason only if the state is Error, because of an error of its own or of
+    /// the settings. In any other, a person or an agent can have written a part, so only the
+    /// sentence about the missing gate is for the machine there.
     fn reason_in(&self, state: TaskState, reason: &str) -> String {
         if state == TaskState::Error {
             return self.commands_in(reason);
@@ -155,9 +151,9 @@ impl Host {
     }
 }
 
-/// The texts of `response` that Nook wrote and that can name a command. Why a pull request is
-/// too early is none of them: it goes back to the daemon with the rest of the plan, which has
-/// to be the same there. So whoever shows it calls [`Host::commands_in`].
+/// The texts that Nook wrote and that can name a command. Why a pull request is too early is none
+/// of them: it goes back to the daemon with the rest of the plan, which has to be the same there.
+/// So whoever shows it calls [`Host::commands_in`].
 fn texts_of(response: &mut Response) -> Vec<&mut String> {
     match response {
         Response::Error { message, .. } => vec![message],
@@ -203,7 +199,7 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
     }
 }
 
-/// Why each task of `response` is in its state, if that is not in a [`TaskReport`].
+/// Only the reasons that are not in a [`TaskReport`].
 fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
     match response {
         Response::Snapshot(snapshot) => {

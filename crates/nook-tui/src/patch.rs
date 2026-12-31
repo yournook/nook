@@ -1,17 +1,13 @@
-//! Turning the output of Git into a patch for a person.
-
 use nook_protocol::commits::{FILE_HEADER, TaskCommit, name_in_header};
 
-/// What the line that names a file begins with. No line of a hunk does, because
-/// each has a sign or a space first.
+/// No line of a hunk begins with it, because each has a sign or a space first.
 pub(crate) const FILE: &str = "file ";
 
-/// The lines of a file header that say nothing to a person, or that the line with
-/// the name already says.
+/// They say nothing to a person, or the line with the name already says it.
 const NOISE: [&[u8]; 3] = [b"index ", b"--- ", b"+++ "];
 
-/// `patch` with one line for the header of each file, and with the lines that say
-/// that it is new, deleted, or binary.
+/// Has one line for the header of each file, and the lines that say that it is new, deleted, or
+/// binary.
 pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(patch.len());
     let mut in_header = false;
@@ -36,8 +32,7 @@ pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
     out
 }
 
-/// What a person sees of a commit: its message, its files with their counts, and
-/// the patch. `patch` is the output of `commit_patch` of `nook-core`.
+/// The `patch` is the output of `commit_patch` of `nook-core`.
 pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
     // The spaces keep a list in the message from looking like a patch.
     let mut out = format!("    commit {}\n\n", commit.hash).into_bytes();

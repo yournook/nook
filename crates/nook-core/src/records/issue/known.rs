@@ -1,8 +1,5 @@
-//! What Nook knows about the issues with the label of a project, and what it has to ask to
-//! know the rest.
-//!
-//! An issue that a list of GitHub lacks may only be missing in that answer. So it stays as
-//! it is, and is asked for by its number.
+//! An issue that a list of GitHub lacks may only be missing in that answer. So it stays as it is,
+//! and is asked for by its number.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::mem;
@@ -14,11 +11,10 @@ use super::Issue;
 
 pub use nook_protocol::issue::known::*;
 
-/// How many issues are asked for by their numbers at once. GitHub limits how much one may
-/// ask for, and the others have their turn in the next request.
+/// GitHub limits how much one may ask for at once. The other issues have their turn in the next
+/// request.
 pub(crate) const NAMED: usize = 50;
 
-/// The text of an issue as of its change at `changed_at`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnownIssueText {
     /// The text is empty if nobody wrote one.
@@ -32,28 +28,21 @@ pub struct KnownIssueText {
 pub struct KnownIssue {
     pub number: u64,
     pub url: String,
-    /// On one line.
     pub title: String,
     pub state: KnownIssueState,
-    /// The login.
     pub author: String,
-    /// What the author is to the repository, in the words of GitHub, such as `OWNER`,
-    /// `MEMBER`, or `NONE`.
+    /// The role is in the words of GitHub, such as `OWNER`, `MEMBER`, or `NONE`.
     pub author_role: String,
     pub labels: Vec<String>,
     pub blocked_by: Vec<IssueRef>,
-    /// Its last change on GitHub.
     pub changed_at: Timestamp,
-    /// Its text, or `None` until it is read. While its `changed_at` is not that of the
-    /// issue, the text is that of before the last change.
+    /// `None` until the text is read. It is old while its `changed_at` is not that of the issue.
     pub text: Option<KnownIssueText>,
-    /// Whether the last list lacked it, and GitHub has not said yet what became of it.
     pub is_missing: bool,
 }
 
 impl KnownIssue {
-    /// The `issue` of a task, about which nothing else is known. It counts as missing, so
-    /// GitHub is asked for it by its number.
+    /// The issue counts as missing, so GitHub is asked for it by its number.
     pub(crate) fn unread(issue: &Issue, label: &str) -> Self {
         Self {
             number: issue.number,
@@ -70,7 +59,7 @@ impl KnownIssue {
         }
     }
 
-    /// Whether it is an open issue with `label`, which the list of GitHub has to have.
+    /// Whether the list of GitHub has to have it: it is open and has `label`.
     pub(crate) fn belongs_to(&self, label: &str) -> bool {
         self.state == KnownIssueState::Open && self.has_label(label)
     }
@@ -81,7 +70,7 @@ impl KnownIssue {
         self.labels.iter().any(|name| name.to_lowercase() == label)
     }
 
-    /// The issue as a task gets it, or `None` as long as its last text is not read.
+    /// `None` as long as its last text is not read.
     pub(crate) fn current(&self) -> Option<Issue> {
         let text = self.text.as_ref()?;
         (text.changed_at == self.changed_at).then(|| Issue {
@@ -103,7 +92,7 @@ impl KnownIssue {
 #[derive(Debug, Default)]
 pub(crate) struct KnownIssues {
     issues: BTreeMap<u64, KnownIssue>,
-    /// Those that are not as they were when they were taken last to be saved.
+    /// The issues that changed since they were taken last to be saved.
     changed: BTreeSet<u64>,
 }
 
@@ -117,8 +106,7 @@ impl KnownIssues {
         }
     }
 
-    /// The issues with `label` that GitHub has to be asked for by their numbers: those whose
-    /// text is not known, and those that the last list lacked.
+    /// These are the issues whose text is not known, and those that the last list lacked.
     pub(crate) fn to_ask(&self, label: &str) -> Vec<u64> {
         { self.issues.values() }
             .filter(|issue| issue.belongs_to(label))
@@ -128,15 +116,14 @@ impl KnownIssues {
             .collect()
     }
 
-    /// Takes in an issue from a list, which has no text. What is known of the text stays.
+    /// An issue from a list has no text, so the known one stays.
     pub(crate) fn take_listed(&mut self, mut issue: KnownIssue) {
         let known = self.issues.get(&issue.number);
         issue.text = known.and_then(|known| known.text.clone());
         self.put(issue);
     }
 
-    /// Takes in what GitHub said about the issue `number`, which is `None` if it does not
-    /// have it.
+    /// `issue` is `None` if GitHub does not have it.
     pub(crate) fn take_named(&mut self, number: u64, issue: Option<KnownIssue>) {
         let known = self.issues.get(&number);
         let gone = || {
@@ -151,7 +138,7 @@ impl KnownIssues {
         }
     }
 
-    /// Notes which issues with `label` are not in `listed`, the numbers of a whole list.
+    /// `listed` are the numbers of a whole list.
     pub(crate) fn note_missing(&mut self, label: &str, listed: &HashSet<u64>) {
         let missing: Vec<_> = { self.issues.values() }
             .filter(|issue| issue.belongs_to(label) && !listed.contains(&issue.number))
@@ -165,7 +152,6 @@ impl KnownIssues {
         }
     }
 
-    /// Takes in the issue of a task, unless it is known.
     pub(crate) fn take_unread(&mut self, issue: &Issue, label: &str) {
         if !self.issues.contains_key(&issue.number) {
             self.put(KnownIssue::unread(issue, label));
@@ -176,16 +162,14 @@ impl KnownIssues {
         self.issues.values().filter(|issue| !issue.is_missing)
     }
 
-    /// Whether `issue` is open, as the last list with `label` said. The others may have
-    /// changed since they were read.
+    /// Says what the last list with `label` said. The other issues may have changed since.
     pub(crate) fn is_open(&self, issue: &IssueRef, label: &str) -> bool {
         let known = self.issues.get(&issue.number);
         issue.repository.is_none()
             && known.is_some_and(|known| known.belongs_to(label) && !known.is_missing)
     }
 
-    /// The issues that have changed since [`KnownIssues::new`] or the last call of this, to be
-    /// saved.
+    /// The issues that changed since [`KnownIssues::new`] or the last call of this.
     pub(crate) fn take_changed(&mut self) -> impl Iterator<Item = &KnownIssue> {
         let changed = mem::take(&mut self.changed);
         changed.into_iter().map(|number| &self.issues[&number])

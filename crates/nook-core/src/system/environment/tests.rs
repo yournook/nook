@@ -32,7 +32,6 @@ fn changing_adding_or_removing_a_variable_changes_the_hash() {
     for other in [changed, added, removed] {
         assert_ne!(other.hash(), base().hash(), "{other:?}");
     }
-    // Moving text between a name and its value is a change too.
     let a: Environment = [("AB", "C")].into_iter().collect();
     let b: Environment = [("A", "BC")].into_iter().collect();
     assert_ne!(a.hash(), b.hash());
@@ -70,7 +69,6 @@ fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one()
     assert_eq!(own.hash(), login.hash());
     let with_other = own.with_overrides(&overrides(&[("LANG", "C")]));
     assert_eq!(tmpdir(&with_other), Some("/n/tmp/app/7".into()));
-    // Also if something else is added after the settings of the project.
     let by_project = login.with_overrides(&overrides(&[("TMPDIR", "/ram")]));
     let by_project = by_project.with_overrides(&overrides(&[("LANG", "C")]));
     let by_project = by_project.with_temporary("/n/tmp/app/7".into());

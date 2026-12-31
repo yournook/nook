@@ -22,7 +22,7 @@ fn the_lock_file_and_its_directory_are_private_and_the_file_is_never_emptied() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "kept");
 }
 
-/// A second lock here would wait for ever if it could not be shared.
+/// A second lock would wait for ever if it could not be shared.
 #[test]
 fn several_can_compare_while_a_worktree_is_created_and_nobody_else_has_the_lock() {
     let home = TempHome::new();

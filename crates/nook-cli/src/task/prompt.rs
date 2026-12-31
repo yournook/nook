@@ -1,4 +1,4 @@
-//! `nook task prompt`: what a person writes for a task that no agent works on yet.
+//! What a person writes for a task that no agent works on yet.
 
 use clap::Args;
 use nook_core::records::next_start::StartReason;

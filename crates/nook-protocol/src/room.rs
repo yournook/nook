@@ -1,14 +1,10 @@
-//! The disks that are short, and how sizes are written.
-
 pub mod size;
 
-/// What a task writes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
     Worktrees,
-    /// The directory for the temporary files of the tasks.
     Temporary,
-    /// The Git directory of the repository, which grows with every commit.
+    /// The Git directory, which grows with every commit.
     Repository,
 }
 

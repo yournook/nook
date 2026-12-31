@@ -1,4 +1,4 @@
-//! When and why a task stopped and started again: `nook task history`.
+//! What `nook task history` shows.
 
 use std::time::SystemTime;
 
@@ -13,17 +13,16 @@ pub const BY_USER: &str = "interrupted by the user";
 /// How the recorded reason of an end at the limit of the plan begins.
 pub const AT_LIMIT: &str = "usage limit";
 
-/// Every stop and start of a task, the oldest first.
+/// The oldest first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Timeline {
     pub stops: u32,
-    /// How many entries were left out, which are older than those that are here.
+    /// They are older than those that are here.
     pub left_out: usize,
     /// The last entries, at most 200.
     pub entries: Vec<Entry>,
 }
 
-/// One stop or start of a task, or what decided about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     #[serde(rename = "at_ms", with = "unix_millis")]
@@ -31,45 +30,38 @@ pub struct Entry {
     pub run: u32,
     pub what: What,
     pub by: Option<By>,
-    /// Why, on one line, for a person.
+    /// On one line, for a person.
     pub reason: Option<String>,
-    /// What the agent was told that is new, on one line. `None` if there is nothing, or if no agent
-    /// got it.
+    /// Only what is new, on one line. `None` if there is nothing, or if no agent got it.
     pub told: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum What {
-    /// It stopped because something went wrong.
+    /// Something went wrong.
     Stopped,
-    /// It stopped although nothing went wrong: at the limit of the plan, or because of the user.
+    /// Nothing went wrong: it was the limit of the plan, or the user.
     Paused,
-    /// Something was recorded that cannot be read. It can be a stop, a start, or a detail.
+    /// It can be a stop, a start, or a detail.
     Unreadable,
-    /// An agent works on it again.
     Retried,
-    /// The agent goes on where it was.
     WentOn,
-    /// The agent is to fix what is wrong.
     Fixing,
-    /// The agent solved the conflict with the base branch that Nook asked it about before the gates.
+    /// The agent solved the conflict with the base branch before the gates.
     Solved,
-    /// It did not, so a person has to.
+    /// A person has to solve it.
     NotSolved,
-    /// The user talks to the agent.
     Talked,
-    /// The checks alone run again.
     Rechecked,
     /// The checks run again with newer changes of the tasks that it needs.
     Updated,
     /// The agent could not go on in its conversation, and began a new one in the same run.
     BeganAnew,
-    /// The run changed nothing, so the task is what it was before.
+    /// The run changed nothing.
     AsBefore,
-    /// It waits for other tasks, whose changes conflict.
+    /// The changes of the tasks that it needs conflict.
     Waits,
-    /// Every gate passed.
     GatesPassed,
     /// A person has to look at it, and not because every gate passed.
     ToReview,
@@ -87,14 +79,11 @@ pub enum What {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum By {
-    /// The user of Nook.
     User,
-    /// Nook, by itself.
     Nook,
 }
 
 impl What {
-    /// The sign in front of the entry.
     #[must_use]
     pub fn sign(self) -> char {
         match self {
@@ -114,8 +103,7 @@ impl What {
         }
     }
 
-    /// What a person reads after the sign. Only [`What::GatesPassed`], which has no reason, is longer
-    /// than ten characters.
+    /// Only [`What::GatesPassed`], which has no reason, is longer than ten characters.
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {
@@ -150,11 +138,10 @@ impl What {
     }
 }
 
-/// What an entry says: what happened, who did it, and why.
 pub type Said = (What, Option<By>, Option<String>);
 
-/// How `change` ended a run without a verdict of a person, after which the task is as `after` says.
-/// `gates` are those that failed it, if some did.
+/// The run ended without a verdict of a person, and the task is then as `after` says. `gates` are
+/// those that failed it.
 pub fn stopped(after: &Task, change: &StateChanged, gates: Option<String>) -> Said {
     let own_end = change.end_before_stop();
     if change.interrupted && own_end.is_none() {

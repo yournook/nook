@@ -1,8 +1,5 @@
-//! What is found in the test files of JavaScript and TypeScript.
-
 use nook_test_reader::{Test, Tests, language_of};
 
-/// What is in the file `path` with `code`.
 fn read_as(path: &str, code: &str) -> Result<Tests, String> {
     let language = language_of(path).expect("the language is known");
     language.tests_in(code)
@@ -13,14 +10,12 @@ fn read(code: &str) -> Tests {
     read_as("a.test.ts", code).expect(code)
 }
 
-/// The names of the tests in a file with `code`.
 #[track_caller]
 fn names(code: &str) -> Vec<String> {
     let tests = read(code).all.into_iter();
     tests.map(|test| test.name).collect()
 }
 
-/// The first test in a file with `code`.
 #[track_caller]
 fn first(code: &str) -> Test {
     let mut tests = read(code).all;
@@ -28,7 +23,6 @@ fn first(code: &str) -> Test {
     tests.remove(0)
 }
 
-/// The names of what is focused in a file with `code`.
 #[track_caller]
 fn focused(code: &str) -> Vec<String> {
     let focused = read(code).focused.into_iter();
@@ -350,7 +344,6 @@ fn assertions_are_counted_wherever_they_are_in_the_test() {
         ("cy.get('a').should('be.visible').and('be.enabled')", 2),
         ("request(app).get('/').expect(200)", 1),
         ("assertSame(a, b); expectSame(a, b); page.expectOpen()", 3),
-        // These check nothing.
         ("expect(a); expect(a).toBe; expect.soft(a); t.expect(a)", 0),
         ("expect(a).not; expect.any(Number); expectAsync(a)", 0),
         ("console.assert(a); a.true; a.b.ok; f(a.exist)", 0),

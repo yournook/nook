@@ -1,16 +1,10 @@
-//! What an agent that nobody talks to tells the user.
+//! The last message of an agent that nobody talks to. Some agents print all that they do, so only
+//! the last [`MESSAGE_LIMIT`] bytes count.
 //!
-//! Its last message is the end of what it prints. Some agents print nothing else, and
-//! others print all that they do, so only the last [`MESSAGE_LIMIT`] bytes count.
-//!
-//! In that message the agent can leave a note: something that a person has to deal with.
-//! It stands between a line that starts with [`OPENING`] and a line that ends with
-//! [`CLOSING`]. [`FORM`] tells the agent so, after its prompt. A note is one of the
-//! signals ([`crate::run::judgment`]), so it keeps a task from being Passed until a person has
-//! read it, and can do nothing else.
-//!
-//! An agent that gets the form wrong still has something to say. What is doubtful
-//! therefore counts as a note that is not complete, and never as none.
+//! In it the agent can leave a note, something that a person has to deal with, between a line that
+//! starts with [`OPENING`] and a line that ends with [`CLOSING`]. A note is one of the signals
+//! ([`crate::run::judgment`]), so it keeps a task from being Passed until a person has read it.
+//! What is doubtful counts as a note that is not complete, and never as none.
 
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -26,8 +20,8 @@ pub mod event;
 
 const MESSAGE_LIMIT: usize = 16 * 1024;
 
-/// In how many bytes of the end of the output a message in JSON is looked for. It is found only
-/// if its whole line is in there, and a character can take several bytes.
+/// So many bytes of the end of the output are searched. A message in JSON is found only if its
+/// whole line is in there, and a character can take several bytes.
 const JSON_LIMIT: usize = 1 << 20;
 
 const NOTE_LIMIT: usize = 4 * 1024;
@@ -35,12 +29,11 @@ const NOTE_LIMIT: usize = 4 * 1024;
 const OPENING: &str = "<nook-note>";
 const CLOSING: &str = "</nook-note>";
 
-/// The text for an agent that nobody talks to: its whole `prompt`, and then [`FORM`].
 pub(crate) fn with_form(prompt: &str) -> String {
     format!("{prompt}\n\n{FORM}")
 }
 
-/// The last message in the log `stdout`, or `None` if the agent printed nothing.
+/// `None` if the agent printed nothing.
 pub(crate) fn last_message(stdout: &Path) -> io::Result<Option<LastMessage>> {
     let (printed, starts_later) = end_of(stdout, MESSAGE_LIMIT)?;
     let (text, is_cut) = last_bytes(&printed, MESSAGE_LIMIT);
@@ -51,9 +44,8 @@ pub(crate) fn last_message(stdout: &Path) -> io::Result<Option<LastMessage>> {
     }))
 }
 
-/// The note in the last message in the log `stdout` of an agent of this `kind` that got `prompt`.
-/// If the agent printed its prompt, only what comes after that is searched. No line of a message
-/// begins a line of the log if the agent prints JSON, so its adapter then has to find it.
+/// If the agent printed its prompt, only what comes after that is searched. If it prints JSON, no
+/// line of a message begins a line of the log, so its adapter has to find it.
 pub(crate) fn read(
     stdout: &Path,
     prompt: &str,
@@ -75,7 +67,7 @@ fn find_in(message: &str) -> Option<AgentNote> {
     find(last_bytes(&clean(message), MESSAGE_LIMIT).0)
 }
 
-/// The same for a log in which the message is as the agent wrote it.
+/// The message is in the log as the agent wrote it.
 fn read_text(stdout: &Path, prompt: &str) -> io::Result<Option<AgentNote>> {
     let prompt = clean(prompt);
     let prompt = prompt.trim();
@@ -87,8 +79,8 @@ fn read_text(stdout: &Path, prompt: &str) -> io::Result<Option<AgentNote>> {
     Ok(find(last_bytes(after_prompt, MESSAGE_LIMIT).0))
 }
 
-/// The note in `message`, from its first line that opens one to the last that closes one,
-/// so that a form inside the form and a second note are part of it.
+/// The note goes from the first line that opens one to the last that closes one, so that a form
+/// inside the form and a second note are part of it.
 fn find(message: &str) -> Option<AgentNote> {
     let lines: Vec<&str> = message.lines().map(str::trim_end).collect();
     let opening = lines
@@ -117,8 +109,8 @@ fn find(message: &str) -> Option<AgentNote> {
     })
 }
 
-/// At least the last `limit` bytes of the file at `path` as clean text, and whether the
-/// file has more before them.
+/// Returns at least the last `limit` bytes as clean text, and whether the file has more before
+/// them.
 pub(crate) fn end_of(path: &Path, limit: usize) -> io::Result<(String, bool)> {
     let (bytes, is_cut) = read_end(path, limit)?;
     // The rest of a character whose beginning was cut off.
@@ -127,7 +119,7 @@ pub(crate) fn end_of(path: &Path, limit: usize) -> io::Result<(String, bool)> {
     Ok((clean(&String::from_utf8_lossy(&bytes[from..])), is_cut))
 }
 
-/// The last `limit` bytes of the file at `path`, and whether it has more before them.
+/// Also returns whether the file has more before those bytes.
 pub(crate) fn read_end(path: &Path, limit: usize) -> io::Result<(Vec<u8>, bool)> {
     let mut file = File::open(path)?;
     let limit = u64::try_from(limit).unwrap_or(u64::MAX);

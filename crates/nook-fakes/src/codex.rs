@@ -1,9 +1,9 @@
-//! Stands in for Codex, see `Cli::Codex` in `nook-test-support`. What it does with hooks is what
-//! docs/agent-behavior.md describes in 2.1 to 2.5, and with its conversations in 2.6. It works out the
-//! hash of a hook by itself, so that a hook with a wrong one is skipped as Codex would do.
+//! A fake Codex, see `Cli::Codex` in `nook-test-support`. What it does with hooks is in 2.1 to 2.5
+//! of docs/agent-behavior.md, and with its conversations in 2.6. It works out the hash of a hook by
+//! itself, so that a hook with a wrong one is skipped as Codex would do.
 //!
-//! `codex <dir> trust` trusts the hooks in the configuration of the user, as they can do on the first
-//! screen of Codex.
+//! With `codex <dir> trust`, it trusts the hooks in the configuration of the user, as they can do
+//! on the first screen of Codex.
 
 use std::collections::BTreeMap;
 use std::env::{current_dir, var};
@@ -168,8 +168,7 @@ fn toml(text: &str) -> Value {
     toml::from_str(text).unwrap_or_else(|error| fail(format!("{error}: {text}")))
 }
 
-/// Every hook in `config`, which is from `source`, for an event with the name in the configuration and
-/// the one in a key.
+/// The event has one name in the configuration and another one in a key.
 fn hooks_in(config: &Value, source: &str, (event, name): (&str, &str)) -> Vec<Hook> {
     let mut found = Vec::new();
     let groups = config["hooks"][event].as_array().into_iter().flatten();
@@ -198,8 +197,8 @@ fn hash(event: &str, matcher: &Value, hook: &Value) -> String {
     format!("sha256:{:x}", Sha256::digest(sorted(form).to_string()))
 }
 
-/// The same with the keys of each object in order, which `serde_json` keeps as they came if any
-/// program that is built with this one wants that.
+/// The keys are sorted here, because `serde_json` keeps them as they came if any program that is
+/// built with this one wants that.
 fn sorted(value: Value) -> Value {
     match value {
         Value::Array(items) => items.into_iter().map(sorted).collect(),
@@ -217,7 +216,7 @@ fn is_uuid(text: &str) -> bool {
     parts.iter().map(|part| part.len()).eq([8, 4, 4, 4, 12]) && parts.iter().all(|it| is_hex(it))
 }
 
-/// The ID and the record of the conversation `resumed`, or of a new one, whose ID it chooses itself.
+/// Codex chooses the ID of a new conversation itself.
 fn conversation(dir: &str, home: &str, resumed: Option<&str>) -> (String, String) {
     let sessions = format!("{home}/sessions");
     if let Some(session) = resumed {
@@ -257,7 +256,7 @@ fn conversation(dir: &str, home: &str, resumed: Option<&str>) -> (String, String
     (session, transcript)
 }
 
-/// The record whose name has this `end`, so many directories below `dir`.
+/// The record is so many directories `below` the directory `dir`.
 fn record_with(dir: &Path, end: &str, below: usize) -> Option<PathBuf> {
     let mut paths = fs::read_dir(dir).ok()?.flatten().map(|entry| entry.path());
     if below > 0 {
@@ -319,8 +318,7 @@ impl Codex {
         }
     }
 
-    /// Runs the trusted hooks of the event with this input, and returns why the first one blocks, if
-    /// one does. It says nothing about the others.
+    /// Returns why the first hook blocks, if one does. This says nothing about the others.
     fn run_hooks(&self, event: &str, mut input: Value) -> Option<String> {
         input["session_id"] = self.session.as_str().into();
         input["transcript_path"] = self.transcript.as_str().into();
@@ -337,8 +335,7 @@ impl Codex {
         refusals.into_iter().next()
     }
 
-    /// Why the hook blocks the operation, or nothing. Codex puts "Command blocked by `PreToolUse` hook: "
-    /// in front of it for the agent.
+    /// Codex puts "Command blocked by `PreToolUse` hook: " in front of this for the agent.
     fn refusal(&self, hook: &Value) -> Option<String> {
         let shell = var("SHELL").ok().filter(|it| !it.is_empty());
         let mut command = Command::new(shell.as_deref().unwrap_or("/bin/sh"));

@@ -1,22 +1,17 @@
-//! What is recorded about the commit and the changes of a task.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::CommitRecorded`](crate::event::Event::CommitRecorded). The code state to
-/// verify was recorded.
+/// The data of [`Event::CommitRecorded`](crate::event::Event::CommitRecorded).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommitRecorded {
     pub commit: String,
-    /// Whether nook made the commit. `false` means there were no changes left
-    /// to commit and `commit` is the head of the task branch as it was.
+    /// If this is `false`, there were no changes left to commit, and `commit` is the head of the
+    /// task branch as it was.
     pub created: bool,
 }
 
-/// The data of [`Event::DiffSummaryRecorded`](crate::event::Event::DiffSummaryRecorded). The
-/// changes of the task against its base were recorded.
+/// The data of [`Event::DiffSummaryRecorded`](crate::event::Event::DiffSummaryRecorded).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiffSummary {
-    /// The commit the changes are counted against.
     pub base_commit: String,
     pub files: Vec<FileChange>,
 }
@@ -26,9 +21,9 @@ pub struct FileChange {
     pub path: String,
     /// Whether the base does not have the file.
     pub is_new: bool,
-    /// Lines added, or `None` for a binary file.
+    /// This is `None` for a binary file.
     pub added: Option<u64>,
-    /// Lines deleted, or `None` for a binary file.
+    /// This is `None` for a binary file.
     pub deleted: Option<u64>,
 }
 

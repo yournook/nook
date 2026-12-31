@@ -27,8 +27,6 @@ fn command(command: &str) -> Operation {
     }
 }
 
-/// Lets the agent of `task` ask in the conversation `session` before it runs each command.
-/// What is forbidden by default is refused.
 fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, PathBuf) {
     let messages = asks.iter().map(|&(session, text)| Message {
         session: Some(session.to_owned()),
@@ -41,7 +39,6 @@ fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, 
     tell(fixture, task, &Watch::default(), messages)
 }
 
-/// Lets the agent of `task`, at which `watch` looks, say these `messages`.
 fn tell(
     fixture: &Fixture,
     task: &Task,
@@ -52,8 +49,8 @@ fn tell(
     (answers, file)
 }
 
-/// Like [`tell`], for an agent that starts in the conversation `known`. Also returns the file
-/// in which the agent keeps its conversation at the end.
+/// `known` is the conversation in which the agent starts. Also returns the file of its conversation
+/// at the end.
 fn tell_in(
     known: Option<SessionReported>,
     fixture: &Fixture,
@@ -77,7 +74,6 @@ fn tell_in(
     )
 }
 
-/// Lets the agent of `task` begin, at which `watch` looks.
 fn begin<'a>(hooks: &'a Hooks, fixture: &Fixture, task: &Task, watch: &Watch) -> Asking<'a> {
     let logs = fixture.nook.task_logs(&fixture.project, task.id);
     let (home, rules) = (TempHome::new(), Rules::default());
@@ -93,7 +89,6 @@ fn a_conversation_that_could_not_be_recorded_has_to_be_tried_again() {
     let fixture = Fixture::new();
     let mut store = fixture.open();
     let task = store.create_task(|_| created("nook/1")).unwrap();
-    // Nothing can be recorded about a task that is not in the store.
     let unknown = Task {
         id: TaskId::new(9).unwrap(),
         ..task.clone()
@@ -106,13 +101,11 @@ fn a_conversation_that_could_not_be_recorded_has_to_be_tried_again() {
             transcript: Some("/a.jsonl".into()),
         };
         assert_eq!(asking.finds(found.clone()), is_recorded);
-        // It is still news if the agent says it.
         let said = lock(&asking.run).take_conversation(Some(found.session), found.transcript);
         assert_eq!(said.is_none(), is_recorded);
     }
 }
 
-/// A network disk can stop answering while an agent works, and the user can still stop the task.
 #[test]
 fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_it() {
     let limit = Duration::from_secs(60);
@@ -123,12 +116,10 @@ fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_i
     let asking = begin(&hooks, &fixture, &task, &Watch::default());
     let secret = asking.variables()[SECRET].clone();
     let (disk, silent) = (home.path().join("disk"), home.path().join("silent"));
-    // It is refused once the disk answers.
     symlink(hooks.dir(), &disk).unwrap();
     let answers = SilentFile::new(silent.clone());
 
     thread::scope(|scope| {
-        // Dropped first if something below fails, so that nothing waits any longer.
         let answers = answers;
         let ((asks, asked), (says, said)) = (channel(), channel());
         let (hooks, dir) = (&hooks, disk.clone());
@@ -152,7 +143,6 @@ fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_i
         });
         asked.recv_timeout(limit).expect("the disk is asked");
 
-        // As at the end of an agent.
         let (ends, ended) = channel();
         scope.spawn(move || {
             let is_heard = asking.is_heard();
@@ -207,7 +197,6 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
         let (_, file) = tell(&fixture, &task, &watch, [message]);
         fs::write(logs.join("agent.stdout"), "").unwrap();
 
-        // The same time as in the list, which has whole milliseconds.
         let millis = |at: SystemTime| at.duration_since(UNIX_EPOCH).unwrap().as_millis();
         let heard = watch.activity().unwrap().last_operation.map(millis);
         let listed = fs::read_to_string(file).unwrap();
@@ -383,7 +372,6 @@ fn an_agent_goes_on_if_what_it_says_cannot_be_recorded_and_the_log_tells() {
     let fixture = Fixture::new();
     let mut store = fixture.open();
     let task = store.create_task(|_| created("nook/1")).unwrap();
-    // Nothing can be recorded about a task that is not in the store.
     let unknown = Task {
         id: TaskId::new(9).unwrap(),
         ..task

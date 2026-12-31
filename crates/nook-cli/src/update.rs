@@ -1,9 +1,8 @@
-//! `nook self`: update nook, and go back to the version before.
+//! The new program is made ready next to the installed one and takes its place with a rename, so
+//! there is a whole nook at every moment, and a failure before leaves the old one.
 //!
-//! The new program is made ready next to the installed one and takes its place with a rename,
-//! so there is a whole nook at every moment, and a failure before leaves the old one. The one
-//! that was replaced last is kept in the data directory. [`rollback`] goes back to it, and the
-//! [hook](crate::hook) of an agent that its daemon still runs asks through it.
+//! The one that was replaced last is kept in the data directory. [`rollback`] goes back to it, and
+//! the [hook](crate::hook) of an agent that its daemon still runs asks through it.
 
 pub mod notice;
 mod release;

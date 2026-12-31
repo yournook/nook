@@ -1,9 +1,8 @@
 //! Reading the issues with the label of a project, in the requests for its pull requests.
 //!
-//! The first request of a round has the first page of the list, and by their numbers the
-//! issues that the rounds before left open. So one request is enough unless more issues
-//! have the label than fit into a page, or many of them are new, see [`Round::finish`]. What an
-//! answer lacks changes nothing that is known.
+//! The first request of a round has the first page of the list, and by their numbers the issues
+//! that the rounds before left open. So one request is enough unless many issues have the label or
+//! are new. What an answer lacks changes nothing that is known.
 
 use std::collections::HashSet;
 use std::time::SystemTime;
@@ -17,12 +16,10 @@ use crate::records::store::EventStore;
 use crate::repository::github::{Answers, GitHub, Part, repository_of};
 use crate::system::environment::Environment;
 
-/// The issues of a project during one round.
 pub(super) struct Reading {
     pub(super) repository: String,
     pub(super) known: KnownIssues,
     named: Vec<u64>,
-    /// The numbers in the pages of the list so far.
     listed: HashSet<u64>,
     next: Next,
     pub(super) sync: IssueSync,
@@ -36,8 +33,7 @@ enum Next {
 }
 
 impl Round<'_> {
-    /// Begins to read the issues with the `labels`, the setting of the project. Returns `None`
-    /// if there is nothing to ask GitHub for.
+    /// `None` if there is nothing to ask GitHub for.
     pub(super) fn start_reading(
         &mut self,
         labels: Result<Option<IssueLabels>, Error>,
@@ -108,7 +104,7 @@ impl Round<'_> {
 }
 
 impl Reading {
-    /// What the next request has to ask for, which is nothing once all is read.
+    /// Empty once all is read.
     pub(super) fn parts(&self) -> Vec<Part<'static>> {
         let label = &self.sync.label;
         match &self.next {
@@ -153,13 +149,12 @@ impl Reading {
         }
     }
 
-    /// Ends the list because of `detail`. The pages before stay.
+    /// The pages that were read before stay.
     pub(super) fn fail(&mut self, detail: String) {
         self.sync.problem = Some(detail);
         self.next = Next::Nothing;
     }
 
-    /// Asks for everything that is left, on its own.
     pub(super) fn read_all(&mut self, environment: &Environment) {
         loop {
             let parts = self.parts();
@@ -177,13 +172,13 @@ impl Reading {
         }
     }
 
-    /// Whether the first request asked for as many texts as it may, so there can be more.
+    /// The first request asked for as many texts as it may, so there can be more.
     pub(super) fn has_many_new(&self) -> bool {
         self.named.len() == NAMED
     }
 
-    /// Asks for texts that are still missing, some at a time, and not for the list again.
-    /// Returns whether there were any to ask for.
+    /// Asks for some of the missing texts at a time, and not for the list again. Returns whether
+    /// there were any to ask for.
     pub(super) fn read_more(&mut self, environment: &Environment) -> bool {
         self.named = self.known.to_ask(&self.sync.label);
         if self.has_failed() || self.named.is_empty() {

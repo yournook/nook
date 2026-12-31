@@ -1,5 +1,3 @@
-//! Tests of `nook init`.
-
 #[path = "common/cargo.rs"]
 mod cargo;
 mod common;
@@ -18,7 +16,6 @@ use nook_test_support::{
 };
 use serde_json::Value;
 
-/// `nook init` with `args`, in `dir`.
 fn init(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
     run_nook(home, dir, &[&["init"], args].concat())
 }
@@ -31,7 +28,6 @@ fn run_nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .expect("nook should run")
 }
 
-/// Every registered project, ordered by internal name.
 fn projects(home: &TempHome) -> Vec<Project> {
     Registry::load(&NookDir::new(home.nook_dir()))
         .expect("the registry should load")
@@ -39,7 +35,6 @@ fn projects(home: &TempHome) -> Vec<Project> {
         .collect()
 }
 
-/// The only registered project.
 #[track_caller]
 fn only_project(home: &TempHome) -> Project {
     let mut projects = projects(home);
@@ -51,7 +46,6 @@ fn registry_bytes(home: &TempHome) -> Vec<u8> {
     std::fs::read(home.nook_dir().join("projects.toml")).expect("the registry should be read")
 }
 
-/// Asserts that `name` is `base`, a `-`, and four lowercase letters or digits.
 #[track_caller]
 fn assert_internal_name(name: &str, base: &str) {
     let suffix = name
@@ -142,7 +136,6 @@ fn two_repositories_with_the_same_folder_name_get_data_directories_of_their_own(
         nook.worktrees(&projects[0].name),
         nook.worktrees(&projects[1].name)
     );
-    // Each repository finds its own project, and both are shown as `api`.
     let _stop = StopDaemon(&home);
     for repo in [&first, &second] {
         let output = run_nook(&home, repo.path(), &["status", "--json"]);
@@ -213,7 +206,6 @@ fn a_linked_worktree_registers_the_main_folder() {
     assert!(worktree.join("nook.toml").is_file());
 }
 
-/// The names of the gates that Nook reads from the `nook.toml` of `repo` once it is committed.
 fn gates_once_committed(home: &TempHome, repo: &TestRepo) -> Vec<String> {
     repo.commit("add nook.toml");
     let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
@@ -313,7 +305,7 @@ fn the_agent_that_is_given_is_the_one_in_the_file() {
     assert!(!other.path().join("nook.toml").exists());
 }
 
-/// `nook init` in `dir` on a terminal that is large enough for the whole file.
+/// The terminal is large enough for the whole file.
 fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
     command.arg("init").current_dir(dir);
@@ -473,14 +465,14 @@ fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
              #[test]\nfn triples() {\n    assert_eq!(triple(2), 6);\n}\n",
         )
         .write_to(home.path());
-    // The file runs `claude`, so that is the name of the fake agent on the PATH.
+    // The file runs `claude`.
     let bin = home.path().join("bin");
     std::fs::create_dir(&bin).expect("the directory should be created");
     write_executable(
         &bin.join("claude"),
         &format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display()),
     );
-    // The file turns the sandbox on, and on Linux, Nook looks for what it needs.
+    // On Linux, the sandbox of the file needs these.
     for program in ["bwrap", "socat"] {
         write_executable(&bin.join(program), "#!/bin/sh\n");
     }
@@ -544,7 +536,6 @@ fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
                 commit it to the default branch\n";
     assert!(stdout.ends_with(hint), "{stdout}");
 
-    // The file is read as it is now, before the commit.
     repo.write_nook_toml(&format!("{agent}kind = \"claude-code\"\n"));
     let stdout = succeed(&init(&home, repo.path(), &[]));
     assert!(!stdout.contains("kind"), "{stdout}");
@@ -593,7 +584,6 @@ fn a_second_run_says_so_and_changes_nothing() {
         assert!(stdout.starts_with(&message), "{stdout}");
         assert_eq!(registry_bytes(&home), before);
     }
-    // From a subdirectory too.
     repo.write("src/lib.rs", "");
     let stdout = succeed(&init(&home, &repo.path().join("src"), &[]));
     assert!(stdout.starts_with(&message), "{stdout}");

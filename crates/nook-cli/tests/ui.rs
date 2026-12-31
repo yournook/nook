@@ -1,5 +1,3 @@
-//! Tests of `nook ui`, and of the settings of the screen on a pseudo-terminal.
-
 mod common;
 
 use std::fs;
@@ -40,7 +38,7 @@ impl Fixture {
         command.output().expect("nook should run")
     }
 
-    /// Whether `nook` succeeds with `args`, and what it prints to each output.
+    /// Whether `nook` succeeds, and what it prints to each output.
     fn nook(&self, args: &[&str]) -> (bool, String, String) {
         let output = self.output(args);
         (
@@ -129,7 +127,6 @@ fn the_settings_are_listed_with_where_each_comes_from() {
             "{keys:?}"
         );
     }
-    // Nothing of this needs a daemon.
     assert!(!fixture.file("daemon.sock").exists());
 }
 

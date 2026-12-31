@@ -1,5 +1,3 @@
-//! Recording the processes that a step left in the event store.
-
 use std::collections::HashMap;
 
 use nook_protocol::event::Event;

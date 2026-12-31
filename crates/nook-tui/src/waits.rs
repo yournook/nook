@@ -1,12 +1,11 @@
-//! What the UI waits for the daemon with: how long the oldest request has no answer, and how
-//! long to rest before a machine that could not be reached is tried again.
+//! How long the oldest request has no answer, and how long to rest before a machine that could not
+//! be reached is tried again.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-/// How long a request may have no answer before the screen says so. Most answers over a slow
-/// network come earlier.
+/// Most answers over a slow network come earlier.
 const NOTABLE: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone, Default)]
@@ -15,7 +14,7 @@ pub(crate) struct Waits(Arc<Mutex<Begun>>);
 #[derive(Debug, Default)]
 struct Begun {
     next: u64,
-    /// When each request was made. The numbers only grow, so the first is the oldest.
+    /// The numbers only grow, so the first is the oldest.
     open: BTreeMap<u64, Instant>,
 }
 
@@ -38,7 +37,6 @@ impl Waits {
         }
     }
 
-    /// How long the oldest request waits, if that is worth a word.
     pub(crate) fn notable(&self, now: Instant) -> Option<Duration> {
         let since = *self.begun().open.first_key_value()?.1;
         let waited = now.saturating_duration_since(since);
@@ -56,34 +54,32 @@ impl Drop for Waiting {
     }
 }
 
-/// How long to rest after the first failure, and at most. Each try is a login on the other
-/// machine, and some machines lock out who tries too often.
+/// After the first failure, and at most. Each try is a login on the other machine, and some
+/// machines lock out who tries too often.
 const FIRST_REST: Duration = Duration::from_millis(500);
 const LONGEST_REST: Duration = Duration::from_secs(8);
 
-/// Why a machine was not reached the last time. `Ok` if it was, but no daemon runs there.
+/// `Ok` if the machine was reached, but no daemon runs there.
 pub(crate) type Failure = Result<(), String>;
 
-/// The time after a failed try during which no other try is made.
 #[derive(Debug, Default)]
 pub(crate) struct Rest(Option<Resting>);
 
 #[derive(Debug)]
 struct Resting {
     until: Instant,
-    /// How long this rest is in all.
     length: Duration,
     failure: Failure,
 }
 
 impl Rest {
-    /// The last failure, if it is too early for another try.
+    /// `None` if it is time for another try.
     pub(crate) fn failure(&self, now: Instant) -> Option<Failure> {
         let resting = self.0.as_ref()?;
         (now < resting.until).then(|| resting.failure.clone())
     }
 
-    /// Takes in what a try has found. Each failure doubles the rest, and a success ends it.
+    /// Each failure doubles the rest, and a success ends it.
     pub(crate) fn after(&mut self, failure: Option<Failure>, now: Instant) {
         let last = self.0.take().map(|resting| resting.length);
         self.0 = failure.map(|failure| {

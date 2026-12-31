@@ -23,7 +23,6 @@ use crate::system::paths::NookDir;
 const BODY: &str = "The retry can hang\nin the mailer.\n\n---\nFrom a note that the agent \
                     of nook task 1 left in run 1, on the branch `nook/1`.\n";
 
-/// A task whose agent left a note, in a repository on a GitHub that is a directory.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -96,7 +95,6 @@ impl Fixture {
         draft(self.repo.path(), &self.details(), None)
     }
 
-    /// Opens the issue as the daemon does, on a thread that may wait for `gh`.
     fn open(&self, confirmed: &IssueDraft) -> Result<IssueOpened, Error> {
         let details = self.details();
         let nook = NookDir::new(self.home.nook_dir());
@@ -111,7 +109,6 @@ impl Fixture {
             .unwrap()
     }
 
-    /// The issue of the note, as the details tell it.
     fn issue(&self) -> Option<NoteIssue> {
         self.details().agent_runs[0].issue.clone()
     }
@@ -157,7 +154,6 @@ fn github_gets_the_issue_as_the_user_confirmed_it_and_once() {
     assert_eq!(fixture.github.opened_issues().len(), 1);
 }
 
-/// An agent that solves a conflict can leave another note in the same run.
 #[test]
 fn a_note_that_the_agent_can_still_replace_gets_no_issue_yet() {
     let mut fixture = Fixture::new();
@@ -169,7 +165,6 @@ fn a_note_that_the_agent_can_still_replace_gets_no_issue_yet() {
     assert_eq!(fixture.open(&drafted).unwrap_err().to_string(), still);
     assert_eq!(fixture.github.opened_issues().len(), 0);
 
-    // The note of an earlier run stays.
     let mut details = fixture.details();
     details.agent_runs.push(AgentReport {
         run: 2,
@@ -186,7 +181,6 @@ fn a_note_that_the_agent_can_still_replace_gets_no_issue_yet() {
 fn an_answer_of_github_that_cannot_be_read_records_no_issue() {
     let valid = json!({ "number": 61, "html_url": "https://github.com/yournook/app/issues/61" });
     assert_malformed_answers_refused(&valid, &[], |bytes| {
-        // Each try needs a note without an issue.
         let mut fixture = Fixture::new();
         let gh = FixedGh::new(fixture.home.path());
         fixture.environment = Environment::from_iter([("PATH", gh.path())]);
@@ -254,7 +248,6 @@ fn what_stands_in_the_way_is_said_and_nothing_is_recorded() {
         Vec::<serde_json::Value>::new()
     );
 
-    // The text was kept, and is sent once GitHub takes it.
     assert_eq!(fixture.open(&drafted).unwrap(), opened(61));
 }
 
@@ -275,7 +268,6 @@ fn the_text_says_where_the_note_is_from_and_whether_it_is_cut() {
         "{body}"
     );
 
-    // One in another repository means nothing there.
     details.pull_request = Some(pull_request("https://github.com/other/app/pull/40"));
     let body = draft(fixture.repo.path(), &details, Some(1)).unwrap().body;
     assert_eq!(body, BODY);

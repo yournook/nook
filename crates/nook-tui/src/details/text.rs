@@ -1,5 +1,4 @@
-//! The text of the item that is chosen: what is read of it, the lines that are shown, and what
-//! the user looks for in it.
+//! The text of the item that is chosen.
 
 use super::item::{Item, ItemId, Show};
 use super::{Details, Pane, history};
@@ -7,7 +6,7 @@ use crate::doc::{Breaks, Doc, Kind, Pager};
 use crate::reader::{Piece, Source};
 use crate::text::fold;
 
-/// The section with the logs of the steps that are no gates.
+/// The steps that are no gates.
 pub(super) const LOGS: &str = "Logs";
 
 #[derive(Debug)]
@@ -15,7 +14,7 @@ pub(super) const LOGS: &str = "Logs";
 pub(crate) enum TextState {
     Reading,
     Failed(String),
-    /// The text, or the standard output and the standard error.
+    /// The second one is only for the standard error.
     Ready(Box<[Pager; 2]>),
 }
 
@@ -26,16 +25,15 @@ pub(super) struct Text {
     pub(super) item: ItemId,
     pub(super) show: Show,
     pub(super) state: TextState,
-    /// What the text is made from, if it is that of the history.
+    /// Only for the text of the history.
     pub(super) history: Option<history::History>,
-    /// Whether the user asked for the standard error, or for the standard
-    /// output. Without it, the standard output is shown unless it is empty.
+    /// Whether the user asked for the standard error. If they did not choose, the standard output
+    /// is shown unless it is empty.
     pub(super) stderr: Option<bool>,
 }
 
-/// The text that `show` is, or `None` if it has to be read. What is read is a log or a
-/// patch, where each column counts. Everything else was written in sentences, also the
-/// code blocks and tables in what an agent said, so it is broken between words.
+/// `None` if it has to be read. That is a log or a patch, where each column counts. Everything else
+/// was written in sentences, so it is broken between words.
 pub(super) fn doc_of(show: &Show) -> Option<Doc> {
     match show {
         Show::Read(_) => None,
@@ -124,8 +122,6 @@ impl Details {
         })
     }
 
-    /// Whether the one of the standard output and the standard error that is not
-    /// shown has something in it.
     pub(crate) fn has_other_stream(&self) -> bool {
         let other = usize::from(!self.shows_stderr());
         self.current().is_some_and(Item::is_log)
@@ -149,8 +145,7 @@ impl Details {
         }
     }
 
-    /// Looks for `text` in the text from the beginning of what is in view on.
-    /// Returns whether it is there.
+    /// Begins at what is in view. Returns whether it is there.
     pub(crate) fn find(&mut self, text: &str) -> bool {
         self.search = Some(fold(text));
         if let Some(pager) = self.pager() {

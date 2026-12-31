@@ -1,12 +1,8 @@
-//! What `worktree.setup` made in a worktree and Git does not ignore, which is not the work of the
-//! agent.
+//! What `worktree.setup` made and Git does not ignore. It is no part of the change of the task
+//! while it is as [`find`] recorded it.
 //!
-//! [`find`] records it once, when the setup has ended. A file or a link is no part of the change of
-//! the task while it is as recorded, and [`LeftOut`] compares it each time that matters. One that
-//! was changed since is the work of whoever changed it.
-//!
-//! Reading every file of a `node_modules` before each gate would be slow. Of a directory that does
-//! not fit into the [`Budget`], only the path is recorded, and nothing in it is a part of the
+//! Of a directory that does not fit into the [`Budget`], only the path is recorded, because reading
+//! every file of a `node_modules` before each gate would be slow. Nothing in it is a part of the
 //! change.
 
 use std::collections::{HashMap, HashSet};
@@ -20,13 +16,12 @@ use super::{file_hash, paths, still_the_same};
 use crate::Error;
 use crate::repository::git::git;
 
-/// How much [`find`] records.
 #[derive(Debug, Clone, Copy)]
 struct Budget {
-    /// The files and links in directories of which every file is recorded.
+    /// Only in directories of which every file is recorded.
     files: usize,
     bytes: u64,
-    /// What comes after them is a part of the change, because Git gets each path as an argument.
+    /// Limited, because Git gets each path as an argument. The rest is a part of the change.
     entries: usize,
 }
 
@@ -49,7 +44,6 @@ impl Budget {
     }
 }
 
-/// `others` are the paths that the setup did not make.
 pub(crate) fn find(worktree: &Path, others: &HashSet<PathBuf>) -> Result<MadeBySetup, Error> {
     find_within(BUDGET, worktree, others)
 }
@@ -88,7 +82,7 @@ fn find_within(
         }
         let bytes = own.iter().map(|file| size(&worktree.join(file))).sum();
         if top.ends_with('/') && !budget.take(own.len(), bytes) {
-            // With the work of somebody in it, the directory cannot be left out.
+            // A directory with work of somebody cannot be left out.
             if !has_others {
                 made.directories.push(without_slash(top));
                 made.entries.push(entry(top, true));
@@ -124,14 +118,13 @@ fn list(worktree: &Path, options: &[&str]) -> Result<Vec<String>, Error> {
     .entries()
 }
 
-/// Adds what is at `path` in `worktree` to `made`.
 fn record(made: &mut MadeBySetup, worktree: &Path, path: &str) {
     let full = worktree.join(path);
     let path = without_slash(path);
     if let Ok(target) = fs::read_link(&full) {
         made.links.push(SharedLink { path, target });
     } else if full.is_dir() {
-        // A repository of its own, in which Git does not look.
+        // Git does not look into a repository of its own.
         made.directories.push(path);
     } else if let Some(sha256) = file_hash(&full) {
         made.files.push(CopiedFile { path, sha256 });
@@ -146,7 +139,6 @@ fn size(path: &Path) -> u64 {
     fs::symlink_metadata(path).map_or(0, |metadata| metadata.len())
 }
 
-/// `path` ends with `/` if it is a directory.
 fn entry(path: &str, as_a_whole: bool) -> MadeEntry {
     let mut ignore = "/".to_owned();
     for char in path.chars() {
@@ -159,7 +151,6 @@ fn entry(path: &str, as_a_whole: bool) -> MadeEntry {
     MadeEntry { ignore, as_a_whole }
 }
 
-/// The paths of what is in `worktree` as it was recorded in `made`.
 pub(super) fn unchanged(made: &MadeBySetup, worktree: &Path) -> HashSet<PathBuf> {
     let mut paths = still_the_same(&made.files, &made.links, worktree);
     let is_there = |dir: &&PathBuf| {
@@ -169,16 +160,15 @@ pub(super) fn unchanged(made: &MadeBySetup, worktree: &Path) -> HashSet<PathBuf>
     paths
 }
 
-/// What is in the worktree of a task and no part of its change, as long as it is untracked.
+/// What is untracked in the worktree of a task and no part of its change.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct LeftOut {
-    /// The copies and links of nook, whatever is in them now.
+    /// Copies and links of nook, also if they were edited.
     placed: Vec<PathBuf>,
     made: MadeBySetup,
 }
 
 impl LeftOut {
-    /// `config` is what the worktree was prepared with, and `recorded` what was recorded then.
     pub(crate) fn new(config: &config::Worktree, recorded: Option<&WorktreePrepared>) -> Self {
         let made = recorded.and_then(|recorded| recorded.made.clone());
         Self {
@@ -191,7 +181,6 @@ impl LeftOut {
         &self.placed
     }
 
-    /// What the setup made and nobody has changed since.
     pub(crate) fn made_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         unchanged(&self.made, worktree)
     }
@@ -204,7 +193,6 @@ impl LeftOut {
     }
 }
 
-/// Whether `path` is one of `paths` or in a directory that is.
 pub(crate) fn is_below(paths: &HashSet<PathBuf>, path: &Path) -> bool {
     path.ancestors().any(|dir| paths.contains(dir))
 }

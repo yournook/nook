@@ -1,5 +1,4 @@
-//! Turning the TOML of a `nook.toml` into [`Settings`], or into a list of every
-//! problem in it.
+//! Turning a `nook.toml` into [`Settings`], or into a list of every problem in it.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -34,7 +33,7 @@ const DEFAULTS: [(&str, DefaultRule); 3] = [
 const DEFAULT_AGENT_TIMEOUT: Duration = Duration::from_hours(1);
 const DEFAULT_CHECK_TIMEOUT: Duration = Duration::from_mins(10);
 
-// The sections of Phase 1 are not read anymore. These say how to write them now.
+// The sections of Phase 1 are not read anymore.
 const AGENT_IS_A_LIST: &str =
     "the agents are a list: write [[agent]] and give it a `name`, such as name = \"main\"";
 const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one, also in place of [[gate.check]], and \
@@ -57,7 +56,7 @@ fn join(parent: &str, key: &str) -> String {
     }
 }
 
-/// Why Nook cannot turn on a sandbox for an agent of this `kind`, or `None` if it can.
+/// `None` if this kind can have a sandbox.
 fn no_sandbox(kind: Option<Kind>) -> Option<String> {
     match kind {
         Some(kind) if kind.has_sandbox() => None,
@@ -73,9 +72,8 @@ fn no_sandbox(kind: Option<Kind>) -> Option<String> {
     }
 }
 
-/// Walks the parsed TOML and collects every problem, instead of stopping at
-/// the first one. Each reader returns a placeholder or nothing after recording
-/// an issue, and the caller discards the result if any issue was recorded.
+/// After an issue, each reader returns a placeholder or nothing, and the caller discards the
+/// result.
 pub(super) struct Reader {
     file: ConfigFile,
     pub(super) issues: Vec<String>,
@@ -160,8 +158,7 @@ impl Reader {
         self.limit(root, key)
     }
 
-    /// Whether a repository has the setting `key`, which only the home directory can have. That
-    /// is reported with `why`.
+    /// Reports a setting that only the home directory can have.
     fn is_misplaced(&mut self, root: &Table, key: &str, why: &str) -> bool {
         let is_misplaced = self.file == ConfigFile::Project && root.contains_key(key);
         if is_misplaced {
@@ -260,7 +257,7 @@ impl Reader {
             .collect()
     }
 
-    /// The sandbox of an agent of this `kind`, if it is turned on.
+    /// `None` if the sandbox is not turned on.
     fn sandbox(&mut self, agent: &Table, path: &str, kind: Option<Kind>) -> Option<Sandbox> {
         let table = Some(agent);
         let is_on = self.get(table, path, "sandbox", "a boolean", Value::as_bool);
@@ -305,7 +302,6 @@ impl Reader {
         if is_on != Some(true) {
             return None;
         }
-        // A `kind` that is not valid is reported already.
         if (kind.is_some() || !agent.contains_key("kind"))
             && let Some(message) = no_sandbox(kind)
         {
@@ -350,9 +346,8 @@ impl Reader {
             .collect()
     }
 
-    /// Reads `[[key]]`, a list whose entries have a unique `name` and no keys but
-    /// `known`. A table in its place is the format of Phase 1, and `hint` says how
-    /// to write it now.
+    /// The entries have a unique `name`. A table in place of the list is the format of Phase 1, and
+    /// `hint` says how to write it now.
     fn named_list<'a>(
         &mut self,
         root: &'a Table,
@@ -456,7 +451,6 @@ impl Reader {
             "low" => return RiskLevel::Low,
             "medium" => return RiskLevel::Medium,
             "high" => return RiskLevel::High,
-            // Already reported.
             "" => {}
             other => self.issue(
                 join(path, "level"),
@@ -503,8 +497,7 @@ impl Reader {
         self.only_home(root, name, known, IS_PERSONAL)
     }
 
-    /// The section `name`, which only `~/.nook/nook.toml` can have, as `why` says. In the file
-    /// of a repository, each of its keys is reported.
+    /// In the file of a repository, each key of this section is reported with `why`.
     fn only_home<'a>(
         &mut self,
         root: &'a Table,
@@ -609,7 +602,7 @@ impl Reader {
         }
     }
 
-    /// Reads `key` from `table` with `pick`, which returns `None` for a value of the wrong type.
+    /// `pick` returns `None` for a value of the wrong type.
     fn get<'a, T>(
         &mut self,
         table: Option<&'a Table>,
@@ -633,8 +626,6 @@ impl Reader {
         self.get(table, path, key, "a table", Value::as_table)
     }
 
-    /// An optional array of tables with no keys but `known`, each with its key
-    /// path, such as `protect[0]`.
     fn tables<'a>(
         &mut self,
         table: Option<&'a Table>,
@@ -659,7 +650,7 @@ impl Reader {
         tables
     }
 
-    /// An optional string that, when present, must not be blank. Returns it trimmed.
+    /// Returns the text trimmed. It must not be blank.
     fn text(&mut self, table: Option<&Table>, path: &str, key: &str) -> Option<String> {
         let text = self
             .get(table, path, key, "a string", Value::as_str)?
@@ -671,7 +662,7 @@ impl Reader {
         Some(text.to_owned())
     }
 
-    /// A string that must be present and not blank. Returns an empty string after reporting.
+    /// Returns an empty string after reporting.
     fn required_text(&mut self, table: Option<&Table>, path: &str, key: &str) -> String {
         if !table.is_some_and(|table| table.contains_key(key)) {
             self.issue(join(path, key), "is required");
@@ -680,7 +671,7 @@ impl Reader {
         self.text(table, path, key).unwrap_or_default()
     }
 
-    /// An optional array of strings, each paired with the key path of its element.
+    /// Each string is paired with the key path of its element.
     fn strings(
         &mut self,
         table: Option<&Table>,
@@ -703,7 +694,6 @@ impl Reader {
         Some(strings)
     }
 
-    /// An array of patterns that must be present and not empty.
     fn required_patterns<P>(&mut self, table: &Table, path: &str, key: &str) -> Vec<P>
     where
         P: FromStr<Err: fmt::Display>,
@@ -726,7 +716,7 @@ impl Reader {
         patterns
     }
 
-    /// An optional array of paths that must stay inside the repository.
+    /// The paths must stay inside the repository.
     fn relative_paths(
         &mut self,
         table: Option<&Table>,

@@ -1,5 +1,3 @@
-//! The kinds of agents that Nook knows.
-
 use std::fmt;
 use std::ops::Deref;
 use std::path::Path;
@@ -12,8 +10,7 @@ use crate::claude_code::ClaudeCode;
 use crate::codex::Codex;
 use crate::opencode::OpenCode;
 
-/// Every kind that the user can name. The first is the one that `nook init` writes unless the
-/// user chooses another one.
+/// The first is the one that `nook init` writes unless the user chooses another one.
 const ADAPTERS: &[&dyn Adapter] = &[&ClaudeCode, &Codex, &OpenCode];
 
 /// In files and messages a kind is the name of its [`Adapter`].
@@ -37,9 +34,8 @@ impl Kind {
         Self(ADAPTERS[0])
     }
 
-    /// The kind whose installed program `command` is. An agent without a kind probably is of
-    /// that kind, but nobody knows, because a wrapper can have any name. A relative path
-    /// names a wrapper in the worktree.
+    /// An agent without a kind probably is of that kind, but nobody knows, because a wrapper can
+    /// have any name. A relative path names a wrapper in the worktree.
     #[must_use]
     pub fn suggested(command: &str) -> Option<Self> {
         let path = Path::new(command);

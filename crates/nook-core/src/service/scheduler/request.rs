@@ -1,5 +1,3 @@
-//! Creating a task, and the name of its branch.
-
 use nook_protocol::dependency::Blocker;
 use nook_protocol::event::TaskCreated;
 
@@ -18,29 +16,23 @@ use crate::repository::project::{ProjectName, Registry};
 
 pub use nook_protocol::scheduler::request::*;
 
-/// What decided that the label of an issue makes a task.
 pub(super) struct ByLabel {
     pub(super) last_task: Option<TaskId>,
     pub(super) blocked_by: Vec<Blocker>,
 }
 
-/// The last of `tasks` that was made from the issue `number`. The page of an issue changes
-/// when its repository gets another name, so only the number tells.
+/// The page of an issue changes when its repository gets another name, so only the number tells.
 pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
     let is_of_it = |task: &&Task| task.issue.as_ref().is_some_and(|it| it.number == number);
     tasks.iter().rfind(is_of_it)
 }
 
 impl Scheduler {
-    /// Creates the task `new`, and returns it without waiting for it: Waiting if a task
-    /// that it needs is not done, Preparing if nothing else holds it back, and Queued
-    /// otherwise.
+    /// Returns without waiting for the end of the task.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
         self.blocking(move |this| this.request_now(new, None)).await
     }
 
-    /// Creates the task `new`. If the label of its issue makes it, `by_label` is what was
-    /// known when that was decided.
     pub(super) fn request_now(
         &self,
         new: NewTask,
@@ -91,11 +83,9 @@ impl Scheduler {
         let short = self.measure(registered, &loaded.config);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
-        // The project may have been removed while the configuration was read. From
-        // here on it cannot be.
+        // The project may have been removed meanwhile. From here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        // No other task is created while `running` is locked, so none takes the name, and
-        // the issue gets no second task.
+        // `running` is locked, so no other task takes the name, and the issue gets no second task.
         if let (Some(ByLabel { last_task, .. }), Some(issue)) = (by_label, &issue) {
             let last = last_task_of(&store.tasks()?, issue.number).map(|task| task.id);
             if last != *last_task {
@@ -150,9 +140,8 @@ impl Scheduler {
         Ok(self.start_requested(running, &mut store, project, (&read, &short), task))
     }
 
-    /// The name for the branch of the new task `id` if the user gave none: after its `issue`,
-    /// or else after the ID, with a number after it if one in `used` or a directory is in the
-    /// way.
+    /// The name is after its `issue`, or else after the ID, with a number after it if one in `used`
+    /// or a directory is in the way.
     fn free_branch(
         &self,
         project: &ProjectName,
@@ -168,11 +157,11 @@ impl Scheduler {
     }
 }
 
-/// The names that the tasks of a project have taken: their branches and the directories of
-/// their worktrees. The branch `fix/login` has the worktree `fix-login`.
+/// These are the branches and the directories of the worktrees: `fix/login` has the worktree
+/// `fix-login`.
 ///
-/// Those of closed tasks are not used again, because their branches may still be on GitHub,
-/// where a new one could not be pushed.
+/// Those of closed tasks are not used again, because their branches may still be on GitHub, where a
+/// new one could not be pushed.
 fn names_of_tasks(store: &EventStore) -> Result<Vec<String>, Error> {
     let mut names = Vec::new();
     for task in store.tasks()? {

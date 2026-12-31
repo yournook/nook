@@ -1,5 +1,5 @@
-//! Tests of a task that keeps in step with the earlier one whose changes it started from.
-//! They protect `docs/task-model.md#when-an-earlier-task-changes` and
+//! A task that keeps in step with the earlier one whose changes it started from. These tests
+//! protect `docs/task-model.md#when-an-earlier-task-changes` and
 //! `docs/task-model.md#the-pull-request-of-a-later-task`.
 
 use std::iter::empty;
@@ -18,7 +18,7 @@ use crate::system::room::tests::Fake;
 const MORE: &str = "echo more > added";
 
 impl Fixture {
-    /// Gives task 1 another commit, with `line`. Returns its commits before and after.
+    /// Returns the commits of task 1 before and after.
     pub(super) async fn change_the_first(&self, line: &str) -> (String, String) {
         let before = self.task().commit.unwrap();
         self.talk().await;
@@ -29,8 +29,8 @@ impl Fixture {
         (before, after)
     }
 
-    /// Task 2, which has the changes of task 1 and runs `script`. Task 1 gets another commit
-    /// with `line` while the agent of task 2 runs. Returns what `change_the_first` does.
+    /// Task 1 gets another commit with `line` while the agent of task 2 runs `script`. Returns what
+    /// `change_the_first` does.
     async fn change_while_the_second_runs(&self, script: &str, line: &str) -> (String, String) {
         let go = self.home.path().join("go");
         let started = self.home.path().join("started");
@@ -44,7 +44,6 @@ impl Fixture {
         commits
     }
 
-    /// Waits until `is_so` for task 2.
     async fn until(&self, is_so: impl Fn(&Task) -> bool + Send + 'static) -> Task {
         let store = self.store();
         let found = spawn_blocking(move || {
@@ -64,7 +63,7 @@ impl Fixture {
         self.store().task(id(2)).unwrap()
     }
 
-    /// Updates task 2, and returns it once its checks have ended.
+    /// Returns task 2 once its checks have ended.
     async fn update(&self) -> Task {
         let updated = self.scheduler.update(project(), id(2)).await.unwrap();
         assert_eq!(updated.state, TaskState::Verifying);
@@ -78,8 +77,6 @@ impl Fixture {
         refused.unwrap_err().to_string()
     }
 
-    /// Why it is too early for a pull request of task 2, as the user is told before one is
-    /// opened.
     async fn early(&self) -> Option<String> {
         let plan = self.scheduler.plan_pull_request(project(), id(2));
         plan.await.unwrap().target.early
@@ -90,13 +87,12 @@ impl Fixture {
         next.contains(&id(2))
     }
 
-    /// The files in the diff of the pull request of task 2 on GitHub.
     fn shown_on_github(&self) -> String {
         let diff = ["diff", "--name-only", "main...nook/2"];
         nook_test_support::git(&self.github.repository(), &diff)
     }
 
-    /// Lets Nook push the tasks that pass, as long as the result lives.
+    /// Nook pushes the tasks that pass as long as the result lives.
     fn push_unasked(&self) -> JoinSet<()> {
         let mut pushes = JoinSet::new();
         pushes.spawn(self.scheduler.clone().push_passed_tasks());
@@ -104,10 +100,8 @@ impl Fixture {
     }
 }
 
-/// What a card says about task 2 as long as task 1 is not merged.
 const WAITS: Option<&str> = Some("it waits for the merge of task 1");
 
-/// How a card names the change of task 1.
 fn change((before, after): &(String, String)) -> String {
     format!(
         "task 1 has commit {} now, and this one has its commit {}",
@@ -154,7 +148,6 @@ async fn a_change_while_the_later_one_runs_is_a_signal_until_it_is_brought_in() 
     };
     let expected = [(SignalKind::EarlierTaskChanged, change(&commits))];
     assert_eq!(signals(&second), expected);
-    // The reason has it already.
     assert_eq!(second.task.about_earlier, None);
     let old = second.commit.unwrap();
 
@@ -194,7 +187,6 @@ async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
     assert!(task.is_behind());
     assert_eq!(fixture.details_of(2).await.task.about_earlier, says);
     assert_eq!(fixture.early().await, says);
-    // Also once the change is merged.
     fixture.push(id(1)).await;
     fixture.merge_and_ask(1, Merge::Commit).await;
     assert_eq!(fixture.second().about_earlier(), says);
@@ -213,7 +205,6 @@ async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
     assert_eq!(fixture.shown_on_github(), "added");
 }
 
-/// The details name an update only while it is accepted.
 #[tokio::test]
 async fn an_update_waits_until_the_earlier_task_is_done_again() {
     let fixture = Fixture::with_first().await;
@@ -235,7 +226,6 @@ async fn an_update_waits_until_the_earlier_task_is_done_again() {
     fixture.update().await;
 }
 
-/// What a person approved is right for them with the changes that the earlier task had then.
 #[tokio::test]
 async fn an_approval_settles_a_change_until_the_next_one() {
     let fixture = Fixture::with_first().await;
@@ -269,7 +259,6 @@ async fn the_pull_request_opens_after_the_merge_with_only_its_own_changes() {
         assert_eq!(fixture.shown_on_github(), "added", "{how:?}");
         let second = fixture.details_of(2).await;
         assert_eq!(changed(&second), ["added"], "{how:?}");
-        // Only a branch that would show the changes of the first task is updated.
         let runs = if how == Merge::Commit { 1 } else { 2 };
         assert_eq!(second.runs, runs, "{how:?}");
         fixture.round().await;
@@ -278,7 +267,6 @@ async fn the_pull_request_opens_after_the_merge_with_only_its_own_changes() {
     }
 }
 
-/// Only a person who asks for an update is told about it.
 #[tokio::test]
 async fn an_old_git_does_not_keep_nook_from_the_update_before_a_push() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -325,15 +313,12 @@ async fn a_merged_change_is_found_in_a_base_branch_whose_name_is_written_otherwi
     let base = fixture.status().base;
     assert_eq!((base.as_git(), &*base.to_string()), (BASE, "main x"));
 
-    // The pull request of the second would show the change of the first.
     let early = fixture.early().await.unwrap();
     assert!(early.contains("`nook task update 2`"), "{early}");
-    // One that starts now starts where that change was merged.
     let third = fixture.pass_after(&[1], "echo x > other").await;
     assert_eq!(start(&third), (&*on_github, vec![1]));
 }
 
-/// Its changes are not on the base branch then, so the pull request has to show them.
 #[tokio::test]
 async fn a_merge_into_another_branch_asks_for_no_update() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -398,7 +383,6 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
         if is_over {
             fix(merge).await.unwrap();
         } else {
-            // An agent that fails leaves the conflict to the next one.
             fix("exit 3".to_owned()).await.unwrap();
             let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
             assert_eq!(task.state, TaskState::Error, "{}", task.reason);
@@ -438,7 +422,6 @@ async fn a_fix_says_how_to_merge_also_if_many_files_conflict_and_the_texts_are_l
     with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
 }
 
-/// Only the person can say what is wrong with it then.
 #[tokio::test]
 async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
     let fixture = Fixture::with_first().await;
@@ -510,7 +493,7 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     let refused = fixture.update_error(2).await;
     assert!(refused.starts_with("all 10 slots"), "{refused}");
 
-    // Whether Nook would look for tasks to push at once. It takes the wake-up away.
+    // Asking this takes the wake-up away.
     let looks_again = async || {
         let woken = fixture.scheduler.0.to_push.notified();
         timeout(Duration::ZERO, woken).await.is_ok()
@@ -521,7 +504,6 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     let pushed = spawn_blocking(move || scheduler.push_unasked(&name, id(2)));
     pushed.await.unwrap();
 
-    // It would find the same task again and again until a slot is free.
     assert!(!looks_again().await);
     let task = fixture.second();
     assert_eq!((task.push_failed, task.runs), (None, 1));
@@ -551,7 +533,6 @@ async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
     fixture.update().await;
 }
 
-/// Room would not help then, so nothing is made for it and nobody hears of it.
 #[tokio::test]
 async fn an_update_on_a_full_disk_names_what_else_holds_it_back_first() {
     let fixture = Fixture::with_one_on_another().await;
@@ -602,7 +583,6 @@ async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has
         fixture.repo.git(&args)
     };
     let before = merges();
-    // Nook has tried it once this returns.
     let (pushing, name) = (scheduler.clone(), project());
     let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
     pushed.await.unwrap();
@@ -610,7 +590,7 @@ async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has
     let task = fixture.second();
     assert_eq!((task.push_failed, task.runs), (None, 1));
 
-    // It looks more than once, and wakes nobody. This takes the wake-ups from before away.
+    // Asking this takes the wake-ups from before away.
     let woken = async || {
         let woken = scheduler.0.to_push.notified();
         timeout(Duration::ZERO, woken).await.is_ok()
@@ -646,14 +626,12 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     stopped.await.unwrap();
     fixture.merge_and_ask(1, Merge::Squash).await;
 
-    // Nook has tried it once this returns.
     let (pushing, name) = (scheduler.clone(), project());
     let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
     pushed.await.unwrap();
 
     let task = fixture.second();
     assert_eq!((task.push_failed, task.runs), (None, 1));
-    // The loop has nothing to do until the start wakes it.
     let woken = async || {
         let woken = scheduler.0.to_push.notified();
         timeout(Duration::ZERO, woken).await.is_ok()
@@ -667,7 +645,6 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     assert_eq!(fixture.shown_on_github(), "added");
 }
 
-/// Nobody has interrupted that, so the reason is what Git says.
 #[tokio::test]
 async fn an_update_that_git_refuses_says_why() {
     let fixture = Fixture::with_first().await;
@@ -675,7 +652,6 @@ async fn an_update_that_git_refuses_says_why() {
         .change_while_the_second_runs(MORE, "echo better > code")
         .await;
     let second = fixture.second();
-    // A person has begun a merge, which has changed no file so far.
     let git_dir = ["rev-parse", "--absolute-git-dir"];
     let git_dir = nook_test_support::git(&second.worktree, &git_dir);
     let begun = Path::new(&git_dir).join("MERGE_HEAD");
@@ -701,7 +677,6 @@ async fn a_commit_that_fails_says_so() {
     assert!(task.reason.starts_with(says), "{}", task.reason);
 }
 
-/// Others can merge something meanwhile. That comes in when a run takes the base branch in.
 #[tokio::test]
 async fn an_update_brings_in_no_more_of_the_base_branch_than_the_task_has() {
     let fixture = Fixture::with_first().await;

@@ -1,5 +1,3 @@
-//! The board: in which group a task is, and in which order the tasks are.
-
 use crate::subscription::LiveTasks;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -40,11 +38,8 @@ impl Group {
 }
 
 impl Task {
-    /// Where the task is on the board, or `None` for one that is not there. One that passed needs
-    /// the user as long as its pull request does or a task that it started from has other changes
-    /// now, one that runs as long as its agent waits for them, and one that waits as long as it is
-    /// behind a task that was dropped or cleaned, or as long as the changes that it needs conflict.
-    /// One that failed does not, as long as Nook is to start it again by itself.
+    /// This is `None` for a task that is not on the board. One that failed does not need the user
+    /// as long as Nook is to start it again by itself.
     #[must_use]
     pub fn group(&self) -> Option<Group> {
         match self.state {
@@ -63,7 +58,6 @@ impl Task {
     }
 }
 
-/// The tasks of the board in their groups, in the order they are shown.
 #[derive(Debug)]
 pub struct Board<K = TaskId> {
     columns: [Vec<K>; 4],
@@ -81,8 +75,8 @@ impl Board {
 }
 
 impl<K: Copy + PartialEq> Board<K> {
-    /// The board with `tasks`: the place of the project of each among those of the board,
-    /// what the task is known by, and the task.
+    /// Each of `tasks` has the place of its project among those of the board, and what the task is
+    /// known by.
     #[must_use]
     pub fn of<'a>(tasks: impl Iterator<Item = (usize, K, &'a Task)>) -> Self {
         let mut columns: [Vec<(usize, K, &Task)>; 4] = Default::default();
@@ -129,7 +123,6 @@ impl<K: Copy + PartialEq> Board<K> {
         &self.columns[group.column()]
     }
 
-    /// The tasks in the order of the list.
     #[must_use]
     pub fn in_list_order(&self) -> Vec<K> {
         Group::LIST
@@ -153,16 +146,14 @@ impl<K: Copy + PartialEq> Board<K> {
         })
     }
 
-    /// The task that a person sees first: the first that needs them, else the
-    /// first of the list.
+    /// The first task that needs the person, else the first of the list.
     #[must_use]
     pub fn first(&self) -> Option<K> {
         self.in_list_order().first().copied()
     }
 
-    /// The place that is now where `anchor` was: that place of the group, or
-    /// the last one of it. If the group has no task, it is in the next group
-    /// of the list that has some, and else in the nearest one before.
+    /// The same place of the group, or its last one. If the group has no task, the place is in the
+    /// next group of the list that has some, and else in the nearest one before.
     #[must_use]
     pub fn near(&self, (group, index): (Group, usize)) -> Option<(Group, usize)> {
         let at = Group::LIST.iter().position(|&other| other == group)?;

@@ -1,6 +1,5 @@
-//! What Nook read about the issues of a project. Unlike the events, it is replaced when
-//! GitHub says something new, because GitHub keeps the history of an issue. The texts that a
-//! person agreed to are here too, and stay when what was read is forgotten.
+//! What is read about the issues is replaced when GitHub says something new, because GitHub keeps
+//! the history. The texts that a person agreed to stay when what was read is forgotten.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -37,7 +36,7 @@ impl EventStore {
             .collect()
     }
 
-    /// Replaces how far the issues are read and those that `changed`, at once.
+    /// Also saves how far the issues are read, at once.
     pub(crate) fn save_issues<'a>(
         &mut self,
         sync: &IssueSync,

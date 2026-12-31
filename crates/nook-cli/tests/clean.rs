@@ -1,5 +1,3 @@
-//! Tests of `nook task clean`, through the binary and the daemon.
-
 mod common;
 
 use common::project::{FAKE, Project};
@@ -9,7 +7,6 @@ use nook_core::records::task::{TaskId, TaskState};
 use nook_test_support::{FakeAgent, Step, TempHome, wait_until};
 
 impl Project {
-    /// With one slot and a gate that passes.
     fn new(agent: &FakeAgent) -> Self {
         let home = TempHome::new();
         let _ = agent.write_to(home.path());
@@ -17,7 +14,6 @@ impl Project {
         Self::create(home, &[], &format!("max_parallel = 1\n{FAKE}{gate}"))
     }
 
-    /// The task branches that exist.
     fn branches(&self) -> String {
         self.repo
             .git(&["branch", "--list", "nook/*", "--format=%(refname:short)"])
@@ -143,7 +139,6 @@ fn only_the_logs_of_cleaned_tasks_can_be_deleted() {
     assert_eq!(logged(), [4]);
     assert_eq!(delete("--all"), "no closed task has logs\n");
 
-    // Neither a missing nor an ambiguous target deletes anything.
     for args in [
         &["task", "delete-logs"][..],
         &["task", "delete-logs", "4", "--all"],

@@ -31,7 +31,6 @@ fn retry(prompt: Option<&str>, fix: Vec<Fault>) -> Retry {
     }
 }
 
-/// The agent gets its prompt and starts.
 fn started() -> [Event; 3] {
     let prompted = AgentPrompted {
         agent: "plain".to_owned(),
@@ -50,7 +49,6 @@ fn failed(failure: Option<Failure>) -> Event {
     Event::StateChanged(stop.with_failure(failure))
 }
 
-/// The agent of a task that was created with "First" runs.
 fn begun() -> Vec<Event> {
     let mut first = created("nook/1");
     (first.prompt, first.agent) = (Some("First".to_owned()), Some("plain".to_owned()));
@@ -59,7 +57,6 @@ fn begun() -> Vec<Event> {
     events
 }
 
-/// Two gates ran, and the first one failed.
 fn failed_check() -> Vec<Event> {
     let mut events = begun();
     let done = step(TaskState::Running, Trigger::AgentSucceeded);
@@ -84,8 +81,6 @@ fn failed_check() -> Vec<Event> {
     events
 }
 
-/// Both texts for the agent of an automatic retry of the task that stopped at the end of
-/// `events`, or of a resume if that was at a limit. `print` makes the logs of the first check.
 fn told(mut events: Vec<Event>, print: impl FnOnce([PathBuf; 2])) -> [String; 2] {
     let home = TempHome::new();
     let logs = home.path().join("logs");
@@ -151,14 +146,11 @@ fn the_agent_is_told_which_gate_failed_and_the_end_of_its_output() {
         assert!(!text.contains(&filler) && !text.contains("- fmt"), "{text}");
         assert!(text.contains("fix the cause"), "{text}");
     }
-    // Only an agent that goes on remembers what it was asked.
     assert!(!texts[0].contains("First"), "{}", texts[0]);
     let asked = "\n## What the user asked for\n\nFirst\n";
     assert!(texts[1].contains(asked), "{}", texts[1]);
 }
 
-/// Many gates failed, and each printed much in short lines, which the quoting makes longer.
-/// The user had asked for `first`.
 fn told_about_many_gates(first: String) -> [String; 2] {
     const GATES: usize = 20;
     let mut events = begun();
@@ -263,7 +255,6 @@ fn the_agent_gets_what_no_agent_got_and_a_new_one_also_the_last_fix() {
     events.push(failed(None));
     let resume = step(TaskState::Error, Trigger::Resume);
     let resume = resume.with_retry(retry(Some("Second"), Vec::new()));
-    // Its conversation is gone, so nobody got it.
     let gone = step(TaskState::Preparing, Trigger::ConversationGone);
     events.extend([Event::StateChanged(resume), Event::StateChanged(gone)]);
     let [goes_on, starts_anew] = told(events.clone(), |_| {});
@@ -281,7 +272,6 @@ fn the_agent_gets_what_no_agent_got_and_a_new_one_also_the_last_fix() {
     let fix = "\n## What the agent was asked to fix last\n\nSolve it\n";
     assert!(starts_anew.contains(fix), "{starts_anew}");
 
-    // Nook asks it to solve a conflict before the gates of that fix.
     events.pop();
     let ended = step(TaskState::Running, Trigger::AgentSucceeded);
     let base = "main".to_owned();
@@ -297,7 +287,6 @@ fn the_agent_gets_what_no_agent_got_and_a_new_one_also_the_last_fix() {
 #[test]
 fn a_long_fix_leaves_room_for_what_the_user_asked_for_and_keeps_its_end() {
     let asked = "y".repeat(LONGEST_TEXT / 2);
-    // The words of the user are at the end, and each "é" has two bytes.
     let words = "\n\nmy words";
     for (fix, is_cut) in [
         (LONGEST_TEXT / 2 - words.len(), false),

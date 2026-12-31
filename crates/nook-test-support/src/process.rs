@@ -6,26 +6,24 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-/// Held while a process starts. See [`starting`].
+/// See [`starting`].
 static STARTING: Mutex<()> = Mutex::new(());
 
 /// Waits until no other process starts, and lets none start until the guard is dropped.
 ///
-/// The helpers hold it for each process that they start, and so does `nook-core` in its unit
-/// tests. While it starts a step, every process that starts inherits a pipe that tells it
-/// what the step has left. A `git` of another test would then look like one of the step.
+/// While `nook-core` starts a step, every process that starts inherits a pipe that tells it what
+/// the step has left. A `git` of another test would then look like one of the step.
 pub fn starting() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The program in which a step waits until its process group is recorded, for the `Supervisor` of a
-/// test that is not the program `nook`. It has the same code as `nook`.
+/// A step waits in it until its process group is recorded, for the `Supervisor` of a test that is
+/// not the program `nook`.
 pub fn waiter() -> PathBuf {
     env!("NOOK_TEST_WAITER").into()
 }
 
-/// Runs `command`, whose input is set, until it ends, and returns what it printed. Like
-/// [`Command::output`], but starts it alone.
+/// Like [`Command::output`], but starts the process alone. The input has to be set.
 pub(crate) fn output(command: &mut Command) -> io::Result<Output> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     let child = {
@@ -35,8 +33,8 @@ pub(crate) fn output(command: &mut Command) -> io::Result<Output> {
     child?.wait_with_output()
 }
 
-/// Ends this process with code 1 once its parent is gone. For a test binary that a test
-/// runs again as another process, such as a daemon, which would outlive a killed test.
+/// For a test binary that a test runs again as another process, such as a daemon, which would
+/// outlive a killed test.
 pub fn end_with_the_parent() {
     let parent = parent_id();
     thread::spawn(move || {
@@ -47,30 +45,25 @@ pub fn end_with_the_parent() {
     });
 }
 
-/// Returns the pids of the processes that `parent` has started and that are
-/// still alive.
 #[must_use]
 pub fn child_processes(parent: u32) -> Vec<u32> {
     live_processes("ppid=", parent)
 }
 
-/// Returns the pids of the processes in process group `pgid` that are still
-/// alive. Zombies, which have exited and only wait to be reaped, are left out.
+/// Without zombies, which have exited and only wait to be reaped.
 #[must_use]
 pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
     live_processes("pgid=", pgid)
 }
 
-/// Whether the process `pid` is still alive. A zombie, which has exited and only waits to be
-/// reaped, is not.
+/// A zombie, which has exited and only waits to be reaped, is not.
 #[must_use]
 pub fn is_live_process(pid: u32) -> bool {
     !live_processes("pid=", pid).is_empty()
 }
 
-/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`. One that
-/// macOS lists with an `E` is exiting. It runs nothing anymore, and the system already denies it a
-/// session, so Nook does not wait for the rest.
+/// One that macOS lists with an `E` is exiting. It runs nothing anymore, and the system already
+/// denies it a session, so Nook does not wait for the rest.
 fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
     let mut ps = Command::new("ps");
     ps.args(["-A", "-o", "pid=", "-o", column, "-o", "stat="]);
@@ -92,8 +85,7 @@ fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
         .collect()
 }
 
-/// Sends `SIGKILL` to every process in process group `pgid`. Does nothing if
-/// the group is already gone.
+/// Does nothing if the group is already gone.
 pub fn kill_process_group(pgid: u32) {
     let mut kill = Command::new("kill");
     kill.args(["-s", "KILL", "--"]).arg(format!("-{pgid}"));

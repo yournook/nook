@@ -1,5 +1,3 @@
-//! `nook task pr`, `nook task merge`, and `nook task close-pr`: the pull request of a task.
-
 use anyhow::bail;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Args, ValueEnum};

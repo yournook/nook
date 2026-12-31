@@ -1,11 +1,7 @@
 //! A daemon that supervises a process group stops it on `SIGTERM` and exits 0.
 //!
-//! The daemon needs a process of its own, because the signal must not end the
-//! test. Cargo gives the `nook` binary only to the tests of `nook-cli`, so the
-//! test runs this very test binary again as the daemon, which can also supervise
-//! a process without a project and a task: the `supervising_daemon_fixture` test
-//! below starts a daemon, supervises a process, and runs until it is told to
-//! stop. The real test sends the daemon `SIGTERM` and checks what is left.
+//! The signal must not end the test, so this test binary runs again as the daemon, in
+//! `supervising_daemon_fixture`. Cargo gives the `nook` binary only to the tests of `nook-cli`.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -21,15 +17,13 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process};
 
 const HOME_VAR: &str = "NOOK_DAEMON_FIXTURE_HOME";
-/// What the fixture supervises. It ends with the real test and not with the fixture, so
-/// a fixture that ends without stopping it is noticed.
+/// The process ends with the real test, so a fixture that ends without stopping it is noticed.
 const RUNS_VAR: &str = "NOOK_DAEMON_FIXTURE_RUNS";
 const FIXTURE: &str = "daemon_shutdown::supervising_daemon_fixture";
 const LONG: Duration = Duration::from_secs(30);
 const EXIT_DEADLINE: Duration = Duration::from_secs(10);
 
-/// The daemon side. It does nothing unless the real test starts it with
-/// `NOOK_DAEMON_FIXTURE_HOME`, which is why it is ignored.
+/// Does nothing unless the real test starts it with `NOOK_DAEMON_FIXTURE_HOME`.
 #[test]
 #[ignore = "runs only as the daemon process of `sigterm_stops_the_daemon_and_its_process_group`"]
 fn supervising_daemon_fixture() {
@@ -62,8 +56,7 @@ fn supervising_daemon_fixture() {
     });
 }
 
-/// Kills the fixture and its process group when the test ends, even when it
-/// panics.
+/// Also when the test panics.
 struct Cleanup {
     fixture: Child,
     pgid: Option<u32>,
@@ -71,7 +64,6 @@ struct Cleanup {
 
 impl Drop for Cleanup {
     fn drop(&mut self) {
-        // Errors mean the process is already gone.
         let _ = self.fixture.kill();
         let _ = self.fixture.wait();
         if let Some(pgid) = self.pgid {
@@ -104,8 +96,7 @@ fn sigterm_stops_the_daemon_and_its_process_group() {
         pgid: None,
     };
 
-    // Read the group ID on a thread, so a fixture that hangs before printing
-    // fails the test after a deadline instead of blocking it.
+    // On a thread, so a fixture that hangs before printing fails the test instead of blocking it.
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {

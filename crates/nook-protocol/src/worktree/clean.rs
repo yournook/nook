@@ -1,38 +1,30 @@
-//! How a task ended: what became of its worktree and its branch.
-
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// What `clean` did to the worktree and branch of a task.
-///
 /// Part of the wire format of [`crate::protocol`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
-    /// The task was waiting or queued and had never run, so it was cancelled. Nothing
-    /// existed in git.
+    /// The task had never run, so nothing existed in git.
     Cancelled,
-    /// The worktree was removed, and so was the branch, which was merged.
+    /// The branch was merged.
     BranchDeleted,
-    /// The branch was kept, with the reason.
     BranchKept(KeptBecause),
-    /// The task has no worktree and no branch to remove.
     NothingFound,
-    /// Its pull request was merged with all that it has, so it was closed as Merged and not as
-    /// Cleaned. If its branch was not deleted, the reason of the task says why.
-    Merged { branch_deleted: bool },
+    /// Its pull request was merged with all that it has. If its branch was not deleted, the reason
+    /// of the task says why.
+    Merged {
+        branch_deleted: bool,
+    },
 }
 
-/// Why `clean` kept a branch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KeptBecause {
-    /// The branch has commits that are not in the local branch `base`. The
-    /// worktree was removed.
+    /// The branch has commits that are not in the local branch `base`. The worktree is gone.
     Unmerged { base: String },
-    /// No worktree of the task was found, so nothing was removed and the
-    /// branch may not be the task's own.
+    /// Nothing was removed, and the branch may not be the task's own.
     WorktreeNotFound,
 }
 

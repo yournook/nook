@@ -1,6 +1,3 @@
-//! Committing what the agent changed (#20), with shell scripts as fake agents
-//! in the worktrees of real repositories.
-
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -43,7 +40,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A Preparing task whose worktree starts at a commit with `files`.
     fn new(files: &[(&str, &[u8])]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -89,7 +85,6 @@ impl Fixture {
         }
     }
 
-    /// Prepares the worktree, runs `agent` in it, and commits what it left.
     async fn run(&mut self, agent: FakeAgent) -> Result<CommitRecorded, Error> {
         let (task, git) = self.run_agent(agent).await;
         self.commit(&task, &git).await
@@ -102,8 +97,6 @@ impl Fixture {
         Ok(recorded)
     }
 
-    /// Prepares the worktree and runs `agent` in it. The returned task is
-    /// Verifying.
     async fn run_agent(&mut self, agent: FakeAgent) -> (Task, Arc<TaskGit>) {
         let supervisor = Supervisor::with_program(waiter());
         let logs = self.nook.task_logs(&self.project, self.task.id);
@@ -170,7 +163,6 @@ impl Fixture {
             std::future::ready(None),
             std::future::ready(Ok(RefsChanged::default())),
         );
-        // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
         let Ran::Over { task, is_compared } = ran.unwrap() else {
             panic!("it has no conversation to leave");
@@ -192,13 +184,11 @@ impl Fixture {
         &self.task.worktree
     }
 
-    /// The commit the task branch points to.
     fn branch_head(&self) -> String {
         self.repo
             .git(&["rev-parse", &format!("refs/heads/{}", self.task.branch)])
     }
 
-    /// How many commits the task branch has on top of the base commit.
     fn commits_on_top(&self) -> String {
         let range = format!("{}..{}", self.base, self.branch_head());
         self.repo.git(&["rev-list", "--count", &range])
@@ -208,7 +198,6 @@ impl Fixture {
         git(self.worktree(), &["status", "--porcelain"])
     }
 
-    /// The name and status of each file that the last commit changed.
     fn changes_of_last_commit(&self) -> String {
         git(
             self.worktree(),
@@ -447,7 +436,6 @@ async fn the_commit_has_the_configured_author_and_runs_no_hook_and_no_signing() 
 
     assert_eq!(
         git(fixture.worktree(), &["log", "-1", "--format=%an <%ae>%n%B"]),
-        // The task has no title and no prompt.
         "Dev <dev@example.com>\nnook/1\n\nNook-Task: 1"
     );
 }
@@ -550,8 +538,7 @@ async fn the_diff_file_holds_an_added_a_changed_and_a_deleted_file() {
     assert_eq!(mode(path.parent().unwrap()), 0o700);
 }
 
-/// The diff is applied in another repository, because `git apply` takes the
-/// contents of a binary file from the repository if they are there.
+/// In the same repository, `git apply` would take the contents of a binary file from there.
 #[tokio::test]
 async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
     let files: [(&str, &[u8]); 3] = [
@@ -630,7 +617,7 @@ async fn a_diff_file_that_cannot_be_written_moves_the_task_to_error() {
     );
 }
 
-/// The index is copied into the worktree, and a shared part would stay behind.
+/// The index is copied, and a shared part of it would stay behind.
 #[tokio::test]
 async fn the_index_is_one_file_whatever_the_settings_say() {
     let mut fixture = Fixture::new(&[]);

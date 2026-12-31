@@ -1,11 +1,9 @@
-//! The worktrees of closed tasks, until they are deleted.
+//! The worktrees of closed tasks, until they are deleted, which can take seconds.
 //!
-//! That can take seconds, for which neither the one who closes a task should wait nor whoever needs
-//! the project lock. So a worktree moves to `<task>.gone/<number>`, next to the directory for the
-//! temporary files of the task, where a later run of the task does not meet it.
-//!
-//! Only what Git has forgotten and nobody can need any more gets there. So it is deleted without
-//! the lock and without a look at the task, also by the next daemon.
+//! Nobody should wait for that, so a worktree moves to `<task>.gone/<number>`, next to the
+//! directory for the temporary files of the task. Only what Git has forgotten and nobody can need
+//! any more gets there, so it is deleted without the lock and without a look at the task, also by
+//! the next daemon.
 
 use std::fs;
 use std::io;
@@ -22,12 +20,11 @@ use crate::system::private;
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
 
-/// How the name of a directory with such worktrees ends.
 const GONE: &str = "gone";
 
-/// Takes the worktree of the task `id` that [`take_in`](super::take_in) has `moved`, for
-/// [`delete_all`]. Returns whether it did. It leaves one that has something that nook may be unable
-/// to delete, because whoever closes the task has to be told of that.
+/// Takes the worktree that [`take_in`](super::take_in) has `moved`, for [`delete_all`]. False for
+/// one with something that nook may be unable to delete, because whoever closes the task has to be
+/// told of that.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock) of the project.
 pub(crate) fn take(nook: &NookDir, project: &ProjectName, id: TaskId, moved: &Path) -> bool {
@@ -57,7 +54,7 @@ fn can_be_deleted(dir: &Path) -> io::Result<bool> {
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let found = entry.metadata()?;
-            // Such as what a container made as another user.
+            // A container can have made it as another user.
             if is_locked(&found) || (found.is_dir() && found.uid() != own) {
                 return Ok(false);
             }
@@ -69,7 +66,6 @@ fn can_be_deleted(dir: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Such as `uchg` on macOS.
 #[cfg(not(target_os = "linux"))]
 fn is_locked(found: &fs::Metadata) -> bool {
     use std::os::macos::fs::MetadataExt as _;
@@ -84,10 +80,9 @@ fn is_locked(_: &fs::Metadata) -> bool {
     false
 }
 
-/// Deletes every worktree of `project` that was [taken](take). What cannot be deleted stays for the
-/// next time, and the log names it. Only one caller at a time may do this.
+/// What cannot be deleted stays for the next time, and the log names it. Only one caller at a time
+/// may do this.
 pub(crate) fn delete_all(nook: &NookDir, project: &ProjectName) {
-    // There is none before the first task.
     let entries = fs::read_dir(nook.tmp().join(project.as_str()));
     for gone in entries.into_iter().flatten().flatten() {
         let gone = gone.path();
@@ -110,7 +105,6 @@ pub(crate) fn delete_all(nook: &NookDir, project: &ProjectName) {
         if let Some(left) = deletion.left() {
             tracing::warn!(%project, left, "could not delete all of a worktree that is gone");
         }
-        // Not if something is left, or if another one was taken meanwhile.
         let _ = fs::remove_dir(&gone);
     }
 }

@@ -1,7 +1,6 @@
-//! Tests of what an agent tells the user: its last message and the note in it, through
-//! the binary and the daemon that it starts. What a note does to a pull request is in
-//! `pull_request.rs`. Those of the note protect `docs/security-model.md#what-nook-protects`,
-//! "A note of the agent can only hold a task back."
+//! Tests of the last message of an agent and the note in it. What a note does to a pull request is
+//! in `pull_request.rs`. Those of the note protect `docs/security-model.md#what-nook-protects`, "A
+//! note of the agent can only hold a task back."
 
 mod common;
 
@@ -11,11 +10,9 @@ use serde_json::json;
 
 /// The exit code of `--wait` for a task that passed.
 const PASSED: i32 = 0;
-/// The exit code of `--wait` for a task that needs review.
 const NEEDS_REVIEW: i32 = 6;
 
 impl Project {
-    /// Its gate passes.
     fn new() -> Self {
         let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
         Self::with_agent(
@@ -24,7 +21,6 @@ impl Project {
         )
     }
 
-    /// The next agent changes a file and prints `message`.
     fn agent_says(&self, message: &str) {
         let agent = FakeAgent::new()
             .write("added", &format!("{message}\n"))
@@ -32,14 +28,12 @@ impl Project {
         let _ = agent.write_to(self.home.path());
     }
 
-    /// Runs a new task whose agent prints `message`.
     #[track_caller]
     fn run(&self, message: &str, code: i32) {
         self.agent_says(message);
         self.nook(&["run", "a prompt", "--wait"], code);
     }
 
-    /// Runs task 1 again, which passed, and waits until it has passed again.
     #[track_caller]
     fn retry(&self) {
         self.nook(&["task", "drop", "1"], 0);
@@ -135,14 +129,12 @@ fn the_last_message_of_every_run_can_be_read_after_a_retry() {
         .expect("the agent of run 2 has a log");
     let more = format!("The agent printed more before this: {log}\n");
 
-    // The latest run has a last message, so nothing says which run it is from.
     let (said, note) = fixture.warns(&["task", "message", "1"]);
     assert!(said.ends_with("more\nthe second\n"));
     assert_eq!(note, more);
     let first = fixture.prints(&["task", "message", "1", "--run", "1"]);
     assert_eq!(first, "the first\n");
 
-    // The third one says nothing, so the one before it is the last that did.
     let _ = FakeAgent::new()
         .write("added", "more\n")
         .write_to(fixture.home.path());
@@ -151,7 +143,6 @@ fn the_last_message_of_every_run_can_be_read_after_a_retry() {
     assert!(said.ends_with("more\nthe second\n"));
     let why = "This is from run 2. Run 3 has no last message.\n";
     assert_eq!(note, format!("{why}{more}"));
-    // The user asked for this run, so nothing has to say which one it is.
     let (_, second) = fixture.warns(&["task", "message", "1", "--run", "2"]);
     assert_eq!(second, more);
 

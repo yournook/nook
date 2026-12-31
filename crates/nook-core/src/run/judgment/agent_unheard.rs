@@ -1,8 +1,5 @@
-//! An agent whose kind tells nook when it starts ended without doing so, and nobody has decided
-//! about the task since.
-//!
-//! Its hook did not run, for example because a setting turns hooks off or a new version of the
-//! agent ignores them. So nothing that it did was seen, and nothing could have been refused.
+//! The hook of the agent did not run, for example because a setting turns hooks off or a new
+//! version ignores them. So nothing that it did was seen, and nothing could have been refused.
 
 use nook_protocol::event::{Signal, SignalKind, Subject};
 

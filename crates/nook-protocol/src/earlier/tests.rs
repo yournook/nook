@@ -22,7 +22,6 @@ fn earlier(number: u64, had: Option<&str>, now: Option<&str>) -> Earlier {
     }
 }
 
-/// The task `number`, which has not changed and was closed in this state, if it was.
 fn closed(number: u64, closed: Option<TaskState>) -> Earlier {
     Earlier {
         closed,
@@ -37,7 +36,6 @@ fn status(state: PullRequestState) -> PullRequestStatus {
     }
 }
 
-/// Task 2 in `state`, which has the changes of `earlier`.
 fn later(state: TaskState, earlier: Vec<Earlier>) -> Task {
     Task {
         id: id(2),
@@ -130,7 +128,6 @@ fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
     assert!(!failed(closed(1, None), true).may_need_update());
 }
 
-/// Task 2 in `state`, whose earlier task has not changed. The base branch conflicts with it.
 fn conflicts_with_base(state: TaskState) -> Task {
     Task {
         update_conflict: Some(Box::new(sample_base_conflict())),

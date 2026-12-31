@@ -1,8 +1,6 @@
-//! Bringing newer changes of the earlier tasks into a task that started from them, see
-//! [`crate::run::earlier`]. A person asks for it, or Nook does before it pushes the task.
-//!
-//! The merge is made before the task runs again, because it can find a conflict. Then no run
-//! starts, and the agent of the task can solve it with a fix.
+//! Merging newer changes of the earlier tasks, see [`crate::run::earlier`]. That comes before the
+//! task runs again, because it can find a conflict. Then no run starts, and the agent of the task
+//! can solve it with a fix.
 
 use nook_protocol::event::Event;
 
@@ -18,9 +16,6 @@ use crate::run::recheck;
 use crate::run::start::{Start, Starts};
 
 impl Scheduler {
-    /// Merges what the earlier tasks changed since into the branch of the task, and runs its
-    /// checks again, as a new run of the task. Returns the task, which is then Verifying,
-    /// without waiting for the checks.
     pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
         let reason = "the user asked for the new changes of the tasks that it needs";
         self.blocking(move |this| {
@@ -31,8 +26,7 @@ impl Scheduler {
         .await
     }
 
-    /// Does what [`Scheduler::update`] does, for this `reason`. `as_asked` gets the run before it is
-    /// recorded, and can refuse it or say who asked for it.
+    /// `as_asked` gets the run before it is recorded, and can refuse it or say who asked for it.
     pub(super) fn bring_up_to_date(
         &self,
         project: &ProjectName,
@@ -45,7 +39,7 @@ impl Scheduler {
         let (task, history) = (store.task(id)?, store.history(id)?);
         ensure_updatable(&task, &history)?;
         let (commit, changes) = recheck::verified(id, &history)?;
-        // The merge below makes commits, and Nook tries it again and again.
+        // The merge makes commits, and Nook tries it again and again.
         self.ensure_room(&registered, &loaded.config, &store, id)?;
         let starts = Starts {
             repo: &registered.git_dir,
@@ -120,7 +114,7 @@ pub(crate) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Err
         )));
     }
     if let Some(conflict) = task.base_conflict() {
-        // Its merge would conflict as well, or say nothing about this one anymore.
+        // The merge of that one would conflict as well.
         return Err(Error::other(format!(
             "{}, and that comes before an update of task {id}; a fix, in the terminal UI or with \
              `nook task fix {id}`, lets its agent solve it",

@@ -1,5 +1,3 @@
-//! How a process ended, in words.
-
 use std::os::unix::process::ExitStatusExt as _;
 use std::process::ExitStatus;
 

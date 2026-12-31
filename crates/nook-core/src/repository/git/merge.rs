@@ -1,5 +1,3 @@
-//! Merging two commits without a worktree.
-
 use std::fs::{self, DirBuilder};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
@@ -12,17 +10,13 @@ use crate::system::files::{file_error, remove_dir};
 
 #[derive(Debug)]
 pub(crate) struct Merged {
-    /// The tree, in which a file in conflict has the marks of it.
     pub(crate) tree: String,
-    /// The files in conflict.
     pub(crate) files: Vec<String>,
 }
 
 impl Merged {
-    /// What `git merge-tree` has `printed` with `--name-only` and `-z`, if that is whole. If the
-    /// merge is not `clean`, an empty entry ends the files, and what follows is for a person. Git
-    /// ends with status 1 as for every conflict if it could not write all of that, as on a full
-    /// disk, and with another one if the merge is clean.
+    /// `None` if `printed` is not whole: on a full disk, Git ends with status 1 as for a conflict.
+    /// An empty entry ends the files of a merge that is not `clean`. What follows is for a person.
     fn read(clean: bool, printed: &[u8]) -> Option<Self> {
         let printed = String::from_utf8_lossy(printed);
         let mut entries = printed.split_terminator('\0').map(str::to_owned);
@@ -36,34 +30,27 @@ impl Merged {
     }
 }
 
-/// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
-///
-/// The attributes come from `base`, a commit of the base branch. Without one, Git reads them where
-/// it is started, and an agent can write a file there that selects a merge driver.
+/// Changes nothing but the objects of the repository. The attributes come from `base`, a commit of
+/// the base branch, because an agent can write some that select a merge driver.
 pub(crate) fn merge(repo: &Path, base: &str, ours: &str, theirs: &str) -> Result<Merged, Error> {
     let git = || git(repo, [""; 0]).attributes_from(base);
     merge_with(git, ours, theirs)
 }
 
-/// Like [`merge`], but in the repository of what `git` returns.
 pub(crate) fn merge_with(git: impl Fn() -> Git, ours: &str, theirs: &str) -> Result<Merged, Error> {
     let output = merge_tree(git, &["--name-only", "-z"], [ours, theirs])?;
     Merged::read(output.status.success(), &output.stdout)
         .ok_or_else(|| Error::git("merge-tree", "it could not write its whole answer"))
 }
 
-/// Also true with a conflict. `git merge-tree` ends with 1 also if it does not know a commit, but
-/// it prints no tree then.
+/// Also true with a conflict. Git ends with 1 also if it does not know a commit, but prints no tree
+/// then.
 pub(crate) fn is_merged(output: &Output) -> bool {
     matches!(output.status.code(), Some(0 | 1)) && !output.stdout.is_empty()
 }
 
-/// Merges `theirs` into `ours` with `git merge-tree` and the `options`, and returns what it
-/// printed. It makes objects only, and ends with status 1 if there is a conflict.
-///
-/// If both moved a submodule, Git looks for the commits in the submodule. It would fetch one that
-/// is missing there with a program that the settings of the submodule name, and an agent can write
-/// those. So the merge fetches nothing for a submodule. One whose commit is missing is in conflict.
+/// Fetches nothing for a submodule, because Git would do that with a program that the settings of
+/// the submodule name, and an agent can write those. One whose commit is missing is in conflict.
 pub(crate) fn merge_tree(
     git: impl Fn() -> Git,
     options: &[&str],
@@ -80,9 +67,8 @@ pub(crate) fn merge_tree(
     if is_done(&output) {
         return Ok(output);
     }
-    // The repository itself can be a partial clone, in which files are missing until somebody
-    // needs them. This reads all that changed, with all settings of the repository, and never
-    // looks into a submodule. It ends with an error if the two have several merge bases.
+    // In a partial clone, files are missing until somebody needs them. This reads all that changed
+    // and never looks into a submodule. It fails if there are several merge bases.
     let read = |sides: [&str; 2]| {
         let read = git().args(["diff-tree", "-r", "--numstat", "--no-ext-diff"]);
         let read = read.args(["--no-textconv", "--merge-base"]);
@@ -94,8 +80,8 @@ pub(crate) fn merge_tree(
             return Ok(output);
         }
     }
-    // To merge the bases first, Git needs more files. The same merge gets them where Git finds no
-    // submodule. Only that is different in its result, so the one that counts comes after it.
+    // To merge several bases, Git needs more files. This merge gets them where Git finds no
+    // submodule, which changes the result, so the merge that counts comes after it.
     let nowhere = Nowhere::new()?;
     let fetching = nowhere.git(&git)?.args(["merge-tree", "--write-tree"]);
     let mut fetching = fetching.args(options).args([ours, theirs]);
@@ -112,10 +98,8 @@ pub(crate) fn merge_tree(
     }
 }
 
-/// An empty worktree, as far as Git knows, with nothing checked out. Deleted on drop.
-///
-/// Git finds the repository of a submodule through the worktree, or through the `.gitmodules` in
-/// the worktree, in the index, or in `HEAD`. There is none of them here.
+/// An empty worktree, in which Git finds no submodule through `.gitmodules`, the index, or `HEAD`.
+/// Deleted on drop.
 struct Nowhere {
     dir: PathBuf,
 }
@@ -130,11 +114,10 @@ impl Nowhere {
         let name = format!("nook-merge-{}-{:016x}", process::id(), fastrand::u64(..));
         let dir = env::temp_dir().join(name);
         let error = |error: io::Error| file_error(&dir, &error);
-        // Fails if somebody else has put something there.
         DirBuilder::new().mode(0o700).create(&dir).map_err(error)?;
         let nowhere = Self { dir: dir.clone() };
         fs::create_dir(nowhere.worktree()).map_err(error)?;
-        // Git looks for such a ref only in this directory, so no other worktree can have it.
+        // Git looks for such a ref only in this directory.
         let head = "ref: refs/worktree/none\n";
         fs::write(dir.join("HEAD"), head).map_err(error)?;
         Ok(nowhere)

@@ -1,7 +1,5 @@
-//! Asking GitHub through `gh`, the GitHub CLI, which brings the login.
-//!
-//! What GitHub answers is read strictly. nook goes on only with an answer that has every value it
-//! asks for, and [`nullable`] marks what GitHub may leave out.
+//! Asking GitHub through `gh`, which brings the login. nook goes on only with an answer that has
+//! every value it asks for, and [`nullable`] marks what GitHub may leave out.
 
 use std::collections::HashMap;
 use std::fmt::{Display, Write as _};
@@ -25,7 +23,6 @@ use crate::system::spawn::spawn;
 
 pub use nook_protocol::github::*;
 
-/// The remote that nook pushes to.
 pub(crate) const REMOTE: &str = "origin";
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
@@ -64,11 +61,8 @@ impl GitHub<'_> {
         self.rest(path, &["--method", "DELETE"], &[]).map(drop)
     }
 
-    /// Asks for `path` of the repository, which is no JSON but text that can have escape sequences
-    /// in it.
-    ///
-    /// A new `gh` prints them only with an option. An older one does not know the option, says so
-    /// before it asks GitHub, and prints them without it.
+    /// For an answer that is text and can have escape sequences. A new `gh` prints them only with
+    /// an option, which an older one does not know.
     pub(crate) fn read(&self, path: &str) -> Result<Vec<u8>, Error> {
         match self.rest(path, &["--allow-escape-sequences"], &[]) {
             Err(Error::GitHub { detail })
@@ -86,8 +80,7 @@ impl GitHub<'_> {
         self.failure(&output).map_or(Ok(output.stdout), Err)
     }
 
-    /// Asks for these `fields` of the repository with GraphQL. `fragments` are those that are named
-    /// in them. The answer is `None` if GitHub shows no such repository.
+    /// `fragments` are those that are named in `fields`. `None` if GitHub shows no such repository.
     pub(crate) fn query<T: DeserializeOwned>(
         &self,
         fields: &str,
@@ -102,8 +95,7 @@ impl GitHub<'_> {
         self.ask(std::slice::from_ref(&part))?.take(part.name)
     }
 
-    /// Asks for all `parts` in one GraphQL request. What GitHub cannot read in one of them is an
-    /// error of that one alone.
+    /// What GitHub cannot read in one of the `parts` is an error of that one alone.
     pub(crate) fn ask(&self, parts: &[Part<'_>]) -> Result<Answers, Error> {
         let mut query = "query($owner: String!, $name: String!) {".to_owned();
         for Part { name, fields, .. } in parts {
@@ -152,7 +144,7 @@ impl GitHub<'_> {
         })
     }
 
-    /// `$input` is the only variable of `mutation`. GitHub did it if it names no error.
+    /// `$input` is the only variable of `mutation`.
     pub(crate) fn mutate(&self, mutation: &str, input: &Value) -> Result<(), Error> {
         let request = json!({ "query": mutation, "variables": { "input": input } });
         let args = ["graphql", "--input", "-"];
@@ -183,7 +175,7 @@ impl GitHub<'_> {
         if output.status.success() {
             return None;
         }
-        // It quotes GitHub, and what it says is recorded and can reach an agent.
+        // What GitHub says is recorded and can reach an agent.
         let said = plain(&String::from_utf8_lossy(&output.stderr));
         // `gh` ends with 4 if it has no login.
         if output.status.code() == Some(4) {
@@ -215,7 +207,6 @@ impl GitHub<'_> {
     }
 }
 
-/// Fields of the repository that a request with GraphQL asks for under a name.
 pub(crate) struct Part<'a> {
     pub(crate) name: &'static str,
     pub(crate) fields: String,
@@ -228,7 +219,6 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
-    /// `name` was asked for. `None` if GitHub shows no such repository.
     pub(crate) fn take<T: DeserializeOwned>(&mut self, name: &str) -> Result<Option<T>, Error> {
         let part = self.parts.remove(name).expect("the part was asked for")?;
         serde_json::from_value(part).map_err(unreadable)
@@ -245,8 +235,7 @@ struct Failed {
     errors: Vec<Failure>,
 }
 
-/// Something that GitHub could not read. It sends `null` for it, which must not be read as "there
-/// are none".
+/// GitHub sends `null` for what it could not read, which must not be read as "there are none".
 #[derive(Deserialize)]
 pub(crate) struct Failure {
     /// Keys and indexes. The first one is the name of the part.
@@ -260,8 +249,7 @@ impl Failure {
         self.path.first().is_some_and(|first| first == part)
     }
 
-    /// Whether it is the part or a whole field of it, such as a pull request that GitHub does not
-    /// show, and not something inside of one, such as its reviews.
+    /// Such as a pull request that GitHub does not show, and not something inside of one.
     pub(crate) fn is_about_a_whole_entry(&self) -> bool {
         self.path.len() <= 2
     }
@@ -272,8 +260,8 @@ impl Failure {
     }
 }
 
-/// For a field that GitHub always sends, as `null` if there is nothing. Without this, serde reads a
-/// field that is missing as `null`, and nook would go on with an answer that lost it.
+/// For a field that GitHub always sends. Without this, serde reads a missing field as `null`, and
+/// nook would go on with an answer that lost it.
 pub(crate) fn nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -282,8 +270,7 @@ where
     Option::deserialize(deserializer)
 }
 
-/// Whether an author with this `role`, in the words of GitHub, is one of those whose text reaches
-/// an agent without a person who has read it.
+/// The text of these authors reaches an agent without a person who has read it.
 pub(crate) fn is_member(role: &str) -> bool {
     matches!(role, "OWNER" | "MEMBER" | "COLLABORATOR")
 }
@@ -299,8 +286,7 @@ fn no_answer(detail: String) -> Error {
     }
 }
 
-/// Whether `gh`, Git, or `ssh` had no connection or lost it, by what it `said`. What it does not
-/// say for sure is no such case.
+/// Counts only what `gh`, Git, or `ssh` says for sure about the connection.
 pub(crate) fn is_lost(said: &str) -> bool {
     const REFUSED: [&str; 6] = [
         "permission denied",
@@ -310,7 +296,7 @@ pub(crate) fn is_lost(said: &str) -> bool {
         "could not read username",
         "could not read password",
     ];
-    // Of `gh`, then of `curl` in Git, and of `ssh`. Many say the same.
+    // What `gh`, `curl` in Git, and `ssh` say, in this order.
     const LOST: [&str; 26] = [
         "error connecting to ",
         "dial tcp",
@@ -345,7 +331,7 @@ pub(crate) fn is_lost(said: &str) -> bool {
 }
 
 pub(crate) fn unreadable(why: impl Display) -> Error {
-    // It can quote a value of the answer.
+    // The error can quote the answer.
     let why = plain_line(&why.to_string());
     Error::GitHub {
         detail: format!("the answer cannot be read: {why}"),
@@ -362,7 +348,6 @@ pub(crate) fn query_value(text: &str) -> String {
     text.bytes().map(encode).collect()
 }
 
-/// `command` is killed after `limit`.
 pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result<Output> {
     Handle::current().block_on(async {
         let mut command = tokio::process::Command::from(command);
@@ -374,7 +359,6 @@ pub(crate) fn run(command: Command, input: &[u8], limit: Duration) -> io::Result
         let mut child = spawn(&mut command)?;
         let answer = async {
             if let Some(mut stdin) = child.stdin.take() {
-                // A program that has ended already says itself why.
                 let _ = stdin.write_all(input).await;
             }
             child.wait_with_output().await
@@ -410,7 +394,7 @@ pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
         })
     });
     let first = repositories.next().ok_or_else(no_remote)??;
-    // Git pushes to every one of them.
+    // Git pushes to every push URL.
     if repositories.next().is_some() {
         return Err(Error::other(
             "the remote \"origin\" has several push URLs, and nook pushes to one repository only",

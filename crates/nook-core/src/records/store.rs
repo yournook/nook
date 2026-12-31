@@ -1,19 +1,12 @@
-//! The event store of a project, `~/.nook/projects/<project>/nook.db`.
+//! Everything that happens to a task is appended to the `events` table, which is never updated or
+//! deleted from; triggers reject both. What the tasks are now comes from
+//! [`crate::records::task::fold`]. The stores that are opened from the same [`Stores`] keep the
+//! result together, so that each event is read once. What else the database holds is no event: [the
+//! issues](issues), whether the project is [stopped](stop), [the refs](refs_read) that each run
+//! read before it, and [what Nook wrote](issue_reports) to the issues.
 //!
-//! Everything that happens to a task is appended to the `events` table, which is never
-//! updated or deleted from; triggers reject both. What the tasks are now comes out when the
-//! events are taken in one after the other, which [`crate::records::task::fold`] does. The stores
-//! that are opened from the same [`Stores`] keep the result together, so that each event is
-//! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub,
-//! whether the project is [stopped](stop), [the refs](refs_read)
-//! that each run that is still on read before it, and [what Nook wrote](issue_reports) to the
-//! issues of the tasks.
-//!
-//! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
-//! store refuses a database with another one.
-//!
-//! What a feature records is next to the data of its events, in the `event.rs` of the
-//! feature.
+//! The version of the schema and of what the events mean is in `PRAGMA user_version`. A store
+//! refuses a database with another one.
 
 mod connection;
 mod first_end;
@@ -72,8 +65,6 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// connection held it up.
 const WAL_RETRY: Duration = Duration::from_millis(5);
 
-/// The tables of the events, of the issues, of what was written to them, of the stop, and of
-/// the refs that runs read.
 const SCHEMA: &str = concat!(
     include_str!("store/issue_reports.sql"),
     include_str!("store/schema.sql"),
@@ -82,10 +73,8 @@ const SCHEMA: &str = concat!(
     include_str!("store/refs_read.sql")
 );
 
-/// The version of [`SCHEMA`] and of the events, and the only one that this nook reads.
-///
-/// Only a release raises it, once for everything that changed since the last one, see
-/// `docs/releases.md`.
+/// The version of [`SCHEMA`] and of the events, and the only one that this nook reads. Only a
+/// release raises it, once for everything that changed, see `docs/releases.md`.
 const VERSION: u32 = 60;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
@@ -97,8 +86,8 @@ const EVENTS_AFTER: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
 const EVENTS_UP_TO: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
                             WHERE seq <= ?1 ORDER BY seq";
 
-/// Opens the event stores of the projects of one daemon. They know together what the tasks
-/// are, and those of one project signal the same channel.
+/// The stores of one daemon know together what the tasks are, and those of one project signal the
+/// same channel.
 #[derive(Debug, Clone)]
 pub struct Stores {
     nook: NookDir,
@@ -108,7 +97,6 @@ pub struct Stores {
 }
 
 impl Stores {
-    /// Stores in `nook`, of which none is open.
     #[must_use]
     pub fn new(nook: NookDir) -> Self {
         Self {
@@ -118,31 +106,27 @@ impl Stores {
         }
     }
 
-    /// Where the databases are.
     pub(crate) fn nook(&self) -> &NookDir {
         &self.nook
     }
 
-    /// A channel that is signaled after every commit that appends an event of `project`, never
-    /// before it. The receivers can then read what is new from the store. It goes by the name,
-    /// so the database can also come later.
+    /// The channel is signaled after a commit and never before it, so the receivers can then read
+    /// what is new. It goes by the name, so the database can also come later.
     #[must_use]
     pub fn subscribe(&self, project: &ProjectName) -> watch::Receiver<()> {
         self.signal(project).subscribe()
     }
 
-    /// The only sender of `project` that there is, or a clone of it.
+    /// The only sender of `project`, or a clone of it.
     fn signal(&self, project: &ProjectName) -> watch::Sender<()> {
         let mut recorded = lock(&self.recorded);
-        // Without those that no store and no receiver has, such as of a removed project. The stores
-        // are counted first, because one can still give out a receiver until it is closed.
+        // This drops the senders that nobody has. The stores are counted first, because one can
+        // still give out a receiver until it is closed.
         recorded.retain(|_, signal| signal.sender_count() > 1 || signal.receiver_count() > 0);
         recorded.entry(project.clone()).or_default().clone()
     }
 
-    /// Opens the database of `project` and never makes one. If it has none yet, the store is
-    /// empty and refuses to record anything. Only what [`create`](Self::create) opens can record
-    /// something about a project that has no task.
+    /// Never makes a database. If there is none, the store is empty and refuses to record anything.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
         if has_database(&self.nook, project)? {
             return self.open_file(project);
@@ -153,7 +137,6 @@ impl Stores {
             conn: SharedConnection::open(&path, || Ok::<_, Error>(conn))?,
             path,
             recorded: self.signal(project),
-            // What is known of the tasks is about the database.
             folded: Arc::default(),
         };
         store.create_schema()?;
@@ -162,12 +145,10 @@ impl Stores {
         Ok(store)
     }
 
-    /// Opens the database of `project`, and makes it and its directory if it is certain that
-    /// there is none. It is for the first task of a project, and for what a project can have
-    /// before that: a stop, and the issues on GitHub.
+    /// Makes the database only if it is certain that there is none. For the first task of a
+    /// project, and for what can come before that: a stop, and the issues on GitHub.
     ///
-    /// A directory or file that this creates is readable by its owner only; the mode of an
-    /// existing one is left as it is.
+    /// What this creates is readable by its owner only; the mode of what is there is left as it is.
     pub fn create(&self, project: &ProjectName) -> Result<EventStore, Error> {
         if !has_database(&self.nook, project)? {
             self.create_file(project)?;
@@ -186,19 +167,16 @@ impl Stores {
                 source: source.into(),
             })?;
         let path = self.nook.database(project);
-        // Create the file first so that SQLite does not create it with the
-        // permissions of the umask. Never open an existing one: closing any
-        // descriptor of a file drops all POSIX locks that this process holds on
-        // it, so SQLite would lose the locks of the other open stores, and
-        // another process could then corrupt the database. The new one is closed before
-        // another thread can open it.
+        // This is first, so that SQLite does not create the file with the permissions of the umask.
+        // Never open an existing one: closing any descriptor of a file drops all POSIX locks that
+        // this process holds on it, and another process could then corrupt the database. The new
+        // one is closed before another thread can open it.
         let created = alone(&path, || {
             let mut options = OpenOptions::new();
             options.create_new(true).write(true).mode(0o600);
             options.open(&path).map(drop)
         });
         match created {
-            // Another connection may have created it meanwhile.
             Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
                 Err(Error::EventStore {
                     what: format!("could not create {}", path.display()),
@@ -209,10 +187,9 @@ impl Stores {
         }
     }
 
-    /// Opens the database that is there.
     fn open_file(&self, project: &ProjectName) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
-        // Its disk can go away right now. Otherwise SQLite would make another one in its place.
+        // The disk of the database can go away right now, and SQLite would make another one.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
         let conn = SharedConnection::open(&path, || {
             let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
@@ -242,21 +219,18 @@ pub struct EventStore {
     folded: Arc<Mutex<Folded>>,
 }
 
-/// The tasks of a project as of the last event that was read.
+/// The tasks as of the last event that was read.
 #[derive(Debug, Default)]
 struct Folded {
-    /// The sequence number of that event, and when it was recorded. A database that took
-    /// the place of this one does not have both.
+    /// The number and time of the last event. A database that took the place of this one does not
+    /// have both.
     last: Option<(u64, i64)>,
-    /// The highest task ID that an event has.
     last_task: Option<TaskId>,
     tasks: BTreeMap<TaskId, Task>,
     links: Links,
-    /// Why the project is stopped, if it is.
     stop: Option<Stop>,
     /// Who stopped these tasks since this daemon runs, also if the database could not
-    /// [keep](EventStore::keep_stop) that, until their runs have ended. Nothing
-    /// else of what is kept is in here.
+    /// [keep](EventStore::keep_stop) that, until their runs have ended.
     stopped: BTreeMap<TaskId, Kept>,
     /// How the last step of these tasks ended, if the database could not
     /// [keep](EventStore::keep_end) that, until it is recorded.
@@ -264,13 +238,11 @@ struct Folded {
 }
 
 impl Folded {
-    /// The last event, or 0 if there is none.
     fn seq(&self) -> u64 {
         self.last.map_or(0, |(seq, _)| seq)
     }
 
-    /// Takes in the events that were committed since, and the stop. The transaction that `conn`
-    /// may have open must not have appended an event yet.
+    /// The transaction that `conn` may have open must not have appended an event yet.
     fn catch_up(&mut self, conn: &Connection, path: &Path) -> Result<(), Error> {
         if let Some((seq, recorded_at)) = self.last {
             let is_there: bool = conn
@@ -288,8 +260,6 @@ impl Folded {
         self.take_all(conn, path, EVENTS_AFTER, params![self.seq(), -1])
     }
 
-    /// Fails if the project is stopped and an agent or a gate would run because of one of the
-    /// `events`.
     fn ensure_may_start(&self, events: &[Event]) -> Result<(), Error> {
         match &self.stop {
             Some(stop) if events.iter().any(lets_start) => {
@@ -299,8 +269,7 @@ impl Folded {
         }
     }
 
-    /// Takes in the events that the query `sql` selects with `params`, which come after the
-    /// last one.
+    /// The events that `sql` selects with `params` come after the last one.
     fn take_all(
         &mut self,
         conn: &Connection,
@@ -322,10 +291,6 @@ impl Folded {
         taken
     }
 
-    /// Takes in the next event, and returns whether the tasks have to be
-    /// [arranged](queue::arrange) then. One that cannot be read is left out, so that the
-    /// other tasks stay usable. If it changed the state of its task, that state is not
-    /// known, which is an error of this task alone.
     fn take(&mut self, stored: &StoredEvent, path: &Path) -> bool {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
@@ -343,8 +308,8 @@ impl Folded {
         self.tasks.get(&id).ok_or(Error::TaskNotFound { id })
     }
 
-    /// What keeps a task with this `scope` from starting now, besides the tasks that it needs
-    /// and those that wait. `id` is the task, if it is there already.
+    /// Leaves out the tasks that it needs and those that wait. `id` is the task, if it is there
+    /// already.
     fn hold(&self, limits: &Limits, id: Option<TaskId>, scope: &[PathPattern]) -> Option<Hold> {
         if self.stop.is_some() {
             return Some(Hold::Stopped);
@@ -355,9 +320,8 @@ impl Folded {
         })
     }
 
-    /// What keeps a task that is requested now and [needs](Self::is_met) these from starting.
-    /// A conversation waits only for those. Another task also waits if one that is no
-    /// conversation has waited longer.
+    /// A conversation waits only for the tasks that it [needs](Self::is_met). Another task also
+    /// waits if one that is no conversation has waited longer.
     fn hold_of_request(
         &self,
         limits: &Limits,
@@ -382,7 +346,6 @@ impl Folded {
         tasks.filter(|task| task.state == TaskState::Queued)
     }
 
-    /// The [first](queue::rank) of the queued tasks that may start.
     fn next_to_start(&self, limits: &Limits) -> Option<&Task> {
         if self.stop.is_some() {
             return None;
@@ -395,21 +358,18 @@ impl Folded {
             .min_by_key(|task| queue::rank(task))
     }
 
-    /// Whether nothing holds back a task for which the user named the tasks in `after`, and
-    /// whose issue `blocked_by` blocks.
+    /// The user named the tasks in `after`, and the issues in `blocked_by` block the task.
     fn is_met(&self, after: &[TaskId], blocked_by: &[Blocker]) -> bool {
         is_met(after, blocked_by, |id| {
             self.tasks.get(&id).map(|task| task.state)
         })
     }
 
-    /// The circle that there would be if the task `id` needed the tasks in `after`.
     fn circle(&self, id: TaskId, after: &[TaskId]) -> Option<String> {
         let needs_of = |id| self.tasks.get(&id).map_or_default(Task::needs);
         dependency::circle_of_tasks(id, after, needs_of)
     }
 
-    /// Fails unless the task `id` can need the tasks in `after`.
     fn ensure_can_need(&self, id: TaskId, after: &[TaskId]) -> Result<(), Error> {
         if let Some(circle) = self.circle(id, after) {
             return Err(Error::other(format!(
@@ -419,9 +379,9 @@ impl Folded {
         after.iter().try_for_each(|&id| self.task(id).map(|_| ()))
     }
 
-    /// What `events` of the task `id` mean for those that wait or are queued: one that
-    /// waits is queued once all that it needs is done and does not conflict, and one that is
-    /// queued waits again if a part of that is not done anymore.
+    /// Changes the tasks that wait or are queued: one that waits is queued once all that it needs
+    /// is done and does not conflict, and one that is queued waits again if a part of that is not
+    /// done anymore.
     fn settle(&self, id: TaskId, events: &[Event]) -> Result<Vec<(TaskId, Event)>, Error> {
         let (mut new_state, mut new_conflict) = (None, None);
         let (mut new_after, mut new_blockers) = (None, None);
@@ -474,7 +434,6 @@ impl Folded {
         TaskId::new(id).expect("it is not 0")
     }
 
-    /// Fails if a task that has not been closed uses `branch` or `worktree`.
     fn ensure_not_in_use(&self, branch: &str, worktree: &Path) -> Result<(), Error> {
         let mut open = self.tasks.values().filter(|task| !task.state.is_closed());
         let Some(task) = open.find(|task| task.branch == branch || task.worktree == worktree)
@@ -493,8 +452,7 @@ impl Folded {
     }
 }
 
-/// Whether nothing holds back a task for which the user named the tasks in `after`, and whose
-/// issue `blocked_by` blocks, if `state_of` gives the states of the others.
+/// `state_of` gives the states of the tasks that `after` and `blocked_by` name.
 fn is_met(
     after: &[TaskId],
     blocked_by: &[Blocker],
@@ -505,18 +463,16 @@ fn is_met(
 }
 
 impl EventStore {
-    /// Opens the database of `project` on its own, as [`Stores::open`] does.
+    /// On its own, as [`Stores::open`] does.
     pub fn open(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Stores::new(nook.clone()).open(project)
     }
 
-    /// Opens the database of `project` on its own and makes it if there is none, as
-    /// [`Stores::create`] does.
+    /// On its own, as [`Stores::create`] does.
     pub fn create(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Stores::new(nook.clone()).create(project)
     }
 
-    /// Creates the schema in a database that is empty.
     fn create_schema(&mut self) -> Result<(), Error> {
         let path = &self.path;
         // Looks first, so that a database that has it is opened without waiting for the
@@ -525,7 +481,6 @@ impl EventStore {
             return Ok(());
         }
         let tx = begin(&mut self.conn).in_db(path)?;
-        // Another connection may have created it meanwhile.
         if has_schema(&tx, path)? {
             return Ok(());
         }
@@ -541,19 +496,18 @@ impl EventStore {
         Ok(folded)
     }
 
-    /// Appends the events that `decide` returns for a task, and returns the task as it is
-    /// then, or `None` if it returns no task.
+    /// Returns `None` if `decide` returns no task.
     ///
-    /// The events are committed together, and nothing is recorded between what `decide` is
-    /// given and them. So of two requests that need the same state only one gets it.
+    /// Nothing is recorded between what `decide` is given and its events. So of two requests that
+    /// need the same state only one gets it.
     ///
-    /// What they mean for the tasks that need this one is committed with them. So no caller
-    /// can forget it, and a daemon that starts has nothing to make up for. If they end a run,
-    /// the [refs](refs_read) that it read are removed with them.
+    /// What the events mean for the tasks that need this one is committed with them, so a daemon
+    /// that starts has nothing to make up for. If they end a run, the [refs](refs_read) that it
+    /// read are removed with them.
     ///
-    /// Whatever starts an agent or a gate records it here first, so this is where a stopped
-    /// project refuses it. The end of a run is recorded here too, so this is where a stop by the
-    /// user counts that came at any moment before that.
+    /// Whatever starts an agent or a gate records it here first, so this is where a stopped project
+    /// refuses it. The end of a run is recorded here too, so this is where a stop by the user
+    /// counts that came before that.
     fn append(
         &mut self,
         decide: impl FnOnce(&Folded) -> Result<Option<(TaskId, Vec<Event>)>, Error>,
@@ -582,7 +536,6 @@ impl EventStore {
             appended.push(recorded);
         }
         if task.as_ref().is_some_and(|task| task.state.is_pending()) {
-            // What holds it back and when it is its turn comes from the other tasks.
             let mut tasks = lock(&self.folded).tasks.clone();
             for event in &appended {
                 fold(&mut tasks, event);
@@ -603,22 +556,18 @@ impl EventStore {
         Ok(task)
     }
 
-    /// Creates a task with the next task ID. `init` is given that ID and
-    /// returns the task's branch, worktree and initial state, so that the
-    /// branch and worktree can be named after the ID.
+    /// `init` gets the task ID, so that the branch and worktree can be named after it.
     ///
-    /// The worktree path is compared as it is given, so callers must build it
-    /// the same way every time, from [`NookDir::worktrees`].
+    /// The worktree path is compared as it is given, so callers must build it the same way every
+    /// time, from [`NookDir::worktrees`].
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
         self.add_task(|_, id| Ok(init(id)))
     }
 
-    /// Creates a task that needs the tasks in `after` and is expected to change the files in
-    /// `scope`, like [`EventStore::create_task`], and decides in the same transaction whether
-    /// it may start. `init` is also given [`Trigger::RunWaiting`] if one of those tasks is not
-    /// done. It is given [`Trigger::Run`] if the task `talks`, or if nothing holds it back
-    /// and no task is queued, and otherwise [`Trigger::RunAtLimit`] with what holds it back,
-    /// so a new task never overtakes a queued one.
+    /// Decides in the same transaction whether the task may start. `init` also gets
+    /// [`Trigger::RunWaiting`] if a task in `after` is not done, [`Trigger::Run`] if the task
+    /// `talks`, or if nothing holds it back and no task is queued, and otherwise
+    /// [`Trigger::RunAtLimit`] with what holds it back, so a new task never overtakes a queued one.
     pub fn request_task(
         &mut self,
         limits: &Limits,
@@ -630,8 +579,7 @@ impl EventStore {
         self.request_blocked_task(limits, talks, after, &[], scope, init)
     }
 
-    /// Creates a task like [`EventStore::request_task`] whose issue `blocked_by` blocks. It
-    /// waits for them too.
+    /// Like [`EventStore::request_task`]. The task waits for the issues in `blocked_by` too.
     pub(crate) fn request_blocked_task(
         &mut self,
         limits: &Limits,
@@ -677,11 +625,9 @@ impl EventStore {
         Ok(task.expect("the task was created"))
     }
 
-    /// Changes the priority of a task that waits to start, what it waits for, or its agent,
-    /// which has to be one that can run it. The task is queued in the same transaction if all
-    /// that it still needs is done, and waits again if something is not. Nothing is recorded if
-    /// that is how the task already is, unless `change` names the priority that the task has
-    /// from a label, which then stays.
+    /// Queues the task in the same transaction if all that it still needs is done, or lets it wait
+    /// again. Nothing is recorded if the task is so already, unless `change` names the priority
+    /// that it has from a label, which then stays.
     pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
         let has_other_agent = match change.agent.as_deref() {
             Some(agent) => self.history(id)?.agent() != Some(agent),
@@ -699,10 +645,9 @@ impl EventStore {
         changed.map_or_else(|| self.task(id), Ok)
     }
 
-    /// Records which issues block that of the task `id`, if the task still
-    /// [follows](Task::follows_blockers) them. It starts to wait or stops as in
-    /// [`EventStore::reschedule`]. If tasks would need each other then, nothing is recorded,
-    /// and the circle is returned.
+    /// Changes this only if the task still [follows](Task::follows_blockers) the issues. It starts
+    /// to wait or stops as in [`EventStore::reschedule`]. If tasks would need each other then,
+    /// nothing is recorded, and the circle is returned.
     pub(crate) fn record_blockers(
         &mut self,
         id: TaskId,
@@ -720,14 +665,12 @@ impl EventStore {
         Ok(circle)
     }
 
-    /// Moves the queued task that is [first](queue::rank) to Preparing and returns
-    /// it, or returns `None` if none may start. While one of the `limits` is reached, only a
-    /// conversation may, and so it is for a task that may change the same files as one that
-    /// runs. No task may while one that it needs is not done.
+    /// Moves the [first](queue::rank) queued task to Preparing, or returns `None` if none may
+    /// start. While one of the `limits` is reached, only a conversation may.
     ///
-    /// All of it is decided in the transaction that changes the state, so callers
-    /// on other connections cannot exceed the limits of the project together, and a task that
-    /// is cancelled meanwhile is not started.
+    /// All of it is decided in the transaction that changes the state, so callers on other
+    /// connections cannot exceed the limits together, and a task that is cancelled meanwhile is not
+    /// started.
     pub fn start_next(&mut self, limits: &Limits) -> Result<Option<Task>, Error> {
         self.append(|tasks| {
             let next = tasks.next_to_start(limits);
@@ -744,19 +687,15 @@ impl EventStore {
         })
     }
 
-    /// Moves a task from `change.from` to `change.to`.
-    ///
-    /// The store does not judge whether the transition is allowed; it only
-    /// checks that the task is still in `change.from`, so that a change made
-    /// from an outdated view of the task is rejected. Only a task that is given up before it
-    /// starts can have moved between Waiting and Queued meanwhile. The change is then recorded
-    /// from the state in which it is now.
+    /// The store does not judge whether the transition is allowed; it only checks that the task is
+    /// still in `change.from`. Only a task that is given up before it starts can have moved between
+    /// Waiting and Queued meanwhile. The change is then recorded from the state in which it is now.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
         self.change_state_after(id, Vec::new(), change)
     }
 
-    /// Moves a task like [`EventStore::change_state`], and records the `events` before the change in
-    /// the same transaction.
+    /// Like [`EventStore::change_state`], with the `events` before the change in the same
+    /// transaction.
     pub(crate) fn change_state_after(
         &mut self,
         id: TaskId,
@@ -766,9 +705,8 @@ impl EventStore {
         self.change_state_within(id, events, |_| Ok(change))
     }
 
-    /// Moves a task like [`EventStore::change_state`], and checks in the same
-    /// transaction that nothing holds it back before it moves. The `events` come before the
-    /// change.
+    /// Like [`EventStore::change_state`], and checks in the same transaction that nothing holds the
+    /// task back. The `events` come before the change.
     pub fn change_state_in_slot(
         &mut self,
         id: TaskId,
@@ -786,8 +724,8 @@ impl EventStore {
         })
     }
 
-    /// Closes a task like [`EventStore::change_state`], and records in the same transaction what
-    /// GitHub said about the merge, if that is new.
+    /// Records what GitHub said about the merge, if that is new, in the same transaction as
+    /// [`EventStore::change_state`].
     pub(crate) fn record_merged(
         &mut self,
         id: TaskId,
@@ -798,11 +736,9 @@ impl EventStore {
         self.change_state_after(id, observed.into_iter().collect(), change)
     }
 
-    /// Moves a task that has ended like [`EventStore::change_state`], and decides
-    /// in the same transaction whether it may start, as
-    /// [`EventStore::request_task`] does. `talks` is whether the new run is a
-    /// conversation, and `init` is given what keeps it from starting, if anything does. The `events`
-    /// come before the change.
+    /// Decides in the same transaction whether the task may start, as [`EventStore::request_task`]
+    /// does. `talks` is whether the new run is a conversation, and `init` gets what keeps it from
+    /// starting. The `events` come before the change.
     pub fn request_retry(
         &mut self,
         id: TaskId,
@@ -822,7 +758,6 @@ impl EventStore {
         })
     }
 
-    /// Appends `events` and after them the change of the state that `init` returns.
     fn change_state_within(
         &mut self,
         id: TaskId,
@@ -832,8 +767,8 @@ impl EventStore {
         let task = self.append(|tasks| {
             let task = tasks.task(id)?;
             let mut change = init(tasks)?;
-            // Which of the two it is comes from other tasks, and they end also while the worktree
-            // of this one is removed. Whoever gives it up means both.
+            // Whether it is Waiting or Queued comes from other tasks, and they end also while this
+            // one is given up.
             if task.state.is_pending() && change.from.is_pending() && change.to.is_closed() {
                 change.from = task.state;
             }
@@ -852,7 +787,6 @@ impl EventStore {
         Ok(task.expect("the task is there"))
     }
 
-    /// Appends an event that does not change the state of the task.
     pub(crate) fn record(&mut self, id: TaskId, event: Event) -> Result<(), Error> {
         self.record_if(id, vec![event], |_| true)
     }
@@ -869,8 +803,7 @@ impl EventStore {
         Ok(())
     }
 
-    /// Records the event that `decide` makes for the task `id` as it is at that moment, or fails
-    /// as `decide` does. Returns the task as it is right after that.
+    /// `decide` gets the task as it is at that moment. Returns the task as it is right after that.
     pub(crate) fn record_checked(
         &mut self,
         id: TaskId,
@@ -903,41 +836,36 @@ impl EventStore {
         Ok(hold.filter(Hold::is_no_room))
     }
 
-    /// The current state of every task, ordered by ID.
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
         Ok(self.folded()?.tasks.values().cloned().collect())
     }
 
-    /// Every event of a task, oldest first. A task that does not exist has
-    /// no events.
+    /// The oldest is first. A task that does not exist has no events.
     pub fn events(&self, id: TaskId) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_TASK, [id.get()])
     }
 
-    /// At most `limit` events of the project that come after the event `seq`,
-    /// oldest first. Use 0 for `seq` to start at the first event.
+    /// Returns the events after `seq`, oldest first. 0 starts at the first event.
     pub fn events_after(&self, seq: u64, limit: usize) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_AFTER, params![seq, limit])
     }
 
-    /// Every event of the project with this `kind`, oldest first.
     pub(crate) fn events_of_kind(&self, kind: &str) -> Result<Vec<RecordedEvent>, Error> {
         read_events(&self.conn, &self.path, EVENTS_OF_KIND, [kind])
     }
 
-    /// The sequence number of the last event, or 0 if there is none.
+    /// The number is 0 if there is no event.
     pub fn last_seq(&self) -> Result<u64, Error> {
         Ok(self.folded()?.seq())
     }
 
-    /// Every task as it was after the event `seq`, by its ID.
+    /// Each task is as it was after the event `seq`.
     pub(crate) fn tasks_after(&self, seq: u64) -> Result<BTreeMap<TaskId, Task>, Error> {
         let mut folded = Folded::default();
         folded.take_all(&self.conn, &self.path, EVENTS_UP_TO, [seq])?;
         Ok(folded.tasks)
     }
 
-    /// The last event and every task as of it.
     pub fn snapshot(&self) -> Result<Snapshot, Error> {
         let folded = self.folded()?;
         Ok(Snapshot {
@@ -946,15 +874,14 @@ impl EventStore {
         })
     }
 
-    /// How many slots are in use: the number of tasks in Preparing, Running, or Verifying
-    /// that are no conversations.
+    /// Conversations use none.
     pub fn used_slots(&self) -> Result<u32, Error> {
         let used = hold::used_slots(&self.folded()?.tasks);
         Ok(u32::try_from(used).unwrap_or(u32::MAX))
     }
 
-    /// Refuses a run of the ended task `id` that takes a slot at once if something holds it back
-    /// now, for the reason that [`EventStore::change_state_in_slot`] would name.
+    /// Refuses a run that takes a slot at once, for the reason that
+    /// [`EventStore::change_state_in_slot`] would name.
     pub(crate) fn ensure_free(&self, limits: &Limits, id: TaskId) -> Result<(), Error> {
         let folded = self.folded()?;
         if let Some(stop) = &folded.stop {
@@ -966,8 +893,8 @@ impl EventStore {
         }
     }
 
-    /// What keeps the queued task `id` from starting besides the tasks that it needs and its
-    /// [closed pull request](Task::is_left_in_the_queue), if anything does.
+    /// Leaves out the tasks that it needs and its [closed pull
+    /// request](Task::is_left_in_the_queue).
     pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let task = folded.task(id)?;
@@ -1009,15 +936,12 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
     }
 }
 
-/// Sets up the connection, which has its lock then. Fails before that changes the database if
-/// this nook does not read it.
 fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
     conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
     has_schema(conn, path)?;
-    // SQLite does not call the busy handler when another connection is
-    // setting up the WAL, which it does whenever the last connection of a
-    // database has closed and a new one opens. Opens at the same moment,
-    // such as a subscription's and the scheduler's, would then fail.
+    // SQLite does not call the busy handler when another connection is setting up the WAL, which it
+    // does whenever the last connection of a database has closed and a new one opens. Opens at the
+    // same moment would then fail.
     let deadline = Instant::now() + BUSY_TIMEOUT;
     let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
     let mode: String = loop {
@@ -1040,13 +964,12 @@ fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
     }
     conn.pragma_update(None, "synchronous", "full")
         .in_db(path)?;
-    // The switch to WAL of a new database ends without a lock, and only the next read takes it.
+    // The switch to WAL of a new database ends without a lock.
     has_schema(conn, path).map(drop)
 }
 
 fn begin(conn: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
-    // The one in memory of a project without a database has no other connection, and refuses a
-    // transaction that is to write, although most look first whether there is the task.
+    // The database in memory of a project without one refuses a transaction that is to write.
     let is_in_memory = conn.path().is_none_or(str::is_empty);
     conn.transaction_with_behavior(if is_in_memory {
         TransactionBehavior::Deferred
@@ -1089,7 +1012,6 @@ fn decode(kind: &str, data: &str) -> serde_json::Result<Event> {
     serde_json::from_str(&format!(r#"{{"kind":{kind},"data":{data}}}"#))
 }
 
-/// A row of the table of events, whose event may not be readable.
 struct StoredEvent {
     seq: u64,
     task: TaskId,
@@ -1117,8 +1039,7 @@ impl StoredEvent {
     }
 }
 
-/// Gives `take` the events that the query `sql` selects with `params`, in the order of the
-/// query, which is that of their sequence numbers.
+/// The events come in the order of the query, which is that of their sequence numbers.
 fn each_event(
     conn: &Connection,
     path: &Path,
@@ -1175,8 +1096,8 @@ impl<T> InDatabase<T> for rusqlite::Result<T> {
     }
 }
 
-/// The advice about an error that trying again does not end, or nothing for another one,
-/// such as a full disk.
+/// The advice for an error that trying again does not end. Empty for another one, such as a full
+/// disk.
 fn if_unreadable(source: &rusqlite::Error, database: &Path) -> String {
     let is_unreadable = matches!(
         source.sqlite_error_code(),

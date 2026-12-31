@@ -1,11 +1,9 @@
-//! Writing the state of each task to the issue that it was made from, if `[github.issues]`
-//! says so. [`crate::records::issue::report`] has what is written.
+//! Writing the state of each task to the issue that it was made from, if `[github.issues]` says so.
 //!
-//! Every round compares what the issue of each task is to say with what was written there last.
-//! So a state that lasts shorter than a round is left out, and nothing is remembered over a
-//! restart but [that text](crate::records::store). Nothing here changes a task. If GitHub does not
-//! take something, the details of the task say why, and it is tried again after longer and longer
-//! pauses, for each task on its own.
+//! Every round compares what the issue is to say with what was written there last. So a state that
+//! lasts shorter than a round is left out, and nothing is remembered over a restart but [that
+//! text](crate::records::store). If GitHub does not take something, it is tried again after longer
+//! and longer pauses, for each task on its own.
 //!
 //! This has a loop of its own, so that a slow answer holds up neither a merge nor a push.
 
@@ -32,7 +30,6 @@ type Key = (ProjectName, TaskId);
 /// An issue: its repository in small letters, and its number.
 type IssueKey = (String, u64);
 
-/// The tasks that were made from issues, of every project.
 #[derive(Debug, Default)]
 struct Sharers {
     /// Each task with its issue, by the repository in the address of that.
@@ -52,8 +49,8 @@ impl IssuePlace {
     }
 }
 
-/// Which names in small letters mean the same repository, because GitHub said so to a task.
-/// Another task may know the repository only by its older name, or only by its newer one.
+/// Which names in small letters mean the same repository, because GitHub said so to a task. Another
+/// task may know only the older or only the newer name.
 #[derive(Debug, Default)]
 struct Names(HashMap<String, String>);
 
@@ -66,7 +63,6 @@ impl Names {
         }
     }
 
-    /// The one name that stands for all that mean the same as `name`.
     fn of(&self, name: &str) -> String {
         let mut name = name.to_ascii_lowercase();
         while let Some(next) = self.0.get(&name) {
@@ -76,17 +72,16 @@ impl Names {
     }
 }
 
-/// What is known from one round to the next.
 #[derive(Debug, Default)]
 struct Memory {
     paces: HashMap<Key, Pace>,
-    /// The signals of the tasks in Needs review, so that their events are not read each time.
+    /// Kept so that the events of the tasks in Needs review are not read each time.
     signals: HashMap<Key, Signals>,
 }
 
 impl Memory {
-    /// Takes over what was known `before` about the tasks of `project`, which could not be read
-    /// in this round. So the pauses do not begin again.
+    /// The tasks of `project` could not be read in this round. What was known `before` stays, so
+    /// that the pauses do not begin again.
     fn keep(&mut self, before: &Self, project: &ProjectName) {
         let is_of_project = |key: &Key| key.0 == *project;
         let paces = before.paces.iter().filter(|(key, _)| is_of_project(key));
@@ -105,11 +100,10 @@ struct Pace {
     pause: u32,
 }
 
-/// The signals with which a task came to Needs review.
 #[derive(Debug, Clone)]
 struct Signals {
-    /// The event that brought it there, and when. A project that was removed and added again
-    /// can have another task with the same number and the same event.
+    /// A project that was removed and added again can have another task with the same number and
+    /// the same event.
     since: (u64, SystemTime),
     kinds: Vec<SignalKind>,
 }
@@ -120,7 +114,6 @@ struct Told {
     report: Option<IssueReport>,
 }
 
-/// An issue that does not say yet what it should.
 #[derive(Debug)]
 struct Job {
     key: Key,
@@ -128,13 +121,12 @@ struct Job {
     place: IssuePlace,
     change: Change,
     report: IssueReport,
-    /// Every task of the issue, also those of which nothing is written now.
+    /// Also has the tasks of the issue of which nothing is written now.
     sharers: Vec<Key>,
 }
 
 impl Scheduler {
-    /// Writes the states of the tasks of every project to their issues, with `interval` between
-    /// two rounds. Never returns.
+    /// Never returns.
     pub(crate) async fn report_to_issues(self, interval: Duration) {
         let mut memory = Memory::default();
         loop {
@@ -166,8 +158,7 @@ impl Scheduler {
         memory
     }
 
-    /// The issues that are to be written to in this round. `memory` keeps only what is about
-    /// tasks that still need it.
+    /// `memory` keeps only what is about tasks that still need it.
     fn issues_to_write(&self, memory: &mut Memory) -> Vec<Job> {
         let registry = match Registry::load(&self.0.nook) {
             Ok(registry) => registry,
@@ -180,9 +171,8 @@ impl Scheduler {
         let mut found = Vec::new();
         let mut all = Sharers::default();
         let mut knows_all = true;
-        // The numbers of the issues that have a task of which it is not known whether it needs a
-        // label. The repository can have been renamed since such a task heard of it, so it is
-        // not compared.
+        // The issues with a task of which it is not known whether it needs a label. The repository
+        // can have been renamed since such a task heard of it, so it is not compared.
         let mut unsure = HashSet::new();
         for project in registry.projects() {
             if self.look_for_database(&project.name).is_none() {
@@ -254,9 +244,8 @@ impl Scheduler {
         found
     }
 
-    /// The tasks of `project` that were made from issues, if there are some. Adds each of them to
-    /// those that share its issue. This reads only the database, so that they are known also if
-    /// the settings of the project cannot be read.
+    /// Reads only the database, so that the tasks are known also if the settings of the project
+    /// cannot be read.
     fn tasks_with_issue(
         &self,
         project: &ProjectName,
@@ -290,8 +279,8 @@ impl Scheduler {
         Ok((!all.is_empty()).then_some((store, all)))
     }
 
-    /// What the issues of these tasks of `project` are to say, also if they say it already.
-    /// `labels_of_issue` and `sharers` of the jobs are still empty.
+    /// Returns the jobs also for issues that say it already. Their `labels_of_issue` and `sharers`
+    /// are still empty.
     fn issues_of_project(
         &self,
         project: &ProjectName,
@@ -345,7 +334,6 @@ impl Scheduler {
         Ok(found)
     }
 
-    /// Takes the problem of an earlier try out of `report`, because nothing is to be written.
     fn forget_problem(&self, (project, id): &Key, report: &mut IssueReport) {
         if report.problem.take().is_none() || self.look_for_database(project) != Some(true) {
             return;
@@ -360,8 +348,7 @@ impl Scheduler {
         }
     }
 
-    /// Writes to one issue. Returns whether it says now what it should. If not, the details of
-    /// the task say why.
+    /// Returns whether the issue says now what it should. If not, the details of the task say why.
     fn write_issue(&self, job: Job) -> bool {
         let Job {
             key: (project, id),
@@ -407,8 +394,8 @@ impl Scheduler {
         written.is_ok() && report.problem.is_none()
     }
 
-    /// Lets the reports of `tasks` count `label` as not set, because it is about to be removed
-    /// from their issue. So one that needs it later sets it again.
+    /// The `label` is about to be removed from the issue of `tasks`, so one that needs it later
+    /// sets it again.
     fn doubt_label(&self, tasks: &[Key], label: Label) -> Result<(), Error> {
         for (project, id) in tasks {
             // That of a project that was removed is empty. If nobody can tell, the label stays.
@@ -447,9 +434,9 @@ fn signals_of(
     Ok(kinds)
 }
 
-/// What is known of the signals of the task `id` after this `error`. An event that cannot be read
-/// is about this task alone, and that it needs a review is still known. Any other error can be
-/// over in the next round, and until then the issue keeps the reasons that it has.
+/// An event that cannot be read is about this task alone, and that it needs a review is still
+/// known. Any other error can be over in the next round, and until then the issue keeps the reasons
+/// that it has.
 fn without_reasons(id: TaskId, error: Error) -> Result<Vec<SignalKind>, Error> {
     if matches!(error, Error::EventStore { .. }) {
         return Err(error);

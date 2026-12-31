@@ -1,5 +1,3 @@
-//! Every stop and start of a task, in its details.
-
 use nook_client::clock::TimeZone;
 use nook_protocol::config::OnFail;
 use nook_protocol::timeline::{By, Entry, Timeline, What};
@@ -9,7 +7,6 @@ use crate::app::App;
 use crate::reader::{Read, Results, Source};
 use crate::theme::Scheme;
 
-/// An entry that is so many minutes old.
 pub(crate) fn past(minutes: u64, what: What, reason: Option<&str>) -> Entry {
     let by = match what {
         What::Retried => Some(By::Nook),
@@ -26,8 +23,7 @@ pub(crate) fn past(minutes: u64, what: What, reason: Option<&str>) -> Entry {
     }
 }
 
-/// A task that Nook retried twice and resumed after the limit of its plan, and that the user
-/// approved then. It is 13:00 where the user is.
+/// It is 13:00 where the user is.
 fn retried_twice() -> Timeline {
     Timeline {
         stops: 3,
@@ -49,8 +45,7 @@ fn retried_twice() -> Timeline {
     }
 }
 
-/// So many stops, each with a retry by the user, one an hour and the last one an hour ago, with a
-/// reason that needs several lines.
+/// One stop an hour, the last one an hour ago, with a reason that needs several lines.
 pub(crate) fn many_stops(stops: u32) -> Timeline {
     let reason =
         "test: exit code 101, lint: exit code 1, end to end on Linux: did not finish in 45m";
@@ -68,7 +63,7 @@ pub(crate) fn many_stops(stops: u32) -> Timeline {
     }
 }
 
-/// A task that passed, and its results, which count so many stops.
+/// The results count so many stops.
 pub(crate) fn has_stopped(stops: u32) -> (Task, Results) {
     let overview = Task {
         previous_state: Some(TaskState::NeedsReview),
@@ -81,7 +76,6 @@ pub(crate) fn has_stopped(stops: u32) -> (Task, Results) {
     (overview, results)
 }
 
-/// The details of that task with the history chosen, which was not read yet.
 pub(crate) fn history_chosen(scheme: Scheme, size: (u16, u16), stops: u32) -> App {
     let (overview, results) = has_stopped(stops);
     let mut app = app(scheme, vec![overview]);
@@ -92,7 +86,6 @@ pub(crate) fn history_chosen(scheme: Scheme, size: (u16, u16), stops: u32) -> Ap
     app
 }
 
-/// Does what the reader does for the history.
 pub(crate) fn give_history(app: &mut App, history: Result<Timeline, String>) {
     let wanted = app.wanted().expect("the details are open");
     assert_eq!(wanted.source, Some(Source::History));
@@ -114,7 +107,7 @@ pub(crate) fn history_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     ]
 }
 
-/// The third size is one where the reason of an entry goes to the next line.
+/// In the third size, the reason of an entry goes to the next line.
 #[test]
 fn the_history_has_every_stop_and_start_in_a_wide_and_in_a_narrow_terminal() {
     crate::golden::golden_screens_at(&[(80, 24), (120, 34), (60, 24)], history_screens);

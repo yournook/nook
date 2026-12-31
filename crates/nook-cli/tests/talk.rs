@@ -1,5 +1,4 @@
-//! Tests of conversations with an interactive agent in the terminal UI, on a
-//! pseudo-terminal, against a real daemon and fake agents.
+//! Tests of conversations with an interactive agent in the terminal UI.
 
 mod common;
 
@@ -18,8 +17,7 @@ use nook_test_support::{
 const SIZE: (u16, u16) = (40, 132);
 
 impl Project {
-    /// `script` is what the agent runs. `$records` in it is a directory outside of
-    /// the worktree.
+    /// In `script`, `$records` is a directory outside of the worktree.
     fn new(script: &str) -> Self {
         let home = TempHome::new();
         let records = home.path().join("records");
@@ -42,7 +40,6 @@ auto = false
         Self::create(home, &[], &settings)
     }
 
-    /// Starts the terminal UI, and from there a task with a conversation.
     fn talk(&self) -> Terminal {
         let options = TerminalOptions::default().size(SIZE.0, SIZE.1);
         let options = options.env("COLORTERM", "truecolor");
@@ -55,18 +52,15 @@ auto = false
         self.path("records").join(name)
     }
 
-    /// Writes the record `name`, for which something waits.
     fn release(&self, name: &str) {
         fs::write(self.record(name), "").expect("the file is written");
     }
 
-    /// The record `name`, once it is there.
     fn recorded(&self, name: &str) -> Vec<u8> {
         wait_until(LONG, || fs::read(self.record(name)))
     }
 }
 
-/// Starts a task with a conversation in the dialog for a new task.
 fn begin(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "No open tasks.");
     terminal.send(b"n");
@@ -108,7 +102,6 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     assert_eq!(fixture.repo.git(&show).trim(), "two");
 }
 
-/// An agent that waits for the record `name`, as a line of its script.
 fn wait_for(name: &str) -> String {
     wait_until_exists(&format!("\"$records/{name}\"")) + "\n"
 }
@@ -238,7 +231,6 @@ fn each_change_of_the_agent_is_shown_without_a_key() {
     terminal.wait_for_text(LONG, "+again");
     terminal.wait_for_text(LONG, "M nook.toml  +1 -0");
 
-    // What is committed stays, and goes on from there.
     fixture.release("commit");
     wait_until(LONG, || {
         let commits = fixture.repo.git(&["rev-list", "--count", "main..nook/1"]);
@@ -334,13 +326,12 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
     assert_eq!(fixture.task(1).state, TaskState::Error);
 }
 
-/// What the mouse does at the cell (`x`, `y`) of the area of the agent.
+/// The cell (`x`, `y`) is in the area of the agent.
 fn mouse(button: u8, (x, y): (u16, u16), end: char) -> Vec<u8> {
     // The area begins in the cell (6, 6), and the terminal counts from 1.
     format!("\x1b[<{button};{};{}{end}", x + 7, y + 7).into_bytes()
 }
 
-/// How often `terminal` was told to write its clipboard.
 fn clipboard_writes(terminal: &Terminal) -> usize {
     let output = terminal.output();
     let writes = output.windows(5).filter(|bytes| *bytes == b"\x1b]52;");

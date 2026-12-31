@@ -1,12 +1,8 @@
-//! Starting a task only while the machine has room for it, see [`crate::system::room`].
-//!
-//! What the machine lacks is one more thing that holds back the queued tasks, see
-//! [`crate::records::hold`]. It is measured each time something could start, so nothing about it is
-//! recorded, and a restarted daemon finds it out by itself.
+//! What the machine lacks is measured each time something could start, so nothing about it is
+//! recorded, see [`crate::system::room`].
 //!
 //! Nothing tells Nook that there is room again. So [`Scheduler::wait_for_room`] looks again from
-//! time to time, but only while a task waits for it. If the disk with the worktrees is short, it
-//! first makes room: it removes what tasks left behind, and then build output that nobody uses.
+//! time to time, but only while a task waits for it.
 
 #[cfg(test)]
 mod tests;
@@ -27,16 +23,14 @@ use crate::records::task::TaskId;
 use crate::repository::project::{Project, ProjectName};
 use crate::system::room::{Place, Room, ShortDisk};
 
-/// After this time, Nook tries again to make room although no task has ended meanwhile. A person can
-/// have closed a program that kept something in use.
+/// Nook tries again although no task has ended meanwhile: a person can have closed a program that
+/// kept something in use.
 const MAKE_ROOM_AGAIN: Duration = Duration::from_mins(10);
 
-/// The projects in which something waits only for room, and what the machine lacks for them.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Held {
-    /// Those with queued tasks that wait.
     queued: BTreeMap<ProjectName, Hold>,
-    /// Those with a task that Nook wants to update before it pushes it. Such a task is not queued.
+    /// The projects with a task to update before a push. Such a task is not queued.
     updates: BTreeMap<ProjectName, Hold>,
 }
 
@@ -60,29 +54,28 @@ pub(super) struct Short {
 }
 
 impl Short {
-    /// What holds back the next task. Without space on the disk, it would fail for sure. For memory
-    /// it waits only if something of Nook works that may give some back, because memory that others
-    /// use may never come back.
+    /// Without space on the disk, the task would fail for sure. For memory it waits only if
+    /// something of Nook works that may give some back, because memory that others use may never
+    /// come back.
     pub(super) fn hold(&self) -> Option<Hold> {
         let memory = self.memory.as_ref().filter(|room| room.is_at_work());
         { self.disk.clone() }.or_else(|| memory.map(|_| Hold::Memory))
     }
 
-    /// The hold for the disk, which a person who starts a conversation is told of.
+    /// A person who starts a conversation is told of a full disk.
     pub(super) fn disk(&self) -> Option<&Hold> {
         self.disk.as_ref()
     }
 }
 
-/// Whether Nook has files on one of the disks that are short, which it may be able to remove.
 fn has_files_of_nook(hold: &Hold) -> bool {
     let is_of_nook = |disk: &ShortDisk| disk.place != Place::Repository;
     matches!(hold, Hold::Disk { disks, .. } if disks.iter().any(is_of_nook))
 }
 
 impl Scheduler {
-    /// Finds out what the machine lacks for a task of `project`. That can take a moment, so it must
-    /// be called where it may block, and before `running` is locked.
+    /// This can take a moment, so it must be called where it may block, and before `running` is
+    /// locked.
     pub(super) fn measure(&self, project: &Project, config: &Config) -> Short {
         let room = self.0.supervisor.room();
         let min = config.min_free_disk;
@@ -103,8 +96,7 @@ impl Scheduler {
         self.0.held.subscribe()
     }
 
-    /// Remembers what the machine lacks for the queued tasks of `project`, or that they do not wait
-    /// for room.
+    /// `hold` is `None` if the tasks do not wait for room.
     pub(super) fn note_held(&self, project: &ProjectName, hold: Option<Hold>) {
         self.0.held.send_if_modified(|held| {
             if held.queued.get(project) == hold.as_ref() {
@@ -118,10 +110,8 @@ impl Scheduler {
         });
     }
 
-    /// Refuses to run the task `id` of `project` again if there is no room for it. This is asked
-    /// before anything is made for the run, because that would need room too, each time that it is
-    /// tried. If something else holds the task back as well, that is the reason, as for a task that
-    /// waits.
+    /// This is asked before anything is made for the run, because that would need room too, each
+    /// time that it is tried. If something else holds the task back as well, that is the reason.
     pub(super) fn ensure_room(
         &self,
         project: &Project,
@@ -139,9 +129,8 @@ impl Scheduler {
         free.inspect_err(|error| self.note_refused(&project.name, error))
     }
 
-    /// Remembers that Nook could not update a task of `project` before a push because of `hold`.
-    /// If that is a lack of room, [`Scheduler::wait_for_room`] tells when it is over. The end of a
-    /// run or a decision tells the rest.
+    /// [`Scheduler::wait_for_room`] tells when a lack of room is over. The end of a run or a
+    /// decision tells the rest.
     pub(super) fn note_refused_update(&self, project: &ProjectName, hold: Hold) {
         if hold.is_no_room() {
             self.0.held.send_modify(|held| {
@@ -150,8 +139,7 @@ impl Scheduler {
         }
     }
 
-    /// Lets Nook push again in each project where an update was refused and there is room now, and
-    /// forgets those where nothing is left to push. Must be called where it may block.
+    /// Must be called where it may block.
     fn look_at_updates(&self) {
         let refused: Vec<_> = self.0.held.borrow().updates.keys().cloned().collect();
         for project in refused {
@@ -173,8 +161,7 @@ impl Scheduler {
         }
     }
 
-    /// Makes room soon after the checks of a task of `project` were refused with `error` because
-    /// there is too little.
+    /// Makes room soon if `error` is a lack of it.
     pub(super) fn note_refused(&self, project: &ProjectName, error: &Error) {
         if let Error::HeldBack { hold } = error
             && hold.is_no_room()
@@ -183,13 +170,13 @@ impl Scheduler {
         }
     }
 
-    /// Forgets the projects that wait for room no more, except those in `looked_at`, for which that
-    /// is known. The caller has locked `running`, so nobody asks for a task meanwhile.
+    /// The projects in `looked_at` stay, for which it is known. The caller has locked `running`, so
+    /// nobody asks for a task meanwhile.
     pub(super) fn forget_held(&self, _: &Running, looked_at: &[ProjectName]) {
         let held = self.0.held.borrow().queued.clone();
         for project in held.keys().filter(|name| !looked_at.contains(name)) {
-            // While its settings cannot be read, or the store fails, for example on the full disk,
-            // its tasks still wait, and nothing else would look at them again.
+            // While the store of a project fails, for example on the full disk, its tasks still
+            // wait, and nothing else would look at them again.
             let queued = self.open_store(project).and_then(|it| it.has_queued());
             if !queued.unwrap_or(true) {
                 self.note_held(project, None);
@@ -197,11 +184,9 @@ impl Scheduler {
         }
     }
 
-    /// While a task waits for room, makes some if it can, and starts the queued tasks and the
-    /// updates before a push each time `interval` has passed. Never returns.
+    /// Works only while a task waits for room. Never returns.
     pub(crate) async fn wait_for_room(self, interval: Duration) {
         let mut held = self.held();
-        // The end of a task may leave something to remove.
         let mut ended = self.0.ended.subscribe();
         let mut last_try: Option<Instant> = None;
         loop {
@@ -215,7 +200,6 @@ impl Scheduler {
                 ended.mark_unchanged();
                 last_try = Some(Instant::now());
                 let this = self.clone();
-                // A panic is already reported by the panic hook.
                 let _ = spawn_blocking(move || this.make_room()).await;
             } else {
                 sleep(interval).await;
@@ -226,8 +210,8 @@ impl Scheduler {
         }
     }
 
-    /// Removes what nobody needs until the disk with the worktrees has enough room for the projects
-    /// that wait. Must be called where it may block, with a Tokio runtime.
+    /// Stops once the disk with the worktrees has enough room for the projects that wait. Must be
+    /// called where it may block, with a Tokio runtime.
     fn make_room(&self) {
         self.remove_left_behind();
         let held = self.0.held.borrow().clone();

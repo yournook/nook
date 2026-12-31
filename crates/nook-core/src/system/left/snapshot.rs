@@ -1,5 +1,4 @@
-//! What runs at one moment, to find out for many tasks which of them left something without
-//! asking the system for each one.
+//! What runs at one moment, to find out for many tasks at once which of them left something.
 
 use std::collections::HashMap;
 use std::io;
@@ -11,7 +10,7 @@ use super::stop::{Owner, Running};
 #[cfg(target_os = "linux")]
 use super::stop::{running, working_dirs};
 
-/// A signal needs a new look, because the ID of a process can be that of another one by then.
+/// Not for a signal, because an ID can be that of another process by then.
 pub(crate) struct Snapshot {
     running: Vec<Running>,
     dirs: HashMap<u32, PathBuf>,
@@ -29,13 +28,11 @@ impl Snapshot {
         Ok(Self { running, dirs })
     }
 
-    /// Wherever it works.
     pub(crate) fn has_any_of(&self, owner: &Owner) -> bool {
         self.running.iter().any(|running| owner.owns(running))
     }
 
-    /// The IDs of the processes that work in `dir`, a path without links, but do not provably
-    /// belong to `owner`.
+    /// `dir` is a path without links. The processes that provably belong to `owner` are left out.
     pub(crate) fn others_in(&self, dir: &Path, owner: &Owner) -> Vec<u32> {
         let works_there = |running: &&Running| {
             let works_in = self.dirs.get(&running.process.pid);

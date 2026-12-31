@@ -1,5 +1,3 @@
-//! Where a person sees what happened.
-
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -9,18 +7,15 @@ use serde::{Deserialize, Serialize};
 pub enum Place {
     /// The log of a step of the task, or of a check on GitHub.
     Log {
-        /// What people call the step or the check.
         name: String,
         /// The run of the task, counted from 1. `None` for a check on GitHub.
         run: Option<u32>,
-        /// Its files. A step has one for the standard output and one for the standard error.
+        /// A step has one for the standard output and one for the standard error.
         files: Vec<PathBuf>,
     },
-    /// A file that the task changed.
     File {
         /// The path in the repository.
         path: String,
-        /// The line, if it is about one.
         line: Option<u32>,
     },
     /// The last message of the agent, with its note if it left one.
@@ -28,12 +23,12 @@ pub enum Place {
         /// The run of the agent, counted from 1.
         run: u32,
     },
-    /// What the task changed.
     Diff,
     /// The page of its pull request, or of a check of that.
-    Page { url: String },
+    Page {
+        url: String,
+    },
     Worktree {
-        /// The directory.
         path: PathBuf,
     },
 }

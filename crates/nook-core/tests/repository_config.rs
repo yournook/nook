@@ -1,5 +1,3 @@
-//! The `nook.toml` of this repository, with which Nook is developed.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,12 +5,11 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-/// The commands that only CI runs.
 const ONLY_IN_CI: [&str; 13] = [
-    // Starts a daemon for each case, and would slow down every task.
+    // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     "test \"$LINT $TEST\" = \"success success\"",
-    // The mutation tests, which are too slow for the machine of a developer.
+    // The mutation tests are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.py build 'HEAD^1'",
     "scripts/mutants.py reach \"$PART/6\"",
@@ -31,7 +28,7 @@ const ONLY_IN_CI: [&str; 13] = [
     "bash formal/ci.sh \"$BASE\"",
 ];
 
-/// The tests that run with the oldest Git that Nook supports.
+/// Runs with the oldest Git that Nook supports.
 const WITH_THE_OLDEST_GIT: &str = "cargo test -p nook-cli -p nook-core -p nook-presets --locked";
 
 fn root() -> PathBuf {
@@ -110,13 +107,11 @@ fn the_gates_are_the_commands_of_ci() {
         .chain(ONLY_IN_CI)
         .collect();
     in_ci.sort_unstable();
-    // Some jobs run the same commands.
     in_ci.dedup();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
 }
 
-/// Otherwise nobody would find out that a crate does not work with it.
 #[test]
 fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
     fn starts_git(dir: &Path) -> bool {
@@ -127,7 +122,6 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
                 return starts_git(&path);
             }
             let text = fs::read_to_string(&path).unwrap_or_default();
-            // The word alone is also in texts, such as those that nook-shell takes apart.
             ["Command::new(\"git\")", "TestRepo::init("]
                 .iter()
                 .any(|start| text.contains(start))
@@ -141,7 +135,6 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
             .file_name()
             .expect("it has a name")
             .to_string_lossy();
-        // It only helps other tests.
         let is_part_of_nook = name != "nook-test-support";
         let tests = package.join("tests");
         let in_tests = tests.is_dir() && starts_git(&tests);
@@ -156,7 +149,7 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
     assert_eq!(tested, names);
 }
 
-/// Otherwise nobody would find out that no test notices wrong code in there.
+/// No test would notice wrong code in what they leave out.
 #[test]
 fn the_mutation_tests_leave_out_only_what_is_decided() {
     let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
@@ -169,7 +162,6 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
         let paths = list.lines().map(|line| line.trim().trim_end_matches(','));
         paths.map(|path| path.trim_matches('"')).collect()
     };
-    // What decides about a task, a process, a file, or a request is tried.
     for path in list("SHOWN") {
         let name = path.trim_end_matches("/**");
         assert!(root().join(name).exists(), "{path}");
@@ -253,7 +245,6 @@ fn the_licenses_are_collected_for_the_targets_of_the_release() {
     assert_eq!(targets, built);
 }
 
-/// Otherwise only the workflow of a release would find it.
 #[test]
 fn the_licenses_name_every_crate_with_c_code() {
     let read = |path: &str| fs::read_to_string(root().join(path)).expect("the file exists");
@@ -280,8 +271,7 @@ fn the_licenses_name_every_crate_with_c_code() {
     }
 }
 
-/// A file that `tests/all/main.rs` does not name is not compiled, and its tests
-/// never run.
+/// A file that `tests/all/main.rs` does not name is not compiled.
 #[test]
 fn every_test_file_belongs_to_a_test_binary() {
     for name in ["nook-cli", "nook-core"] {
@@ -302,19 +292,18 @@ fn every_test_file_belongs_to_a_test_binary() {
     }
 }
 
-/// The clients of the daemon and what they share with it, with what none of them may depend on, also
-/// not in their tests. Otherwise a change to the daemon rebuilds them, and a client could read the
-/// database or the files of the daemon, which can be on another machine.
+/// The clients of the daemon and what they share with it, and what none of them may depend on, also
+/// not in their tests. With it, a change to the daemon would rebuild them, and a client could read
+/// the files of the daemon, which can be on another machine.
 const WITHOUT_THE_DAEMON: ([&str; 3], [&str; 3]) = (
     ["nook-protocol", "nook-client", "nook-tui"],
     ["nook-core", "rusqlite", "tokio"],
 );
 
-/// What reaches files, processes, and the system. Nothing in `nook-protocol` does.
+/// Nothing in `nook-protocol` reaches files, processes, or the system.
 const REACHES_THE_SYSTEM: [&str; 4] = ["nix", "pty-process", "rustix", "tempfile"];
 
-/// The packages of a lock file, each with what it depends on. A lock file does not tell what is only
-/// for tests.
+/// Each package with what it depends on. A lock file does not tell what is only for tests.
 fn dependencies_in(lock: &str) -> BTreeMap<String, Vec<String>> {
     let lock: toml::Table = lock.parse().expect("it is TOML");
     let packages = lock["package"].as_array().expect("there are packages");
@@ -330,7 +319,6 @@ fn dependencies_in(lock: &str) -> BTreeMap<String, Vec<String>> {
     all
 }
 
-/// The way from the package `from` to one of `to`, if it depends on one.
 fn way_to(all: &BTreeMap<String, Vec<String>>, from: &str, to: &[&str]) -> Option<Vec<String>> {
     let mut ways = vec![vec![from.to_owned()]];
     let mut seen = BTreeSet::new();
@@ -354,7 +342,6 @@ fn way_to(all: &BTreeMap<String, Vec<String>>, from: &str, to: &[&str]) -> Optio
 fn no_client_depends_on_the_daemon() {
     let lock = fs::read_to_string(root().join("Cargo.lock")).expect("the file exists");
     let mut all = dependencies_in(&lock);
-    // The terminal for the tests, which has tokio.
     let for_tests = all.get_mut("nook-test-support").expect("it is there");
     for_tests.retain(|on| on != "pty-process");
     let (clients, forbidden) = WITHOUT_THE_DAEMON;
@@ -369,7 +356,6 @@ fn no_client_depends_on_the_daemon() {
     for name in REACHES_THE_SYSTEM {
         assert!(!own.iter().any(|on| on == name), "nook-protocol has {name}");
     }
-    // So the names above are those of packages that there are.
     for name in forbidden.iter().chain(&REACHES_THE_SYSTEM) {
         assert!(way_to(&all, "nook-cli", &[name]).is_some(), "{name}");
     }
@@ -400,7 +386,7 @@ fn a_way_to_the_daemon_is_found_through_other_packages() {
 }
 
 /// The parts of `std` and the methods with which `code` could reach files, processes, or another
-/// machine, or wait. They need no dependency.
+/// machine, or wait.
 fn reached_in(code: &str) -> Vec<&'static str> {
     let parts = ["fs", "process", "net", "thread", "os", "Instant"];
     let methods = [
@@ -419,7 +405,6 @@ fn reached_in(code: &str) -> Vec<&'static str> {
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"));
     let code = lines.collect::<Vec<_>>().join("\n");
-    // From each `std::` to the end of the path, or of the paths in braces.
     let after_std = code.split("std::").skip(1);
     let paths = after_std.map(|rest| rest.split([';', '(']).next().unwrap_or(rest));
     let is_in_a_word = |char: char| char.is_alphanumeric() || char == '_';

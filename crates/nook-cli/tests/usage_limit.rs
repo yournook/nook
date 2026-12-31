@@ -1,5 +1,5 @@
-//! Tests of an agent that stops at a usage limit, against a real daemon and a fake Claude Code
-//! or Codex that ends as the real one does.
+//! Tests of an agent that stops at a usage limit, with a fake Claude Code or Codex that ends as the
+//! real one does.
 
 mod common;
 
@@ -52,7 +52,6 @@ impl CliProject {
         Self { project, agent }
     }
 
-    /// Runs a task, which ends in an error, and returns what `nook status` says of all tasks.
     #[track_caller]
     fn run(&self) -> String {
         self.nook(&["run", "--wait", "do it"], 5);
@@ -90,7 +89,7 @@ fn an_agent_that_stops_at_a_limit_says_so_and_the_board_says_when_it_ends() {
     terminal.wait_for_text(LONG, "The usage limit ends Jan 1");
 }
 
-/// Claude Code stops at a limit that ends then, in Unix seconds, each time it runs.
+/// The limit ends at `end`, in Unix seconds.
 fn at_a_limit_until(end: &str) -> CliProject {
     let fixture = CliProject::new(Cli::ClaudeCode);
     let transcript = RECORDED.replace("1793595600", end);
@@ -130,7 +129,6 @@ fn a_person_keeps_a_task_from_resuming_and_can_still_resume_it() {
     let refused = "does not wait for the end of a usage limit";
     assert!(again.contains(refused), "{again}");
 
-    // It stops at the limit again, and that is a new one to wait for.
     fixture.nook(&["task", "resume", "1"], 0);
     fixture.wait_for(1, |task| {
         task["runs"] == 2 && task["next_start"]["why"] == "limit_over"
@@ -164,7 +162,6 @@ fn codex_that_stops_at_a_limit_says_so_too() {
     assert!(listed.contains("usage limit"), "{listed}");
     assert!(!listed.contains(FAILED), "{listed}");
 
-    // The fake agent does not answer the question for the usage.
     let terminal = fixture.open(&[], 40, 140);
     let expected = "codex  ! limit reached, no agent can work until Jan 1";
     terminal.wait_for_text(LONG, expected);

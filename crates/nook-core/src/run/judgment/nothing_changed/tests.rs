@@ -16,7 +16,6 @@ fn only_a_task_without_a_changed_file_has_changed_nothing() {
     };
     assert_eq!(facts(&changes, detect), [expected]);
 
-    // A changed file mode changes no line.
     changes.files.push(FileChange {
         path: "run.sh".to_owned(),
         is_new: false,

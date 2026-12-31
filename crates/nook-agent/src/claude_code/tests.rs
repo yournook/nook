@@ -19,7 +19,6 @@ fn limit(kind: LimitKind, name: &str, percent: u32, resets_at: u64, is_active: b
     }
 }
 
-/// Reads an answer with these `rate_limits`.
 fn with_limits(rate_limits: &Value) -> Result<Report, String> {
     read_report(&json!({ "rate_limits": rate_limits }))
 }

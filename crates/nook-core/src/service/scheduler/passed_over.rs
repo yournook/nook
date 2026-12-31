@@ -1,8 +1,6 @@
-//! The projects that were passed over when the queued tasks were started, because their database,
-//! their repository, or their settings could not be read, for example while a disk is away.
-//!
-//! What starts queued tasks, such as the end of another one, may never come again. So each project
-//! that was passed over is noted, and all is tried again until none is.
+//! The projects that were passed over when the queued tasks were started, because something of them
+//! could not be read, for example while a disk is away. What starts queued tasks may never come
+//! again, so all is tried again until none is noted.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -18,9 +16,7 @@ pub(super) struct PassedOver(Mutex<Notes>);
 
 #[derive(Debug, Default)]
 struct Notes {
-    /// How many times a project was passed over.
     count: u64,
-    /// The last count of each project, and why.
     projects: HashMap<ProjectName, (u64, String)>,
 }
 
@@ -29,7 +25,7 @@ impl PassedOver {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Notes that `project` was passed over. Returns whether it was not yet for this reason.
+    /// Returns whether the project was not yet noted for this reason.
     pub(super) fn add(&self, project: &ProjectName, why: &str) -> bool {
         let mut notes = self.notes();
         notes.count += 1;
@@ -42,8 +38,8 @@ impl PassedOver {
         self.notes().count
     }
 
-    /// Forgets what was noted up to `count`. This is for one that has looked at every project since
-    /// then, and noted again those that it passed over. What another one noted meanwhile stays.
+    /// Call this after a look at every project since `count`. What another one noted meanwhile
+    /// stays.
     pub(super) fn forget_until(&self, count: u64) {
         self.notes().projects.retain(|_, (noted, _)| *noted > count);
     }
@@ -54,8 +50,6 @@ impl PassedOver {
 }
 
 impl Scheduler {
-    /// Tries again each time `interval` has passed to start the queued tasks, while a project was
-    /// passed over. Never returns.
     pub(crate) async fn start_passed_over(self, interval: Duration) {
         loop {
             sleep(interval).await;

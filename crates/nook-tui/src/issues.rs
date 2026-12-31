@@ -1,7 +1,7 @@
 //! Starting a task from an issue on GitHub, and looking at what was asked.
 //!
-//! Anyone can write an issue, so its text is cleaned when it arrives, like pasted text.
-//! What the user reads is then what is recorded and what the agent gets.
+//! Anyone can write an issue, so its text is cleaned when it arrives, like pasted text. What the
+//! user reads is then what the agent gets.
 
 use std::collections::BTreeMap;
 
@@ -19,10 +19,9 @@ use crate::machine::ProjectKey;
 use crate::project_group::Card;
 use crate::text::fold;
 
-/// What every page that Nook opens begins with.
+/// Every page that Nook opens begins with it.
 pub(crate) const GITHUB: &str = "https://github.com/";
 
-/// Where the text of a new task comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Way {
     Write,
@@ -30,20 +29,19 @@ pub(crate) enum Way {
     Issue(Issue),
 }
 
-/// How far the list of the open issues is.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Listing {
     Reading,
     Failed(String),
     Listed {
-        /// Each issue with what is searched, in the form that [`fold`] gives.
+        /// With what is searched, in the form that [`fold`] gives.
         issues: Vec<(OpenIssue, String)>,
         has_more: bool,
     },
 }
 
-/// The open issues to choose from, and the texts that are not on the screen.
+/// Has the texts that are not on the screen too.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Picker {
@@ -150,13 +148,11 @@ impl Form {
 }
 
 impl App {
-    /// Shows the other tab of the dialog for a new task. From the text of an issue, it
-    /// goes back to the issues.
+    /// From the text of an issue, it goes back to the issues.
     pub(crate) fn switch_tab(&mut self, form: &mut Form) {
         self.show_tab(form, form.way != Way::Pick);
     }
 
-    /// Shows the open issues, or else what the user wrote.
     pub(crate) fn show_tab(&mut self, form: &mut Form, issues: bool) {
         form.error = None;
         if !issues {
@@ -217,7 +213,6 @@ impl App {
         true
     }
 
-    /// Shows what was asked in the details of the current task.
     pub(crate) fn show_asked(&mut self) {
         if self.current().is_none() {
             self.bottom = Bottom::Wrong("There is no task here.".to_owned());
@@ -232,8 +227,8 @@ impl App {
         }
     }
 
-    /// The page on GitHub that the current task has, with its name: the issue while that
-    /// is what is looked at or if there is no pull request, and else the pull request.
+    /// The issue while that is what is looked at or if there is no pull request, and else the pull
+    /// request.
     pub(crate) fn page(&self) -> Option<(String, &str)> {
         let overview = self.spaces.shown().live.task(self.current()?)?;
         let details = self.details.as_ref().filter(|_| self.talk.is_none());
@@ -265,8 +260,7 @@ impl App {
         });
     }
 
-    /// Opens `url`, which is the page of what is called `name`, or says that it is none on
-    /// GitHub.
+    /// `name` is what the page is called. Says so if it is none on GitHub.
     pub(crate) fn open_if_on_github(&mut self, name: &str, url: String) {
         // Nothing but a page is ever passed to the program that opens it.
         if url.starts_with(GITHUB) {

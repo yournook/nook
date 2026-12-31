@@ -1,6 +1,5 @@
-//! Tests of what a drop by a person leaves alone, because it would be lost or is not the work of
-//! the task, and that a person can do what the refusal says.
-//! They protect `docs/security-model.md#what-nook-protects`.
+//! What a drop by a person leaves alone, because it would be lost or is not the work of the task.
+//! These tests protect `docs/security-model.md#what-nook-protects`.
 
 use nook_test_support::git;
 
@@ -8,7 +7,7 @@ use super::*;
 use crate::system::error::describe;
 
 impl Fixture {
-    /// Leaves the file `left` in the worktree of task 1, which a drop commits first.
+    /// A drop commits this file first.
     pub(super) fn leave_something(&self) {
         self.write("left", "not committed\n");
     }
@@ -17,17 +16,15 @@ impl Fixture {
         fs::write(self.task().worktree.join(name), content).unwrap();
     }
 
-    /// Git in the worktree of task 1.
     fn git_in(&self, args: &[&str]) -> String {
         git(&self.task().worktree, args)
     }
 
-    /// The Git directory of the worktree of task 1.
     fn git_dir(&self) -> PathBuf {
         self.git_in(&["rev-parse", "--absolute-git-dir"]).into()
     }
 
-    /// What Git says about task 1: its branch, what is not committed, and what is staged.
+    /// The branch of task 1, what is not committed, and what is staged.
     pub(super) fn kept(&self) -> [String; 3] {
         [
             self.repo.git(&["rev-parse", "nook/1"]),
@@ -36,12 +33,10 @@ impl Fixture {
         ]
     }
 
-    /// What the branch of the task has as the file `name`.
     fn on_the_branch(&self, name: &str) -> String {
         self.repo.git(&["show", &format!("nook/1:{name}")])
     }
 
-    /// Why a person cannot drop task 1.
     pub(super) async fn drop_refused(&self) -> String {
         let dropped = self.scheduler.drop_task(project(), id(1), None).await;
         let error = describe(&dropped.unwrap_err());
@@ -58,8 +53,8 @@ impl Fixture {
         assert!(!task.worktree.exists());
     }
 
-    /// Begins a merge in the worktree of task 1, before which Git puts the change of `guarded`
-    /// aside. The merged commit has the files of `tree`.
+    /// Git puts the change of `guarded` aside before the merge. The merged commit has the files of
+    /// `tree`.
     fn merge_with_a_change_aside(&self, tree: &str) {
         let theirs = ["commit-tree", tree, "-p", "HEAD", "-m", "theirs"];
         let theirs = self.git_in(&theirs);
@@ -69,8 +64,7 @@ impl Fixture {
         self.git_in(&merge);
     }
 
-    /// Notes, as Nook does before it lets Git write the files of a merge, that they can be of
-    /// either commit.
+    /// Nook does this before it lets Git write the files of a merge.
     fn note_a_merge(&self) {
         let head = self.repo.git(&["rev-parse", "nook/1"]);
         let merged = self.repo.write("theirs", "theirs\n").commit("merge");
@@ -98,7 +92,6 @@ async fn what_only_a_person_can_solve_keeps_the_worktree() {
     }
 }
 
-/// Git says nothing about a file that it ignores.
 #[tokio::test]
 async fn an_ignored_copy_that_was_edited_keeps_the_worktree() {
     let fixture = Fixture::new();
@@ -120,7 +113,6 @@ async fn an_ignored_copy_that_was_edited_keeps_the_worktree() {
     fixture.drop_task_1().await;
 }
 
-/// Only `MERGE_AUTOSTASH` names it, and neither `git status` nor the index shows it.
 #[tokio::test]
 async fn what_a_merge_put_aside_keeps_the_worktree_until_a_person_got_it_back() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -136,7 +128,6 @@ async fn what_a_merge_put_aside_keeps_the_worktree_until_a_person_got_it_back() 
 
     let why = format!("only the commit {commit} has them");
     assert!(error.contains(&why), "{error}");
-    // As the refusal says.
     fixture.git_in(&["merge", "--quit"]);
     assert_eq!(fixture.git_in(&["rev-parse", "stash"]), commit);
     fixture.drop_task_1().await;
@@ -156,7 +147,6 @@ async fn a_drop_in_a_merge_with_changes_keeps_what_was_put_aside() {
     assert_eq!(fixture.on_the_branch("guarded"), "only here");
 }
 
-/// Such as after a full disk.
 #[tokio::test]
 async fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_deletes_it() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -172,7 +162,6 @@ async fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_
     fixture.drop_task_1().await;
 }
 
-/// A drop commits what is there. Half of a merge would look like the work of the task then.
 #[tokio::test]
 async fn files_of_an_interrupted_merge_are_not_dropped() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -189,7 +178,6 @@ async fn files_of_an_interrupted_merge_are_not_dropped() {
     assert_eq!(fs::read_to_string(code).unwrap(), "half");
 }
 
-/// Git had written nothing, or a person has cleaned up since.
 #[tokio::test]
 async fn the_note_of_a_merge_that_left_no_file_does_not_keep_a_task_from_being_dropped() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -197,7 +185,6 @@ async fn the_note_of_a_merge_that_left_no_file_does_not_keep_a_task_from_being_d
     fixture.drop_task_1().await;
 }
 
-/// The files are of the last commit then, and only the index is not.
 #[tokio::test]
 async fn a_drop_brings_an_index_from_before_an_update_up_to_date() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;

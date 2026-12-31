@@ -1,5 +1,3 @@
-//! The first row: the project, how many tasks need the user, and how many run.
-
 use nook_protocol::board::{Board, Group};
 
 use crate::app::{App, Link};
@@ -64,8 +62,8 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
     all
 }
 
-/// The most columns of the name of the project that the numbers of the first row leave to it,
-/// if the row names another machine too.
+/// What the numbers of the first row leave to the name of the project, if the row names another
+/// machine too.
 const PROJECT_KEEPS: u16 = 12;
 
 pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {

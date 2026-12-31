@@ -1,5 +1,3 @@
-//! What the agent of a task left as notes, and what it said last.
-
 use std::time::SystemTime;
 
 use nook_client::text::one_line;
@@ -12,8 +10,7 @@ use crate::dialog::silence;
 use crate::text::sentence;
 
 impl Details {
-    /// What is said above the text of the chosen item: what it says itself, and that GitHub
-    /// does not answer, or that the history is old.
+    /// Also says that GitHub does not answer, or that the history is old.
     pub(crate) fn note(&self, now: SystemTime) -> String {
         let mut said = Vec::new();
         if let Some(item) = self.current() {
@@ -39,7 +36,6 @@ impl Details {
     }
 }
 
-/// What is said above a note, and the issue that was opened from it.
 pub(super) fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String {
     let caveat = note.caveat();
     let caveat = caveat.map_or_else(String::new, |caveat| format!(" ({caveat})"));
@@ -58,8 +54,7 @@ pub(super) fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
     sentence(format!("{issue}  {run}").trim())
 }
 
-/// The notes that are not among the signals, because the task did not get that far or is
-/// decided, the last one first.
+/// The notes that are not among the signals, because the task did not get that far or is decided.
 pub(super) fn other_notes(details: &TaskDetails) -> Vec<Item> {
     let is_signal = |run: u32| {
         let mut signals = details.signals.iter();

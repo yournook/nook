@@ -1,7 +1,7 @@
-//! Claude Code of Anthropic. `docs/agent-behavior.md` describes how it behaves.
+//! Claude Code of Anthropic, see `docs/agent-behavior.md`.
 //!
-//! It uses only the last `--settings`, so [`Adapter::start`] merges the settings that Nook
-//! adds with those that the user has in `args`.
+//! It uses only the last `--settings`, so [`Adapter::start`] merges those of Nook with those that
+//! the user has in `args`.
 
 mod hook;
 mod lead;
@@ -175,8 +175,8 @@ struct Credits {
     is_enabled: bool,
 }
 
-/// The report in `output`, which has a JSON value in each line, or why there is none. The
-/// shape of the answer is experimental, so there is none if anything is not as expected.
+/// `output` has a JSON value in each line. The shape of the answer is experimental, so there is no
+/// report if anything is not as expected.
 fn read(output: &[u8]) -> Result<Report, String> {
     let mut has_answered = false;
     for line in output.split(|&byte| byte == b'\n') {

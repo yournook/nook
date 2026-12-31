@@ -1,8 +1,6 @@
-//! Writing the clipboard of the user.
-//!
-//! The terminal does it, so that it also works over SSH. `docs/platform-behavior.md` has
-//! what each terminal does with an `OSC 52`. None of them answers, so nobody knows
-//! whether the text arrived.
+//! The terminal writes the clipboard of the user, so that it also works over SSH.
+//! `docs/platform-behavior.md` has what each terminal does with an `OSC 52`. None of them answers,
+//! so nobody knows whether the text arrived.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -10,7 +8,6 @@ use nook_protocol::text::plain;
 
 use vt100::{Callbacks, Screen};
 
-/// What goes to the clipboard, until it is sent to the terminal.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Clipboard {
@@ -20,7 +17,7 @@ pub(crate) struct Clipboard {
 }
 
 impl Clipboard {
-    /// One that copies nothing until the settings are known.
+    /// Copies nothing until the settings are known.
     pub(crate) fn new(in_tmux: bool) -> Self {
         Self {
             in_tmux,
@@ -28,9 +25,8 @@ impl Clipboard {
         }
     }
 
-    /// Copies `text` without its control characters. Returns how many lines it has, or
-    /// `None` if nothing is copied: a text without anything to see does not replace what
-    /// is in the clipboard.
+    /// Copies `text` without its control characters. Returns how many lines it has, or `None` if it
+    /// has nothing to see: such a text does not replace what is in the clipboard.
     pub(crate) fn copy(&mut self, text: &str) -> Option<usize> {
         let text = plain(text);
         if !self.copies || text.trim().is_empty() {
@@ -46,8 +42,8 @@ impl Clipboard {
     }
 }
 
-/// The sequence that gives the terminal the command `body`, which has no control
-/// characters. tmux passes a sequence on to its terminal only in a wrapping of its own.
+/// `body` has no control characters. tmux passes a sequence on to its terminal only in a wrapping
+/// of its own.
 pub(crate) fn osc(body: &str, in_tmux: bool) -> String {
     if in_tmux {
         format!("\x1bPtmux;\x1b\x1b]{body}\x1b\x1b\\\x1b\\")
@@ -56,8 +52,8 @@ pub(crate) fn osc(body: &str, in_tmux: bool) -> String {
     }
 }
 
-/// The text that an agent wrote to the clipboard of its terminal, until it is looked at.
-/// A request to read the clipboard gets no answer.
+/// What an agent wrote to the clipboard of its terminal. A request to read the clipboard gets no
+/// answer.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct FromAgent(Option<String>);
@@ -69,8 +65,7 @@ impl FromAgent {
 }
 
 impl Callbacks for FromAgent {
-    /// Keeps the first text. `targets` can also name only another buffer than the
-    /// clipboard.
+    /// Keeps the first text. `targets` can name only another buffer than the clipboard.
     fn copy_to_clipboard(&mut self, _: &mut Screen, targets: &[u8], data: &[u8]) {
         if self.0.is_none()
             && (targets.is_empty() || targets.contains(&b'c'))

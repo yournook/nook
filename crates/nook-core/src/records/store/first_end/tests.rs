@@ -41,7 +41,6 @@ fn it_is_the_first_end_after_the_event_and_not_what_came_later() {
     );
 }
 
-/// Who waits for the end must not wait for ever.
 #[test]
 fn an_end_that_cannot_be_read_is_one_too() {
     let fixture = Fixture::new();
@@ -76,7 +75,6 @@ fn it_says_what_the_earlier_task_was_at_that_end() {
             .unwrap();
     };
     commit(&mut store, "c1");
-    // It has c2 of task 1.
     store
         .record(id, Event::ChangesTaken(sample_built_on()))
         .unwrap();

@@ -12,7 +12,6 @@ use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::system::error::describe;
 
-/// Adds `path` as one more submodule of the repository, with the program in its settings.
 fn add(fixture: &Fixture, path: &str) {
     let library = fixture.home.path().join("inner");
     let add = ["--literal-pathspecs", "submodule", "--quiet", "add"];
@@ -31,7 +30,6 @@ fn a_directory_that_nobody_can_look_at_is_not_taken_for_one_that_is_gone() {
     for gone in ["none", "sub/none", "code"] {
         assert_eq!(at(gone).unwrap(), None, "{gone}");
     }
-    // No system takes a name of this length.
     assert!(at(&"x".repeat(1000)).is_err());
 }
 
@@ -84,12 +82,10 @@ fn a_commit_has_what_is_now_in_the_place_of_a_submodule() {
     assert_eq!(mode(), "");
     repo.git(&["reset", "--quiet", "HEAD~1"]);
 
-    // Like one that is not filled in. The checks refuse the files.
     repo.write("sub/file", "x\n");
     assert_eq!(mode(), "160000");
 }
 
-/// Git refuses a pathspec that names an ignored file.
 #[test]
 fn changes_are_committed_beside_a_submodule_in_an_ignored_directory() {
     let fixture = Fixture::new();
@@ -130,7 +126,6 @@ fn a_submodule_outside_a_sparse_checkout_stays_as_it_is() {
         .commit("more code");
     let before = ["libs/one", "libs/two"].map(|path| fixture.committed(path));
     repo.git(&["sparse-checkout", "set", "--skip-checks", "app", "sub"]);
-    // Git leaves one that is filled in.
     let libs = repo.path().join("libs");
     fs::remove_dir_all(libs.join("one")).unwrap();
     assert!(libs.join("two/file").exists());
@@ -149,7 +144,6 @@ fn a_submodule_outside_a_sparse_checkout_stays_as_it_is() {
     let after = ["libs/one", "libs/two"].map(|path| fixture.committed(path));
     assert_eq!(after, before);
 
-    // The agent has deleted this one.
     fs::remove_dir_all(repo.path().join("sub")).unwrap();
     fixture.commit();
     assert_eq!(fixture.committed("sub"), "");
@@ -157,8 +151,7 @@ fn a_submodule_outside_a_sparse_checkout_stays_as_it_is() {
     assert_eq!(after, before);
 }
 
-/// These settings are for what a person sees. Git itself leaves such a submodule out of
-/// `git add` too.
+/// These settings are for what a person sees, but `git add` follows them too.
 #[test]
 fn a_commit_in_a_submodule_that_git_ignores_is_committed() {
     let settings: [&[&str]; 3] = [
@@ -196,7 +189,6 @@ fn a_commit_in_a_submodule_that_git_ignores_is_committed() {
 fn a_submodule_that_git_ignores_stays_outside_a_sparse_checkout_or_without_a_commit() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;
-    // The first characters mean something in a pathspec.
     let outside = "libs/[a] lib";
     add(&fixture, outside);
     repo.git(&["config", "diff.ignoreSubmodules", "all"]);
@@ -249,7 +241,6 @@ fn a_submodule_behind_a_link_or_a_file_is_deleted() {
     assert_eq!(fixture.changes(), [""; 0]);
 }
 
-/// A submodule in which nothing is checked out has no commit to record.
 #[test]
 fn a_submodule_without_a_commit_stays_as_it_is() {
     let fixture = Fixture::new();
@@ -293,7 +284,6 @@ fn a_new_or_a_moved_submodule_is_refused_and_no_program_of_it_runs() {
     refused("added");
 }
 
-/// The base is looked at only for a repository that is in the index, and fails if it is gone.
 #[test]
 fn without_a_repository_in_the_index_the_base_does_not_matter() {
     let fixture = Fixture::new();
@@ -311,7 +301,6 @@ fn without_a_repository_in_the_index_the_base_does_not_matter() {
     git.refuse_new_repositories(&gone).unwrap();
 }
 
-/// The index of the worktree has several entries for it then, and none that is final.
 #[test]
 fn a_submodule_in_a_conflict_is_committed_with_the_commit_that_is_checked_out() {
     let fixture = Fixture::new();
@@ -328,7 +317,6 @@ fn a_submodule_in_a_conflict_is_committed_with_the_commit_that_is_checked_out() 
     let other = fixture.commit_in("sub");
     assert_ne!(commit, other);
     repo.git(&["commit", "--quiet", "--all", "--message", "two"]);
-    // It ends with 1, because there is a conflict.
     let merge = ["merge", "--quiet", "other"];
     let merged = crate::repository::git::git(repo.path(), merge)
         .succeeds()
@@ -351,8 +339,8 @@ fn a_submodule_in_a_conflict_is_committed_with_the_commit_that_is_checked_out() 
     assert_eq!(fixture.changes(), [""; 0]);
 }
 
-/// Everything that Nook does with Git in a worktree from the start of an agent until the
-/// task has ended, but for what is lost with the worktree.
+/// All steps from the start of an agent to the end of the task, but for what is lost with the
+/// worktree.
 #[test]
 fn no_program_of_a_submodule_runs_in_any_step_of_a_task() {
     for submodule in SUBMODULES {
@@ -414,8 +402,8 @@ fn no_program_of_a_submodule_runs_in_any_step_of_a_task() {
     }
 }
 
-/// Git looks for the commits in the submodule if both sides of a merge moved it. This is so
-/// after a squash of an earlier task on which the task was built.
+/// Git looks for the commits in the submodule if both sides of a merge moved it, as after a squash
+/// of an earlier task.
 #[test]
 fn nothing_is_fetched_for_a_submodule_to_find_what_the_branch_has_merged() {
     let fixture = Fixture::new();
@@ -445,7 +433,6 @@ fn nothing_is_fetched_for_a_submodule_to_find_what_the_branch_has_merged() {
     assert!(fixture.has_run(), "git alone looks for them");
 }
 
-/// As when an earlier task moved the submodule. The settings say that Git follows it.
 #[test]
 fn no_program_of_a_submodule_runs_when_the_branch_moves_on() {
     for submodule in SUBMODULES {

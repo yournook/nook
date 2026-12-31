@@ -1,5 +1,3 @@
-//! `nook task history`: print when and why a task stopped and started again.
-
 use std::io;
 use std::time::SystemTime;
 

@@ -1,5 +1,3 @@
-//! Groups of projects: their names, and which one a client means.
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -13,7 +11,6 @@ use crate::text::is_invisible;
 /// What nook calls being in no group, which no group can be called.
 pub const NO_GROUP: &str = "no group";
 
-/// The internal name of a group, by the same rules as that of a project.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct GroupId(ProjectName);
@@ -38,8 +35,7 @@ impl fmt::Display for GroupId {
     }
 }
 
-/// The name of a group as people see it, without the spaces around it. It has something to
-/// see and no control character, and no two groups have names that look the same.
+/// The name of a group as people see it. No two groups have names that look the same.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct GroupName(String);
@@ -50,16 +46,15 @@ impl GroupName {
         &self.0
     }
 
-    /// Whether a person could take `other` for this name.
     #[must_use]
     pub fn looks_like(&self, other: &str) -> bool {
         look(&self.0) == look(other)
     }
 }
 
-/// What `name` has in common with every name that looks like it: upper and lower case, full
-/// and half width, an accent of its own or in the letter, the number of spaces, and characters
-/// that nobody sees make no difference. Letters of two scripts that share a shape do.
+/// What `name` has in common with every name that looks like it, whatever the case, the width, the
+/// form of an accent, the spaces, and the invisible characters. Letters of two scripts that share a
+/// shape stay different.
 fn look(name: &str) -> String {
     let seen: String = name
         .nfkc()
@@ -113,13 +108,11 @@ impl fmt::Display for GroupName {
 pub struct ProjectGroup {
     pub id: GroupId,
     pub name: GroupName,
-    /// In the order in which they were added to nook. There is at least one.
+    /// At least one, in the order in which they were added to nook.
     pub projects: Vec<ProjectName>,
 }
 
 impl ProjectGroup {
-    /// The one of `groups` that a person calls `name`. It only has to look like the name, or be the
-    /// internal one.
     pub fn find(groups: Vec<Self>, name: &str) -> Result<Self, Error> {
         let known: Vec<_> = { groups.iter() }
             .map(|group| format!("{:?}", group.name.as_str()))

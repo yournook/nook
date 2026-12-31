@@ -1,5 +1,3 @@
-//! The dialog that opens an issue on GitHub from a note of an agent.
-
 use nook_protocol::note_issue::IssueDraft;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
@@ -33,7 +31,7 @@ impl Default for ForIssue {
 }
 
 impl Form {
-    /// Takes in what Nook drafted from the note. What the user wrote stays.
+    /// What the user wrote stays.
     pub(super) fn take_issue_draft(&mut self, draft: Box<IssueDraft>) {
         if self.text.text() == self.first {
             self.fill(&draft.body);
@@ -48,9 +46,8 @@ impl Form {
 }
 
 impl App {
-    /// Opens the dialog for an issue from the note of the agent in `run`, or by
-    /// default from its last note without an issue. Says why not if the results that
-    /// were read show that there is no such note.
+    /// `run` is by default the last one with a note that has no issue. Says why not if the results
+    /// that were read show that there is no such note.
     pub(crate) fn offer_issue(&mut self, run: Option<u32>) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
@@ -90,8 +87,7 @@ impl App {
     }
 }
 
-/// The issue exactly as the dialog shows it, to the repository that it names. Only
-/// the spaces around the title go.
+/// Sends exactly what the dialog shows, but for the spaces around the title.
 pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let draft = form.issue.draft.seen();
     let draft = draft.ok_or("The issue has just been drafted. Look at it first.")?;
@@ -111,8 +107,7 @@ pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     })
 }
 
-/// Where the issue goes and who can read it, or why there is none. The title and the
-/// text are in their fields, as they are sent.
+/// The title and the text are not here, but in their fields, as they are sent.
 pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let title = format!("Open an issue from the note of task {task}?");

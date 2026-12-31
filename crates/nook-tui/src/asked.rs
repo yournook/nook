@@ -1,7 +1,5 @@
-//! What the agent of each run was asked, and what Nook added to that and to its start.
-//!
-//! What a person wrote is in the color of text, and what Nook says or added is dim and
-//! named in words.
+//! What a person wrote is in the color of text, and what Nook says or added is dim and named in
+//! words.
 
 mod parts;
 
@@ -13,13 +11,12 @@ use nook_protocol::status::{AgentReport, TaskDetails};
 use crate::doc::LineKind;
 use crate::text::{fit, width};
 
-/// The cells of a row of the text in 80 columns. Only five rows are in view in 80x24, so
-/// what is above the prompt of the last run takes one row each.
+/// In cells, at 80 columns. Only five rows are in view in 80x24, so what is above the prompt of the
+/// last run takes one row each.
 const ROW: usize = 72;
 
 type Line = (LineKind, String);
 
-/// What the agent got besides the prompt of its run.
 #[derive(Debug, PartialEq, Eq)]
 enum Added<'a> {
     Nothing,
@@ -50,9 +47,8 @@ impl<'a> Added<'a> {
         }
     }
 
-    /// What is said in the first row, so that the user knows without scrolling. The text
-    /// before the prompt needs no words there if it `is_in_view` anyway. In a run that `resumes`,
-    /// all that Nook adds is what the agent did not know yet.
+    /// What Nook wrote before the prompt needs no words if it `is_in_view` anyway. In a run that
+    /// `resumes`, all that Nook adds is what the agent did not know yet.
     fn summary(&self, is_in_view: bool, resumes: bool) -> Option<&'static str> {
         const MORE: Option<&str> = Some("nook told it more");
         let (before, after) = match *self {
@@ -70,8 +66,7 @@ impl<'a> Added<'a> {
         }
     }
 
-    /// What belongs above the prompt. For the last run it is one row, so that the start of
-    /// the prompt stays in view.
+    /// For the last run it is one row, so that the start of the prompt stays in view.
     fn above(&self, is_last: bool, resumes: bool) -> Vec<Line> {
         let Self::Around { before, .. } = *self else {
             return Vec::new();
@@ -105,7 +100,6 @@ impl<'a> Added<'a> {
     }
 }
 
-/// All of a `text` that Nook added, beside its heading if both fit into one row.
 fn added_lines(place: &str, text: &str) -> Vec<Line> {
     if text.is_empty() {
         return Vec::new();
@@ -138,7 +132,7 @@ fn fix_of(run: &AgentReport) -> Option<String> {
     (!faults.is_empty()).then(|| faults.join(", "))
 }
 
-/// What was asked last in the fewest words. The user can resume a task without a word.
+/// The user can resume a task without a word.
 pub(crate) fn name(details: &TaskDetails) -> String {
     let runs = &details.agent_runs;
     let added = parts::added_last(details);
@@ -159,9 +153,7 @@ pub(crate) fn whole(details: &TaskDetails) -> Option<&str> {
     run.agent_prompt.as_deref().filter(|_| more)
 }
 
-/// The row above everything else: that there are earlier runs, and that the agent of the
-/// last one got more than the prompt. It fits into one [`ROW`]. An issue is between this
-/// row and what Nook added before the prompt.
+/// It fits into one [`ROW`]. An issue is between this row and what Nook added before the prompt.
 fn top_row(runs: &[AgentReport], has_issue: bool) -> Option<String> {
     let last = runs.last();
     let added = last.and_then(|run| Added::to(run).summary(!has_issue, run.resumed));
@@ -174,8 +166,8 @@ fn top_row(runs: &[AgentReport], has_issue: bool) -> Option<String> {
     }
 }
 
-/// The issue that the task is from, and what every run was asked, the last one first. The
-/// account of each run is there if the caller `names_accounts`, or if one is not the default.
+/// The last run comes first. The accounts are there if the caller `names_accounts`, or if one is
+/// not the default.
 pub(crate) fn lines(details: &TaskDetails, names_accounts: bool) -> Vec<Line> {
     let runs = &details.agent_runs;
     let issue = details.issue.as_ref();
@@ -237,7 +229,6 @@ pub(crate) fn lines(details: &TaskDetails, names_accounts: bool) -> Vec<Line> {
     all
 }
 
-/// What Nook added to the arguments and the variables of the agent of `run`.
 fn start_lines(run: &AgentReport) -> Vec<Line> {
     if run.added.is_empty() {
         return Vec::new();
@@ -257,8 +248,8 @@ fn issue_lines(issue: &Issue) -> Vec<Line> {
     lines
 }
 
-/// The prompt of `run`. A text that is above already, as that of one of the `later` runs
-/// or of the `issue`, is only named.
+/// A text that is above already, as that of one of the `later` runs or of the `issue`, is only
+/// named.
 fn prompt_lines(run: &AgentReport, later: &[AgentReport], issue: Option<&Issue>) -> Vec<Line> {
     let prompt = run.prompt.as_deref().map(str::trim_end);
     let Some(prompt) = prompt.filter(|prompt| !prompt.is_empty()) else {

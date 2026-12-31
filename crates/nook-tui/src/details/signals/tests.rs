@@ -27,7 +27,6 @@ fn looking_at_every_signal_leaves_none_that_was_not_looked_at() {
     open(&mut app, results.clone(), &named);
     assert!(screen(&mut app).contains("all looked at"));
 
-    // Another commit has to be looked at again.
     let mut again = results;
     again.details.commit = Some("another".to_owned());
     give_results(&mut app, again);

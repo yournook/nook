@@ -1,5 +1,4 @@
-//! What of a task goes later and what stays, see
-//! `docs/security-model.md#what-nook-protects`, "What is left is looked for later."
+//! Protects `docs/security-model.md#what-nook-protects`, "What is left is looked for later."
 
 use std::io::{BufRead as _, BufReader};
 use std::path::{Path, PathBuf};
@@ -26,7 +25,6 @@ use crate::system::logging::logged;
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir::{self, MARK};
 
-/// Looks once, and returns what the log says.
 async fn look(app: &App) -> String {
     let look = |this: &Scheduler| logged(|| this.remove_left_behind()).1;
     app.scheduler.blocking(look).await
@@ -58,7 +56,6 @@ async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
     let (project, id) = (app.project.clone(), task.id);
     app.scheduler.clean(project, id).await.unwrap();
     let temporary = app.nook.task_tmp(&app.project, id);
-    // Nothing says that these are of Nook.
     let unmarked = app.nook.task_tmp(&app.project, TaskId::new(99).unwrap());
     fs::create_dir(&unmarked).unwrap();
     let of_nobody = app.nook.tmp().join("web/1");
@@ -76,7 +73,6 @@ async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
     until_ended(server).await;
     let log = look(&app).await;
     assert!(!temporary.exists() && !of_git.exists());
-    // The file, the mark, the directory, and the configuration for Git.
     assert!(log.contains("removed the temporary files"), "{log}");
     assert!(log.contains("files=4 freed=\""), "{log}");
     assert!(log.contains(&format!("task={id}")), "{log}");
@@ -113,7 +109,7 @@ async fn what_a_task_left_goes_after_a_person_removed_its_worktree() {
     }
 }
 
-/// The server keeps the temporary files, so they go some time after the task was closed.
+/// The server keeps the temporary files at first.
 #[tokio::test]
 async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_later_too() {
     let (app, task, server) = that_leaves("in /").await;
@@ -135,7 +131,6 @@ async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_late
     assert!(cleaned.task.reason.contains(&left), "{:?}", cleaned.task);
     assert!(temporary.join("pid").exists());
 
-    // As if that had not been possible when the task was closed.
     make(".nook-reclaimed-1");
     kill_process(server, Signal::KILL).unwrap();
     until_ended(server).await;
@@ -147,7 +142,7 @@ async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_late
     assert!(kept.iter().all(|place| place.join("tool/.git").exists()));
 }
 
-/// The directory can be gone while the process goes on, as when something else emptied it.
+/// Something else can have emptied the directory.
 #[tokio::test]
 async fn a_process_is_found_without_the_directory_for_temporary_files() {
     let (app, task, process) = that_leaves("").await;
@@ -159,7 +154,6 @@ async fn a_process_is_found_without_the_directory_for_temporary_files() {
     until_ended(process).await;
 }
 
-/// The agent deleted its `TMPDIR`, and what it left has ended since.
 #[tokio::test]
 async fn the_configuration_for_git_goes_also_without_the_directory_for_temporary_files() {
     let app = App::new(DO_NOTHING);
@@ -191,7 +185,7 @@ async fn what_a_task_of_a_removed_project_left_goes_too() {
     assert!(!app.nook.task_tmp(&app.project, id).exists());
 }
 
-/// Ends the process with the test. It would also end if nobody could read what it prints.
+/// The process would also end if nobody could read what it prints.
 struct Started(Child, #[expect(dead_code)] BufReader<ChildStdout>);
 
 impl Drop for Started {
@@ -202,7 +196,6 @@ impl Drop for Started {
 }
 
 impl Started {
-    /// Starts a process in `dir` with `environment`, and returns once it runs.
     fn new(dir: &Path, environment: &[(&str, &str)]) -> Self {
         // The programs of macOS hide their environment, and this one does not.
         let mut command = Command::new(std::env::current_exe().unwrap());
@@ -241,7 +234,6 @@ async fn who_only_works_in_a_worktree_that_is_gone_is_named_and_goes_on() {
     assert!(shell.goes_on());
 }
 
-/// Records a task that has passed and to which `then` happened. It has no worktree.
 fn task_after(app: &App, then: &[Trigger]) -> Task {
     let passed = [
         Trigger::PreparationSucceeded,
@@ -251,8 +243,6 @@ fn task_after(app: &App, then: &[Trigger]) -> Task {
     recorded(app, TaskState::Preparing, &[&passed, then].concat())
 }
 
-/// Records a task that is `created` in this state and to which `triggers` happened, with a
-/// directory for its temporary files.
 fn recorded(app: &App, first: TaskState, triggers: &[Trigger]) -> Task {
     let mut store = app.open_store();
     let number = store.tasks().unwrap().len() + 1;
@@ -274,7 +264,6 @@ fn recorded(app: &App, first: TaskState, triggers: &[Trigger]) -> Task {
     task
 }
 
-/// A process of `task` that works in the directory for its temporary files.
 fn process_of(app: &App, task: &Task) -> Started {
     let id = task.id.to_string();
     let environment = [
@@ -288,7 +277,6 @@ fn temporary(app: &App, task: &Task) -> PathBuf {
     app.nook.task_tmp(&app.project, task.id)
 }
 
-/// None of them has a worktree here, so only the state keeps what they have.
 #[tokio::test]
 async fn nothing_goes_of_a_task_that_runs_waits_or_is_in_a_conversation() {
     use Trigger::{
@@ -311,13 +299,11 @@ async fn nothing_goes_of_a_task_that_runs_waits_or_is_in_a_conversation() {
             preparing,
             [&verifying[..], &[SignalsFound]].concat(),
         ),
-        // A conversation about a task that has passed.
         (
             TaskState::Running,
             preparing,
             [&passed[..], &[Talk]].concat(),
         ),
-        // The person is asked whether to begin again without the conversation.
         (
             TaskState::Failed,
             preparing,
@@ -331,7 +317,6 @@ async fn nothing_goes_of_a_task_that_runs_waits_or_is_in_a_conversation() {
         let process = process_of(&app, &task);
         kept.push((task, process));
     }
-    // Otherwise nothing would show that the look came so far.
     let closed = task_after(&app, &[Trigger::Drop]);
     let mut of_closed = process_of(&app, &closed);
 
@@ -388,8 +373,8 @@ async fn a_task_that_can_go_on_keeps_everything_until_its_worktree_is_gone() {
     assert_eq!(has(&open), [false; 3]);
 }
 
-/// As a daemon leaves it that was killed while Git removed the worktree. Git has forgotten it, and
-/// what is there can also be of a worktree whose disk was away for a while.
+/// A daemon that was killed while Git removed the worktree leaves it like this. What is there can
+/// also be of a worktree whose disk was away for a while.
 #[tokio::test]
 async fn a_worktree_that_git_has_forgotten_is_named_and_does_not_keep_the_task() {
     for is_dropped in [true, false] {
@@ -490,8 +475,7 @@ async fn a_run_that_is_not_over_keeps_the_temporary_files() {
     assert!(!temporary(&app, &task).exists());
 }
 
-/// Records that a step in the boot `boot` left `processes`, which are empty if Nook could not find
-/// them.
+/// `processes` is empty if Nook could not find them.
 fn record_left(store: &mut EventStore, id: TaskId, boot: &str, processes: Vec<LeftProcess>) {
     let group = ProcessGroupStarted {
         pgid: 1,
@@ -505,7 +489,6 @@ fn record_left(store: &mut EventStore, id: TaskId, boot: &str, processes: Vec<Le
     store.record_processes_left(id, left).unwrap();
 }
 
-/// A process that has ended.
 fn ended() -> LeftProcess {
     LeftProcess {
         pid: u32::MAX >> 1,
@@ -514,7 +497,7 @@ fn ended() -> LeftProcess {
     }
 }
 
-/// Makes everything that `store` has recorded look as if the computer had started again since.
+/// Now it looks as if the computer had started again since.
 fn start_computer_again(store: &EventStore) {
     let boot = boot_id().unwrap();
     // The events are append-only, so the trigger that says so steps aside.
@@ -527,7 +510,6 @@ fn start_computer_again(store: &EventStore) {
 
 const UNTIL_THE_NEXT_START: &str = "kept the temporary files until the computer starts again";
 
-/// A later step that names what it left says nothing about the earlier one.
 #[tokio::test]
 async fn the_files_of_a_task_stay_until_the_next_start_if_nobody_knows_what_a_step_left() {
     for is_dropped in [true, false] {
@@ -552,7 +534,6 @@ async fn the_files_of_a_task_stay_until_the_next_start_if_nobody_knows_what_a_st
         assert!(temporary.join(MARK).exists());
         assert!(log.contains(UNTIL_THE_NEXT_START), "{log}");
         assert!(log.contains(&format!("task={}", task.id)), "{log}");
-        // As the next daemon does.
         let supervisor = Arc::new(Supervisor::new());
         let next = Scheduler::new(app.nook.clone(), supervisor, Environment::default());
         next.blocking(|this: &Scheduler| this.remove_left_behind())
@@ -565,7 +546,6 @@ async fn the_files_of_a_task_stay_until_the_next_start_if_nobody_knows_what_a_st
     }
 }
 
-/// It is stopped all the same.
 #[tokio::test]
 async fn a_process_of_a_task_that_left_something_unknown_too_ends_and_the_files_stay() {
     let app = App::new(DO_NOTHING);
@@ -580,7 +560,7 @@ async fn a_process_of_a_task_that_left_something_unknown_too_ends_and_the_files_
     assert!(temporary(&app, &task).join(MARK).exists());
 }
 
-/// The look lists every process, and would say the same again each time.
+/// The look lists every process.
 #[tokio::test]
 async fn only_a_task_that_was_really_closed_wakes_the_look() {
     let app = App::new(DO_NOTHING);
@@ -644,7 +624,6 @@ async fn the_daemon_looks_at_its_start_after_each_task_and_again_later() {
     looking.abort();
 }
 
-/// Makes a file that Git ignores, and one that it does not.
 const MAKES: &str = r#"
 [[agent]]
 name = "fake"
@@ -720,7 +699,6 @@ mod locked {
             );
             assert_eq!(left, expected);
             assert!(reason.contains(&left), "{reason}");
-            // The path is free for another task.
             assert!(!task.worktree.exists());
             assert!(place.exists());
             let log = look(&app).await;

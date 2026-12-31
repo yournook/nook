@@ -1,5 +1,3 @@
-//! The usage of Claude Code and of Codex.
-
 use std::time::Duration;
 
 use nook_protocol::config::Kind;
@@ -14,7 +12,7 @@ pub(crate) fn codex() -> Kind {
     "codex".parse().unwrap()
 }
 
-/// What the daemon has just found out about the usage of `kind`.
+/// It was found out just now.
 pub(crate) fn found_of(kind: Kind, finding: Finding) -> Usage {
     Usage {
         answer: Some(UsageAnswer { at: now(), finding }),
@@ -22,12 +20,11 @@ pub(crate) fn found_of(kind: Kind, finding: Finding) -> Usage {
     }
 }
 
-/// What the daemon has just found out about the usage of Claude Code, the only kind here.
+/// Claude Code is the only kind here.
 pub(crate) fn found(finding: Finding) -> Vec<Usage> {
     vec![found_of(Kind::of_template(), finding)]
 }
 
-/// What the daemon says if Claude Code has no plan.
 pub(crate) fn no_plan() -> Vec<Usage> {
     found(Finding::Unavailable {
         reason: "Claude Code reports no limits. That takes a login with a plan, not an API key, \
@@ -37,7 +34,7 @@ pub(crate) fn no_plan() -> Vec<Usage> {
     })
 }
 
-/// What the daemon says while it asks an agent of `kind` for the first time.
+/// The daemon asks for the first time.
 pub(crate) fn first_try_of(kind: Kind) -> Usage {
     Usage {
         asking: true,
@@ -45,13 +42,11 @@ pub(crate) fn first_try_of(kind: Kind) -> Usage {
     }
 }
 
-/// What the daemon says while it asks Claude Code for the first time.
 pub(crate) fn first_try() -> Vec<Usage> {
     vec![first_try_of(Kind::of_template())]
 }
 
-/// What the daemon says if a try has just failed, so long after Claude Code told the
-/// numbers of [`usage`].
+/// A try has just failed, so long after Claude Code told the numbers of [`usage`].
 pub(crate) fn failed_after(age: Duration, shares: [u32; 2]) -> Vec<Usage> {
     let Some(UsageAnswer {
         finding: Finding::Reported(report),
@@ -69,8 +64,7 @@ pub(crate) fn failed_after(age: Duration, shares: [u32; 2]) -> Vec<Usage> {
     })
 }
 
-/// The task `id`, whose agent of `agent` stopped a minute ago at a limit of this `kind` that
-/// ends `after` this long.
+/// The agent stopped a minute ago at a limit that ends `after` this long.
 pub(crate) fn at_limit_of(agent: Kind, id: u64, kind: LimitKind, after: Duration) -> Task {
     let task = task(id, TaskState::Error, "usage limit", 60);
     Task {
@@ -88,7 +82,6 @@ pub(crate) fn at_limit_of(agent: Kind, id: u64, kind: LimitKind, after: Duration
     }
 }
 
-/// The same for Claude Code.
 pub(crate) fn at_limit(id: u64, kind: LimitKind, after: Duration) -> Task {
     at_limit_of(Kind::of_template(), id, kind, after)
 }
@@ -104,7 +97,7 @@ fn limit(kind: LimitKind, name: &str, percent: u32, minutes: u64) -> Limit {
     }
 }
 
-/// The usage with these shares of the 5 hours and of the week, which is the active one.
+/// The limit of the week is the active one.
 pub(crate) fn usage([five_hours, week]: [u32; 2]) -> Vec<Usage> {
     let (session, rest) = (3 * 60 + 41, 32 * 60);
     found(Finding::Reported(Report {
@@ -120,8 +113,7 @@ pub(crate) fn usage([five_hours, week]: [u32; 2]) -> Vec<Usage> {
     }))
 }
 
-/// The usage of Codex with these shares of the 5 hours, which is the active one, and of the
-/// week.
+/// The limit of the 5 hours is the active one.
 pub(crate) fn usage_of_codex([five_hours, week]: [u32; 2]) -> Usage {
     let report = Report {
         limits: vec![
@@ -136,15 +128,12 @@ pub(crate) fn usage_of_codex([five_hours, week]: [u32; 2]) -> Usage {
     found_of(codex(), Finding::Reported(report))
 }
 
-/// The usage of both with these shares.
 pub(crate) fn usage_of_both(claude_code: [u32; 2], in_codex: [u32; 2]) -> Vec<Usage> {
     let mut all = usage(claude_code);
     all.push(usage_of_codex(in_codex));
     all
 }
 
-/// The screens with the usage of two kinds of agents: far from their limits, one near them,
-/// one at a limit, and the dialog.
 pub(crate) fn usage_of_two_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let with = |usage, keys: &str| {
         let (tasks, results) = like_the_design();

@@ -1,8 +1,5 @@
-//! The base branch has moved, and nook could not take it in before the gates because it conflicts.
-//!
-//! The gates ran on the commit of the task alone. What will be merged is something else, and
-//! somebody has to solve the conflict first. Or the merge is there, but not solved in every file.
-//! Whoever looks at it also learns whether the agent was asked, or why it could not be.
+//! The gates ran on the commit of the task alone, and what will be merged is something else. Or the
+//! merge is there, but not solved in every file.
 
 use nook_protocol::event::{Signal, SignalKind};
 

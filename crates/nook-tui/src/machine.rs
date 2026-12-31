@@ -1,13 +1,12 @@
 //! The machines whose daemons the UI follows, and every text of the UI that differs with the
-//! machine. A person can open one of them now.
+//! machine.
 //!
 //! Two machines can both have a project `app`, a group with the same ID, and a task 3. So the UI
 //! knows a project as a [`ProjectKey`] and a group as a [`MachineGroup`]. Only what is sent to a
 //! daemon, and the file with what was open last, has the bare name.
 //!
-//! Without `--host` the machine is this one. Then no text names it, and a daemon that is gone is one
-//! that does not run here. With `--host` the screen names the machine wherever it says where
-//! something is or runs, and a daemon that is gone is a connection that broke.
+//! Without `--host` no text names the machine, and a daemon that is gone is one that does not run
+//! here. With `--host` a daemon that is gone is a connection that broke.
 
 use std::ops::{Index, IndexMut};
 use std::path::PathBuf;
@@ -23,12 +22,11 @@ use nook_protocol::usage::Usage;
 use crate::app::{App, Bottom};
 use crate::text::fit;
 
-/// The most columns of a name, so that a long one leaves room for what is said about it. The
-/// commands have the whole name, because they are pasted.
+/// In columns. The commands have the whole name, because they are pasted.
 const NAME_WIDTH: usize = 24;
 
-/// The fewest columns in which the notice of a broken connection has the name. In fewer, such as
-/// beside the list of projects in a narrow window, the reason needs them.
+/// In fewer columns, such as beside the list of projects in a narrow window, the reason needs those
+/// of the name.
 const NAMED_FROM: usize = 50;
 
 const OLD: &str = "Tasks may be out of date.";
@@ -36,8 +34,8 @@ const OLD: &str = "Tasks may be out of date.";
 #[cfg(test)]
 mod tests;
 
-/// Which machine it is. Only [`Machines::add`] makes one, and there is no default, so that nothing
-/// can be sent to a machine that nobody chose.
+/// Only [`Machines::add`] makes one, and there is no default, so that nothing can be sent to a
+/// machine that nobody chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct MachineId(usize);
 
@@ -62,17 +60,15 @@ pub(crate) struct MachineGroup {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct MachineSpace {
     pub(crate) machine: Machine,
-    /// The home directory, which the dialogs show as `~` and where they look for
-    /// repositories.
+    /// The dialogs show it as `~` and look for repositories there.
     pub(crate) home: Option<PathBuf>,
-    /// The folder of the repository in which the user started the UI, if it was not
-    /// registered then. The dialog that adds a project offers it first.
+    /// The repository in which the user started the UI, if it was not registered then. The dialog
+    /// that adds a project offers it first.
     pub(crate) started_in: Option<PathBuf>,
-    /// What the daemon knows of the usage of each kind of agent, or `None` without a
-    /// connection to it.
+    /// `None` without a connection to the daemon.
     pub(crate) usage: Option<Vec<Usage>>,
     pub(crate) accounts: AccountList,
-    /// For how long the daemon has not answered, once that is worth a notice.
+    /// Set once that is worth a notice.
     pub(crate) waits: Option<Duration>,
 }
 
@@ -108,7 +104,7 @@ impl IndexMut<MachineId> for Machines {
     }
 }
 
-/// Where the daemon is: on this machine, or on another one that the user named.
+/// `None` for this machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Machine(Option<Host>);
 
@@ -122,7 +118,6 @@ impl From<&Address> for Machine {
 }
 
 impl Machine {
-    /// The name of another machine, in at most `room` columns.
     pub(crate) fn name_in(&self, room: usize) -> Option<String> {
         let host = self.0.as_ref()?;
         Some(fit(&host.to_string(), room.min(NAME_WIDTH)))
@@ -132,7 +127,7 @@ impl Machine {
         self.name_in(NAME_WIDTH)
     }
 
-    /// `here` for this machine, or else what `there` says with the name of the other one.
+    /// `there` gets the name of the other machine.
     fn say(&self, here: &str, there: impl FnOnce(String) -> String) -> String {
         self.name().map_or_else(|| here.to_owned(), there)
     }
@@ -157,7 +152,6 @@ impl Machine {
         }
     }
 
-    /// What is above a command that is run in `folder`.
     pub(crate) fn in_folder(&self, folder: &str) -> String {
         self.say(&format!("In {folder}:"), |name| {
             format!("On {name}, in {folder}:")
@@ -169,8 +163,7 @@ impl Machine {
         self.say("Connecting to the nook daemon…", there)
     }
 
-    /// That the connection is lost because of `reason`, for a row of `room` columns. What
-    /// matters most is first, because the end of a long reason is cut.
+    /// What matters most is first, because the end of a long reason is cut.
     pub(crate) fn lost(&self, reason: &str, room: usize) -> String {
         let Some((host, name)) = self.0.as_ref().zip(self.name_in(room / 4)) else {
             return format!("Connection lost: {reason}. {OLD}");
@@ -186,7 +179,7 @@ impl Machine {
         format!("No connection{to}, trying again: {why}. {OLD}")
     }
 
-    /// That the daemon does not follow the project because of `reason`. The connection works.
+    /// The connection works, but the daemon does not follow the project.
     pub(crate) fn refused(&self, reason: &str) -> String {
         let here = format!("Connection lost: {reason}. {OLD}");
         self.say(&here, |name| {
@@ -201,7 +194,7 @@ impl Machine {
         }
     }
 
-    /// The home directory of the daemon, for a warning about a path in it.
+    /// For a warning about a path in it.
     pub(crate) fn home_folder(&self) -> String {
         self.say("your home folder", |name| {
             format!("your home folder on {name}")
@@ -219,8 +212,7 @@ impl Machine {
         })
     }
 
-    /// The error of a request that finds a daemon of another version. It stays until the user
-    /// opens nook again.
+    /// It stays until the user opens nook again.
     pub(crate) fn other_version(&self) -> String {
         let here = "nook was updated and the daemon runs another version; leave and open nook \
                     again";
@@ -241,8 +233,7 @@ impl Machine {
         self.say("the daemon does not answer", there)
     }
 
-    /// Why a subscription ended that nobody refused. From here, a daemon that went away looks
-    /// like a network that did.
+    /// From here, a daemon that went away looks like a network that did.
     pub(crate) fn ended(&self) -> &'static str {
         match self.0 {
             None => "the daemon closed the connection",
@@ -250,8 +241,7 @@ impl Machine {
         }
     }
 
-    /// Why a try found nothing on another machine, where the user cannot see that no daemon
-    /// runs. The UI starts none.
+    /// On another machine, the user cannot see that no daemon runs. The UI starts none.
     pub(crate) fn nothing_there(&self) -> Option<String> {
         let what = "no daemon runs there; open nook again to start it";
         self.0.as_ref().map(|_| what.to_owned())
@@ -272,8 +262,7 @@ impl App {
         &self.shown_machine().machine
     }
 
-    /// Says that the connection to another machine is back. If something else is said or open,
-    /// that stays, and this waits.
+    /// If something else is said or open, that stays, and this waits.
     pub(crate) fn say_it_is_back(&mut self) {
         let Some(back) = self.machine().back() else {
             return;

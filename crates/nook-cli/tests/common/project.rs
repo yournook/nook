@@ -1,5 +1,3 @@
-//! The project in which most tests run `nook`.
-
 use std::fs;
 use std::ops::Deref;
 use std::os::unix::fs::symlink;
@@ -25,19 +23,16 @@ use super::{
     wait_for_details,
 };
 
-/// The program that the tests run.
 pub const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
-/// The agent of [`Project::with_agent`] in `nook.toml`. More about it can follow.
+/// More about the agent can follow.
 pub const FAKE: &str = "[[agent]]\nname = \"fake\"\ncommand = \"{home}/agent.sh\"\n";
 
-/// The agent `fake` of a [`CliProject`] whose program is a Claude Code.
 pub const CLAUDE: &str = "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\n\
                           command = \"{home}/agent/agent.sh\"\n\
                           args = [\"--print\", \"--\", \"{prompt}\"]\n";
 
-/// The registered project `app` in a home of its own, and what a test asks of `nook` there. When it
-/// goes, its daemon stops.
+/// When it goes, its daemon stops.
 ///
 /// What only the tests of one file need is in an `impl Project` in that file, or in a type of its
 /// own that has a `Project`.
@@ -64,7 +59,7 @@ impl Project {
         Self { home, repo, env }
     }
 
-    /// One in which `agent` runs, and `settings` come after it in `nook.toml`.
+    /// `settings` come after the agent in `nook.toml`.
     #[track_caller]
     pub fn with_agent(agent: &FakeAgent, settings: &str) -> Self {
         let home = TempHome::new();
@@ -72,12 +67,10 @@ impl Project {
         Self::create(home, &[], &format!("{FAKE}{settings}"))
     }
 
-    /// `nook` with `args` in the repository.
     pub fn command(&self, args: &[&str]) -> Command {
         self.command_in(self.repo.path(), args)
     }
 
-    /// `nook` with `args` in the directory `dir`.
     pub fn command_in(&self, dir: &Path, args: &[&str]) -> Command {
         let mut command = self.home.command(NOOK);
         // The shell of whoever runs the tests decides nothing.
@@ -86,20 +79,19 @@ impl Project {
         command
     }
 
-    /// What becomes of `nook` with `args`, which no signal may end.
+    /// No signal may end it.
     #[track_caller]
     pub fn output(&self, args: &[&str]) -> Output {
         output_of(self.command(args))
     }
 
-    /// Runs `nook` with `args`, which must exit with `code`. Only what fails may print something to
-    /// the standard error, so a test that expects a warning takes [`warns`](Self::warns).
+    /// It must exit with `code`. Only what fails may print something to the standard error, so a
+    /// test that expects a warning takes [`warns`](Self::warns).
     #[track_caller]
     pub fn nook(&self, args: &[&str], code: i32) -> Output {
         self.nook_in(self.repo.path(), args, code)
     }
 
-    /// Like [`nook`](Self::nook), in the directory `dir`.
     #[track_caller]
     pub fn nook_in(&self, dir: &Path, args: &[&str], code: i32) -> Output {
         let output = output_of(self.command_in(dir, args));
@@ -110,13 +102,12 @@ impl Project {
         output
     }
 
-    /// What `nook` with `args` prints, which must succeed.
     #[track_caller]
     pub fn prints(&self, args: &[&str]) -> String {
         stdout_of(&self.nook(args, 0))
     }
 
-    /// What `nook` with `args` prints and what it warns of. It must succeed, and warn of something.
+    /// It must succeed, and warn of something.
     #[track_caller]
     pub fn warns(&self, args: &[&str]) -> (String, String) {
         let output = self.output(args);
@@ -125,8 +116,8 @@ impl Project {
         (stdout_of(&output), stderr_of(&output))
     }
 
-    /// Why `nook` with `args` fails with code 1 and does nothing else. Code 2 is for a command line
-    /// that is not valid.
+    /// It must fail with code 1 and print nothing else. Code 2 is for a command line that is not
+    /// valid.
     #[track_caller]
     pub fn refused(&self, args: &[&str]) -> String {
         let output = self.nook(args, 1);
@@ -139,13 +130,11 @@ impl Project {
         serde_json::from_str(&self.prints(args)).expect("the output is JSON")
     }
 
-    /// The `task` of `nook status <id> --json`.
     #[track_caller]
     pub fn details(&self, id: u64) -> Value {
         self.json(&["status", &id.to_string(), "--json"])["task"].take()
     }
 
-    /// The [`details`](Self::details) of task `id`, once `is_so` holds for them.
     #[track_caller]
     pub fn wait_for(&self, id: u64, is_so: impl Fn(&Value) -> bool) -> Value {
         wait_for_details(LONG, &self.home, id, || self.details(id), is_so)
@@ -184,7 +173,7 @@ impl Project {
         self.tasks().into_iter().map(|task| task.state).collect()
     }
 
-    /// Waits until the tasks have the `expected` states, in the order of their IDs.
+    /// In the order of the IDs of the tasks.
     #[track_caller]
     pub fn wait_for_states(&self, expected: &[TaskState]) {
         wait_until(LONG, || {
@@ -199,7 +188,6 @@ impl Project {
         task.expect("the task should be read")
     }
 
-    /// Every event of task `id`.
     #[track_caller]
     pub fn events(&self, id: u64) -> Vec<Event> {
         let events = self.store().events(task_id(id));
@@ -207,8 +195,7 @@ impl Project {
         events.map(|recorded| recorded.event).collect()
     }
 
-    /// The events of task `id`, but for those that the daemon records
-    /// [when it likes](is_about_the_branch).
+    /// Without those that the daemon records [when it likes](is_about_the_branch).
     #[track_caller]
     pub fn events_in_order(&self, id: u64) -> Vec<Event> {
         let mut events = self.events(id);
@@ -216,7 +203,7 @@ impl Project {
         events
     }
 
-    /// The [`events_in_order`](Self::events_in_order) of all tasks, one task after the other.
+    /// One task after the other.
     #[track_caller]
     pub fn every_event(&self) -> Vec<Event> {
         let tasks = self.tasks().into_iter();
@@ -225,8 +212,8 @@ impl Project {
             .collect()
     }
 
-    /// Records a task in `state` as the daemon would have, and returns its ID. Call it while the
-    /// daemon runs, because one that starts ends the active tasks.
+    /// Returns the ID of the task. Call it while the daemon runs, because one that starts ends the
+    /// active tasks.
     #[track_caller]
     pub fn record_task(&self, state: TaskState, reason: &str) -> u64 {
         let nook = self.nook_dir();
@@ -254,7 +241,6 @@ impl Project {
         task.expect("the task should be created").id.get()
     }
 
-    /// The process groups that task `id` started, in order.
     pub fn process_groups(&self, id: u64) -> Vec<u32> {
         let events = self.events(id).into_iter();
         let groups = events.filter_map(|event| match event {
@@ -264,7 +250,7 @@ impl Project {
         groups.collect()
     }
 
-    /// Asserts that task `id` started a process and that none of them is left.
+    /// Also fails if the task started no process.
     #[track_caller]
     pub fn assert_no_process_left(&self, id: u64) {
         let groups = self.process_groups(id);
@@ -280,25 +266,21 @@ impl Project {
             .join(format!("nook-{id}"))
     }
 
-    /// The path of `name` in the home.
     pub fn path(&self, name: &str) -> PathBuf {
         self.home.path().join(name)
     }
 
-    /// Writes `text` to the file `name` in the home.
     #[track_caller]
     pub fn put(&self, name: &str, text: &str) {
         fs::write(self.path(name), text).expect("the file should be written");
     }
 
-    /// Waits until there is a file `name` in the home.
     #[track_caller]
     pub fn wait_for_file(&self, name: &str) {
         let path = self.path(name);
         wait_until(LONG, || path.exists().then_some(()).ok_or(name));
     }
 
-    /// Kills the daemon with `SIGKILL`.
     #[track_caller]
     pub fn kill_daemon(&self) {
         let daemon = pid_in_lock(&self.home).expect("a daemon should run");
@@ -308,7 +290,6 @@ impl Project {
         });
     }
 
-    /// A connection to the daemon that runs.
     #[track_caller]
     pub fn connection(&self) -> Connection {
         match nook_client::attempt(self.nook_dir()) {
@@ -317,14 +298,12 @@ impl Project {
         }
     }
 
-    /// Sends `request` to the daemon as the terminal UI does.
     #[track_caller]
     pub fn request(&self, request: &Request) -> Response {
         let response = self.connection().request(request);
         response.expect("the daemon should answer")
     }
 
-    /// Asks for a conversation about task `id`.
     #[track_caller]
     pub fn start_conversation(&self, id: u64) -> Response {
         self.request(&Request::StartConversation {
@@ -333,7 +312,6 @@ impl Project {
         })
     }
 
-    /// `nook` with `args` in a new terminal.
     #[track_caller]
     pub fn open(&self, args: &[&str], rows: u16, columns: u16) -> Terminal {
         let size = TerminalOptions::default().size(rows, columns);
@@ -341,7 +319,7 @@ impl Project {
     }
 }
 
-/// A [`Project`] with an agent that behaves as a real program.
+/// Its agent behaves as a real program.
 pub struct CliProject {
     pub project: Project,
     /// Its program is `{home}/agent/agent.sh`.
@@ -366,7 +344,7 @@ impl Deref for CliProject {
     }
 }
 
-/// Gives the program of the agent this `name` too, by which Nook knows who can sign in.
+/// By the name of the program, Nook knows who can sign in.
 #[track_caller]
 pub fn name_the_agent(project: &CliProject, name: &str) {
     for end in ["", ".body"] {
@@ -375,7 +353,7 @@ pub fn name_the_agent(project: &CliProject, name: &str) {
     }
 }
 
-/// A [`Project`] whose `origin` is on GitHub.
+/// Its `origin` is on GitHub.
 pub struct GitHubProject {
     pub project: Project,
     pub github: FakeGitHub,
@@ -400,8 +378,8 @@ impl Deref for GitHubProject {
     }
 }
 
-/// Registers the project `name`, whose repository is in the directory `dir` of `home`. For `files`
-/// and `settings` see [`Project::create`].
+/// The repository is in the directory `dir` of `home`. For `files` and `settings` see
+/// [`Project::create`].
 #[track_caller]
 pub fn add_project(
     home: &TempHome,
@@ -422,7 +400,7 @@ pub fn add_project(
     repo
 }
 
-/// Runs `command` without a terminal. No signal may end it.
+/// Without a terminal. No signal may end it.
 #[track_caller]
 fn output_of(mut command: Command) -> Output {
     command.stdin(Stdio::null());

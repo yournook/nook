@@ -1,5 +1,3 @@
-//! What a task was asked, and what its issue says by now.
-
 use nook_protocol::status::TaskDetails;
 
 use super::item::{Item, ItemId, Show, Tone};

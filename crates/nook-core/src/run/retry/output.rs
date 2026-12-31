@@ -1,8 +1,5 @@
-//! How much of what the failed gates printed the agent of an automatic retry gets.
-//!
-//! Every gate is named, with the files that hold all of its output. The ends of the outputs share a
-//! limit: what a short one does not need goes to the longer ones, first among the gates and then
-//! among the outputs of a gate. So one gate that prints a lot does not hide another.
+//! Every gate is named. The ends of the outputs share a limit: what a short one does not need goes
+//! to the longer ones. So one gate that prints a lot does not hide another.
 
 use std::path::Path;
 
@@ -16,38 +13,34 @@ use crate::run::resume::record;
 
 pub(super) const OUTPUT_LIMIT: usize = 4096;
 
-/// How many bytes of output the agent gets at most, with the quoting and what introduces it.
+/// How many bytes of output the agent gets, with the quoting and what introduces it.
 const TOTAL_LIMIT: usize = 32 * 1024;
 
-/// Follows the last gate if something did not fit.
 const LEFT_OUT: &str = "\n\nThere was no room for more of the output. All of it is in the files \
                         that are named above.";
 
-/// What is between two gates.
 const GAP: &str = "\n\n";
 
-/// The gates that did not pass in the last run of the checks. There is at least one.
+/// Those of the last run of the checks. There is at least one.
 #[derive(Debug)]
 pub(super) struct FailedGates(Vec<FailedGate>);
 
 #[derive(Debug)]
 struct FailedGate {
-    /// Its name, how it ended, and where its output is.
     line: String,
     outputs: Vec<Output>,
 }
 
-/// The end of one output of a gate.
 #[derive(Debug)]
 struct Output {
     name: &'static str,
     quoted: String,
-    /// Whether the file has more before it.
+    /// The file has more before it.
     is_cut: bool,
 }
 
 impl FailedGates {
-    /// `None` if no gate of `details` did not pass.
+    /// `None` if every gate passed.
     pub(super) fn read(details: &TaskDetails) -> Option<Self> {
         let run = details.checked_run();
         let checks = details.checks.iter().filter(|check| check.run == run);
@@ -80,13 +73,12 @@ impl FailedGates {
 }
 
 impl FailedGate {
-    /// `files` have the standard output and error of the gate, if they are there.
     fn read(name: &str, ended: &str, files: Option<[&Path; 2]>) -> Self {
         let line = conversation::gate(name, ended, files);
         let named = files.map(|[stdout, stderr]| [("output", stdout), ("error output", stderr)]);
         let mut outputs = Vec::new();
         for (name, path) in named.into_iter().flatten() {
-            // Reading a pipe that somebody has put in its place would not end.
+            // Reading a pipe in place of the file would not end.
             if !record::open(path).is_ok_and(|file| file.is_some()) {
                 continue;
             }
@@ -107,7 +99,7 @@ impl FailedGate {
         self.outputs.iter().map(|output| output.whole().len()).sum()
     }
 
-    /// Its line, and its outputs in at most `room` bytes.
+    /// `room` is for the outputs, in bytes.
     fn text(&self, room: usize) -> String {
         let sizes: Vec<usize> = self.outputs.iter().map(|it| it.whole().len()).collect();
         let outputs = self.outputs.iter().zip(share(&sizes, room));
@@ -141,11 +133,11 @@ impl Output {
     }
 }
 
-/// The end of `quoted`, which [`conversation::quote`] made, in at most `room` bytes. The first line
-/// can be the end of one, and is marked as a quote too.
+/// [`conversation::quote`] made `quoted`. The first line can be the end of one, and is marked as a
+/// quote too.
 fn end_of_quote(quoted: &str, room: usize) -> String {
     const MARK: &str = "> ";
-    // Each line has a line break before it, except the first one.
+    // The first line has no line break before it.
     let mut left = room + 1;
     let mut lines = Vec::new();
     for line in quoted.lines().rev() {
@@ -164,7 +156,6 @@ fn end_of_quote(quoted: &str, room: usize) -> String {
     lines.join("\n")
 }
 
-/// Nobody gets more than it `wants`, and what one does not need goes to the others in equal parts.
 fn share(wants: &[usize], mut room: usize) -> Vec<usize> {
     let mut smallest_first: Vec<usize> = (0..wants.len()).collect();
     smallest_first.sort_by_key(|&index| wants[index]);

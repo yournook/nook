@@ -1,7 +1,4 @@
-//! The programs that the [leads](crate::run::lead) of an earlier daemon had.
-//!
-//! They are stopped together with the steps of the tasks. The conversation stays, and the next talk
-//! goes on in it.
+//! The conversation of a lead stays, and the next talk goes on in it.
 
 use nook_protocol::event::ProcessGroupStarted;
 
@@ -17,7 +14,6 @@ use crate::system::start_time::StartTime;
 
 const NO_TASK: Option<TaskId> = None;
 
-/// Without those that ran in another `boot`.
 pub(super) fn find(nook: &NookDir, registry: &Registry, boot: Option<&str>) -> Vec<Group> {
     let projects = registry.projects().map(|project| project.name);
     let found = projects.filter_map(|project| {
@@ -29,7 +25,7 @@ pub(super) fn find(nook: &NookDir, registry: &Registry, boot: Option<&str>) -> V
     found.collect()
 }
 
-/// `None` if the lead `ran` in another `boot`.
+/// `None` if it was in another `boot`.
 fn group_of(
     nook: &NookDir,
     project: &ProjectName,
@@ -37,14 +33,13 @@ fn group_of(
     boot: Option<&str>,
 ) -> Option<Group> {
     let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
-    // Its environment proves nothing, because it is that of the person. No process has this
-    // directory in its own, so only the start of the program and the mark count.
+    // The environment of a lead proves nothing, because it is that of the person. No process has
+    // this directory in its own.
     let dir = nook.lead(project);
     Group::new((NO_TASK, Step::Agent), here.leader(), &dir)
 }
 
-/// Stops what is left of the program of the lead of `project`, which `ran` there, if that is proven
-/// to be the program. Returns what may still run after that.
+/// Stops only what is proven to be the program that `ran`. Returns what may still run after that.
 pub(crate) async fn stop_left(
     nook: &NookDir,
     project: &ProjectName,

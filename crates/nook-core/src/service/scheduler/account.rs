@@ -1,5 +1,3 @@
-//! What a person does with the accounts of the agents, see [`crate::run::account`].
-
 use nook_agent::Kind;
 use tokio::sync::oneshot;
 
@@ -18,15 +16,14 @@ impl Scheduler {
         self.0.accounts.look_again_in_time().await
     }
 
-    /// Looks again for all that [`Accounts::look_again_in_time`] finds. Clients that watch the
-    /// accounts see what comes of it, also if it takes longer than this waits: one project on a
-    /// disk that does not answer must not keep the usage from them.
+    /// Clients that watch the accounts see what comes of it, also if it takes longer than this
+    /// waits: one project on a disk that does not answer must not keep the usage from them.
     pub(crate) async fn look_again_at_accounts(&self) {
         self.0.accounts.after_change().await;
     }
 
-    /// Does that each time that the projects have changed, because another one can have other
-    /// agents. Never returns.
+    /// Never returns. The accounts depend on the projects, because another project can have other
+    /// agents.
     pub(crate) async fn look_again_when_projects_change(self) {
         let mut changed = self.0.projects_changed.subscribe();
         // It fails only if the sender is gone, which `self` has.
@@ -35,8 +32,7 @@ impl Scheduler {
         }
     }
 
-    /// Makes a new account and starts the sign-in in it, for a client with a screen of `size`.
-    /// The daemon waits for its end like for that of a task.
+    /// The daemon waits for the end of the sign-in like for that of a task.
     pub(crate) async fn add_account(
         &self,
         kind: Kind,
@@ -71,8 +67,8 @@ impl Scheduler {
         Ok(self.0.accounts.after_change().await)
     }
 
-    /// Removes the account `key` as [`Accounts::remove`] does. It goes on if the client leaves,
-    /// and the daemon waits for its end like for that of a task.
+    /// The removal goes on if the client leaves, and the daemon waits for its end like for that of
+    /// a task.
     pub(crate) async fn remove_account(
         &self,
         key: AccountKey,

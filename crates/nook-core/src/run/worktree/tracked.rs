@@ -1,13 +1,10 @@
 //! Finding out whether tracked files changed while a setup ran again.
 //!
-//! A setup that runs again works in a worktree with a commit to check. What it changed there and
-//! did not finish would be taken for a change of the task: a recheck would refuse the worktree, and
-//! a retry would commit it as the work of the agent. nook changes nothing itself, because it cannot
-//! know whether the setup or a person made a change.
+//! What the setup changed and did not finish would be taken for a change of the task: a recheck
+//! would refuse the worktree, and a retry would commit it as the work of the agent.
 //!
 //! An agent has worked in the worktree, so Git must not run there with settings that the agent can
-//! write unnoticed: they can name programs. [`TaskGit`] knows the repository of the worktree from
-//! before the setup, and uses only the objects of a submodule.
+//! write unnoticed: they can name programs.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
@@ -26,15 +23,12 @@ use crate::repository::prepared::file_hash;
 use crate::repository::task_git::{TaskGit, gitlinks};
 use crate::system::error::describe;
 
-/// How many files an error names.
 const MAX_NAMED: usize = 10;
 
-/// What stands for the commit that is checked out among the paths. A person can read it, and no
-/// file is likely to have this name.
+/// Stands among the paths for the commit that is checked out. No file is likely to have this name.
 const HEAD: &str = "HEAD (the commit that is checked out)";
 
-/// The commit of a worktree, and the tracked files that differ from it, also those in its
-/// submodules.
+/// The tracked files that differ from the commit, also those in submodules.
 #[derive(Debug, Default)]
 pub(super) struct Tracked {
     files: BTreeMap<PathBuf, State>,
@@ -44,11 +38,9 @@ pub(super) struct Tracked {
 
 #[derive(Debug, PartialEq, Eq)]
 struct State {
-    /// What Git says about it: its modes, and its content in the commit and in the index. Empty for
-    /// a file in a submodule.
+    /// What Git says about the file. Empty for one in a submodule.
     record: Vec<u8>,
-    /// What is on the disk, of which Git says only that it differs. For a submodule, the commit
-    /// that is checked out in there.
+    /// What is on the disk, of which Git says only that it differs. For a submodule, its commit.
     content: Option<String>,
     link: Option<PathBuf>,
     /// The permission of its owner to run it, the only one that Git knows.
@@ -103,8 +95,7 @@ impl Tracked {
         Ok(tracked)
     }
 
-    /// Also adds the files that differ from `commit`, also those in its own submodules. One that
-    /// cannot be compared is no error, because the setup has to run all the same.
+    /// A submodule that cannot be compared is no error, because the setup has to run all the same.
     fn add_submodule(&mut self, git: &TaskGit, path: &Path, commit: &str) -> Result<(), Error> {
         let dir = git.worktree().join(path);
         // It is not filled in, and Git would look at the repository around it.
@@ -169,7 +160,6 @@ fn path_in(record: &[u8]) -> Option<&Path> {
     fields.last().map(|path| Path::new(OsStr::from_bytes(path)))
 }
 
-/// For an error.
 pub(super) fn named(paths: &[PathBuf]) -> String {
     let first = paths.iter().take(MAX_NAMED);
     let first: Vec<_> = first.map(|path| path.to_string_lossy()).collect();

@@ -1,17 +1,14 @@
-//! They protect `docs/task-model.md#the-base-branch-before-the-gates`.
-
 use nook_test_support::{TempHome, TestRepo};
 
 use super::*;
 
-/// The path of each file of a commit with its text, or that of a submodule with its commit.
+/// Each path with its text, or for a submodule with its commit.
 type Files<'a> = &'a [(&'a str, &'a str)];
 
 const SUBMODULE: &str = "sub";
 const IGNORE: &str = ".gitignore";
 const ATTRIBUTES: &str = ".gitattributes";
 
-/// What Git needs a filter for would only be written with it.
 const RAN: &str = "ran";
 
 struct Fixture {
@@ -29,12 +26,10 @@ impl Fixture {
         for name in ["filter.lfs.smudge", "filter.lfs.clean"] {
             repo.git(&["config", name, &filter]);
         }
-        // No commit has it.
         repo.write(ATTRIBUTES, "* filter=lfs\n");
         Self { home, repo }
     }
 
-    /// A commit with exactly these files. Git changes none of them, as a person can do it too.
     fn commit(&self, files: Files<'_>) -> String {
         self.repo.git(&["read-tree", "--empty"]);
         for (path, text) in files {
@@ -52,14 +47,12 @@ impl Fixture {
         self.repo.git(&["commit-tree", "-m", "files", &tree])
     }
 
-    /// Whether the disk is one that takes upper and lower case for the same.
     fn ignores_case(self, does: bool) -> Self {
         let value = does.to_string();
         self.repo.git(&["config", "core.ignoreCase", &value]);
         self
     }
 
-    /// Why the move from a commit with the files `before` to one with those `after` is left out.
     fn left_out(&self, before: Files<'_>, after: Files<'_>) -> Option<String> {
         let (before, after) = (self.commit(before), self.commit(after));
         let dir = self.home.path().join(&after);
@@ -99,7 +92,6 @@ fn a_merge_is_taken_in_if_git_just_writes_and_deletes_files() {
     ]);
 }
 
-/// Git leaves the files of a submodule as they are, so they would not match the merge.
 #[test]
 fn a_merge_that_moves_a_submodule_is_left_out() {
     let (none, one): (Files, Files) = (&[("a", "x\n")], &[("a", "x\n"), (SUBMODULE, "c0de")]);
@@ -112,7 +104,6 @@ fn a_merge_that_moves_a_submodule_is_left_out() {
     ]);
 }
 
-/// Nook commits every file that Git shows, also one with a password that was ignored before.
 #[test]
 fn a_merge_that_may_show_ignored_files_is_left_out() {
     const DEEP: &str = "deep/.gitignore";
@@ -128,12 +119,10 @@ fn a_merge_that_may_show_ignored_files_is_left_out() {
         (&[CODE, (IGNORE, "/a\n")], &[CODE], says),
         (&[CODE, (DEEP, "/a\n")], &[CODE], says),
         (&[(DEEP, "/a\n/b\n")], &[(DEEP, "/a\n")], says),
-        // Git does not read this one.
         (&[("ignored", "/a\n")], &[("ignored", "!/b\n")], None),
     ]);
 }
 
-/// The worktree has one file for both then, so it would never match the merge.
 #[test]
 fn a_merge_that_adds_a_path_in_other_letters_is_left_out_if_the_disk_ignores_them() {
     const README: (&str, &str) = ("README.md", "x\n");
@@ -163,14 +152,12 @@ fn a_merge_that_adds_a_path_in_other_letters_is_left_out_if_the_disk_ignores_the
                 &[("\u{c9}", ""), ("\u{e9}", "")],
                 Some("the merge adds \"\u{e9}\" beside"),
             ),
-            // The first one is deleted.
             (&[README], &[LOWER], None),
-            // It is so already.
             (&[README, LOWER], &[README, LOWER, ("a", "")], None),
             (&[DEEP], &[DEEP, ("Docs/b", ""), README], None),
         ],
     );
-    // With the same text, because the disk of this test can be one that ignores them.
+    // With the same text, because the disk can ignore the case.
     let (upper, lower) = (("README.md", "x\n"), ("readme.md", "x\n"));
     let tells_apart = Fixture::new().ignores_case(false);
     assert_left_out_in(&tells_apart, &[(&[upper], &[upper, lower], None)]);
@@ -180,7 +167,6 @@ fn a_merge_that_adds_a_path_in_other_letters_is_left_out_if_the_disk_ignores_the
     assert_left_out_in(&tells_apart, &[(&[upper], &[upper, lower], None)]);
 }
 
-/// Files that the merge does not touch can need a filter with it, or look changed.
 #[test]
 fn a_merge_that_changes_attributes_is_left_out() {
     const DEEP: &str = "deep/.gitattributes";
@@ -195,7 +181,6 @@ fn a_merge_that_changes_attributes_is_left_out() {
     ]);
 }
 
-/// It can hang, or download what it writes.
 #[test]
 fn a_merge_that_changes_a_file_with_a_filter_is_left_out() {
     const TOP: (&str, &str) = (ATTRIBUTES, "*.bin filter=lfs\nplain.bin -filter\n");
@@ -212,7 +197,6 @@ fn a_merge_that_changes_a_file_with_a_filter_is_left_out() {
             Some("the merge has \"deep/some\", which needs the filter \"other\""),
         ),
         (&[TOP], &[TOP, ("plain.bin", "x\n")], None),
-        // These are not written.
         (
             &[TOP, ("b.bin", "")],
             &[TOP, ("b.bin", ""), ("a", "")],
@@ -222,8 +206,7 @@ fn a_merge_that_changes_a_file_with_a_filter_is_left_out() {
     ]);
 }
 
-/// Git shows it as changed as soon as it has written it, so no check could run on the merge, and
-/// nobody could undo that.
+/// Git shows such a file as changed as soon as it has written it.
 #[test]
 fn a_merge_with_a_file_that_does_not_fit_its_attributes_is_left_out() {
     const TEXT: (&str, &str) = (ATTRIBUTES, "*.txt text\n*.dos text eol=crlf\n");
@@ -236,7 +219,6 @@ fn a_merge_with_a_file_that_does_not_fit_its_attributes_is_left_out() {
             &[TEXT, ("a", "x\n"), WRONG],
             says,
         ),
-        // It is so already.
         (&[TEXT, WRONG], &[TEXT, WRONG, ("a", "x\r\n")], None),
         (&[TEXT, WRONG], &[TEXT], None),
         (&[TEXT], &[TEXT, ("a.txt", "x\n"), ("b.dos", "x\n")], None),
@@ -254,7 +236,6 @@ fn what_nobody_can_read_about_a_filter_counts_as_one() {
     assert_eq!(first_filter(&half), Some(("?", "?")));
 }
 
-/// Otherwise Git fetches them one after the other.
 #[test]
 fn a_partial_clone_gets_all_files_that_differ_at_once() {
     let mut fixture = Fixture::new();

@@ -1,5 +1,3 @@
-//! Drawing the dialogs about a project.
-
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -15,27 +13,22 @@ use crate::ui::{Area as _, Does, Ui};
 
 const ADD_HEIGHT: u16 = 17;
 
-/// How many of its rows are not for repositories: the borders, the note, the
-/// field and the empty rows around it, the error, and the buttons.
+/// The rows that are not for repositories: the borders, the note, the field and the empty rows
+/// around it, the error, and the buttons.
 const OTHER_ROWS: u16 = 8;
 
-/// How wide the names of the repositories are at most, in the list of them.
 const NAME_WIDTH: u16 = 24;
 
 const TITLE_NAME: usize = 24;
 
 const ERROR_ROWS: usize = 4;
 
-/// How wide the dialog with the name and the group of a project is at most.
 const PROJECT_WIDTH: u16 = 64;
 
-/// How many rows of its list of groups are in view at most, and how many rows of the screen
-/// are for the rest of it, with an error.
 const GROUP_ROWS: usize = 8;
 const ROWS_BESIDE_GROUPS: u16 = 15;
 
-/// Draws the open dialog about a project in the middle of `screen`. Returns where
-/// the cursor belongs, if it has a field.
+/// Returns where the cursor belongs.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
     let mut form = app.project_form.take()?;
     let cursor = match form.change {
@@ -77,7 +70,6 @@ fn draw_add(
     cursor.filter(|_| !form.sending)
 }
 
-/// The repositories that match, or why there are none, in `area`.
 fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
     let theme = ui.theme();
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
@@ -100,7 +92,6 @@ fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
         line.take_left(2);
         ui.put(line, &fit_end(path, line.width.into()), text);
     }
-    // What is said goes below the rows.
     match &form.found {
         None => {
             ui.put(area, "Looking for repositories…", dim);
@@ -118,7 +109,6 @@ fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
     }
 }
 
-/// What a dialog about the shown project says.
 struct About {
     title: String,
     hue: Hue,
@@ -131,8 +121,6 @@ fn wrapped(said: &str, room: usize, style: Style) -> impl Iterator<Item = (Line,
     rows.map(move |row| (Line::Text(row), style))
 }
 
-/// What the dialog about one project or group says. It lists the groups in at most `most`
-/// rows.
 fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
@@ -245,7 +233,6 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
         lines,
     } = about(form, theme, room, groups);
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
-    // The error has the rows that the text does not need.
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
     let error = match &form.error {
         Some(error) => wrap_words(error, room, rows.max(ERROR_ROWS)),
@@ -309,8 +296,6 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
     cursor.filter(|_| !form.sending)
 }
 
-/// The group of the project in `area`: a field that finds one while it has the keys, and else
-/// what is chosen. Returns where the cursor belongs, if it is there.
 fn group_row(form: &mut ProjectForm, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     ui.hits.push((area, Does::GroupRow(true)));
     let group = form.group.as_mut()?;
@@ -323,8 +308,6 @@ fn group_row(form: &mut ProjectForm, ui: &mut Ui<'_>, area: Rect) -> Option<(u16
     None
 }
 
-/// The row `at` of the list of groups, of which `visible` are in view. The group that the
-/// project is in now has a check.
 fn group_choice(
     form: &mut ProjectForm,
     ui: &mut Ui<'_>,
@@ -354,16 +337,11 @@ fn group_choice(
     ui.put(row, &label, theme.marked(Hue::Text, at == chosen));
 }
 
-/// One row of what a dialog says, in the style that goes with it.
 enum Line {
     Text(String),
-    /// The field, with its name and what is in it while it is empty.
     Field(&'static str, &'static str),
-    /// Where the repository is.
     Folder,
-    /// The group of the project.
     Group,
-    /// One of the rows that are in view of the list of groups.
     Choice(usize),
 }
 

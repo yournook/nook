@@ -1,6 +1,3 @@
-//! Cleaning tasks: removing their worktrees and branches, and cancelling
-//! queued tasks, against real repositories.
-
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -19,7 +16,6 @@ use nook_test_support::{
     TempHome, TestRepo, git, run_until_stopped, system_path, waiter, worktree_paths,
 };
 
-/// More than any teardown here needs that is not stopped.
 const LONG: Duration = Duration::from_secs(60);
 
 const MINIMAL: &str = r#"
@@ -32,7 +28,6 @@ name = "test"
 command = "cargo test"
 "#;
 
-/// The triggers that take a Preparing task to each finished state.
 const TO_PASSED: [Trigger; 3] = [
     Trigger::PreparationSucceeded,
     Trigger::AgentSucceeded,
@@ -83,7 +78,6 @@ impl Fixture {
         default_branch(self.repo.path()).unwrap()
     }
 
-    /// A Preparing task on `branch`, with no branch or worktree in git.
     fn task(&mut self, branch: &str) -> Task {
         let branch = branch::parse(self.repo.path(), branch).unwrap();
         let worktree = self.nook.task_worktree(&self.project, &branch);
@@ -100,8 +94,6 @@ impl Fixture {
             .unwrap()
     }
 
-    /// A task on `branch` that has its branch and worktree and is in the state
-    /// the `triggers` lead to.
     fn task_with_worktree(&mut self, branch: &str, triggers: &[Trigger]) -> Task {
         let task = self.task(branch);
         let base = self.base();
@@ -116,8 +108,6 @@ impl Fixture {
         self.advance(task.id, triggers)
     }
 
-    /// A Failed task on `nook/1` whose worktree was prepared with the `copy`
-    /// and `shared` entries and `setup`.
     fn prepared_task(&mut self, copy: &[&str], shared: &[&str], setup: Option<&str>) -> Task {
         let task = self.task_with_worktree("nook/1", &[]);
         let config = config::Worktree {
@@ -153,8 +143,6 @@ impl Fixture {
         self.advance(task.id, &TO_FAILED)
     }
 
-    /// Asserts that cleaning `task` fails because of exactly the `changes`,
-    /// and that the task, the branches, and the worktrees stay as they are.
     fn assert_dirty(&mut self, task: &Task, changes: &str) {
         let before = self.refs_and_worktrees();
         let error = self.clean(task).unwrap_err();
@@ -186,8 +174,7 @@ impl Fixture {
         worktree::clean(&mut self.store, &lock, repo, index, task.id, &base, None)
     }
 
-    /// Cleans `task` with `command` as the teardown. In it, `HOME` is the directory of the
-    /// test.
+    /// In the teardown, `HOME` is the directory of the test.
     fn tear_down(&mut self, task: &Task, command: &str) -> Result<worktree::Ended<Outcome>, Error> {
         self.tear_down_within(task, command, LONG, &Supervisor::with_program(waiter()))
     }
@@ -216,7 +203,6 @@ impl Fixture {
         let (base, lock, index) = (self.base(), self.lock(), self.index(task));
         let (store, repo) = (&mut self.store, self.repo.path());
         let runtime = runtime();
-        // As in the daemon, it blocks a thread that is not that of the runtime.
         std::thread::scope(|scope| {
             let (done, ended) = tokio::sync::oneshot::channel::<()>();
             let cleaning = scope.spawn(|| {
@@ -224,13 +210,11 @@ impl Fixture {
                 let _entered = runtime.enter();
                 worktree::clean(store, &lock, repo, index, task.id, &base, Some(&teardown))
             });
-            // It is never sent, but its sender goes when the thread ends.
             let _ = runtime.block_on(ended);
             cleaning.join().unwrap()
         })
     }
 
-    /// What the teardown wrote to the file `seen`, if it ran.
     fn seen(&self) -> Option<String> {
         std::fs::read_to_string(self.home.path().join("seen")).ok()
     }
@@ -251,7 +235,6 @@ impl Fixture {
         worktree_paths(self.repo.path()).contains(&path.canonicalize().unwrap())
     }
 
-    /// The branches and the worktrees, as git lists them.
     fn refs_and_worktrees(&self) -> (String, String) {
         (
             self.repo.git(&["for-each-ref", "refs/heads"]),
@@ -271,7 +254,6 @@ fn read(path: impl AsRef<Path>) -> String {
     std::fs::read_to_string(path).unwrap()
 }
 
-/// Everything in the directory that holds the task's worktree.
 fn worktree_dirs(task: &Task) -> Vec<PathBuf> {
     std::fs::read_dir(task.worktree.parent().unwrap())
         .unwrap()
@@ -547,8 +529,6 @@ fn a_missing_base_branch_changes_nothing() {
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
 }
 
-/// Cleans a task whose only untracked paths are prepared ones, in a
-/// repository with the given `.gitignore`.
 fn assert_prepared_files_go_with_the_worktree(gitignore: &str) {
     let mut fixture = Fixture::new();
     fixture.repo.write(".gitignore", gitignore);
@@ -595,7 +575,7 @@ fn another_untracked_file_keeps_the_prepared_files() {
     fixture.repo.write("config/local.toml", "local");
     fixture.repo.write("target/out", "built");
     let task = fixture.prepared_task(&["config/local.toml"], &["target"], None);
-    // In the directory of a prepared file, which git would report as a whole.
+    // Git would report the directory of a prepared file as a whole.
     std::fs::write(task.worktree.join("config/new.txt"), "new").unwrap();
 
     fixture.assert_dirty(&task, "?? config/new.txt");
@@ -634,7 +614,6 @@ fn a_directory_in_place_of_a_shared_link_is_not_removed() {
     assert_eq!(read(target.join("work.txt")), "work");
 }
 
-/// The agent chooses the name, and the error is printed on a terminal.
 #[test]
 fn control_characters_in_the_name_of_a_changed_file_are_not_printed() {
     let mut fixture = Fixture::new();
@@ -815,9 +794,9 @@ fn the_teardown_does_not_run_for_a_task_that_stays_or_never_ran() {
     assert_eq!(fixture.seen(), None);
 }
 
-/// The commits of a submodule can be nowhere else. Somebody can also make one while the teardown
-/// runs, here the teardown itself. Protects `docs/security-model.md#what-nook-protects`,
-/// "A commit that is only in a submodule keeps the worktree, too."
+/// The commits of a submodule can be nowhere else. Protects
+/// `docs/security-model.md#what-nook-protects`, "A commit that is only in a submodule keeps the
+/// worktree, too."
 #[test]
 fn a_commit_that_is_only_in_a_submodule_refuses_before_and_after_the_teardown() {
     let mut fixture = Fixture::new();
@@ -869,7 +848,6 @@ fn a_commit_that_is_only_in_a_submodule_refuses_before_and_after_the_teardown() 
     assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new());
 }
 
-/// Before the teardown, there was nothing to look at.
 #[test]
 fn a_submodule_that_is_filled_in_during_the_teardown_is_looked_at_too() {
     let mut fixture = Fixture::new();
@@ -912,7 +890,6 @@ fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
     assert_eq!(fixture.seen(), None);
 }
 
-/// What was not committed is still on the disk that is away.
 #[test]
 fn a_worktree_whose_disk_is_away_is_not_cleaned() {
     let mut fixture = Fixture::new();
@@ -935,7 +912,6 @@ fn a_worktree_whose_disk_is_away_is_not_cleaned() {
     assert_eq!(fixture.refs_and_worktrees(), before);
     assert_eq!(fixture.store.task(task.id).unwrap(), task);
 
-    // The disk is back, and the work with it.
     std::fs::remove_file(&task.worktree).unwrap();
     std::fs::rename(&away, &task.worktree).unwrap();
     let refused = fixture.clean(&task).unwrap_err().to_string();

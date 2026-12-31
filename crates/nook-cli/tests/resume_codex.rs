@@ -15,7 +15,7 @@ use nook_test_support::{Cli, FakeCli, TempHome, run_until_stopped, wait_until, w
 use serde_json::Value;
 
 impl CliProject {
-    /// The user trusts the hooks of Nook if `is_trusted`, and Codex prints JSON if `is_json`.
+    /// The hooks are those of Nook, and the JSON is what Codex prints.
     fn new(is_trusted: bool, is_json: bool) -> Self {
         let home = TempHome::new();
         let agent = FakeCli::write_to(&home.path().join("agent"), Cli::Codex);
@@ -33,7 +33,6 @@ impl CliProject {
         Self { project, agent }
     }
 
-    /// Waits until the run `number` of task 1 has ended in `state`.
     #[track_caller]
     fn wait_for_run(&self, number: usize, state: &str) -> Value {
         self.wait_for(1, |details| {
@@ -42,13 +41,12 @@ impl CliProject {
         })
     }
 
-    /// Runs task 1, whose agent makes a change that its gate does not let pass.
     fn run_one_that_fails(&self) {
         self.agent.will_call(&[bash("echo x >> bad")]);
         self.nook(&["run", "The word is quince.", "--wait"], 4);
     }
 
-    /// The same for a task that is a conversation. Nobody is at its terminal.
+    /// Nobody is at the terminal of this conversation.
     fn talk_until_it_fails(&self) {
         self.agent.will_call(&[bash("echo x >> bad")]);
         // Starts the daemon.
@@ -59,7 +57,6 @@ impl CliProject {
         self.wait_for_run(1, "failed");
     }
 
-    /// The files in which Nook recorded that the agent keeps the conversations of task 1.
     fn records(&self) -> Vec<Option<PathBuf>> {
         let records = self.events(1).into_iter().filter_map(|event| match event {
             Event::SessionReported(reported) => Some(reported.transcript),
@@ -69,7 +66,6 @@ impl CliProject {
     }
 }
 
-/// The ID of the conversation of each run in `details`.
 fn sessions(details: &Value) -> Vec<Option<String>> {
     let runs = details["agent_runs"].as_array().expect("it is an array");
     let session = |run: &Value| run["session"].as_str().map(str::to_owned);

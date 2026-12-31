@@ -8,14 +8,11 @@ use super::samples::features;
 use super::{ErrorCode, Request, Response, names_of_variants};
 use crate::event::Event;
 
-/// One of every request.
 fn sample_requests() -> Vec<Request> {
     let features = features().into_iter();
     features.flat_map(|(_, samples)| samples.requests).collect()
 }
 
-/// One of every response, with every kind of event, every outcome of a cleaning, and
-/// every error code.
 fn sample_responses() -> Vec<Response> {
     let features = features().into_iter();
     features
@@ -23,8 +20,7 @@ fn sample_responses() -> Vec<Response> {
         .collect()
 }
 
-/// The JSON of the `messages` with each field on a line of its own. On the wire, a message
-/// is one line, but Git could not merge two new fields in the same one.
+/// Each field is on a line of its own, because Git could not merge two new fields in the same one.
 fn to_lines<T: serde::Serialize>(messages: &[T]) -> String {
     messages
         .iter()
@@ -70,8 +66,7 @@ fn every_request_type_is_known() {
     assert_eq!(sampled, known.collect());
 }
 
-/// Protects `docs/security-model.md#what-nook-protects`,
-/// "An agent cannot decide about tasks by mistake."
+/// Protects `docs/security-model.md#what-nook-protects`.
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     let (mut for_agents, mut for_leads) = (BTreeSet::new(), BTreeSet::new());
@@ -121,10 +116,8 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "merge_pull_request",
     ];
     assert_eq!(named, expected.into(), "{with_yes:?}");
-    // The others have only one way.
     let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
     assert!(ways.count() >= 2, "{with_yes:?}");
-    // Otherwise they only plan or add something.
     for name in ["run", "attach", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
@@ -188,7 +181,6 @@ fn a_client_that_does_not_say_what_its_plan_of_a_fix_knew_is_understood() {
     let read = |line| serde_json::from_str::<Request>(line).unwrap();
     let plan = read(r#"{"type":"plan_fix","project":"app","task":7}"#);
     assert!(matches!(plan, Request::PlanFix { adds: 0, .. }), "{plan:?}");
-    // Everything that no agent got is newer than that.
     let fix = r#"{"type":"fix_task","project":"app","task":7,"faults":[],"prompt":"p"}"#;
     let fix = read(fix);
     assert!(matches!(fix, Request::FixTask { as_of: 0, .. }), "{fix:?}");

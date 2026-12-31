@@ -1,6 +1,5 @@
-//! What a person chooses for the screen, from the file `~/.nook/ui.toml` on the machine where
-//! the screen is open. `docs/terminal-ui/settings.md` has its format.
-//! The daemon uses none of them.
+//! What a person chooses for the screen, from `~/.nook/ui.toml` on the machine where the screen is
+//! open. The daemon uses none of it. `docs/terminal-ui/settings.md` has the format.
 
 mod keys;
 
@@ -13,16 +12,15 @@ use toml::de::{DeTable, DeValue};
 pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window};
 use keys::{Found, Of};
 
-/// How a person reads the path of the file.
 pub const UI_FILE: &str = "~/.nook/ui.toml";
 
-/// One setting. Each is on until somebody turns it off.
+/// Each is on until somebody turns it off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Setting {
     Desktop,
     Sound,
-    /// Whether text that is selected with the mouse is copied. Without it, nothing is
-    /// selected, and the clipboard is never written, also not for an agent.
+    /// Without it, nothing is selected with the mouse, and the clipboard is never written, also not
+    /// for an agent.
     Copy,
     Motion,
     Hints,
@@ -56,13 +54,11 @@ impl fmt::Display for Setting {
     }
 }
 
-/// The tables with a [`Setting`].
 const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
-/// The tables of the file, and those that `tui` and `gui` can have.
 const ALL_TABLES: [&str; 6] = ["notify", "clipboard", "screen", "keys", "tui", "gui"];
 const TABLES_FOR_ONE: [&str; 4] = ["notify", "clipboard", "screen", "keys"];
 
-/// Something in the file that is left out, or why all of it is.
+/// What is left out of the file, or why all of it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     line: Option<usize>,
@@ -94,13 +90,11 @@ impl fmt::Display for Problem {
     }
 }
 
-/// The number of the line with the byte at `offset`.
 fn line_of(text: &[u8], offset: usize) -> usize {
     let before = text.iter().take(offset);
     before.filter(|&&byte| byte == b'\n').count() + 1
 }
 
-/// What is at the place of the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Look {
     Missing,
@@ -108,7 +102,7 @@ pub enum Look {
     Text(String),
 }
 
-/// Looks at the file. A link that leads nowhere is not missing, because somebody made it.
+/// A link that leads nowhere is not missing, because somebody made it.
 #[must_use]
 pub fn look(nook: &NookDir) -> Look {
     let path = nook.ui_file();
@@ -130,14 +124,13 @@ pub fn look(nook: &NookDir) -> Look {
     )
 }
 
-/// What the text of a file says about the settings.
 #[derive(Debug, Default)]
 struct Written {
     /// For both interfaces.
     chosen: BTreeMap<Setting, Used>,
     /// For only the terminal UI, where these win.
     own: BTreeMap<Setting, Used>,
-    /// What is left out, in the order of the file.
+    /// In the order of the file.
     problems: Vec<Problem>,
     /// Whether a problem can be about a [`Setting`]. The keys have tables of their own.
     has_mistake: bool,
@@ -146,7 +139,7 @@ struct Written {
     keys: Keys,
 }
 
-/// Reads `text`. A line that is wrong is left out, and the others count.
+/// A line that is wrong is left out, and the others count.
 fn read(text: &str) -> Result<Written, Problem> {
     let line = |at| line_of(text.as_bytes(), at);
     let root = DeTable::parse(text).map_err(|error| Problem {
@@ -192,14 +185,12 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// Notes what is wrong at `at` in a table for `of`.
     fn wrong(&mut self, of: Of, at: usize, what: String) {
         self.written.has_mistake |= of != Of::Gui;
         self.written.has_own_mistake |= of == Of::Tui;
         self.problems.push((at, what));
     }
 
-    /// Takes in the table `name`, which is for only the terminal UI or only the GUI.
     fn tables_for_one(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
         let Some(tables) = value.as_table() else {
             let found = value.type_str();
@@ -213,7 +204,7 @@ impl Reader<'_> {
         }
     }
 
-    /// Takes in a table, whose name in the file is `full`. Which there can be is `known`.
+    /// `full` is its name in the file, and `known` what can be in it.
     fn table(
         &mut self,
         of: Of,
@@ -266,7 +257,6 @@ fn unknown(known: &[&str]) -> String {
     format!("unknown name, expected one of: {}", known.join(", "))
 }
 
-/// What is wrong in `text`, the content of the file.
 #[must_use]
 pub fn check(text: &str) -> Vec<Problem> {
     read(text).map_or_else(|problem| vec![problem], |written| written.problems)
@@ -288,7 +278,6 @@ impl fmt::Display for Source {
     }
 }
 
-/// The value of a setting that is in use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Used {
     pub is_on: bool,
@@ -304,14 +293,13 @@ const DEFAULT: Used = Used {
 pub struct Said {
     pub took: Vec<(Setting, bool)>,
     pub took_keys: Vec<(KeyName, String)>,
-    /// What is wrong, each without a full stop.
+    /// Each without a full stop.
     pub wrong: Vec<String>,
-    /// Whether something was wrong before and nothing is now.
     pub is_right_again: bool,
 }
 
 impl Said {
-    /// What there is to say if nobody has heard this before `next` came.
+    /// For when nobody has heard this before `next` came.
     #[must_use]
     pub fn and_then(mut self, next: Self) -> Self {
         let is_old = |(setting, _): &(Setting, bool)| next.took.iter().any(|(it, _)| it == setting);
@@ -329,12 +317,11 @@ impl Said {
     }
 }
 
-/// The settings in use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InUse {
     /// In the order of [`Setting::ALL`].
     used: [Used; Setting::ALL.len()],
-    /// Those of them whose line is for only the terminal UI.
+    /// Those whose line is for only the terminal UI.
     own: BTreeSet<Setting>,
     keys: Keys,
     is_wrong: bool,
@@ -368,9 +355,9 @@ impl InUse {
         (this, wrong)
     }
 
-    /// Takes in that the file is now as `look` says. If nothing in it can be used, because it is
-    /// gone, empty, or not TOML, every setting stays as it is in use. While the file has a
-    /// mistake, so does each that has no line in it, because its name may be the mistake.
+    /// If nothing in the file can be used, because it is gone, empty, or not TOML, every setting
+    /// stays as it is in use. While the file has a mistake, so does each that has no line in it,
+    /// because its name may be the mistake.
     pub fn change(&mut self, look: &Look) -> Said {
         let problem = match look {
             Look::Text(text) if !text.trim().is_empty() => match read(text) {

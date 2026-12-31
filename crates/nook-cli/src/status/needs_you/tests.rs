@@ -22,7 +22,6 @@ fn cause(kind: CauseKind, text: &str, detail: Option<&str>) -> Cause {
     }
 }
 
-/// Task 1, whose reason is `the reason`.
 fn task(needs_you: Option<NeedsYou>) -> TaskReport {
     let mut task = ended(TaskState::Failed, "the reason", StartReport::default());
     task.needs_you = needs_you.map(Box::new);
@@ -92,7 +91,6 @@ fn a_cause_that_ends_by_itself_says_when() {
             "\nwhy it needs you\n  a limit, which is over now\n"
         );
     }
-    // No calendar has that year, so nothing is said about it.
     assert_eq!(over(1 << 60), "\nwhy it needs you\n  a limit\n");
 }
 
@@ -207,7 +205,6 @@ fn the_list_says_what_the_reason_of_the_task_does_not() {
             actions: Vec::new(),
         })))
     };
-    // What the state, the reason, or the note about earlier tasks says is not repeated.
     assert_eq!(listed(&[CauseKind::GateFailed]), None);
     let new = listed(&[CauseKind::CiFailed]);
     assert_eq!(new.as_deref(), Some("it: a b"));

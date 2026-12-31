@@ -1,5 +1,3 @@
-//! Finding the long texts of a task, see [`crate::service::task_text`], and its commits.
-
 use super::Scheduler;
 use crate::Error;
 use crate::records::store::EventStore;
@@ -64,7 +62,7 @@ impl Scheduler {
         .await
     }
 
-    /// The commits of task `id`, the oldest first, or none if it has no commit to check.
+    /// The oldest commit is first. There are none if the task has no commit to check.
     pub(crate) async fn commits(
         &self,
         project: &ProjectName,
@@ -78,8 +76,7 @@ impl Scheduler {
         .await
     }
 
-    /// How many operations the list of the agent of `run` has, and whether there were more
-    /// than fit.
+    /// Also returns whether there were more than fit.
     pub(crate) async fn count_operations(
         &self,
         project: &ProjectName,
@@ -97,8 +94,7 @@ impl Scheduler {
     }
 }
 
-/// The commit that the changes of task `id` are compared with, and the one with the changes, if
-/// it has them.
+/// The commit that the changes are compared with, and the one with the changes.
 fn ends(store: &EventStore, id: TaskId) -> Result<Option<[String; 2]>, Error> {
     store.task(id)?;
     let found = store.history(id)?.found;

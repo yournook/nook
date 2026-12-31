@@ -1,9 +1,6 @@
-//! Makes the programs that tests of every crate run. Cargo builds the programs of a package only for
-//! the integration tests of that package.
-//!
-//! - The one in which a step waits, see `waiter.rs`.
-//! - `nook-fakes`. This build script is that program too: Cargo has built it with the library, and it
-//!   starts it without arguments.
+//! Cargo builds the programs of a package only for the integration tests of that package, so this
+//! makes those that tests of every crate run. This build script is `nook-fakes` too: Cargo has
+//! built it with the library, and starts it without arguments.
 
 use std::env::{args_os, current_exe, var_os};
 use std::ffi::OsString;

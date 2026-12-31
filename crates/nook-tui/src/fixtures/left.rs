@@ -1,5 +1,3 @@
-//! Processes that a step left running.
-
 use nook_protocol::config::OnFail;
 use nook_protocol::event::LeftProcess;
 use nook_protocol::status::LeftRunning;
@@ -11,9 +9,8 @@ use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// Task 11 of [`like_the_design`], which passed. Its setup left something that could not be
-/// found, and its gate a daemon of a build tool and a program whose arguments try to control
-/// the terminal. A shell can be a rest of its teardown.
+/// The setup of task 11 left something that could not be found, and its gate a program whose
+/// arguments try to control the terminal. A shell can be a rest of its teardown.
 fn with_processes_left() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
@@ -47,8 +44,6 @@ fn with_processes_left() -> (Task, Results) {
     (overview, results)
 }
 
-/// The screens of [`with_processes_left`], by the name of the picture: what the teardown may have
-/// left, what the gate left, and what the setup left.
 fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |step| {
         let (overview, results) = with_processes_left();

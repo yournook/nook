@@ -1,12 +1,10 @@
-//! Finding what an issue depends on in its text.
-
 use super::known::IssueRef;
 use crate::repository::github::parse_url;
 
 const KEY: &str = "depends on";
 
-/// The issues in the lines of `body` that begin with `Depends on`, for an issue of
-/// `repository`. Markdown before it, as in `- **Depends on:** #12`, is no other beginning.
+/// The issues in the lines that begin with `Depends on`, also after Markdown, as in `- **Depends
+/// on:** #12`.
 pub(super) fn depends_on(body: &str, repository: &str) -> Vec<IssueRef> {
     let mut found = Vec::new();
     for line in body.lines() {
@@ -32,7 +30,7 @@ pub(super) fn depends_on(body: &str, repository: &str) -> Vec<IssueRef> {
     found
 }
 
-/// The issue that `word` names as `#12`, as `owner/name#12`, or with its page.
+/// `word` is `#12`, `owner/name#12`, or the page of the issue.
 fn reference(word: &str, repository: &str) -> Option<IssueRef> {
     let (named, number) = if let Some((url, rest)) = word.split_once("/issues/") {
         let end = rest.find(['#', '?', '/']).unwrap_or(rest.len());

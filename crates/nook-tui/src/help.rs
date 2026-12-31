@@ -1,5 +1,3 @@
-//! The help: what the words, the marks, and the keys of the UI mean, in topics.
-
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
@@ -10,7 +8,7 @@ use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-/// Where the documentation is. It is on GitHub until the website has pages of its own.
+/// On GitHub until the website has pages of its own.
 const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,8 +27,7 @@ pub(crate) enum Topic {
     Keys,
 }
 
-/// A word, a mark, or a key, and what it means. A key that can be changed is in both as
-/// [`fill`](crate::keys::fill) takes it.
+/// A key that can be changed is in both as [`fill`](crate::keys::fill) takes it.
 pub(crate) struct Meaning {
     pub(crate) term: &'static str,
     pub(crate) text: &'static str,
@@ -63,14 +60,13 @@ impl Meaning {
     }
 }
 
-/// What the help has about a topic. All of it has to fit into a terminal of 80 columns
-/// and 24 rows.
+/// All of it has to fit into a terminal of 80 columns and 24 rows.
 pub(crate) struct Page {
     pub(crate) title: &'static str,
-    /// The page below [`DOCS`] that has more about it. If only a part of the page is
-    /// about it, the heading of that part follows, as GitHub links to it.
+    /// The page below [`DOCS`] that has more about it, with the heading of the part that is about
+    /// it, as GitHub links to it.
     address: &'static str,
-    /// An empty row separates two of them.
+    /// An empty row separates two groups.
     pub(crate) groups: &'static [&'static [Meaning]],
 }
 
@@ -516,7 +512,6 @@ impl App {
         });
     }
 
-    /// Does what `key` does while the help shows `topic`.
     pub(crate) fn help_key(&mut self, topic: Topic, key: KeyEvent) {
         // The key that opened it closes it too, unless it does something else here.
         let has_opened = has(&self.keys(), KeyAction::Help, key);

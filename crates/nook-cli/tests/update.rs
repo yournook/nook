@@ -1,6 +1,6 @@
-//! Tests of `nook self update` and `nook self rollback`, and of the line that says that there
-//! is a newer version. The releases are fake ones in a directory, which `scripts/release.sh`
-//! makes. No test uses the network.
+//! Tests of `nook self update` and `nook self rollback`, and of the line that says that there is a
+//! newer version. No test uses the network: `scripts/release.sh` makes fake releases in a
+//! directory.
 
 mod common;
 
@@ -64,7 +64,6 @@ fn names_in(directory: &Path) -> Vec<String> {
     names
 }
 
-/// The archive for this system.
 fn archive() -> String {
     let system = if cfg!(target_os = "macos") {
         "apple-darwin"
@@ -74,9 +73,9 @@ fn archive() -> String {
     format!("nook-{ARCH}-{system}.tar.gz")
 }
 
-/// The directory with the files of a release that `fill` made for these `parts`, which are all that
-/// it depends on, besides the code of this file. Only the first test with them runs `fill`, on an empty directory, also in a later run
-/// of the tests. The files are only for copies, so no test sees what another one does to its own.
+/// The files depend only on these `parts` and the code of this file. Only the first test with them
+/// runs `fill`, also in a later run of the tests. The files are only for copies, so no test sees
+/// what another one does to its own.
 fn release_of(parts: &[&[u8]], fill: impl FnOnce(&Path)) -> PathBuf {
     let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("releases");
     fs::create_dir_all(&shared).expect("the directory should be created");
@@ -146,8 +145,8 @@ fn a_shared_release_has_nothing_of_a_test_that_was_killed_while_it_made_it() {
     fs::remove_file(made.with_extension("lock")).expect("the lock should be removed");
 }
 
-/// A home with the nook of this build in `~/.local/bin`, a directory `files` for a release,
-/// and a directory `bin` for programs that come first in `PATH`.
+/// The nook of this build is in `~/.local/bin`, a release in `files`, and programs that come first
+/// in `PATH` in `bin`.
 struct Machine {
     home: TempHome,
     /// `None` if the nook in `~/.local/bin` is a link to the build, which nothing may replace. Fields
@@ -188,22 +187,20 @@ impl Machine {
         self.own.as_ref().expect("it has a nook of its own")
     }
 
-    /// Puts the nook of this build at `place`. An update replaces files and writes into none, so the
-    /// file of [`OwnNook`] stays as it is.
+    /// An update replaces files and writes into none, so the file of [`OwnNook`] stays as it is.
     fn place_nook(&self, place: &Path) {
         self.own().place(place);
     }
 
-    /// Copies `program` to `place`. Another process writes the file, because Linux runs none
-    /// that a child of another test may still hold open.
+    /// Another process writes the file, because Linux runs none that a child of another test may
+    /// still hold open.
     fn place(&self, program: &Path, place: &Path) {
         let mut install = self.home.command("install");
         let copied = install.args(["-m", "755"]).args([program, place]).output();
         succeeded(&copied.expect("install should run"));
     }
 
-    /// Writes the program `text` to `place` as one file, unlike [`write_executable`], because
-    /// nook copies it.
+    /// The program is one file, unlike that of [`write_executable`], because nook copies it.
     fn place_text(&self, text: &str, place: &Path) {
         let program = self.path("program");
         fs::write(&program, text).expect("the program should be written");
@@ -245,13 +242,12 @@ impl Machine {
         nook.args(args).output().expect("nook should run")
     }
 
-    /// What the installed nook says that it is.
     fn version(&self) -> String {
         succeeded(&self.nook(&["--version"]))
     }
 
-    /// The text of a nook of `version`, which writes down how it is started and otherwise is
-    /// that of this build. It names no home, so all tests can have the same release of it.
+    /// It writes down how it is started and otherwise is the nook of this build. It names no home,
+    /// so all tests can have the same release of it.
     fn fake_nook(version: &str) -> String {
         format!(
             "#!/bin/sh\nif [ \"$1\" = --version ]; then echo nook {version}; exit; fi\n\
@@ -259,7 +255,6 @@ impl Machine {
         )
     }
 
-    /// Where the fake nook of `version` writes how it was started.
     fn runs(&self, version: &str) -> PathBuf {
         self.path(&format!("runs-{version}"))
     }
@@ -269,7 +264,6 @@ impl Machine {
         succeeded(&script.arg(RELEASE).args(args).output().expect("it runs"));
     }
 
-    /// Makes a release of `version` whose program for every system is `program`.
     fn publish(&self, version: &str, program: &str) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let read = READ.map(|name| fs::read(root.join(name)).expect("the file should be read"));
@@ -309,8 +303,7 @@ impl Machine {
         self.publish(NEW, &Self::fake_nook(NEW));
     }
 
-    /// Lets `script` run before the real `curl`. It has the address in `$url` and the file to
-    /// write in `$file`.
+    /// The script has the address in `$url` and the file to write in `$file`.
     fn before_curl(&self, script: &str) {
         let curl = format!(
             "#!/bin/sh\nfor url; do\n[ \"$last\" = --output ] && file=$url\nlast=$url\ndone\n\
@@ -319,8 +312,6 @@ impl Machine {
         write_executable(&self.path("bin/curl"), &curl);
     }
 
-    /// Runs `nook self <action>`, which has to fail and say `says`, and checks that nothing
-    /// changed and that the old nook still runs.
     #[track_caller]
     fn assert_refused(&self, action: &str, says: &str) {
         let kept = fs::read(self.kept()).ok();
@@ -336,13 +327,11 @@ impl Machine {
         assert!(fs::read(self.kept()).ok() == kept, "{says}");
     }
 
-    /// Puts a nook of an older version where that of the last update is kept.
     fn keep_an_old_one(&self) {
         fs::create_dir_all(self.home.nook_dir()).expect("the directory should be created");
         self.place_text(&Self::fake_nook(OLD), &self.kept());
     }
 
-    /// Waits until the nook of `version` runs the daemon, and the process `before` has ended.
     #[track_caller]
     fn wait_for_daemon_of(&self, version: &str, before: Pid) {
         wait_until(LONG, || {
@@ -582,8 +571,8 @@ fn without_another_address_the_files_are_those_of_one_release_on_github() {
     assert_eq!(machine.version(), format!("nook {NEW}\n"));
 }
 
-/// Starts a task whose agent waits for the file `go`, and then has a gate. Returns `nook`, which
-/// waits for the result, once the agent runs.
+/// The agent waits for the file `go`. Returns `nook`, which waits for the result, once the agent
+/// runs.
 fn start_task(machine: &Machine, go: &Path) -> Child {
     start_task_with(machine, go, machine.command(machine.installed()))
 }
@@ -752,7 +741,7 @@ fn going_back_is_refused_if_the_older_version_cannot_read_the_database() {
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
 }
 
-/// Answers every client like a daemon of another version with so many active tasks.
+/// Answers every client like a daemon of another version.
 fn other_daemon(home: &TempHome, active_tasks: u32) {
     fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
     let socket = NookDir::new(home.nook_dir()).socket();
@@ -787,7 +776,6 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
         "2 task(s) or lead(s) are still active with the version before",
     );
 
-    // Going back is possible, and the daemon goes on until then too.
     machine.keep_an_old_one();
     let said = succeeded(&machine.nook(&["self", "rollback"]));
     assert!(said.contains("2 task(s) or lead(s) are active."), "{said}");
@@ -849,12 +837,10 @@ fn now() -> u64 {
     now.expect("it is after 1970").as_secs()
 }
 
-/// The machine of somebody who types commands. Each request to the source of the releases is a
-/// line in the file `asked`.
+/// Each request to the source of the releases is a line in the file `asked`.
 struct Person(Machine);
 
 impl Person {
-    /// `before_answer` runs before each answer.
     fn new(before_answer: &str) -> Self {
         Self::at(Machine::with_the_build(), before_answer)
     }
@@ -878,27 +864,25 @@ impl Person {
         self.0.home.nook_dir().join("update-check.json")
     }
 
-    /// What nook knows about the newest version.
     fn state(&self) -> Value {
         let text = fs::read(self.state_file()).unwrap_or_default();
         serde_json::from_slice(&text).unwrap_or_default()
     }
 
-    /// Makes nook know since `age` seconds that there is a newer version, and not have told it.
+    /// The `age` is in seconds. Nook has not told that there is a newer version.
     fn knows_since(&self, age: u64) -> Value {
         let state = json!({ "asked_at": now() - age, "newest": [99, 0, 0], "is_told": false });
         fs::write(self.state_file(), state.to_string()).expect("the state should be written");
         state
     }
 
-    /// `nook status`, which fails outside of a project before it needs the daemon.
+    /// This fails outside of a project before it needs the daemon.
     fn status(&self) -> Command {
         let mut nook = self.0.command(self.0.installed());
         nook.arg("status").env_remove("NOOK_NO_UPDATE_CHECK");
         nook
     }
 
-    /// What a command prints on a terminal until it ends.
     fn types(command: Command) -> String {
         let mut terminal = Terminal::spawn(command, &TerminalOptions::default().size(24, 200));
         let status = terminal.wait_for_exit(LONG);
@@ -912,7 +896,6 @@ impl Person {
         asked.lines().map(str::to_owned).collect()
     }
 
-    /// Waits until there is an answer that nobody was told yet.
     fn wait_for_answer(&self) {
         wait_until(LONG, || {
             let state = self.state();
@@ -967,7 +950,6 @@ fn a_command_does_not_wait_for_the_answer() {
 
     Person::types(person.status());
 
-    // The command has ended, and there is no answer yet.
     assert_eq!(person.state()["newest"], Value::Null);
     fs::write(person.0.path("go"), "").expect("the file should be written");
     person.wait_for_answer();

@@ -59,10 +59,9 @@ fn a_text_for_another_run_has_to_fit_with_everything_that_was_asked() {
         part(&half("a"), AskedBy::User, Some(1)),
         part(&half("b"), AskedBy::User, Some(2)),
     ];
-    // Every agent got the others. A later one in a new conversation gets them once more.
+    // An agent in a new conversation gets the other texts once more.
     let refused = history.ensure_fits("c").unwrap_err();
     assert!(refused.to_string().contains("too long"), "{refused}");
-    // The first or the last again adds nothing.
     history.ensure_fits(&half("a")).unwrap();
     history.ensure_fits(&half("b")).unwrap();
 }
@@ -75,7 +74,6 @@ fn part(text: &str, by: AskedBy, run: Option<u32>) -> AskedPart {
     }
 }
 
-/// Two queued tasks. The second is asked "a\nb".
 fn store_with_two(fixture: &Fixture) -> (EventStore, TaskId) {
     let mut store = fixture.open();
     let queued = |branch: &str, prompt: &str| {
@@ -114,7 +112,6 @@ fn a_changed_task_keeps_its_place_and_what_it_was_asked_stays_in_the_events() {
         matches!(&events[0].event, Event::TaskCreated(it) if it.prompt.as_deref() == Some("a\nb"))
     );
 
-    // The same text again is no change.
     store.edit_prompt(id, &new(text, None)).unwrap();
     assert_eq!(store.events(id).unwrap().len(), events.len());
     let long = "x".repeat(LONGEST_TEXT + 1);
@@ -122,7 +119,7 @@ fn a_changed_task_keeps_its_place_and_what_it_was_asked_stays_in_the_events() {
     assert!(refused.to_string().contains("too long"), "{refused}");
     assert_eq!(store.events(id).unwrap().len(), events.len());
 
-    // It waits for the first one then, and still has the text.
+    // The task waits, and still has the text.
     let after = Reschedule {
         after: vec![TaskId::new(1).unwrap()],
         priority: Some(Priority::Low),
@@ -152,7 +149,6 @@ fn a_text_after_the_start_changes_nothing() {
     assert_eq!(store.events(id).unwrap(), events);
 }
 
-/// What the task was asked after `events`, which follow a first run that failed.
 fn asked_after(events: Vec<Event>) -> Vec<AskedPart> {
     let mut first = created("nook/1");
     first.prompt = Some("a".to_owned());
@@ -243,7 +239,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
         })
     };
     let stops = || Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationFailed));
-    // The task was asked "a" and then "b". The last run gets `prompt`, and ends if `is_over`.
+    // The task was asked "a" and then "b".
     let history = |trigger, prompt, is_over| {
         let mut first = created("nook/1");
         (first.prompt, first.agent) = (Some("a".to_owned()), Some("fake".to_owned()));
@@ -271,14 +267,14 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
         History::read(recorded(events))
     };
 
-    // Gone only when the agent starts, and nothing new was asked.
+    // Gone only when the agent starts.
     let told = history(Trigger::Resume, None, false).prompt_if_gone();
     let told = told.unwrap();
     assert!(
         told.contains("\n\na\n") && told.ends_with("\n\nb"),
         "{told}"
     );
-    // Gone before, and the user asks for the first text again.
+    // Gone before, and the first text is asked for again.
     let told = history(Trigger::Retry, Some("a"), false).prompt().unwrap();
     assert!(
         told.contains("\n\nb\n") && told.ends_with("\n\na"),
@@ -294,7 +290,6 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
     assert_eq!(left(None), ["a", "b"]);
 }
 
-/// Whether the text came with the resume, or was added for an automatic retry.
 #[test]
 fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the_run() {
     use crate::records::task::history::History;
@@ -367,7 +362,6 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
             assert_eq!(history.undelivered.prompts(), left);
             assert_eq!(history.asked, asked);
 
-            // The next run has what is left, and that is no new part.
             let again = begin(Trigger::Resume, left.first().copied()).resuming(true, true);
             events.extend([
                 Event::StateChanged(again),
@@ -410,13 +404,12 @@ fn each_part_names_the_run_that_it_was_written_for() {
     assert_eq!(asked_after(waits), expected);
     let by_hand = vec![add("b"), begin(Trigger::Retry, Some("c"))];
     assert_eq!(asked_after(by_hand), expected);
-    // The default of a retry is what no agent got, and it is one part.
+    // The default of a retry is what no agent got.
     let default = vec![add("b"), begin(Trigger::Retry, Some("b"))];
     assert_eq!(asked_after(default), [first(), user("b", Some(2))]);
-    // With the first prompt again, the agent is told only that, so the text is still to come.
+    // With the first prompt again, the agent is told only that.
     let first_again = vec![add("b"), begin(Trigger::Retry, Some("a"))];
     assert_eq!(asked_after(first_again), [first(), user("b", None)]);
-    // A conversation has the last prompt of a run again, which is no new part.
     let talks = vec![add("b"), begin(Trigger::Talk, Some("a"))];
     assert_eq!(asked_after(talks), [first(), user("b", Some(2))]);
 

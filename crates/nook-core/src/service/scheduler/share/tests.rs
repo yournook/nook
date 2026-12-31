@@ -1,6 +1,5 @@
-//! Three projects with one scheduler. Their agents write their prompt into the file `order` when
-//! they start and end once there is a file `go`.
-//! Those of the limits, the turns, and the files protect
+//! The agents write their prompt into the file `order` when they start and end once there is a file
+//! `go`. Those of the limits, the turns, and the files protect
 //! `docs/task-model.md#what-else-holds-a-task-back`.
 
 use std::fs;
@@ -30,7 +29,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// The projects `a`, `b`, and `c`, with two slots each, and `settings` for all of them.
     fn new(settings: &str) -> Self {
         let home = TempHome::new();
         let dir = home.path().display();
@@ -59,7 +57,7 @@ impl Fixture {
         }
     }
 
-    /// Asks for a task whose prompt is `name`, in the project with its first letter.
+    /// The first letter of `name` is the project.
     async fn request(&self, name: &str) -> Task {
         let work = Work::Prompt(name.to_owned());
         let new = NewTask::new(project_of(name), work);
@@ -72,12 +70,10 @@ impl Fixture {
         answered(self.scheduler.request(new).await.unwrap())
     }
 
-    /// Lets every agent end.
     fn go(&self) {
         fs::write(self.home.path().join("go"), "").unwrap();
     }
 
-    /// Waits for the end of the task `id` of the project of `name`.
     async fn end_of(&self, name: &str, id: u64) -> Task {
         let project = project_of(name);
         let ended = self.scheduler.wait(&project, TaskId::new(id).unwrap());
@@ -85,15 +81,12 @@ impl Fixture {
         ended.expect("the task should end").unwrap()
     }
 
-    /// The prompts of the agents in the order in which they started.
     fn order(&self) -> Vec<String> {
         let order = fs::read_to_string(self.home.path().join("order")).unwrap();
-        // Nook adds longer lines to each prompt.
         let names = order.lines().filter(|line| line.len() == 2);
         names.map(str::to_owned).collect()
     }
 
-    /// Why the next task of the project of `name` does not start.
     async fn why(&self, name: &str) -> String {
         let project = project_of(name);
         let tasks = self.scheduler.tasks(&project).await.unwrap();
@@ -103,14 +96,11 @@ impl Fixture {
 }
 
 impl Drop for Fixture {
-    /// Lets agents that still wait exit, even when the test panics.
     fn drop(&mut self) {
         let _ = fs::write(self.home.path().join("go"), "");
     }
 }
 
-/// The `task` that the scheduler returned for a request, as it was when it started. Its agent
-/// can run already.
 fn answered(mut task: Task) -> Task {
     if task.state == Running {
         task.state = Preparing;
@@ -131,7 +121,6 @@ fn at_the_total(limit: usize) -> String {
 async fn the_limit_over_all_projects_holds_and_each_project_gets_its_turn() {
     let fixture = Fixture::new("max_parallel_total = 1\n");
     assert_eq!(fixture.request("a1").await.state, Preparing);
-    // Nobody has asked for a task there, so there is no database to make.
     let shared = fixture.scheduler.share_slots(Some(&project_of("a")));
     shared.unwrap();
     let nook = NookDir::new(fixture.home.nook_dir());
@@ -208,14 +197,13 @@ fn a_project_whose_disk_is_away_gets_no_turn_and_the_others_do() {
         let of_another = fixture.scheduler.share_slots(Some(&project_of("a")));
         of_another.unwrap();
     });
-    // Whoever asks for its tasks to start is told.
     while_disk_is_away(&nook, &project_of("b"), || {
         let shared = fixture.scheduler.share_slots(Some(&project_of("b")));
         assert!(matches!(shared, Err(Error::EventStore { .. })));
     });
 }
 
-/// The task 1 of the project `b` is queued, and nothing but the one that tries again starts it.
+/// The task 1 of the project `b` is queued, and only the one that tries again starts it.
 struct PassedOver {
     fixture: Fixture,
     nook: NookDir,
@@ -236,7 +224,6 @@ impl PassedOver {
         }
     }
 
-    /// Checks that nothing starts, and returns the log.
     fn nothing_starts(&self) -> String {
         let (shared, log) = logged(|| self.fixture.scheduler.share_slots(None));
         shared.unwrap();
@@ -245,7 +232,6 @@ impl PassedOver {
         log
     }
 
-    /// Checks that the task starts now, and that nothing is tried again after that.
     async fn starts(&self) {
         let scheduler = &self.fixture.scheduler;
         let tries = scheduler.clone().start_passed_over(AT_ONCE);
@@ -262,8 +248,6 @@ const AT_ONCE: Duration = Duration::from_millis(10);
 #[tokio::test]
 async fn the_queued_tasks_of_a_project_start_once_its_disk_is_back() {
     let project = project_of("b");
-    // Either one that starts tasks of all projects or one that is about this project finds out
-    // that the disk is away.
     for own in [None, Some(&project)] {
         let passed_over = PassedOver::new();
         while_disk_is_away(&passed_over.nook, &project, || {
@@ -285,7 +269,6 @@ async fn the_queued_tasks_of_a_project_start_also_if_its_repository_comes_back_a
         passed_over.fixture.scheduler.share_slots(None).unwrap();
     });
 
-    // Said once, however often it is tried.
     let logs = [(); 3].map(|()| passed_over.nothing_starts());
     let told = "could not start the queued tasks of the project project=\"b\"";
     assert!(logs[0].contains(told), "{logs:?}");
@@ -310,7 +293,6 @@ async fn the_queued_tasks_of_a_project_start_once_its_database_takes_their_start
     passed_over.starts().await;
 }
 
-/// Such a request also starts tasks that have waited longer. The request itself does not fail.
 #[tokio::test]
 async fn a_queued_task_that_could_not_start_with_a_request_starts_later() {
     let passed_over = PassedOver::new();
@@ -338,7 +320,6 @@ async fn at_the_limit_of_tasks_in_review_the_next_one_starts_after_a_decision() 
     let why = "task 1 needs review, and max_in_review is 1";
     assert_eq!(next.reason, format!("waiting because {why}"));
     assert_eq!(fixture.why("a").await, why);
-    // It counts for each project.
     assert_eq!(fixture.request("b1").await.state, Preparing);
 
     let (first, approved) = (TaskId::new(1).unwrap(), Verdict::Approved { reason: None });

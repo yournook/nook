@@ -10,7 +10,6 @@ use crate::service::protocol::Response;
 use crate::service::scheduler::fixture::{App, DO_NOTHING};
 use crate::service::task_text::{Stream, TaskText};
 
-/// A project with two tasks that are only recorded.
 struct Fixture {
     app: App,
     id: TaskId,
@@ -25,7 +24,6 @@ impl Fixture {
         Self { app, id }
     }
 
-    /// Records that the task made the commits from `base` to `commit`.
     fn record(&self, base: &str, commit: &str) {
         let mut store = self.app.open_store();
         let recorded = CommitRecorded {
@@ -40,7 +38,6 @@ impl Fixture {
         store.record_diff_summary(self.id, summary).unwrap();
     }
 
-    /// The whole text, or why there is none.
     async fn read(&self, text: TaskText) -> Result<String, String> {
         let App {
             scheduler, project, ..
@@ -83,7 +80,6 @@ async fn each_text_of_a_task_is_the_file_that_the_daemon_wrote_for_it() {
     fs::write(logs.join("agent.stderr"), "warned").unwrap();
     fs::write(second.join("agent.stdout"), "said again").unwrap();
     fs::write(operations::path(&second), "a line").unwrap();
-    // The checks that a restarted daemon runs again have a directory of their own.
     fs::create_dir(second.join("pass-2")).unwrap();
     fs::write(second.join("check-1.stdout"), "interrupted").unwrap();
     fs::write(second.join("pass-2/check-1.stdout"), "passed").unwrap();
@@ -143,7 +139,6 @@ async fn what_does_not_belong_to_the_task_is_refused() {
     assert!(patch.starts_with("1\t0\ta.txt\n\n"), "{patch}");
     let patch = fixture.read(file("a.txt")).await.unwrap();
     assert!(patch.ends_with("\n+one\n"), "{patch}");
-    // A file that the task did not change has no patch, wherever it is.
     for other in ["nook.toml", "../../nook.db", "/etc/passwd"] {
         let read = fixture.read(file(other)).await;
         assert!(!read.is_ok_and(|text| !text.is_empty()), "{other}");

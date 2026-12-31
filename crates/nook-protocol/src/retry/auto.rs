@@ -1,7 +1,5 @@
-//! The automatic retries of a task: how many it had, and whether another one comes.
-//!
-//! All of it is derived from the events of the task, like the task itself. So a daemon that
-//! starts later finds the same, and nothing has to be recorded between a failure and the retry.
+//! All of it is derived from the events of the task. So a daemon that starts later finds the same,
+//! and nothing has to be recorded between a failure and the retry.
 
 use std::time::SystemTime;
 
@@ -15,26 +13,25 @@ use crate::task::TaskState;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoRetries {
-    /// The rule that the task started with, once it has. A later one does not reach it.
+    /// The one that the task started with. A later one does not reach it.
     rule: Option<RetryRule>,
-    /// How many it had. Nothing sets this back, also not a retry of the user.
+    /// Nothing sets this back, also not a retry of the user.
     had: u32,
-    /// How the task stopped.
     stop: Stop,
-    /// How it had stopped before its last run. All of it holds again if that run brings the task
-    /// back to where it was.
+    /// The one before the last run. All of it holds again if that run brings the task back to where
+    /// it was.
     before: Stop,
-    /// Whether Nook began the last run by itself. That run can still wait to start.
+    /// Whether Nook began the last run by itself, which can still wait to start.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     began_last: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Stop {
-    /// Why it stopped, if its agent could fix that. Any other change of the state, such as one
-    /// by the user, takes it away, and the next retry with it.
+    /// Only if its agent could fix that. Any other change of the state, such as one by the user,
+    /// takes it away, and the next retry with it.
     failure: Option<Failure>,
-    /// The gates that failed the task since its checks began last.
+    /// The gates that failed since the checks began last.
     failing: Vec<String>,
     /// Those of them that had also failed before, and ran again since.
     failing_again: Vec<String>,
@@ -42,11 +39,10 @@ struct Stop {
     failed_last: Vec<String>,
     /// Those that failed the last checks and also the ones before.
     failed_twice: Vec<String>,
-    /// Whether a protected Git setting changed in this run. The user has to look at that,
-    /// whatever else went wrong.
+    /// The user has to look at a changed protected Git setting, whatever else went wrong.
     changed_settings: bool,
-    /// Whether commits of a person were taken over since an agent began last. The person works on
-    /// the task then, so no agent starts by itself.
+    /// Commits of a person were taken over since an agent began last. The person works on the task
+    /// then, so no agent starts by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     by_hand: bool,
 }
@@ -54,10 +50,10 @@ struct Stop {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoRetryReport {
     pub had: u32,
-    /// How many its settings still allow. None of them starts after `same_gate`, nor after commits
-    /// of a person were taken over, until somebody starts the agent.
+    /// How many the settings still allow. None starts after `same_gate`, nor after commits of a
+    /// person were taken over, until somebody starts the agent.
     pub left: u32,
-    /// The gate that failed twice in a row, if that is why no other retry starts.
+    /// It failed twice in a row, so no other retry starts.
     pub same_gate: Option<String>,
 }
 
@@ -66,7 +62,7 @@ impl AutoRetries {
         *self == Self::default()
     }
 
-    /// Takes in the settings of a run. Only those of the first one count.
+    /// Only those of the first run count.
     pub(crate) fn keep_rule(&mut self, rule: &RetryRule) {
         self.rule.get_or_insert_with(|| rule.clone());
     }
@@ -132,7 +128,7 @@ impl AutoRetries {
         }
     }
 
-    /// The state of the task cannot be read, so nothing says that a retry would help.
+    /// The state cannot be read, so nothing says that a retry would help.
     pub fn lose_state(&mut self) {
         self.stop.failure = None;
     }
@@ -142,7 +138,6 @@ impl AutoRetries {
         self.stop.failure
     }
 
-    /// Whether a protected Git setting changed in the last run, so that a person has to look first.
     pub(crate) fn changed_settings(&self) -> bool {
         self.stop.changed_settings
     }
@@ -157,12 +152,10 @@ impl AutoRetries {
         self.began_last
     }
 
-    /// The first gate that failed twice in a row, if the task stopped because of it.
     fn same_gate(&self) -> Option<&String> {
         { self.stop.failed_twice.first() }.filter(|_| self.failure() == Some(Failure::Check))
     }
 
-    /// The next retry of a task that stopped at `stopped`, if one comes.
     pub(crate) fn next(&self, stopped: SystemTime) -> Option<NextStart> {
         let rule = self.rule.as_ref()?;
         let needs_person = self.stop.changed_settings || self.stop.by_hand;
@@ -176,7 +169,7 @@ impl AutoRetries {
         })
     }
 
-    /// What a person is told, or `None` for a task that is never retried by itself.
+    /// `None` for a task that is never retried by itself.
     #[must_use]
     pub fn report(&self) -> Option<AutoRetryReport> {
         let rule = self.rule.as_ref().filter(|rule| !rule.is_off())?;
@@ -189,7 +182,7 @@ impl AutoRetries {
 }
 
 impl Stop {
-    /// Takes in how the checks ended. Those that came to no verdict change nothing.
+    /// Checks that came to no verdict change nothing.
     fn take_verdict(&mut self, state: TaskState) {
         if matches!(
             state,
@@ -219,7 +212,6 @@ pub mod samples {
     use crate::task::{Task, TaskState};
     use std::time::Duration;
 
-    /// The task 1, whose first run failed because of a gate.
     #[must_use]
     pub fn will_be_retried() -> Task {
         Task {
@@ -235,7 +227,6 @@ pub mod samples {
         }
     }
 
-    /// After a gate has failed twice.
     #[must_use]
     pub fn sample_retries() -> AutoRetries {
         AutoRetries {

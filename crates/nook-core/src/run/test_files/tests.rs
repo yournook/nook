@@ -8,9 +8,7 @@ use crate::repository::task_git::TaskGit;
 
 const GO: &str = "package a\nfunc TestA(t *testing.T) {}\n";
 
-/// What [`read`] finds between two commits, the first with what `before` does to the
-/// repository and the second also with what `after` does. `changed` are the paths that
-/// the summary of the changes names.
+/// `changed` are the paths that the summary of the changes names.
 fn read_between(
     before: impl FnOnce(&TestRepo),
     after: impl FnOnce(&TestRepo),
@@ -34,8 +32,6 @@ fn read_between(
     read(&git, &DiffSummary { base_commit, files }, &commit).unwrap()
 }
 
-/// One line for each file: its path, and its tests or why there are none, before and
-/// after.
 fn lines(files: &[TestFile]) -> Vec<String> {
     let names = |tests: &Result<Tests, String>| match tests {
         Ok(tests) => {

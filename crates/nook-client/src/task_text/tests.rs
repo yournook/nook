@@ -7,7 +7,7 @@ use nook_protocol::task_text::{TaskText, TextPiece};
 
 use crate::{Connection, NotWanted, Refusal};
 
-/// A connection to a daemon that has sent `answers` and stopped then.
+/// The daemon has sent `answers` and stopped then.
 fn connection(answers: &[Response]) -> Connection {
     let (client, mut daemon) = UnixStream::pair().unwrap();
     for answer in answers {
@@ -124,7 +124,6 @@ fn a_text_that_is_not_wanted_anymore_ends_after_the_piece_that_came() {
 fn an_answer_in_a_text_that_cannot_be_understood_is_not_taken_for_a_lost_connection() {
     let (client, mut daemon) = UnixStream::pair().unwrap();
     let first = serde_json::to_string(&piece("a", false)).unwrap();
-    // What a daemon of another version may say.
     let answers = first + "\n{\"type\":\"from_the_future\"}\n";
     daemon.write_all(answers.as_bytes()).unwrap();
     let mut connection = Connection {

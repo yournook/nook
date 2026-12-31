@@ -1,24 +1,15 @@
 //! The tests of Python: those of pytest and of `unittest`, which Django uses too.
 //!
-//! A test is a function whose name starts with `test`, as both programs have it, in a file or
-//! in a class. A class for tests is named `Test...` or has a base class. Its base can be a
-//! class of the project, and nothing here tells whether that is a `TestCase`. The tests of
-//! another class run only if a class for tests takes them over, so that is a condition of
-//! them. A fixture is no test. Those of Hypothesis are functions with a decorator.
+//! A class for tests is named `Test...` or has a base class. Its base can be a class of the
+//! project, and nothing here tells whether that is a `TestCase`. The tests of another class run
+//! only if a class for tests takes them over, so that is a condition of them.
 //!
-//! What a decorator, `pytestmark`, or a call says about skipping counts for all that it
-//! reaches: a call in `setUp` for the tests of the class, and one outside of every function
-//! for the file. A test with `xfail` or `expectedFailure` is skipped, because it cannot fail.
+//! A call in `setUp` that skips counts for the tests of the class, and one outside of every
+//! function for the file. A test with `xfail` or `expectedFailure` is skipped, because it cannot
+//! fail.
 //!
-//! The decorators do not belong to the code of the test. So fewer cases of `parametrize` do
-//! not make it another one, and they are only data, like the table of a test in Go.
-//!
-//! These count as assertions:
-//!
-//! - `assert`.
-//! - A function whose name starts with `assert`, also after something else, such as
-//!   `self.assertEqual` and `mock.assert_called_once`.
-//! - `raises`, `warns`, `deprecated_call`, and `fail` of pytest, and `self.fail`.
+//! The decorators do not belong to the code of the test. So fewer cases of `parametrize` do not
+//! make it another one.
 
 use tree_sitter::Node;
 
@@ -32,8 +23,7 @@ pub(crate) static PYTHON: Language = Language {
     condition,
 };
 
-/// The functions that run before every test of their class or file, so that a skip in one is
-/// about all of these tests.
+/// They run before every test of their class or file, so a skip in one is about all of these tests.
 const SETUPS: &[&str] = &[
     "setUp",
     "asyncSetUp",
@@ -97,7 +87,6 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// What `node` in `around`, which is in no function, says about the tests of its class or file.
 fn declaration<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t> {
     match node.kind() {
         "lambda" => Role::Group(Scope::default()),
@@ -106,7 +95,7 @@ fn declaration<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t
             name: name(node, source).to_owned(),
             ..Scope::default()
         }),
-        // So that its decorators are about the tests of the class and no others.
+        // The decorators of a class are about its tests and no others.
         "decorated_definition" if is_decorated_class(node) => Role::Group(Scope::default()),
         "decorator" if around.last().is_some_and(|node| is_decorated_class(*node)) => {
             marker(items(node), source)
@@ -130,8 +119,7 @@ fn name<'s>(definition: Node<'_>, source: &'s str) -> &'s str {
     name.map_or("", |name| &source[name.byte_range()])
 }
 
-/// The names in `node`, or in what it calls if it is a call, such as `pytest`, `mark`, and
-/// `skip`. The first one is empty if it is no name.
+/// Such as `pytest`, `mark`, and `skip`. The first one is empty if it is no name.
 fn called<'s>(node: Node<'_>, source: &'s str) -> Vec<&'s str> {
     let mut words = Vec::new();
     let mut next = node.child_by_field_name("function").or(Some(node));
@@ -153,8 +141,8 @@ fn is_decorated_class(node: Node<'_>) -> bool {
     definition.is_some_and(|definition| definition.kind() == "class_definition")
 }
 
-/// The test that the function `node` in `around` is, or a group without a name, so that a
-/// skip in it is about no other test.
+/// A function that is no test is a group without a name, so that a skip in it is about no other
+/// test.
 fn function<'t>(node: Node<'t>, around: &[Node<'t>], source: &str) -> Role<'t> {
     let name = name(node, source);
     if SETUPS.contains(&name) {
@@ -201,7 +189,6 @@ fn is_test_class(class: Node<'_>, source: &str) -> bool {
     name(class, source).starts_with("Test") || bases.iter().any(is_base)
 }
 
-/// What `marks` say about every test that they reach.
 fn marker<'t>(marks: Vec<Node<'_>>, source: &str) -> Role<'t> {
     let mut scope = Scope::default();
     for mark in marks {
@@ -216,7 +203,7 @@ fn marker<'t>(marks: Vec<Node<'_>>, source: &str) -> Role<'t> {
     }
 }
 
-/// Adds what `mark` says to `scope`, such as `pytest.mark.skip` or `unittest.skipIf(a, "b")`.
+/// Such as `pytest.mark.skip` or `unittest.skipIf(a, "b")`.
 fn read_marker(mark: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     let last = called(mark, source).pop().unwrap_or_default();
     let mut conditions = conditions_of(mark, source);
@@ -237,7 +224,7 @@ fn read_marker(mark: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     }
 }
 
-/// What the call `mark` gets, apart from what it gets by a name other than `condition`.
+/// What `mark` gets, apart from what it gets by a name other than `condition`.
 fn conditions_of(mark: Node<'_>, source: &str) -> Vec<String> {
     let arguments = mark.child_by_field_name("arguments");
     let arguments = arguments.map_or_else(Vec::new, items).into_iter();
@@ -253,7 +240,6 @@ fn conditions_of(mark: Node<'_>, source: &str) -> Vec<String> {
         .collect()
 }
 
-/// What the call `node` is for the tests.
 fn call<'t>(node: Node<'_>, source: &str) -> Role<'t> {
     let words = called(node, source);
     let words = words.strip_prefix(&["pytest"]).unwrap_or(&words);
@@ -266,7 +252,7 @@ fn call<'t>(node: Node<'_>, source: &str) -> Role<'t> {
     }
 }
 
-/// What has to hold for `inner` to run whenever `outer` does, see [`Language::condition`].
+/// See [`Language::condition`].
 fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     match outer.kind() {
         "for_statement" | "while_statement" => Some("a loop".to_owned()),
@@ -280,7 +266,6 @@ fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     }
 }
 
-/// The condition of `outer`, such as an `if`, under which `inner` runs, if it has one.
 fn decides(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     let is_other = matches!(inner.kind(), "elif_clause" | "else_clause");
     match outer.kind() {

@@ -1,4 +1,4 @@
-//! How much of a plan is used, as every kind of agent tells it.
+//! How much of a plan is used, in one form for all agents.
 
 use std::time::SystemTime;
 
@@ -9,7 +9,7 @@ use crate::Kind;
 /// From which share on a limit is near, in percent.
 pub(crate) const NEAR: u32 = 80;
 
-/// What an agent told. Its texts have no control characters.
+/// Its texts have no control characters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     /// In the order of the agent.
@@ -22,10 +22,10 @@ pub struct Report {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limit {
     pub kind: LimitKind,
-    /// What it is called, such as `week (Fable)`.
+    /// Such as `week (Fable)`.
     pub name: String,
     pub percent: u32,
-    /// If that is known, when the share starts again from 0.
+    /// When the share starts again from 0.
     #[serde(rename = "resets_at_ms", with = "maybe_unix_millis")]
     pub resets_at: Option<SystemTime>,
     /// Whether it is the one to show if there is room for only one.
@@ -35,14 +35,14 @@ pub struct Limit {
 }
 
 impl Limit {
-    /// Whether its window has ended by `now`, so that [`Limit::percent`] is old.
+    /// [`Limit::percent`] is old then.
     #[must_use]
     pub fn is_over(&self, now: SystemTime) -> bool {
         self.resets_at.is_some_and(|at| at <= now)
     }
 }
 
-/// `share`, which an agent told, in whole percent, or `None` if it cannot be a share.
+/// `None` if it cannot be a share.
 pub(crate) fn whole_percent(share: f64) -> Option<u32> {
     if !(0.0..=f64::from(u16::MAX)).contains(&share) {
         return None;
@@ -56,13 +56,12 @@ pub(crate) fn whole_percent(share: f64) -> Option<u32> {
     Some(percent)
 }
 
-/// A limit that is reached, at which an agent stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReachedLimit {
-    /// Which kind of agent stopped. Agents of another kind have another plan and can go on.
+    /// Agents of another kind have another plan and can go on.
     pub agent: Kind,
     pub kind: LimitKind,
-    /// From when on an agent can work again, or `None` if the agent did not say it.
+    /// `None` if the agent did not say it.
     #[serde(rename = "ends_at_ms", with = "maybe_unix_millis")]
     pub ends_at: Option<SystemTime>,
 }
@@ -72,11 +71,11 @@ pub struct ReachedLimit {
 pub enum LimitKind {
     FiveHours,
     Week,
-    /// Any other, also one that Nook does not know.
+    /// Also one that Nook does not know.
     Other,
 }
 
-/// Stores a time that may be missing as a whole number of milliseconds since the epoch.
+/// In whole milliseconds since the epoch.
 mod maybe_unix_millis {
     use std::time::SystemTime;
 

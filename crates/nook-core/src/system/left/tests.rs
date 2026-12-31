@@ -22,7 +22,6 @@ async fn a_process_that_still_runs_is_left() {
 #[test]
 fn a_pipe_is_held_by_whoever_has_it_open() {
     let own = std::process::id();
-    // No process has an ID as high as this.
     let gone = i32::MAX.unsigned_abs();
     let (reader, writer) = crate::system::spawn::pipe().unwrap();
     let mark = Trace::new(reader).unwrap().mark().unwrap();
@@ -31,7 +30,7 @@ fn a_pipe_is_held_by_whoever_has_it_open() {
     drop(writer);
     assert!(!is_held(&[own], &mark).unwrap());
 
-    // The files of another user can never be read, also not later.
+    // The files of another user can never be read.
     assert!(!is_held(&[1, own], &mark).unwrap());
 }
 
@@ -51,7 +50,7 @@ fn a_file_that_nobody_could_look_for_is_not_known_unless_the_system_refuses_it_f
         (&[3, 2], None),
         (&[4, 2], Some(false)),
         (&[4, 1], Some(true)),
-        // The one that is refused does not hide that of the other one nobody knows.
+        // The refused process does not hide that nobody knows about the other one.
         (&[3, 4], None),
         (&[4, 3], None),
     ] {

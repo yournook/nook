@@ -1,5 +1,4 @@
-//! Each way in which a task comes to a person, built from the events that Nook records. What GitHub
-//! and other tasks say is set on the task, as the store does it.
+//! What GitHub and other tasks say is set on the task, as the store does it.
 
 use std::path::{Path, PathBuf};
 
@@ -45,13 +44,10 @@ fn id(id: u64) -> TaskId {
     TaskId::new(id).unwrap()
 }
 
-/// A task that is about to be shown.
 struct Shown {
     task: Task,
     events: Vec<Event>,
-    /// Whether its agent can go on in its conversation.
     resumes: bool,
-    /// The tasks that it needs and that are not done.
     not_done: Vec<Holder>,
     in_the_way: InTheWay,
 }
@@ -68,13 +64,11 @@ impl Shown {
         }
     }
 
-    /// The same while `change` made something refuse its commands.
     fn refused(mut self, change: impl FnOnce(&mut InTheWay)) -> Self {
         change(&mut self.in_the_way);
         self
     }
 
-    /// A task with a commit that goes from `from` to where `trigger` leads, after `before`.
     fn stopped(from: TaskState, trigger: Trigger, before: Vec<Event>) -> Self {
         let change = StateChanged::new(from, trigger, "what was recorded".to_owned()).unwrap();
         Self::ended(before, change)
@@ -92,7 +86,6 @@ impl Shown {
         Self::stopped(TaskState::Verifying, Trigger::ChecksPassed, Vec::new())
     }
 
-    /// One that waits, and never had a commit.
     fn waiting() -> Self {
         let mut shown = Self::of(vec![Event::TaskCreated(created("nook/1"))]);
         shown.task.state = TaskState::Waiting;
@@ -100,7 +93,6 @@ impl Shown {
         shown
     }
 
-    /// A Passed one whose worktree was ready, with commits that a person made since.
     fn passed_with_commits_of_a_person() -> Self {
         let (from, trigger) = (TaskState::Preparing, Trigger::PreparationSucceeded);
         let ready = StateChanged::new(from, trigger, "ready".to_owned()).unwrap();
@@ -114,13 +106,11 @@ impl Shown {
         self
     }
 
-    /// The same while task 2, which it needs, is in `state`.
     fn while_the_other_is(mut self, state: TaskState) -> Self {
         self.not_done = vec![Holder { task: id(2), state }];
         self
     }
 
-    /// A Passed one with the pull request that `change` makes of the sample.
     fn on_github(
         change: impl FnOnce(&mut crate::records::pull_request::PullRequestStatus),
     ) -> Self {
@@ -168,7 +158,6 @@ fn log(step: &str, run: u32) -> StepLog {
     }
 }
 
-/// The place of [`log`].
 fn place_of(step: &str, run: u32) -> Place {
     Place::Log {
         name: format!("the {step}"),
@@ -222,7 +211,6 @@ fn not_passed(outcomes: &[CheckOutcome]) -> Shown {
     Shown::stopped(TaskState::Verifying, Trigger::CheckFailed, results)
 }
 
-/// A gate ran out of time, and a person committed something since.
 fn slow_with_commits_of_a_person(is_ready: bool) -> Shown {
     let (from, trigger) = (TaskState::Preparing, Trigger::PreparationSucceeded);
     let ready = StateChanged::new(from, trigger, "ready".to_owned()).unwrap();
@@ -263,7 +251,6 @@ fn changed_earlier() -> Vec<Earlier> {
     }]
 }
 
-/// An earlier task that has what it had.
 fn merged_earlier() -> Vec<Earlier> {
     vec![Earlier {
         now: Some("c1".to_owned()),
@@ -272,7 +259,6 @@ fn merged_earlier() -> Vec<Earlier> {
     }]
 }
 
-/// Only checks with `outcomes` on GitHub, and nothing else that is wrong there.
 fn ci(outcomes: &[PullRequestCheckOutcome]) -> Shown {
     Shown::on_github(|status| {
         status.mergeability = Mergeability::Clean;
@@ -289,7 +275,7 @@ fn ci(outcomes: &[PullRequestCheckOutcome]) -> Shown {
     })
 }
 
-/// Each way in which a task comes to a person, with the causes and the actions, in their order.
+/// Each way in which a task comes to a person, with the causes and the actions in their order.
 #[expect(clippy::too_many_lines, reason = "it is a table")]
 fn ways() -> Vec<(Shown, &'static str, &'static str)> {
     use CheckOutcome::{Failed, TimedOut};
@@ -366,7 +352,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "gate_failed",
             "fix, retry, recheck, drop",
         ),
-        // Nook was to retry it, and could not.
         (
             not_passed(&[Failed]).with(|task| task.start_failed = Some(sample_start_failed())),
             "gate_failed, start_failed",
@@ -554,7 +539,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "review",
             "update, approve, reject, resume, recheck, drop",
         ),
-        // The earlier task changed after this one had stopped, so no signal says it.
         (
             not_passed(&[CheckOutcome::Failed]).with(|task| task.earlier = changed_earlier()),
             "gate_failed",
@@ -572,7 +556,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "review",
             "approve, reject, resume, recheck, drop",
         ),
-        // It was merged as this one has it, so an update could find nothing new.
         (
             in_review([ProtectedFileChanged]).with(|task| task.earlier = merged_earlier()),
             "review",
@@ -602,7 +585,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "update_conflict",
             "fix, resume, drop",
         ),
-        // Its pull request is open, and an earlier task was merged.
         (
             not_pushed(ci(&[]), true).with(|task| task.earlier = merged_earlier()),
             "update_failed",
@@ -649,7 +631,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "on_github, drop",
         ),
         (merged(), "pull_request_merged", "clean, drop"),
-        // It went on after the merge.
         (
             merged().with(|task| task.commit = Some("c2".to_owned())),
             "pull_request_merged",
@@ -669,13 +650,11 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "not_closed",
             "clean",
         ),
-        // Nothing is in the way of a drop.
         (
             merged().with(|task| task.not_closed = Some(NotClosed::ByMerge("no login".to_owned()))),
             "not_closed",
             "clean, drop",
         ),
-        // The merge comes before what stopped the task.
         (
             merged().with(|task| {
                 task.state = TaskState::Error;
@@ -684,7 +663,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "not_closed, unknown",
             "clean, resume, retry, recheck",
         ),
-        // What is in the way now takes the place of the command that it refuses.
         (
             stopped(Running, AgentFailed).refused(|it| it.settings = Some("a typo".to_owned())),
             "agent_failed",
@@ -700,7 +678,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "agent_failed",
             "resume, correct_settings, recheck, drop",
         ),
-        // Both say the same, and it is named once.
         (
             not_passed(&[Failed]).refused(|it| {
                 it.fix = Some("no agent".to_owned());
@@ -758,7 +735,6 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
     ]
 }
 
-/// The kinds of `causes` as a program gets them.
 fn kinds(causes: &[Cause]) -> String {
     let names = causes.iter().map(|cause| name(&cause.kind));
     names.collect::<Vec<_>>().join(", ")
@@ -769,7 +745,6 @@ fn name(kind: &impl serde::Serialize) -> String {
     name.as_str().unwrap().to_owned()
 }
 
-/// The kinds of the actions, with the other tasks that a command names.
 fn actions(told: &NeedsYou) -> String {
     let names = told.actions.iter().map(|action| {
         let command = action.command.as_deref().unwrap_or_default();
@@ -793,8 +768,8 @@ fn each_way_to_a_person_has_its_cause_and_what_helps_best_first() {
     }
 }
 
-/// Drawn as they are by a test of the terminal UI, `every_way_to_a_person_is_drawn_as_the_core_says`,
-/// so that it cannot forget a cause or an action. Each way is one line.
+/// A test of the terminal UI draws these, `every_way_to_a_person_is_drawn_as_the_core_says`. Each
+/// way is one line.
 #[test]
 fn the_terminal_ui_gets_each_way_to_a_person() {
     let ways = ways().into_iter().map(|(shown, ..)| {
@@ -834,7 +809,6 @@ fn the_first_action_goes_on_and_the_decisions_right_after_it() {
         (not_passed(&[CheckOutcome::Failed]), "fix"),
         (review, "approve, reject"),
         (slow, "more_time, approve, reject"),
-        // The conversation comes before the rejection here.
         (in_review([SignalKind::NoteLeft]), "approve"),
         (refused, "approve, reject"),
     ] {
@@ -862,7 +836,7 @@ fn the_ways_have_every_cause_and_every_action() {
     }
 }
 
-/// What the state table has to allow for `kind`. `None` if it changes no state.
+/// `None` if it changes no state.
 fn trigger_of(kind: ActionKind) -> Option<Trigger> {
     match kind {
         ActionKind::Approve => Some(Trigger::Approve),
@@ -885,7 +859,6 @@ fn trigger_of(kind: ActionKind) -> Option<Trigger> {
     }
 }
 
-/// Fails unless a person learns why, and gets only what the state allows, each once.
 #[track_caller]
 fn assert_helps(task: &Task, told: &NeedsYou) {
     let state = task.state;
@@ -939,7 +912,6 @@ fn every_state_that_needs_a_person_has_a_cause_and_only_what_it_allows() {
     }
 }
 
-/// Whatever else helps for the same cause.
 #[test]
 fn what_would_change_nothing_is_not_named() {
     let kinds = |shown: &Shown| {
@@ -950,14 +922,12 @@ fn what_would_change_nothing_is_not_named() {
     let gone = Shown::stopped(TaskState::Preparing, Trigger::ConversationGone, Vec::new());
     assert!(gone.task.can_be_fixed());
     assert!(!kinds(&gone).contains(&ActionKind::Fix));
-    // It has the changes by now, so nothing has to wait for the other task.
     let updated =
         in_review([SignalKind::EarlierTaskChanged]).while_the_other_is(TaskState::Running);
     let kinds = kinds(&updated);
     assert!(!kinds.contains(&ActionKind::CorrectOther), "{kinds:?}");
 }
 
-/// A task that needs nobody has neither, whatever is known about it.
 #[test]
 fn a_task_that_goes_on_has_no_cause() {
     for &state in TaskState::VARIANTS {
@@ -974,7 +944,6 @@ fn a_task_that_goes_on_has_no_cause() {
     let first_try = Shown::on_github(|status| status.state = PullRequestState::Merged)
         .with(|task| task.not_closed = Some(NotClosed::MayPass));
     assert_eq!(first_try.told(), None);
-    // The push is tried again after the next run, which begins anew.
     let queued = Shown::passed().with(|task| {
         task.state = TaskState::Queued;
         task.push_failed = Some(sample_push_failed());
@@ -982,7 +951,6 @@ fn a_task_that_goes_on_has_no_cause() {
     assert_eq!(queued.told(), None);
 }
 
-/// The first cause of `shown`.
 fn first(shown: &Shown) -> Cause {
     shown.told().unwrap().causes.remove(0)
 }
@@ -1127,7 +1095,6 @@ fn what_a_command_does_fits_the_cause() {
     assert_eq!(does(&by_hand, ActionKind::Recheck), checks);
 }
 
-/// The sentence for a fix speaks of logs only where there are some.
 #[test]
 fn what_a_fix_gives_the_agent_fits_the_cause() {
     let wrong = "gives the agent what is wrong";
@@ -1146,7 +1113,6 @@ fn what_a_fix_gives_the_agent_fits_the_cause() {
         ("pull_request_closed", "lets the agent do it another way"),
         ("update_conflict", merges),
         ("review", merges),
-        // The agent gets all of them at once.
         ("pull_request_conflict, changes_requested", wrong),
         ("pull_request_conflict, changes_requested, ci_failed", logs),
     ] {
@@ -1159,7 +1125,6 @@ fn what_a_fix_gives_the_agent_fits_the_cause() {
     }
 }
 
-/// Each command that Nook refuses now is replaced, and the others stay.
 #[test]
 fn what_refuses_a_command_now_is_said_instead_of_it() {
     use ActionKind::{
@@ -1307,7 +1272,6 @@ fn what_is_left_to_do_elsewhere_names_what_it_is_about() {
     );
 }
 
-/// Every cause is from the run `run`, in which nobody talked to the agent.
 fn runs(run: u32) -> Runs {
     Runs {
         stopped: run,
@@ -1325,7 +1289,6 @@ fn a_cause_leads_to_where_it_can_be_seen() {
     assert_eq!(places(&not_passed(&[Failed])), [place_of("check-1", 1)]);
     let second = not_passed(&[Passed, Failed]);
     assert_eq!(places(&second), [place_of("check-2", 1)]);
-    // The last log is of a check here, and a teardown is not where it stopped.
     let mut details =
         Shown::stopped(TaskState::Running, Trigger::AgentFailed, Vec::new()).details();
     let kind = CauseKind::AgentFailed;
@@ -1338,7 +1301,6 @@ fn a_cause_leads_to_where_it_can_be_seen() {
     };
     let not_committed = super::place::of(CauseKind::CommitFailed, &details, &runs(1));
     assert_eq!(not_committed, [place_of("agent", 1), worktree.clone()]);
-    // Another run did not stop it.
     assert_eq!(look_at(&details, 2), []);
     details.logs.push(log("agent", 2));
     assert_eq!(look_at(&details, 2), [place_of("agent", 2)]);
@@ -1394,7 +1356,6 @@ fn a_signal_leads_to_what_it_is_about_once() {
     let note = found(SignalKind::NoteLeft, vec![Some(Subject::Note { run: 2 })]);
     assert_eq!(note, [Place::Message { run: 2 }]);
     assert_eq!(found(SignalKind::HighRisk, vec![None]), [Place::Diff]);
-    // What the agent said last says why.
     let said = found(SignalKind::NothingChanged, vec![None]);
     assert_eq!(said, [Place::Message { run: 1 }]);
     let mut details = in_review([SignalKind::NothingChanged]).details();
@@ -1404,8 +1365,6 @@ fn a_signal_leads_to_what_it_is_about_once() {
     assert_eq!(look_at(&details), [place_of("agent", 1)]);
     details.logs.clear();
     assert_eq!(look_at(&details), []);
-    // The detail of the signal names the task, the files, or the run of one that an older Nook
-    // recorded.
     for named in [
         SignalKind::EarlierTaskChanged,
         SignalKind::BaseConflict,
@@ -1419,8 +1378,8 @@ fn a_signal_leads_to_what_it_is_about_once() {
     assert_eq!(found(SignalKind::GateNotPassed, vec![Some(unknown)]), []);
 }
 
-/// The logs of a gate that had `outcomes`, one in each run, if a signal of `kind` names it. The
-/// second run is on another commit, and the last one has another gate after it.
+/// The gate has one of `outcomes` in each run. The second run is on another commit, and the last
+/// one has another gate after it.
 fn logs_of_runs(kind: SignalKind) -> Vec<Place> {
     let outcomes = [
         (CheckOutcome::Passed, "c0ffee"),
@@ -1470,7 +1429,6 @@ fn step(from: TaskState, trigger: Trigger) -> StateChanged {
     StateChanged::new(from, trigger, "test".to_owned()).unwrap()
 }
 
-/// The start of another run of an agent. The user talks to it only if they began a conversation.
 fn again(from: TaskState, trigger: Trigger) -> Event {
     Event::StateChanged(step(from, trigger).with_retry(Retry {
         prompt: None,
@@ -1480,9 +1438,7 @@ fn again(from: TaskState, trigger: Trigger) -> Event {
     }))
 }
 
-/// The first cause of a task after `then`, if the gates of its first run ended with `found`.
-/// `talked` says whether the user talked to the agent in the first run. Each run has the log of its
-/// agent.
+/// The gates of the first run ended with `found`. Each run has the log of its agent.
 fn after_runs(talked: bool, found: &Event, then: Vec<Event>) -> Cause {
     let mut first = created("nook/1");
     first.interactive = talked;
@@ -1500,7 +1456,6 @@ fn after_runs(talked: bool, found: &Event, then: Vec<Event>) -> Cause {
     told.causes[0].clone()
 }
 
-/// The last run can be one that says nothing about why the task needs a person.
 #[test]
 fn what_the_agent_said_is_that_of_the_run_that_the_cause_is_from() {
     let (review, verifying) = (TaskState::NeedsReview, TaskState::Verifying);
@@ -1523,7 +1478,6 @@ fn what_the_agent_said_is_that_of_the_run_that_the_cause_is_from() {
         (vec![talk(), back()], 1),
         (vec![recheck(), nothing.clone(), found()], 1),
         (vec![talk(), back(), recheck(), nothing.clone(), found()], 1),
-        // The gates ran after a conversation in which nothing happened, because of something else.
         (
             vec![
                 talk(),
@@ -1561,7 +1515,6 @@ fn an_agent_that_was_not_heard_leads_to_its_own_run() {
     let ready = step(TaskState::Preparing, Trigger::PreparationSucceeded);
     let ended = step(TaskState::Running, Trigger::AgentSucceeded);
     let found = step(TaskState::Verifying, Trigger::SignalsFound);
-    // The agent of the second run was heard.
     let resumed = vec![
         again(TaskState::NeedsReview, Trigger::Resume),
         Event::StateChanged(ready),
@@ -1588,7 +1541,6 @@ fn a_conversation_that_was_gone_leads_to_the_run_that_was_to_go_on_in_it() {
         again(TaskState::NeedsReview, Trigger::Resume),
         Event::StateChanged(gone.clone()),
     ];
-    // Nothing happened in the third run.
     let talked = vec![
         again(TaskState::Failed, Trigger::Talk),
         Event::StateChanged(StateChanged::back_to(gone)),

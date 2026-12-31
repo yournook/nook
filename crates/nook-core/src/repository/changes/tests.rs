@@ -38,13 +38,11 @@ fn open_without(home: &TempHome, repo: &TestRepo, bases: Bases, left_out: LeftOu
     Changes::open(git, repo.head(), bases, left_out, objects).unwrap()
 }
 
-/// The changes as they are now, without waiting for the next computation.
 fn now(changes: &mut Changes) -> ChangesSoFar {
     changes.rests_until = None;
     changes.since(None).unwrap().1.unwrap()
 }
 
-/// One line for each file: what happened to it, its path, and its content.
 fn lines(found: &ChangesSoFar) -> Vec<String> {
     let files = found.files.iter().map(|file| {
         let content = match &file.content {
@@ -60,7 +58,6 @@ fn lines(found: &ChangesSoFar) -> Vec<String> {
     files.collect()
 }
 
-/// The path of every file below `dir`, with its content.
 fn contents(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut all = Vec::new();
     for entry in fs::read_dir(dir).unwrap() {
@@ -93,7 +90,6 @@ fn each_kind_of_change_since_the_start_is_found_and_the_repository_is_not_touche
     repo.write("q\"uote", "one\n");
     repo.write("old-big", "x".repeat(2 * 1024 * 1024));
     repo.commit("base");
-    // What an agent before this one left is there at the start.
     repo.write("edited", "one\ntwo\nthree\n");
     repo.write("left", "left\n");
     repo.write("same-left", "left\n");
@@ -151,7 +147,6 @@ fn each_kind_of_change_since_the_start_is_found_and_the_repository_is_not_touche
     assert_eq!(found.total, 15, "a file that became a link is one");
     assert_eq!(contents(&repo.path().join(".git")), before);
 
-    // A commit changes nothing about it.
     fs::remove_dir_all(repo.path().join("nested")).unwrap();
     let before = now(&mut changes);
     repo.commit("all of it");
@@ -162,7 +157,6 @@ fn each_kind_of_change_since_the_start_is_found_and_the_repository_is_not_touche
         files.map(|file| (file.path.clone(), file.change)).collect()
     };
     assert_eq!(paths(&after), paths(&before));
-    // What was undone is no change.
     repo.git(&["checkout", "-q", "HEAD^", "--", "deleted"]);
     assert_eq!(now(&mut changes).total, before.total - 1);
 }
@@ -253,7 +247,6 @@ fn of_too_many_changes_only_the_number_is_complete() {
     let found = now(&mut changes);
     assert_eq!((found.files.len(), found.total), (500, 700));
 
-    // Each is short enough, but not all of them together.
     for number in 0..4 {
         repo.write(format!("tracked-{number}"), "long line\n".repeat(70_000));
     }
@@ -311,13 +304,11 @@ fn many_questions_are_one_computation_and_what_is_known_is_left_out() {
     assert_eq!((second, found.unwrap().total), (2, 1));
     changes.rests_until = None;
     assert_eq!(changes.since(Some(2)).unwrap(), (3, None));
-    // Another client may know less.
     assert_eq!(changes.since(Some(1)).unwrap().1.unwrap().total, 1);
     assert_eq!(changes.since(None).unwrap().1.unwrap().total, 1);
 }
 
-/// With these settings, Git takes a file with the size and the time from before for
-/// unchanged.
+/// With these settings, Git trusts the size and the time of a file.
 #[test]
 fn an_edit_is_found_whatever_the_time_of_the_file_says() {
     let home = TempHome::new();
@@ -350,7 +341,6 @@ fn it_is_untouched_until_a_file_or_the_commit_is_another_one() {
     let repo = repo(&home);
     repo.write(".gitignore", "ignored\n").write("file", "one\n");
     repo.commit("base");
-    // What the run before left is there at the start.
     repo.write("file", "two\n").write("left", "left\n");
     repo.write("copied.env", "secret\n");
     let changes = open(&home, &repo, Bases::default(), &["copied.env"]);
@@ -408,7 +398,6 @@ fn what_differs_from_the_commit_is_no_change_if_the_files_could_not_be_kept() {
     let home = TempHome::new();
     let repo = repo(&home);
     repo.write("file", "one\n").commit("base");
-    // In place of the directory for them.
     fs::write(home.path().join("changes: \"objects\""), "").unwrap();
     let changes = open(&home, &repo, Bases::default(), &[]);
     assert_eq!(changes.compare("main").unwrap(), Compared::Untouched);
@@ -425,7 +414,6 @@ fn a_failure_is_told_until_it_is_over() {
     let mut changes = open(&home, &repo, Bases::default(), &[]);
     now(&mut changes);
 
-    // Git finds no repository without this file.
     let head = repo.path().join(".git/HEAD");
     let away = head.with_extension("away");
     fs::rename(&head, &away).unwrap();

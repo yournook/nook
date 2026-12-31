@@ -1,14 +1,11 @@
-//! A gate that looks only at the files that the task changed.
-//!
-//! Another version of a formatter than that of the project may want to change files that no task
-//! touched, and then every task would fail.
+//! It looks only at the files that the task changed. Another version of a formatter than that of
+//! the project may want to change files that no task touched, and then every task would fail.
 
-/// The shell command that runs the program `$command` with the files that the task added or
-/// changed and whose path matches `$files`, the patterns of a `case`. Without such a file, it
-/// runs nothing and passes.
+/// The shell command that runs the program `$command` with the files that the task added or changed
+/// and whose path matches `$files`, the patterns of a `case`. Without such a file, it runs nothing
+/// and passes.
 ///
-/// git reads the names from the diff. A file that is gone is left out. `./` keeps a name that
-/// starts with a dash from being an option.
+/// A name that starts with a dash would be an option without the `./`.
 macro_rules! changed_files {
     ($files:literal, $($command:literal),+) => {
         concat!(

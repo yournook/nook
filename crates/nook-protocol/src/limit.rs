@@ -1,9 +1,7 @@
-//! Time limits as a person writes and reads them: a positive whole number with
-//! `s`, `m`, or `h`, such as `45m`.
+//! Time limits as a person writes and reads them, such as `45m`.
 //!
-//! A gate that did not finish within its limit can go on with more time, which
-//! the user gives for one task. [`GateLimit`] is that limit. It applies to the
-//! runs of that task only, and `nook.toml` stays as it is.
+//! The user can give a gate that did not finish more time for one task, which is [`GateLimit`]. The
+//! `nook.toml` stays as it is.
 
 use std::time::Duration;
 
@@ -11,10 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::millis;
 
-/// The longest limit there is.
 pub const MAX: Duration = Duration::from_hours(168);
 
-/// The limit that a person gave a gate of one task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GateLimit {
     pub name: String,
@@ -23,8 +19,7 @@ pub struct GateLimit {
     pub timeout: Duration,
 }
 
-/// Reads a limit such as `90s`, `10m`, or `2h`. It is greater than zero and not
-/// longer than [`MAX`].
+/// Such as `90s`, `10m`, or `2h`. It is greater than zero and not longer than [`MAX`].
 pub fn parse(text: &str) -> Result<Duration, String> {
     let invalid = || {
         format!(
@@ -57,9 +52,8 @@ pub fn parse(text: &str) -> Result<Duration, String> {
         .ok_or_else(too_long)
 }
 
-/// `limit` as [`parse`] reads it, in the largest unit that fits exactly: `45m`,
-/// `2h`, `90s`. A limit with a part of a second, which no `nook.toml` has, is in
-/// milliseconds.
+/// As [`parse`] reads it, in the largest unit that fits exactly: `45m`, `2h`, `90s`. A limit with a
+/// part of a second, which no `nook.toml` has, is in milliseconds.
 #[must_use]
 pub fn show(limit: Duration) -> String {
     let secs = limit.as_secs();
@@ -74,8 +68,7 @@ pub fn show(limit: Duration) -> String {
     }
 }
 
-/// The limit that Nook suggests after a check did not finish within `limit`:
-/// twice as long, but not longer than [`MAX`].
+/// What Nook suggests after a check did not finish within `limit`.
 #[must_use]
 pub fn suggested(limit: Duration) -> Duration {
     limit.saturating_mul(2).min(MAX)

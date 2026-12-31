@@ -1,5 +1,4 @@
-//! Tests of the signals for tests that were removed, ignored, or weakened,
-//! through the binary and the daemon. They protect
+//! Tests of the signals for tests that were removed, ignored, or weakened. They protect
 //! `docs/security-model.md#what-nook-protects`, "A weakened test needs a person."
 
 mod common;
@@ -35,7 +34,6 @@ async fn waits() {
 }
 ";
 
-/// What `nook status` says about a task that has ended.
 struct Ended {
     state: Value,
     signals: Value,
@@ -43,7 +41,6 @@ struct Ended {
     text: String,
 }
 
-/// How a task ends whose agent is `agent`, in a repository with the files `files`.
 #[track_caller]
 fn run_in(files: &[(&str, &str)], agent: &FakeAgent) -> Ended {
     let home = TempHome::new();
@@ -106,15 +103,15 @@ fn a_removed_or_weakened_test_needs_review_and_is_named() {
     assert_eq!(ended.state, "needs_review");
 }
 
-/// A test on three lines with two assertions, whose name ends in `number`.
+/// The test has three lines and two assertions.
 fn numbered(number: u32) -> String {
     format!(
         "#[test]\nfn checks_{number:02}() {{\n    assert!(true); assert_eq!({number}, {number}); }}\n"
     )
 }
 
-/// An agent that moves the tests 0 to 17 of `tests/cli.rs` to nine files, two to each, and
-/// `change`s the text of the file with the last two.
+/// Moves the tests 0 to 17 of `tests/cli.rs` to nine files, two to each, and `change`s the text of
+/// the file with the last two.
 fn moves_18_tests(change: impl Fn(String) -> String) -> FakeAgent {
     (0..9).fold(
         FakeAgent::new().step(Step::delete("tests/cli.rs")),
@@ -126,7 +123,6 @@ fn moves_18_tests(change: impl Fn(String) -> String) -> FakeAgent {
     )
 }
 
-/// The name and both places of the test `number` after [`moves_18_tests`].
 fn places(number: u32) -> (String, u32, String, u32) {
     let to = format!("tests/part_{}.rs", number / 2);
     let line = |above: u32| 3 * above + 2;
@@ -134,7 +130,6 @@ fn places(number: u32) -> (String, u32, String, u32) {
     (name, line(number), to, line(number % 2))
 }
 
-/// The signal for the tests 0 to `count` that moved, and its lines in the text.
 fn moved(count: u32) -> (Value, String) {
     let detail = format!("{count} tests moved to 9 other files with the same code");
     let mut text = format!("  test_weakened  {detail}\n");

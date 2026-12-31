@@ -1,6 +1,3 @@
-//! Tests of `nook run --interactive` and `nook task attach`, through the binary,
-//! the daemon, and a terminal.
-
 mod common;
 
 use std::ffi::OsStr;
@@ -31,15 +28,12 @@ use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 const INTERACTIVE: &str = "interactive_args = [\"--task={prompt}\", \"chat\"]\n";
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e added\"\n";
 
-/// Reads one line, writes it to `added`, and exits.
 const READS_A_LINE: &str = "test -t 0 && test -t 1 && test -t 2\n\
                             printf 'say something: '\n\
                             read -r line\n\
                             echo \"$line\" > added\n";
 
-/// Runs until it is stopped, with a job in the group of the agent and one that a
-/// shell with job control put in a group of its own, which ignores the hangup.
-/// Neither ends by itself.
+/// Neither job ends by itself. The one in a group of its own ignores the hangup.
 fn leaves_jobs() -> String {
     let runs = run_until_stopped();
     format!(
@@ -53,8 +47,8 @@ fn leaves_jobs() -> String {
 }
 
 impl Project {
-    /// `script` is what the agent runs. `$records` in it is a directory outside of
-    /// the worktree. `config` continues the `[[agent]]` entry of `nook.toml`.
+    /// The directory `$records` in `script` is outside of the worktree. `config` continues the
+    /// `[[agent]]` entry.
     fn new(script: &str, config: &str) -> Self {
         let home = TempHome::new();
         let agent = home.path().join("agent.sh");
@@ -70,12 +64,10 @@ impl Project {
         Self::create(home, &[], &format!("{FAKE}{config}"))
     }
 
-    /// Runs `nook` with `args` on a new terminal.
     fn open_small(&self, args: &[&str]) -> Terminal {
         self.open(args, 24, 80)
     }
 
-    /// Waits until the task has ended as `state`, and returns the reason.
     #[track_caller]
     fn wait_for_end(&self, state: TaskState) -> String {
         let task = self.wait_until_ended(1);
@@ -95,7 +87,6 @@ impl Project {
         fs::read(log).expect("the log should be read")
     }
 
-    /// Starts an interactive task without a terminal.
     fn start(&self) {
         // Starts the daemon.
         self.nook(&["status"], 0);
@@ -106,9 +97,8 @@ impl Project {
         }
     }
 
-    /// Waits until the agent has written the record `name`. Until then, the size of
-    /// the terminal changes all the time, so that a short timeout does not end an
-    /// agent that a busy machine starts slowly.
+    /// Changes the size of the terminal all the time, so that a short timeout does not end an agent
+    /// that starts slowly.
     fn keep_active_until(&self, name: &str) {
         let (_session, writer) = self
             .connection()
@@ -122,7 +112,6 @@ impl Project {
         });
     }
 
-    /// The processes of [`leaves_jobs`], once all of them run.
     fn jobs(&self) -> Vec<Pid> {
         ["child", "job", "agent"]
             .map(|name| {
@@ -149,7 +138,6 @@ fn size(rows: u16, cols: u16) -> TerminalSize {
     }
 }
 
-/// Reads the output of a session until `until` is in it.
 fn read_until(session: &mut Subscription, until: &[u8]) -> Vec<u8> {
     let mut output = Vec::new();
     while !output.windows(until.len()).any(|bytes| bytes == until) {
@@ -217,7 +205,6 @@ fn without_a_prompt_the_arguments_that_contain_it_are_left_out() {
 
 #[test]
 fn the_agent_goes_on_without_a_client_and_a_later_one_gets_the_same_screen() {
-    // Drawn over several messages, with colors, a moved cursor and cleared parts.
     let script = format!(
         "printf '\\033[2J\\033[3;5H\\033[31mred\\033[m first'\n{}\n\
          printf '\\033[3;9Hsecond\\033[5;1H\\033[7mdone\\033[m> '\n\
@@ -345,7 +332,6 @@ fn a_client_that_leaves_right_after_typing_still_reaches_the_agent() {
     fixture.wait_for_end(TaskState::Passed);
 }
 
-/// A daemon that does nothing until this is dropped.
 struct HeldUp(Pid);
 
 impl HeldUp {
@@ -370,9 +356,8 @@ impl Drop for HeldUp {
     }
 }
 
-/// Waits for as long as macOS keeps the output of a program that has ended on a
-/// terminal that nobody reads. This program is on such a terminal, and it can end only
-/// when its output is thrown away. Linux keeps the output, so there it ends at once.
+/// macOS throws away the unread output of a program that has ended after a while, and only then can
+/// this program end. Linux keeps the output, so there it ends at once.
 fn wait_until_unread_output_is_lost() {
     let terminal = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY).expect("a terminal opens");
     grantpt(&terminal).expect("the terminal is granted");
@@ -396,8 +381,8 @@ fn wait_until_unread_output_is_lost() {
 #[test]
 fn the_last_output_of_an_agent_is_kept_however_late_the_daemon_reads_it() {
     let fixture = Project::new("", "");
-    // Without any `sh`: once one has run on a terminal of macOS, the end of the agent
-    // waits for the reader, and nothing is lost in any case.
+    // This runs without any `sh`: once one has run on a terminal of macOS, the end of the agent
+    // waits for the reader.
     let test = std::process::id().to_string();
     let (go, printed) = (fixture.record("go"), fixture.record("printed"));
     let args = [
@@ -434,8 +419,7 @@ fn the_last_output_of_an_agent_is_kept_however_late_the_daemon_reads_it() {
     read_until(&mut session, b"last words");
 }
 
-/// Pastes more than the agent, which reads nothing, and the daemon take. Then the
-/// client has to end by `leave`, and the terminal has to be given back.
+/// Pastes more than the agent, which reads nothing, and the daemon take.
 #[track_caller]
 fn assert_can_leave_a_busy_agent(leave: impl FnOnce(&Terminal)) {
     let script = format!("echo waiting\n{}\n", run_until_stopped());
@@ -540,8 +524,7 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
     assert_eq!(message, "task 1 is passed; no session runs");
 }
 
-/// Asks what the agent has changed, and returns the number of the computation and the
-/// changes, if they are not those of the computation `known`.
+/// The number of the computation, and the changes if they are not those of the computation `known`.
 fn changes(fixture: &Project, known: Option<u64>) -> (u64, Option<ChangesSoFar>) {
     let show = Request::ShowChanges {
         project: project(),
@@ -557,7 +540,6 @@ fn changes(fixture: &Project, known: Option<u64>) -> (u64, Option<ChangesSoFar>)
     }
 }
 
-/// What `git` with `args` says in the worktree of the task.
 fn git_in_worktree(fixture: &Project, args: &[&str]) -> String {
     let mut command = Command::new("git");
     let output = command.arg("-C").arg(fixture.worktree(1)).args(args);
@@ -566,7 +548,6 @@ fn git_in_worktree(fixture: &Project, args: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("it is UTF-8")
 }
 
-/// The path, the time of the last change, and the content of each file below `dir`.
 fn files_below(dir: &Path) -> Vec<(PathBuf, SystemTime, Vec<u8>)> {
     let mut all = Vec::new();
     for entry in fs::read_dir(dir).expect("the directory is read") {
@@ -586,7 +567,6 @@ fn files_below(dir: &Path) -> Vec<(PathBuf, SystemTime, Vec<u8>)> {
 
 #[test]
 fn the_changes_of_an_agent_are_found_while_it_runs_and_nothing_is_touched() {
-    // Does one thing for each line that it reads.
     let script = "step() { echo \"$1 done\"; read -r line; }\n\
                   step start\n\
                   echo new > added; echo out > ignored; step write\n\
@@ -601,7 +581,6 @@ fn the_changes_of_an_agent_are_found_while_it_runs_and_nothing_is_touched() {
         .connection()
         .attach(project(), id(), size(24, 80))
         .expect("the request is sent");
-    // The branch, the index, and the objects are all there.
     let touched = || {
         let of_worktree = git_in_worktree(&fixture, &["rev-parse", "--absolute-git-dir"]);
         [
@@ -659,10 +638,8 @@ fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
 
     let began = Instant::now();
     let (mut last, mut questions, mut differing) = (0, 0, 0);
-    // Until there were computations while the agent worked, and many questions for each of them. How
-    // long that takes depends on the machine.
+    // How long it takes until there were enough computations depends on the machine.
     while last < 4 || questions <= 10 * last {
-        // Two clients, of which one knows the last answer.
         (last, _) = changes(&fixture, None);
         let (computation, found) = changes(&fixture, Some(last));
         differing += u64::from(found.is_some());
@@ -709,7 +686,6 @@ fn the_timeout_stops_every_process_of_the_session() {
 
 #[test]
 fn an_agent_that_goes_on_printing_does_not_time_out() {
-    // Runs for longer than the timeout.
     let script = format!(
         "touch \"$records/started\"\n{}\ntouch added\n",
         keep_printing("still here\n", 50)
@@ -899,7 +875,6 @@ fn a_client_does_not_wait_for_the_checks_of_a_recheck() {
 
 #[test]
 fn a_retry_of_an_interactive_task_opens_another_session() {
-    // The first run changes nothing that the check accepts.
     let script = format!(
         "if [ ! -e \"$records/again\" ]; then touch \"$records/again\" other; exit; fi\n\
          echo \"$@\" > \"$records/args\"\n{READS_A_LINE}"
@@ -956,9 +931,8 @@ fn a_task_that_goes_back_because_its_agent_cannot_start_says_why_and_keeps_the_t
     assert!(last.contains("Keep the old name."), "{args}");
 }
 
-/// A project whose agent adds a file in the first run of a task, and runs `again` in each
-/// later one. It exits without a message. Nook copies `.env`, which is not ignored, into
-/// the worktree. `worktree` continues the `[worktree]` section.
+/// The agent adds a file in the first run of a task, and runs `again` in each later one. Nook
+/// copies `.env`, which is not ignored. `worktree` continues the `[worktree]` section.
 fn exits_without_a_message(again: &str, worktree: &str) -> Project {
     let script = format!(
         "if [ -e \"$records/again\" ]; then {again}; exit; fi\n\
@@ -971,7 +945,6 @@ fn exits_without_a_message(again: &str, worktree: &str) -> Project {
     fixture
 }
 
-/// Runs the task of `fixture`, drops it, retries it, and waits until the retry has ended.
 /// Returns the task from after the drop and from after the retry.
 fn drop_and_retry(fixture: &Project) -> (Task, Task) {
     let nook = |args: &[&str]| {
@@ -991,7 +964,6 @@ fn drop_and_retry(fixture: &Project) -> (Task, Task) {
 
 #[test]
 fn a_retry_that_goes_back_to_dropped_leaves_no_worktree_and_keeps_the_branch() {
-    // Shows that the retry had a worktree.
     let fixture = exits_without_a_message("cp added \"$records/found\"", "");
 
     let (dropped, retried) = drop_and_retry(&fixture);
@@ -1065,7 +1037,7 @@ fn such_a_retry_is_an_error_if_its_worktree_cannot_be_removed() {
 
     let (_, retried) = drop_and_retry(&fixture);
 
-    // As when the user drops a task with such a file. Another drop is possible.
+    // This is as when the user drops a task with such a file.
     assert_eq!(retried.state, TaskState::Error, "{}", retried.reason);
     assert!(retried.reason.contains(".env"), "{}", retried.reason);
     let copy = fs::read_to_string(fixture.worktree(1).join(".env")).expect("it is there");

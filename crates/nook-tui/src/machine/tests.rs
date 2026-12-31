@@ -1,6 +1,3 @@
-//! Two machines that have a project with the same name, a group with the same ID, and a task with
-//! the same number. No way to open two exists yet, so the tests add the second one themselves.
-
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -17,8 +14,8 @@ use crate::theme::Scheme;
 
 const SIZE: (u16, u16) = (120, 34);
 
-/// This machine and `build`, both with the project `app`, whose task 1 has a pull request. The
-/// board of this machine is shown.
+/// Both have the project `app`, whose task 1 has a pull request. The board of this machine is
+/// shown.
 fn two_machines() -> (App, ProjectKey, ProjectKey) {
     let tasks = vec![with_status(1, github(), 60)];
     let mut app = app(Scheme::Plain, tasks.clone());
@@ -33,7 +30,6 @@ fn two_machines() -> (App, ProjectKey, ProjectKey) {
     (app, name("app"), there)
 }
 
-/// The names of the projects of the machine of `of`, and those of its group.
 fn on_machine_of<'a>(app: &'a App, of: &ProjectKey) -> [Vec<&'a str>; 2] {
     let spaces = app.spaces.iter().map(|space| &space.project);
     let there: Vec<_> = spaces.filter(|it| it.machine == of.machine).collect();
@@ -52,7 +48,6 @@ fn a_drop_and_a_merge_go_to_the_machine_of_their_task_whatever_is_shown_by_then(
         render(&mut app, SIZE.0, SIZE.1);
         type_keys(&mut app, keys);
         assert!(app.form.is_some(), "{keys}");
-        // As when the shown project changes behind the dialog.
         app.spaces.show(&here);
         if keys == "m" {
             let (form, asked) = answers::asked(app.asks.pop().unwrap());

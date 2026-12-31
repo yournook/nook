@@ -1,5 +1,3 @@
-//! `nook issue agree`: read the text of an issue that somebody else wrote, and agree to it.
-
 use std::io;
 
 use clap::Args;

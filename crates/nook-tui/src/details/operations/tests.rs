@@ -18,7 +18,6 @@ fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// The details of a task that has stopped and had these `runs`.
 fn stopped(runs: Vec<AgentReport>) -> App {
     let overview = task(11, TaskState::Error, "agent: exit code 1", 300);
     open_runs(Scheme::Plain, SIZE, &overview, runs)
@@ -263,13 +262,11 @@ fn a_list_grows_while_the_agent_works_and_its_end_stays_in_view() {
     assert!(shown.contains("src/part_1.rs"), "{shown}");
     assert!(shown.contains("of 100"), "{shown}");
 
-    // Nothing is counted for an agent that has ended.
     let ended = stopped(vec![heard_run(1, 100, &[])]);
     assert_eq!(ended.wanted().unwrap().counts, None);
 }
 
-/// Checks that nothing in `buffer` controls the terminal, and that the frame of the
-/// window is whole.
+/// Nothing may control the terminal.
 #[track_caller]
 fn assert_whole(app: &App, buffer: &Buffer) {
     for cell in &buffer.content {
@@ -312,7 +309,6 @@ fn no_command_breaks_the_screen_or_takes_more_than_a_row() {
             assert_whole(&app, &buffer);
             text(&buffer)
         };
-        // What is seldom needed begins with the refused ones, and then has the list.
         assert!(after("G\n").contains("Command  evil\\u{1b}[2J"));
         for _ in &commands[1..] {
             after("j");

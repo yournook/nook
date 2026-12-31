@@ -27,7 +27,6 @@ use crate::system::boot::boot_id;
 use crate::system::left::group::started;
 use crate::system::paths::NookDir;
 
-/// Kills the group when the test ends, even when it panics.
 struct KillGroup(u32);
 
 impl Drop for KillGroup {
@@ -37,7 +36,6 @@ impl Drop for KillGroup {
 }
 
 impl KillGroup {
-    /// What is recorded of a step that is this group, in the boot `boot`.
     async fn recorded(&self, boot: &str) -> ProcessGroupStarted {
         ProcessGroupStarted::new(self.leader().await, boot.to_owned())
     }
@@ -58,10 +56,8 @@ impl KillGroup {
     }
 }
 
-/// The group of a task that was active before the computer started again.
 fn of_another_boot() -> ProcessGroupStarted {
     let leader = Leader {
-        // No process has an ID as high as this.
         pgid: i32::MAX.unsigned_abs(),
         started: None,
         mark: None,
@@ -69,8 +65,7 @@ fn of_another_boot() -> ProcessGroupStarted {
     ProcessGroupStarted::new(leader, "another boot".to_owned())
 }
 
-/// A store of the project `app`, registered from a repository in `home`,
-/// with one Running task whose last process group is `started`.
+/// One Running task of the project `app`, whose last group is `started`.
 fn running_task(home: &TempHome, started: ProcessGroupStarted) -> (NookDir, EventStore) {
     let nook = NookDir::new(home.nook_dir());
     let repo = TestRepo::init(home.path().join("repo"));
@@ -95,8 +90,6 @@ fn running_task(home: &TempHome, started: ProcessGroupStarted) -> (NookDir, Even
     (nook, store)
 }
 
-/// A process that leads its own group and is reaped by a thread once it
-/// dies, as a group left by an earlier daemon would be reaped by `init`.
 fn group_of_one() -> KillGroup {
     let mut command = std::process::Command::new("sh");
     command
@@ -126,7 +119,6 @@ async fn a_project_whose_disk_is_away_is_left_alone_and_the_others_are_recovered
     assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
 }
 
-/// They are large in a large repository.
 #[tokio::test]
 async fn what_git_needed_only_while_a_task_was_active_is_deleted() {
     let home = TempHome::new();
@@ -166,8 +158,7 @@ async fn a_group_of_this_boot_is_stopped() {
     assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
 }
 
-/// An older task can have an event that this Nook cannot read. That is no reason to let the agent
-/// of another task go on.
+/// An older task can have an event that this Nook cannot read.
 #[tokio::test]
 async fn a_task_that_is_over_and_cannot_be_read_does_not_keep_a_group_from_being_stopped() {
     let home = TempHome::new();
@@ -192,7 +183,6 @@ async fn a_task_that_is_over_and_cannot_be_read_does_not_keep_a_group_from_being
     );
 }
 
-/// Git of a run whose task has ended can have gone on until the daemon was gone.
 #[tokio::test]
 async fn what_the_merges_of_all_runs_left_is_deleted_and_nothing_else() {
     let home = TempHome::new();
@@ -235,7 +225,6 @@ async fn a_group_that_may_still_run_keeps_the_task_from_being_retried() {
     store.keep_refs_read(id, &read).unwrap();
     store.keep_end(id, &end);
 
-    // The ID of this boot could not be read, so the group was not stopped.
     recover_in(&nook, None).await.unwrap();
 
     let says = format!("the end; its process group {} may still run", group.0);
@@ -244,8 +233,6 @@ async fn a_group_that_may_still_run_keeps_the_task_from_being_retried() {
     assert_ne!(live_processes_in_group(group.0), Vec::<u32>::new());
 }
 
-/// The reason why the checks of a task do not run again after a crash, whose last group is
-/// `started`, or `None` if the task has no such reason.
 async fn why_not_checked_again(started: ProcessGroupStarted, boot: &str) -> Option<String> {
     let home = TempHome::new();
     let (nook, mut store) = running_task(&home, of_another_boot());
@@ -270,9 +257,7 @@ async fn only_a_group_of_this_boot_that_is_there_may_still_run() {
         started: None,
         mark: None,
     };
-    // No process has an ID as high as this.
     let gone = || unproven(i32::MAX.unsigned_abs());
-    // The system has given out the ID again.
     let another = || Leader {
         started: Some("long ago".to_owned()),
         ..unproven(group.0)
@@ -297,7 +282,6 @@ async fn a_process_that_nobody_reaps_does_not_run_anymore() {
     let mut command = std::process::Command::new("true");
     let mut child = crate::system::spawn::spawn_blocking(command.process_group(0)).unwrap();
     let id = Pid::from_child(&child);
-    // It stays there after this.
     let exited = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
     waitid(WaitId::Pid(id), exited).unwrap();
 
@@ -366,7 +350,6 @@ async fn a_log_over_the_limit_is_trimmed() {
     let logs = nook.task_logs(&"app".parse().unwrap(), id);
     std::fs::create_dir_all(&logs).unwrap();
     let log = logs.join("agent.stdout");
-    // A sparse file, so it takes no space.
     let file = std::fs::File::create(&log).unwrap();
     file.set_len(task_log::LIMIT * 2).unwrap();
 
@@ -390,7 +373,6 @@ async fn the_log_of_checks_that_ran_again_is_trimmed() {
     let logs = nook.task_logs(&"app".parse().unwrap(), id);
     let log = logs.join("pass-2/check-1.stdout");
     std::fs::create_dir_all(log.parent().unwrap()).unwrap();
-    // A sparse file, so it takes no space.
     let file = std::fs::File::create(&log).unwrap();
     file.set_len(task_log::LIMIT * 2).unwrap();
 
@@ -420,7 +402,6 @@ async fn the_log_of_the_run_that_was_active_is_trimmed_and_not_that_of_an_earlie
     );
     std::fs::create_dir_all(second.parent().unwrap()).unwrap();
     for log in [&first, &second] {
-        // Sparse files, so they take no space.
         let file = std::fs::File::create(log).unwrap();
         file.set_len(task_log::LIMIT * 2).unwrap();
     }
@@ -437,7 +418,6 @@ async fn the_log_of_the_run_that_was_active_is_trimmed_and_not_that_of_an_earlie
 #[tokio::test]
 async fn a_group_of_another_boot_is_not_signalled() {
     let home = TempHome::new();
-    // The ID now names a live group of this boot, as a reused one would.
     let group = group_of_one();
     let (nook, store) = running_task(&home, group.recorded("another boot").await);
 
@@ -451,10 +431,8 @@ async fn a_group_of_another_boot_is_not_signalled() {
     assert_ne!(live_processes_in_group(group.0), Vec::<u32>::new());
 }
 
-/// Whatever the task waited for: the daemon can have been killed while it stopped the last agent.
 #[tokio::test]
 async fn a_run_is_not_over_while_a_process_of_its_last_group_may_run() {
-    // As the scheduler asks, where it may block.
     let why_not = async |started: Option<ProcessGroupStarted>| {
         let asked = spawn_blocking(move || ensure_over(&task(TaskState::Error), started));
         asked.await.unwrap().err().map(|error| error.to_string())

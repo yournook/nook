@@ -1,7 +1,5 @@
-//! Looking for a name below a directory that a task can change at any time.
-//!
-//! Each directory is opened from the one that has it, without following a link. How deep they are
-//! costs neither open files nor the stack of the thread, see [`Descent`].
+//! Looking for a name below a directory that a task can change at any time. Each directory is
+//! opened from the one that has it, without following a link.
 
 use std::ffi::{CStr, CString};
 use std::os::fd::{AsFd, OwnedFd};
@@ -12,7 +10,7 @@ use rustix::io::Errno;
 use crate::system::delete::NO_LINK;
 use crate::system::descent::Descent;
 
-/// A directory that was met and not read yet, or something that can be one.
+/// A directory that was not read yet, or an entry that can be one.
 type Unread = (CString, FileType);
 
 pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
@@ -40,8 +38,7 @@ pub(crate) fn is_below(dir: &OwnedFd, name: &CStr) -> Result<bool, Errno> {
     Ok(false)
 }
 
-/// `None` if it is something else. Not every file system says what an entry is. If this one said
-/// that it is a directory, that is gone.
+/// `None` if `name` is no directory. Not every file system says what an entry is.
 fn open(dir: impl AsFd, name: &CStr, kind: FileType) -> Result<Option<OwnedFd>, Errno> {
     match openat(dir, name, NO_LINK, Mode::empty()) {
         Err(Errno::NOTDIR | Errno::LOOP) if kind == FileType::Unknown => Ok(None),

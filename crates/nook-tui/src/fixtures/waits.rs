@@ -1,5 +1,3 @@
-//! The notice that the daemon has not answered yet.
-
 use std::time::Duration;
 
 use super::*;

@@ -1,5 +1,5 @@
-//! `nook` without a command: the live board of the registered projects. It opens in
-//! every directory, which only decides the board that is shown first.
+//! `nook` without a command. It opens in every directory, which only decides the board that is
+//! shown first.
 
 use std::process::ExitCode;
 

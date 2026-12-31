@@ -67,7 +67,6 @@ fn a_conversation_goes_on_only_if_its_record_has_something_that_was_said() {
         fs::write(&record, text).unwrap();
         assert_eq!(checked(), expected, "{text}");
     }
-    // The first message can be long.
     let long = format!(
         "{{\"type\":\"user\",\"text\":\"{}\"}}\n",
         "x".repeat(1 << 21)
@@ -89,7 +88,6 @@ async fn a_record_that_cannot_be_read_now_is_not_gone() {
     let home = TempHome::new();
     let record = home.path().join("record.jsonl");
     let agent = agent(Some("claude-code"));
-    // A link to itself is an error for everyone, also for root.
     symlink(&record, &record).unwrap();
     let known = conversation(Some(&record));
     let error = check(Some(&known), &agent, false).unwrap_err();
@@ -130,7 +128,6 @@ async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_rea
     let here = Environment::default();
     let is_gone = async || is_gone(&known, &agent, &accounts, &here, false).await;
 
-    // Also if the record is gone with it.
     let why = "its last conversation began in the account \"work\", which was removed; retry \
                the task in a new conversation?";
     assert_eq!(is_gone().await.as_deref(), Some(why));
@@ -138,14 +135,12 @@ async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_rea
     fs::write(&record, SAID).unwrap();
     let file = NookDir::new(home.nook_dir()).accounts_file();
     fs::create_dir_all(home.nook_dir()).unwrap();
-    // Nobody knows now whether it is there, so the start of the agent says why.
     fs::write(&file, "account = 7").unwrap();
     assert_eq!(is_gone().await, None);
     let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
     fs::write(&file, there).unwrap();
     assert_eq!(is_gone().await, None);
 
-    // The variable can have come while the task waited.
     let decided = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
     let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
                about the login; the conversation is still there: remove the variable and \
@@ -153,14 +148,12 @@ async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_rea
     for talks in [false, true] {
         let gone = super::is_gone(&known, &agent, &accounts, &decided, talks).await;
         assert_eq!(gone.as_deref(), Some(why), "{talks}");
-        // The same for an agent that waited in vain for its account.
         let stopped = stopped_by_account(&known, &agent, &accounts, &decided, talks).await;
         assert_eq!(stopped, gone, "{talks}");
     }
     let reason = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
                   about the login; the conversation is still there";
     assert_eq!(without_question(why), reason);
-    // To remove the variable would help nobody then.
     fs::remove_file(&record).unwrap();
     let gone = super::is_gone(&known, &agent, &accounts, &decided, false).await;
     let why = gone.as_deref().unwrap();
@@ -202,9 +195,8 @@ fn the_user_of_an_interactive_task_can_say_it_on_the_terminal() {
     }
 }
 
-/// What the agent is told in a run that starts with `trigger` and `prompt`, after the user
-/// wrote each of `lost` for a resume whose conversation was gone, or nothing if it is empty.
-/// The task began with "First".
+/// The user wrote each of `lost` for a resume whose conversation was gone, or nothing if it is
+/// empty. The task began with "First".
 fn told(lost: &[&str], trigger: Trigger, prompt: Option<&str>) -> String {
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
     let begin = |trigger, prompt: Option<&str>| {
@@ -261,7 +253,6 @@ fn the_next_agent_gets_everything_that_the_user_wrote_and_no_agent_got() {
     }
     let one = resumed(&["a"], Some("a"));
     assert!(one.ends_with(&format!("{now}a")), "{one}");
-    // The agent remembers what it got.
     assert!(!one.contains(since) && !one.contains("First"), "{one}");
 
     let talk = told(&["a", "b", "c"], Trigger::Talk, Some("c"));
@@ -270,7 +261,6 @@ fn the_next_agent_gets_everything_that_the_user_wrote_and_no_agent_got() {
                \n## What the user asked for that no agent got yet\n\nb\n\
                \n## What the user asked for last\n\nc\n";
     assert!(talk.contains(all), "{talk}");
-    // The last resume had no text.
     let talk = told(&["a", ""], Trigger::Talk, Some("a"));
     assert!(
         talk.contains("\n## What the user asked for last\n\na\n"),
@@ -280,13 +270,12 @@ fn the_next_agent_gets_everything_that_the_user_wrote_and_no_agent_got() {
     assert_eq!(talk.matches("First").count(), 1, "{talk}");
 }
 
-/// What the agent is told in a run that starts with `trigger`, after the task stopped with
-/// `stops`, each with its reason, and then its conversation could not go on `times` times.
+/// The task stopped with `stops`, each with its reason, and then its conversation could not go on
+/// `times` times.
 fn stands(stops: &[(TaskState, Trigger, &str)], times: usize, trigger: Trigger) -> Option<String> {
     stands_and_asks(stops, times, trigger, "go on")
 }
 
-/// The same if the user asks for `prompt` in each of these runs.
 fn stands_and_asks(
     stops: &[(TaskState, Trigger, &str)],
     times: usize,
@@ -343,13 +332,11 @@ fn a_long_reason_leaves_room_for_the_longest_text_of_the_user() {
     ];
     let asked = "a".repeat(LONGEST_TEXT);
     for trigger in [Trigger::Talk, Trigger::Resume] {
-        // A resume that could not go on had the text, so either gets it now.
         let text = stands_and_asks(&stops, 1, trigger, &asked).unwrap();
         assert!(text.len() < 127 * 1024, "{trigger:?}: {}", text.len());
         assert!(text.contains(&asked), "{trigger:?}");
         assert!(text.contains("error: /a/file/in/the/clone"), "{trigger:?}");
         assert!(text.contains("no room here for the rest"), "{trigger:?}");
-        // It is whole if it can be.
         let short = [
             stops[0],
             (TaskState::Running, Trigger::AgentFailed, &long[..100_000]),
@@ -359,7 +346,6 @@ fn a_long_reason_leaves_room_for_the_longest_text_of_the_user() {
     }
 }
 
-/// The task is not closed anymore, so its pull request matters again.
 #[test]
 fn an_agent_is_told_what_is_wrong_with_the_pull_request_of_a_task_that_was_dropped() {
     use Trigger::{AgentSucceeded, ChecksPassed, Drop, PreparationSucceeded, Talk};
@@ -385,7 +371,6 @@ fn an_agent_is_told_what_is_wrong_with_the_pull_request_of_a_task_that_was_dropp
             }
         }
     }
-    // An agent that is resumed right after the drop is told of that.
     let told = stands(&dropped, 0, Trigger::Resume).unwrap();
     assert!(told.contains("\n\ndropped: not now\n"), "{told}");
 }
@@ -500,7 +485,6 @@ fn a_refusal_offers_what_the_state_of_the_task_allows() {
             None => assert!(error.ends_with("why"), "{error}"),
         }
 
-        // The terminal UI says the same before the user tries.
         let mut details = describe(task, Path::new("/logs"), History::default());
         assert_eq!(details.refusal_to_resume(), None);
         details.cannot_resume = Some("why".to_owned());

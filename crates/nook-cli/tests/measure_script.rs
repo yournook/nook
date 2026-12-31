@@ -1,5 +1,5 @@
-//! Tests of `scripts/measure.py`, which measures Nook, with the `nook` of this build. What the
-//! numbers are is up to the machine, so the tests only look at what was measured.
+//! Tests of `scripts/measure.py` with the `nook` of this build. The numbers are up to the machine,
+//! so the tests only look at what was measured.
 
 use std::fs;
 use std::path::Path;
@@ -8,7 +8,7 @@ use std::process::Stdio;
 use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_executable};
 use serde_json::Value;
 
-/// What `scripts/measure.py phase3` measures, and how many values it has with `--runs 1`.
+/// How many values each measurement has with `--runs 1`.
 const PHASE3: [(&str, usize); 17] = [
     ("nook hook claude-code, an operation that is allowed", 20),
     ("nook hook claude-code, the end of that operation", 20),

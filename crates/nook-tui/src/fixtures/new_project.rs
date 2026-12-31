@@ -1,5 +1,3 @@
-//! A project that is added without a `nook.toml`.
-
 use std::path::Path;
 
 use nook_protocol::init::{Draft, NookToml, Preset};
@@ -10,8 +8,7 @@ use crate::asker::Offer;
 use crate::project_form::{Added, Change, Changed, How};
 use crate::theme::Scheme;
 
-/// The file for the first of [`repositories`] if it is of the kinds `names`. Of `none`, it
-/// has no gate, and of `javascript`, it copies `.env`.
+/// The file has no gate for `none`, and copies `.env` for `javascript`.
 pub(crate) fn offer(names: &[&str]) -> Offer {
     let folder = Path::new(HOME).join("shop/api");
     let gates = names.iter().filter(|name| **name != "none").map(|name| {
@@ -52,7 +49,7 @@ pub(crate) fn choosing(scheme: Scheme, found: &[&str]) -> App {
     app
 }
 
-/// That the project was added as `shop`, and what became of its file.
+/// The project was added as `shop`.
 pub(crate) fn was_added(app: &App, form: u64, nook_toml: NookToml) -> crate::asker::Answer {
     let spaces = app.spaces.iter();
     let mut projects: Vec<_> = spaces
@@ -73,7 +70,6 @@ pub(crate) fn was_added(app: &App, form: u64, nook_toml: NookToml) -> crate::ask
     answers::project_changed(form, Change::Add(MachineId::FIRST), Ok(changed))
 }
 
-/// The same after the user took the file and it was written.
 pub(crate) fn created(scheme: Scheme, found: &[&str]) -> App {
     let mut app = choosing(scheme, found);
     app.event(Event::Key(KeyCode::Enter.into()));
@@ -84,7 +80,6 @@ pub(crate) fn created(scheme: Scheme, found: &[&str]) -> App {
     app
 }
 
-/// Every step of the dialog, by the name of the picture.
 pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     vec![
         ("new-project-file", choosing(scheme, &["rust"])),

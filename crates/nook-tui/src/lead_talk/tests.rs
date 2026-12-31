@@ -26,21 +26,19 @@ fn shown(app: &mut App) -> String {
     screen(app, SIZE)
 }
 
-/// The group `shop` with `app` and `api`, in a conversation with the lead of `app`.
 fn talking() -> App {
     let mut app = shop_board(Scheme::Plain, SIZE);
     talk_to_lead(&mut app, name("app"), SIZE, "ready");
     app
 }
 
-/// The same after `ctrl+g`.
 fn beside() -> App {
     let mut app = talking();
     press(&mut app, control('g'));
     app
 }
 
-/// Lets the user see that the lead is gone, so that the next key is meant for the UI.
+/// Long enough that the next key is meant for the UI.
 fn pauses(app: &mut App) {
     app.clock += Duration::from_secs(1);
 }
@@ -100,7 +98,6 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     let screen = shown(&mut app);
     assert!(screen.contains("◆  The lead of app"), "{screen}");
     assert!(screen.contains("The lead starts…"), "{screen}");
-    // Before the program runs, there is nothing to attach to.
     assert_eq!(app.to_session, []);
     let asked: Vec<Request> = app.asks.iter().map(request).collect();
     let project = name("app");
@@ -197,11 +194,9 @@ fn every_key_but_ctrl_g_goes_to_the_lead() {
     app.event(Event::Paste("pasted".to_owned()));
     assert_eq!(typed(&mut app), b"", "nobody types");
 
-    // The second one sends it.
     press(&mut app, control('g'));
     assert_eq!(typed(&mut app), b"\x07");
     assert_eq!(phase(&app), &Phase::Typing);
-    // Under the list of keys and the help, the lead gets nothing.
     press(&mut app, control('g'));
     press(&mut app, KeyCode::Char('i'));
     app.help = Some(crate::help::Topic::Lead);
@@ -288,7 +283,6 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     assert_eq!(phase(&app), &Phase::Beside);
     click(&mut app, at);
     assert_eq!(phase(&app), &Phase::Typing);
-    // Whoever types sees where.
     press(&mut app, KeyCode::Char('x'));
     assert!(!shown(&mut app).contains('↓'));
 }
@@ -303,7 +297,6 @@ fn the_text_of_the_terminal_can_be_selected() {
         mouse(app, MouseEventKind::Down(MouseButton::Left), from);
         mouse(app, MouseEventKind::Drag(MouseButton::Left), to);
         let place = app.selection.as_ref().map(|it| it.place);
-        // The text can be scrolled meanwhile.
         mouse(app, MouseEventKind::ScrollDown, to);
         mouse(app, MouseEventKind::Up(MouseButton::Left), to);
         place
@@ -506,7 +499,6 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
         let mut app = talking();
         ends(&mut app);
         let before = app.top();
-        // Why the window is gone stays in the last row.
         let expected = if app.lead.is_some() {
             gone.to_owned()
         } else {
@@ -514,8 +506,7 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
         };
         assert_ne!(expected, "");
         app.asks.clear();
-        // Each letter comes a while after the one before, and all of them take longer than the
-        // pause.
+        // All of the letters take longer than the pause.
         for letter in "check the coupon q".chars() {
             app.clock += Duration::from_millis(600);
             press(&mut app, KeyCode::Char(letter));
@@ -539,7 +530,6 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
     assert!(open_lead(&app).is_clearing);
 }
 
-/// The names that `space` lists for `i` and `q`.
 fn listed_ways(app: &App) -> [Option<String>; 2] {
     let entries = app.sections().into_iter().flat_map(|it| it.entries);
     let entries: Vec<_> = entries.collect();
@@ -745,7 +735,6 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
     for word in ["the last words", "Its program has ended", "i Start again"] {
         assert!(screen.contains(word), "{word}: {screen}");
     }
-    // The keys are not for a program that is gone.
     press(&mut app, KeyCode::Char('x'));
     assert_eq!(typed(&mut app), b"");
 
@@ -757,7 +746,6 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
     assert!(attached(&mut app).is_some());
 }
 
-/// Tells the app that no daemon answers for `project`, or that it does again.
 fn has_daemon(app: &mut App, project: &str, link: Link) {
     app.spaces.by_project_mut(&name(project)).unwrap().link = link;
 }
@@ -768,15 +756,12 @@ fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back_and_said_once() {
     tell_lead(&mut app, lost());
     assert_eq!(said(&app), "No way to the lead: the daemon stopped");
     assert!(shown(&mut app).contains("No way to the lead, trying again"));
-    // What is typed does not get lost without a word.
     press(&mut app, KeyCode::Char('x'));
     assert_eq!(typed(&mut app), b"");
     assert!(said(&app).contains("did not get this"), "{}", said(&app));
-    // It is not tried at once, or one that refuses would be tried without an end.
     app.settle_lead();
     assert!(attached(&mut app).is_none());
 
-    // Nothing can be tried before the daemon is back.
     has_daemon(&mut app, "app", Link::Lost("gone".to_owned()));
     app.clock += AGAIN_AFTER;
     app.settle_lead();
@@ -787,7 +772,6 @@ fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back_and_said_once() {
     app.settle_lead();
     assert!(attached(&mut app).is_none(), "it is on its way");
 
-    // It is lost again, which is no news.
     app.bottom = Bottom::Keys;
     tell_lead(&mut app, lost());
     assert_eq!(said(&app), "");
@@ -844,7 +828,6 @@ fn c_clears_the_conversation_and_what_could_not_be_cleared_goes_on() {
     let expected = "The conversation with the lead of app is cleared.";
     assert!(said(&app).contains(expected), "{}", said(&app));
 
-    // The project went while it was asked.
     let asks = gone.asks.clone();
     tell_projects(&mut gone, &["api", "website", "docs"], &[]);
     assert!(gone.lead.is_some());
@@ -869,7 +852,6 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
         assert!(!screen.contains("q Back"), "{screen}");
         app
     };
-    // It is there in the middle of the text, and gets the rest of it.
     let mut app = opens();
     answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
     type_keys(&mut app, "cq");
@@ -878,7 +860,7 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
     type_keys(&mut app, "cq");
     assert_eq!(typed(&mut app), b"cq");
 
-    // The keys that are no text work at once, and so do those of the help.
+    // The keys that are no text work at once.
     let mut app = opens();
     app.open_help();
     press(&mut app, KeyCode::Char('q'));

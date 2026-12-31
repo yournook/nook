@@ -1,5 +1,3 @@
-//! The examples of the messages for the lead of a project.
-
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 use crate::terminal::TerminalSize;

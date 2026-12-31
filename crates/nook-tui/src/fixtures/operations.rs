@@ -15,7 +15,6 @@ pub(crate) fn command(command: &str) -> Operation {
     }
 }
 
-/// What the rule against `git push` says to `line`.
 pub(crate) fn refusal(line: &str) -> Refusal {
     Refusal {
         reason: format!(
@@ -26,7 +25,6 @@ pub(crate) fn refusal(line: &str) -> Refusal {
     }
 }
 
-/// The line of a file with operations for the one with this `number`.
 pub(crate) fn logged(number: usize, operation: Operation, answer: Answer) -> String {
     let line = Line::Operation(LoggedOperation {
         run: 1,
@@ -40,8 +38,7 @@ pub(crate) fn logged(number: usize, operation: Operation, answer: Answer) -> Str
     serde_json::to_string(&line).unwrap() + "\n"
 }
 
-/// A run whose agent told Nook about `total` operations, of which Nook refused these
-/// commands.
+/// Nook refused these commands of `total` operations.
 pub(crate) fn heard_run(run: u32, total: usize, refused: &[&str]) -> AgentReport {
     let last_refused = refused.iter().map(|line| OperationRefused {
         operation: command(line),
@@ -62,7 +59,6 @@ pub(crate) fn heard_run(run: u32, total: usize, refused: &[&str]) -> AgentReport
     }
 }
 
-/// A run whose operations Nook does not know because of `source`.
 pub(crate) fn unknown_run(run: u32, source: OperationsSource) -> AgentReport {
     AgentReport {
         operations: Operations {
@@ -73,7 +69,7 @@ pub(crate) fn unknown_run(run: u32, source: OperationsSource) -> AgentReport {
     }
 }
 
-/// `count` operations of each kind in turn. Every seventh is a push that Nook refused.
+/// Every seventh is a push that Nook refused.
 pub(crate) fn many_operations(count: usize) -> String {
     let line = |number: usize| {
         let path = format!("src/part_{number}.rs");
@@ -100,7 +96,6 @@ pub(crate) fn many_operations(count: usize) -> String {
     (1..=count).map(line).collect()
 }
 
-/// Opens the details of `overview`, whose agent had these `runs`.
 pub(crate) fn open_runs(
     scheme: Scheme,
     size: (u16, u16),
@@ -113,7 +108,7 @@ pub(crate) fn open_runs(
     app
 }
 
-/// Opens what is seldom needed, whose first item is chosen then.
+/// The first item of what is seldom needed is chosen then.
 pub(crate) fn open_more(app: &mut App) {
     press_keys(app, "G");
     assert_eq!(chosen_title(app), "More");
@@ -125,7 +120,7 @@ fn chosen_title(app: &App) -> String {
     details.current().unwrap().title.clone()
 }
 
-/// Chooses the item with this `title` by going down to it, also into what is seldom needed.
+/// Goes down also into what is seldom needed.
 pub(crate) fn go_down_to(app: &mut App, title: &str) {
     while chosen_title(app) != title {
         let at = |app: &App| app.details.as_ref().unwrap().at();
@@ -139,7 +134,6 @@ pub(crate) fn go_down_to(app: &mut App, title: &str) {
     }
 }
 
-/// Does what the reader does for the chosen list, whose file has these `lines`.
 pub(crate) fn answer_with(app: &mut App, lines: &str) {
     answer(app, &|_| {
         let rows = rows(lines.as_bytes());
@@ -147,8 +141,6 @@ pub(crate) fn answer_with(app: &mut App, lines: &str) {
     });
 }
 
-/// The details of a task that ran twice, by the name of the picture: what Nook refused, the
-/// list of a run, the list of an agent that works, and an agent without a kind.
 pub(crate) fn operations_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |state, runs, title: &str| {
         let reason = if state == TaskState::Running {

@@ -1,5 +1,4 @@
-//! What deleting a directory needs from macOS. Linux does not compile this, so
-//! `scripts/mutants.py` leaves it out there.
+//! Linux does not compile this, so `scripts/mutants.py` leaves it out there.
 
 use std::os::fd::AsFd;
 
@@ -7,8 +6,6 @@ use rustix::fs::{AtFlags, FileType, Mode, chmodat, statat};
 use rustix::io::Errno;
 use rustix::path::Arg;
 
-/// Lets the user list and change the directory `name` in `parent`. It never does that to what a
-/// link leads to, and fails for anything else than a directory.
 pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
     let name = name.into_c_str()?;
     let found = statat(&parent, &*name, AtFlags::SYMLINK_NOFOLLOW)?;

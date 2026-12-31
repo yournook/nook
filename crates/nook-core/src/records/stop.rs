@@ -1,10 +1,6 @@
-//! Stopping a project, so that no agent and no gate starts in it until a person starts it
-//! again.
-//!
-//! The stop is kept in the event store of the project, so it holds for the next daemon too.
-//! The store refuses each event with which something would start ([`lets_start`]), whoever
-//! asks, and starts no queued task. What runs already goes on to its end. A task that then
-//! comes to its agent or its next gate [waits](wait_until_started) there without a change of
+//! The stop is kept in the event store of the project, so it holds for the next daemon too. The
+//! store refuses each event with which something would start ([`lets_start`]), whoever asks. A task
+//! that comes to its agent or its next gate [waits](wait_until_started) there without a change of
 //! its state, because a stop never ends a task.
 //!
 //! Nook stops a project by itself if the shared Git settings changed while a task ran, see
@@ -18,7 +14,7 @@ use crate::system::supervisor::Supervisor;
 
 pub use nook_protocol::stop::*;
 
-/// Waits while the project of `store` is stopped. `step` is what comes next in the task.
+/// `step` is what comes next in the task.
 pub(crate) async fn wait_until_started(
     supervisor: &Supervisor,
     store: &mut EventStore,

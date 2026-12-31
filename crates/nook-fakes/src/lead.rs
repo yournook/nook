@@ -1,8 +1,6 @@
-//! Stands in for Claude Code in the tests of `nook lead` and in scripts/e2e.sh. `claude` stands in for
-//! the one that does tasks and runs hooks.
-//!
-//! It says whether its conversation is new. For each line that a person types, it does what follows
-//! `run ` in a shell, and answers. With a prompt, it is the agent of a task, and changes a file.
+//! A fake Claude Code for the tests of `nook lead` and scripts/e2e.sh. For each line that a person
+//! types, it does what follows `run ` in a shell, and answers. With a prompt, it is the agent of a
+//! task, and changes a file.
 //!
 //! It knows nothing of rules that ask, so its commands run at once, as after a yes of the person.
 

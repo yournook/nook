@@ -68,8 +68,8 @@ pub(crate) fn run(args: &[String]) {
     exit(7);
 }
 
-/// The files that it has got. The number of the pipe that tells what a step left depends on the files
-/// of the daemon, and so does its place among those that the tests themselves got from who started them.
+/// The number of the pipe that tells what a step left depends on the files of the daemon, and so
+/// does its place among those that the tests themselves got from who started them.
 fn files() -> Vec<String> {
     let mut files = Vec::new();
     let entries = read_dir("/dev/fd").unwrap_or_else(|error| fail(error));

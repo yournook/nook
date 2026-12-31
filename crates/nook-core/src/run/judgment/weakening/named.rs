@@ -1,5 +1,4 @@
-//! What the signals for a small project in each language say. The tests beside this file change
-//! more, and look only for a part of each signal.
+//! The tests beside this file look only for a part of each signal.
 
 use nook_protocol::event::{Signal, SignalKind, Subject};
 

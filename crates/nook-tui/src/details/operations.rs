@@ -1,7 +1,4 @@
-//! What the agent of a task did in each run, as the details show it.
-//!
-//! Each operation that Nook refused is an item of its own, from the events of the task. All
-//! operations of a run are the text of one item, which is read only when it is chosen, so that
+//! All operations of a run are the text of one item, which is read only when it is chosen, so that
 //! a long list costs nothing before.
 
 use nook_client::text::one_line;
@@ -18,14 +15,13 @@ use crate::text::sentence;
 
 pub(crate) const REFUSED: &str = "✗";
 
-/// The most characters of a row, so that a row is never split into two lines of a text.
+/// In characters, so that a row is never split into two lines of a text.
 const MOST_SHOWN: usize = 1000;
 
-/// What is said above each list.
 const CANNOT_SEE: &str = "The agent said this before each operation. nook cannot see what a \
                           script does that the agent started.";
 
-/// The operations of every run whose agent has started, the last run first.
+/// The last run comes first.
 pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
     let runs = details.agent_runs.iter().rev();
     let runs: Vec<_> = runs
@@ -42,8 +38,7 @@ fn known(run: &AgentReport) -> Option<&OperationsLog> {
     log.filter(|_| run.operations.source == OperationsSource::Hook)
 }
 
-/// How many operations Nook refused in `runs`, and how many others there were, as far as
-/// that is known.
+/// Says how many others there were as far as that is known.
 fn heading(runs: &[&AgentReport]) -> String {
     let refused: u32 = runs.iter().map(|run| run.operations.refused).sum();
     let logs: Vec<_> = runs.iter().filter_map(|run| known(run)).collect();
@@ -85,7 +80,7 @@ fn refused(details: &TaskDetails, run: &AgentReport) -> Vec<Item> {
                     format!("The agent was told: {}", one_line(instead)),
                 ),
             ];
-            // The row has little room, and the rule is after what every reason begins with.
+            // The rule is after what every reason begins with.
             let short = reason.split_once("because ").map_or(&**reason, |it| it.1);
             Item {
                 mark: Some((Mark::Still(REFUSED), Tone::Bad)),
@@ -118,7 +113,6 @@ fn is_running(details: &TaskDetails, run: &AgentReport) -> bool {
     details.task.state == TaskState::Running && run.run == details.runs
 }
 
-/// The item with every operation of `run`, or with the reason why there is none to show.
 fn list(details: &TaskDetails, run: &AgentReport) -> Item {
     let is_running = is_running(details, run);
     let nothing = |text: &str, why: String| {
@@ -192,8 +186,7 @@ pub(super) fn count(details: &mut TaskDetails, run: u32, (total, is_cut): (usize
     }
 }
 
-/// A row for each operation in `lines`, which are whole lines of the file. A line that cannot
-/// be read is left out, as everywhere.
+/// `lines` are whole lines of the file. A line that cannot be read is left out, as everywhere.
 pub(crate) fn rows(lines: &[u8]) -> Vec<u8> {
     let mut rows = String::new();
     for line in lines.split(|&byte| byte == b'\n') {

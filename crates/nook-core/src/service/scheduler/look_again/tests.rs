@@ -1,6 +1,5 @@
-//! What becomes of a task if the system says only after the start of the daemon what runs of it. The
-//! second look is the real one, and the first one got no answer.
-//! They protect `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
+//! The first look got no answer from the system, and the second one is real. They protect
+//! `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
 
 use std::fs;
 use std::time::{Duration, SystemTime};
@@ -18,8 +17,8 @@ use crate::service::scheduler::restarted_checks_tests::{
 };
 use crate::system::supervisor::Supervisor;
 
-/// A project with one slot, whose agent waits for the file `go` in the home the first time that it runs
-/// for a task. Returns it once the daemon was killed while the agent of its task ran.
+/// The project has one slot. Its agent waits for the file `go` in the home the first time that it
+/// runs for a task.
 async fn killed_while_agent_runs() -> (App, TaskId) {
     let home = TempHome::new();
     let [started, go] = ["started", "go"].map(|name| home.path().join(name));
@@ -35,7 +34,6 @@ async fn killed_while_agent_runs() -> (App, TaskId) {
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
         ),
     );
-    // So that a worktree can have settings of its own, as in a project that Nook prepared.
     app.repo
         .git(&["config", "extensions.worktreeConfig", "true"]);
     let id = app.request().await;
@@ -44,7 +42,7 @@ async fn killed_while_agent_runs() -> (App, TaskId) {
     (app, id)
 }
 
-/// Starts another daemon, to which nobody says what still runs. Returns what looks again.
+/// Nobody says to the new daemon what still runs. Returns what looks again.
 async fn restart_without_an_answer(app: &mut App) -> impl Future<Output = ()> + Send + use<> {
     let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
@@ -58,13 +56,12 @@ fn task(app: &App, id: TaskId) -> Task {
     app.open_store().task(id).unwrap()
 }
 
-/// Nobody has to do anything for what was only a slow moment.
 #[tokio::test]
 async fn a_task_is_retried_by_itself_once_it_is_known_that_nothing_runs() {
     let (mut app, id) = killed_while_agent_runs().await;
     let look = restart_without_an_answer(&mut app).await;
 
-    // It is active like any other task, so it keeps its slot, and a restart waits for it.
+    // The task keeps its slot, and a restart waits for it.
     assert_eq!(app.scheduler.active_tasks(), 1);
     let second = app.request().await;
     assert_eq!(task(&app, second).state, TaskState::Queued);
@@ -110,11 +107,9 @@ async fn checks_run_again_by_themselves_once_it_is_known_that_nothing_runs() {
     assert_eq!(app.end(id).await.state, TaskState::Passed);
     let why = "daemon stopped unexpectedly, so the checks run again on the same commit (1 of 3)";
     assert_eq!(began_again(&app).await, [why]);
-    // Nothing of the look is left that would count as a task.
     until("nothing is active", || app.scheduler.active_tasks() == 0).await;
 }
 
-/// The daemon serves its clients meanwhile, and a person goes on with their work.
 #[tokio::test]
 async fn a_task_passes_although_a_person_pulled_before_the_next_look() {
     let home = TempHome::new();
@@ -166,7 +161,6 @@ async fn a_task_that_waits_for_the_next_look_can_be_stopped() {
     assert!(app.open_store().history(id).unwrap().left.is_some());
 }
 
-/// That is a stop of every task that is active, also of one that waits for the next look.
 #[tokio::test]
 async fn a_daemon_that_is_stopped_in_order_stops_a_task_that_waits_too() {
     let (mut app, id) = killed_while_agent_runs().await;
@@ -184,8 +178,7 @@ async fn a_daemon_that_is_stopped_in_order_stops_a_task_that_waits_too() {
     assert_eq!(stopped.next_start(), None);
 }
 
-/// The store says that the checks run again, and they have not started. Whoever stops the task then must
-/// not see them run.
+/// The store says already that the checks run again.
 #[tokio::test]
 async fn checks_do_not_begin_if_the_task_is_stopped_right_before() {
     let home = TempHome::new();
@@ -200,7 +193,6 @@ async fn checks_do_not_begin_if_the_task_is_stopped_right_before() {
     let stops = spawn_blocking(move || {
         let running = scheduler.running();
         locked.send(()).unwrap();
-        // The checks need the lock to start.
         wait_until(DEADLINE, || {
             let restarts = store.history(id).unwrap().restarts();
             (restarts == 1).then_some(()).ok_or(restarts)
@@ -225,8 +217,8 @@ async fn checks_do_not_begin_if_the_task_is_stopped_right_before() {
     assert_eq!(results.count(), 0);
 }
 
-/// A person can stop the task before anybody could say it, and maybe nobody ever can. A person has to
-/// know what may still run, and the next daemon too.
+/// Maybe nobody ever can say what still runs. A person has to know what may, and the next daemon
+/// too.
 #[tokio::test]
 async fn what_may_still_run_of_a_task_is_recorded_if_nobody_could_say_it() {
     let (mut app, id) = killed_while_agent_runs().await;
@@ -252,7 +244,6 @@ async fn what_may_still_run_of_a_task_is_recorded_if_nobody_could_say_it() {
     assert!(!task(&app, id).state.is_active());
 }
 
-/// Also if the answer is there by then: the next daemon does all of it.
 #[tokio::test]
 async fn a_daemon_that_stops_before_the_next_look_records_nothing() {
     let (mut app, id) = killed_while_agent_runs().await;

@@ -1,9 +1,8 @@
-//! The keys that a person can change, from `[keys.board]` and the tables of the other windows in
-//! `~/.nook/ui.toml`.
-//! `docs/terminal-ui/keys.md` has the format and every name.
+//! The keys that a person can change in `~/.nook/ui.toml`. `docs/terminal-ui/keys.md` has the
+//! format and every name.
 //!
-//! [`KeyAction`] is the one table of what they do. Pressing, the row of keys, the list of keys,
-//! the help, and `nook ui` all read it, so none of them has a letter of its own.
+//! [`KeyAction`] is the one table of what they do. Everything that reads or shows a key uses it, so
+//! that nothing has a letter of its own.
 
 mod in_use;
 mod sequence;
@@ -17,7 +16,6 @@ use super::unknown;
 pub use in_use::{KeyName, Keys, Window};
 pub use sequence::Sequence;
 
-/// Where a key is pressed. One key does one thing on each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Board,
@@ -28,7 +26,6 @@ pub enum Screen {
     /// The same when it is not open, so that the result can be decided.
     Ended,
     Lead,
-    /// The list of projects, while it has the keys.
     Projects,
 }
 
@@ -47,7 +44,7 @@ impl fmt::Display for Screen {
     }
 }
 
-/// What does something on a screen without being an action, so that no action can have it there.
+/// What does something there without being an action, so that no action can have it.
 const FIXED: [(Screen, &str); 5] = [
     (Board, "0 1 2 3 4 5 6 7 8 9"),
     (Projects, "0 1 2 3 4 5 6 7 8 9"),
@@ -58,7 +55,6 @@ const FIXED: [(Screen, &str); 5] = [
 ];
 
 impl Screen {
-    /// Whether `key` does something here that cannot be changed.
     fn has_for_itself(self, key: Key) -> bool {
         let name = key.to_string();
         let mut all = FIXED.iter().filter(|(screen, _)| *screen == self);
@@ -67,18 +63,15 @@ impl Screen {
 }
 
 const EVERYWHERE: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead, Projects];
-/// Where a task is shown.
 const TASK: &[Screen] = &[Board, Details, Closed, Talk, Ended];
 /// Where a task is shown that no agent works on now.
 const RESULT: &[Screen] = &[Board, Details, Closed, Ended];
 const SEARCH: &[Screen] = &[Board, Details, Closed];
 const LISTS: &[Screen] = &[Board, Projects];
-/// What a key closes.
 const WINDOWS: &[Screen] = &[Details, Closed, Talk, Ended, Lead];
 /// Where something moves by half of its height.
 const LONG: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead];
 const SIDES: &[Screen] = &[Board, Details, Projects];
-/// Where there is something to open, or to go on with.
 const OPENS: &[Screen] = &[Board, Details, Closed, Talk, Lead, Projects];
 /// What has another part beside its terminal.
 const PARTS: &[Screen] = &[Talk, Ended];
@@ -92,7 +85,6 @@ struct Row {
 
 macro_rules! actions {
     ($($name:ident $verb:literal $keys:expr, $on:expr, $label:literal;)*) => {
-        /// Something that a key does, in one window or in several.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum KeyAction {
             $($name),*
@@ -181,7 +173,6 @@ impl KeyAction {
         &ROWS[self as usize]
     }
 
-    /// The action that every table of the file calls `verb`.
     #[must_use]
     pub fn named(verb: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|it| it.verb() == verb)
@@ -202,12 +193,11 @@ impl KeyAction {
         self.row().on.contains(&screen)
     }
 
-    /// Whether its default is a key after each of [`KeyAction::Talk`], whichever that has.
+    /// The default is a key after each of [`KeyAction::Talk`], whichever that has.
     fn follows_talk(self) -> bool {
         matches!(self, Self::TalkToTask | Self::TalkToProject)
     }
 
-    /// Its default keys if `talk` has those.
     fn defaults(self, talk: &[Sequence]) -> Vec<Sequence> {
         let keys = self.row().keys.iter();
         let keys = keys.filter_map(|keys| Sequence::read(keys, Reader::Terminal).ok());
@@ -230,11 +220,10 @@ pub enum Code {
     /// A capital letter is one with shift.
     Char(char),
     F(u8),
-    /// One of those with a name, such as `enter`.
     Named(&'static str),
 }
 
-/// The keys with a name, apart from `space` and `f1` to `f12`.
+/// Apart from `space` and `f1` to `f12`.
 const NAMES: [&str; 14] = [
     "enter",
     "esc",
@@ -252,7 +241,6 @@ const NAMES: [&str; 14] = [
     "right",
 ];
 
-/// A key with what is held down.
 #[allow(
     clippy::struct_excessive_bools,
     reason = "each of them is held or not, apart from the others"
@@ -287,7 +275,6 @@ impl fmt::Display for Key {
     }
 }
 
-/// Who gets the key.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Reader {
     Terminal,
@@ -389,19 +376,16 @@ fn as_written(keys: &[Sequence]) -> String {
     }
 }
 
-/// A line of the file that gives an action its keys.
 #[derive(Debug)]
 struct Line {
-    /// The one of its table.
     window: Window,
     action: KeyAction,
     keys: Vec<Sequence>,
-    /// Where it begins in the file.
     at: usize,
     of: Of,
 }
 
-/// Who the keys of a table are for. The first one wins.
+/// The first one wins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Of {
     Tui,
@@ -410,7 +394,7 @@ pub(super) enum Of {
     Gui,
 }
 
-/// The lines about keys, and what is wrong with others, each with its place in the file.
+/// Each problem has its place in the file.
 #[derive(Debug, Default)]
 pub(super) struct Found {
     lines: Vec<Line>,
@@ -418,7 +402,7 @@ pub(super) struct Found {
 }
 
 impl Found {
-    /// Takes in a table of keys, whose name is `name`, such as `tui.keys`.
+    /// `name` is the one in the file, such as `tui.keys`.
     pub(super) fn add(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
         let Some(windows) = value.as_table() else {
             let found = value.type_str();
@@ -468,7 +452,7 @@ impl Found {
     }
 }
 
-/// Whether `keys` make sense for `action` in the table of `window`, whatever other lines there are.
+/// Whatever other lines there are.
 fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), String> {
     let two = keys.iter().find(|keys| keys.then.is_some());
     if let Some(two) = two

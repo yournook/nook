@@ -8,7 +8,6 @@ const SHIFT: KeyModifiers = KeyModifiers::SHIFT;
 const ALT: KeyModifiers = KeyModifiers::ALT;
 const CONTROL: KeyModifiers = KeyModifiers::CONTROL;
 
-/// A screen on which the agent has printed `modes`.
 fn screen(modes: &str) -> Parser {
     let size = |size| NonZeroU16::new(size).unwrap();
     let mut parser = Parser::new(size(24), size(80), 0);

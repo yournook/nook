@@ -33,9 +33,7 @@ fn what_a_step_left_is_unknown_until_the_boot_of_that_step_is_over() {
         (vec![started_in("now"), left(&[])], true),
         (vec![started_in("now"), left(&[named, unnamed])], true),
         (vec![started_in("before"), left(&[])], false),
-        // Nobody knows when it was.
         (vec![left(&[])], true),
-        // What a later step says is only about that step.
         (
             vec![
                 started_in("now"),

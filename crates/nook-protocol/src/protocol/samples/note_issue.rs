@@ -1,5 +1,3 @@
-//! The examples of the messages of `note_issue`.
-
 use crate::note_issue::event::samples::sample_issue_opened;
 use crate::note_issue::{IssueDraft, event};
 use crate::protocol::samples::Samples;

@@ -1,5 +1,5 @@
-//! Agreeing to the text of an issue that somebody else wrote, see
-//! [`agreement`](crate::records::issue::agreement). What follows from it is in `follow/label.rs`.
+//! Agreeing to the text of an issue that somebody else wrote. What follows from it is in
+//! `follow/label.rs`.
 
 use super::Scheduler;
 use crate::Error;
@@ -12,8 +12,7 @@ use crate::repository::github::{GitHub, repository_of};
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
-    /// Reads the open issue `number` of the repository on GitHub that the project pushes to,
-    /// with whether a person has to agree to its text.
+    /// Also returns whether a person has to agree to the text of the issue.
     pub async fn plan_agreement(
         &self,
         project: ProjectName,
@@ -51,8 +50,7 @@ impl Scheduler {
         .await
     }
 
-    /// Records that a person has read `issue` and agrees that an agent gets its text. This
-    /// takes the place of what they agreed to before about the issue. If the project follows
+    /// Takes the place of what the person agreed to before about the issue. If the project follows
     /// the label, GitHub is asked at once.
     pub async fn agree_to_issue(&self, project: ProjectName, issue: Issue) -> Result<(), Error> {
         self.blocking(move |this| {

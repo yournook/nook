@@ -1,5 +1,3 @@
-//! The kinds of projects that Nook knows.
-
 use std::fmt;
 use std::path::Path;
 
@@ -9,8 +7,8 @@ use crate::python::PYTHON;
 use crate::ruby::RUBY;
 use crate::rust::RUST;
 
-/// Every kind that Nook can find, in the order in which their gates run. JavaScript is last,
-/// because its build can write files that Git does not ignore, and no gate starts after that.
+/// In the order in which their gates run. JavaScript is last, because its build can write files
+/// that Git does not ignore, and no gate starts after that.
 pub const PRESETS: &[&Preset] = &[&RUST, &GO, &RUBY, &PYTHON, &JAVASCRIPT];
 
 /// Stands for a project of no known kind. It adds nothing to the file, which then has examples.
@@ -52,13 +50,12 @@ pub struct Preset {
     /// The directories that only the `setup` makes again. The file has them only if one of
     /// those applies.
     pub reclaim_with_setup: &'static [&'static str],
-    /// The variables that the commands need, apart from those of `parallel`.
+    /// The variables of `parallel` are not among these.
     pub env: &'static [Env],
-    /// Where the programs of the gates write outside of the worktree. The agent runs them in a
-    /// sandbox. What only the setup writes is not here, because that runs outside of it.
+    /// Where the programs of the gates write outside of the worktree. What only the setup writes is
+    /// not here, because that runs outside of the sandbox.
     pub write: &'static [Write],
-    /// Whether the tests of the project with this top directory need a server on this machine,
-    /// such as a database.
+    /// Whether the tests of the project need a server on this machine, such as a database.
     pub localhost: fn(&Path) -> bool,
     pub gates: &'static [Gate],
     /// Other gates that a project can choose in place of its own, as TOML. The file has them as
@@ -76,7 +73,6 @@ pub struct Preset {
     /// Files that a task needs and that Git often does not have. The `nook.toml` names those
     /// that exist and that Git does not track, because a missing one stops every task.
     pub copy: &'static [&'static str],
-    /// Whether tasks of the project with this top directory can run at the same time.
     pub parallel: fn(&Path) -> Parallel,
 }
 
@@ -91,7 +87,7 @@ pub enum Parallel {
         env: &'static [(&'static str, &'static str)],
         why: &'static str,
     },
-    /// They do, so only one runs at a time. The file has `why` as a comment.
+    /// Only one task runs at a time. The file has `why` as a comment.
     OneAtATime {
         why: &'static str,
     },
@@ -112,30 +108,26 @@ pub struct Env {
     pub applies: fn(&Path) -> bool,
 }
 
-/// Directories outside of the worktree that a program writes to.
 #[derive(Debug)]
 pub struct Write {
-    /// Their paths, which start with `~/`. People with different systems share the file, so it
-    /// has the paths of macOS and those of Linux.
+    /// The paths start with `~/`. People with different systems share the file, so it has the paths
+    /// of macOS and those of Linux.
     pub dirs: &'static [&'static str],
     pub applies: fn(&Path) -> bool,
 }
 
-/// A command that judges a change.
 #[derive(Debug)]
 pub struct Gate {
-    /// The name. If two kinds in one file use it, each gets the name of its kind in front.
+    /// If two kinds in one file use the name, each gets the name of its kind in front.
     pub name: &'static str,
     pub command: &'static str,
     pub timeout: &'static str,
     /// How the commands start that the agent may run, so that it can check its work and fix
     /// what the gate finds.
     pub agent_runs: &'static str,
-    /// Whether the project with this top directory has what the command needs.
     pub applies: fn(&Path) -> bool,
 }
 
-/// Files that a person should look at when they change.
 #[derive(Debug)]
 pub struct Rule {
     pub paths: &'static [&'static str],
@@ -168,8 +160,8 @@ impl Preset {
             .ok_or_else(|| UnknownPreset(name.to_owned()))
     }
 
-    /// The kinds that the project with the top directory `dir` has. It is never empty: `none`
-    /// stands for a project of no known kind. Directories below are not looked at.
+    /// This is never empty: `none` stands for a project of no known kind. Directories below are not
+    /// looked at.
     #[must_use]
     pub fn found_in(dir: &Path) -> Vec<&'static Self> {
         let is_found = |preset: &&Self| preset.found_by.iter().any(|file| dir.join(file).is_file());
@@ -181,7 +173,6 @@ impl Preset {
     }
 }
 
-/// A name that no [`Preset`] has.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnknownPreset(String);
 

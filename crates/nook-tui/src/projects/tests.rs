@@ -30,8 +30,6 @@ fn tasks(states: &[(u64, TaskState)]) -> Vec<Task> {
     states.iter().map(make).collect()
 }
 
-/// `api` and `web`, with `api` shown, on a screen with room for the list beside
-/// the board.
 fn two(scheme: Scheme) -> App {
     let api = tasks(&[(1, NeedsReview), (2, Running), (3, Passed)]);
     let web = tasks(&[(1, Running), (2, Passed)]);
@@ -44,7 +42,6 @@ fn shown(app: &App) -> &str {
     app.spaces.shown().project.name.as_str()
 }
 
-/// What a click on the row of `project` does.
 fn shows(project: &str) -> Does {
     Does::Show(Entry::Project(name(project)))
 }
@@ -54,12 +51,10 @@ fn is_marked(app: &App, project: &str) -> bool {
     space.is_marked
 }
 
-/// A task of `number`'s project goes to `to`.
 fn becomes(app: &mut App, number: u64, task: u64, to: TaskState) {
     app.daemon(number, to_state(task, to));
 }
 
-/// The first row of the screen that has `needle`, which must be there.
 #[track_caller]
 fn row_with(app: &mut App, size: (u16, u16), needle: &str) -> String {
     let screen = text(&render(app, size.0, size.1));
@@ -91,20 +86,15 @@ fn the_project_that_is_open_is_never_marked() {
     becomes(&mut app, API, 2, NeedsReview);
     assert!(!is_marked(&app, "api"), "the board of api is open");
 
-    // The list has the keys, and the user has not moved: api is open still.
     type_keys(&mut app, "\u{10}");
     becomes(&mut app, API, 3, Failed);
     assert!(!is_marked(&app, "api"));
 
-    // Another project is shown, so api is not open, though it is the one from
-    // before.
     type_keys(&mut app, "j");
     becomes(&mut app, API, 1, Passed);
     becomes(&mut app, API, 1, NeedsReview);
     assert!(is_marked(&app, "api"));
     assert!(!is_marked(&app, "web"));
-    // A project that is shown beside the list while it has the keys is not open
-    // either, and web is the one that is shown now.
     becomes(&mut app, WEB, 1, NeedsReview);
     assert!(is_marked(&app, "web"));
 }
@@ -112,8 +102,6 @@ fn the_project_that_is_open_is_never_marked() {
 #[test]
 fn moving_over_a_marked_project_with_j_and_k_keeps_the_mark_and_the_ways_to_open_remove_it() {
     for way in ["enter", "l", "esc back", "click", "tab", "right"] {
-        // `tab` needs a project that has a task for the user, and the other
-        // ways must find one that does not matter.
         let api = tasks(&[(1, Running)]);
         let web = tasks(&[(1, Running), (2, Passed)]);
         let mut app = projects_app(Scheme::Plain, &[("api", "api", api), ("web", "web", web)]);
@@ -129,7 +117,6 @@ fn moving_over_a_marked_project_with_j_and_k_keeps_the_mark_and_the_ways_to_open
             "l" => type_keys(&mut app, "l"),
             "right" => press(&mut app, KeyCode::Right),
             "esc back" => {
-                // The project from before is not shown, so it is not open.
                 becomes(&mut app, API, 1, NeedsReview);
                 assert!(is_marked(&app, "api"));
                 press(&mut app, KeyCode::Esc);
@@ -143,7 +130,6 @@ fn moving_over_a_marked_project_with_j_and_k_keeps_the_mark_and_the_ways_to_open
                 click(&mut app, (area.x + 5, area.y));
             }
             _ => {
-                // From the board of the project that has none.
                 type_keys(&mut app, "k");
                 press(&mut app, KeyCode::Enter);
                 assert_eq!(shown(&app), "api");
@@ -206,7 +192,6 @@ fn a_snapshot_after_a_lost_connection_marks_only_for_a_task_that_is_new_to_need_
         Update::Lost("the daemon closed the connection".to_owned()),
     );
 
-    // The same task waits, and a task of api is not the business of web.
     let again = tasks(&[(1, NeedsReview), (2, Passed)]);
     app.daemon(
         WEB,
@@ -283,7 +268,6 @@ fn at_80_columns_the_head_says_how_many_need_the_user_elsewhere_with_a_dot_for_a
         "{head}"
     );
 
-    // The list is not hidden, so it says it.
     let mut wide = four_projects(Scheme::Plain);
     let head = row_with(&mut wide, (132, 40), " running");
     assert!(!head.contains("elsewhere"), "{head}");
@@ -309,7 +293,6 @@ fn a_project_without_a_task_for_the_user_says_0_need_you_while_others_wait() {
     assert!(!head.contains("elsewhere"), "{head}");
 }
 
-/// The keys that a person can press, which are none of the keys of the list.
 fn keys_of_a_task() -> Vec<KeyEvent> {
     let mut keys: Vec<KeyEvent> = (' '..='~').map(|char| KeyCode::Char(char).into()).collect();
     keys.extend(('a'..='z').map(|char| KeyEvent::new(KeyCode::Char(char), KeyModifiers::CONTROL)));
@@ -331,9 +314,7 @@ fn keys_of_a_task() -> Vec<KeyEvent> {
     keys
 }
 
-/// Whether everything that the app wants done is about a project, never about
-/// a task. The accounts are of all projects: `u` shows them here too, and asks
-/// for what is true of them now.
+/// The accounts are of all projects, so `u` asks for them here too.
 fn asks_nothing_for_a_task(app: &App) -> bool {
     let is_of_accounts = |ask: &Ask| {
         let Want::Daemon(_, request) = &ask.want else {
@@ -348,8 +329,7 @@ fn asks_nothing_for_a_task(app: &App) -> bool {
 
 #[test]
 fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks() {
-    // Every key of a task, and all the others, one by one: some of them hand the
-    // keys back, so each is pressed on a screen of its own.
+    // Some of them hand the keys back, so each is pressed on a screen of its own.
     let task_keys: Vec<char> = Action::ALL.into_iter().map(letter).collect();
     assert!(task_keys.contains(&'a') && task_keys.contains(&'D'));
     for size in [(132, 40), (80, 24)] {
@@ -362,13 +342,11 @@ fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks
             app.event(Input::Key(key));
 
             let what = format!("{key:?} at {size:?}");
-            // `i` talks to the lead of the project.
             let talks = key.code == KeyCode::Char('i') && key.modifiers.is_empty();
             assert_eq!(app.lead.is_some(), talks, "{what}");
             assert!(talks || asks_nothing_for_a_task(&app), "{what}");
             assert!(app.to_session.is_empty(), "{what}");
             assert!(app.form.is_none(), "{what}: a dialog for a task opened");
-            // The keys that manage projects open a dialog about one.
             let manages = matches!(key.code, KeyCode::Char('n' | 'e' | 's' | 'D'))
                 && key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
             assert_eq!(app.project_form.is_some(), manages, "{what}");
@@ -425,7 +403,6 @@ fn without_a_project_the_list_has_the_keys_and_no_key_asks_or_crashes() {
             assert!(app.to_session.is_empty(), "{key:?}");
             assert!(app.form.is_none() && app.details.is_none(), "{key:?}");
             assert!(app.list_has_keys(), "{key:?}");
-            // With no project, only `n` has something to do.
             let adds = key == KeyEvent::from(KeyCode::Char('n'));
             assert_eq!(app.project_form.is_some(), adds, "{key:?}");
         }
@@ -439,12 +416,10 @@ fn a_digit_in_the_list_shows_that_project_and_the_keys_stay_there() {
 
     type_keys(&mut app, "2");
     assert_eq!((shown(&app), app.list_has_keys()), ("web", true));
-    // A project has no other numbers after its own, so the next digit is a new one.
     type_keys(&mut app, "1");
     assert_eq!((shown(&app), app.list_has_keys()), ("api", true));
 
     for digit in ["3", "9", "0"] {
-        // Another key ends the number before.
         type_keys(&mut app, "x");
         type_keys(&mut app, digit);
         assert_eq!((shown(&app), app.list_has_keys()), ("api", true));
@@ -577,7 +552,6 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
     assert!(screen.contains("Choose a project"), "{screen}");
     assert!(!screen.contains("Approve"), "{screen}");
     assert!(!screen.contains("New task"), "{screen}");
-    // The entries that can be chosen work.
     for entry in app.sections() {
         for entry in entry.entries.iter().filter(|entry| entry.key.is_some()) {
             let mut app = two(Scheme::Plain);
@@ -601,7 +575,6 @@ fn ctrl_p_gives_the_keys_to_the_list_and_so_does_h_from_the_first_column_that_ha
     assert!(app.list_has_keys());
     assert_eq!(app.choosing, Some(Entry::Project(name("api"))));
 
-    // api has a task for the user, and the cards are in columns of the board.
     let mut app = two(Scheme::Plain);
     app.spaces.shown_mut().select(id(1));
     type_keys(&mut app, "l");
@@ -640,7 +613,6 @@ fn in_80_columns_h_and_left_give_the_keys_to_the_list_too_and_so_do_ctrl_p_and_b
         let screen = text(&render(&mut app, 80, 24));
         assert!(!screen.contains("Projects"), "{key:?}: {screen}");
 
-        // `b` closes it here too, and does not hide it where it has room beside the board.
         press(&mut app, key);
         render(&mut app, 80, 24);
         type_keys(&mut app, "b");
@@ -695,7 +667,6 @@ fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog()
         );
         let seen = text(&render(&mut app, 132, 40));
 
-        // On the board, the 2 chooses another task.
         type_keys(&mut app, "\u{10}b21");
 
         let now = (
@@ -711,7 +682,6 @@ fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog()
             app.form.is_some(),
         );
         assert_eq!(still, was, "{opened:?}");
-        // A dialog takes `b` and the digits as text. Elsewhere, nothing is to be seen of them.
         let typed = app.form.as_ref().map(|form| form.text.text());
         assert_eq!(typed, (opened == "n").then_some("b21"), "{opened:?}");
         if opened != "n" {
@@ -880,7 +850,6 @@ fn without_color_the_count_and_the_mark_stand_out_and_the_side_with_the_keys_is_
             .collect::<Vec<_>>()
     };
 
-    // `?` of the first project is on a background that is reversed.
     let question = &board_has_them[(4, 5)];
     assert_eq!(question.symbol(), "?");
     assert!(
@@ -888,13 +857,10 @@ fn without_color_the_count_and_the_mark_stand_out_and_the_side_with_the_keys_is_
             .modifier
             .contains(Modifier::REVERSED | Modifier::BOLD)
     );
-    // `●` is a character of its own, and it is bold.
     let dots = find(&board_has_them, "●");
     assert_eq!(dots.len(), 1, "{dots:?}");
     assert!(dots[0].1.contains(Modifier::BOLD));
 
-    // The rule is dim beside the board that has the keys, and bold beside the list
-    // that has them. The board is dim, and a card is not thick.
     assert!(board_has_them[(21, 10)].modifier.contains(Modifier::DIM));
     assert!(list_has_them[(21, 10)].modifier.contains(Modifier::BOLD));
     assert!(!list_has_them[(21, 10)].modifier.contains(Modifier::DIM));
@@ -908,7 +874,6 @@ fn without_color_the_count_and_the_mark_stand_out_and_the_side_with_the_keys_is_
             .count()
     };
     assert_eq!((thick(&board_has_them), thick(&list_has_them)), (1, 0));
-    // The mark of the shown project differs by character too: `▌` bold or dim.
     assert!(board_has_them[(0, 4)].modifier.contains(Modifier::DIM));
     assert!(list_has_them[(0, 4)].modifier.contains(Modifier::BOLD));
 }
@@ -927,7 +892,6 @@ fn a_project_that_is_connecting_or_has_lost_its_connection_does_not_say_it_has_n
     let screen = text(&render(&mut app, 132, 40));
     assert!(screen.contains("Connection lost"), "{screen}");
 
-    // With counts, they stay.
     app.daemon(3, Update::Lost("gone".to_owned()));
     let screen = text(&render(&mut app, 132, 40));
     let website = screen

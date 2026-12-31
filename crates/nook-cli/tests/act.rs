@@ -1,5 +1,5 @@
-//! Tests of what a person does to tasks in the terminal UI, on a pseudo-terminal,
-//! against a real daemon and fake agents.
+//! What a person does to tasks in the terminal UI, on a pseudo-terminal, against a real daemon and
+//! fake agents.
 
 mod common;
 
@@ -13,11 +13,10 @@ use nook_protocol::event::Event;
 use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, Terminal, wait_until};
 use serde_json::Value;
 
-/// What is pasted, with everything that a line can begin or end with.
+/// With everything that a line can begin or end with.
 const PROMPT: &str = "  Fix the login\n\n- keep the limit\n\tand the test\n";
 
-/// The registered project `app` with the agents `waits`, which never ends, and
-/// `fake`, which changes nothing, so that its task needs review.
+/// The agent `waits` never ends, and `fake` changes nothing, so that its task needs review.
 struct Fixture {
     project: Project,
     fake: AgentScript,
@@ -50,7 +49,6 @@ impl Fixture {
         Self { project, fake }
     }
 
-    /// Starts the daemon and the terminal UI, and waits until that is drawn.
     fn start(&self) -> Terminal {
         self.nook(&["daemon", "start"], 0);
         let terminal = self.open(&[], 40, 132);
@@ -58,7 +56,6 @@ impl Fixture {
         terminal
     }
 
-    /// Waits until the task came into `state` for the time `count`.
     fn wait_for_times(&self, id: u64, state: TaskState, count: usize) {
         wait_until(LONG, || {
             let events = self.events_in_order(id);
@@ -73,8 +70,8 @@ impl Fixture {
         });
     }
 
-    /// The events of a task without what differs between two tasks that went the
-    /// same way: their number, their processes, and how long a check took.
+    /// Without what differs between two tasks that went the same way: their number, their
+    /// processes, and how long a check took.
     fn comparable(&self, id: u64) -> Vec<Value> {
         let events = self.events_in_order(id).into_iter();
         events
@@ -99,8 +96,7 @@ impl Fixture {
     }
 }
 
-/// Presses `key` until the dialog with `title` is open. The terminal UI refuses the
-/// key as long as it has not heard of the state that allows it.
+/// The terminal UI refuses the key as long as it has not heard of the state that allows it.
 fn open(terminal: &Terminal, key: &str, title: &str) {
     let refused = "so it cannot be";
     loop {
@@ -124,7 +120,6 @@ fn open(terminal: &Terminal, key: &str, title: &str) {
     }
 }
 
-/// Confirms the open dialog and waits for what is said then.
 fn confirm(terminal: &Terminal, says: &str) {
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, says);
@@ -145,7 +140,6 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     confirm(&terminal, "Created task 1 on nook/1.");
     fixture.wait_for_times(1, review, 1);
     assert_eq!(fixture.fake.args(), [format!("{PROMPT}\n\n{FORM}")]);
-    // The new task is the only one.
     open_first(&terminal);
 
     open(&terminal, "c", "Check task 1 again?");
@@ -185,14 +179,12 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     fixture.nook(&["task", "drop", "2", "--note", "Not worth it"], 0);
     assert_eq!(fixture.comparable(1), fixture.comparable(2));
 
-    // The details of a dropped task are closed, and it is in the list of `v`.
     terminal.wait_for_text(LONG, "No open tasks.");
     open(&terminal, "v", "Closed  2 tasks");
     terminal.wait_for_text(LONG, "Not worth it");
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "No open tasks.");
 
-    // An active task, from the board this time.
     fixture.nook(&["run", "wait"], 0);
     fixture.wait_for_times(3, TaskState::Running, 1);
     terminal.wait_for_text(LONG, "The agent works");
@@ -225,7 +217,6 @@ fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_say
     assert_eq!(fixture.events_in_order(1), before);
 }
 
-/// Opens the details of task 1 once it needs the user.
 fn open_first(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "? 1 ");
     terminal.send(b"\r");

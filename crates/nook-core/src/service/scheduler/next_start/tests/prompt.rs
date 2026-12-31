@@ -1,6 +1,3 @@
-//! Tests of what a person writes for a task that no agent works on yet, see
-//! [`crate::records::prompt`].
-
 use std::cell::Cell;
 
 use super::*;
@@ -14,13 +11,12 @@ use crate::service::scheduler::fix::{Confirmed, by_the_user as fix_by_the_user};
 use crate::service::scheduler::retry::retry_by_the_user;
 use crate::service::scheduler::run_again::Again;
 
-/// The script of an agent that does what the user wrote if they wrote "keep the name". One that is
-/// told to hold waits until [`App::let_go`], if the project has [`App::write_hold`].
+/// An agent that is told to hold waits until [`App::let_go`], if the project has
+/// [`App::write_hold`].
 fn listens() -> String {
     format!("case \"$0\" in *\"keep the name\"*) echo x > fixed;; *hold*) {HOLD};; *) true;; esac")
 }
 
-/// [`app`] with the agent that [`listens`].
 fn listening(rest: &str) -> App {
     let app = app(&listens(), rest);
     app.write_hold();
@@ -38,7 +34,6 @@ impl App {
             .await
     }
 
-    /// A task with `prompt`, which starts if a slot is free.
     async fn request_with(&self, prompt: &str) -> TaskId {
         let mut new = self.new_task();
         new.work = Work::Prompt(prompt.to_owned());
@@ -50,7 +45,7 @@ impl App {
         plan.await.unwrap()
     }
 
-    /// Confirms `plan` with `prompt`, which the user can have changed.
+    /// The user can have changed `prompt`.
     async fn fix(&self, id: TaskId, plan: &FixPlan, prompt: &str) -> Result<Task, crate::Error> {
         let (project, faults) = (self.project.clone(), plan.faults());
         let prompt = prompt.to_owned();
@@ -59,8 +54,7 @@ impl App {
             .await
     }
 
-    /// A task whose gate failed, and which waits for an automatic retry. This is a copy, so another
-    /// daemon ran the task.
+    /// This home is a copy, so another daemon ran the task.
     async fn waits_for_a_retry() -> (Self, Task) {
         let app = Self::copied(&["waits_for_a_retry"], async || {
             let app = listening(&format!("{RETRY}{NEEDS_FIXED}"));
@@ -74,7 +68,6 @@ impl App {
     }
 }
 
-/// How often `text` is in `whole`.
 fn count(whole: &str, text: &str) -> usize {
     whole.matches(text).count()
 }
@@ -87,7 +80,6 @@ async fn an_automatic_retry_gets_what_was_added_and_comes_when_it_was_planned() 
     let added = app.write_for(id, "keep the name").await.unwrap();
     assert_eq!(added, failed);
     app.write_for(id, "and\nthe order").await.unwrap();
-    // It fits alone, and not with the others.
     let long = "x".repeat(crate::records::prompt::LONGEST_TEXT);
     let refused = app.write_for(id, &long).await.unwrap_err();
     assert!(refused.to_string().contains("too long"), "{refused}");
@@ -96,7 +88,6 @@ async fn an_automatic_retry_gets_what_was_added_and_comes_when_it_was_planned() 
     app.start_as(id, planned).await;
     let retried = app.ended(id).await;
 
-    // The gate ran after the agent had ended.
     assert_eq!(retried.state, TaskState::Passed, "{}", retried.reason);
     assert_eq!(retried.runs, 2);
     assert_eq!(retried.retries.report().unwrap().had, 1);
@@ -182,7 +173,6 @@ async fn a_run_that_the_user_starts_before_the_automatic_retry_gets_what_was_add
         assert_eq!(count(&told, "keep the name"), 1, "{told}");
     }
 
-    // Before or after the user saw what a fix would do.
     for is_planned_first in [true, false] {
         let (app, failed) = App::waits_for_a_retry().await;
         let id = failed.id;
@@ -207,7 +197,6 @@ async fn a_fix_gets_a_text_that_a_conversation_in_between_did_not_deliver() {
     let id = failed.id;
     let plan = app.plan_fix(id).await;
     app.write_for(id, "keep the name").await.unwrap();
-    // The user opens a conversation and leaves it without a word.
     let mut store = app.open_store();
     let stop = store.history(id).unwrap().if_untouched().unwrap();
     let talk = StateChanged::new(failed.state, Trigger::Talk, "test".to_owned()).unwrap();
@@ -264,8 +253,7 @@ async fn the_same_words_again_after_a_fix_was_planned_are_told_again() {
 }
 
 impl App {
-    /// Lets `asks` start another run of the task `id`, for which a person writes `text` right
-    /// after it was asked for the first time: while Nook still looks at the worktree.
+    /// The text comes while Nook still looks at the worktree.
     async fn run_again_while_writing(
         &self,
         id: TaskId,
@@ -342,7 +330,6 @@ async fn a_text_that_no_longer_fits_when_the_run_starts_is_refused() {
     assert_eq!(app.task(failed.id), failed);
 }
 
-/// Each request works on a thread of its own.
 #[tokio::test]
 async fn of_two_texts_at_once_that_fit_only_alone_one_is_refused() {
     let (app, failed) = App::waits_for_a_retry().await;
@@ -360,7 +347,6 @@ async fn a_fix_that_is_too_long_with_what_was_added_is_refused_before_it_starts(
     let (app, failed) = App::waits_for_a_retry().await;
     let id = failed.id;
     let plan = app.plan_fix(id).await;
-    // As long as Nook takes it with what was asked before.
     let long = "x".repeat(crate::records::prompt::LONGEST_TEXT - "a prompt".len());
     app.write_for(id, &long).await.unwrap();
 
@@ -371,7 +357,7 @@ async fn a_fix_that_is_too_long_with_what_was_added_is_refused_before_it_starts(
     assert_eq!(app.task(id), failed);
     let history = app.open_store().history(id).unwrap();
     assert_eq!(history.undelivered.prompts(), [long]);
-    // What Nook itself says about the gate is no reason to refuse it.
+    // What Nook itself says about the gate does not count.
     app.fix(id, &plan, &plan.prompt).await.unwrap();
     app.end(id).await;
 }
@@ -425,7 +411,6 @@ async fn a_task_that_cannot_be_resumed_is_retried_only_if_the_user_wants_that() 
     assert_eq!(again.reason, "the user asked for a retry");
     assert!(!again.resumes);
 
-    // Nobody retries a task that passed.
     let refused = resume("more", true).await.unwrap_err();
     assert!(
         refused.to_string().contains("cannot be resumed"),
@@ -434,7 +419,6 @@ async fn a_task_that_cannot_be_resumed_is_retried_only_if_the_user_wants_that() 
     assert_eq!(app.task(id), ended);
 }
 
-/// The agent has no conversation that it could go on in.
 #[tokio::test]
 async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_first_text() {
     let app = listening(NEEDS_FIXED);
@@ -456,7 +440,6 @@ async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_fi
     let first = "a prompt".to_owned();
     for (prompt, order) in [
         (None, ["a prompt", "now\n\nmind the order"]),
-        // The user asks for the first text again, so it is the last word.
         (Some(first), ["mind the order", "now\n\na prompt"]),
         (None, ["mind the order", "now\n\na prompt"]),
     ] {
@@ -480,7 +463,6 @@ async fn the_long_first_prompt_again_is_too_long_for_an_agent_that_is_told_every
         app.scheduler.resume(app.project.clone(), id, prompt, true)
     };
 
-    // It is there once.
     resume(Some(&first)).await.unwrap();
     app.ended(id).await;
     resume(Some("b")).await.unwrap();
@@ -548,7 +530,6 @@ async fn a_conversation_that_waits_can_have_only_an_agent_that_gets_its_text() {
     let refused = refused.unwrap_err().to_string();
     let says = "does not get a prompt when it runs interactively";
     assert!(refused.contains(says), "{refused}");
-    // There is no text for it here, and there nobody talks to it.
     silent(Work::Conversation(None)).await.unwrap();
     silent(Work::Prompt("a".to_owned())).await.unwrap();
     app.let_go();
@@ -583,7 +564,6 @@ async fn an_automatic_retry_after_a_conversation_gets_a_text_because_it_works_al
     }
     assert!(app.task(id).interactive);
 
-    // The agent has no `interactive_args`.
     app.write_for(id, "keep the name").await.unwrap();
 
     let history = app.open_store().history(id).unwrap();

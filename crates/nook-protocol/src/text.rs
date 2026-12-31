@@ -1,16 +1,14 @@
-//! Cleaning text that nook did not write.
-//!
-//! The adapters of the agents need it too, and they do not know this crate.
+//! The adapters of the agents need this too, and they do not know this crate.
 
 pub use nook_agent::text::*;
 
-/// `text` on one line, safe to print in a terminal.
+/// Safe to print in a terminal.
 #[must_use]
 pub fn one_line(text: &str) -> String {
     escape(text.trim_end(), " ")
 }
 
-/// `text` with its line breaks, safe to print in a terminal.
+/// Safe to print in a terminal, with its line breaks.
 #[must_use]
 pub fn lines(text: &str) -> String {
     escape(text, "\n")
@@ -38,8 +36,8 @@ fn changes_direction(char: char) -> bool {
     )
 }
 
-/// Whether Unicode says that `char` is shown as nothing (`Default_Ignorable_Code_Point`), or
-/// whether it is an empty Braille pattern or marks an annotation.
+/// What Unicode shows as nothing (`Default_Ignorable_Code_Point`), an empty Braille pattern, or
+/// what marks an annotation.
 #[must_use]
 pub fn is_invisible(char: char) -> bool {
     matches!(

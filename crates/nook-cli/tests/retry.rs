@@ -1,6 +1,5 @@
-//! Tests of `nook task retry`, through the binary and the daemon.
-//! Those of the judgment and of the worktree protect `docs/security-model.md#what-nook-protects`,
-//! "A retry is judged as a whole."
+//! Tests of `nook task retry`. Those of the judgment and of the worktree protect
+//! `docs/security-model.md#what-nook-protects`, "A retry is judged as a whole."
 
 mod common;
 
@@ -17,11 +16,9 @@ use nook_test_support::{
 };
 use serde_json::{Value, json};
 
-/// A check that passes if the file `code` says `good`.
 const GOOD: &str = "[[gate]]\nname = \"test\"\ncommand = \"grep -qx good code\"\n";
 
-/// The registered project `app`. Its agent `fake` does something else each time
-/// it runs, over all tasks.
+/// The agent `fake` does something else each time it runs, over all tasks.
 struct Fixture {
     project: Project,
     agents: Vec<AgentScript>,
@@ -37,8 +34,7 @@ impl Deref for Fixture {
 }
 
 impl Fixture {
-    /// `agents` are the runs of the agent, in order, and `config` is what follows
-    /// the agents in `nook.toml`. `{home}` in it is the home directory.
+    /// The runs of the agent are `agents`, in order. In `config`, `{home}` is the home directory.
     fn new(agents: &[FakeAgent], config: &str) -> Self {
         Self::in_home(TempHome::new(), agents, 3, config)
     }
@@ -90,21 +86,17 @@ impl Fixture {
             .write_nook_toml(&settings.replace("{home}", &home));
     }
 
-    /// Changes `nook.toml` on the base branch.
     fn change_config(&self, config: &str) {
         self.write_config(config);
         self.repo
             .git(&["commit", "-q", "-a", "-m", "change nook.toml"]);
     }
 
-    /// Runs the next task and waits for its end.
     #[track_caller]
     fn run(&self, code: i32) {
         self.nook(&["run", "a prompt", "--wait"], code);
     }
 
-    /// Retries task 1 with `options`, which must start, and waits until it has
-    /// ended again.
     #[track_caller]
     fn retry(&self, options: &[&str]) -> Value {
         let args = [&["task", "retry", "1"], options].concat();
@@ -114,8 +106,6 @@ impl Fixture {
         self.details(1)
     }
 
-    /// Asks for a retry of task `id`, which must be refused with a message that
-    /// contains `reason`, and checks that nothing changed.
     #[track_caller]
     fn assert_refused(&self, id: u64, options: &[&str], reason: &str) {
         let (events, state) = (self.events(id), self.task(id).state);
@@ -127,7 +117,7 @@ impl Fixture {
         assert_eq!(self.task(id).state, state);
     }
 
-    /// The subjects of the commits that task 1 added to `base`, oldest first.
+    /// The subjects of the commits, oldest first.
     fn commits_since(&self, base: &str) -> Vec<String> {
         let range = format!("{base}..nook/1");
         let log = self
@@ -145,7 +135,6 @@ fn good() -> FakeAgent {
     FakeAgent::new().write("code", "good\n")
 }
 
-/// The paths in the diff of `details`.
 fn changed(details: &Value) -> Vec<&str> {
     let files = details["diff"]["files"].as_array().expect("an array");
     files
@@ -175,7 +164,6 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     assert_eq!(changed(&details), ["code", "first"]);
     assert_eq!(fixture.agents[1].args(), [format!("a prompt\n\n{FORM}")]);
 
-    // Everything about the first run is still there.
     let logs = details["logs"].as_array().expect("an array");
     let steps: Vec<_> = logs.iter().map(|log| &log["step"]).collect();
     assert_eq!(steps, ["agent", "check-1", "run-2/agent", "run-2/check-1"]);
@@ -202,7 +190,6 @@ fn a_retry_that_fixes_the_check_passes_with_the_commits_of_both_runs() {
     assert!(failed.starts_with("the repository has no remote"), "{text}");
 }
 
-/// The value of the row `name` in the first table of `nook status <id>`.
 fn fact<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     let rows = text
         .lines()
@@ -213,7 +200,7 @@ fn fact<'a>(text: &'a str, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.trim_start())
 }
 
-/// The whole text for the agent of the first retry of the task `a prompt`, with `added`.
+/// The whole text for the agent of the first retry of the task `a prompt`.
 fn after_the_first(added: &str) -> String {
     format!(
         "The user runs this task again and adds to what they asked for. The oldest part is \
@@ -259,7 +246,6 @@ fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
     let asked = "\nasked by the user, for run 1\n  a prompt\n\n\
                  asked by the user, for run 2\n  change something\n";
     assert!(text.contains(asked), "{text}");
-    // Only the whole text for the agent has it once more.
     assert_eq!(text.matches("\n  change something\n").count(), 2, "{text}");
 }
 
@@ -289,8 +275,8 @@ fn a_task_whose_setup_failed_runs_to_its_end_once_setup_is_fixed() {
 
     assert_eq!(details["state"], "passed", "{details:#}");
     assert_eq!(details["diff"]["base_commit"], base);
-    // Neither the copies nor the link are committed, also not the copy that
-    // `nook.toml` no longer names, and neither is what one of the setups made.
+    // Neither the copies, nor the link, nor what a setup made are committed, also not the copy that
+    // `nook.toml` no longer names.
     assert_eq!(changed(&details), ["code"]);
     let made = json!([
         {"ignore": "/half", "as_a_whole": false},
@@ -372,8 +358,7 @@ fn a_copy_that_a_person_edited_after_setup_failed_is_kept() {
     assert!(refused.contains("?? .env"), "{refused}");
 }
 
-/// A fixture with one slot and a failed task 1. Task 2 runs until the returned
-/// file exists.
+/// Task 1 has failed. Task 2 keeps the only slot until the returned file exists.
 fn with_full_slots(agents: &[FakeAgent]) -> (Fixture, PathBuf) {
     let home = TempHome::new();
     let hold = home.path().join("hold");
@@ -504,7 +489,6 @@ fn the_agent_of_the_last_run_is_the_default() {
 
     assert_eq!(details["runs"], 3);
     assert_eq!(details["agent"], "other");
-    // The prompt is the original one, and not that of the last run.
     assert_eq!(details["prompt"], "a prompt");
 }
 
@@ -623,16 +607,13 @@ fn a_dropped_task_goes_on_from_its_branch_in_a_new_worktree() {
         fixture.commits_since(&base),
         ["the first run", "a prompt", "the second run"]
     );
-    // What the agent of the second run found.
     let seen = fs::read_to_string(fixture.worktree(1).join("seen")).expect("the log is there");
     assert!(seen.contains("the first run\n"), "{seen}");
     let left = fs::read_to_string(fixture.worktree(1).join("left")).expect("the file is there");
     assert_eq!(left, "uncommitted\n");
-    // The new worktree was prepared too.
     let setups = fs::read_to_string(fixture.path("setups")).expect("setup ran");
     assert_eq!(setups, "run\nrun\n");
 
-    // It can be dropped again.
     fixture.nook(&["task", "drop", "1", "--note", "enough"], 0);
     assert_eq!(fixture.task(1).reason, "enough");
     assert!(!fixture.worktree(1).exists());

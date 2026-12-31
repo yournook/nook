@@ -39,8 +39,7 @@ pub(super) fn overridden(args: &[String]) -> Result<Vec<String>, String> {
     Ok(keys.collect())
 }
 
-/// The arguments `user` with `added` where Codex takes them as options: after `exec`, or in
-/// front of everything in a conversation.
+/// Codex takes options after `exec`, or in front of everything in a conversation.
 pub(super) fn put_in(user: Vec<String>, mut added: Vec<String>) -> Vec<Arg> {
     let mut options = user.iter().take_while(|&arg| arg != "--");
     let at = if let Some(exec) = options.clone().position(|arg| arg == EXEC) {
@@ -56,15 +55,14 @@ pub(super) fn put_in(user: Vec<String>, mut added: Vec<String>) -> Vec<Arg> {
     args
 }
 
-/// The directory with the configuration of the user. It starts with `~` if `environment` does
-/// not name one.
+/// With the configuration of the user. It starts with `~` if `environment` does not name one.
 pub(super) fn home(environment: &BTreeMap<OsString, OsString>) -> PathBuf {
     let named = environment.get(OsStr::new("CODEX_HOME"));
     let named = named.filter(|dir| !dir.is_empty());
     named.map_or_else(|| PathBuf::from("~/.codex"), PathBuf::from)
 }
 
-/// The same directory as a path that can be opened, or `None` if there is no `HOME` to find it.
+/// As a path that can be opened, or `None` if there is no `HOME` to find it.
 pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
     let home = home(context.environment);
     let home = match home.strip_prefix("~") {

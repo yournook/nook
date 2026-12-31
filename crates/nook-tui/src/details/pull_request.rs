@@ -1,5 +1,3 @@
-//! The pull request of a task, as GitHub has it.
-
 use nook_client::text::one_line;
 use nook_protocol::event::PullRequest;
 use nook_protocol::issue::Issue;
@@ -14,7 +12,6 @@ use crate::doc::LineKind;
 use crate::reader::Results;
 use crate::text::sentence;
 
-/// A problem of a pull request in a few words.
 pub(super) fn short(problem: &Problem<'_>) -> &'static str {
     match problem {
         Problem::Closed => "closed",
@@ -70,9 +67,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) commits: usize,
 }
 
-/// What the text of a pull request says. Much of it is from GitHub, and so from anyone
-/// who can write to the pull request. Every line is one line, and is escaped when it is
-/// drawn.
+/// Much of it is from GitHub, and so from anyone who can write to the pull request. Every line is
+/// one line, and is escaped when it is drawn.
 pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, String)> {
     use LineKind::{Plain, Quiet};
     let blank = || (Plain, String::new());
@@ -103,7 +99,6 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
     lines
 }
 
-/// How the pull request stands, and where it goes.
 fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (LineKind, String) {
     let problems = &known.problems;
     let what = match (problems.first(), status.state, &known.readiness) {
@@ -129,14 +124,11 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
     (kind, sentence(&one_line(&text)))
 }
 
-/// What is said about `other_commits`, then the checks, the review, and the conflict of a
-/// pull request.
 fn review_lines(
     status: &PullRequestStatus,
     other_commits: Option<&str>,
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
-    // The names are in a column of their own.
     let row = |name: &str, text: &str| format!("{name:<18}{text}");
     let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
@@ -189,7 +181,7 @@ fn check_text(check: &PullRequestCheck) -> String {
     }
 }
 
-/// What the reviews say, and whether a request for changes waits for an answer.
+/// Also returns whether a request for changes waits for an answer.
 fn review_text(status: &PullRequestStatus) -> (String, bool) {
     let is_waiting = status
         .reviews
@@ -201,7 +193,6 @@ fn review_text(status: &PullRequestStatus) -> (String, bool) {
     )
 }
 
-/// A comment: who wrote it, where, and its text indented.
 fn comment_lines(comment: &Comment) -> Vec<(LineKind, String)> {
     let mut who = one_line(&comment.author);
     if let Some(path) = &comment.path {

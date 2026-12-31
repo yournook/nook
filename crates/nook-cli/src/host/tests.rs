@@ -23,7 +23,6 @@ fn a_command_that_nook_names_is_for_the_same_machine() {
     assert_eq!(commands_in(&there, text), "see `nook --host build status`");
 }
 
-/// Gives a byte and then the next error, again and again.
 struct Failing {
     errors: Vec<io::ErrorKind>,
     fails: bool,

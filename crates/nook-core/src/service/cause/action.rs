@@ -15,12 +15,11 @@ use crate::service::scheduler;
 
 pub use nook_protocol::cause::action::*;
 
-/// What only the history of a task says: which run a cause is from, and the rules that need it. The
-/// other rules need only the task and its details, see [`is_accepted`].
+/// What only the history of a task says. The other rules need only the task and its details, see
+/// [`is_accepted`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Accepted {
     update: bool,
-    /// The tasks that have to be done before an update.
     update_waits_for: Vec<Holder>,
     recheck: bool,
     more_time: bool,
@@ -31,19 +30,16 @@ pub(crate) struct Accepted {
 /// What refuses a command now although the task allows it, in the words of the refusal.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct InTheWay {
-    /// Why the settings of the project cannot be read.
     pub(crate) settings: Option<String>,
-    /// Why the agent that a fix would start cannot have the task, as the settings are. Whether a
-    /// resume is possible says [`TaskDetails::if_resumed`].
+    /// Why the agent that a fix would start cannot have the task. [`TaskDetails::if_resumed`] says
+    /// whether a resume is possible.
     pub(crate) fix: Option<String>,
-    /// The same for a retry.
     pub(crate) retry: Option<String>,
     /// Why no gate starts.
     pub(crate) room: Option<String>,
 }
 
 impl InTheWay {
-    /// The action instead of `action`, if that would be refused.
     pub(super) fn instead_of(&self, action: Action) -> Action {
         use ActionKind::{
             Clean, Drop, Fix, MoreTime, OpenPullRequest, Recheck, Resume, Retry, Update,
@@ -82,8 +78,6 @@ impl InTheWay {
 }
 
 impl Accepted {
-    /// `not_done` are the tasks that `task` needs and that are [not
-    /// done](crate::run::start::not_done).
     pub(crate) fn of(
         task: &Task,
         history: &History,
@@ -107,9 +101,8 @@ impl Accepted {
     }
 }
 
-/// Whether the daemon would do it, as far as that is known without Git and GitHub: the
-/// [task allows](Task::allows) it, and so does what only the daemon knows. What refuses it all the
-/// same is [`InTheWay`].
+/// Says it as far as it is known without Git and GitHub. What refuses the action all the same is
+/// [`InTheWay`].
 fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetails) -> bool {
     // Git refuses to approve, to update, or to push a branch that has other commits.
     let is_as_recorded = task.by_hand.is_none();
@@ -123,8 +116,8 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
             by.update_waits_for.is_empty() && has_to_update(task, by) && is_as_recorded
         }
         ActionKind::OpenPullRequest => task.too_early().is_none() && is_as_recorded,
-        // What keeps the task from being closed keeps it from being dropped too, unless that is about
-        // what was merged. A drop does not ask for it.
+        // What keeps the task from being closed keeps it from being dropped too, unless that is
+        // about what was merged.
         ActionKind::Drop => !matches!(task.not_closed, Some(NotClosed::Fails(_))),
         // The rest are named only where they help.
         _ => true,
@@ -132,13 +125,11 @@ fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetai
     is_known_too && task.allows(kind)
 }
 
-/// Whether an update helps as soon as every task that it needs is done.
 fn has_to_update(task: &Task, by: &Accepted) -> bool {
     // It would find the same conflict again.
     by.update && task.allows(ActionKind::Update) && task.update_conflict.is_none()
 }
 
-/// What has to come first if `kind` would help, but is not accepted yet.
 fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
     let is_about_the_commit = matches!(
         kind,
@@ -170,8 +161,7 @@ fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
     .collect()
 }
 
-/// What helps for each of `causes`, with what helps for the first one first. To give the task up
-/// is always last.
+/// What helps for the first cause is first. To give the task up is always last.
 pub(super) fn for_causes(
     causes: &[CauseKind],
     task: &Task,
@@ -218,7 +208,7 @@ pub(super) fn for_causes(
     actions
 }
 
-/// What helps for `cause`, the best first, whether or not it is accepted now.
+/// The best action is first, whether or not it is accepted now.
 fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionKind> {
     use ActionKind::{
         Approve, Attach, Clean, Drop, Fix, Merge, MoreTime, OpenPullRequest, Recheck, Reject,
@@ -272,7 +262,7 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
     }
 }
 
-/// The command that does it. `None` for what [`ways_on`] names, which says more than the kind.
+/// `None` for what [`ways_on`] names, which says more than the kind.
 fn command(kind: ActionKind, task: &Task) -> Option<String> {
     let id = task.id;
     let words = match kind {
@@ -301,8 +291,8 @@ fn command(kind: ActionKind, task: &Task) -> Option<String> {
     Some(format!("nook task {words}"))
 }
 
-/// What a fix does for all of `causes`, because the agent gets all that is wrong at once. Only
-/// gates and checks have logs.
+/// Speaks of all `causes`, because the agent gets all that is wrong at once. Only gates and checks
+/// have logs.
 fn fix_does(causes: &[CauseKind]) -> &'static str {
     const WITH_LOGS: &str = "gives the agent what is wrong, with the end of the logs";
     let each = causes.iter().filter_map(|cause| match cause {
@@ -325,7 +315,6 @@ fn fix_does(causes: &[CauseKind]) -> &'static str {
     }
 }
 
-/// What it does for `cause`, which is one of `causes`.
 fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &TaskDetails) -> String {
     let words = match (kind, cause) {
         (ActionKind::Attach, _) => "shows the agent, so that you can answer it",
@@ -376,7 +365,6 @@ fn retry_does(cause: CauseKind, details: &TaskDetails) -> String {
     format!("{first}starts the agent in a new conversation{why}")
 }
 
-/// What helps a task that does not start because of others.
 fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
     let id = task.id;
     let outside = |kind, does| Action {

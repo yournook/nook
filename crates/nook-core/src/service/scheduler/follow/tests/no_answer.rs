@@ -1,5 +1,3 @@
-//! Tests of what goes on while GitHub does not answer one question, and of when Nook asks again.
-
 use nook_test_support::LabeledIssue;
 use tokio::time::timeout;
 
@@ -14,19 +12,17 @@ fn store_of(fixture: &Fixture, project: &str) -> EventStore {
     EventStore::create(&nook, &project.parse().unwrap()).unwrap()
 }
 
-/// Waits until it is `done`, on a thread that keeps a clock that was paused from moving on.
+/// The thread that waits keeps a clock that was paused from moving on.
 pub(super) async fn until(done: impl Fn() -> bool + Send + 'static) {
     let wait = move || wait_until(LONG, || done().then_some(()).ok_or("not yet"));
     spawn_blocking(wait).await.unwrap();
 }
 
-/// How often GitHub was asked for the log of a job.
 fn logs(fixture: &Fixture) -> usize {
     let requests = fixture.github.requests().into_iter();
     { requests.filter(|request| request.contains("/logs")) }.count()
 }
 
-/// Each of the two projects can be the one that asks first.
 #[tokio::test]
 async fn a_project_without_an_answer_holds_up_no_other_one() {
     let fixture = Fixture::with_settings(SYNC);
@@ -97,13 +93,11 @@ async fn a_merge_is_noticed_while_the_log_of_another_task_is_on_its_way() {
     round.await.unwrap();
     let log = fixture.status().checks[0].log.clone().unwrap();
     assert_eq!(fs::read_to_string(log).unwrap(), "it broke\n");
-    // That is all that there is to know.
     let events = fixture.events();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
 }
 
-/// The clock stands still while GitHub is asked.
 #[tokio::test]
 async fn after_a_log_that_does_not_come_in_time_the_next_one_waits_for_the_next_round() {
     let mut fixture = Fixture::with_two().await;
@@ -141,7 +135,6 @@ async fn after_a_log_that_does_not_come_in_time_the_next_one_waits_for_the_next_
     assert!(tasks.iter().all(has_log));
 }
 
-/// Each try can take minutes. What GitHub refuses can be about one of the conflicts alone.
 #[tokio::test]
 async fn without_a_connection_a_round_looks_into_one_conflict_only() {
     let mut fixture = Fixture::with_two().await;
@@ -171,7 +164,6 @@ async fn without_a_connection_a_round_looks_into_one_conflict_only() {
     }
 }
 
-/// The pull requests of the tasks are in two repositories, so they need two questions.
 #[tokio::test]
 async fn without_a_connection_a_round_asks_once_and_the_next_one_comes_as_soon_as_ever() {
     let mut fixture = Fixture::with_two().await;
@@ -198,7 +190,6 @@ async fn without_a_connection_a_round_asks_once_and_the_next_one_comes_as_soon_a
     assert_eq!(fixture.task().state, TaskState::Merged);
 }
 
-/// The clock moves on only when nothing else is left to do.
 #[tokio::test]
 async fn a_merge_is_noticed_a_minute_after_a_question_that_got_no_answer_in_time() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;

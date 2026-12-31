@@ -1,6 +1,3 @@
-//! The threads that follow the daemon of a machine: one for its projects, one for the usage, and
-//! one for which projects and groups there are.
-
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -18,33 +15,29 @@ use crate::machine::{Machine, MachineId};
 use crate::space::Spaces;
 use crate::waits::{Rest, Waits};
 
-/// How long to wait before the daemon is tried again. No test looks at how long that is.
+/// How long to wait before the daemon is tried again.
 const RETRY: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 500 });
 
-/// How many threads at most do a handshake with another machine at the same time. Each can be a
-/// login of its own, and OpenSSH begins to refuse some while 10 are not through, if its
-/// `MaxStartups` is not set. That leaves two for other commands.
+/// The most threads that do a handshake with another machine at the same time. Each can be a login
+/// of its own, and OpenSSH begins to refuse some while 10 are not through, if its `MaxStartups` is
+/// not set.
 const AT_ONCE: usize = 8;
 
-/// The way to the daemon of each machine. What happens to one says nothing about the others.
+/// What happens to one machine says nothing about the others.
 pub(crate) type Accesses = BTreeMap<MachineId, Access>;
 
 /// The only way from the UI to the daemon of a machine, which all threads share. It never starts a
 /// daemon.
 ///
 /// A handshake with an idle daemon of an older version stops it, so once one thread has seen
-/// another version, no other tries. No thread has to think of that: `clippy.toml` refuses
-/// every other way to connect in this crate.
+/// another version, no other tries. `clippy.toml` refuses every other way to connect in this crate.
 #[derive(Debug, Clone)]
 pub(crate) struct Access {
     pub(crate) id: MachineId,
     daemon: Address,
-    /// The same for what is said about it.
     machine: Machine,
-    /// The requests of all threads that have no answer yet.
     pub(crate) waits: Waits,
-    /// Only for a daemon on another machine. It holds back what the user asks for too, which
-    /// gets the last failure at once.
+    /// Only for a daemon on another machine. What the user asks for gets the last failure at once.
     rest: Option<Arc<Mutex<Rest>>>,
     /// How long a thread waits for a daemon that says nothing, during the handshakes of others
     /// and its own. It begins again when the daemon answers another thread.
@@ -71,7 +64,7 @@ enum Next {
     /// Up to [`AT_ONCE`] threads. Only for another machine, where a handshake never stops a
     /// daemon, and only once it has answered: after a loss there is one login and not many.
     Several,
-    /// Nobody anymore, because the daemon belongs to another version of nook.
+    /// The daemon belongs to another version of nook.
     NoMore,
 }
 
@@ -110,11 +103,9 @@ impl Access {
         }
     }
 
-    /// Makes one try at the daemon, or shares the failure of the one that another thread
-    /// makes now.
+    /// Shares the failure of the try that another thread makes now, if there is one.
     fn attempt(&self) -> anyhow::Result<Tried> {
-        // Since when this thread waits for a daemon that says nothing. That uses up its
-        // patience.
+        // Since when this thread waits for a daemon that says nothing.
         let mut silent_since = None::<Instant>;
         let mut may_try_again = true;
         loop {
@@ -162,10 +153,9 @@ impl Access {
         }
     }
 
-    /// Does a handshake that this thread has counted as running. What it finds holds `for_all`, or
-    /// a failure is only its own and makes the next one for all. If the daemon does not answer
-    /// within `limit`, that says something to those that wait only if this thread had not lost a
-    /// part of its time before.
+    /// What it finds holds `for_all`, or a failure is only its own and makes the next one for all.
+    /// If the daemon does not answer within `limit`, that says something to those that wait only if
+    /// this thread had not lost a part of its time before.
     fn shake_hands(&self, limit: Duration, for_all: bool) -> anyhow::Result<Tried> {
         #[expect(clippy::disallowed_methods, reason = "this is the only way")]
         let attempt = nook_client::attempt_within(&self.daemon, limit);
@@ -193,7 +183,6 @@ impl Access {
         handshakes.running -= 1;
         handshakes.next = match (&tried, &handshakes.next) {
             (Ok(Tried::OtherVersion), _) | (_, Next::NoMore) => Next::NoMore,
-            // Another thread does one for all.
             (_, Next::Nobody) if !for_all => Next::Nobody,
             (Ok(Tried::Ready(_)), _) if for_all && self.rest.is_some() => Next::Several,
             (Ok(Tried::Ready(_)), Next::Several) => Next::Several,
@@ -213,7 +202,7 @@ impl Access {
         tried
     }
 
-    /// Takes in that a connection was lost. The daemon may be gone, so one thread looks for all.
+    /// The daemon may be gone, so one thread looks for all.
     fn lost(&self) {
         let mut handshakes = self.handshakes();
         if handshakes.next == Next::Several {
@@ -237,7 +226,6 @@ fn is_timeout(error: &Error) -> bool {
     { error.downcast_ref::<io::Error>() }.is_some_and(|error| is_late(error.kind()))
 }
 
-/// What one try at the daemon found.
 #[derive(Debug)]
 enum Tried {
     Ready(Connection),
@@ -245,8 +233,7 @@ enum Tried {
     OtherVersion,
 }
 
-/// Follows the projects of a machine, all over one connection. The loop says which they are, and
-/// the thread that does [`Follower::run`] passes on what the daemon tells of them.
+/// Follows the projects of a machine, all over one connection.
 #[derive(Debug, Clone)]
 pub(crate) struct Follower {
     access: Access,
@@ -256,17 +243,16 @@ pub(crate) struct Follower {
 #[derive(Debug, Default)]
 struct Followed {
     projects: BTreeMap<ProjectName, Progress>,
-    /// What tells the daemon which projects these are, while there is a connection.
+    /// `None` while there is no connection.
     connection: Option<Following>,
 }
 
-/// How far a project is followed.
 #[derive(Debug)]
 struct Progress {
     space: u64,
-    /// The last event that came, or `None` before the snapshot.
+    /// `None` before the snapshot.
     after: Option<u64>,
-    /// When to ask the daemon to follow it, or `None` once it was asked.
+    /// `None` once the daemon was asked to follow it.
     ask_at: Option<Instant>,
 }
 
@@ -278,9 +264,9 @@ impl Follower {
         }
     }
 
-    /// Follows the projects that `spaces` has of this machine, and no others. Nothing changes for
-    /// those that stay, except that the daemon is asked again for one that it refused a while ago.
-    /// The loop does this in each round, so that no way of adding or removing a space can forget it.
+    /// Follows the projects that `spaces` has of this machine, and no others. The daemon is asked
+    /// again for one that it refused a while ago. The loop does this in each round, so that no way
+    /// of adding or removing a space can forget it.
     pub(crate) fn fit(&self, spaces: &Spaces) {
         let spaces = spaces.iter();
         let here = spaces.filter(|space| space.project.machine == self.access.id);
@@ -313,11 +299,10 @@ impl Follower {
         followed.ask();
     }
 
-    /// Passes on what the daemon tells, first over `connection`. After a loss it tries the daemon
-    /// again, never starting one, and each project goes on after the last event that came.
+    /// After a loss it tries the daemon again, never starting one, and each project goes on after
+    /// the last event that came.
     ///
-    /// Ends for good when the UI is gone, or when the daemon belongs to another version of nook,
-    /// because the screen says what to do.
+    /// Ends for good when the UI is gone, or when the daemon belongs to another version of nook.
     pub(crate) fn run(&self, connection: Connection, updates: &Sender<Message>) {
         let mut tried = Ok(Tried::Ready(connection));
         loop {
@@ -346,8 +331,7 @@ impl Follower {
         }
     }
 
-    /// Passes on what comes over `connection` until it ends. Returns why it did, or `None` if the
-    /// UI is gone.
+    /// Returns why the connection ended, or `None` if the UI is gone.
     fn read(&self, connection: Connection, updates: &Sender<Message>) -> Option<String> {
         let (mut messages, following) = match connection.follow_projects() {
             Ok(both) => both,
@@ -410,8 +394,7 @@ impl Followed {
         }
     }
 
-    /// Notes how far `project` is with these `news`. Returns the number of the space that they
-    /// are for, or `None` if that is gone.
+    /// Returns the number of the space that the `news` are for, or `None` if that is gone.
     fn take_in(&mut self, project: &ProjectName, news: &Response) -> Option<u64> {
         let progress = self.projects.get_mut(project)?;
         match news {
@@ -430,8 +413,8 @@ impl Followed {
     }
 }
 
-/// Passes on the usage of the agents, for as long as the UI is there. Like [`Follower::run`],
-/// it never starts a daemon, and it ends for good if that is of another version.
+/// Like [`Follower::run`], it never starts a daemon, and it ends for good if that is of another
+/// version.
 pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
     loop {
         // What goes wrong is told by the thread that follows the projects.
@@ -456,8 +439,7 @@ pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
     }
 }
 
-/// Passes on the projects and the groups when any client changes them, like [`watch_usage`].
-/// After a lost connection the whole list comes again.
+/// Like [`watch_usage`]. After a lost connection the whole list comes again.
 pub(crate) fn watch_projects(access: &Access, updates: &Sender<Message>) {
     loop {
         match access.attempt() {

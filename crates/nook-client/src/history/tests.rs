@@ -1,5 +1,4 @@
-//! The text of a history. They protect `docs/terminal-ui/history.md`. The tests of `nook task
-//! history` have more.
+//! They protect `docs/terminal-ui/history.md`. The tests of `nook task history` have more.
 
 use std::time::{Duration, SystemTime};
 
@@ -9,7 +8,7 @@ use nook_protocol::timeline::{self, Timeline, What};
 use super::{Line, Part, Room, of_task};
 use crate::clock::tests::friday;
 
-/// So many hours before now, which is 08:00.
+/// The time now is 08:00.
 fn ago(hours: u64) -> SystemTime {
     friday().at - Duration::from_hours(hours)
 }

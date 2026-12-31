@@ -1,36 +1,31 @@
-//! What is recorded about the pull request of a task. What GitHub says about it is in
-//! `status.rs`.
+//! What GitHub says about the pull request is in `status.rs`.
 
 use serde::{Deserialize, Serialize};
 
-/// A pull request on GitHub that has the changes of a task.
-///
-/// The data of [`Event::PullRequestRecorded`](crate::event::Event::PullRequestRecorded). The commit
-/// of the task was pushed and is in an open pull request. Recorded after each push, once GitHub has
-/// told which pull request it is.
+/// The commit of the task was pushed and is in this open pull request. Recorded after each push,
+/// once GitHub has told which pull request it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequest {
     pub number: u64,
     pub url: String,
     /// Its title when it was recorded.
     pub title: String,
-    /// The last commit of the task that Nook pushed to it.
+    /// The last one that Nook pushed to it.
     pub commit: String,
 }
 
-/// The data of [`Event::PushFailed`](crate::event::Event::PushFailed). Nook could not push a Passed
-/// task on its own, or could not open its pull request. It leaves that to the user from then on,
-/// unless it `tries_again`.
+/// Nook could not push a Passed task on its own, or could not open its pull request. It leaves that
+/// to the user from then on, unless it `tries_again`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushFailed {
-    /// The commit of the task that its pull request lacks.
+    /// The one that the pull request lacks.
     pub commit: String,
     /// Why, and whether only the pull request is missing.
     pub detail: String,
-    /// Whether it was the update before the push that failed, see [`crate::earlier`]. The
-    /// task then needs the user.
+    /// Whether the update before the push failed, see [`crate::earlier`]. The task then needs the
+    /// user.
     pub in_update: bool,
-    /// Whether there was only no connection. Nook does it again once GitHub answers.
+    /// There was only no connection. Nook does it again once GitHub answers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tries_again: bool,
 }

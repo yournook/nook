@@ -1,5 +1,4 @@
-//! Whether the project is [stopped](crate::records::stop). It is no event, because it is about no
-//! task, and only the last stop matters.
+//! A stop of the project is no event, because it is about no task, and only the last one matters.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -30,14 +29,13 @@ impl EventStore {
         read(&self.conn, &self.path)
     }
 
-    /// A channel like that of [`Stores::subscribe`](super::Stores::subscribe), which also tells
-    /// of a stop and a start.
+    /// Like [`Stores::subscribe`](super::Stores::subscribe). It also tells of a stop and a start.
     pub(crate) fn subscribe(&self) -> watch::Receiver<()> {
         self.recorded.subscribe()
     }
 
-    /// Stops the project, and returns the stop that it has then. A stop by Nook stays as it
-    /// is, because a person has to see its reason, and so does one that says the same.
+    /// Returns the stop that the project has then. A stop by Nook stays as it is, because a person
+    /// has to see its reason, and so does one that says the same.
     pub(crate) fn stop_project(
         &mut self,
         by: StoppedBy,
@@ -64,12 +62,11 @@ impl EventStore {
         Ok(stop)
     }
 
-    /// Starts the project again, if it is stopped. Only for a person who asks for it.
+    /// This is only for a person who asks for it.
     pub(crate) fn start_project(&mut self) -> Result<(), Error> {
         let path = &self.path;
         let tx = begin(&mut self.conn).in_db(path)?;
-        // A stop that cannot be read goes too, so this does not read it. A project without a
-        // database would refuse to delete nothing.
+        // A stop that cannot be read goes too, so this does not read it.
         let is_stopped: bool = tx
             .query_row("SELECT EXISTS (SELECT 1 FROM project_stop)", [], |row| {
                 row.get(0)

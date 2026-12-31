@@ -1,5 +1,4 @@
-//! The state of the UI. It does no I/O: messages and keys go in, and a drawing
-//! reads what it needs.
+//! The state of the UI. It does no I/O.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant, SystemTime};
@@ -48,20 +47,18 @@ use ratatui::layout::Position;
 pub(crate) mod choice;
 mod reading;
 
-/// The width from which the board has four columns. Below it, there is one
-/// list.
+/// Below this width, the board is one list instead of four columns.
 const BOARD_WIDTH: u16 = 100;
 
-/// How long a task of the list is the chosen one until what helps it is read. Somebody who moves
-/// on, also with a key that is held, is faster.
+/// How long a task of the list is the chosen one until what helps it is read. Somebody who moves on
+/// with a held key is faster.
 const STANDS_STILL: Duration = Duration::from_millis(200);
 
 #[derive(Debug)]
 pub(crate) enum Update {
     Message(Response),
     Lost(String),
-    /// The daemon belongs to another version of nook, and will not be tried
-    /// again.
+    /// It belongs to another version of nook, and will not be tried again.
     OtherVersion,
 }
 
@@ -70,8 +67,7 @@ pub(crate) enum Link {
     Connecting,
     Live,
     Lost(String),
-    /// The daemon answered that it does not follow the project, for this reason. The tasks may
-    /// be out of date.
+    /// The daemon does not follow the project, for this reason. The tasks may be out of date.
     Refused(String),
     OtherVersion,
 }
@@ -82,21 +78,18 @@ pub(crate) enum LeaveKey {
     CtrlC,
 }
 
-/// What the end of the screen shows. It is one thing at a time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Bottom {
     Keys,
-    /// What the user can do next, what they wait for, or something to keep, until the
-    /// next key.
+    /// Stays until the next key.
     Message(String),
-    /// What was done, until the next key or until its time is over. It was first drawn
-    /// at `since`.
+    /// Stays until the next key or until its time is over. It was first drawn at `since`.
     Done {
         text: String,
         since: Option<SystemTime>,
     },
     Wrong(String),
-    /// The question whether to leave, which the same key answers.
+    /// The same key answers the question.
     Leave(LeaveKey),
     Find(Field),
     Command(Field),
@@ -122,72 +115,54 @@ impl Layout {
 
 #[cfg_attr(test, derive(Clone, Debug))]
 pub(crate) struct App {
-    /// The projects, and which one has its board shown. What is below belongs to the
-    /// shown one, or is not about a project.
+    /// What is below belongs to the shown project, or is not about a project.
     pub(crate) spaces: Spaces,
-    /// What was shown before the list of projects got the keys. The list has them while
-    /// this is set.
+    /// What was shown before the list of projects got the keys, which it has while this is set.
     pub(crate) choosing: Option<Entry>,
     pub(crate) projects: ProjectList,
-    /// The results of the selected task, which say what the board offers for it. They
-    /// are read for this one task, so nothing has to be sent for all the others. Before them
-    /// is the number of the space of its project.
+    /// The results of the selected task, read for this one only so that nothing has to be sent for
+    /// all the others. Before them is the number of the space of its project.
     glance: Option<(u64, Reading)>,
-    /// When the task of that was drawn first as the chosen one.
+    /// When its task was first drawn as the chosen one.
     glance_since: Option<SystemTime>,
-    /// What was just typed to choose a task or a project.
     pub(crate) digits: Option<Digits>,
     pub(crate) closed: Option<Closed>,
     pub(crate) details: Option<Details>,
-    /// The conversation that is open in place of the details of its task, which are
-    /// behind it.
+    /// Is open in place of the details of its task, which are behind it.
     pub(crate) talk: Option<Talk>,
-    /// The conversation with a lead that is open over the board or over the list of projects,
-    /// never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
+    /// Never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
     pub(crate) lead: Option<Box<LeadTalk>>,
     /// When the lead that the user typed to was gone, or when they typed last to one that is not
     /// there.
     pub(crate) unheard: Option<SystemTime>,
-    /// What has to be done to the terminal of the agent or the lead, until it is done.
     pub(crate) to_session: Vec<Command>,
     pub(crate) form: Option<Form>,
-    /// The dialog that adds, renames, or removes a project. It is never open
-    /// together with [`Self::form`]. It is boxed, so that the state of the UI stays
-    /// small.
+    /// Never open together with [`Self::form`].
     pub(crate) project_form: Option<Box<ProjectForm>>,
-    /// The dialog about the `nook.toml` of a project that is added, which takes the place of
-    /// [`Self::project_form`].
+    /// Takes the place of [`Self::project_form`].
     pub(crate) new_project: Option<Box<NewProject>>,
     pub(crate) machines: Machines,
     /// What [`Self::newly_open`] gave last.
     pub(crate) told_open: Option<(MachineId, Last)>,
-    /// What each dialog about projects whose answer has not come was about, as the user knows
-    /// it. It can be gone from the list before the answer.
+    /// What each dialog about projects whose answer has not come was about: that can be gone from
+    /// the list before the answer.
     pub(crate) asked_about: BTreeMap<u64, String>,
-    /// The list of what can be done, with what the chosen entry does: others can come before it
-    /// while the list is open.
+    /// Has what the chosen entry does, because others can come before it while the list is open.
     pub(crate) menu: Option<crate::keys::Press>,
-    /// The topic that the help shows, if it is open. It is over everything else, and
-    /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
-    /// The machine whose usage and accounts the dialog shows, if it is open, over everything
-    /// else. It stays the same if the project that is shown behind it goes away.
+    /// Stays the same if the project that is shown behind it goes away.
     pub(crate) shows_usage: Option<MachineId>,
     pub(crate) account_dialog: AccountsDialog,
-    /// The sign-in to a new account, over that dialog. It is boxed, so that the state of the UI
-    /// stays small.
     pub(crate) sign_in: Option<Box<SignIn>>,
     pub(crate) to_sign_in: Vec<Command>,
-    /// The dialog with the issues that wait for a person, over the board.
     pub(crate) agree: Option<Box<AgreeDialog>>,
     pub(crate) zone: TimeZone,
     pub(crate) asks: Vec<Ask>,
-    /// The last number that was given to something that has to be read or asked.
     last_number: u64,
     pub(crate) bottom: Bottom,
     /// What [`Self::bottom`] shows once no field is open there.
     pub(crate) later: Option<Bottom>,
-    /// What there is to say about the settings, once nothing else is said and nothing waits.
+    /// Shown once nothing else is said and nothing waits.
     pub(crate) about_settings: Option<Box<Said>>,
     pub(crate) command_for: Option<Card>,
     pub(crate) search: Option<String>,
@@ -198,11 +173,10 @@ pub(crate) struct App {
     pub(crate) keyboard: Keyboard,
     pub(crate) pointer: Option<Position>,
     pub(crate) clock: SystemTime,
-    /// Whether the mark of what nook runs turns, as the user set it.
     pub(crate) has_motion: bool,
-    /// The settings of the screen. Those for a part that keeps its own are there too.
+    /// Also has those for a part that keeps its own.
     pub(crate) settings: Box<InUse>,
-    /// How long after the last drawing such a mark turns, if one is on the screen.
+    /// How long after the last drawing a mark on the screen turns.
     pub(crate) turns_in: Option<Duration>,
     pub(crate) notifier: Notifier,
     pub(crate) selection: Option<Selection>,
@@ -276,8 +250,7 @@ impl App {
             .is_some_and(|form| form.has_text())
     }
 
-    /// Whether a dialog, the list of keys, the usage, or the help is over the screen.
-    /// They take the keys, and what is behind them cannot be clicked.
+    /// What covers the screen takes the keys, and what is behind it cannot be clicked.
     pub(crate) fn is_covered(&self) -> bool {
         self.has_dialog()
             || self.menu.is_some()
@@ -286,8 +259,6 @@ impl App {
             || self.agree.is_some()
     }
 
-    /// How things are drawn that only a dialog, the list of keys, or the help can
-    /// cover.
     pub(crate) fn look(&self) -> Look {
         Look {
             pointer: self.pointer.filter(|_| !self.is_covered()),
@@ -311,7 +282,6 @@ impl App {
         }
     }
 
-    /// What to send to the terminal now, see [`Notifier::due`].
     pub(crate) fn due(&mut self, now: Instant) -> Option<Vec<u8>> {
         let clock = Now {
             at: self.clock,
@@ -327,9 +297,7 @@ impl App {
         }
     }
 
-    /// Takes in what the daemon tells of the space `number`. An update for a
-    /// space that is gone is ignored. One for a space that is not shown changes only
-    /// that space.
+    /// An update for a space that is gone is ignored.
     pub(crate) fn daemon(&mut self, number: u64, update: Update) {
         let is_shown = self.spaces.shown().number == number;
         let mut on_the_board = self.spaces.on_the_board().into_iter();
@@ -385,7 +353,6 @@ impl App {
                 !matches!(&recorded.event, Event::StateChanged(change)
                     if change.is_by_user(talked(recorded.task)))
             }
-            // The user sees it.
             Update::Message(Response::Activity(TaskActivity { task, .. })) => {
                 on_screen != Some(*task)
             }
@@ -436,9 +403,7 @@ impl App {
     }
 }
 
-/// Whether the number, the issue, the prompt, the reason (as it is shown on the card and below the
-/// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
-/// in it.
+/// `needle` is folded already.
 fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())

@@ -1,6 +1,3 @@
-//! Recording where a task starts, and when it cannot, because the changes that it needs conflict in
-//! the event store.
-
 use nook_protocol::event::{BuiltOn, Event, StateChanged, WorktreeCreated};
 
 use crate::Error;
@@ -15,8 +12,7 @@ impl EventStore {
         self.record(id, Event::StartFound(built_on))
     }
 
-    /// Records together that the worktree was made at the start of `built_on`, and which changes of
-    /// the tasks that it needs the branch has.
+    /// Records the worktree together with the changes that its branch has, all or nothing.
     pub(crate) fn record_worktree_at(
         &mut self,
         id: TaskId,

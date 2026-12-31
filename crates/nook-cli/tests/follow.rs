@@ -1,5 +1,4 @@
-//! Tests of following a pull request until it is merged in the terminal UI, against a
-//! real daemon, a fake agent, and a GitHub that is a directory.
+//! Following a pull request until it is merged in the terminal UI. GitHub is a directory here.
 
 mod common;
 
@@ -13,8 +12,7 @@ use nook_test_support::{
 };
 use serde_json::{Value, json};
 
-/// What the agent runs. In a conversation, it records what it was told and runs the line
-/// that the user types.
+/// In a conversation, the agent records what it was told and runs the line that the user types.
 const AGENT: &str = r#"
 if [ "$1" = work ]; then echo mine > code; exit; fi
 printf '%s' "$2" > "$home/part"
@@ -41,7 +39,6 @@ impl GitHubProject {
         fixture
     }
 
-    /// Starts the daemon, lets task 1 pass, and opens its pull request in the terminal.
     fn start(&self) -> Terminal {
         self.nook(&["daemon", "start"], 0);
         self.nook(&["run", "--wait", "Change the code"], 0);
@@ -61,8 +58,7 @@ impl GitHubProject {
         assert_eq!(self.github.branch("nook/1"), self.task(1).commit);
     }
 
-    /// Talks with the agent, who runs `line`, until the task has stopped. Returns what
-    /// the agent was told.
+    /// The agent runs `line`. Returns what it was told.
     #[track_caller]
     fn talk(&self, terminal: &Terminal, line: &str) -> String {
         terminal.send(b"it");
@@ -76,7 +72,6 @@ impl GitHubProject {
     }
 }
 
-/// Waits until the board has so many tasks under Needs you and Ready.
 #[track_caller]
 fn wait_for_columns(terminal: &Terminal, [needs_you, ready]: [usize; 2]) {
     let expected = format!("Needs you {needs_you} Ready {ready}");
@@ -90,7 +85,6 @@ fn wait_for_columns(terminal: &Terminal, [needs_you, ready]: [usize; 2]) {
 #[test]
 fn the_status_says_when_the_issues_were_read_and_why_not() {
     let fixture = GitHubProject::new();
-    // An issue without the label gets no task and is not named.
     fixture.github.set_labeled_issues(&[LabeledIssue {
         labels: &["bug"],
         ..LabeledIssue::new(7)
@@ -150,7 +144,6 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task(1).state, TaskState::Passed);
 
-    // Run again on GitHub, it goes back without a key press.
     fixture.github.set_checks(1, &[("build", Some("SUCCESS"))]);
     wait_for_columns(&terminal, [0, 1]);
     terminal.send(b"\r");
@@ -192,7 +185,6 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     assert_eq!(fixture.github.pull_requests().len(), 1);
 
     fixture.github.merge(1, Merge::Squash);
-    // The details that were open say how it ended.
     terminal.wait_for_text(LONG, "✓ Merged  PR #1");
     assert_eq!(fixture.task(1).state, TaskState::Merged);
 }

@@ -1,5 +1,3 @@
-//! Tests of the priority that the labels of an issue give its task.
-
 use nook_test_support::LabeledIssue;
 
 use super::issues::SYNC;
@@ -32,7 +30,6 @@ impl Fixture {
         self.store().events(id(number)).unwrap().len()
     }
 
-    /// The tasks that wait to start, in that order, as the daemon tells it.
     async fn order(&self) -> Vec<u64> {
         let tasks = self.scheduler.tasks(&project()).await.unwrap().into_iter();
         let mut places: Vec<_> = tasks
@@ -42,7 +39,6 @@ impl Fixture {
         places.into_iter().map(|(_, id)| id).collect()
     }
 
-    /// A person changes task `number`.
     async fn change(&self, number: u64, change: Reschedule) {
         let changed = self.scheduler.change_task(project(), id(number), change);
         changed.await.unwrap();
@@ -84,7 +80,6 @@ async fn a_label_that_is_added_or_removed_changes_the_priority_of_a_task_that_ha
         assert_eq!(fixture.order().await, order, "{labels:?}");
         assert_eq!(fixture.priority(3), Normal, "{labels:?}");
 
-        // What stays the same is not recorded again.
         let events = fixture.events_of(2);
         fixture.follow(&[now, other]).await;
         assert_eq!(fixture.events_of(2), events, "{labels:?}");
@@ -130,7 +125,6 @@ async fn a_priority_that_a_person_set_stays() {
     assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
 
     fixture.set_priority(2, Low).await;
-    // It is the one of the label already, and from now on that of the person.
     fixture.set_priority(3, Urgent).await;
     fixture.follow(&[issue(7, HIGH), issue(8, HIGH)]).await;
     assert_eq!((fixture.priority(2), fixture.priority(3)), (Low, Urgent));
@@ -200,7 +194,6 @@ async fn the_command_does_not_repeat_that_the_disk_was_short() {
     let reason = fixture.store().task(id(1)).unwrap().reason;
     assert_eq!(reason, "waiting for space on the disk");
 
-    // It cannot start, so it is still queued when the command tells of it.
     let stop = fixture.scheduler.stop_project(project(), None, false);
     stop.await.unwrap();
     fake.says().free = 5_000_000_000;
@@ -227,7 +220,6 @@ async fn nook_toml_says_which_labels_count_and_a_change_of_it_does_too() {
     fixture.follow(&issues).await;
     assert_eq!((fixture.priority(2), fixture.priority(3)), (Urgent, Low));
 
-    // `nook issue sync` does the same, and tells which tasks changed.
     fixture.set(SYNC);
     let (_, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
     let changed: Vec<_> = { tasks.iter() }

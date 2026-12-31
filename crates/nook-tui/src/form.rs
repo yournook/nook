@@ -1,7 +1,5 @@
-//! The dialogs that ask before something is done, and what follows.
-//!
-//! A dialog stays open until the daemon has answered, so that a refusal is shown
-//! where the user decided.
+//! A dialog stays open until the daemon has answered, so that a refusal is shown where the user
+//! decided.
 
 use nook_protocol::prompt::Expected;
 use nook_protocol::protocol::Response;
@@ -55,7 +53,6 @@ impl Purpose {
         }
     }
 
-    /// Whether the text is a single line: a note or a title.
     pub(crate) fn has_one_line(self) -> bool {
         matches!(
             self,
@@ -87,24 +84,20 @@ pub(crate) enum Row {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Form {
     pub(crate) number: u64,
-    /// The project of its task, or the one that a new task goes to. What the dialog asks for
-    /// goes there, whichever project is shown by then.
+    /// What the dialog asks for goes to this project, whichever is shown by then.
     pub(crate) project: ProjectKey,
     pub(crate) purpose: Purpose,
     pub(crate) row: Option<Row>,
     pub(crate) text: Field,
     pub(crate) first: String,
     pub(crate) branch: Field,
-    /// The name that the branch gets from the title of the issue. It is in the field
-    /// until the user changes it, and empty without an issue.
+    /// The name that the branch gets from the title of the issue. It is empty without an issue.
     pub(crate) suggested: String,
     pub(crate) scope: Field,
     pub(crate) agents: Option<Result<Vec<String>, String>>,
-    /// The agent that the user chose. It stays if the project gets another one that does not
-    /// have it.
+    /// It stays if the project gets another one that does not have this agent.
     pub(crate) chosen: Option<String>,
-    /// What the dialog said below its rows when it was drawn last, which can be about that
-    /// agent.
+    /// What the dialog said below its rows when it was drawn last.
     pub(crate) said: Option<String>,
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
@@ -114,7 +107,6 @@ pub(crate) struct Form {
     run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
-    /// How the user saw the task whose text the dialog changes or adds to.
     pub(crate) expects: Option<Expected>,
     pub(crate) issue: ForIssue,
     pub(crate) schedule: Schedule,
@@ -122,21 +114,21 @@ pub(crate) struct Form {
     pub(crate) picker: Picker,
     pub(crate) group: ForGroup,
     pub(crate) talks: bool,
-    /// Whether the dialog of a recheck asks how much more time the gates get that did
-    /// not finish. Its field then has one gate in each line.
+    /// For a recheck that gives more time to the gates that did not finish. The field then has one
+    /// gate in each line.
     pub(crate) more_time: bool,
     pub(crate) take_over: ForTakeOver,
     pub(crate) scroll: usize,
     pub(crate) shown: Option<u64>,
     pub(crate) error: Option<String>,
     pub(crate) sending: bool,
-    /// The place of the task among those that need the user, when they confirmed.
+    /// Among those that need the user, when they confirmed.
     place: usize,
 }
 
 impl Form {
-    /// `first` is what Nook puts into the field, and `typed` is what the user wrote
-    /// for it already, which replaces that.
+    /// `first` is what Nook puts into the field, and `typed` is what the user wrote already, which
+    /// replaces that.
     fn new(number: u64, project: ProjectKey, purpose: Purpose, first: &str, typed: &str) -> Self {
         let mut form = Self {
             number,
@@ -249,7 +241,6 @@ impl Form {
         }
     }
 
-    /// What the dialog shows before it can be confirmed, if the daemon has to say that first.
     fn preview(&self) -> Option<&dyn Answer> {
         Some(match self.purpose {
             Purpose::Act(Action::Resume | Action::Retry, _) => &self.resume.possible,
@@ -272,8 +263,7 @@ impl Form {
         })
     }
 
-    /// Whether there is nothing to confirm: the dialog cannot say yet what would be done, or
-    /// nothing can be.
+    /// The dialog cannot say yet what would be done, or nothing can be.
     pub(crate) fn waits_for_plan(&self) -> bool {
         // Only a retry that began as a resume has a preview.
         let is_retry = matches!(self.purpose, Purpose::Act(Action::Retry, _));
@@ -340,8 +330,8 @@ impl Form {
             || self.group.has_text()
     }
 
-    /// The agent that is marked: the one that the user chose, or else `last`, the
-    /// agent of the last run, or else for a new task the default one.
+    /// The one that the user chose, or else `last`, the agent of the last run, or else for a new
+    /// task the default one.
     pub(crate) fn agent(&self, last: Option<&str>) -> Option<&str> {
         let Some(Ok(agents)) = &self.agents else {
             return None;
@@ -363,15 +353,12 @@ pub(crate) enum Known<'a> {
 }
 
 impl App {
-    /// The task that the keys of an action are about: the one whose details are
-    /// open, or the chosen one of the list that is shown.
     pub(crate) fn current(&self) -> Option<TaskId> {
         let open = self.details.as_ref().map(|details| details.task);
         open.or(self.chosen())
     }
 
-    /// Opens the dialog of `action`, with `text` in its field, or says why the task
-    /// does not allow it.
+    /// Says why if the task does not allow the `action`.
     pub(crate) fn act(&mut self, action: Action, text: &str) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
@@ -418,7 +405,7 @@ impl App {
         self.bottom = Bottom::Keys;
     }
 
-    /// The results of `task`, up to its last event.
+    /// Up to the last event of the task.
     pub(crate) fn known(&self, task: TaskId) -> Known<'_> {
         match self.reading_of(task).and_then(Reading::known) {
             Some(Ok(results)) => Known::Results(results),

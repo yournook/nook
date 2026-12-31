@@ -1,5 +1,3 @@
-//! Branches that somebody pulled while a task ran.
-
 use nook_protocol::config::OnFail;
 use nook_protocol::event::RefChange;
 use nook_protocol::task::Task;
@@ -10,7 +8,7 @@ use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// Task 11 of [`like_the_design`], which passed although somebody pulled `main` meanwhile.
+/// It passed although somebody pulled `main` meanwhile.
 fn with_a_pulled_branch() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
@@ -25,7 +23,6 @@ fn with_a_pulled_branch() -> (Task, Results) {
     (overview, results)
 }
 
-/// The screen of [`with_a_pulled_branch`], by the name of the picture.
 fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_a_pulled_branch();
     let mut app = beside_the_design(scheme, size, overview);

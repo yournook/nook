@@ -10,7 +10,7 @@ fn a_silent_file_keeps_its_readers_waiting_until_it_is_dropped() {
     let home = TempHome::new();
     let silent = SilentFile::new(home.path().join("file"));
     let path = silent.path().to_owned();
-    // It stays the silent one, as for somebody who found that just before the drop.
+    // As for somebody who found it just before the drop.
     let found = home.path().join("found");
     fs::hard_link(&path, &found).unwrap();
     let read = |path: &Path| {

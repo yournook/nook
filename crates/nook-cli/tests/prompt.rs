@@ -1,5 +1,5 @@
-//! Tests of `nook task prompt` and of `nook task resume --or-retry`, with a fake Claude Code that
-//! remembers a conversation by its ID.
+//! Tests of `nook task prompt` and of `nook task resume --or-retry`. The fake Claude Code remembers
+//! a conversation by its ID.
 
 mod common;
 
@@ -15,8 +15,8 @@ use nook_test_support::{Cli, wait_until, wait_until_exists};
 use serde_json::{Value, json};
 
 impl CliProject {
-    /// It has one slot. The gate fails as long as there is a file `bad` in the worktree. A retry of
-    /// Nook comes after an hour, so never in a test.
+    /// The gate fails as long as there is a file `bad` in the worktree. A retry of Nook comes after
+    /// an hour, so never in a test.
     fn new() -> Self {
         let rest = "[[gate]]\nname = \"test\"\ncommand = \"test ! -e bad\"\n\
                     [pull_request]\nauto = false\n\
@@ -27,19 +27,16 @@ impl CliProject {
         )
     }
 
-    /// Runs task 1, whose agent makes a change that its gate does not let pass.
     fn run_one_that_fails(&self) {
         self.agent.will_call(&[bash("echo x >> bad")]);
         self.nook(&["run", "The word is quince.", "--wait"], 4);
         self.agent.will_call(&[bash("rm bad; echo x > added")]);
     }
 
-    /// Removes the file in which the agent keeps the last conversation of the task `id`.
     fn forget(&self, id: u64) {
         fs::remove_file(self.record(id)).expect("there was a record");
     }
 
-    /// That file.
     fn record(&self, id: u64) -> PathBuf {
         let record = self.events(id).into_iter().rev().find_map(|it| match it {
             Event::SessionReported(reported) => reported.transcript,
@@ -48,7 +45,7 @@ impl CliProject {
         record.expect("the agent named a file")
     }
 
-    /// Runs a task that keeps the only slot, and returns the file that ends it.
+    /// Returns the file that ends the task.
     fn take_the_slot(&self) -> PathBuf {
         let [taken, go] = ["taken", "go"].map(|name| self.path(name));
         let gate = wait_until_exists(&format!("'{}'", go.display()));
@@ -62,7 +59,6 @@ impl CliProject {
     }
 }
 
-/// One item of `asked` in the JSON.
 fn asked(text: &str, run: Option<u32>) -> Value {
     json!({ "text": text, "by": "user", "run": run })
 }
@@ -140,7 +136,6 @@ fn what_is_added_for_the_next_retry_goes_with_the_run_that_comes_first() {
     assert_eq!(fixture.details(1)["asked"], parts);
 
     fixture.nook(&["task", "resume", "1"], 0);
-    // Its gate ran after the agent.
     let passed = fixture.wait_for_state(1, "passed");
     let parts = json!([first, asked("Keep the name.", Some(2))]);
     assert_eq!(passed["asked"], parts);
@@ -167,7 +162,6 @@ fn a_stopped_task_is_resumed_or_retried_in_one_step_and_it_says_which() {
         let resume = ["task", "resume", "1", "Remove the file.", "--or-retry"];
         assert_eq!(fixture.prints(&resume), says);
 
-        // Its gate ran after the agent.
         let passed = fixture.wait_for_state(1, "passed");
         let first = asked("The word is quince.", Some(1));
         let parts = json!([first, asked("Remove the file.", Some(2))]);
@@ -186,7 +180,6 @@ fn a_stopped_task_is_resumed_or_retried_in_one_step_and_it_says_which() {
 fn a_conversation_that_is_gone_only_at_the_start_leads_to_a_new_one_with_the_text() {
     let fixture = CliProject::new();
     fixture.run_one_that_fails();
-    // Its worktree is made again, before the agent starts.
     fixture.nook(&["task", "drop", "1"], 0);
     let go = fixture.take_the_slot();
     let resume = ["task", "resume", "1", "Remove the file.", "--or-retry"];
@@ -297,7 +290,7 @@ fn a_task_that_waits_before_it_is_retried_says_that_it_cannot_be_resumed() {
     assert_eq!(again("3"), waits);
 
     fs::write(go, "").expect("the task should end");
-    // Its gate ran, and the task that it is built on has another commit now.
+    // The task that it is built on has another commit now.
     let ended = fixture.wait_for_state(3, "needs_review");
     assert_eq!(ended["signals"][0]["kind"], "earlier_task_changed");
 }

@@ -1,5 +1,3 @@
-//! Go projects, which are a module.
-
 use crate::rules::{CI, MIGRATIONS};
 use crate::{Gate, Parallel, Preset, Rule, Setup, Write};
 
@@ -23,9 +21,8 @@ pub(crate) static GO: Preset = Preset {
     }],
     localhost: |_| false,
     gates: &[
-        // Only the files of the task: another version of gofmt than that of the project may
-        // list files which no task touched. git reads the names from the diff, and no file
-        // that is gone is checked. `gofmt -l` exits with 0 also if it lists files.
+        // Only the files of the task: another version of gofmt than that of the project may list
+        // files which no task touched. `gofmt -l` exits with 0 also if it lists files.
         Gate {
             name: "fmt",
             command: r#"changes=$(git -c core.quotePath=false apply --allow-empty --whitespace=nowarn --numstat "$NOOK_DIFF") || exit 1

@@ -1,17 +1,9 @@
 //! The pseudo-terminal of an interactive agent, and the clients attached to it.
 //!
-//! The daemon owns the terminal, so the agent goes on when a client leaves. What the agent prints
-//! and every change of the size go to one recording, in order. A client gets the recording from its
-//! start and then what is added to it, so it can build the same screen as a client that was there
-//! all the time (`docs/platform-behavior.md`, section 11).
-//!
-//! The recording is a file that only the run of the agent appends to. Each client reads it at its
-//! own pace, so one that reads slowly delays nobody. It holds the messages of
-//! [`crate::service::protocol`] as they are sent, and it has no name on the disk, so nothing is
-//! left of it after the session or a crash.
-//!
-//! [`channel`] makes the two sides: [`Host`] for the run, and [`Terminal`] for the clients. The
-//! session has ended when the host is dropped.
+//! The daemon owns the terminal, so the agent goes on when a client leaves. A client gets the
+//! recording of all output and sizes from its start, so it can build the same screen as a client
+//! that was there all the time (`docs/platform-behavior.md`, section 11). The recording has no name
+//! on the disk, so nothing is left of it after the session or a crash.
 
 use std::convert::Infallible;
 use std::fs::{self, File};
@@ -38,19 +30,14 @@ use nook_protocol::protocol::{Response, SessionOutput};
 
 pub use nook_protocol::terminal::*;
 
-/// The most bytes that are read from a terminal or a recording at once.
 const CHUNK: usize = 16 * 1024;
 
-/// How many messages with input may wait for the agent to read them. A client that sends more
-/// waits.
 const WAITING_INPUT: usize = 16;
 
-/// The largest size of a recording, in bytes. It has to be whole to be of use, so an agent that
-/// prints more is stopped, before it fills the disk.
+/// In bytes. A recording has to be whole to be of use, so an agent that prints more is stopped.
 const RECORDING_LIMIT: u64 = 1024 * 1024 * 1024;
 
-/// How many chunks are read at most when nothing more is waited for. A terminal holds less, but a
-/// process that left the session can go on printing.
+/// A terminal holds less than this, but a process that left the session can go on printing.
 const DRAINED_CHUNKS: usize = 64;
 
 #[derive(Debug, Clone, Default)]
@@ -65,7 +52,6 @@ pub(crate) struct Host {
     input: mpsc::Receiver<Vec<u8>>,
     finished: watch::Receiver<bool>,
     recorded: watch::Sender<Recorded>,
-    /// Learns what the agent and the user do.
     pub(crate) watch: Watch,
 }
 
@@ -83,7 +69,6 @@ pub(crate) struct Keyboard {
     input: mpsc::Sender<Vec<u8>>,
 }
 
-/// Of a terminal that does not exist yet.
 pub(crate) fn channel() -> (Host, Terminal) {
     let (size, wanted_size) = watch::channel(TerminalSize::DEFAULT);
     let (input, typed) = mpsc::channel(WAITING_INPUT);
@@ -107,7 +92,6 @@ pub(crate) fn channel() -> (Host, Terminal) {
 }
 
 impl Terminal {
-    /// The terminal then gets `size`.
     pub(crate) fn attach(&self, size: TerminalSize) -> Attachment {
         self.keyboard.resize(size);
         Attachment {
@@ -117,20 +101,17 @@ impl Terminal {
         }
     }
 
-    /// As the user wants it, without a failure of the agent.
     pub(crate) fn finish(&self) {
         self.finished.send_replace(true);
     }
 }
 
 impl Keyboard {
-    /// The last client that does so decides.
     pub(crate) fn resize(&self, size: TerminalSize) {
         self.size
             .send_if_modified(|now| std::mem::replace(now, size) != size);
     }
 
-    /// Waits while too much input is waiting already.
     pub(crate) async fn send(&self, bytes: Vec<u8>) {
         // The session has ended if this fails, and nobody reads the input.
         let _ = self.input.send(bytes).await;
@@ -145,10 +126,8 @@ pub struct Attachment {
 }
 
 impl Attachment {
-    /// The next part of the recording, which is never empty, or `None` once the session has ended
-    /// and all of it was returned. Waits until there is more.
-    ///
-    /// A part can end inside of a message, and the next one then goes on there.
+    /// `None` once the session has ended. A part can end inside of a message, and the next one then
+    /// goes on there.
     pub(crate) async fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
         loop {
             let Recorded { file, len } = self.recorded.borrow_and_update().clone();
@@ -223,7 +202,6 @@ fn not_recorded(source: io::Error) -> Error {
     Error::failed("could not record the session", source)
 }
 
-/// What happened on a [`Screen`].
 enum Activity {
     Output(io::Result<usize>),
     InputTaken(io::Result<usize>),
@@ -232,9 +210,7 @@ enum Activity {
 }
 
 impl Host {
-    /// Starts the recording of an agent that is about to run, and opens its terminal with the size
-    /// that the clients want. `logs` is the directory for the recording, and `log` gets the output
-    /// as it is. The returned [`Pts`] is the end of the terminal for the agent.
+    /// `logs` is the directory for the recording, and `log` gets the output as it is.
     pub(crate) fn open(&mut self, logs: &Path, log: File) -> Result<(Pts, Screen<'_>), Error> {
         let size = *self.size.borrow_and_update();
         let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
@@ -257,15 +233,13 @@ impl Host {
     }
 }
 
-/// Nothing moves on it unless one of the methods is being awaited. They can be cancelled without
-/// losing anything.
+/// The methods can be cancelled without losing anything.
 pub(crate) struct Screen<'h> {
     host: &'h mut Host,
     pty: Pty,
     /// The end of the terminal that the agent has too. If the agent were the last to close it,
-    /// macOS would throw away what is not read within less than a second, and a daemon that is held
-    /// up can be later. As it is, the agent ends only once everything is read. It is after `pty`,
-    /// so that it closes last: closing it can wait for unread output as long as `pty` is open.
+    /// macOS would throw away what is not read within less than a second. It is after `pty`, so
+    /// that it closes last: closing it can wait for unread output as long as `pty` is open.
     _end_of_agent: OwnedFd,
     /// `None` once it could not be written.
     recording: Option<Recording>,
@@ -276,8 +250,8 @@ pub(crate) struct Screen<'h> {
 }
 
 impl Screen<'_> {
-    /// Passes output, input, and sizes on until the user has finished the session, also if it
-    /// already was, or until none came for `limit`.
+    /// Ends when the user has finished the session, also if they already had, or when no output,
+    /// input, or size came for `limit`.
     pub(crate) async fn until_over(&mut self, limit: Duration) -> Result<End, Error> {
         let mut finished = self.host.finished.clone();
         let finished = async move {
@@ -299,7 +273,7 @@ impl Screen<'_> {
         }
     }
 
-    /// Like [`until_over`](Self::until_over) without an end, also if the output cannot be recorded.
+    /// Does not end if the output cannot be recorded.
     pub(crate) async fn forever(&mut self) -> Infallible {
         loop {
             if let Err(error) = self.step().await {
@@ -308,7 +282,7 @@ impl Screen<'_> {
         }
     }
 
-    /// Records what the agent printed last, without waiting for more, and closes the terminal.
+    /// Records what the agent printed last, without waiting for more.
     pub(crate) fn finish(mut self) -> Result<(), Error> {
         self.drain()
     }
@@ -358,7 +332,6 @@ impl Screen<'_> {
         Ok(())
     }
 
-    /// What can be read without waiting.
     fn drain(&mut self) -> Result<(), Error> {
         for _ in 0..DRAINED_CHUNKS {
             match rustix::io::read(&self.pty, &mut self.buffer) {
@@ -370,7 +343,6 @@ impl Screen<'_> {
         Ok(())
     }
 
-    /// The first `len` bytes of the buffer.
     fn record_output(&mut self, len: usize) -> Result<(), Error> {
         self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
@@ -383,8 +355,7 @@ impl Screen<'_> {
             .and_then(|()| self.record(&Response::SessionOutput(SessionOutput { bytes })))
     }
 
-    /// The first failure is returned, and nothing is recorded after it, because a recording with a
-    /// gap is of no use.
+    /// Nothing is recorded after the first failure, because a recording with a gap is of no use.
     fn record(&mut self, message: &Response) -> Result<(), Error> {
         let Some(recording) = &mut self.recording else {
             return Ok(());

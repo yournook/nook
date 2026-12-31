@@ -33,7 +33,6 @@ fn press_and_draw(app: &mut App, keys: &str, size: (u16, u16)) {
     render(app, size.0, size.1);
 }
 
-/// The board with only `overview`, after `keys`.
 fn after(overview: Task, keys: &str, size: (u16, u16)) -> App {
     let mut app = app(Scheme::Plain, vec![overview]);
     render(&mut app, size.0, size.1);
@@ -41,7 +40,6 @@ fn after(overview: Task, keys: &str, size: (u16, u16)) -> App {
     app
 }
 
-/// The dialog for a resume of `overview`, once the daemon has said whether it can be resumed.
 fn answered(overview: Task, why: Option<&str>) -> App {
     let mut app = after(overview, "t", SIZE);
     give_resume(&mut app, why);
@@ -49,7 +47,6 @@ fn answered(overview: Task, why: Option<&str>) -> App {
     app
 }
 
-/// What the daemon was asked to do.
 fn sent(app: &mut App) -> Vec<Request> {
     let all = app.asks.drain(..).map(answers::asked);
     all.filter_map(|(_, asked)| match asked {
@@ -59,7 +56,7 @@ fn sent(app: &mut App) -> Vec<Request> {
     .collect()
 }
 
-/// Presses enter. Returns whether that asks for a resume, and the prompt.
+/// Returns whether that asks for a resume, and the prompt.
 #[track_caller]
 fn run(app: &mut App) -> (bool, Option<String>) {
     app.asks.clear();
@@ -104,7 +101,6 @@ fn an_answer_that_was_not_drawn_yet_cannot_be_confirmed() {
 #[test]
 fn a_task_goes_on_with_what_the_user_wrote_before_and_after_the_answer() {
     let failed = task(1, TaskState::Failed, "exit code 1", 1);
-    // An agent that remembers nothing has to know the reason too, whatever was written.
     let with_reason = format!("Keep it\n\n{REJECTED}");
     for (overview, why, sent) in [
         (rejected(), None, (true, "Keep it")),
@@ -138,14 +134,12 @@ fn a_task_that_can_only_be_retried_says_why_and_proposes_what_a_retry_does() {
         "it remembers nothing",
         REJECTED,
         "enter Retry",
-        // Another agent can be chosen for a new conversation.
         "codex",
     ] {
         assert!(shown.contains(says), "{says}: {shown}");
     }
     assert_eq!(run(&mut app), (false, Some(REJECTED.to_owned())));
 
-    // Who presses `T` did not want to resume it.
     let mut app = after(rejected(), "T", SIZE);
     let shown = screen(&mut app, SIZE);
     assert!(!shown.contains("cannot be resumed"), "{shown}");
@@ -196,10 +190,8 @@ fn a_task_of_another_machine_names_the_command_for_it() {
     app.here().machine = machine("build");
     render(&mut app, 120, 34);
     type_keys(&mut app, "t");
-    // The client has already changed what the daemon says.
     give_resume(&mut app, Some("see `nook --host build status 1`"));
     let shown = screen(&mut app, (120, 34));
-    // Without the frame and the ends of the rows.
     let words = shown
         .split_whitespace()
         .filter(|word| !word.starts_with('│'));
@@ -218,7 +210,6 @@ fn what_the_user_wrote_stays_if_nothing_is_possible() {
         give_resume(&mut app, Some(GONE));
         let shown = screen(&mut app, size);
         assert!(shown.contains("Keep it"), "{shown}");
-        // Also the end of a long reason, which says what the user can do.
         assert!(shown.contains("retry 1`"), "{shown}");
     }
 }
@@ -257,7 +248,6 @@ fn a_resume_that_is_refused_becomes_a_retry_if_nothing_else_is_possible_anymore(
     let text = format!("Keep it\n\n{REJECTED}");
     assert_eq!(run(&mut app), (false, Some(text)));
 
-    // A task that cannot be retried either says that once, and not also as an error.
     let mut app = answered(task(1, TaskState::Passed, "why", 1), None);
     press(&mut app, KeyCode::Enter);
     answers::refuse_last(&mut app, "its record is gone just now");
@@ -267,7 +257,6 @@ fn a_resume_that_is_refused_becomes_a_retry_if_nothing_else_is_possible_anymore(
     assert!(!shown.contains("just now"), "{shown}");
 }
 
-/// The frame of the dialog, and the row in which the user writes.
 #[track_caller]
 fn places(app: &mut App, size: (u16, u16)) -> (Rect, usize) {
     let shown = screen(app, size);
@@ -324,7 +313,6 @@ fn a_reason_of_any_length_leaves_the_dialog_as_large_as_it_was() {
 fn the_agent_that_has_the_conversation_is_named_as_far_as_there_is_room() {
     let shown = |agent: &str| {
         let mut app = after(rejected(), "t", (60, 24));
-        // The last run was one of `claude`.
         let does = IfResumed {
             agent: agent.to_owned(),
             ..does(false, None)
@@ -357,7 +345,6 @@ fn the_other_way_is_named_only_where_it_is_offered() {
     }
 }
 
-/// What a resume does without a text.
 fn does(talks: bool, prompt: Option<&str>) -> IfResumed {
     IfResumed {
         agent: "claude".to_owned(),
@@ -366,7 +353,6 @@ fn does(talks: bool, prompt: Option<&str>) -> IfResumed {
     }
 }
 
-/// Answers the open dialog of a resume, which does this without a text.
 fn give(app: &mut App, does: IfResumed) {
     let mut answer = resume_answer(app, None);
     let Ok(Got::Response(Response::TaskDetails(details))) = &mut answer.got else {
@@ -378,7 +364,6 @@ fn give(app: &mut App, does: IfResumed) {
 
 #[test]
 fn an_empty_field_says_what_the_agent_gets_then() {
-    // Whether a task has a first prompt does not say whether the user talks to the agent.
     for prompt in [None, Some("Fix it".to_owned())] {
         for (does, says) in [
             (does(false, None), "lets it go on from where it stopped."),
@@ -432,7 +417,6 @@ fn a_long_reason_is_cut_before_what_the_user_can_do_instead() {
         let shown = screen(&mut app, size);
         assert!(shown.contains("retry 1`"), "{shown}");
         assert!(shown.contains("…; to run its agent"), "{shown}");
-        // As much of the reason is there as has room.
         let rows = shown.lines().filter(|row| row.contains("/folder/folder"));
         assert!(rows.count() > 1, "{shown}");
     }
@@ -456,7 +440,6 @@ fn a_resume_after_a_usage_limit_says_when_it_ends() {
     assert!(screen(&mut app, SIZE).contains(says));
     give_resume(&mut app, None);
     assert!(screen(&mut app, SIZE).contains(says));
-    // The agent remembers what it did, so there is nothing to tell it.
     assert_eq!(run(&mut app), (true, None));
 
     let mut app = answered(stopped, Some(GONE));
@@ -475,7 +458,6 @@ fn a_second_f_leaves_the_fix_and_runs_the_task_as_it_is() {
     assert!(matches!(purpose(&app), Purpose::Act(Action::Retry, _)));
     assert_eq!(run(&mut app), (false, None));
 
-    // One that passed cannot run as it is, so its fix stays open.
     let passed = with_status(1, mika_asks_for_changes(), 60);
     let mut app = after(passed, "f", SIZE);
     press_and_draw(&mut app, "f", SIZE);

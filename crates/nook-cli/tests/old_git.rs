@@ -1,5 +1,3 @@
-//! Tests of what a person is told if the Git of the machine is too old for Nook.
-
 mod common;
 
 use std::fs;
@@ -16,7 +14,7 @@ const TOO_OLD: &str = "Git 2.42.4 is too old for nook, which needs 2.43 or later
                        one, and if `git --version` shows that already, run `nook daemon stop` once \
                        no task is active, because the daemon keeps the PATH that it started with";
 
-/// A machine whose Git calls itself 2.42.4 until [`Machine::update_git`].
+/// Its Git calls itself 2.42.4 until [`Machine::update_git`].
 struct Machine {
     home: TempHome,
     repo: TestRepo,
@@ -34,8 +32,8 @@ impl Machine {
                    exec echo 'git version 2.42.4' ;; esac\nexec git \"$@\"\n";
         write_executable(&bin.join("git"), git);
         fs::write(bin.join("git.old"), "").expect("the file should be written");
-        // The tasks have a Git of their own, which is new enough. So only the one of the daemon
-        // can be the old one.
+        // The tasks have a Git of their own, which is new enough, so only that of the daemon can be
+        // old.
         let shell = "#!/bin/sh\nPATH=/usr/bin:/bin\nexport PATH\nexec /bin/sh \"$@\"\n";
         write_executable(&home.path().join("shell"), shell);
         Self { home, repo }
@@ -46,7 +44,6 @@ impl Machine {
         fs::remove_file(old).expect("the file should be removed");
     }
 
-    /// `nook` with `args`, in the repository.
     fn nook(&self, args: &[&str]) -> Output {
         let bin = self.home.path().join("bin").display().to_string();
         let mut nook: Command = self.home.command(env!("CARGO_BIN_EXE_nook"));

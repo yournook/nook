@@ -1,5 +1,3 @@
-//! Drawing the tabs of the dialog for a new task, and the open issues in it.
-
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
@@ -15,15 +13,14 @@ use crate::ui::{Area as _, Does, Ui};
 
 const HEIGHT: u16 = 19;
 
-/// How many of its rows are not for issues.
+/// Rows that are not for issues.
 const OTHER_ROWS: u16 = 9;
 
 const RIGHT_WIDTH: u16 = 21;
 
 const FAILURE_ROWS: usize = 6;
 
-/// Draws the two ways to start a task in `row`. `from_issue` is whether the second one
-/// is shown.
+/// `from_issue` is whether the second way is shown.
 pub(crate) fn tabs(ui: &mut Ui<'_>, mut row: Rect, from_issue: bool) {
     let theme = ui.theme();
     for (name, issues) in [(" Write it ", false), (" From a GitHub issue ", true)] {
@@ -46,7 +43,7 @@ pub(crate) fn tabs(ui: &mut Ui<'_>, mut row: Rect, from_issue: bool) {
     }
 }
 
-/// Draws the open issues in the middle of `screen`. Returns where the cursor belongs.
+/// Returns where the cursor belongs.
 pub(crate) fn draw(
     app: &App,
     form: &mut Form,
@@ -155,7 +152,7 @@ fn list(app: &App, form: &mut Form, ui: &mut Ui<'_>, mut area: Rect) {
     (picker.at, picker.first) = (at, first);
 }
 
-/// `row` with the empty column at each side, which belongs to it when it is chosen or clicked.
+/// The empty column at each side belongs to the `row` when it is chosen or clicked.
 pub(crate) fn around(row: Rect) -> Rect {
     Rect {
         x: row.x.saturating_sub(1),

@@ -1,5 +1,3 @@
-//! Recording an issue from a note in the event store.
-
 use nook_protocol::event::Event;
 
 use crate::Error;

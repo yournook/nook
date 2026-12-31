@@ -1,5 +1,3 @@
-//! `nook lead`: talk with the lead of the current project.
-
 use clap::{Args, Subcommand};
 use nook_client::text::one_line;
 use nook_client::{Address, unexpected};

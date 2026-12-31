@@ -1,4 +1,4 @@
-//! `nook task fix`: what `f` does in the terminal UI, without its dialog.
+//! What `f` does in the terminal UI, without its dialog.
 
 use nook_client as client;
 use nook_client::text::one_line;

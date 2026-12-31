@@ -25,7 +25,6 @@ fn a_new_text_comes_last_after_everything_that_was_asked_before() {
 #[test]
 fn the_first_request_alone_is_unchanged() {
     assert_eq!(requests(Some("a\n"), &[]).text("a\n"), "a\n");
-    // A retry without a text after one that had one.
     let again = requests(Some("a\n"), &[Some("b"), Some("a\n")]);
     assert_eq!(again.text("a\n"), "a\n");
     // An agent that did not have the others has to be told them.
@@ -51,7 +50,7 @@ fn a_task_that_began_without_a_prompt_has_no_first_one_that_stands_for_all() {
         run: Some(run),
     };
     let requests = Requests::of(&[part("go on", 2), part("b", 3)]);
-    // The words of the second run again. The agent must not lose what came between.
+    // The agent must not lose what came between.
     let told = requests.text("go on");
     assert!(told.contains("\n\nb\n"), "{told}");
     assert!(told.ends_with("\n## What the user asks for now\n\ngo on"));
@@ -59,7 +58,6 @@ fn a_task_that_began_without_a_prompt_has_no_first_one_that_stands_for_all() {
 
 #[test]
 fn a_text_that_a_run_only_repeats_is_there_once() {
-    // The third run has no text of its own, and the others are conversations.
     let runs = [Some("b"), Some("b"), Some("a"), Some("a"), Some("c")];
     assert_eq!(
         requests(Some("a"), &runs),

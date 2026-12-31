@@ -1,5 +1,5 @@
-//! Tests of tasks and gates that wait for space on the disk or for memory, through the binary and
-//! the daemon. They protect `docs/task-model.md#space-and-memory`.
+//! Tests of tasks and gates that wait for space on the disk or for memory. They protect
+//! `docs/task-model.md#space-and-memory`.
 
 mod common;
 
@@ -25,13 +25,11 @@ impl Project {
         Self::create(TempHome::new(), &[], &settings)
     }
 
-    /// Lets the agent of the task `id` end.
     fn go(&self, id: u64) {
         let go = self.home.path().join(format!("go-{id}"));
         fs::write(go, "").expect("the file is written");
     }
 
-    /// Waits until the field `name` of each task is as in `expected`.
     #[track_caller]
     fn wait_for_field(&self, name: &str, expected: &[Value]) {
         wait_until(LONG, || {

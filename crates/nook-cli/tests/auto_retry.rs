@@ -1,6 +1,5 @@
-//! Tests of the retries that `[retry]` allows, through the binary and the daemon, with a fake
-//! Claude Code that remembers a conversation by its ID.
-//! They protect `docs/resume.md#automatic-retries`.
+//! With a fake Claude Code that remembers a conversation by its ID. These protect
+//! `docs/resume.md#automatic-retries`.
 
 mod common;
 
@@ -12,7 +11,7 @@ use nook_protocol::event::Event;
 use nook_test_support::{Cli, wait_until, wait_until_exists};
 use serde_json::{Value, json};
 
-/// Leaves a file that the gate `test` does not let pass, and removes it when it runs again.
+/// The gate `test` does not let the file `bad` pass.
 const BAD_THEN_GOOD: &str = "if [ -e bad ]; then rm bad; echo x > added; else echo x > bad; fi";
 
 impl CliProject {
@@ -24,7 +23,7 @@ impl CliProject {
     }
 }
 
-/// Whether the agent of the second run went on in the conversation of the first one.
+/// Whether the second run went on in the conversation of the first one.
 fn goes_on(details: &Value) -> bool {
     let runs = &details["agent_runs"];
     assert!(runs[1]["session"].is_string(), "{runs}");
@@ -50,7 +49,6 @@ fn a_task_whose_gate_fails_goes_on_by_itself_in_its_conversation_and_passes() {
     assert!(told.starts_with("You go on with task 1, "), "{told}");
     assert!(told.contains("test"), "{told}");
     assert!(told.contains("\n> looked"), "{told}");
-    // The user did not write it.
     assert_eq!(passed["prompt"], Value::Null, "{passed:#}");
     let status = fixture.prints(&["status", "1"]);
     assert!(status.contains("\n  retries      1 of 2\n"), "{status}");
@@ -110,7 +108,6 @@ fn a_planned_retry_outlives_a_stopped_project_and_a_killed_daemon() {
     fixture.agent.will_fail("something broke", "");
     fixture.nook(&["run", "do it"], 0);
     wait_until(LONG, || started.exists().then_some(()).ok_or("not there"));
-    // The agent that runs comes to its end, but no other one starts.
     fixture.nook(&["project", "stop"], 0);
     fs::write(&go, "").expect("the file is written");
 

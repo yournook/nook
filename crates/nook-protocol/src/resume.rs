@@ -1,5 +1,3 @@
-//! What a resume would do for a task, and why it cannot.
-
 use serde::{Deserialize, Serialize};
 
 use crate::status::TaskDetails;
@@ -19,7 +17,6 @@ pub fn check_state(state: TaskState) -> Result<(), String> {
     Err(why.to_owned())
 }
 
-/// What the user is told who wanted to resume the task `id` in `state`, see `refuse`.
 #[must_use]
 pub fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
     let retry = "in a new conversation";
@@ -38,19 +35,18 @@ pub fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
     format!("task {id} cannot be resumed: {why}{instead}")
 }
 
-/// What a resume of a task does if the user writes nothing for it.
+/// What a resume does if the user writes nothing for it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IfResumed {
-    /// The name of the agent that has the conversation, which is not always that of the last run.
+    /// The one that has the conversation, which is not always that of the last run.
     pub agent: String,
     pub talks: bool,
-    /// What the user wrote last, if no agent got it yet. The agent gets it then.
+    /// What the user wrote last, if no agent got it yet.
     pub prompt: Option<String>,
 }
 
 impl TaskDetails {
-    /// Whether the task can be resumed now, and why if it cannot, for people. `None` if tasks in
-    /// its state never can.
+    /// `None` if tasks in its state can never be resumed.
     #[must_use]
     pub fn about_resume(&self) -> Option<String> {
         check_state(self.task.state).ok()?;
@@ -58,8 +54,7 @@ impl TaskDetails {
         Some(why_not.map_or_else(|| "yes".to_owned(), |why| format!("no, {why}")))
     }
 
-    /// Why the task cannot be resumed now, and what the user can do instead, in the words with
-    /// which the daemon refuses it. `None` if it can. The commands in it that are not from
+    /// In the words with which the daemon refuses it. The commands in it that are not from
     /// `cannot_resume` are for the machine of the daemon.
     #[must_use]
     pub fn refusal_to_resume(&self) -> Option<String> {

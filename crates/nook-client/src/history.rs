@@ -13,23 +13,22 @@ const TIME: usize = 7;
 /// The columns before the reason: those of the time, the sign, the word, and its gaps.
 const REASON: usize = 21;
 
-/// The place that the text has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Room {
-    /// Lines are broken between words to fit in it, and nothing is cut. `None` breaks none.
+    /// Lines are broken between words to fit, and nothing is cut. `None` breaks none.
     pub columns: Option<usize>,
-    /// Whether the reason of an entry is on a line of its own.
+    /// The reason of an entry is then on a line of its own.
     pub is_narrow: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
-    /// Which entry it belongs to, or comes before, counting from the very first one, also if that
-    /// is not shown. So it names the same entry once the history has more of them.
+    /// Entries are counted from the very first one, also if that is not shown. So this names the
+    /// same entry once the history has more of them.
     pub entry: usize,
     pub part: Part,
-    /// How many columns are before its reason, or before what the agent was told. Who breaks the
-    /// line goes on below that.
+    /// The columns before the reason, or before what the agent was told. Who breaks the line goes
+    /// on below that.
     pub indent: usize,
     pub text: String,
 }
@@ -96,8 +95,8 @@ pub fn of_task(id: TaskId, history: &Timeline, now: Now<'_>, room: Room) -> Vec<
     lines
 }
 
-/// `text` after `begin`, broken between words where a line gets wider than `columns`. The lines
-/// after the first one begin below the text. A longer word stays whole.
+/// The lines after the first one begin below `text`. A word that is wider than `columns` stays
+/// whole.
 fn broken(begin: &str, text: &str, columns: Option<usize>) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = begin.to_owned();

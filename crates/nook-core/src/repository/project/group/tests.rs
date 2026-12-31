@@ -7,7 +7,6 @@ use crate::repository::project::{ProjectName, Registry, unregister};
 use crate::system::paths;
 use crate::system::paths::NookDir;
 
-/// Four projects, which were added in the order `app`, `web`, `api`, `docs`.
 struct Fixture {
     nook: NookDir,
     _home: TempHome,
@@ -26,7 +25,6 @@ impl Fixture {
         Self { nook, _home: home }
     }
 
-    /// Each group as `name: its projects`.
     fn groups(&self) -> Vec<String> {
         let groups = Registry::load(&self.nook).unwrap().groups().into_iter();
         let said = groups.map(|group| {
@@ -108,7 +106,6 @@ fn a_group_whose_last_project_leaves_is_removed_and_named() {
 
     assert!(!it.text().contains("group"), "{}", it.text());
     assert_eq!(it.projects(), 4);
-    // Also when it goes to another one, or a new one takes it.
     it.add("one", &["app"]).unwrap();
     it.add("two", &["web"]).unwrap();
     let to_two = ToGroup::Existing(called("two"));
@@ -179,7 +176,6 @@ fn the_name_and_the_group_of_a_project_change_in_one_step() {
     change("API", Some(ToGroup::New(name("back")))).unwrap();
     assert_eq!(shown().as_str(), "API");
     assert_eq!(it.groups(), ["shop: app", "back: api"]);
-    // What is not given stays.
     change("Api", None).unwrap();
     assert_eq!(it.groups(), ["shop: app", "back: api"]);
     it.arrange("api", ToGroup::Existing(called("shop")))
@@ -230,7 +226,6 @@ fn what_nook_does_not_know_of_a_group_stays_and_a_group_without_a_project_is_not
     rename(&it.nook, &called("shop"), name("Shop")).unwrap();
 
     assert!(it.text().contains("color = \"red\""), "{}", it.text());
-    // Nobody sees the group `old`, so its name is free, and the next change removes it.
     assert_eq!(it.add("old", &["api"]).unwrap(), [""; 0]);
     // The new one has a random ID, which can have `g2` in it.
     assert!(!it.text().contains("[groups.g2]"), "{}", it.text());

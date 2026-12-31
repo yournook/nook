@@ -1,8 +1,3 @@
-//! The conversation with the lead of a project: its screen, and who the keys are for.
-//!
-//! The daemon has the program and the conversation. This UI asks it to start the program when the
-//! person opens the conversation, and follows its terminal.
-
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
@@ -40,20 +35,19 @@ pub(crate) enum Phase {
     Attaching,
     Typing,
     Beside,
-    /// The program has ended. The next one goes on in the conversation if it can.
+    /// The next program goes on in the conversation if it can.
     Ended,
 }
 
-/// How the way to the terminal of the lead stands. The phase stays while it is lost, so that what
-/// the user types is not taken for keys of the UI.
+/// The phase stays while the way to the terminal is lost, so that what the user types is not taken
+/// for keys of the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
-    /// It is opened once it is known how much room the terminal has.
     ToOpen(Try),
-    /// It is being opened, or nothing asked for it yet.
+    /// Also if nothing asked for it yet.
     Opening(Try),
     Open,
-    /// It broke then, although the program can still run. It is tried again a while later.
+    /// The program can still run. It is tried again a while later.
     Lost(SystemTime),
 }
 
@@ -64,7 +58,6 @@ enum Try {
     Again,
 }
 
-/// An open conversation with a lead.
 pub(crate) struct LeadTalk {
     pub(crate) number: u64,
     pub(crate) of: ProjectKey,
@@ -102,12 +95,11 @@ impl std::fmt::Debug for LeadTalk {
     }
 }
 
-/// What the daemon was asked about a lead, and in which conversation.
+/// Also in which conversation.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct AboutLead {
     pub(crate) number: u64,
-    /// What a person reads for the project, also once the conversation is not open.
     pub(crate) label: String,
     pub(crate) what: Asked,
 }
@@ -150,7 +142,7 @@ impl LeadTalk {
         (self.phase, self.way) = (Phase::Ended, Way::Opening(Try::First));
     }
 
-    /// Whether the user has to know that there is no way to its terminal now.
+    /// The user has to know it.
     pub(crate) fn is_lost(&self) -> bool {
         matches!(
             self.way,
@@ -158,7 +150,7 @@ impl LeadTalk {
         )
     }
 
-    /// Whether the user waits for it, and types to it as soon as it is there.
+    /// What the user types goes to it as soon as it is there.
     pub(crate) fn is_starting(&self) -> bool {
         matches!(self.phase, Phase::Starting | Phase::Attaching) && !self.is_lost()
     }
@@ -257,7 +249,6 @@ impl App {
                 lead.is_clearing = false;
                 let why = why_not(got);
                 self.tell(Bottom::Wrong(format!("It is not cleared: {why}")));
-                // Its project can be gone since.
                 self.fit_lead();
             }
         }
@@ -319,8 +310,8 @@ impl App {
         }
     }
 
-    /// Attaches to the terminal of the lead and gives it the size of the area where it is drawn.
-    /// Tries a lost way again from time to time.
+    /// Also gives the terminal the size of the area where it is drawn, and tries a lost way again
+    /// from time to time.
     pub(crate) fn settle_lead(&mut self) {
         let now = self.clock;
         let area = self.hits.text(Place::Agent);
@@ -353,8 +344,8 @@ impl App {
         }
     }
 
-    /// Closes the conversation of a project that is gone, and says so. What it is called can have
-    /// changed too.
+    /// Closes the conversation of a project that is gone, and says so. Its label can have changed
+    /// too.
     pub(crate) fn fit_lead(&mut self) {
         let Some(of) = self.lead.as_ref().map(|lead| lead.of.clone()) else {
             return;
@@ -426,8 +417,8 @@ impl App {
         self.to_session.push(Command::Type(bytes));
     }
 
-    /// Lets `change` change how the conversation stands, which nobody asked for right now. The key that
-    /// the user presses next must not mean something else because of that.
+    /// For a `change` that nobody asked for right now: the key that the user presses next must not
+    /// mean something else because of it.
     fn with_the_keys_kept(&mut self, change: impl FnOnce(&mut Self)) {
         let phase = |app: &Self| app.lead.as_ref().map(|lead| lead.phase.clone());
         let (typed, before) = (self.types_to_the_lead(), phase(self));
@@ -441,8 +432,8 @@ impl App {
         }
     }
 
-    /// Whether `event` is typed to a lead that is not there yet, or not anymore. A letter of it would
-    /// clear the conversation, or do something to a task on the board.
+    /// The lead is not there yet, or not anymore. A letter that is typed to it would clear the
+    /// conversation, or do something to a task on the board.
     pub(crate) fn is_typed_to_nobody(&mut self, event: &Event) -> bool {
         let is_text = match event {
             Event::Paste(_) => true,
@@ -475,7 +466,6 @@ impl App {
         true
     }
 
-    /// Passes `event` to the lead if the user types to it. Returns whether that was all.
     pub(crate) fn lead_event(&mut self, event: &Event) -> bool {
         if !self.types_to_the_lead() {
             return false;
@@ -510,7 +500,7 @@ impl App {
         }
     }
 
-    /// Does what `ctrl` with `code` does in the conversation with a lead, if that cannot be changed.
+    /// Only for what cannot be changed.
     pub(crate) fn lead_control(&mut self, code: KeyCode) {
         let Some(lead) = &mut self.lead else {
             return;
@@ -528,7 +518,7 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the conversation with a lead, if that cannot be changed.
+    /// Only for what cannot be changed.
     pub(crate) fn lead_key(&mut self, code: KeyCode) {
         let Some(lead) = &self.lead else {
             return;

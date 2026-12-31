@@ -3,10 +3,7 @@ use std::time::{Duration, Instant};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-/// Polls `condition` until it returns `Ok`, and returns that value.
-///
-/// The condition is called once immediately and then about every 10 ms. Use it
-/// instead of a fixed sleep to wait for a state.
+/// Calls `condition` at once and then about every 10 ms. Use it instead of a fixed sleep.
 #[track_caller]
 pub fn wait_until<T, E: Debug>(
     timeout: Duration,

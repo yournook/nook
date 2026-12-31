@@ -1,6 +1,5 @@
-//! Tests of a task whose pull request was merged and that cannot be closed, because Git does not
-//! remove a worktree that somebody locked. When the next try is due and what is told then is in
-//! `follow/not_closed/tests.rs`.
+//! Git does not remove a worktree that somebody locked, so the merged task cannot be closed. When
+//! the next try is due and what is told then is in `follow/not_closed/tests.rs`.
 
 use std::time::Instant;
 
@@ -14,14 +13,12 @@ use crate::service::protocol::Response;
 use crate::service::subscription::LiveTasks;
 
 impl Fixture {
-    /// Lets the time until the next try to close task 1 pass, and asks GitHub once.
     pub(super) async fn next_try(&mut self) {
         self.scheduler.close_soon(&project(), id(1));
         self.round().await;
     }
 
-    /// Task 1, whose pull request was merged, with a worktree that Git does not remove. Nook has not
-    /// heard of the merge.
+    /// Nook has not heard yet that the pull request was merged.
     async fn merged_and_locked() -> Self {
         let fixture = Self::with_pull_request("echo mine > code").await;
         fixture.lock_worktree("lock");
@@ -29,19 +26,17 @@ impl Fixture {
         fixture
     }
 
-    /// Lets Git `lock` or `unlock` the worktree of task 1.
     pub(super) fn lock_worktree(&self, how: &str) {
         let worktree = self.task().worktree;
         self.repo
             .git(&["worktree", how, worktree.to_str().unwrap()]);
     }
 
-    /// How many tries to close it failed.
     fn tries(&self) -> u32 {
         self.scheduler.unclosed().borrow().tries(&project(), id(1))
     }
 
-    /// Why task 1 needs a person, which the list has to say like the details.
+    /// The list has to say the same as the details.
     pub(super) async fn needs(&self) -> Option<NeedsYou> {
         let of_details = self.details().await.task.needs_you;
         let listed = self.scheduler.tasks(&project()).await.unwrap();
@@ -58,7 +53,6 @@ impl Fixture {
         assert!(!task.worktree.exists());
     }
 
-    /// The task is open with all that it has.
     #[track_caller]
     fn assert_open(&self) {
         let task = self.task();
@@ -89,12 +83,10 @@ fn assert_says_why(needs: Option<NeedsYou>) {
 async fn the_second_try_that_fails_says_why_until_the_obstacle_is_gone_and_the_task_is_closed() {
     let mut fixture = Fixture::merged_and_locked().await;
 
-    // This can pass by itself.
     fixture.round().await;
     fixture.assert_open();
     assert_eq!(fixture.tries(), 1);
     assert_eq!(fixture.needs().await, None);
-    // The next try has its time.
     fixture.round().await;
     assert_eq!(fixture.tries(), 1);
 
@@ -107,12 +99,10 @@ async fn the_second_try_that_fails_says_why_until_the_obstacle_is_gone_and_the_t
     fixture.next_try().await;
     fixture.assert_closed();
     assert_eq!(fixture.needs().await, None);
-    // What was known about the tries goes with the next round.
     fixture.round().await;
     assert_eq!(fixture.scheduler.unclosed().borrow().of(&project()), []);
 }
 
-/// A person removed what was in the way, or finds with this whether it is gone.
 #[tokio::test]
 async fn a_clean_that_fails_lets_nook_try_again_at_once() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -127,7 +117,6 @@ async fn a_clean_that_fails_lets_nook_try_again_at_once() {
     fixture.assert_closed();
 }
 
-/// As Merged, or the tasks that need it would wait for ever.
 #[tokio::test]
 async fn a_clean_closes_the_merged_task_as_nook_does_by_itself() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -144,7 +133,6 @@ async fn a_clean_closes_the_merged_task_as_nook_does_by_itself() {
     fixture.assert_closed();
 }
 
-/// It has a commit that the pull request does not have, so Nook does not say that it was merged.
 #[tokio::test]
 async fn a_clean_of_a_task_that_went_on_after_the_merge_is_no_merge() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -161,7 +149,6 @@ async fn a_clean_of_a_task_that_went_on_after_the_merge_is_no_merge() {
     assert_eq!(Some(head), task.commit);
 }
 
-/// Nook does not know whose work is in it then, so it neither removes it nor holds on to the task.
 #[tokio::test]
 async fn a_clean_closes_a_merged_task_whose_worktree_is_on_another_branch_and_leaves_that() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -182,7 +169,6 @@ async fn a_clean_closes_a_merged_task_whose_worktree_is_on_another_branch_and_le
     assert_eq!(Some(head), fixture.task().commit);
 }
 
-/// The tasks that need it would wait for ever for one that is cleaned.
 #[tokio::test]
 async fn a_problem_that_passes_does_not_make_a_merged_task_a_cleaned_one() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -192,7 +178,6 @@ async fn a_problem_that_passes_does_not_make_a_merged_task_a_cleaned_one() {
                    WHEN NEW.kind = 'state_changed' AND NEW.data LIKE '%\"to\":\"merged\"%'
                    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
     fixture.store().conn().execute_batch(refuses).unwrap();
-    // The first one has removed the worktree, so the second one finds none.
     for _ in 0..2 {
         let cleaned = fixture.scheduler.clean(project(), id(1)).await;
         let error = cleaned.unwrap_err();
@@ -207,7 +192,6 @@ async fn a_problem_that_passes_does_not_make_a_merged_task_a_cleaned_one() {
     assert_eq!(fixture.task().state, TaskState::Merged);
 }
 
-/// Git has no branch for the worktree until the rebase is over.
 #[tokio::test]
 async fn a_clean_in_the_middle_of_a_rebase_does_not_make_a_merged_task_a_cleaned_one() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -230,8 +214,6 @@ async fn a_clean_in_the_middle_of_a_rebase_does_not_make_a_merged_task_a_cleaned
     assert_eq!(fixture.task().state, TaskState::Merged);
 }
 
-/// Git says the same of a worktree in the middle of a rebase, so Nook does not take it for one that
-/// nobody needs. The person has to hear what to do, because no command closes the task.
 #[tokio::test]
 async fn a_merged_task_whose_worktree_has_no_branch_says_what_to_do_until_it_has_its_own_again() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -262,7 +244,6 @@ async fn a_merged_task_whose_worktree_has_no_branch_says_what_to_do_until_it_has
     fixture.assert_closed();
 }
 
-/// What is in the way can be work that only a person can judge.
 #[tokio::test]
 async fn a_clean_of_a_merged_task_removes_no_edited_copy() {
     let mut fixture = Fixture::new();
@@ -286,7 +267,6 @@ async fn a_clean_of_a_merged_task_removes_no_edited_copy() {
     fixture.assert_open();
 }
 
-/// Nook and a person can close it at the same time. Neither sees the other as what is in the way.
 #[tokio::test]
 async fn whoever_closes_the_task_second_waits_for_the_first() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -296,10 +276,8 @@ async fn whoever_closes_the_task_second_waits_for_the_first() {
     fixture.round().await;
     assert_eq!(fixture.tries(), 0);
     fixture.assert_open();
-    // It is closed soon, so nobody has to do anything about it.
     assert_eq!(fixture.needs().await, None);
 
-    // The person waits for a while before the answer is that it goes on.
     let asked = Instant::now();
     let refused = fixture.scheduler.clean(project(), id(1)).await;
     let error = refused.unwrap_err();
@@ -311,7 +289,6 @@ async fn whoever_closes_the_task_second_waits_for_the_first() {
     fixture.assert_closed();
 }
 
-/// Whatever refused it, also before Nook looked at the worktree.
 #[tokio::test]
 async fn a_clean_that_the_settings_refuse_lets_nook_try_again_at_once() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -327,7 +304,6 @@ async fn a_clean_that_the_settings_refuse_lets_nook_try_again_at_once() {
     fixture.assert_closed();
 }
 
-/// Then every answer of GitHub is the first one about the merge.
 #[tokio::test]
 async fn a_merge_that_cannot_be_recorded_does_not_make_nook_try_each_minute() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -349,7 +325,6 @@ async fn a_merge_that_cannot_be_recorded_does_not_make_nook_try_each_minute() {
     assert_says_why(fixture.needs().await);
 }
 
-/// The times are only in the memory of the daemon that ended.
 #[tokio::test]
 async fn a_new_daemon_tries_at_once_and_does_not_hide_that_the_task_is_open() {
     let mut fixture = Fixture::merged_and_locked().await;
@@ -376,14 +351,12 @@ async fn a_new_daemon_tries_at_once_and_does_not_hide_that_the_task_is_open() {
     fixture.assert_closed();
 }
 
-/// The first try takes away nothing that a person was told, and tells nothing that goes away again.
 #[tokio::test]
 async fn who_follows_the_project_never_sees_a_task_that_needs_a_person_for_a_moment() {
     let mut fixture = Fixture::merged_and_locked().await;
     let scheduler = fixture.scheduler.clone();
     let mut follows = scheduler.subscribe(project(), None).await.unwrap();
     let mut live = LiveTasks::default();
-    // Whether the task needs a person after each message, until one of them is `last`.
     let mut heard = async |last: fn(&Response) -> bool| {
         let mut needs = Vec::new();
         loop {

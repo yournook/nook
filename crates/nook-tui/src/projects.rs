@@ -1,5 +1,4 @@
-//! The list of projects: which side has the keys, what its keys and the mouse do,
-//! and where a task began to need the user.
+//! The list of projects, its keys, and where a task began to need the user.
 
 use nook_protocol::board::Group;
 
@@ -15,20 +14,17 @@ use crate::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-/// How wide the list is, with its rule at the right edge.
+/// The list with its rule at the right edge.
 pub(crate) const LIST_WIDTH: u16 = 22;
 
-/// The width from which the list stands beside the board. Below it, the list is
-/// over the board while it has the keys.
+/// Below this width, the list is over the board while it has the keys.
 pub(crate) const DOCK_WIDTH: u16 = 118;
 
-/// What the list of projects remembers apart from the projects.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectList {
     hidden: bool,
-    /// Whether the screen was wide enough to have the list beside the board the
-    /// last time it was drawn.
+    /// Whether the list had room beside the board the last time the screen was drawn.
     pub(crate) is_wide: bool,
     pub(crate) scroll: usize,
 }
@@ -43,17 +39,15 @@ impl Default for ProjectList {
     }
 }
 
-/// What is going on in the projects other than the shown one.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Elsewhere {
     pub(crate) waiting: usize,
-    /// Whether a task began to need the user in one of them since its board was
-    /// last open.
+    /// Whether a task began to need the user there since its board was last open.
     pub(crate) is_marked: bool,
 }
 
 impl App {
-    /// Whether the keys go to the list of projects. With no project, they always do.
+    /// With no project, the list always has the keys.
     pub(crate) fn list_has_keys(&self) -> bool {
         self.choosing.is_some() || self.spaces.is_empty()
     }
@@ -62,8 +56,6 @@ impl App {
         self.projects.is_wide && (!self.projects.hidden || self.spaces.is_empty())
     }
 
-    /// Whether the list is drawn: beside the board, or over it while it has the
-    /// keys.
     pub(crate) fn shows_the_list(&self) -> bool {
         self.is_docked() || (!self.projects.is_wide && self.list_has_keys())
     }
@@ -84,9 +76,8 @@ impl App {
         elsewhere
     }
 
-    /// Whether the board with the tasks of `project` is open: it is shown, and the keys are
-    /// on the board or on the list that was left from this board. A task that begins to
-    /// need the user there is seen at once. A board that the user may only pass is not open.
+    /// While the list has the keys, the board that was left for it is open. A board that the user
+    /// may only pass is not.
     pub(crate) fn is_open(&self, project: &ProjectKey) -> bool {
         if self.passes_the_board() {
             return false;
@@ -97,12 +88,9 @@ impl App {
         is_shown && spaces.any(|space| space.project == *project)
     }
 
-    /// Whose board is open and which groups of its machine are folded, if that is not as it was
-    /// the last time. While the list has the keys, it is the board that was left for the list, so
-    /// that moving past a project does not count.
-    ///
-    /// Another card of the same group does not count either, so that moving over its board
-    /// writes nothing. [`Self::open_at_the_end`] tells the last one.
+    /// Whose board is open and which groups are folded, if that is not as it was the last time.
+    /// While the list has the keys, the board that was left for it counts. Another card of the same
+    /// group does not count, so that moving over its board writes nothing.
     pub(crate) fn newly_open(&mut self) -> Option<(MachineId, Last)> {
         if self.spaces.is_empty() {
             return None;
@@ -140,7 +128,7 @@ impl App {
     }
 
     /// What [`Self::newly_open`] gave last, and the same with the project of the card that is
-    /// chosen now on the board of the group, if that is another one.
+    /// chosen now, if that is another one.
     pub(crate) fn open_at_the_end(&self) -> Option<(MachineId, &Last, Last)> {
         let (machine, told) = self.told_open.as_ref()?;
         let (machine, id) = (*machine, told.group.clone()?);
@@ -171,8 +159,7 @@ impl App {
         self.look_at_the_board();
     }
 
-    /// Takes the marks of the projects on the board away if the board has the keys. One that
-    /// the user may only pass keeps them for now.
+    /// A board that the user may only pass keeps its marks for now.
     pub(crate) fn look_at_the_board(&mut self) {
         if self.choosing.is_some() || self.passes_the_board() {
             return;
@@ -186,8 +173,7 @@ impl App {
         }
     }
 
-    /// Hides the list that stands beside the board, or shows it. Where
-    /// the list can only be over the board, it gives the keys to it.
+    /// Where the list can only be over the board, it gives the keys to it.
     pub(crate) fn switch_the_list(&mut self) {
         if self.projects.is_wide {
             self.projects.hidden = !self.projects.hidden;
@@ -210,12 +196,8 @@ impl App {
         }
     }
 
-    /// Does what `ctrl` with `code` does on the board and in the list, if that cannot be changed: a
-    /// digit shows the group or the project with that number, and the keys stay where they are.
-    /// `typed` are the digits that came just before, also with ctrl.
-    ///
-    /// Without exact keys, a digit does nothing: other keys arrive as one, such as `ctrl+/` as
-    /// `ctrl+7`.
+    /// Without exact keys, a digit does nothing, because other keys arrive as one, such as `ctrl+/`
+    /// as `ctrl+7`.
     pub(crate) fn projects_control(&mut self, code: KeyCode, typed: Option<Digits>) {
         if let KeyCode::Char(digit @ '0'..='9') = code
             && self.keyboard == Keyboard::Exact
@@ -242,15 +224,12 @@ impl App {
         }
     }
 
-    /// Hides the list while it has the keys. Where it is over the board, it is only closed, which
-    /// `enter` does too.
+    /// Where the list is over the board, it is only closed.
     pub(crate) fn hide_the_list(&mut self) {
         self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
         self.give_the_board_the_keys();
     }
 
-    /// Goes back to what was shown before the list got the keys, and gives the keys to
-    /// its board. If that is gone, what is shown stays.
     fn go_back(&mut self) {
         if let Some(before) = self.choosing.clone() {
             self.show_entry(&before);
@@ -258,9 +237,7 @@ impl App {
         self.give_the_board_the_keys();
     }
 
-    /// Shows the next project, going round, that has a task that needs the user, and
-    /// chooses its first one, or its last one if `forward` is false. Returns whether
-    /// there is such a project.
+    /// Chooses the last such task if `forward` is false. Returns whether there is such a project.
     pub(crate) fn go_to_a_project_that_needs_you(&mut self, forward: bool) -> bool {
         let places = (0..self.spaces.len()).collect();
         let found = around(places, Some(self.spaces.position()), forward)
@@ -285,8 +262,7 @@ impl App {
         true
     }
 
-    /// Does what `key` does while the list has the keys, if that cannot be changed. `typed` are the
-    /// digits that came just before.
+    /// Does what a key does that cannot be changed.
     pub(crate) fn projects_key(&mut self, key: KeyEvent, typed: Option<Digits>) {
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return;
@@ -299,8 +275,8 @@ impl App {
         }
     }
 
-    /// Does `action` while the list has the keys. Returns whether it is one of its own. The others
-    /// that work there are not about a task, so that none can act on one.
+    /// Returns whether `action` is one of the list. The others that work there are not about a
+    /// task, so that none can act on one.
     pub(crate) fn projects_does(&mut self, action: KeyAction) -> bool {
         match action {
             KeyAction::Down => self.show_nearby(1),
@@ -325,7 +301,6 @@ impl App {
                 let machine = self.spaces.shown().project.machine;
                 self.open_project_form(Change::Add(machine));
             }
-            // Without a project, no dialog opens about one.
             KeyAction::EditProject => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Rename(project),

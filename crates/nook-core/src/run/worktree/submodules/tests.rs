@@ -19,8 +19,8 @@ use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 
-/// A worktree of a repository with the submodule `sub`, which has the submodule `inner`. Both are
-/// filled in, and their remotes are the directories `outer` and `inner`.
+/// The submodule `sub` has the submodule `inner`. Both are filled in, and their remotes are the
+/// directories `outer` and `inner`.
 struct Fixture {
     home: TempHome,
     nook: NookDir,
@@ -36,7 +36,6 @@ impl Fixture {
         Self::in_home(home)
     }
 
-    /// With the files that are in `home` already.
     fn in_home(home: TempHome) -> Self {
         Self {
             nook: NookDir::new(home.nook_dir()),
@@ -74,8 +73,8 @@ impl Fixture {
         fixture
     }
 
-    /// One whose submodules are shallow and are filled in again, at commits that are not the tip
-    /// of a branch of their remotes. The repository itself has none of them filled in.
+    /// The submodules are shallow and are filled in again, at commits that are not the tip of a
+    /// branch of their remotes.
     fn shallow() -> Self {
         let begins = ["worktree with shallow submodules"];
         let (home, _) = TempHome::copy_of(&begins, || Self::fill_shallow().home);
@@ -117,7 +116,6 @@ impl Fixture {
         fixture
     }
 
-    /// What the submodules have checked out, as after a setup that has just filled them in.
     fn checked_out(&self) -> Vec<String> {
         let commits = SUBMODULES.map(|sub| self.git(sub, &["rev-parse", "HEAD"]));
         commits.into()
@@ -127,7 +125,6 @@ impl Fixture {
         Seen::now(&self.nook, &self.worktree, self.path("index")).unwrap()
     }
 
-    /// What a setup brought in if there was no repository before it.
     fn named(&self) -> BTreeSet<String> {
         let nothing = Seen {
             modules: PathBuf::new(),
@@ -136,8 +133,6 @@ impl Fixture {
         self.seen().brought_since(&nothing)
     }
 
-    /// Clones `from` as a setup does for a submodule, and makes a commit in there that only a
-    /// branch has.
     fn clone_to_modules(&self, from: &Path, name: &str) -> String {
         let place = self.git_dir_of(".").join(MODULES).join(name);
         let files = self.path(&format!("files of {name}"));
@@ -151,7 +146,7 @@ impl Fixture {
         commit
     }
 
-    /// Empties the submodule in `sub`, so that the repository of that can be moved. Returns it.
+    /// Empties the submodule in `sub`, so that the repository of that can be moved.
     fn without_inner(&self) -> PathBuf {
         let repository = self.git_dir_of("sub");
         self.git("sub", &["submodule", "--quiet", "deinit", "--all"]);
@@ -161,7 +156,6 @@ impl Fixture {
         repository
     }
 
-    /// Lets the repository `git_dir` take objects from the directories `lines` too.
     fn borrow(&self, git_dir: &Path, lines: &str) -> PathBuf {
         assert!(git_dir.starts_with(self.home.path().canonicalize().unwrap()));
         let file = git_dir.join("objects").join(ALTERNATES);
@@ -180,7 +174,6 @@ impl Fixture {
         self.home.path().join(name)
     }
 
-    /// Git in the directory `dir` of the worktree.
     fn git(&self, dir: &str, args: &[&str]) -> String {
         git(&self.worktree.join(dir), args)
     }
@@ -189,13 +182,12 @@ impl Fixture {
         self.git(dir, &["rev-parse", "--absolute-git-dir"]).into()
     }
 
-    /// What a refusal ends with that names the last way out.
     fn give_up(&self) -> String {
         let git = TaskGit::open(&self.worktree, self.path("index")).unwrap();
         give_up(git.common_dir(), &self.worktree)
     }
 
-    /// A commit in the submodule `sub` that has no name there.
+    /// The commit has no name in the submodule.
     fn commit(&self, sub: &str, message: &str) -> String {
         self.git(
             sub,
@@ -203,7 +195,6 @@ impl Fixture {
         )
     }
 
-    /// A commit in the submodule `sub` that only a branch there has.
     fn on_a_branch(&self, sub: &str) -> String {
         let commit = self.commit(sub, "on a branch");
         self.git(sub, &["update-ref", "refs/heads/mine", &commit]);
@@ -224,7 +215,6 @@ impl Fixture {
         self.check_after(&[])
     }
 
-    /// As if the setup had brought in the commits `before`.
     fn check_after(&self, before: &[String]) -> Result<(), String> {
         let git = TaskGit::open(&self.worktree, self.path("index")).unwrap();
         let submodules = git.submodules().unwrap();
@@ -236,7 +226,6 @@ impl Fixture {
         self.check().unwrap_err()
     }
 
-    /// Asserts that the worktree stays because `whose` has the `commit`.
     fn keeps(&self, whose: &str, commit: &str) {
         let error = self.refused();
         let worktree = self.worktree.display();
@@ -256,8 +245,6 @@ impl Fixture {
         list.contains("refs/heads/worktree")
     }
 
-    /// Runs `command`, which a message names, somewhere else than in the worktree. Returns what it
-    /// prints.
     fn follow(&self, command: &str, branch: &str) -> String {
         let command = command.replace("<remote>", "origin");
         let command = command.replace("<branch>", branch);
@@ -312,8 +299,8 @@ fn each_name_of_a_commit_that_is_only_in_a_submodule_keeps_the_worktree() {
 }
 
 impl Fixture {
-    /// Leaves the directory `dir` of the worktree as `git merge --autostash` does until the merge
-    /// is committed. Returns the commit with the changes.
+    /// Leaves what `git merge --autostash` leaves until the merge is committed. Returns the commit
+    /// with the changes.
     fn put_aside(&self, dir: &str) -> String {
         let new = self.worktree.join(dir).join("new");
         fs::write(&new, "mine\n").unwrap();
@@ -340,13 +327,11 @@ fn what_git_put_aside_keeps_the_worktree_until_the_stash_has_it() {
     let only = format!("only the commit {commit} has them");
     let error = fixture.refused();
     assert!(error.contains(&only), "{error}");
-    // What it says helps, and the stash stays with the repository.
     fixture.git(".", &["merge", "--quit"]);
     assert_eq!(fixture.repo.git(&["rev-parse", "stash"]), commit);
     fixture.check().unwrap();
 }
 
-/// Whoever cleans, drops, or merges hears what is wrong and what to do.
 #[test]
 fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_deletes_it() {
     let fixture = Fixture::new();
@@ -375,7 +360,6 @@ fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_delete
         let damaged = format!("the file {} is empty or damaged", file.display());
         assert!(says.contains(&damaged), "{says}");
 
-        // What it says helps, wherever the person is.
         let between = |from: &str, to: &str| {
             let (_, rest) = says.split_once(from).unwrap();
             rest.split_once(to).unwrap().0.to_owned()
@@ -518,8 +502,6 @@ fn a_shallow_submodule_that_the_setup_filled_in_does_not_keep_the_worktree() {
     assert!(!fixture.is_listed());
 }
 
-/// The start of a task can have the work of another agent. A pull request can also be merged
-/// although nobody has pushed the commit in the submodule.
 #[test]
 fn a_commit_that_only_the_repository_names_for_a_submodule_proves_nothing() {
     let fixture = Fixture::shallow();
@@ -553,7 +535,6 @@ fn a_commit_that_only_the_repository_names_for_a_submodule_proves_nothing() {
     }
     refused("sub", &outer);
 
-    // The outer one is somewhere else, but not the one that it names.
     fixture.git("sub", &["update-ref", "refs/remotes/origin/mine", &outer]);
     refused("sub/inner", &inner);
     fixture.git(
@@ -570,7 +551,6 @@ fn what_the_setup_brought_in_proves_all_that_it_leads_to_and_nothing_else() {
     let old = fixture.commit("sub", "old");
     let new = git(&["commit-tree", "HEAD^{tree}", "-p", &old, "-m", "new"]);
     git(&["update-ref", "refs/heads/mine", &new]);
-    // The other one can be the whole history.
     assert_eq!(fixture.named(), BTreeSet::from([new.clone()]));
     fixture.check_after(std::slice::from_ref(&new)).unwrap();
     fixture.check_after(&[old]).unwrap_err();
@@ -598,26 +578,22 @@ fn only_what_has_a_name_and_no_remote_is_named() {
         assert_eq!(fixture.named(), expected);
     }
 
-    // Nobody can tell what is in this one.
     fs::remove_file(fixture.git_dir_of("sub").join("logs/HEAD")).unwrap();
     let named = fixture.named();
     assert_eq!(named.len(), 2);
     assert!(named.is_subset(&expected));
 }
 
-/// A person can work in it after a setup that failed, and also while the next one runs.
 #[test]
 fn a_repository_that_was_there_before_the_setup_has_nothing_from_it() {
     let fixture = Fixture::new();
     let before = fixture.seen();
     let commit = fixture.on_a_branch("sub");
     assert_eq!(fixture.seen().brought_since(&before), BTreeSet::new());
-    // Another one that is new counts all the same.
     let brought = fixture.clone_to_modules(&fixture.path("inner"), "new");
     let expected = BTreeSet::from([brought.clone()]);
     assert_eq!(fixture.seen().brought_since(&before), expected);
 
-    // The setup merges what it brings with what was there.
     let before = fixture.seen();
     let merge = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-p", "mine"];
     let merge = fixture.git("sub", &[&merge[..], &["-m", "merge"]].concat());
@@ -628,7 +604,6 @@ fn a_repository_that_was_there_before_the_setup_has_nothing_from_it() {
     assert!(!error.contains(&commit), "{error}");
 }
 
-/// Such as something staged, which a setup can take away again.
 #[test]
 fn nothing_is_from_a_setup_if_nobody_can_tell_what_was_there_before_it() {
     let fixture = Fixture::new();
@@ -640,20 +615,16 @@ fn nothing_is_from_a_setup_if_nobody_can_tell_what_was_there_before_it() {
     fixture.clone_to_modules(&fixture.path("inner"), "new");
     assert_eq!(fixture.seen().brought_since(&before), BTreeSet::new());
 
-    // Nobody can tell after it what is in the old one, which the new one can have, too.
     let before = fixture.seen();
     fixture.clone_to_modules(&fixture.path("inner"), "newer");
     fs::remove_file(fixture.git_dir_of("sub").join("logs/HEAD")).unwrap();
     assert_eq!(fixture.seen().brought_since(&before), BTreeSet::new());
 
-    // Not even the list can be read.
     let pointer = fixture.worktree.join("sub/.git");
     fs::write(pointer, "gitdir: nowhere\n").unwrap();
     Seen::now(&fixture.nook, &fixture.worktree, fixture.path("index")).unwrap_err();
 }
 
-/// The temporary files of the task go, so a commit that is only there and in a submodule is still
-/// theirs once the setup has copied the submodule, and still of the setup if that brought it.
 #[test]
 fn a_remote_in_the_directory_of_nook_says_nothing_about_what_the_setup_brought() {
     let fixture = Fixture::new();
@@ -679,14 +650,12 @@ fn a_repository_that_the_setup_moves_or_copies_is_not_from_it() {
     let fixture = Fixture::new();
     let modules = fixture.git_dir_of(".").join(MODULES);
     let before = fixture.seen();
-    // A person makes it while the setup runs.
     fixture.on_a_branch("sub");
     fixture.clone_to_modules(&modules.join("sub"), "copy");
     let new = fixture.clone_to_modules(&fixture.path("inner"), "new");
     let brought = fixture.seen().brought_since(&before);
     assert_eq!(brought, BTreeSet::from([new]), "the copy has theirs, too");
 
-    // It had the commit already, and forgets it.
     let fixture = Fixture::new();
     let modules = fixture.git_dir_of(".").join(MODULES);
     fixture.on_a_branch("sub");
@@ -704,7 +673,6 @@ fn a_repository_that_the_setup_moves_or_copies_is_not_from_it() {
     assert_eq!(fixture.seen().brought_since(&before), BTreeSet::new());
 }
 
-/// Nook lists one in a submodule only if a commit names that, so it can have been there before.
 #[test]
 fn only_a_repository_where_git_puts_those_of_submodules_is_from_the_setup() {
     let fixture = Fixture::new();
@@ -717,7 +685,6 @@ fn only_a_repository_where_git_puts_those_of_submodules_is_from_the_setup() {
     assert_eq!(fixture.named(), BTreeSet::new());
 }
 
-/// The teardown can delete those, and then nobody can push a commit that somebody makes meanwhile.
 #[test]
 fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_helps() {
     for from in ["temporary", "submodule", "outside"] {
@@ -740,7 +707,6 @@ fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_help
                 .collect::<Vec<_>>(),
         );
         if from == "submodule" {
-            // It has a reflog, and a remote that has everything.
             fs::create_dir_all(lender.join("logs")).unwrap();
             fs::write(lender.join("logs/HEAD"), "").unwrap();
             let outer = fixture.path("outer");
@@ -785,7 +751,6 @@ fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_help
     }
 }
 
-/// The teardown can delete those, and with them a commit that somebody makes meanwhile.
 #[test]
 fn a_repository_that_is_with_the_temporary_files_is_refused() {
     for part in ["", "objects"] {
@@ -824,7 +789,6 @@ fn a_repository_that_is_with_the_temporary_files_is_refused() {
     }
 }
 
-/// Its refs are gone with the repository, wherever its objects are.
 #[test]
 fn a_repository_that_goes_without_its_objects_does_not_stay() {
     let home = TempHome::new();
@@ -858,7 +822,6 @@ fn every_directory_with_objects_is_found_as_git_does() {
     let both = [one.clone(), two.clone()];
     assert_eq!(objects_of(&home.join("one")).unwrap(), both);
     assert!(whole());
-    // Through the second one, and that names the first one again.
     names(&two, &format!("{}\n{}\n", one.display(), three.display()));
     let all = [one.clone(), two.clone(), three.clone()];
     assert_eq!(objects_of(&home.join("one")).unwrap(), all);
@@ -873,7 +836,6 @@ fn every_directory_with_objects_is_found_as_git_does() {
     objects_of(&home.join("none")).unwrap_err();
 }
 
-/// A person may not push to the library, or has no reason to if nobody touched the submodule.
 #[test]
 fn what_the_refusal_says_helps_in_a_shallow_submodule_with_and_without_a_push() {
     let fixture = Fixture::shallow();
@@ -895,7 +857,6 @@ fn what_the_refusal_says_helps_in_a_shallow_submodule_with_and_without_a_push() 
     fixture.follow(&fetch, "theirs");
     fixture.check_after(&before).unwrap();
 
-    // The settings of its repository name the files, which are gone.
     fs::remove_dir_all(fixture.worktree.join("sub/inner")).unwrap();
     let error = fixture.refused();
     assert!(error.contains(&before[1]), "{error}");
@@ -904,7 +865,6 @@ fn what_the_refusal_says_helps_in_a_shallow_submodule_with_and_without_a_push() 
     fixture.check().unwrap();
 }
 
-/// The names of the refs of the remote `a/b` look like those of the remote `a`.
 #[test]
 fn a_remote_whose_name_begins_with_that_of_another_one_proves_nothing_for_it() {
     let fixture = Fixture::new();
@@ -930,7 +890,6 @@ fn a_remote_whose_name_begins_with_that_of_another_one_proves_nothing_for_it() {
 
     set_url("a/b", &outside);
     fixture.check().unwrap();
-    // It can also be the branch `b/mine` of the other one.
     set_url("a", &inside);
     fixture.keeps("the submodule sub", &commit);
 }
@@ -946,7 +905,6 @@ fn a_commit_that_a_remote_has_can_be_found_again() {
     }
 }
 
-/// The names of the refs are those of remotes, but nothing says that there is such a remote.
 #[test]
 fn a_remote_that_is_not_there_or_goes_with_the_worktree_proves_nothing() {
     let fixture = Fixture::new();
@@ -960,7 +918,6 @@ fn a_remote_that_is_not_there_or_goes_with_the_worktree_proves_nothing() {
     fixture.keeps(whose, &commit);
 
     let git_dir = fixture.git_dir_of(".");
-    // Nook deletes the temporary files of the task right after the worktree.
     let temporary = fixture.keeper();
     let temporary = task_dir::create(temporary.nook, temporary.project, temporary.id).unwrap();
     let outside = fixture.path("backup");
@@ -982,7 +939,6 @@ fn a_remote_that_is_not_there_or_goes_with_the_worktree_proves_nothing() {
         }
     }
 
-    // A push went to another address.
     let inside = git_dir.join("backup");
     let inside = inside.to_str().unwrap();
     git(&["config", "remote.backup.pushurl", inside]);
@@ -990,7 +946,6 @@ fn a_remote_that_is_not_there_or_goes_with_the_worktree_proves_nothing() {
     git(&["config", "--unset", "remote.backup.pushurl"]);
     fixture.check().unwrap();
 
-    // One of its addresses goes.
     git(&["config", "--add", "remote.backup.url", inside]);
     fixture.keeps(whose, &commit);
 }
@@ -1062,12 +1017,10 @@ fn only_an_address_that_leads_somewhere_else_is_elsewhere() {
         ("going", "link"),
         ("going/there", "b/.git"),
         ("going/there", "c"),
-        // Its branch is not there yet, or it is broken.
         ("nowhere", "h/HEAD"),
     ] {
         symlink(home.join(to), home.join(link)).unwrap();
     }
-    // Git follows it.
     let pointer = format!("gitdir: {}\n", home.join("going/there").display());
     for file in ["d/.git", "e"] {
         fs::write(home.join(file), &pointer).unwrap();
@@ -1096,17 +1049,14 @@ fn only_an_address_that_leads_somewhere_else_is_elsewhere() {
         (at("gone"), false),
         (relative, false),
         ("./a:b".to_owned(), false),
-        // It is not clear which one Git uses if a file is there.
         (at("d"), false),
         (at("e"), false),
-        // Git goes on where a directory is no repository.
         (at("f"), true),
         (at("g"), true),
         (at("h"), false),
         // Git reads this as `ab`, but only with a protocol.
         (at("a%62"), true),
         (format!("file://{}", at("a%62")), false),
-        // A program takes the rest.
         ("codecommit::eu-west-1://library".to_owned(), true),
         ("gcrypt::https://example.com/library".to_owned(), true),
         (format!("gcrypt::{}", at("stays")), false),
@@ -1124,7 +1074,6 @@ fn only_an_address_that_leads_somewhere_else_is_elsewhere() {
 fn a_commit_that_a_submodule_of_the_repository_has_can_be_found_again() {
     let fixture = Fixture::new();
     fixture.fill_in(fixture.repo.path());
-    // It has no commit that could be read, and is one more to look at.
     let broken = fixture.repo.path().join(".git/modules/broken");
     fs::create_dir_all(broken.join("objects")).unwrap();
     for sub in SUBMODULES {
@@ -1137,7 +1086,6 @@ fn a_commit_that_a_submodule_of_the_repository_has_can_be_found_again() {
             &own,
             &[&bring[..], &[from.to_str().unwrap(), "mine"]].concat(),
         );
-        // Git deletes it there some day, because nothing names it.
         fixture.keeps(&whose, &commit);
 
         git(&own, &["branch", "theirs", &commit]);
@@ -1148,7 +1096,6 @@ fn a_commit_that_a_submodule_of_the_repository_has_can_be_found_again() {
         let before = git(&own, &["rev-parse", "HEAD"]);
         git(&own, &["checkout", "--quiet", "--detach", &commit]);
         fixture.check().unwrap();
-        // Its reflog forgets.
         git(&own, &["checkout", "--quiet", "--detach", &before]);
         fixture.keeps(&whose, &commit);
         fixture.git(sub, &["update-ref", "-d", "refs/heads/mine"]);
@@ -1172,7 +1119,6 @@ fn each_commit_has_to_be_somewhere_else() {
     bring("sub/inner");
     fixture.check().unwrap();
 
-    // One of two in the same submodule.
     let other = fixture.commit("sub", "another one");
     fixture.git("sub", &["update-ref", "refs/heads/other", &other]);
     let error = fixture.refused();
@@ -1207,7 +1153,7 @@ fn a_submodule_that_has_its_repository_in_itself_is_looked_at() {
         fixture.worktree.join("sub"),
         fixture.git_dir_of(".").join(MODULES),
     );
-    // As when somebody cloned it by hand. The one in it is in its Git directory.
+    // A submodule looks like this when somebody cloned it by hand.
     fs::remove_file(sub.join(".git")).unwrap();
     fs::rename(modules.join("sub"), sub.join(".git")).unwrap();
     fs::write(sub.join("inner/.git"), "gitdir: ../.git/modules/inner\n").unwrap();
@@ -1226,7 +1172,6 @@ fn a_submodule_that_has_its_repository_in_itself_is_looked_at() {
         fixture.git(name, &["update-ref", "-d", "refs/heads/mine"]);
     }
 
-    // The files of the inner one go, and its repository stays.
     let commit = fixture.on_a_branch("sub/inner");
     let repository = fixture.git_dir_of("sub/inner");
     fs::remove_dir_all(sub.join("inner")).unwrap();
@@ -1240,7 +1185,6 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     let modules = fixture.git_dir_of(".").join(MODULES);
     let commit = fixture.on_a_branch("sub");
     fixture.git(".", &["submodule", "--quiet", "deinit", "--force", "sub"]);
-    // The name of a submodule can have slashes.
     let place = modules.join("libs/some/sub");
     fs::create_dir_all(place.parent().unwrap()).unwrap();
     fs::rename(modules.join("sub"), &place).unwrap();
@@ -1256,7 +1200,6 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     git(&["update-ref", "-d", "refs/heads/mine"]);
     fixture.check().unwrap();
 
-    // Nobody compares its index with anything else.
     let blob = git(&["hash-object", "-w", "HEAD"]);
     let entry = format!("100644,{blob},file");
     git(&["update-index", "--cacheinfo", &entry]);
@@ -1268,18 +1211,15 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
         fixture.give_up()
     );
     assert!(error.ends_with(&says), "{error}");
-    // One that cannot be looked up can have staged changes too.
     let index = place.join("index");
     fs::remove_file(&index).unwrap();
     symlink("index", &index).unwrap();
     let error = fixture.refused();
     let says = format!("could not find out whether {} is there", index.display());
     assert!(error.contains(&says), "{error}");
-    // As in a clone in which nothing was ever checked out.
     fs::remove_file(&index).unwrap();
     fixture.check().unwrap();
 
-    // Only the link goes with the worktree.
     let aside = fixture.path("aside");
     fs::rename(&place, &aside).unwrap();
     symlink(&aside, &place).unwrap();
@@ -1287,7 +1227,6 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     fixture.check().unwrap();
 }
 
-/// A repository has a directory with this name, too.
 #[test]
 fn a_submodule_can_be_called_objects() {
     let fixture = Fixture::new();
@@ -1354,7 +1293,6 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
         fs::write(&pointer, "gitdir: nowhere\n").unwrap();
         refused();
         fs::remove_file(&pointer).unwrap();
-        // Git alone would take the repository around it.
         fs::create_dir(&pointer).unwrap();
         refused();
         fs::remove_dir(&pointer).unwrap();
@@ -1415,14 +1353,12 @@ fn only_what_is_certain_is_for_a_person() {
     fs::rename(&elsewhere, &objects).unwrap();
     fixture.check().unwrap();
 
-    // Git fails, and that can be over in a moment.
     let broken = git_dir.join("refs/heads/broken");
     fs::write(&broken, format!("{}\n", "c0de".repeat(10))).unwrap();
     assert!(!is_for_a_person("git rev-list "));
     fs::remove_file(&broken).unwrap();
-    // A link to itself cannot be read, also by root. Git is silent about the first two.
+    // Git is silent about the first two of these.
     fixture.git("sub", &["update-ref", "refs/heads/other", "HEAD"]);
-    // In the other format, everything is in there.
     fs::create_dir(git_dir.join("reftable")).unwrap();
     fs::write(git_dir.join("reftable/tables.list"), "").unwrap();
     for name in [
@@ -1445,7 +1381,6 @@ fn only_what_is_certain_is_for_a_person() {
     assert!(!is_for_a_person("git diff-index "));
     fs::rename(&aside, &index).unwrap();
 
-    // Others can have the commit, but not every one of them can be asked.
     fixture.on_a_branch("sub");
     assert!(is_for_a_person("has the commit "));
     let other = fixture.repo.path().join(".git/modules/sub");
@@ -1462,7 +1397,6 @@ fn only_what_is_certain_is_for_a_person() {
     assert!(is_for_a_person("has the commit "));
 }
 
-/// The start of a task notes them, and a commit that they lead to is not lost.
 #[test]
 fn what_leads_to_no_commit_is_told_from_what_cannot_be_read() {
     let fixture = Fixture::new();
@@ -1481,7 +1415,6 @@ fn what_leads_to_no_commit_is_told_from_what_cannot_be_read() {
     found(&[&head]).unwrap_err();
 }
 
-/// Git looks for `.git` in it first, and what is there can be another repository.
 #[test]
 fn a_repository_is_not_clear_if_a_place_before_it_cannot_be_looked_at() {
     let home = TempHome::new();
@@ -1490,7 +1423,6 @@ fn a_repository_is_not_clear_if_a_place_before_it_cannot_be_looked_at() {
     let found = || repository_at(bare.to_str().unwrap());
     assert_eq!(found(), Some(bare.clone()));
 
-    // A link to itself cannot be followed, also by root.
     symlink(".git", bare.join(".git")).unwrap();
 
     assert_eq!(found(), None);
@@ -1541,7 +1473,6 @@ fn no_program_of_a_submodule_runs_and_nothing_is_fetched() {
     let _ = fs::remove_file(&ran);
     fixture.keeps("the submodule sub", &commit);
     assert!(!ran.exists());
-    // What the setup brought in is looked for in there, too.
     fixture.check_after(&fixture.checked_out()).unwrap_err();
     fixture.named();
     assert!(!ran.exists());
@@ -1561,7 +1492,6 @@ fn no_program_of_a_submodule_runs_and_nothing_is_fetched() {
 #[test]
 fn a_commit_in_a_submodule_keeps_a_worktree_whose_directory_is_gone() {
     let fixture = Fixture::new();
-    // Another worktree, a file, and a directory that is none do not matter.
     let other = fixture.path("other");
     let add = ["worktree", "add", "--quiet", other.to_str().unwrap()];
     fixture.repo.git(&add);
@@ -1597,7 +1527,6 @@ fn a_commit_in_a_submodule_keeps_a_worktree_whose_directory_is_gone() {
     assert_eq!(git(&sub, &["rev-parse", "theirs"]), theirs);
 }
 
-/// As on a full disk, where the worktree cannot be moved away first.
 #[tokio::test]
 async fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
     let fixture = Fixture::new();

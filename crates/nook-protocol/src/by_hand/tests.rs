@@ -14,7 +14,6 @@ fn commit(hash: &str, by: CommitBy) -> NewCommit {
     NewCommit { line, by }
 }
 
-/// Only new commits, by these.
 fn new(by: &[CommitBy]) -> ByHand {
     ByHand {
         commits: by.iter().map(|&by| commit("c1", by)).collect(),

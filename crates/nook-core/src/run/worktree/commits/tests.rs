@@ -15,7 +15,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A repository with a worktree on the branch `task`, which has a commit of its own.
     fn new() -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -47,7 +46,6 @@ impl Fixture {
         [common.join("worktrees/worktree"), common]
     }
 
-    /// What only the Git directory of the worktree names, as the error for a damaged note says it.
     fn look(&self) -> Result<Vec<String>, Error> {
         let [git_dir, common_dir] = self.dirs();
         let names = [&PUT_ASIDE[..], &[ORIG_HEAD]].concat();
@@ -68,7 +66,6 @@ fn a_commit_is_lost_if_only_a_detached_head_ever_had_it() {
     let first = fixture.commit("first");
     let second = fixture.commit("second");
     for _ in 0..2 {
-        // Whoever keeps this one keeps the first one too.
         assert_eq!(fixture.look().unwrap(), [&*second]);
         fixture.git(&["checkout", "-q", "task"]);
     }
@@ -82,7 +79,6 @@ fn a_commit_is_lost_if_only_a_detached_head_ever_had_it() {
     assert_eq!(fixture.look().unwrap(), Vec::<String>::new());
 }
 
-/// Git deletes the objects before it shortens the reflog, or somebody did.
 #[test]
 fn a_commit_that_is_gone_already_is_not_lost_with_the_worktree() {
     let fixture = Fixture::new();
@@ -107,7 +103,6 @@ fn a_ref_of_the_worktree_itself_keeps_nothing() {
     }
 }
 
-/// Runs Git, which stops at a conflict or the like.
 fn stops(fixture: &Fixture, args: &[&str]) {
     let mut git = Command::new("git");
     let git = isolate_git(&mut git).arg("-C").arg(&fixture.worktree);
@@ -115,8 +110,6 @@ fn stops(fixture: &Fixture, args: &[&str]) {
     assert!(!output.status.success(), "{args:?}");
 }
 
-/// Leaves the worktree on `task`, which has another `file` than the branch `theirs`, and with
-/// an `other` that is not committed.
 fn with_conflict() -> Fixture {
     let fixture = Fixture::new();
     fixture.git(&["checkout", "-q", "-b", "theirs"]);
@@ -171,7 +164,6 @@ fn the_commit_before_a_reset_counts_also_without_a_reflog() {
     fixture.git(&["reset", "-q", "--hard", "HEAD~"]);
     fs::remove_dir_all(fixture.dirs()[0].join("logs")).unwrap();
     assert_eq!(fixture.look().unwrap(), [&*commit]);
-    // It is no change that Git put aside.
     let [git_dir, common_dir] = fixture.dirs();
     assert_eq!(put_aside(&git_dir, &common_dir).unwrap(), None);
 
@@ -192,8 +184,8 @@ fn a_commit_that_another_repository_has_and_a_tree_do_not_count() {
     assert_eq!(unfinished(&git_dir).unwrap(), None);
 }
 
-/// Such as after a full disk. `git merge --quit` leaves the file there, so only a person who looks
-/// at it can say that it may go.
+/// `git merge --quit` leaves a damaged note there, so only a person who looks at it can say that it
+/// may go.
 #[test]
 fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
     for name in [
@@ -238,7 +230,6 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
             assert_eq!(error.to_string(), says);
         }
 
-        // What it says helps.
         let git_in = |args: &str| {
             let command = format!("{} {args}", git_in(&common_dir));
             let mut shell = Command::new("/bin/sh");
@@ -262,7 +253,6 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
 #[test]
 fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() {
     let fixture = Fixture::new();
-    // The reflog of the branch keeps this one.
     let of_the_branch = fixture.commit("once on the branch");
     fixture.git(&["reset", "-q", "--hard", "HEAD~"]);
     let made = ["commit-tree", "HEAD^{tree}", "-m"];
@@ -289,7 +279,6 @@ fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() 
         assert_eq!(named, commits, "{error}");
         assert!(rest.ends_with("and then delete the file"), "{error}");
     };
-    // That one is no change that Git put aside.
     fs::write(&orig_head, "").unwrap();
     assert_eq!(
         put_aside(&git_dir, &common_dir).unwrap(),
@@ -302,12 +291,10 @@ fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() 
     fs::write(damaged, "").unwrap();
     let all = [&before, &aside, &own, &left];
     names(put_aside(&git_dir, &common_dir).unwrap_err(), &all);
-    // It names them also if the other one is damaged as well.
     fs::write(&orig_head, "").unwrap();
     names(put_aside(&git_dir, &common_dir).unwrap_err(), &all[1..]);
 }
 
-/// The rest can be as many as somebody made.
 #[test]
 fn a_commit_that_is_lost_is_named_however_many_others_are() {
     let fixture = Fixture::new();
@@ -330,14 +317,12 @@ fn a_commit_that_is_lost_is_named_however_many_others_are() {
     assert!(error.contains(&older) && error.contains(&newest), "{error}");
 }
 
-/// What damaged the note can have damaged a ref too.
 #[test]
 fn a_damaged_note_is_named_also_if_nobody_can_tell_what_else_would_be_lost() {
     let fixture = Fixture::new();
     let [git_dir, common_dir] = fixture.dirs();
     let note = git_dir.join("MERGE_AUTOSTASH");
     fs::write(&note, "").unwrap();
-    // Instead of a directory.
     let refs = git_dir.join("refs");
     let _ = fs::remove_dir_all(&refs);
     symlink("refs", &refs).unwrap();
@@ -351,7 +336,6 @@ fn a_damaged_note_is_named_also_if_nobody_can_tell_what_else_would_be_lost() {
     assert!(error.ends_with("and then delete the file"), "{error}");
 }
 
-/// The next try can read it.
 #[test]
 fn a_note_of_git_that_cannot_be_read_is_an_error() {
     let fixture = Fixture::new();
@@ -430,13 +414,12 @@ fn what_is_not_finished_is_named_until_it_ends() {
     fs::remove_dir(git_dir.join("sequencer")).unwrap();
     assert_eq!(unfinished(&git_dir).unwrap(), Some("bisect"));
     symlink("loop", git_dir.join("loop")).unwrap();
-    // Git could not say which file it is.
     let unread = unfinished(&git_dir.join("loop")).unwrap_err().to_string();
     let first = git_dir.join("loop").join(UNFINISHED[0].0);
     assert!(unread.contains(&first.display().to_string()), "{unread}");
 }
 
-/// In this format, no ref is a file. Git has it since 2.45, so an older one has nothing to test.
+/// Git has this format since 2.45, so an older one has nothing to test.
 #[test]
 fn what_a_repository_with_reftable_notes_counts_too() {
     let home = TempHome::new();
@@ -473,7 +456,6 @@ fn what_cannot_be_read_is_not_taken_for_nothing() {
     let fixture = Fixture::new();
     fixture.git(&["update-ref", "refs/worktree/mine", "HEAD"]);
     let [git_dir, _] = fixture.dirs();
-    // In the other format, everything is in there.
     fs::create_dir(git_dir.join("reftable")).unwrap();
     fs::write(git_dir.join("reftable/tables.list"), "").unwrap();
     for file in [

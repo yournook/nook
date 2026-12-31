@@ -1,6 +1,4 @@
-//! Tests of starting a task from an issue on GitHub, in the terminal UI and with
-//! `nook run --issue`, against a real daemon, a fake agent, and a GitHub that is a
-//! directory.
+//! Tests of starting a task from an issue, with a GitHub that is a directory.
 
 mod common;
 
@@ -19,7 +17,7 @@ use nook_test_support::{
 };
 use serde_json::Value;
 
-/// `ctrl+t`, which goes to the other tab of the dialog for a new task.
+/// This is `ctrl+t`.
 const OTHER_TAB: &[u8] = b"\x14";
 
 fn quick_agent() -> FakeAgent {
@@ -49,7 +47,6 @@ impl GitHubProject {
         Self { project, github }
     }
 
-    /// The terminal UI with the dialog for a new task.
     fn new_task(&self) -> Terminal {
         let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, "No open tasks.");
@@ -58,8 +55,7 @@ impl GitHubProject {
         terminal
     }
 
-    /// Waits until task 1 has passed. The only argument of the agent is returned, without
-    /// what nook adds to every prompt.
+    /// The prompt without what nook adds to every one.
     #[track_caller]
     fn passed(&self) -> String {
         let whole = self.passed_with();
@@ -67,7 +63,6 @@ impl GitHubProject {
         prompt.expect("nook adds how to leave a note").to_owned()
     }
 
-    /// Waits until task 1 has passed, and returns the only argument of the agent.
     #[track_caller]
     fn passed_with(&self) -> String {
         self.wait_until_passed(1);
@@ -86,7 +81,6 @@ impl GitHubProject {
         });
     }
 
-    /// `nook run --issue` with `args` is refused with `says`, and there is no task.
     #[track_caller]
     fn refuses(&self, args: &[&str], says: &str) {
         let why = self.refused(&[&["run", "--issue"], args].concat());
@@ -139,7 +133,6 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     let whole = format!("Limit the login\n\n{clean} Keep it short.");
     assert_eq!(fixture.passed(), whole);
 
-    // The issue changes, and the task does not.
     fixture
         .github
         .set_issues(&[(52, "Something else", "Other text", &[])]);
@@ -164,7 +157,6 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "│ See @someone, fixes #7. Keep it short. ");
     let screen = terminal.screen_text();
     assert!(!screen.contains("Something else"), "{screen}");
-    // The agent got nothing but the prompt and how to leave a note.
     assert!(
         screen.contains("nook added text after the prompt"),
         "{screen}"
@@ -193,7 +185,6 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     assert_eq!(request["title"], "Limit the login");
 }
 
-/// The issue 52 as GitHub has it, with a text that has to be cleaned.
 const RAW: (u64, &str, &str, &[&str]) = (
     52,
     "Limit the\u{1b}[31m login",
@@ -201,10 +192,9 @@ const RAW: (u64, &str, &str, &[&str]) = (
     &["security"],
 );
 
-/// What the agent is asked for [`RAW`], in the terminal UI and by `nook run`.
+/// What the agent is asked for [`RAW`].
 const CLEAN: &str = "Limit the login\n\nIt has no limit.\n\nSee #7.";
 
-/// What is recorded of [`RAW`].
 fn issue_52() -> Issue {
     Issue {
         number: 52,
@@ -231,7 +221,6 @@ fn nook_run_makes_the_same_task_of_an_issue_as_the_dialog() {
         assert!(output.status.success(), "{output:?}");
         let said = "started task 1 on the branch limit-the-login\n";
         assert_eq!(stdout_of(&output), said);
-        // An issue that is open gives no warning.
         assert_eq!(stderr_of(&output), "");
     };
     for start in [&in_the_dialog as &dyn Fn(&GitHubProject), &with_nook_run] {
@@ -333,12 +322,10 @@ fn nook_issue_sync_says_that_the_issues_were_read_and_that_git_is_too_old_for_a_
     assert!(fixture.store().task(id()).is_ok());
 }
 
-/// The key that gives the tasks from issues to the agent `name`.
 fn for_issues(name: &str) -> String {
     format!("[github.issues]\nagent = \"{name}\"\n")
 }
 
-/// An `[[agent]]` that runs `script` and writes its name into the file `ran`.
 fn agent(name: &str, script: &str) -> String {
     format!(
         "[[agent]]\nname = \"{name}\"\ncommand = \"/bin/sh\"\n\
@@ -352,7 +339,6 @@ impl GitHubProject {
         fs::write(self.home.nook_dir().join("nook.toml"), settings).unwrap();
     }
 
-    /// Waits until task `number` has passed, and returns the name of the agent that ran.
     #[track_caller]
     fn agent_that_ran(&self, number: u64) -> String {
         let id = TaskId::new(number).unwrap();
@@ -387,7 +373,7 @@ fn a_task_from_an_issue_runs_with_the_agent_that_either_file_names() {
         fixture.github.set_labeled_issues(&[LabeledIssue::new(52)]);
         fixture.nook(&["issue", "sync"], 0);
         assert_eq!(fixture.agent_that_ran(1), expected);
-        // A task that a person starts gets the first agent, as without the key.
+        // A task that a person starts gets the first agent.
         fixture.github.set_issues(&[RAW]);
         fixture.nook(&["run", "--issue", "52"], 0);
         let status = fixture.prints(&["status", "2", "--json"]);
@@ -413,7 +399,6 @@ fn a_task_from_an_issue_starts_with_the_agent_that_it_was_changed_to() {
 
     let changed = fixture.prints(&["task", "change", "2", "--agent", "other"]);
     assert_eq!(changed, "changed task 2, which is queued\n");
-    // The issue changes the priority after that, but not the agent.
     let urgent = LabeledIssue {
         labels: &["nook", "priority: high"],
         changed: 1,
@@ -594,7 +579,6 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     for intact in [" app ", "New task for issue #3", title] {
         assert!(screen.contains(intact), "no {intact:?} on:\n{screen}");
     }
-    // The user changes the name of the branch.
     terminal.send(b"\t\t\t-x");
     terminal.wait_for_text(LONG, "Branch     dangerously-skip-x ");
     terminal.send(b"\r");
@@ -609,7 +593,6 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     );
 }
 
-/// The other tab starts a task, whatever `set_up` does to GitHub.
 #[track_caller]
 fn the_other_tab_works(set_up: impl FnOnce(&GitHubProject), says: &str) {
     let fixture = GitHubProject::new();

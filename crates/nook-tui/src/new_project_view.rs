@@ -1,5 +1,3 @@
-//! Drawing the dialog about the `nook.toml` of a new project.
-
 use nook_protocol::init::{HOW_TO_COMMIT, NO_GATE, PRESETS, Preset};
 
 use crate::app::App;
@@ -18,7 +16,7 @@ use ratatui::style::Style;
 /// How tall the dialog is at most.
 const HEIGHT: u16 = 32;
 
-/// How far a row is moved to the right that belongs to the one above it.
+/// For a row that belongs to the one above it.
 const INDENT: usize = 2;
 
 struct Rows {
@@ -36,7 +34,6 @@ impl Rows {
         self.say_at(0, text, style);
     }
 
-    /// The same, moved `indent` columns to the right.
     fn say_at(&mut self, indent: usize, text: &str, style: Style) {
         let rows = word_rows(text, self.room.saturating_sub(indent));
         if rows.is_empty() {
@@ -64,7 +61,6 @@ struct Says {
     buttons: Vec<Button>,
 }
 
-/// Draws the dialog in the middle of `screen`, if it is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(open) = &mut app.new_project else {
         return;
@@ -109,7 +105,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     }
 }
 
-/// The kinds of project, each with whether it is marked. A click changes that.
+/// A click changes whether a kind is marked.
 fn draw_kinds(choice: &Choice, ui: &mut Ui<'_>, mut rest: Rect) {
     let theme = ui.theme();
     for (at, preset) in PRESETS.iter().enumerate() {

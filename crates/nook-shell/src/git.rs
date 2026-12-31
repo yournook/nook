@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::{Part, Word, name_of, take_apart};
 
-/// The options in front of the command that take the next word as their value.
+/// The options that take the next word as their value.
 const VALUES: &[&str] = &[
     "-C",
     "-c",
@@ -18,7 +18,7 @@ const VALUES: &[&str] = &[
 
 pub struct Command<'a> {
     program: &'a Word,
-    /// The options in front of the command, with their values.
+    /// Those in front of the command, with their values.
     options: &'a [Word],
     rest: &'a [Word],
 }
@@ -46,7 +46,7 @@ impl<'a> Command<'a> {
         })
     }
 
-    /// The command and its arguments, or `None` if there are only options.
+    /// `None` if there are only options.
     pub fn command(&self) -> Option<(&'a Word, &'a [Word])> {
         self.rest.split_first()
     }
@@ -62,8 +62,7 @@ impl<'a> Command<'a> {
         words
     }
 
-    /// What an alias stands for, or what `git submodule foreach` runs. `None` if the
-    /// command is neither.
+    /// What an alias stands for, or what `git submodule foreach` runs.
     pub fn runs(&self, aliases: &BTreeMap<String, String>) -> Option<Vec<Part>> {
         let (Word::Known(name), arguments) = self.rest.split_first()? else {
             return None;
@@ -97,7 +96,7 @@ impl<'a> Command<'a> {
         Some(parts)
     }
 
-    /// The alias that an option sets, as in `git -c alias.p=push p`.
+    /// As in `git -c alias.p=push p`.
     fn option_alias(&self, name: &str) -> Option<&str> {
         self.options.windows(2).rev().find_map(|pair| {
             let (key, value) = pair[1].text().split_once('=')?;

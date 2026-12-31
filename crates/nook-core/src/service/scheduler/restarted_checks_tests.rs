@@ -1,5 +1,4 @@
-//! Checks that a daemon runs again because the one before was killed while they ran.
-//! They protect `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
+//! Protects `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,8 +21,8 @@ use crate::run::recovery::recover;
 use crate::system::lock::ProjectLock;
 use crate::system::supervisor::Supervisor;
 
-/// The agent adds a file. The gate `test` has this command and limit. The gate `slow` runs until
-/// something is in the file `go` in `home`, so that the daemon can be killed meanwhile.
+/// The gate `slow` runs until something is in the file `go` in `home`, so that the daemon can be
+/// killed meanwhile.
 pub(super) fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
     let go = home.join("go");
     let slow = wait_until_written(&format!("'{}'", go.display()));
@@ -35,14 +34,13 @@ pub(super) fn nook_toml(home: &Path, test: &str, limit: &str) -> String {
     )
 }
 
-/// The project in `home`, whose repository has a user, so that both daemons can commit in it.
+/// The repository has a user, so that both daemons can commit in it.
 pub(super) fn app_in(home: TempHome, nook_toml: &str) -> App {
     let app = App::in_home(home, nook_toml);
     app.repo.set_user();
     app
 }
 
-/// Waits until `slow` of the task runs.
 async fn slow_runs(app: &App, id: TaskId) {
     let mut recorded = app.scheduler.0.stores.subscribe(&app.project);
     let store = app.open_store();
@@ -55,7 +53,6 @@ async fn slow_runs(app: &App, id: TaskId) {
     assert!(in_time.is_ok(), "{:?}", store.task(id));
 }
 
-/// Waits until `slow` of the task runs, and kills the daemon: nothing records how the task ends.
 pub(super) async fn kill_during_slow(app: &App, id: TaskId) {
     slow_runs(app, id).await;
     kill(app).await;
@@ -63,29 +60,27 @@ pub(super) async fn kill_during_slow(app: &App, id: TaskId) {
     assert_eq!(task.state, TaskState::Verifying);
 }
 
-/// Ends the daemon, which records nothing about its tasks anymore.
 pub(super) async fn kill(app: &App) {
     app.scheduler.close().shutdown().await;
     app.scheduler.supervisor().shutdown().await.unwrap();
 }
 
-/// The same, and waits until nothing of the daemon can write to the store, so that the test may
-/// accept again what it refused. What the daemon does on a thread where it may block goes on after
-/// its tasks have ended, and holds the scheduler until it is done. The test must hold no other one.
+/// Also waits until nothing of the daemon can write to the store. What it does on a thread where it
+/// may block goes on after its tasks have ended, and holds the scheduler until it is done. The test
+/// must hold no other one.
 pub(super) async fn kill_for_good(app: &App) {
     kill(app).await;
     let is_alone = || Arc::strong_count(&app.scheduler.0) == 1;
     until("nothing of the killed daemon goes on", is_alone).await;
 }
 
-/// Closes the daemon in order. Its tasks get no time at all, so none of them records how it ended.
+/// The tasks get no time at all, so none of them records how it ended.
 pub(super) async fn stop_at_once(app: &App) {
     let mut running = app.scheduler.close();
     app.scheduler.keep_that_the_daemon_stops().await;
     running.shutdown().await;
 }
 
-/// Starts another daemon.
 pub(super) async fn restart(app: &mut App) {
     let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
@@ -93,14 +88,11 @@ pub(super) async fn restart(app: &mut App) {
     app.scheduler.check_again(left).await;
 }
 
-/// Lets another daemon run the checks of the task again, and returns what is known of it once
-/// they ended.
 async fn check_again(app: &mut App, id: TaskId) -> TaskDetails {
     restart(app).await;
     ended_details(app, id).await
 }
 
-/// What is known of the task once it ended.
 async fn ended_details(app: &App, id: TaskId) -> TaskDetails {
     let (scheduler, project) = (&app.scheduler, &app.project);
     let ended = timeout(Duration::from_secs(60), scheduler.wait(project, id)).await;
@@ -108,7 +100,6 @@ async fn ended_details(app: &App, id: TaskId) -> TaskDetails {
     scheduler.task_details(project, id).await.unwrap()
 }
 
-/// The outcome of `test` each time that it ended.
 fn ended(app: &App, id: TaskId) -> Vec<CheckOutcome> {
     let events = app.open_store().events(id).unwrap().into_iter();
     events
@@ -141,7 +132,6 @@ async fn a_gate_that_failed_before_the_daemon_stopped_and_passes_after_it_needs_
     let detail = "the check \"test\" failed before the daemon stopped and passed after it, on the \
                   same commit";
     assert_eq!(signals, [(SignalKind::ResultChanged, detail)]);
-    // Only the signal is about the interrupted checks. The others ran after the start.
     let checks = details.checks.iter();
     let checks: Vec<_> = checks
         .map(|check| (&*check.step, &*check.result.name, check.result.outcome))
@@ -197,7 +187,6 @@ async fn a_gate_that_crashed_long_before_the_daemon_stopped_and_passes_after_it_
     assert_eq!(kinds, [SignalKind::ResultChanged]);
 }
 
-/// Waits until it is kept how the checks of the task ended, while nothing can record it.
 async fn end_is_kept(app: &App, id: TaskId) {
     let store = app.open_store();
     let is_kept = || {
@@ -215,7 +204,6 @@ async fn checks_that_the_user_stopped_do_not_run_again_if_the_daemon_is_killed_t
     let mut app = app_in(home, &toml);
     let id = app.request().await;
     slow_runs(&app, id).await;
-    // What changed is compared under it, so the run gets no further than that.
     let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
     let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
     let stopping = tokio::spawn(async move { scheduler.stop(&project, id).await });
@@ -256,8 +244,6 @@ async fn checks_do_not_run_again_after_the_daemon_was_stopped_on_purpose() {
     assert_eq!(count(&app, id, is_slow), 1);
 }
 
-/// A project whose agent waits for the file `end` in the home, and whose only gate passes.
-/// Returns it once the agent of its task runs.
 async fn while_agent_runs() -> (App, TaskId) {
     let home = TempHome::new();
     let dir = home.path().display().to_string();
@@ -303,7 +289,6 @@ async fn a_daemon_that_stops_before_the_commit_is_recorded_leaves_an_error_and_n
 async fn a_commit_that_the_daemon_had_no_time_to_record_is_not_checked_and_stays() {
     let (mut app, id) = while_agent_runs().await;
     let store = app.open_store();
-    // Neither the commit nor the error about that can be recorded.
     let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
                    WHEN NEW.kind = 'commit_recorded'
                    OR (NEW.kind = 'state_changed' AND NEW.data ->> 'from' = 'verifying')
@@ -331,14 +316,11 @@ fn is_diff(event: &Event) -> bool {
     matches!(event, Event::DiffSummaryRecorded(_))
 }
 
-/// How many events of the task `is_it` holds for.
 fn count(app: &App, id: TaskId, is_it: fn(&Event) -> bool) -> usize {
     let events = app.open_store().events(id).unwrap();
     events.iter().filter(|it| is_it(&it.event)).count()
 }
 
-/// A project that was stopped before the first check of its task, and whose daemon was killed
-/// then. The next one has the task, and its checks still wait.
 async fn checks_wait_after_restart() -> (App, TaskId) {
     let (mut app, id) = while_agent_runs().await;
     let stop = app.scheduler.stop_project(app.project.clone(), None, false);
@@ -358,7 +340,6 @@ async fn checks_wait_after_restart() -> (App, TaskId) {
 async fn a_daemon_that_stops_before_the_first_check_leaves_all_of_them_to_the_next_one() {
     let (app, id) = checks_wait_after_restart().await;
     let commit = app.repo.git(&["rev-parse", "nook/1"]);
-    // What the user repairs meanwhile is no change by the task.
     app.repo.git(&["config", "core.hooksPath", "hooks"]);
     let project = app.project.clone();
     app.scheduler.start_project(project).await.unwrap();
@@ -369,7 +350,6 @@ async fn a_daemon_that_stops_before_the_first_check_leaves_all_of_them_to_the_ne
     let why = "daemon stopped unexpectedly, so the checks run again on the same commit (1 of 3)";
     assert_eq!(details.began_again, [why]);
     assert_eq!(ended(&app, id), [CheckOutcome::Passed]);
-    // Nothing was committed again.
     assert_eq!(count(&app, id, is_diff), 1);
     assert_eq!(app.repo.git(&["rev-parse", "nook/1"]), commit);
 }
@@ -495,7 +475,6 @@ fn runs_until_the_test_is_gone() {
 async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it() {
     let home = TempHome::new();
     let found = home.path().join("found");
-    // It never ends by itself before the daemon is killed.
     let test = format!(
         "[ -s '{}' ] || exec {}; echo \"$NOOK_STOPPED_CHECK_DIR\" > '{}'",
         home.path().join("go").display(),
@@ -507,7 +486,6 @@ async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it
     let id = app.request().await;
     kill_during_slow(&app, id).await;
 
-    // With its old limit, it could be stopped before it has written the file.
     let toml = nook_toml(app.home.path(), &test, "60s");
     app.repo.write_nook_toml(&toml);
     app.repo.commit("more time");
@@ -519,7 +497,6 @@ async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it
     let stopped = app.nook.task_logs(&app.project, id).join("check-1.files");
     let found = PathBuf::from(fs::read_to_string(found).unwrap().trim());
     assert_eq!(found, stopped);
-    // More time does not make it flaky. The commit above is found, as it is while a task runs.
     let kinds: Vec<_> = details.signals.iter().map(|it| it.kind).collect();
     assert_eq!(kinds, [SignalKind::RefChanged]);
 }

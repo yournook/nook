@@ -1,6 +1,4 @@
-//! Tests of pushing a task and opening its pull request, when the user asks for it in the
-//! terminal UI or with `nook task pr`, and when Nook does it on its own, against a real
-//! daemon, a fake agent, and a GitHub that is a directory.
+//! Tests of pushing a task and opening its pull request, with a GitHub that is a directory.
 
 mod common;
 
@@ -20,11 +18,9 @@ const TITLE: &str = "Open a pull request for task 1?";
 /// A line of the dialog that is there once GitHub has answered.
 const INTO: &str = "Into      main";
 
-/// Why something cannot be done during a push.
 const PUSHED_NOW: &str = "1 is being pushed; try again when that is over";
 
 impl GitHubProject {
-    /// Nothing is pushed until the user asks.
     fn new() -> Self {
         Self::with("[pull_request]\nauto = false\n")
     }
@@ -34,7 +30,6 @@ impl GitHubProject {
         Self::with("")
     }
 
-    /// With more `settings` in the `nook.toml` of the repository.
     fn with(settings: &str) -> Self {
         let home = TempHome::new();
         let _ = FakeAgent::new()
@@ -50,19 +45,17 @@ command = \"true\"
         Self::create(home, &[], &format!("{FAKE}{gate}{settings}"))
     }
 
-    /// Starts the daemon and lets task 1 pass.
     fn passed(&self) {
         self.started();
         self.wait_for_state(1, "passed");
     }
 
-    /// Starts the daemon and task 1.
     fn started(&self) {
         self.nook(&["daemon", "start"], 0);
         self.nook(&["run", "Add the file\n\nIt is \"empty\"."], 0);
     }
 
-    /// Waits until task 1 is in a pull request with the commit that was checked.
+    /// The pull request must have the commit that was checked.
     #[track_caller]
     fn wait_for_pull_request(&self) -> PullRequest {
         wait_until(LONG, || {
@@ -75,7 +68,6 @@ command = \"true\"
         })
     }
 
-    /// Waits until Nook has given up pushing task 1, and returns why.
     #[track_caller]
     fn wait_for_failure(&self) -> String {
         wait_until(LONG, || {
@@ -85,7 +77,6 @@ command = \"true\"
         })
     }
 
-    /// Lets the agent of task 1 write something else in another run.
     fn run_again(&self) {
         let agent = FakeAgent::new().write("added", "y\n");
         let _ = agent.write_to(self.home.path());
@@ -99,7 +90,7 @@ command = \"true\"
         });
     }
 
-    /// A commit on GitHub, on a branch with the name of the one of task 1.
+    /// The commit is on a branch with the name of the one of task 1.
     fn take_the_branch(&self) -> String {
         let remote = self.github.repository();
         let tree = git(&remote, &["rev-parse", "main^{tree}"]);
@@ -109,7 +100,6 @@ command = \"true\"
         other
     }
 
-    /// The terminal UI, once it shows task 1.
     fn terminal(&self) -> Terminal {
         // 22 columns more than the board needs, for the list of projects beside it.
         let terminal = self.open(&[], 40, 154);
@@ -117,7 +107,6 @@ command = \"true\"
         terminal
     }
 
-    /// The commit that the gates ran on.
     fn checked(&self) -> String {
         self.task(1).commit.unwrap()
     }
@@ -131,7 +120,6 @@ command = \"true\"
         pull_requests.collect()
     }
 
-    /// Commits to the branch of the task in its worktree.
     fn commit_to_the_branch(&self) -> String {
         let worktree = self.task(1).worktree;
         fs::write(worktree.join("later"), "y\n").unwrap();
@@ -140,7 +128,6 @@ command = \"true\"
         git(&worktree, &["rev-parse", "HEAD"])
     }
 
-    /// Nothing has reached GitHub, and the task is as it was.
     #[track_caller]
     fn assert_nothing_happened(&self) {
         assert_eq!(self.github.pushes(), Vec::<String>::new());
@@ -155,8 +142,8 @@ fn id() -> TaskId {
 }
 
 impl GitHubProject {
-    /// Lets task 1 pass and get pull request 1, whose only check has ended as `check`.
-    /// Nook has heard of that from GitHub.
+    /// Task 1 gets pull request 1, whose only check has ended as `check`, and Nook has heard of
+    /// that from GitHub.
     fn with_checked_pull_request(&self, check: &str) {
         self.passed();
         self.nook(&["task", "pr", "1"], 0);
@@ -165,7 +152,6 @@ impl GitHubProject {
         self.refused(&["task", "merge", "1"]);
     }
 
-    /// Whether GitHub has merged nothing, and the task is still there.
     #[track_caller]
     fn assert_nothing_merged(&self) {
         assert_eq!(self.github.merges(), Vec::<Value>::new());
@@ -367,7 +353,6 @@ fn the_command_closes_the_pull_request_with_the_reason_as_a_comment() {
     assert!(status.contains("was closed without a merge"), "{status}");
 }
 
-/// Opens the dialog and waits for what GitHub says.
 #[track_caller]
 fn open(terminal: &Terminal, says: &str) -> String {
     terminal.send(b"p");
@@ -442,7 +427,7 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
 fn a_rejected_push_is_not_forced_and_the_dialog_says_why() {
     let fixture = GitHubProject::new();
     fixture.passed();
-    // Another commit on a branch of the same name, with settings that ask to force.
+    // The settings ask to force the push.
     let other = fixture.take_the_branch();
     let forced = "+refs/heads/*:refs/heads/*";
     fixture.repo.git(&["config", "remote.origin.push", forced]);
@@ -524,7 +509,6 @@ fn what_is_missing_is_shown_and_enter_tries_again() {
         .git(&["remote", "add", "origin", FakeGitHub::URL]);
     fixture.assert_nothing_happened();
 
-    // The rest of Nook needs none of it.
     terminal.send(b"D");
     terminal.wait_for_text(LONG, "Drop task 1?");
     confirm(&terminal, "Dropped task 1.");
@@ -619,7 +603,6 @@ fn a_task_is_neither_dropped_nor_cleaned_while_it_is_being_pushed() {
     fixture.github.hold_pushes(false);
     fixture.wait_for_pull_request();
     assert!(fixture.task(1).worktree.exists());
-    // The user sees the pull request now, and may still give the task up.
     confirm(&terminal, "Dropped task 1.");
 }
 
@@ -965,8 +948,8 @@ fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "No PR: the branch");
     terminal.send(b"\r");
-    // The reason wraps after these words in the details. A frame drawn before they
-    // were laid out could show it in one line, but a busy machine may never draw it.
+    // The reason wraps after these words in the details. An earlier frame could show it in one
+    // line, but a busy machine may never draw that.
     terminal.wait_for_text(LONG, "so the task was not");
     // Nook finds the commit of the person in its next round, and then offers `c` in place of `p`.
     terminal.wait_for(LONG, |screen| {
@@ -1046,7 +1029,6 @@ fn a_daemon_that_starts_after_the_push_opens_the_one_pull_request() {
         fixture.github.branch("nook/1").ok_or("the push goes on")
     });
 
-    // The push is done, and nothing claims a pull request.
     assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
     assert_eq!(fixture.recorded(), []);
 
@@ -1066,7 +1048,6 @@ fn with_the_setting_off_nothing_is_pushed_until_p_and_later_tasks_are_once_it_is
     fixture.nook(&["run", "Another task", "--wait"], 0);
     fixture.assert_nothing_happened();
 
-    // Only what runs from now on is pushed.
     fs::remove_file(&settings).unwrap();
     fixture.nook(&["run", "A third task", "--wait"], 0);
     wait_until(LONG, || {

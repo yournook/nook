@@ -1,4 +1,4 @@
-//! Stopping a project and starting it again, see [`crate::records::stop`].
+//! See [`crate::records::stop`].
 
 use super::Scheduler;
 use crate::Error;
@@ -9,11 +9,10 @@ use crate::repository::project::{ProjectName, Registry};
 use crate::run::interruption::Interruption;
 
 impl Scheduler {
-    /// Keeps every agent and gate of `project` from starting until a person
-    /// [starts](Self::start_project) it again. What runs goes on to its end, unless `now` is
-    /// set: then every task that runs is interrupted as [`stop`](Self::stop) does, and this
-    /// waits until all of them have ended. Returns the stop that the project has then, which is
-    /// the earlier one if that was by Nook, or by the user for the same reason.
+    /// What runs goes on to its end, unless `now` is set: then every task that runs is interrupted
+    /// as [`stop`](Self::stop) does, and this waits until all of them have ended. Returns the stop
+    /// that the project has then, which is the earlier one if that was by Nook, or by the user for
+    /// the same reason.
     pub async fn stop_project(
         &self,
         project: ProjectName,
@@ -33,8 +32,6 @@ impl Scheduler {
         .await
     }
 
-    /// Lets the agents and the gates of `project` start again, the queued tasks in the order
-    /// that they have by now. Does nothing if it is not stopped.
     pub async fn start_project(&self, project: ProjectName) -> Result<(), Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
@@ -48,8 +45,7 @@ impl Scheduler {
         .await
     }
 
-    /// Interrupts the tasks of the stopped `project` that run, and waits until all are over. `store`
-    /// is that of the project.
+    /// Waits until all tasks are over. `store` is that of the project.
     fn interrupt_all_of(&self, project: &ProjectName, store: &mut EventStore) -> Result<(), Error> {
         let interrupted: Vec<_> = {
             // A task that started before the stop has its controls once this is locked.
@@ -68,7 +64,7 @@ impl Scheduler {
             });
             ids
         };
-        // Not until they have ended, because one whose start is a conflict waits again.
+        // A task whose start is a conflict waits again.
         interrupted
             .into_iter()
             .try_for_each(|id| self.wait_until_over(project, id))

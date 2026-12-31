@@ -1,14 +1,12 @@
 //! Whether two patterns can match the same file, without looking at any file.
 //!
-//! A glob is a sequence of the parts of a path, and a part is a sequence of characters. In
-//! both, one piece can stand for any number of them. So the same comparison of two sequences
-//! works for both levels.
+//! A glob is a sequence of the parts of a path, and a part is a sequence of characters, so the same
+//! comparison works for both.
 
 use glob::Pattern;
 
 use super::OPTIONS;
 
-/// Whether one of the globs in `ours` and one of those in `theirs` can match the same path.
 pub(super) fn may_overlap(ours: &[Pattern], theirs: &[Pattern]) -> bool {
     let theirs: Vec<_> = theirs.iter().map(parts_of).collect();
     let mut ours = ours.iter().map(parts_of);
@@ -17,13 +15,11 @@ pub(super) fn may_overlap(ours: &[Pattern], theirs: &[Pattern]) -> bool {
 
 #[derive(Debug)]
 enum Piece<T> {
-    /// Any number of them, also none: `**` for the parts of a path, and `*` for the
-    /// characters of a part.
+    /// Also none: `**` for the parts of a path, and `*` for the characters of a part.
     Any,
     One(T),
 }
 
-/// The characters of one part of a path.
 type Name = Vec<Piece<Character>>;
 
 #[derive(Debug)]
@@ -57,8 +53,8 @@ impl Meets for Name {
     }
 }
 
-/// Whether two sequences can stand for the same one. It starts at the end of both: `row[j]`
-/// says it for the pieces of `one` that were looked at so far and `two[j..]`.
+/// It starts at the end of both: `row[j]` says it for the pieces of `one` that were looked at so
+/// far and `two[j..]`.
 fn can_be_equal<T: Meets>(one: &[Piece<T>], two: &[Piece<T>]) -> bool {
     let end = two.len();
     let mut row = vec![true; end + 1];
@@ -113,8 +109,7 @@ fn parts_of(glob: &Pattern) -> Vec<Piece<Name>> {
     parts
 }
 
-/// The length of the class such as `[ab]` that `text` starts with. A `]` right at its start
-/// is one of its characters.
+/// A `]` right at the start of the class is one of its characters.
 fn class_length(text: &str) -> usize {
     let start = if text.starts_with("[!") { 2 } else { 1 };
     let first = text[start..].chars().next().map_or(0, char::len_utf8);

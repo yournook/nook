@@ -1,5 +1,3 @@
-//! How much harm the changes of a task do if they are wrong.
-
 use std::cmp::Reverse;
 
 use nook_protocol::event::{DiffSummary, MatchedRiskRule, Risk};
@@ -9,9 +7,8 @@ use crate::records::config::{RiskLevel, RiskRule};
 
 pub(crate) mod event;
 
-/// Judges the risk of `changes` by `rules`, and by `scope` if it is not empty: a file that none of
-/// its patterns matches has a high risk. The levels are not added up, so a rule can always be named
-/// as the reason.
+/// A file that no pattern of a `scope` matches has a high risk. The levels are not added up, so a
+/// rule can always be named as the reason.
 #[must_use]
 pub fn risk(changes: &DiffSummary, rules: &[RiskRule], scope: &[PathPattern]) -> Risk {
     let mut rules: Vec<MatchedRiskRule> = rules
@@ -29,7 +26,7 @@ pub fn risk(changes: &DiffSummary, rules: &[RiskRule], scope: &[PathPattern]) ->
             !any_matches(scope, path)
         }));
     }
-    // The sort is stable, so the order of the settings is kept otherwise.
+    // Stable, so the order of the settings is kept otherwise.
     rules.sort_by_key(|rule| Reverse(rule.level));
     Risk {
         level: rules.first().map_or(RiskLevel::Low, |rule| rule.level),
@@ -37,7 +34,6 @@ pub fn risk(changes: &DiffSummary, rules: &[RiskRule], scope: &[PathPattern]) ->
     }
 }
 
-/// `None` if `is_risky` is true for no file in `changes`.
 fn matched(
     changes: &DiffSummary,
     level: RiskLevel,

@@ -8,7 +8,6 @@ use nook_test_support::TempHome;
 use super::behind_apples;
 use super::of_tools;
 
-/// `/usr/bin/git` of a Mac follows the same order.
 #[test]
 fn the_tools_that_are_chosen_now_have_the_git() {
     let home = TempHome::new();
@@ -39,7 +38,7 @@ fn the_tools_that_are_chosen_now_have_the_git() {
     assert_eq!(of(None), Some(git_in(&other)), "somebody has switched");
     assert_eq!(of(Some(&xcode)), Some(git_in(&xcode)));
 
-    // An update can take them away for a moment, and what is chosen is not replaced by others.
+    // An update can take the tools away for a moment.
     fs::remove_dir_all(&other).unwrap();
     assert_eq!(of(None), None);
     fs::remove_file(&link).unwrap();

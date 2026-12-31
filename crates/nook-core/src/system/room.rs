@@ -1,16 +1,12 @@
 //! Whether the machine has room for one more task or gate: free space on the disks, and memory.
+//! What cannot be measured counts as enough.
 //!
 //! A task on a full disk fails for reasons that have nothing to do with it, so a queued task waits
-//! until each disk that it writes to has `min_free_disk` free, see [`crate::records::hold`]. While
-//! memory is short, no task and no gate starts. What runs already goes on.
+//! until each disk that it writes to has `min_free_disk` free, see [`crate::records::hold`].
 //!
-//! Memory that nook does not use may never come back. So nothing waits for it if nothing else of
-//! nook works. For that, a [`Room`] counts the tasks that work, without those that wait themselves:
-//! for the turn of an exclusive gate, for the start of a stopped project, for memory, or in a
-//! conversation, whose agent can wait for its user for days. Space on a disk is waited for also if
-//! nothing else runs, because without it the task would fail for sure.
-//!
-//! What cannot be measured counts as enough, and the log says so once.
+//! Memory that nook does not use may never come back, so nothing waits for it if nothing else of
+//! nook works. For that, a [`Room`] counts the tasks that work, without those that wait themselves,
+//! such as for the turn of an exclusive gate or in a conversation.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -49,7 +45,6 @@ mod memory;
 /// Nothing tells that there is room again, so whoever waits looks again after this.
 pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(10);
 
-/// It is called where it may block.
 pub(crate) trait Measure: fmt::Debug + Send + Sync {
     fn disk(&self, path: &Path) -> io::Result<Disk>;
 
@@ -65,7 +60,7 @@ pub(crate) struct Disk {
 
 #[derive(Debug)]
 pub(crate) struct Machine {
-    /// What is before the paths of the files of the system, which only Linux has.
+    /// Comes before the paths of the files of the system, which only Linux has.
     root: PathBuf,
 }
 
@@ -93,8 +88,8 @@ fn free_of(stat: &StatVfs) -> u64 {
     stat.f_bavail.saturating_mul(stat.f_frsize)
 }
 
-/// What a file says instead of the machine, for the tests of the program: the free bytes of the
-/// only disk, and then `short` if memory is. Without the file, there is room.
+/// For the tests of the program: a file with the free bytes of the only disk, and then `short` if
+/// memory is. Without the file, there is room.
 #[derive(Debug)]
 pub(crate) struct Told(pub(crate) PathBuf);
 
@@ -117,23 +112,19 @@ impl Measure for Told {
     }
 }
 
-/// The room of the machine, and how much of nook works in it. Clones share the same one.
-///
-/// It measures nothing, and there is always room, until [`Room::measure_with`] says how. So the
-/// tests do not depend on the machine that they run on.
+/// Clones share the same room. There is always room until [`Room::measure_with`] says how to
+/// measure, so the tests do not depend on the machine that they run on.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Room(Arc<Inner>);
 
 #[derive(Debug, Default)]
 struct Inner {
     measure: OnceLock<Box<dyn Measure>>,
-    /// How many tasks work. It can be below 0 if something rests that was never
-    /// counted, as in a test of a gate alone.
+    /// Can be below 0 if something rests that was never counted, as in a test of a gate alone.
     at_work: watch::Sender<isize>,
     logged: Mutex<BTreeSet<String>>,
 }
 
-/// Counts for the tasks that work, or against them while one rests, until it is dropped.
 #[derive(Debug)]
 pub(crate) struct Work {
     room: Room,
@@ -141,8 +132,7 @@ pub(crate) struct Work {
 }
 
 impl Work {
-    /// Ends the rest if nothing else works, and returns whether it did. Of two that rest, only one
-    /// can.
+    /// Ends the rest if nothing else works. Of two that rest, only one can.
     fn goes_on_alone(&mut self) -> bool {
         let is_alone = { &self.room.0.at_work }.send_if_modified(|at_work| {
             let is_alone = *at_work < 1;
@@ -165,7 +155,6 @@ impl Drop for Work {
 }
 
 impl Room {
-    /// Only the first call counts.
     pub(crate) fn measure_with(&self, measure: impl Measure + 'static) {
         let _ = self.0.measure.set(Box::new(measure));
     }
@@ -189,7 +178,6 @@ impl Room {
         *self.0.at_work.borrow() > 0
     }
 
-    /// It must be called where it may block.
     pub(crate) fn is_memory_short(&self) -> bool {
         let Some(measure) = self.0.measure.get() else {
             return false;
@@ -200,8 +188,7 @@ impl Room {
         })
     }
 
-    /// Each disk once, of those that a task of `project` writes to and that have less than `min`
-    /// bytes free.
+    /// Each disk once that a task of `project` writes to and that has less than `min` bytes free.
     pub(crate) fn short_disks(
         &self,
         nook: &NookDir,
@@ -240,10 +227,9 @@ impl Room {
         short
     }
 
-    /// The disk that `path` is on, or will be once it is made.
     fn disk(&self, path: &Path) -> Option<Disk> {
         let measure = self.0.measure.get()?;
-        // One that cannot be looked up cannot be measured either, and what is above it can.
+        // A path that cannot be looked up cannot be measured, but what is above it can.
         let is_found = |path: &&Path| path.try_exists().unwrap_or(false);
         let nearest = path.ancestors().find(is_found)?;
         let disk = measure.disk(nearest).map_err(|error| {
@@ -275,9 +261,9 @@ fn in_home(path: &Path, home: Option<&Path>) -> String {
 /// Waits while memory is short and something else of nook works. `tell` is called once if so, and
 /// `step` is what starts then.
 ///
-/// An exclusive gate gives back its `turn` meanwhile. One that runs before an agent ends does not
-/// wait for memory, and the agent would lose its time while it waits for a gate that does. Returns
-/// whether it gave the turn back, so that it has to wait for one again.
+/// An exclusive gate gives back its `turn` meanwhile, because a gate that runs before an agent ends
+/// does not wait for memory, and the agent would lose its time. Returns whether the turn was given
+/// back.
 pub(crate) async fn wait_for_memory(
     supervisor: &Supervisor,
     step: impl Fn() -> String,

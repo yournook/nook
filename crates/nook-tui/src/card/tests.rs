@@ -38,7 +38,6 @@ fn a_task_that_runs_says_how_long_it_is_quiet() {
     let gate = said(verifying(1, (2, 4, "lint"), 600), 240);
     assert_eq!(gate, "gate 2 of 4: lint · quiet 4m");
 
-    // It still works.
     let quiet = quiet_for(talk(), 240);
     assert_eq!(standing(&quiet).0, Mark::Runs);
     assert_eq!(standing(&quiet).1, Hue::Mauve);
@@ -205,7 +204,6 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
 fn a_pending_task_whose_pull_request_was_closed_says_that_the_user_decides() {
     let queued = queued_and_closed();
     let says = "its pull request was closed, so you decide";
-    // Nothing else matters for one that does not start.
     let in_use = Task {
         queue_hold: Some(Box::new(Hold::Stopped)),
         ..queued.clone()
@@ -260,7 +258,6 @@ fn a_task_that_waits_for_others_says_which_and_where_they_are() {
     let fitted = |room| fit_reason(&waiting, here(), room, true);
     assert_eq!(fitted(49), "Task 12 needs review · task 3 failed");
     assert_eq!(fitted(14), "Task 12 needs…");
-    // The user has to act on those, not on this one.
     assert_eq!(waiting.group(), Some(Group::Queued));
     assert_eq!(standing(&waiting).1, Hue::Dim);
 }
@@ -600,7 +597,6 @@ fn a_task_whose_conversation_is_gone_shows_how_far_it_was_before_the_resume() {
     }
 }
 
-/// How things look while the motion is off.
 fn still(scheme: Scheme) -> Look {
     Look {
         theme: Theme::new(scheme, Depth::Exact),
@@ -613,7 +609,6 @@ fn still(scheme: Scheme) -> Look {
     }
 }
 
-/// The top line of a card that is `w` cells wide.
 fn top(overview: &Task, w: u16, chosen: bool) -> String {
     let area = Rect::new(0, 0, w, CARD_HEIGHT);
     let mut buffer = Buffer::empty(area);
@@ -624,7 +619,6 @@ fn top(overview: &Task, w: u16, chosen: bool) -> String {
     (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
 }
 
-/// The same for a card of `project` on the board of a group.
 fn top_in(overview: &Task, w: u16, project: &str) -> String {
     let area = Rect::new(0, 0, w, CARD_HEIGHT);
     let mut buffer = Buffer::empty(area);
@@ -646,7 +640,6 @@ fn top_in(overview: &Task, w: u16, project: &str) -> String {
 fn a_card_names_its_project_as_far_as_there_is_room() {
     for (w, project, says) in [
         (30, "app", "╭─ ▸ 4 · app ─────────── 3m ─╮"),
-        // 16 columns at most.
         (
             40,
             "a-project-16-col",
@@ -659,7 +652,6 @@ fn a_card_names_its_project_as_far_as_there_is_room() {
         ),
         (23, "website", "╭─ ▸ 4 · webs… ── 3m ─╮"),
         (22, "website", "╭─ ▸ 4 ───────── 3m ─╮"),
-        // A shorter name that fits is shown.
         (21, "app", "╭─ ▸ 4 · app ── 3m ─╮"),
         (20, "app", "╭─ ▸ 4 ─────── 3m ─╮"),
         // The second cell of a wide character is a blank here.
@@ -681,7 +673,6 @@ fn a_card_is_drawn_if_it_is_at_least_6_columns_wide() {
     assert_eq!(top(&running(Some(176)), 6, false), "╭─ ▸ ╮");
 }
 
-/// Task 4, which has been running for 3 minutes.
 fn running(issue: Option<u64>) -> Task {
     Task {
         issue: issue.map(|number| Issue {
@@ -722,8 +713,7 @@ fn a_card_without_an_issue_shows_the_number_and_the_age() {
     }
 }
 
-/// The columns are 20, 28, and 33 cells wide. Without the run, the lines are those of
-/// [`a_card_shows_the_issue_as_long_as_there_is_room`].
+/// The columns are 20, 28, and 33 cells wide.
 #[test]
 fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
     let overview = Task {
@@ -733,11 +723,9 @@ fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
     for (w, expected) in [
         (38, "╭─ ▸ 4 ─ Issue #176 ─ run 2 ──── 3m ─╮"),
         (36, "╭─ ▸ 4 ─ Issue #176 ─ run 2 ── 3m ─╮"),
-        // The word goes before the run does.
         (35, "╭─ ▸ 4 ─ #176 ─ run 2 ─────── 3m ─╮"),
         (33, "╭─ ▸ 4 ─ #176 ─ run 2 ───── 3m ─╮"),
         (30, "╭─ ▸ 4 ─ #176 ─ run 2 ── 3m ─╮"),
-        // The run goes before the age and the issue do.
         (29, "╭─ ▸ 4 ─ Issue #176 ─── 3m ─╮"),
         (28, "╭─ ▸ 4 ─ Issue #176 ── 3m ─╮"),
         (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
@@ -800,7 +788,6 @@ fn a_card_has_the_title_that_the_user_gave() {
     assert!(card(&given, 33)[1].starts_with("│ Mine "));
 }
 
-/// The steps of a task as text.
 fn steps(overview: &Task) -> String {
     let steps = super::steps(overview, still(Scheme::Plain), "");
     steps.map(|(step, _)| step).join(" ")
@@ -838,7 +825,6 @@ fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
     for (status, says) in cases {
         let overview = with_status(1, status, 60);
 
-        // The verdict of the task does not change.
         assert_eq!(overview.state, TaskState::Passed);
         assert_eq!(reason(&overview, here()), says);
         assert_eq!(standing(&overview).0, Mark::Still("?"), "{says}");
@@ -1037,7 +1023,6 @@ fn a_card_says_how_long_ago_github_last_answered() {
     assert_eq!(quiet.group(), Some(Group::Ready));
 }
 
-/// Every row of a card that is `w` cells wide.
 fn card(overview: &Task, w: u16) -> Vec<String> {
     card_with(overview, Relations::default(), w)
 }
@@ -1201,7 +1186,6 @@ fn the_words_about_a_pull_request_are_cut_at_the_end_on_a_narrow_card() {
     ] {
         assert_eq!(card(&other, w)[2], expected, "{w}");
     }
-    // Without the number, they fit in 16 columns.
     for room in 0..40 {
         let text = fit_reason(&overview, here(), room, false);
         assert!(width(&text) <= room, "{room}: {text}");

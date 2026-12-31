@@ -17,7 +17,6 @@ use ratatui::layout::Rect;
 
 const SIZE: (u16, u16) = (120, 34);
 
-/// Presses the key for the other tab.
 fn switch(app: &mut App) {
     press(app, control('t'));
 }
@@ -36,7 +35,6 @@ fn shows(app: &mut App, what: &str) {
     assert!(screen.contains(what), "no {what:?} on:\n{screen}");
 }
 
-/// What is in the field of the dialog.
 fn written(app: &App) -> &str {
     app.form.as_ref().unwrap().text.text()
 }
@@ -48,8 +46,7 @@ fn from_issue(id: u64, state: TaskState, number: u64) -> Task {
     }
 }
 
-/// The dialog for a new task with the issues that `answer` gives, over a board
-/// where issue 52 has a task and the tasks of the issues 55 and 49 are closed.
+/// Issue 52 has a task, and the tasks of the issues 55 and 49 are closed.
 fn picking(answer: Result<OpenIssues, &str>) -> App {
     let mut app = app(
         Scheme::Plain,
@@ -68,7 +65,6 @@ fn picking(answer: Result<OpenIssues, &str>) -> App {
     app
 }
 
-/// Answers the last question about the issues.
 #[track_caller]
 fn give(app: &mut App, answer: Result<OpenIssues, &str>) {
     let asked = answers::all(&app.asks)
@@ -100,7 +96,6 @@ fn one(title: &str, body: &str) -> OpenIssues {
     }
 }
 
-/// The prompt and the issue of the only task that was asked for.
 #[track_caller]
 fn started(app: &mut App) -> (String, Option<Issue>) {
     let mut runs = app
@@ -123,7 +118,6 @@ fn started(app: &mut App) -> (String, Option<Issue>) {
     run
 }
 
-/// The dialog for a new task from the issue that `keys` find.
 fn from_the_issue(keys: &str) -> App {
     let mut app = picking(Ok(issues()));
     type_keys(&mut app, keys);
@@ -131,7 +125,6 @@ fn from_the_issue(keys: &str) -> App {
     app
 }
 
-/// Goes back to the issues and chooses the one that `keys` find.
 fn choose_another(app: &mut App, keys: &str) {
     switch(app);
     app.event(Event::Key(control('u')));
@@ -139,7 +132,6 @@ fn choose_another(app: &mut App, keys: &str) {
     press(app, KeyCode::Enter);
 }
 
-/// Goes from the prompt to the branch, and takes away what is in its field.
 fn clear_branch(app: &mut App) {
     for _ in 0..3 {
         press(app, KeyCode::Tab);
@@ -147,12 +139,10 @@ fn clear_branch(app: &mut App) {
     app.event(Event::Key(control('u')));
 }
 
-/// What is in the field for the branch.
 fn branch(app: &App) -> &str {
     app.form.as_ref().unwrap().branch.text()
 }
 
-/// Starts the task and returns the branch that is asked for.
 #[track_caller]
 fn branch_asked_for(app: &mut App) -> Option<String> {
     press(app, KeyCode::Enter);
@@ -171,7 +161,6 @@ fn a_branch_named_after_the_title_is_shown_and_left_to_the_daemon_to_be_free() {
     shows(&mut app, "Branch     search-ignores-accents ");
     assert_eq!(branch_asked_for(&mut app), None);
 
-    // Also for a conversation.
     let mut app = from_the_issue("accents");
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
@@ -303,7 +292,6 @@ fn every_text_is_still_there_after_the_tabs_were_switched() {
     type_keys(&mut app, " More.");
     let changed = written(&app).to_owned();
 
-    // From the text of the issue, over the issues, to the other tab and back.
     switch(&mut app);
     shows(&mut app, "#61");
     assert!(!screen(&mut app).contains("#63"));
@@ -313,7 +301,6 @@ fn every_text_is_still_there_after_the_tabs_were_switched() {
     press(&mut app, KeyCode::Enter);
     assert_eq!(written(&app), changed);
 
-    // The tabs can be clicked, and the text is sent without the issue.
     screen(&mut app);
     let tab = app.hits.place(&Does::Tab(false)).unwrap();
     click(&mut app, tab);
@@ -443,7 +430,6 @@ fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
     press(&mut app, KeyCode::Enter);
     shows(&mut app, "It has task 2.");
 
-    // The tasks of these are closed.
     for (keys, title) in [
         ("config file", "New task for issue #55"),
         ("customer", "New task for issue #49"),
@@ -454,7 +440,6 @@ fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
         shows(&mut app, title);
     }
 
-    // Also over the list of the closed tasks, the task of the issue opens.
     let mut app = picking(Ok(issues()));
     press(&mut app, KeyCode::Esc);
     type_keys(&mut app, "vn");
@@ -525,7 +510,6 @@ fn without_issues_or_github_the_other_tab_still_starts_a_task() {
         press(&mut app, KeyCode::Enter);
         assert_eq!(started(&mut app), ("My own task".to_owned(), None));
     }
-    // What was missing is asked for again.
     let mut app = picking(Err("no login"));
     press(&mut app, KeyCode::Enter);
     give(&mut app, Ok(issues()));

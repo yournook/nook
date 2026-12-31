@@ -1,5 +1,3 @@
-//! Notes of an agent, and the issue that is drafted from one.
-
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{AgentNote, SignalKind, Subject};
 use nook_protocol::note::{LastMessage, NOTE_LEFT};
@@ -13,7 +11,6 @@ use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// A note of an agent, complete and not cut.
 pub(crate) fn note(text: &str) -> AgentNote {
     AgentNote {
         text: text.to_owned(),
@@ -22,8 +19,7 @@ pub(crate) fn note(text: &str) -> AgentNote {
     }
 }
 
-/// Task 11 of [`like_the_design`], whose agent left a note while every gate passed, and
-/// its results.
+/// Its agent left a note while every gate passed.
 pub(crate) fn with_a_note() -> (Task, Results) {
     const NOTE: &str = "A retry can hang in the mailer\n\n\
                         If the server closes the connection while send() waits, the loop in \
@@ -52,7 +48,6 @@ pub(crate) fn with_a_note() -> (Task, Results) {
     (overview, results)
 }
 
-/// What Nook drafts from the note of the first run of `results`, as the daemon does.
 pub(crate) fn note_draft(results: &Results) -> IssueDraft {
     let details = &results.details;
     let note = details.agent_runs[0].note.as_ref().expect("a note");
@@ -69,7 +64,6 @@ pub(crate) fn note_draft(results: &Results) -> IssueDraft {
     }
 }
 
-/// Gives the open dialog for an issue what Nook drafted, or why it drafted nothing.
 #[track_caller]
 pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
     let at = app
@@ -83,9 +77,6 @@ pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
     app.answered(answers::issue_draft(form, draft));
 }
 
-/// The screens of [`with_a_note`], by the name of the picture: the board with its card,
-/// its details, the last message of the agent in them, and the question before it is
-/// approved.
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();

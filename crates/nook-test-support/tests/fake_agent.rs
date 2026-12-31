@@ -29,7 +29,6 @@ fn run(script: &AgentScript, cwd: &Path, args: &[&str]) -> Output {
         .expect("agent should run")
 }
 
-/// A home with an empty repository and the agent's directory next to it.
 fn setup() -> (TempHome, TestRepo, std::path::PathBuf) {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -194,7 +193,6 @@ fn sleeps_before_the_steps_after_it() {
     assert!(started.elapsed() >= pause, "{:?}", started.elapsed());
 }
 
-/// Runs `program` until it writes more than `blocks` blocks, see [`with_small_files`].
 #[track_caller]
 fn end_in_the_middle_of_a_write(program: &Path, cwd: &Path, blocks: u32) {
     let output = with_small_files(program, blocks)
@@ -281,7 +279,6 @@ fn a_hook_of_the_user_that_does_not_read_its_input_blocks_nothing() {
     }
 }
 
-/// Spawns `script` in its own process group, with its output discarded.
 fn spawn(script: &AgentScript, cwd: &Path) -> (Child, KillOnDrop) {
     let child = command(script, cwd)
         .stdout(Stdio::null())
@@ -341,7 +338,7 @@ fn ignores_sigterm_when_asked_to() {
     let (mut child, _group) = spawn(&script, repo.path());
     wait_for_file(&dir.join("agent-records/cwd"));
 
-    // The gate is closed, so the agent is still waiting when the signal comes.
+    // The gate is closed, so the agent is still waiting.
     send_sigterm(child.id());
     assert!(child.try_wait().unwrap().is_none(), "the agent should live");
     std::fs::write(&gate, "").unwrap();
@@ -395,7 +392,7 @@ fn ignoring_sigterm_is_inherited_by_background_children() {
     });
     wait_for_file(&dir.join("agent-records/cwd"));
 
-    // The gate is closed, so the child is still waiting when the signal comes.
+    // The gate is closed, so the child is still waiting.
     send_sigterm(pid);
     assert!(
         live_processes_in_group(group.0).contains(&pid),
@@ -419,7 +416,7 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
         assert!(agent.wait().unwrap().success());
         let children = script.children();
         println!("\nagents {} {} {}", agent.id(), children[0], children[1]);
-        // Waits here until it is killed, or until the test that should kill it is gone.
+        // Until it is killed, or until the test that should kill it is gone.
         let _ = std::io::stdin().read_line(&mut String::new());
         return;
     }
@@ -449,7 +446,7 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
         "{alive:?} should contain {children:?}"
     );
 
-    // SIGKILL. A process that nobody has waited for still has its pid.
+    // A process that nobody has waited for still has its pid.
     test.kill().unwrap();
     assert_eq!(test.wait().unwrap().signal(), Some(9));
 
@@ -459,10 +456,9 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
     });
 }
 
-/// Linux refuses to exec a file that any process has open for writing
-/// (`ETXTBSY`), also if a forked child holds it open. Many threads that write and
-/// run scripts at once make that likely. On macOS this takes minutes if each
-/// script is a new executable, because macOS checks those one at a time.
+/// Linux refuses to exec a file that any process has open for writing (`ETXTBSY`), also if a forked
+/// child holds it open. On macOS this takes minutes if each script is a new executable, because
+/// macOS checks those one at a time.
 #[test]
 fn scripts_written_and_run_from_many_threads_start() {
     const THREADS: usize = 8;

@@ -25,7 +25,6 @@ const DAY: Duration = Duration::from_hours(24);
 /// Too narrow for the list of projects beside the board.
 const SIZE: (u16, u16) = (110, 34);
 
-/// A board whose 5 hours and week are used to these shares.
 fn board(shares: [u32; 2]) -> App {
     let tasks = vec![task(1, TaskState::Running, "why", 1)];
     let mut app = app(Scheme::Dark, tasks);
@@ -33,7 +32,6 @@ fn board(shares: [u32; 2]) -> App {
     app
 }
 
-/// The last row, and the one above it.
 fn rows(app: &mut App, (width, height): (u16, u16)) -> [String; 2] {
     let screen = text(&render(app, width, height));
     let rows: Vec<&str> = screen.lines().collect();
@@ -45,13 +43,11 @@ fn row(app: &mut App, size: (u16, u16)) -> String {
     last
 }
 
-/// What the last row says of the usage.
 fn said(app: &mut App, size: (u16, u16)) -> String {
     let row = row(app, size);
     row.find("claude").map_or("", |at| &row[at..]).to_owned()
 }
 
-/// Where the usage can be clicked.
 fn place(app: &App) -> Rect {
     app.hits.button(KeyCode::Char('u')).unwrap()
 }
@@ -67,14 +63,12 @@ fn unavailable() -> Vec<Usage> {
     found(no_answer())
 }
 
-/// A board of a user who has agents of both kinds.
 fn board_of_both(claude_code: [u32; 2], in_codex: [u32; 2]) -> App {
     let mut app = board(claude_code);
     app.here().usage = Some(usage_of_both(claude_code, in_codex));
     app
 }
 
-/// What the last row says after the buttons.
 fn said_of_both(app: &mut App, width: u16) -> String {
     render(app, width, 24);
     let place = place(app);
@@ -125,7 +119,6 @@ fn a_limit_of_one_kind_is_beside_the_numbers_of_the_other() {
             "claude  5% 3h41m   49% 1d8h   codex  ! limit until 10:10",
         ),
         (100, "claude  49% 1d8h   codex  ! limit 2h10m"),
-        // It does not say that no agent can work, because Claude Code can.
         (80, "codex  ! limit until 10:10"),
     ] {
         assert_eq!(said_of_both(&mut app, width), expected, "{width}");
@@ -135,7 +128,6 @@ fn a_limit_of_one_kind_is_beside_the_numbers_of_the_other() {
     let line = " No agent of Codex can work until 10:10.";
     assert!(shown.contains(line), "{shown}");
 
-    // The same if Codex tells nothing, which the row does not say.
     let mut app = board_of_both([100, 49], [30, 12]);
     app.here().usage.as_mut().unwrap()[1] = found_of(codex(), no_answer());
     assert_eq!(said_of_both(&mut app, 160), "claude  ! limit until 11:41");
@@ -149,7 +141,6 @@ fn a_task_says_only_of_its_own_kind_that_a_limit_is_reached() {
     let expected = "claude  5% 3h41m   49% 1d8h   codex  ! limit until 09:00";
     assert_eq!(said_of_both(&mut app, 160), expected);
 
-    // Only what Codex says later takes it back.
     let mut app = board_of_both([5, 49], [79, 12]);
     put(&mut app, at(LimitKind::FiveHours));
     let expected = "claude  5% 3h41m   49% 1d8h   codex  79% 2h10m   12% 4d3h";
@@ -184,7 +175,6 @@ fn with_several_accounts_the_board_names_the_one_that_is_used_and_says_only_its_
         assert_eq!(said_of_both(&mut app, 160), expected);
     }
 
-    // Alone, it does not say that no agent can work, because one of another account can.
     app.here().usage.as_mut().unwrap().truncate(2);
     app.here().accounts = with_work(Kind::of_template().into());
     let expected = "claude default  ! limit until 11:41";
@@ -250,7 +240,6 @@ fn the_limit_of_a_task_is_that_of_the_account_that_it_used() {
     assert_eq!(said(&mut app, SIZE), "claude default  5% 3h41m   49% 1d8h");
     app.here().accounts = with_work(work());
     assert_eq!(said(&mut app, SIZE), "claude work  ! limit until 09:00");
-    // What the account says later takes it back.
     app.here()
         .usage
         .as_mut()
@@ -339,7 +328,6 @@ fn the_dialog_says_if_there_is_no_kind_to_show() {
         press_keys(&mut app, "u");
         let shown = screen(&mut app, SIZE);
         let mut rows = shown.lines().skip_while(|row| !row.contains(expected));
-        // One empty row is between them, because there is nothing about an account.
         assert!(
             rows.nth(2).is_some_and(|row| row.contains(" esc ")),
             "{shown}"
@@ -373,7 +361,6 @@ fn the_board_shows_both_windows_then_only_the_active_one_and_then_nothing() {
     for width in [99, 80, 33] {
         assert_eq!(said(&mut app, (width, 24)), "claude  49% 1d8h");
     }
-    // The button that lists the others stays as long as anything.
     let narrowest = "space More   claude  49% 1d8h";
     assert_eq!(row(&mut app, (32, 24)), narrowest);
     assert!(row(&mut app, (31, 24)).starts_with("space More"));
@@ -402,7 +389,6 @@ fn in_a_narrow_window_the_first_limit_stands_for_one_that_is_not_marked_or_over(
     assert_eq!(said(&mut unmarked, narrow), "claude  5% 3h41m");
     assert_eq!(said(&mut over, narrow), "claude  5% 3h41m");
 
-    // A limit of another kind is there only if it is the marked one.
     let mut other = board([5, 49]);
     change(&mut other, &|limit| limit.kind = LimitKind::Other);
     for size in [narrow, SIZE] {
@@ -533,12 +519,10 @@ fn without_a_number_the_board_has_a_hyphen_if_claude_code_is_asked_and_else_noth
     }
 }
 
-/// What the wide board says until `time`.
 fn reached(time: &str) -> String {
     format!("claude  ! limit reached, no agent can work until {time}")
 }
 
-/// Changes what Claude Code has just told.
 fn change_report(app: &mut App, change: impl FnOnce(&mut Report)) {
     let answer = app.here().usage.as_mut().unwrap()[0]
         .answer
@@ -616,7 +600,6 @@ fn only_a_later_answer_that_is_clear_takes_a_limit_back() {
     };
     assert_eq!(said(&mut stopped(79, false), SIZE), numbers);
     assert_eq!(said(&mut stopped(79, true), SIZE), reached("11:00"));
-    // The numbers can lag behind.
     assert_eq!(said(&mut stopped(80, false), SIZE), reached("11:00"));
 
     let mut paid = stopped(80, false);
@@ -707,7 +690,6 @@ fn numbers_that_are_too_old_are_gone() {
 fn the_time_goes_on_without_an_answer_and_a_share_from_before_the_reset_is_gone() {
     let mut app = board([5, 49]);
     let mut at = |after| {
-        // Claude Code has just told the same again.
         let answer = app.here().usage.as_mut().unwrap()[0]
             .answer
             .as_mut()
@@ -839,7 +821,6 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
     }
 }
 
-/// Everything that is open over the board, with its name.
 fn windows(size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = several_signals();
     let mut details = app(Scheme::Dark, vec![overview]);
@@ -881,7 +862,6 @@ fn it_stays_readable_below_what_is_open_over_the_board() {
             let shown = text(&shown);
             assert_eq!(shown.matches(said).count(), 1, "{name}: {shown}");
 
-            // What is said is in the window, so it does not take its place.
             app.bottom = Bottom::Message("Something was said.".to_owned());
             assert_eq!(written(&render(&mut app, size.0, size.1)), written(&plain));
 

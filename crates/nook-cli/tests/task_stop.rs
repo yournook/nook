@@ -1,5 +1,3 @@
-//! Tests of `nook task stop`, through the binary and the daemon.
-
 mod common;
 
 use std::path::PathBuf;
@@ -11,8 +9,7 @@ use nook_test_support::{FakeAgent, Step, TempHome, stderr_of, wait_until};
 
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
-/// An agent, or a setup or check command, that creates `ready` in the worktree
-/// and then waits with a background process until both are stopped.
+/// Creates `ready` in the worktree and then waits with a background process until both are stopped.
 fn waiting() -> FakeAgent {
     let never = || Step::WaitForFile(PathBuf::from("never"));
     FakeAgent::new()
@@ -22,8 +19,8 @@ fn waiting() -> FakeAgent {
 }
 
 impl Project {
-    /// `config` continues the `[[agent]]` entry of `nook.toml`. `{waiting}` in it
-    /// is the path of a [`waiting`] script.
+    /// In `config`, which continues the `[[agent]]` entry, `{waiting}` is the path of a [`waiting`]
+    /// script.
     fn new(agent: &FakeAgent, config: &str) -> Self {
         let home = TempHome::new();
         let _ = agent.write_to(home.path());
@@ -39,8 +36,6 @@ impl Project {
         )
     }
 
-    /// Waits until a [`waiting`] script runs for task `id`, which must then be
-    /// in `state`.
     #[track_caller]
     fn wait_until_ready(&self, id: u64, state: TaskState) {
         let ready = self
@@ -54,7 +49,6 @@ impl Project {
     }
 }
 
-/// Stops a task while a [`waiting`] script runs in `state`.
 #[track_caller]
 fn assert_stopped(agent: &FakeAgent, config: &str, state: TaskState, reason: &str) {
     let fixture = Project::new(agent, config);

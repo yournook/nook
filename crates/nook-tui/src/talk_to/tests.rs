@@ -13,7 +13,6 @@ use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 34);
 
-/// The last row of the screen.
 fn last_row(app: &mut App, size: (u16, u16)) -> String {
     let screen = screen(app, size);
     screen.lines().last().unwrap().trim_end().to_owned()
@@ -105,7 +104,6 @@ fn a_full_width_letter_is_the_same_key() {
 fn a_key_that_names_nobody_only_takes_the_question_back() {
     let keys = [
         KeyCode::Esc.into(),
-        // It would drop the task, or start a new one.
         KeyCode::Char('D').into(),
         KeyCode::Char('n').into(),
         KeyCode::Enter.into(),
@@ -128,12 +126,10 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
     type_keys(&mut app, "iш");
     assert_eq!(app.bottom, Bottom::Wrong(LETTER_HINT.to_owned()));
 
-    // There is no task.
     let mut app = grouped(Scheme::Plain);
     app.show(&name("docs"));
     type_keys(&mut app, "it");
     assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
-    // No project of the group is chosen.
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![])]);
     type_keys(&mut app, "ip");
     assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
@@ -177,10 +173,8 @@ fn another_size_and_what_happens_meanwhile_leave_the_question_there() {
     let row = last_row(&mut app, (80, 24));
     assert!(row.ends_with("esc Cancel"), "{row}");
 
-    // What is said waits, so that the next key is still the answer.
     app.tell(Bottom::Message("Something else.".to_owned()));
     assert!(asks(&app));
-    // The keys stay with those that the row names, also if another card is chosen now.
     app.spaces.select(card_in(&app, "api", 2));
     press(&mut app, KeyCode::Char('p'));
     assert_eq!(lead(&app), Some(&name("app")));
@@ -203,11 +197,9 @@ fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
         let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
         let place = place.unwrap();
         goes_on(&mut app);
-        // A click on a name that is not drawn again yet.
         let mut clicked = app.clone();
         click(&mut clicked, (place.x, place.y));
         assert!(clicked.lead.is_none() && !asks(&clicked));
-        // The next key is still the answer to it, and not for what is there now.
         assert_eq!(last_row(&mut app, SIZE).trim(), "Talk to  esc Cancel");
         for key in ['t', 'p'] {
             let mut app = app.clone();
@@ -234,7 +226,6 @@ fn who_is_gone_meanwhile_is_said_to_be_gone() {
     assert_eq!(said(&app), "Task 1 is gone.");
 }
 
-/// Tells the app what the daemon says about `project`.
 fn from_daemon_of(app: &mut App, project: &str, response: nook_protocol::protocol::Response) {
     let number = app.spaces.by_project(&name(project)).unwrap().number;
     app.daemon(number, crate::app::Update::Message(response));

@@ -1,24 +1,12 @@
-//! What an agent tells nook about its operations, and what nook answers and keeps.
+//! Each run of an agent whose kind has a [`Hook`] has a secret of its own in its environment. The
+//! secret alone says which task talks, so no task can speak for another one, and it is worth
+//! nothing after the run.
 //!
-//! An agent whose kind has a [`Hook`] runs `nook hook` when it starts, before each operation, and
-//! after it, which sends [`Request::HearAgent`](crate::service::protocol::Request::HearAgent) to
-//! the daemon. Each run of such an agent has a secret of its own in its environment. The secret
-//! alone says which task talks, so no task can speak for another one, and it is worth nothing after
-//! the run.
-//!
-//! A [`Guard`] that is made when the run starts says which operations are refused.
-//!
-//! Every operation goes into a file next to the logs of the run
-//! ([`operations`](crate::records::task_log::operations)), and a refused one is an event too. All
-//! of it is what the agent says, so it never decides about a task. A refused operation did not
-//! happen, so it does not either. Two things can hold a task back: that an agent said nothing at
-//! all, because its hook did not run, and that it told of an operation that can change a branch
-//! when one changed ([`RefWatch`]). The file of the conversation that an agent names can only
-//! change the words for a failure and claim a limit after which the task is resumed, see
-//! [`crate::run::agent`].
-//!
-//! When an operation last started or ended is also a sign that the agent is not quiet, see
-//! [`crate::records::activity`].
+//! All of this is what the agent says, so it never decides about a task. Two things can hold a task
+//! back: that an agent said nothing at all, because its hook did not run, and that it told of an
+//! operation that can change a branch when one changed ([`RefWatch`]). The file of the conversation
+//! that an agent names can only change the words for a failure and claim a limit after which the
+//! task is resumed, see [`crate::run::agent`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -54,7 +42,7 @@ mod guard;
 /// Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;
 
-/// What was heard so far of an agent about branches and tags. A clone is the same one.
+/// What was heard so far. A clone is the same one.
 #[derive(Debug, Clone, Default)]
 pub struct RefWatch(Arc<Mutex<HeardOfRefs>>);
 
@@ -80,11 +68,10 @@ impl RefWatch {
 #[derive(Debug)]
 pub struct Hooks {
     dir: PathBuf,
-    /// The program that the agents run, as it was when the daemon started: Linux gives no useful
-    /// path anymore after an update has replaced it.
+    /// The path as it was when the daemon started: Linux gives no useful one anymore after an
+    /// update has replaced the program.
     program: Option<PathBuf>,
     stores: Stores,
-    /// By secret.
     runs: Mutex<HashMap<String, Arc<Mutex<Run>>>>,
 }
 
@@ -97,9 +84,9 @@ struct Run {
     /// Asked without the lock of the run, because it can wait for a disk.
     guard: Arc<Guard>,
     log: OperationLog,
-    /// The ID that the agent gave its conversation last.
+    /// The ID that the agent gave last.
     session: Option<String>,
-    /// The file that the agent named last as the one of its conversation.
+    /// The file that the agent named last.
     transcript: Option<PathBuf>,
     is_heard: bool,
     refs: RefWatch,
@@ -107,7 +94,7 @@ struct Run {
 }
 
 impl Hooks {
-    /// The agents will ask the daemon of `nook`, which records in `stores`.
+    /// The agents will ask the daemon of `nook`.
     #[must_use]
     pub fn new(nook: &NookDir, stores: Stores) -> Self {
         Self {
@@ -127,9 +114,8 @@ impl Hooks {
         program.ok_or_else(|| Error::other("could not find the nook executable"))
     }
 
-    /// Lets the agent of `task` ask `guard` until the returned value is dropped. Its operations go
-    /// into `logs`, the directory of the run, `refs` gets what they say about refs, and `watch`
-    /// when they start and end.
+    /// Lets the agent ask `guard` until the returned value is dropped. `logs` is the directory of
+    /// the run.
     pub(crate) fn begin(
         &self,
         project: &ProjectName,
@@ -164,13 +150,11 @@ impl Hooks {
         })
     }
 
-    /// Keeps what the agent whose run has `secret` says, and answers it. What asks nothing is
-    /// answered with [`Answer::Allow`]. This blocks.
+    /// What asks nothing is answered with [`Answer::Allow`]. What cannot be kept is only logged,
+    /// and the agent can go on.
     ///
-    /// What cannot be kept is only logged: it decides nothing, and the agent can go on.
-    ///
-    /// An operation can name a file on a disk that does not answer. Only its own answer waits for
-    /// that then. The run can end meanwhile, and nothing of the operation is kept.
+    /// This blocks. An operation can name a file on a disk that does not answer. Only its own
+    /// answer waits for that then. The run can end meanwhile, and nothing of the operation is kept.
     pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
         let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(unknown_secret)?;
         let mut run = lock(&asked);
@@ -203,7 +187,7 @@ impl Hooks {
                 (ended, Answer::Allow)
             }
             Said::Asks { call, operation } => {
-                // Before it is cut. What is refused does not happen.
+                // The operation is looked at before it is cut.
                 if answer == Answer::Allow && run.guard.may_change_refs(&operation) {
                     run.refs.hear(true);
                 }
@@ -235,7 +219,6 @@ impl Hooks {
         Ok(answer)
     }
 
-    /// Returns whether that worked.
     fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) -> bool {
         let store = self.stores.open(&run.project);
         let recorded = store.and_then(|mut store| record(&mut store));
@@ -247,8 +230,8 @@ impl Hooks {
 }
 
 impl Run {
-    /// Returns what to record if what the agent says about its conversation is new. The file of
-    /// another conversation does not count for this one.
+    /// Returns what to record if the conversation is new. The file of another conversation does not
+    /// count for this one.
     fn take_conversation(
         &mut self,
         session: Option<String>,
@@ -298,8 +281,8 @@ pub(crate) struct Asking<'a> {
     pub(crate) if_unheard: Option<String>,
     /// See [`Start::printed`](nook_agent::Start::printed).
     pub(crate) printed: Option<Printed>,
-    /// Where the record of the conversation ended when the agent started, or `None` if nobody can
-    /// tell what the agent adds to it.
+    /// Where the record ended when the agent started. `None` if nobody can tell what the agent adds
+    /// to it.
     pub(crate) mark: Option<Mark>,
 }
 
@@ -318,8 +301,8 @@ impl Asking<'_> {
         (run.session, run.transcript) = (Some(known.session), known.transcript);
     }
 
-    /// Records that the agent is in the conversation `found`, whose ID it printed. If it was heard,
-    /// what it said counts instead. Returns `false` if that has to be tried again.
+    /// For an ID that the agent printed. If the agent was heard, what it said counts instead.
+    /// Returns `false` if that has to be tried again.
     pub(crate) fn finds(&self, found: SessionReported) -> bool {
         let mut run = lock(&self.run);
         if run.is_heard {
@@ -327,7 +310,6 @@ impl Asking<'_> {
         }
         let (task, news) = (run.task, found.clone());
         let is_recorded = { self.hooks }.record(&run, |store| store.record_session(task, news));
-        // What is not recorded is still news if the agent says it.
         if is_recorded {
             (run.session, run.transcript) = (Some(found.session), found.transcript);
         }
@@ -338,7 +320,7 @@ impl Asking<'_> {
         lock(&self.run).is_heard
     }
 
-    /// As the agent says, if it named one.
+    /// `None` if the agent named none.
     pub(crate) fn transcript(&self) -> Option<PathBuf> {
         lock(&self.run).transcript.clone()
     }
@@ -352,8 +334,8 @@ impl Drop for Asking<'_> {
     }
 }
 
-/// Whether `session` looks like the ID of a conversation. It is what an agent says, and nook
-/// records and shows it. Each adapter is stricter before it makes an argument of one.
+/// The ID is what an agent says, and nook records and shows it. Each adapter is stricter before it
+/// makes an argument of one.
 #[must_use]
 pub fn is_id(session: &str) -> bool {
     let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);
@@ -362,7 +344,6 @@ pub fn is_id(session: &str) -> bool {
         && session.bytes().all(is_part)
 }
 
-// A holder that panics leaves nothing half done.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -375,11 +356,10 @@ pub(crate) fn unknown_secret() -> Error {
     Error::other("no agent that runs now has this secret")
 }
 
-/// Version 4.
 pub fn new_uuid() -> io::Result<String> {
     let hex = format!("{:032x}", u128::from_ne_bytes(random()?));
     let (start, node) = (&hex[..8], &hex[20..]);
-    // The digits left out are those of the version and the variant.
+    // Without the digits of the version and the variant.
     let (a, b, c) = (&hex[8..12], &hex[13..16], &hex[17..20]);
     Ok(format!("{start}-{a}-4{b}-8{c}-{node}"))
 }

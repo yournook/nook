@@ -1,5 +1,3 @@
-//! What there is to look at in the details of a task.
-
 use std::time::SystemTime;
 
 use nook_protocol::cause::{CauseKind, Place};
@@ -35,7 +33,7 @@ impl Tone {
     }
 }
 
-/// What tells an item from the others, also after the results have changed.
+/// It stays the same after the results have changed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ItemId {
     Asked,
@@ -47,9 +45,9 @@ pub(super) enum ItemId {
     Cause(CauseKind, usize),
     /// All that was recorded about such a cause.
     Whole(CauseKind, usize),
-    /// What the user does without a key, by its place among that.
+    /// What the user does without a key, by its place.
     Yourself(usize),
-    /// Where more can be seen about a cause.
+    /// Where to see more about a cause.
     Place(Place),
     Reason,
     RiskRule(usize),
@@ -60,8 +58,8 @@ pub(super) enum ItemId {
     NewCommit(String),
     WorktreeNow(usize),
     File(String),
-    /// A step of a run, or a gate that has not started, which keeps its place when it
-    /// does. A gate that kept its result has the step of an earlier run.
+    /// A gate that has not started keeps its place when it does. One that kept its result has the
+    /// step of an earlier run.
     Step(u32, String),
     Left(String),
     /// A branch that only moved forward to what the remote has.
@@ -69,14 +67,13 @@ pub(super) enum ItemId {
     Made,
     Note(u32),
     Message(u32),
-    /// An operation that Nook refused in a run, by its place among them.
+    /// A refused operation, by its place among those of the run.
     Refused(u32, usize),
-    /// That Nook refused more in a run than are items.
+    /// Nook refused more in a run than are items.
     RefusedEarlier(u32),
     Operations(u32),
-    /// Another task that this one depends on, or that needs it.
+    /// This one depends on it, or it needs this one.
     Related(TaskId),
-    /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
     Start,
     KeptOutput,
@@ -85,48 +82,42 @@ pub(super) enum ItemId {
     More,
 }
 
-/// What is shown of a chosen item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Show {
     Text(String),
-    /// Lines that each have a kind, as the pull request has.
     Styled(Vec<(LineKind, String)>),
     Read(Source),
 }
 
-/// One thing to look at.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Item {
     pub(super) id: ItemId,
     pub(crate) mark: Option<(Mark, Tone)>,
     pub(crate) text: String,
-    /// What is said after the text, as far as there is room.
+    /// After the text, as far as there is room.
     pub(crate) beside: String,
-    /// Why the task needs or needed the user, if it is about that.
+    /// Only if it is about why the task needs or needed the user.
     pub(crate) reason: Option<Reason>,
-    /// Whether its text is dim, because it is a gate that has not run and does not wait.
+    /// It is a gate that has not run and does not wait.
     pub(crate) is_dim: bool,
-    /// What is at the right end of the line.
+    /// At the right end of the line.
     pub(crate) right: String,
-    /// When it began, if it is a gate that runs. Then it shows there how long that is
-    /// ago.
+    /// Only for a gate that runs. The line shows at its right end how long that is ago.
     pub(crate) runs_since: Option<SystemTime>,
-    /// When it was found out, if it can be old. Then it shows there how long that is ago.
+    /// Only if it can be old. The line shows at its right end how long that is ago.
     pub(crate) found_at: Option<SystemTime>,
-    /// What it is about, on a line of its own, such as a path.
+    /// On a line of its own, such as a path.
     pub(crate) about: Option<String>,
-    /// What is said above the text.
     pub(crate) note: Option<String>,
     pub(crate) title: String,
-    /// Why what the text says about GitHub is old, if it is.
+    /// Set if what the text says about GitHub is old.
     pub(crate) unreachable: Option<PullRequestUnreachable>,
-    /// Whether its text is what is known about the pull request.
     pub(super) is_pull_request: bool,
-    /// The page on GitHub that it opens, because it cannot be shown.
+    /// Opened on GitHub, because it cannot be shown.
     pub(super) page: Option<String>,
     pub(super) show: Show,
-    /// Whether the text is a log that still grows.
+    /// The text is a log that still grows.
     pub(super) grows: bool,
 }
 
@@ -172,7 +163,7 @@ impl Item {
         matches!(self.show, Show::Read(Source::Log { .. }))
     }
 
-    /// Whether its text is a path, whose end matters most.
+    /// The end of a path matters most.
     pub(crate) fn is_path(&self) -> bool {
         matches!(self.id, ItemId::File(_))
     }
@@ -181,8 +172,8 @@ impl Item {
         matches!(self.show, Show::Read(Source::Operations { .. }))
     }
 
-    /// Whether what it is about is a sentence, whose beginning matters most: why Nook refused an
-    /// operation, or why the task needs the user.
+    /// The beginning of a sentence matters most: why Nook refused an operation, or why the task
+    /// needs the user.
     pub(crate) fn is_about_a_sentence(&self) -> bool {
         let is_text = matches!(self.show, Show::Text(_));
         matches!(self.id, ItemId::Refused(..)) || is_text && matches!(self.id, ItemId::Cause(..))

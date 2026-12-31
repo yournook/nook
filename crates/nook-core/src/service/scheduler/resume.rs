@@ -1,5 +1,4 @@
-//! A task that has stopped can be resumed: its agent goes on in the conversation that it had,
-//! in the same worktree, as a new run of the task. It waits in Queued like a retry.
+//! A resume goes on in the conversation that a task had, in the same worktree, as a new run.
 
 use nook_protocol::event::Retry;
 
@@ -19,27 +18,19 @@ use crate::run::resume::{agent_of, can_never_go_on, check, check_state, refuse};
 use crate::run::retry::ensure_retryable;
 
 impl Scheduler {
-    /// Lets the agent of a task that has stopped go on in its last conversation, as a new run
-    /// of the task. Returns the task without waiting for the agent: Preparing if a slot is
-    /// free, and Queued otherwise.
+    /// Returns without waiting for the agent.
     ///
     /// The agent gets `prompt`, and what happened to the task since it stopped, with everything
     /// that the user wrote since and no agent got. The last of that is the default for `prompt`,
-    /// unless the agent cannot get one: then it stays for a later run. Without either, the agent
-    /// is told to go on. A later retry gets the prompt too, after what the user asked for before.
-    /// The user talks to the agent if the task was created interactive, whatever the last
-    /// conversation was.
+    /// unless the agent cannot get one: then it stays for a later run. The user talks to the agent
+    /// if the task was created interactive, whatever the last conversation was.
     ///
-    /// If the conversation is gone when the agent starts, the task is Failed, and the user is
-    /// asked whether to retry it, unless they said so with `or_retry`: then the agent starts in a
-    /// new conversation. Otherwise it is as for [`Scheduler::retry`]. With `or_retry`, a new
-    /// conversation begins with everything that the user asked for, also without a `prompt`.
+    /// If the conversation is gone when the agent starts, the task is Failed, unless the user said
+    /// `or_retry`: then the agent starts in a new conversation, with everything that the user asked
+    /// for.
     ///
-    /// A refusal changes nothing.
-    ///
-    /// With `or_retry`, a task whose agent cannot go on is retried instead, if it is one that can
-    /// be retried. That the conversation cannot be read now is no reason to give it up, so that is
-    /// refused.
+    /// A refusal changes nothing. That the conversation cannot be read now is no reason to give it
+    /// up, so that is refused also with `or_retry`.
     pub async fn resume(
         &self,
         project: ProjectName,
@@ -77,8 +68,6 @@ impl Scheduler {
     }
 }
 
-/// The run that the user asks for if they resume `task` with `prompt`. The two errors are those of
-/// [`go_on`].
 fn by_the_user(
     task: &Task,
     history: &History,
@@ -97,8 +86,7 @@ fn by_the_user(
     }))
 }
 
-/// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks` says
-/// whether the user talks to it. The inner error says why the agent cannot go on in it.
+/// The inner error says why the agent cannot go on in its last conversation.
 ///
 /// Fails if nobody can say now whether it can, because of its account. The conversation is not lost
 /// then.
@@ -125,7 +113,7 @@ pub(super) fn go_on(
     ))
 }
 
-/// Like [`go_on`], once it is known whether the agent `has_account`, or why not.
+/// `has_account` can say why the agent has none.
 fn go_on_with(
     task: &Task,
     history: &History,

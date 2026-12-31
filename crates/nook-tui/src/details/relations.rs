@@ -1,5 +1,5 @@
 //! The tasks and issues that a task depends on, the tasks that need it, and where its branch
-//! started, as the details show them.
+//! started.
 
 use nook_client::clock::Now;
 use nook_protocol::dependency::{Blocker, BlockerStatus};
@@ -14,16 +14,13 @@ use crate::motion::Mark;
 use crate::text::sentence;
 use crate::ui_settings::{KeyAction, Keys};
 
-/// What `enter` or a click on an item opens.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum LeadsTo {
     Task(TaskId),
-    /// A page on GitHub.
     Page(String),
 }
 
 impl Item {
-    /// What the item opens, if it is about another task or a page.
     pub(crate) fn leads_to(&self) -> Option<LeadsTo> {
         match &self.id {
             ItemId::Related(task) => Some(LeadsTo::Task(*task)),
@@ -33,9 +30,8 @@ impl Item {
 }
 
 impl Details {
-    /// Shows the tasks that this one depends on and those that need it as they are now.
-    /// Other tasks change without this one, so they are not in its results. They matter most
-    /// before the task has started, and are seldom needed afterwards.
+    /// Other tasks change without this one, so they are not in its results. They matter most before
+    /// the task has started, and are seldom needed afterwards.
     pub(crate) fn relate(&mut self, live: &LiveTasks, now: Now<'_>, keys: &Keys) {
         let key = &name(keys, KeyAction::Open);
         let Some(task) = live.task(self.task) else {
@@ -72,14 +68,13 @@ impl Details {
         self.fold();
     }
 
-    /// The same details, opened from those `before`.
     pub(crate) fn after(mut self, before: Option<Self>) -> Self {
         self.before = before.map(Box::new);
         self
     }
 
-    /// The details from which these were opened. Nobody followed their task meanwhile, so
-    /// their results are read again under `number`.
+    /// Nobody followed the task of these details meanwhile, so its results are read again under
+    /// `number`.
     pub(crate) fn go_back(self, number: u64) -> Option<Self> {
         let mut before = *self.before?;
         before.reading.outdated(number);
@@ -91,8 +86,7 @@ impl Details {
     }
 }
 
-/// Another task, with its number, its title, and its state. The color of its mark never says
-/// that this task needs the user. `key` opens it.
+/// The color of its mark never says that this task needs the user.
 fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
     let state = sentence(&other.state.words());
     let mark = match standing(other).0 {
@@ -129,8 +123,7 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
     }
 }
 
-/// An issue without a task that blocks the issue of `task`. One with a task is among the
-/// tasks.
+/// `None` for an issue with a task, which is among the tasks.
 fn blocker(blocker: &Blocker) -> Option<Item> {
     let (mark, tone, state) = match blocker.status {
         BlockerStatus::Task { .. } => return None,
@@ -152,7 +145,6 @@ fn blocker(blocker: &Blocker) -> Option<Item> {
     })
 }
 
-/// The commit at which the branch of the task started, and the tasks whose changes that has.
 pub(super) fn start(details: &TaskDetails) -> Option<Section> {
     let start = details.start.as_ref()?;
     let commit = &start.commit;

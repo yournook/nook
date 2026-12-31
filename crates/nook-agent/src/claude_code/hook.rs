@@ -1,5 +1,5 @@
-//! How Claude Code asks Nook before each operation, and how it says that it has started and
-//! how an operation ended, see sections 1.1 to 1.4 of `docs/agent-behavior.md`.
+//! How Claude Code asks Nook before each operation, see sections 1.1 to 1.4 of
+//! `docs/agent-behavior.md`.
 
 use std::path::{Path, PathBuf};
 
@@ -27,15 +27,14 @@ pub(super) const SETTINGS: WithValue = WithValue {
 
 pub(super) const FILE: &str = "settings.json";
 
-/// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
+/// In seconds. `nook hook` gives up earlier by itself.
 const TIMEOUT: u32 = 10;
 
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
 
-/// Starts Claude Code with the hook in its settings, and with the sandbox if there is one.
-/// They are in a file, because the arguments are recorded and other users can list them, and
-/// the settings of the user can have secrets in them.
+/// The settings are in a file, because the arguments are recorded and other users can list them,
+/// and the settings of the user can have secrets in them.
 pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     let mut user = context.args.to_vec();
     // Claude Code uses only the last one.
@@ -71,8 +70,8 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
     })
 }
 
-/// The settings `own`, which are JSON or the path of a file with it. Claude Code ignores
-/// settings that it cannot read, with every hook in them, so those are an error.
+/// `own` is JSON or the path of a file with it. Claude Code ignores settings that it cannot read,
+/// with every hook in them, so those are an error.
 pub(super) fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, String> {
     let is_json = own.trim_start().starts_with('{');
     let (name, text) = if is_json {

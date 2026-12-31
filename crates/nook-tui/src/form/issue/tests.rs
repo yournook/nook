@@ -14,7 +14,6 @@ use crate::ui::Does;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
-/// The task with a note, with its details open at `size`.
 fn noting(size: (u16, u16)) -> (App, Results) {
     let (overview, results) = with_a_note();
     let mut app = app(Scheme::Plain, vec![overview]);
@@ -30,7 +29,6 @@ fn issue_61() -> NoteIssue {
     }
 }
 
-/// What the user wrote into the dialog for an issue: more in the title and the text.
 fn write_more(app: &mut App) {
     type_keys(app, " now");
     press(app, KeyCode::Tab);
@@ -74,7 +72,6 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
             "{shown}"
         );
 
-        // The title is the first field, and the user writes another one.
         app.event(Event::Key(KeyEvent::new(
             KeyCode::Char('u'),
             KeyModifiers::CONTROL,
@@ -152,7 +149,6 @@ fn what_stops_github_is_shown_in_the_dialog_and_what_the_user_wrote_stays() {
             Err(error.clone()),
         ));
 
-        // Nook drafts again, because the note may have an issue by now.
         give_draft(&mut app, Ok(draft.clone()));
         let shown = screen(&mut app, (120, 34));
         assert_eq!(app.form.as_ref().unwrap().error, Some(error), "{shown}");
@@ -222,8 +218,7 @@ fn the_key_for_an_issue_says_why_a_task_has_no_note_to_open_one_from() {
     nothing_sent(&mut app);
 }
 
-/// The task with a note, whose agent ran twice. Issue #61 was opened from the note
-/// of the first run, and the note of the second one has none. Its details are open.
+/// Issue #61 was opened from the note of the first run, and the note of the second one has none.
 fn noting_twice() -> App {
     let (overview, mut results) = with_a_note();
     let mut first = results.details.agent_runs[0].clone();
@@ -240,7 +235,6 @@ fn noting_twice() -> App {
 
 #[test]
 fn the_key_for_an_issue_is_about_the_note_that_is_chosen_or_else_any_without_one() {
-    // The note of the first run is below the one of the second.
     let mut app = noting_twice();
     type_keys(&mut app, "j");
     let shown = screen(&mut app, (120, 34));
@@ -281,7 +275,6 @@ fn the_key_for_an_issue_on_the_board_does_not_count_a_run_without_a_note() {
     assert_eq!(app.bottom, Bottom::Wrong(twice.to_owned()));
 }
 
-/// Where a line with `what` is on the screen.
 fn row_of(shown: &str, what: &str) -> u16 {
     let at = shown.lines().position(|line| line.contains(what));
     let at = at.unwrap_or_else(|| panic!("no {what:?} on:\n{shown}"));

@@ -1,5 +1,3 @@
-//! Recording the commit and the changes of a task in the event store.
-
 use nook_protocol::event::{BuiltOn, CommitsFound, Event};
 
 use crate::Error;
@@ -10,10 +8,7 @@ use crate::run::earlier::event::UpdateConflict;
 pub use nook_protocol::commit::event::*;
 
 impl EventStore {
-    /// Records what a run of a task came to, all or nothing, because a daemon that starts after a
-    /// crash checks it as it is: the earlier changes that the branch has now, if they are others,
-    /// with the conflict that they do not end, the commit, what was `found` about the commits by
-    /// hand that it has, if that is new, and its changes.
+    /// All or nothing, because a daemon that starts after a crash checks it as it is.
     pub(crate) fn record_result(
         &mut self,
         id: TaskId,
@@ -33,12 +28,10 @@ impl EventStore {
         self.record_if(id, events, |_| true)
     }
 
-    /// Records the commit that holds the changes of a task.
     pub fn record_commit(&mut self, id: TaskId, commit: CommitRecorded) -> Result<(), Error> {
         self.record(id, Event::CommitRecorded(commit))
     }
 
-    /// Records the changes of a task against its base.
     pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
         self.record(id, Event::DiffSummaryRecorded(summary))
     }

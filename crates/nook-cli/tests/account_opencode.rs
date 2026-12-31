@@ -1,5 +1,5 @@
-//! Tests of the accounts of `OpenCode`, with a fake one that keeps its logins and conversations in
-//! one database, and that uses the database of the user unless it has a server of its own.
+//! With a fake `OpenCode` that keeps its logins and conversations in one database, and that uses
+//! the database of the user unless it has a server of its own.
 
 mod common;
 
@@ -11,11 +11,10 @@ use common::project::{CliProject, name_the_agent};
 use common::{LONG, bash};
 use nook_test_support::{Cli, Terminal};
 
-/// The arguments of an agent with a server of its own.
+/// With a server of its own.
 const STANDALONE: &str = "\"run\", \"--standalone\", \"--\", \"{prompt}\"";
 
-/// The registered project `app`, whose only agent is the fake `OpenCode`, and a user who has a
-/// login of their own.
+/// The user has a login of their own.
 struct Fixture {
     project: CliProject,
     /// The database that `opencode` uses in the terminal of the user.
@@ -57,7 +56,7 @@ impl Fixture {
         self.open(&["account", "add", "opencode", name], 40, 140)
     }
 
-    /// Adds the account `name`, and returns its database.
+    /// Returns the database of the account.
     #[track_caller]
     fn add(&self, name: &str) -> PathBuf {
         let before = self.databases();
@@ -71,7 +70,6 @@ impl Fixture {
         databases.remove(0)
     }
 
-    /// The databases of the accounts that Nook has made and not deleted.
     fn databases(&self) -> Vec<PathBuf> {
         let homes = fs::read_dir(self.home.nook_dir().join("accounts"));
         let homes = homes.into_iter().flatten();
@@ -81,8 +79,8 @@ impl Fixture {
     }
 }
 
-/// Every file below `dir` that has `secret` in it, which is in the login and in what the agent
-/// prints when it signs in. The program that the daemon keeps there on macOS is no data.
+/// `secret` is in the login and in what the agent prints when it signs in. The program that the
+/// daemon keeps there on macOS is no data.
 fn files_with_secret(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir).expect("the directory can be read") {
@@ -135,7 +133,6 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
     assert_eq!(read(&fixture.of_user), "of the user\n");
     assert!(!fixture.path(".local/state/opencode").exists());
 
-    // Who goes back to `default` works with their own login again.
     fixture.nook(&["account", "use", "opencode", "default"], 0);
     fixture.nook(&["run", "task 3"], 0);
     fixture.wait_for_state(3, "passed");
@@ -193,7 +190,6 @@ fn opencode_1_neither_signs_in_nor_works_with_an_added_account() {
     assert!(!printed.contains("Paste code here"), "{printed}");
     assert_eq!(fixture.databases(), Vec::<PathBuf>::new());
 
-    // The user installs the other one only after they have added an account.
     fixture.agent.will_be_version("2.6.7");
     fixture.add("work");
     fixture.nook(&["account", "use", "opencode", "work"], 0);

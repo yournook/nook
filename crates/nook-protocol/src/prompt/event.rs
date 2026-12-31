@@ -1,18 +1,14 @@
-//! What is recorded when a person writes something for a task that no agent works on yet.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::PromptChanged`](crate::event::Event::PromptChanged). A person changed what
-/// a task is asked that has not started. What it was asked before is in the events before.
+/// A person changed what a task is asked that has not started.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PromptChanged {
-    /// What it is asked from then on. `None` for a conversation in which the user says it on the
-    /// terminal.
+    /// `None` for a conversation in which the user says it on the terminal.
     pub prompt: Option<String>,
 }
 
-/// The data of [`Event::PromptAdded`](crate::event::Event::PromptAdded). A person added to what the
-/// next automatic retry of a task is told. If another run starts before, it gets the text.
+/// A person added to what the next automatic retry is told. If another run starts before, it gets
+/// the text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PromptAdded {
     pub prompt: String,

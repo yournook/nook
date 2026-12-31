@@ -1,5 +1,3 @@
-//! What Nook took out of a worktree and does not delete, in the details of its task.
-
 use std::path::PathBuf;
 
 use nook_protocol::config::OnFail;
@@ -10,7 +8,6 @@ use crate::theme::Scheme;
 
 const SIZE: (u16, u16) = (120, 34);
 
-/// Opens the details of a task that passed, of which Nook keeps output at these `places`.
 fn open_with(app: &mut App, places: &[&str]) -> String {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();

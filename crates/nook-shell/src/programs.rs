@@ -2,8 +2,8 @@
 
 use crate::{Part, Reason, Word, is_assignment, name_of, syntax};
 
-/// A program that runs the command in its words, and its options. An option that is not
-/// listed may take the next word as its value, so then the command is not known.
+/// An option that is not listed may take the next word as its value, so then the command is not
+/// known.
 struct Program {
     names: &'static [&'static str],
     flags: &'static [&'static str],
@@ -19,7 +19,7 @@ enum Runs {
     AfterOne,
     /// The words after its options and the variables that it sets.
     AfterVariables,
-    /// The words after its options, with more words from its standard input.
+    /// With more words from its standard input.
     WithInput,
     /// The script after its options with `-c`, a file without it, or its standard input.
     Script,
@@ -324,17 +324,15 @@ const PROGRAMS: &[Program] = &[
     },
 ];
 
-/// The commands of the shell that run a script which is never known.
+/// What they run is never known.
 const SCRIPTS: &[(&[&str], Reason)] = &[
     (&["eval", "trap", "alias"], Reason::Script),
     (&["source", "."], Reason::ScriptFile),
 ];
 
-/// What reads a script from the standard input of a command.
 pub enum Reader {
-    /// A shell, with the part that says so if the script is not known.
+    /// With the part that says so if the script is not known.
     Shell(Part),
-    /// A program for another language.
     Other,
 }
 
@@ -343,8 +341,7 @@ struct Call {
     rest: Vec<Word>,
 }
 
-/// Adds the command with these words, and what it runs. Returns what reads a script from its
-/// standard input, if something does.
+/// Returns what reads a script from its standard input, if something does.
 pub fn run(words: &[Word], levels: usize, parts: &mut Vec<Part>) -> Option<Reader> {
     let name = match words.first()? {
         Word::Unknown(_) => {
@@ -369,8 +366,8 @@ pub fn run(words: &[Word], levels: usize, parts: &mut Vec<Part>) -> Option<Reade
     program.run(words, levels, parts)
 }
 
-/// Like [`run`] for a command whose standard input is not that of the program that runs it, or
-/// is shared with other commands. So what it reads is not known.
+/// The standard input of the command is not that of the program that runs it, or is shared with
+/// other commands. So what it reads is not known.
 fn run_without_input(words: &[Word], levels: usize, parts: &mut Vec<Part>) {
     if let Some(Reader::Shell(part)) = run(words, levels, parts) {
         parts.push(part);
@@ -442,8 +439,7 @@ impl Program {
         run(&rest, levels, parts)
     }
 
-    /// Reads the options. `None` if it runs nothing with them, and an error if one of them
-    /// is not known.
+    /// `None` if it runs nothing with these options, and an error if one of them is not known.
     fn call(&self, words: &[Word]) -> Result<Option<Call>, ()> {
         let mut options = Vec::new();
         let mut words = words.iter().skip(1).cloned().peekable();

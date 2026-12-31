@@ -1,16 +1,12 @@
 //! Who is at the other end of a connection: a person, or an agent that runs.
 //!
-//! A person decides about tasks, and not the agent whose work it is. The system says which
-//! process has connected. If an agent of this daemon started it, directly or through others,
-//! [`Request::allowed`] says whether the daemon does what it asks for. The daemon starts the agent of
-//! each task, so one that a lead has made is no part of the lead.
-//!
-//! A process also counts as the agent's if it is in the process group or the session of the
+//! The system says which process has connected. It counts as the agent's if an agent of this daemon
+//! started it, directly or through others, or if it is in the process group or the session of the
 //! agent, because one whose parent has ended has another parent then.
 //!
-//! This is no boundary: a process that has left the group, the session, and its parents is
-//! taken for that of a person. An agent of another daemon is none of this one, so an agent
-//! can use a daemon that it started in a data directory of its own.
+//! This is no boundary: a process that has left the group, the session, and its parents is taken
+//! for that of a person. An agent of another daemon is none of this one, so an agent can use a
+//! daemon that it started in a data directory of its own.
 
 use std::collections::HashMap;
 
@@ -21,11 +17,10 @@ use crate::Error;
 use crate::service::protocol::{Allowed, Request};
 use crate::system::supervisor::{self, Role, Supervisor};
 
-/// The process at the other end of a connection, or `None` if the system does not say it.
+/// `None` if the system does not say it.
 #[derive(Debug, Clone, Copy)]
 pub struct Peer(Option<i32>);
 
-/// Where a process comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Origin {
     Agent(Role),
@@ -42,22 +37,19 @@ impl Peer {
         Self(credentials.and_then(|credentials| credentials.pid()))
     }
 
-    /// The process `id`.
     #[cfg(test)]
     pub(crate) fn with_id(id: u32) -> Self {
         Self(i32::try_from(id).ok())
     }
 
-    /// This process.
     #[cfg(test)]
     pub(crate) fn own() -> Self {
         Self::with_id(std::process::id())
     }
 
-    /// Fails if `supervisor` runs an agent that has sent `request` and may not.
-    ///
-    /// If the process has ended before it was looked for, it counts as the agent that may do the least
-    /// of those that run. The program of a person waits for the answer, so this is hardly one.
+    /// If the process has ended before it was looked for, it counts as the agent that may do the
+    /// least of those that run. The program of a person waits for the answer, so this is hardly
+    /// one.
     pub(crate) async fn ensure_may_ask(
         self,
         request: &Request,
@@ -83,8 +75,6 @@ impl Peer {
             })?
     }
 
-    /// Fails if this comes from one of `agents` for which something is not `allowed`. The other
-    /// arguments are those of [`origin`].
     fn ensure_is_allowed(
         self,
         allowed: &Allowed,
@@ -123,7 +113,6 @@ impl Peer {
     }
 }
 
-/// The process group and the session of the process `id`, as far as it still runs.
 fn groups_of(id: i32) -> [Option<i32>; 2] {
     let process = Some(nix::unistd::Pid::from_raw(id));
     [
@@ -133,9 +122,7 @@ fn groups_of(id: i32) -> [Option<i32>; 2] {
     .map(|group| group.map(nix::unistd::Pid::as_raw))
 }
 
-/// Where the process `peer` comes from. `agents` are the processes that Nook started as
-/// agents, each of which leads a process group, and `parents` has the parent of every
-/// process that runs.
+/// Each of `agents` leads a process group, and `parents` has the parent of every process that runs.
 fn origin(
     peer: Option<i32>,
     agents: &[(i32, Role)],

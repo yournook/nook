@@ -1,11 +1,8 @@
-//! The examples of the messages of `fix`.
-
 use crate::fix::{Fault, FaultReport, FixPlan};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 use crate::task::TaskId;
 
-/// One of every fault.
 #[must_use]
 pub fn sample_faults() -> Vec<Fault> {
     vec![

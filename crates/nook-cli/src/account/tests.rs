@@ -7,8 +7,7 @@ fn claude() -> Kind {
     kind("claude-code").unwrap()
 }
 
-/// The accounts `default` and `work` of Claude Code, with which so many agents work. The
-/// second one is chosen.
+/// So many agents work with each. The second account is chosen.
 fn list(running: [usize; 2]) -> AccountList {
     let id = Some("0000000a".to_owned().try_into().unwrap());
     let work = AccountKey { kind: claude(), id };

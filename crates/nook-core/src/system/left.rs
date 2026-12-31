@@ -1,14 +1,12 @@
 //! Noticing what a step leaves running.
 //!
-//! Stopping a step stops its process group. A process that moved to another group or session goes
-//! on. Build tools leave such processes on purpose, so nook only says so.
+//! Stopping a step stops its process group, but not a process that moved to another group or
+//! session. Build tools leave such processes on purpose, so nook only says so.
 //!
-//! Each step inherits the write end of a pipe, and so does everything that it starts. While the
-//! pipe is open, something of the step still runs. A program that closes the descriptors that it
-//! does not know is not noticed. See `docs/platform-behavior.md`, section 16.
-//!
-//! The pipe's [mark](Trace::mark) is recorded with the process group of the step, so a process is
-//! known as one of the step also once the daemon is gone, and with it the read end.
+//! Everything that a step starts inherits the write end of a pipe. While that is open, something of
+//! the step still runs. A program that closes the descriptors that it does not know is not noticed.
+//! The pipe's [mark](Trace::mark) is recorded with the process group, so a process is known as one
+//! of the step also once the daemon is gone. See `docs/platform-behavior.md`, section 16.
 
 use std::io::{self, PipeReader, Read};
 
@@ -30,7 +28,7 @@ pub(crate) mod snapshot;
 pub(crate) mod stop;
 mod took;
 
-/// How many characters of a command are kept. An agent can have a whole prompt in it.
+/// In characters. An agent can have a whole prompt in its command.
 const MAX_COMMAND: usize = 500;
 
 #[derive(Debug)]
@@ -42,8 +40,7 @@ impl Trace {
         Ok(Self(reader))
     }
 
-    /// Tells the pipe from every other file of this boot. Both ends have it. `None` if the system
-    /// does not say it.
+    /// Tells the pipe from every other file of this boot. `None` if the system does not say it.
     pub(crate) fn mark(&self) -> Option<String> {
         mark_of(&self.0)
             .inspect_err(|error| tracing::warn!(%error, "what a step starts has no mark"))
@@ -56,8 +53,8 @@ impl Trace {
         (0..2).all(|_| !matches!((&self.0).read(&mut written), Ok(0)))
     }
 
-    /// What a step whose process group is gone has left, or `None` if nothing. The list is empty if
-    /// something runs that could not be found.
+    /// `None` if the step has left nothing. Empty if something runs that could not be found. The
+    /// process group of the step has to be gone.
     pub(crate) async fn left(&self) -> Option<Vec<LeftProcess>> {
         if !self.is_open() {
             return None;
@@ -70,12 +67,12 @@ impl Trace {
         for process in &mut processes {
             cut(&mut process.command, MAX_COMMAND);
         }
-        // Whatever ended meanwhile was not left, but on its way out.
+        // What ended meanwhile was not left, but on its way out.
         self.is_open().then_some(processes)
     }
 }
 
-/// The name to which both ends of the pipe lead, which has the inode.
+/// The name to which both ends of the pipe lead.
 #[cfg(target_os = "linux")]
 fn mark_of(pipe: &PipeReader) -> io::Result<String> {
     use std::os::fd::AsRawFd as _;
@@ -99,8 +96,8 @@ async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
         .expect("looking for processes does not panic")
 }
 
-/// Fails if none of `ids` is known to have the pipe and the files of one cannot be read. One of
-/// another user never shows them, so it counts as one that does not have it.
+/// Fails if no process is known to have the pipe and the files of one cannot be read. One of
+/// another user never shows them, so it counts as one without the pipe.
 #[cfg(target_os = "linux")]
 fn is_held(ids: &[u32], mark: &str) -> io::Result<bool> {
     any_has(ids, |id| has_mark(id.cast_signed(), mark))
@@ -119,7 +116,6 @@ fn any_has(ids: &[u32], has: impl Fn(u32) -> io::Result<bool>) -> io::Result<boo
     failed.map_or(Ok(false), Err)
 }
 
-/// A process that has exited has no pipe.
 #[cfg(target_os = "linux")]
 fn has_mark(id: i32, mark: &str) -> io::Result<bool> {
     use std::fs;
@@ -129,7 +125,7 @@ fn has_mark(id: i32, mark: &str) -> io::Result<bool> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error),
     };
-    // One that is closed meanwhile was not the pipe, which nothing closes that is left.
+    // A file that is closed meanwhile was not the pipe.
     let mut names = files.flatten().map(|file| fs::read_link(file.path()));
     Ok(names.any(|name| name.is_ok_and(|name| name.as_os_str() == mark)))
 }
@@ -137,7 +133,7 @@ fn has_mark(id: i32, mark: &str) -> io::Result<bool> {
 #[cfg(target_os = "linux")]
 fn process(id: i32) -> Option<LeftProcess> {
     let read = |file: &str| std::fs::read(format!("/proc/{id}/{file}")).ok();
-    // Whether the process runs is for `stat` to say, because this can be missing for a moment.
+    // `stat` says whether the process runs, because this can be missing for a moment.
     let command = read("cmdline").unwrap_or_default();
     let command = String::from_utf8_lossy(&command).replace('\0', " ");
     // The ticks begin again with each start of the system.
@@ -150,11 +146,11 @@ fn process(id: i32) -> Option<LeftProcess> {
     })
 }
 
-/// In ticks since the start of the system, from `/proc/<id>/stat`. `None` if the process has exited
-/// and its parent has not asked for its end yet.
+/// In ticks since the start of the system, from `/proc/<id>/stat`. `None` if the process has
+/// exited.
 #[cfg(any(target_os = "linux", test))]
 fn ticks_in(stat: &[u8]) -> Option<u64> {
-    // The third field, the state, follows the name, which can contain any byte.
+    // The state follows the name, which can contain any byte.
     let after_name = stat.rsplit(|&byte| byte == b')').next()?;
     let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
     if fields.next()? == "Z" {

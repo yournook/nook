@@ -1,7 +1,5 @@
-//! A task that has ended can be rechecked: its checks run again in a slot, as a
-//! new run of the task. A recheck never waits in Queued. Queued leads to
-//! Preparing, which creates a worktree, and what was verified could change
-//! while it waited.
+//! A recheck never waits in Queued. Queued leads to Preparing, which creates a worktree, and what
+//! was verified could change while it waited.
 
 use nook_protocol::limit::GateLimit;
 
@@ -13,29 +11,19 @@ use crate::repository::project::ProjectName;
 use crate::run::recheck;
 
 impl Scheduler {
-    /// Runs the checks of a task that has ended again, on the commit that was
-    /// checked and without the agent, as a new run of the task, and returns the
-    /// task, which is then Verifying, without waiting for the checks.
+    /// Runs the checks again on the commit that was checked, without the agent, as a new run.
+    /// Returns without waiting for them.
     ///
-    /// Both `nook.toml` files are read again, except for the settings that the
-    /// worktree was prepared with. A check whose result differs from an earlier
-    /// run on the same commit, with the same command and environment, makes the
-    /// task Needs review when it ends.
+    /// Both `nook.toml` files are read again, except for the settings that the worktree was
+    /// prepared with. A check whose result differs from an earlier run on the same commit, with the
+    /// same command and environment, makes the task Needs review.
     ///
-    /// If `more_time` is not empty, the gates that it names, which did not finish in
-    /// the last run, get the new limits, for this task only. Only the checks without a
-    /// result in the last run run again then, and the others keep theirs.
+    /// If `more_time` is not empty, the gates that it names, which did not finish in the last run,
+    /// get the new limits, for this task only. Only the checks without a result in the last run run
+    /// again then.
     ///
     /// If the branch [has other commits](crate::run::by_hand) than the recorded one, this is
-    /// refused, see [`recheck_seen`](Self::recheck_seen).
-    ///
-    /// A refusal changes nothing, and the checks are, in this order: the task
-    /// is not Needs review, Failed, or Error; a person rejected it; `more_time` names a
-    /// gate that finished, or gives a limit that a `nook.toml` cannot have; the branch is not where
-    /// the person saw it; it has no
-    /// recorded commit; its branch is gone; its worktree is
-    /// gone or not one of the repository; its worktree differs from the
-    /// commit; and no slot is free. A queued task would take a slot first.
+    /// refused, see [`recheck_seen`](Self::recheck_seen). A refusal changes nothing.
     pub async fn recheck(
         &self,
         project: ProjectName,
@@ -45,10 +33,9 @@ impl Scheduler {
         self.recheck_seen(project, id, more_time, None).await
     }
 
-    /// Like [`recheck`](Self::recheck), or takes over what the branch has instead of the recorded
-    /// commit: the checks run on that, and it becomes the commit of the task. `seen` is the commit of
-    /// the branch that the person saw, if it was not the recorded one. For that, the task can also
-    /// have passed or be rejected.
+    /// Like [`recheck`](Self::recheck), or takes over what the branch has as the commit of the
+    /// task. `seen` is the commit of the branch that the person saw, if it was not the recorded
+    /// one. For that, the task can also have passed or be rejected.
     pub async fn recheck_seen(
         &self,
         project: ProjectName,
@@ -87,7 +74,6 @@ impl Scheduler {
                 })
             });
             if started.is_err() {
-                // It can be about commits that the person cannot see yet.
                 this.note_new_commits(&project, id);
             }
             started

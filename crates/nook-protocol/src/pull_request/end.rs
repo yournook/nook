@@ -1,5 +1,4 @@
-//! What a person confirms before the pull request of a task is merged, or closed without a
-//! merge.
+//! What a person confirms before a pull request is merged, or closed without a merge.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,23 +8,20 @@ use crate::Error;
 use crate::event::PullRequest;
 use crate::task::{Task, TaskId, TaskState};
 
-/// What is merged, and where. The user confirms it.
+/// The user confirms it before a merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeTarget {
-    /// The repository on GitHub, as `owner/name`.
+    /// As `owner/name`.
     pub repository: String,
     pub number: u64,
-    /// The branch that it is merged into.
     pub base: String,
-    /// The last commit of the pull request, which is the one that the gates ran on.
+    /// The one that the gates ran on.
     pub commit: String,
-    /// Whether it goes into the merge queue of the base branch, and GitHub merges it from there if
-    /// it passes.
+    /// Whether GitHub merges it from the merge queue of the base branch, if it passes there.
     pub into_queue: bool,
 }
 
-/// How GitHub merges a pull request. The variants are in the order in which GitHub
-/// lists them.
+/// In the order in which GitHub lists them.
 #[derive(
     Debug,
     Clone,
@@ -53,20 +49,16 @@ impl MergeMethod {
     }
 }
 
-/// What merging the pull request of a task would do. The answer to
-/// [`Request::PlanMerge`](crate::protocol::Request::PlanMerge).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergePlan {
     pub target: MergeTarget,
     pub title: String,
-    /// How many checks passed on the commit. None runs and none failed.
+    /// How many passed on the commit. None runs and none failed.
     pub checks: usize,
-    /// The last approval or request for changes of each person who can write to the
-    /// repository.
+    /// The last one of each person who can write to the repository.
     pub reviews: Vec<Review>,
-    /// How the repository allows it to be merged. The first one is the default that GitHub
-    /// names, or else a merge commit. It is empty only if the pull request goes into a merge queue,
-    /// whose settings say how.
+    /// The first one is the default that GitHub names, or else a merge commit. It is empty only if
+    /// the pull request goes into a merge queue, whose settings say how.
     pub methods: Vec<MergeMethod>,
 }
 
@@ -82,7 +74,6 @@ impl MergePlan {
 }
 
 impl Task {
-    /// The pull request of the task if it can be merged now.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         let mut readiness = self.pull_request_readiness();
         // To queue the same commit again is up to the user: the reason can have passed.
@@ -131,8 +122,6 @@ impl Task {
         )))
     }
 
-    /// The pull request of the task if it can be closed without a merge: if it is open, as
-    /// far as Nook knows.
     pub fn pull_request_to_close(&self) -> Result<&PullRequest, Error> {
         let status = self.pull_request_status.as_ref();
         let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
@@ -148,7 +137,6 @@ pub fn no_open_pull_request(id: TaskId) -> Error {
     Error::other(format!("task {id} has no open pull request"))
 }
 
-/// Why an open pull request that needs nothing of the user is not merged now.
 fn stopped_by(open: &Open) -> String {
     match open.checks {
         Checks::Run => "its checks still run".to_owned(),

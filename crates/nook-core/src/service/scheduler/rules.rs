@@ -1,12 +1,7 @@
-//! The rules that the tasks of a project keep together, checked with random actions.
-//!
-//! The rules are those that `formal/Nook/ProjectRules.lean` proves, see
-//! `docs/task-model.md#the-rules-of-the-tasks-of-a-project`.
-//! [`actions`] makes up what people and agents do, a [`Subject`] does it and says what happened,
-//! and [`keeps_the_rules`] fails with the first rule that this breaks.
-//!
-//! The tests run them for the event store, which decides what starts and what waits, and refuses
-//! what would start in a [stopped](crate::records::stop) project. Which of the tasks that may start is first is tested in [`crate::records::queue`].
+//! The rules that `formal/Nook/ProjectRules.lean` proves, checked with random actions, see
+//! `docs/task-model.md#the-rules-of-the-tasks-of-a-project`. [`actions`] makes up what people and
+//! agents do, a [`Subject`] does it and says what happened, and [`keeps_the_rules`] fails with the
+//! first rule that this breaks.
 
 mod tests;
 
@@ -16,8 +11,8 @@ use proptest::prelude::*;
 use crate::records::task::TaskState;
 use crate::records::task::TaskState::{Preparing, Queued, Running, Verifying, Waiting};
 
-/// What somebody does. A task is named by how many were created before it. A subject refuses an
-/// action that is not possible, for example because there is no such task.
+/// A task is named by how many were created before it. A subject refuses an action that is not
+/// possible.
 #[derive(Debug, Clone)]
 pub(super) enum Action {
     Create {
@@ -32,39 +27,31 @@ pub(super) enum Action {
         task: usize,
         on: usize,
     },
-    /// What runs in the task ends well: its preparation, its agent, or its gates.
+    /// The preparation, the agent, or the gates end well.
     GoOn(usize),
-    /// What runs in the task fails.
     Fail(usize),
     Retry(usize),
     Fix(usize),
     Recheck(usize),
-    /// Brings the new changes of the tasks that it needs into the task, and runs its gates.
     Update(usize),
-    /// Starts a conversation about a task that has ended.
     Talk(usize),
     Drop(usize),
     Clean(usize),
     Merge(usize),
     Stop,
     Resume,
-    /// Changes `max_parallel`.
     Limit(usize),
-    /// The daemon crashes, and another one starts.
     Restart,
 }
 
-/// What happened, in the order in which it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Fact {
-    /// The next task was created in this state.
     Created {
         state: TaskState,
         conversation: bool,
         after: Vec<usize>,
     },
-    /// The task moved to this state. `conversation` says whether the run that it is in then is
-    /// one, which it stays until it ends, so also while its gates run.
+    /// `conversation` says whether the run is one, also while its gates run.
     Moved {
         task: usize,
         to: TaskState,
@@ -84,15 +71,12 @@ pub(super) enum Fact {
     Limit(usize),
 }
 
-/// What the actions happen to.
 pub(super) trait Subject {
-    /// Does `action`, waits until nothing more happens because of it, and returns what
-    /// happened, or nothing if the action was refused.
+    /// Waits until nothing more happens because of it. Returns nothing if the action was refused.
     fn act(&mut self, action: &Action) -> Vec<Fact>;
 }
 
-/// Actions among up to eight tasks. Those that let a task go on are frequent, so that many
-/// tasks get to their end.
+/// Actions that let a task go on are frequent, so that many tasks get to their end.
 pub(super) fn actions() -> impl Strategy<Value = Vec<Action>> {
     let task = || 0..8_usize;
     let action = prop_oneof![
@@ -118,8 +102,7 @@ pub(super) fn actions() -> impl Strategy<Value = Vec<Action>> {
     vec(action, 0..60)
 }
 
-/// Does the actions one after the other in a project without tasks, in which `limit` tasks may
-/// run at once. Fails with the first rule that is broken.
+/// The project has no tasks at first. Fails with the first rule that is broken.
 pub(super) fn keeps_the_rules(
     subject: &mut impl Subject,
     limit: usize,
@@ -139,7 +122,6 @@ pub(super) fn keeps_the_rules(
     Ok(())
 }
 
-/// The project as the facts describe it.
 #[derive(Debug)]
 struct Watch {
     tasks: Vec<Watched>,
@@ -152,7 +134,6 @@ struct Watched {
     state: TaskState,
     conversation: bool,
     after: Vec<usize>,
-    /// Whether it was ever Preparing.
     prepared: bool,
 }
 
@@ -185,7 +166,6 @@ impl Watch {
         Ok(())
     }
 
-    /// The task in which a person starts a conversation, if nothing may hold it up.
     fn conversation_that_must_start(&self, action: &Action) -> Option<usize> {
         let task = match action {
             Action::Create {
@@ -202,8 +182,7 @@ impl Watch {
         (!self.stopped).then_some(task)
     }
 
-    /// A task that only waits for a slot although one is free, and that does not depend on
-    /// `failed`.
+    /// The task waits only for a slot, although one is free.
     fn held_back(&self, failed: usize) -> Option<usize> {
         let is_free = !self.stopped && self.slots_taken() < self.limit;
         (0..self.tasks.len()).find(|&task| {
@@ -279,7 +258,6 @@ impl Watch {
         }
     }
 
-    /// Checks the state that `task` has just got.
     fn check_entered(
         &self,
         task: usize,
@@ -293,7 +271,7 @@ impl Watch {
         if watched.state.is_active() && !watched.prepared {
             return Err(format!("rule 1: task {task} runs and was never prepared"));
         }
-        // An agent that has ended leaves its changes to be committed. The gates wait.
+        // An agent that has ended leaves its changes to be committed.
         let starts = match watched.state {
             Preparing | Running => true,
             Verifying => !was_running,
@@ -321,8 +299,7 @@ impl Watch {
         Ok(())
     }
 
-    /// After a failure, the only thing that may happen to a task that does not depend on the
-    /// one that failed is that it gets the slot.
+    /// A task that does not depend on the one that failed may only get its slot.
     fn check_failure_stays(&self, action: &Action, fact: &Fact) -> Result<(), String> {
         let Action::Fail(failed) = *action else {
             return Ok(());
@@ -332,7 +309,7 @@ impl Watch {
                 let gets_slot = to == Preparing && self.tasks[task].state == Queued;
                 !(gets_slot || task == failed || self.reaches(task, failed))
             }
-            // An exclusive gate that has ended lets that of another task start.
+            // An exclusive gate that has ended lets another one start.
             Fact::GateStarted(_) => false,
             _ => true,
         };
@@ -352,13 +329,11 @@ impl Watch {
         self.tasks.get(on).is_some_and(|task| task.state.is_done())
     }
 
-    /// A task that `task` depends on and that is not Passed or Merged.
     fn unmet(&self, task: usize) -> Option<usize> {
         let mut after = self.tasks[task].after.iter().copied();
         after.find(|&on| !self.is_met(on))
     }
 
-    /// Whether `task` depends on `on`, directly or through others.
     fn reaches(&self, task: usize, on: usize) -> bool {
         let mut seen = vec![false; self.tasks.len()];
         let mut next = self.tasks[task].after.clone();

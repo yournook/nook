@@ -1,11 +1,6 @@
-//! Finding the commits that a person adds to the branch of a task that has ended, see
-//! [`crate::run::by_hand`].
+//! Finding the commits that a person adds to the branch of a task that has ended.
 //!
-//! A round reads the branches of a project with one `git for-each-ref`, however many tasks it has,
-//! and only if one of them has ended and is not closed. Only a branch that is not where the round
-//! before saw it costs more. The worktree is read when somebody looks at the details of its
-//! task, and by a run that takes the commits over.
-//!
+//! A round reads the branches of a project with one `git for-each-ref`, however many tasks it has.
 //! The only task whose state a round changes is one that Nook has begun to run again by itself and
 //! that still waits: with new commits, it does not wait anymore.
 
@@ -33,21 +28,19 @@ use crate::run::by_hand::event::is_known;
 use crate::run::by_hand::{self, WorktreeNow, left, start};
 use crate::system::error::describe;
 
-/// How long a person waits for what is in a worktree. Its disk can be away.
+/// How long a person waits for a worktree, whose disk can be away.
 const PATIENCE: Duration = Duration::from_secs(5);
 
-/// For each task, held while its worktree is read for a person. So a disk that does not answer keeps
-/// one thread for ever, and not one for each time that somebody looks, and no other task waits.
+/// Each lock is held while the worktree of a task is read for a person. So a disk that does not
+/// answer keeps one thread for ever, and not one for each time that somebody looks.
 pub(super) type Looks = HashMap<(ProjectName, TaskId), Arc<tokio::sync::Mutex<()>>>;
 
 /// The last round in each project, which may still look.
 pub(super) type Rounds = HashMap<ProjectName, JoinHandle<Round>>;
 
-/// What a round found out, for the next one.
 #[derive(Debug, Default)]
 pub(super) struct Round {
-    /// Where the branch of each task was that was looked at, or `None` without one, and the event
-    /// with which the task had ended.
+    /// The event with which each task had ended, and where its branch was, or `None` without one.
     pub(super) seen: HashMap<TaskId, (u64, Option<String>)>,
     /// Why something could not be read, by what that is.
     failures: HashMap<String, String>,
@@ -66,21 +59,18 @@ impl Round {
     }
 }
 
-/// What a look at the branch of a task came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Noted {
     Yes,
     /// There are commits, and nobody knew the base branch. Later, there can be more to say.
     WithoutBase,
-    /// Nobody can tell yet, because the run is not over and has not recorded where it left the
-    /// branch.
+    /// The run is not over and has not recorded where it left the branch.
     NotOver,
 }
 
-/// What a look at the branch of a task found. Nothing of it is recorded yet.
+/// What a look found. Nothing of it is recorded yet.
 #[derive(Debug)]
 pub(super) struct Look {
-    /// The task right before.
     task: Task,
     noted: Noted,
     /// Where the branch is, if no run recorded where it left it.
@@ -90,7 +80,6 @@ pub(super) struct Look {
 }
 
 impl Look {
-    /// Whether nothing else was recorded about the branch of the task, which is `now`, since the look.
     fn holds_for(&self, now: &Task) -> bool {
         now.state_event == self.task.state_event && now.by_hand == self.task.by_hand
     }
@@ -101,7 +90,6 @@ impl Look {
         left.into_iter().chain(found).collect()
     }
 
-    /// What has to be recorded for the task, which is `now`, before its next run.
     pub(super) fn events(&self, now: &Task) -> Vec<Event> {
         if self.holds_for(now) {
             self.all_events()
@@ -110,7 +98,6 @@ impl Look {
         }
     }
 
-    /// The task, which is `now`, as it would be if this was recorded.
     pub(super) fn show_in(&self, mut now: Task) -> Task {
         if let Some(found) = self.found.as_ref().filter(|_| self.holds_for(&now)) {
             now.by_hand.clone_from(&found.by_hand);
@@ -118,14 +105,12 @@ impl Look {
         now
     }
 
-    /// Records it, unless something else was recorded meanwhile.
     fn record(&self, store: &mut EventStore) -> Result<(), Error> {
         store.record_if(self.task.id, self.all_events(), |now| self.holds_for(now))
     }
 }
 
 impl Scheduler {
-    /// Looks for commits in the branches of every project, with `interval` between two rounds.
     /// Never returns.
     pub(crate) async fn look_for_commits(self, interval: Duration) {
         let (mut listed, mut rounds) = (Round::default(), Rounds::new());
@@ -144,8 +129,7 @@ impl Scheduler {
         }
     }
 
-    /// Begins a round in each of the `projects` whose last one of `before` is over. The disk of a
-    /// project can be away, and then only that project waits.
+    /// The disk of a project can be away, and then only that project waits.
     pub(super) async fn look_in_each(&self, projects: Vec<Project>, mut before: Rounds) -> Rounds {
         let mut rounds = Rounds::new();
         for project in projects {
@@ -227,10 +211,7 @@ impl Scheduler {
         Ok(loaded.base_branch().to_owned())
     }
 
-    /// Looks at what the branch of the task `id` has besides the recorded commit, and records
-    /// nothing. `base` is the base branch of the `project`, if that is known.
-    ///
-    /// The caller must not hold `running`: Git can wait for a disk.
+    /// Records nothing. The caller must not hold `running`: Git can wait for a disk.
     pub(super) fn look_at_branch(
         &self,
         project: &Project,
@@ -279,9 +260,8 @@ impl Scheduler {
         })
     }
 
-    /// Records what a [look](Self::look_at_branch) at the branch of the task `id`, which has ended,
-    /// finds, if that is something else than what was found last. Looks until both are the same,
-    /// because somebody else can look at the same time and record what is older.
+    /// Looks at the branch until it finds what was found last, because somebody else can look at
+    /// the same time and record what is older.
     pub(super) fn note_commits(
         &self,
         project: &Project,
@@ -298,8 +278,6 @@ impl Scheduler {
         }
     }
 
-    /// [Notes](Self::note_commits) the commits of the task `id` for somebody who has not read the
-    /// settings. Returns the project too.
     fn note_now(&self, project: &ProjectName, id: TaskId) -> Result<(Project, Noted), Error> {
         let registered = Registry::load(&self.0.nook)?.find_by_name(project)?;
         let base = self.base_of(project).inspect_err(|error| {
@@ -310,12 +288,8 @@ impl Scheduler {
         Ok((registered, noted))
     }
 
-    /// Lets `task`, which Nook has begun to run again by itself and which still waits, not wait
-    /// anymore if its branch has commits from after its last agent. It is where it was then, and
-    /// they are [noted](Self::note_commits). If Git cannot tell, it goes on waiting, because that is
-    /// looked at again before its agent starts.
-    ///
-    /// Returns whether it still waits.
+    /// If Git cannot tell whether there are new commits, the task goes on waiting, because that is
+    /// looked at again before its agent starts. Returns whether it still waits.
     fn give_back_with_commits(
         &self,
         project: &Project,
@@ -344,14 +318,13 @@ impl Scheduler {
         Ok(false)
     }
 
-    /// [Notes](Self::note_commits) the commits of the task `id` now and not only in the next round,
-    /// which tries again if this fails.
+    /// If this fails, the next round tries it again.
     pub(super) fn note_new_commits(&self, project: &ProjectName, id: TaskId) {
         log(id, self.note_now(project, id));
     }
 
-    /// What a merge of the pull request of the task `id` would be now, after a look at its branch. The
-    /// merge closes the task, and nobody could take its new commits over then.
+    /// Looks at the branch first: the merge closes the task, and nobody could take its new commits
+    /// over then.
     pub(super) fn merge_target_now(
         &self,
         project: &ProjectName,
@@ -374,8 +347,7 @@ impl Scheduler {
         }
     }
 
-    /// Records where the branch of the task `id` is, whose run in the repository `repo` is over,
-    /// unless its last step did that.
+    /// Records nothing if the last step of the run did that.
     pub(super) async fn note_where_it_left(&self, project: &ProjectName, repo: &Path, id: TaskId) {
         match self.open_store(project) {
             Ok(mut store) => {
@@ -387,8 +359,7 @@ impl Scheduler {
         }
     }
 
-    /// What is in the worktree of the task `id` besides its commits, for a person who looks at the
-    /// task, or `None` if there is nothing to say. New commits are recorded too.
+    /// `None` if there is nothing to say about the worktree. New commits are recorded too.
     pub(super) async fn look_at_worktree(
         &self,
         project: &ProjectName,
@@ -403,8 +374,7 @@ impl Scheduler {
         Some(now).filter(|now| !now.is_empty())
     }
 
-    /// What `look` finds in the branch or the worktree of the task `id`, for which a person waits, but
-    /// not for longer than [`PATIENCE`].
+    /// Waits for `look`, but not for longer than [`PATIENCE`].
     async fn look_for_a_person<T: Send + 'static>(
         &self,
         project: &ProjectName,
@@ -452,8 +422,7 @@ impl Scheduler {
     }
 }
 
-/// The commit of each branch of the repository `repo` by its name. Reads them all with one Git,
-/// however many there are.
+/// Reads them all with one Git, however many there are.
 fn heads(repo: &Path) -> Result<HashMap<String, String>, Error> {
     const BRANCHES: &str = "refs/heads/";
     let format = "--format=%(objectname) %(refname)";
@@ -465,13 +434,10 @@ fn heads(repo: &Path) -> Result<HashMap<String, String>, Error> {
     Ok(named.collect())
 }
 
-/// Whether Nook has begun to run `task` again by itself, and it still waits for its start.
 fn waits_by_itself(task: &Task) -> bool {
     task.state.is_pending() && task.is_begun_by_nook()
 }
 
-/// Whether the task that is so `now` still waits for the start of the run for which it waited in
-/// `before`, and nobody has begun another one.
 fn is_same_wait(now: &Task, before: &Task) -> bool {
     now.run_event == before.run_event && waits_by_itself(now)
 }

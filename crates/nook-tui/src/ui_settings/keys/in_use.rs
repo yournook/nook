@@ -1,4 +1,4 @@
-//! Which keys are in use in each window, from the lines of the file and the defaults.
+//! The keys in use in each window, from the lines of the file and the defaults.
 
 use std::fmt;
 use std::sync::Arc;
@@ -6,7 +6,6 @@ use std::sync::Arc;
 use super::{EVERYWHERE, Found, Key, KeyAction, Line, Of, Screen, Sequence, as_written};
 use crate::ui_settings::Source;
 
-/// What has a table of keys in the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
     /// Its table is also the one for all windows, where that of a window wins.
@@ -40,7 +39,6 @@ impl Window {
         }
     }
 
-    /// Where a line of its table counts.
     fn screens(self) -> &'static [Screen] {
         match self {
             Self::Board => EVERYWHERE,
@@ -52,14 +50,13 @@ impl Window {
         }
     }
 
-    /// Whether its table can have a line about `action`.
     #[must_use]
     pub fn has(self, action: KeyAction) -> bool {
         self.screens().iter().any(|&screen| action.works(screen))
     }
 
-    /// Whether two actions cannot have these keys where a line of its table counts, because they
-    /// are the same or one begins the other.
+    /// Whether two actions cannot have these keys, because they are the same or one begins the
+    /// other.
     fn keeps_apart(self, one: (KeyAction, Sequence), other: (KeyAction, Sequence)) -> bool {
         let shorter = match (one.1.begins(other.1), other.1.begins(one.1)) {
             (true, true) => None,
@@ -99,7 +96,6 @@ impl Screen {
 }
 
 impl KeyAction {
-    /// The windows in which it does something.
     #[must_use]
     pub fn windows(self) -> Vec<Window> {
         let on = self.row().on;
@@ -107,8 +103,7 @@ impl KeyAction {
         Window::ALL.into_iter().filter(is_there).collect()
     }
 
-    /// The window whose table is the one to change it in: its own if it has only one, and else
-    /// that for all.
+    /// Its own window if it has only one, and else that for all.
     fn home(self) -> Window {
         match self.windows()[..] {
             [only] => only,
@@ -117,7 +112,6 @@ impl KeyAction {
     }
 }
 
-/// An action in the table of a window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KeyName {
     pub window: Window,
@@ -152,7 +146,6 @@ impl Line {
     }
 }
 
-/// The keys of an action, and where they come from.
 type Used = (Vec<Sequence>, Source);
 
 /// An action that has no default key of use in a window, because a line took it.
@@ -165,8 +158,8 @@ struct Lost {
 }
 
 impl Found {
-    /// Which keys are in use then. A line that clashes with one before it is left out, and what
-    /// has no line keeps those of its defaults that no line took.
+    /// A line that clashes with one before it is left out, and what has no line keeps those of its
+    /// defaults that no line took.
     pub(in crate::ui_settings) fn settle(&mut self, line_of: impl Fn(usize) -> usize) -> Keys {
         let mut lines = std::mem::take(&mut self.lines);
         lines.retain(|line| line.of != Of::Gui);
@@ -245,7 +238,6 @@ impl Found {
         }
     }
 
-    /// Says something about the line at `at`, unless that was said already.
     fn say(&mut self, at: usize, what: String) {
         let problem = (at, what);
         if !self.problems.contains(&problem) {
@@ -253,7 +245,7 @@ impl Found {
         }
     }
 
-    /// Those of `lines` that can be used beside each other in `window`, of which the first count.
+    /// The first ones count.
     fn without_clashes<'a>(
         &mut self,
         window: Window,
@@ -281,9 +273,8 @@ impl Found {
     }
 }
 
-/// Those of the `defaults` of `action` that no line has, where `taken_by` gives the keys of such a
-/// line, its place in the file, and its name. If none is left that is of use, also what to say about
-/// the line at which place.
+/// `taken_by` gives the keys of a line, its place in the file, and its name. If no default is left
+/// that is of use, this also returns what to say about the line at which place.
 fn without_the_taken(
     action: KeyAction,
     defaults: &[Sequence],
@@ -307,7 +298,6 @@ fn without_the_taken(
     (free, said)
 }
 
-/// Why `line` cannot be used in `window` beside those `taken` before it.
 fn clash(
     window: Window,
     line: &Line,
@@ -334,7 +324,6 @@ fn clash(
     })
 }
 
-/// The keys in use, as one window has them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keys {
     /// Of each window in the order of [`Window::ALL`], and there in that of [`KeyAction::ALL`].
@@ -350,7 +339,6 @@ impl Default for Keys {
 }
 
 impl Keys {
-    /// The same as `window` has them.
     #[must_use]
     pub fn on(&self, window: Window) -> Self {
         Self {
@@ -373,13 +361,12 @@ impl Keys {
         &self.on[window as usize][action as usize]
     }
 
-    /// Whether `name` needs a row of its own, because it differs from what counts for all windows.
     fn differs(&self, name: KeyName) -> bool {
         let home = name.action.home();
         name.window == home || self.used(name.window, name.action) != self.used(home, name.action)
     }
 
-    /// Every action in every window, each with that of its home first.
+    /// The one of its home comes first.
     fn names() -> impl Iterator<Item = KeyName> {
         KeyAction::ALL.iter().flat_map(|&action| {
             let home = KeyName::from(action);
@@ -390,8 +377,8 @@ impl Keys {
         })
     }
 
-    /// Every action with its keys as the file would have them, and where they come from. After the
-    /// one for all windows are those of the windows that have others.
+    /// The keys are as the file would have them. After the one for all windows are those of the
+    /// windows that have others.
     pub fn all(&self) -> impl Iterator<Item = (KeyName, String, Source)> {
         let names = Self::names().filter(|name| self.differs(*name));
         names.map(|name| {
@@ -400,7 +387,7 @@ impl Keys {
         })
     }
 
-    /// What can be pressed on `screen`, where something is searched for if `searches`.
+    /// `searches` is whether something is searched for there.
     fn pressed(
         &self,
         screen: Screen,
@@ -416,7 +403,6 @@ impl Keys {
         })
     }
 
-    /// What `key` alone does on `screen`, where something is searched for if `searches`.
     #[must_use]
     pub fn action(&self, screen: Screen, key: Key, searches: bool) -> Option<KeyAction> {
         let mut all = self.pressed(screen, searches);
@@ -424,8 +410,7 @@ impl Keys {
             .map(|(_, action)| action)
     }
 
-    /// What can follow `first` on `screen`, each with what it does then. Nothing can, if that is
-    /// not the beginning of two keys there.
+    /// Nothing can, if `first` is not the beginning of two keys there.
     #[must_use]
     pub fn after(&self, screen: Screen, first: Key, searches: bool) -> Vec<(Key, KeyAction)> {
         let mut found: Vec<(Key, KeyAction)> = Vec::new();
@@ -439,7 +424,7 @@ impl Keys {
         found
     }
 
-    /// The actions that have other keys in `now`, with those.
+    /// With the keys that they have in `now`.
     pub(in crate::ui_settings) fn changed(&self, now: &Self) -> Vec<(KeyName, String)> {
         let keys = |keys: &Self, name: KeyName| as_written(&keys.used(name.window, name.action).0);
         Self::names()

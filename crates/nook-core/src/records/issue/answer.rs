@@ -1,7 +1,5 @@
-//! Asking GitHub for the issues with a label, as parts of the request for the pull requests.
-//!
-//! The list has no texts, because they are long and seldom change. They come with the
-//! issues that are asked for by their numbers.
+//! The list has no texts, because they are long and seldom change. They come with the issues that
+//! are asked for by their numbers.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -20,8 +18,7 @@ const LIST: &str = "issues";
 const NAMED: &str = "named";
 const HEAD: &str = "head";
 
-/// What is asked about each issue. An issue has at most 100 labels and is blocked by at most
-/// 50 others, so the pages say only whether that has changed.
+/// An issue has at most 100 labels and is blocked by at most 50 others.
 const FRAGMENT: &str = "fragment issue on Issue {
   number url title state stateReason authorAssociation updatedAt
   author { login }
@@ -32,7 +29,6 @@ const FRAGMENT: &str = "fragment issue on Issue {
   }
 }";
 
-/// Asks for the open issues with `label` that come after the cursor `after`.
 pub(crate) fn list(label: &str, after: Option<&str>) -> Part<'static> {
     // JSON writes a text as GraphQL does.
     let (label, after) = (json!(label), json!(after));
@@ -74,8 +70,7 @@ pub(crate) fn head(branch: &str) -> Part<'static> {
     }
 }
 
-/// Reads what GitHub said to [`head`] about `repository`. It is `None` if there is no such
-/// branch.
+/// The head is `None` if there is no such branch.
 pub(crate) fn read_head(answers: &mut Answers, repository: &str) -> Result<Option<String>, Error> {
     let head: Option<Head> = answers.take(HEAD)?;
     let branch = head.ok_or_else(|| no_access(repository))?.branch;
@@ -85,11 +80,10 @@ pub(crate) fn read_head(answers: &mut Answers, repository: &str) -> Result<Optio
 #[derive(Debug)]
 pub(crate) struct Page {
     pub(crate) issues: Vec<KnownIssue>,
-    /// The cursor that the next page comes after, or `None` if this is the last one.
+    /// The cursor for the next page, or `None` if this is the last one.
     pub(crate) next: Option<String>,
 }
 
-/// Reads what GitHub said to [`list`] about `repository`.
 pub(crate) fn read_list(answers: &mut Answers, repository: &str) -> Result<Page, Error> {
     let list: Option<List> = answers.take(LIST)?;
     let page = list.ok_or_else(|| no_access(repository))?.issues;
@@ -105,8 +99,7 @@ pub(crate) fn read_list(answers: &mut Answers, repository: &str) -> Result<Page,
     })
 }
 
-/// Reads what GitHub said to [`named`] about the issues `numbers` of `repository`. One that
-/// it does not have there any more is `None`.
+/// An issue that `repository` does not have any more is `None`.
 pub(crate) fn read_named(
     answers: &mut Answers,
     repository: &str,
@@ -117,7 +110,7 @@ pub(crate) fn read_named(
     let mut read = |&number: &u64| {
         let entry = named.issues.remove(&format!("i{number}"));
         let entry = entry.ok_or_else(|| unreadable(format!("it has no issue #{number}")))?;
-        // GitHub answers for an issue that was moved with the one in the other repository.
+        // GitHub answers for a moved issue with the one in the other repository.
         let entry = entry.filter(|NamedEntry { issue, .. }| {
             issue.number == number && issue.repository.name_with_owner == named.name_with_owner
         });

@@ -1,10 +1,7 @@
-//! Tests of getting the log of a failed job, with an old and a new `gh`.
-
 use super::super::{LOG_LIMIT, keep_log};
 use super::*;
 
 impl Fixture {
-    /// What `gh` was asked for the logs of jobs, without what is the same in each request.
     fn log_requests(&self) -> Vec<String> {
         let requests = self.github.requests().into_iter();
         requests
@@ -52,7 +49,6 @@ async fn a_log_that_github_does_not_give_is_asked_for_three_times_and_again_for_
     }
     assert_eq!(fixture.kept_log(), None);
 
-    // Another job is asked for, whatever became of this one.
     let failed = [("test", Some("FAILURE")), ("build", Some("FAILURE"))];
     fixture.github.set_checks(1, &failed);
     fixture.round().await;
@@ -80,7 +76,6 @@ async fn a_log_that_an_older_nook_kept_with_colors_is_made_plain_once() {
     let colored = "\u{1b}[31mit broke\u{1b}[0m\n";
     fs::write(&log, colored).unwrap();
 
-    // Another daemon finds it, and tries again if it cannot be read for a moment.
     fixture.memory = Some(Memory::default());
     let away = log.with_extension("away");
     fs::rename(&log, &away).unwrap();
@@ -89,12 +84,10 @@ async fn a_log_that_an_older_nook_kept_with_colors_is_made_plain_once() {
     fixture.round().await;
     assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
 
-    // It is not read again every minute, nor asked for.
     fs::write(&log, colored).unwrap();
     fixture.round().await;
     assert_eq!(fixture.kept_log().as_deref(), Some(colored));
 
-    // Nor for good if it cannot be read.
     fixture.memory = Some(Memory::default());
     fs::rename(&log, &away).unwrap();
     for _ in 0..3 {
@@ -121,7 +114,6 @@ fn of_a_long_log_the_last_whole_characters_of_its_text_are_kept() {
     assert_eq!(end.len(), LOG_LIMIT - 1);
     assert!(end.ends_with("äx") && long.ends_with(&end));
 
-    // What is left out does not count.
     let colors = "\u{1b}[31m".repeat(LOG_LIMIT / 5 + 1);
     assert_eq!(kept(&format!("first{colors}last")), "firstlast");
 }

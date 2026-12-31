@@ -14,9 +14,8 @@ pub(super) const RESUME: Resume = Resume {
     is_lost,
 };
 
-/// The options with which the user decides about the conversation. Claude Code refuses some of
-/// them together with those of Nook, and with the others it has another conversation than the
-/// one that Nook named.
+/// Claude Code refuses some of them together with those of Nook, and with the others it has another
+/// conversation than the one that Nook named.
 const OWN: [&str; 6] = [
     "--session-id",
     "--resume",
@@ -26,8 +25,7 @@ const OWN: [&str; 6] = [
     "--no-session-persistence",
 ];
 
-/// The arguments for `conversation` that go before those of the `user`, and its ID, if nook decides
-/// about it.
+/// They go before those of the `user`. The ID is there if nook decides about it.
 pub(super) fn arguments(
     conversation: Conversation<'_>,
     user: &[String],

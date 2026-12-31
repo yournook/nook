@@ -21,6 +21,5 @@ fn only_a_worktree_that_was_refused_and_has_no_branch_is_to_be_switched_back() {
     let refused = told(Error::refused("no branch"));
     let begins = "no branch; finish or abort what is in progress there";
     assert!(refused.starts_with(begins), "{refused}");
-    // This can pass by itself.
     assert_eq!(told(Error::other("a full disk")), "a full disk");
 }

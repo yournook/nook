@@ -1,12 +1,8 @@
-//! The long texts of a task, which a client gets from the daemon piece by piece: its logs, the
-//! operations of its agent, its diff, and the patches of its files and commits.
-//!
-//! A client may be on another machine, so it never reads a file of the daemon. It cannot name
-//! one either: a [`TaskText`] says what the text is, and the daemon finds the file, which is
-//! always one of the task.
+//! A client gets these texts from the daemon piece by piece. It cannot name a file: a [`TaskText`]
+//! says what the text is, and the daemon finds the file, which is always one of the task.
 //!
 //! The daemon has only one [`TextPiece`] of a text in memory, and reads the next one when the
-//! client has taken that. So a long text and a slow client cost no more than others.
+//! client has taken that.
 
 use std::fs::File;
 use std::io::{self, Read, Seek as _, SeekFrom, Take};
@@ -22,7 +18,6 @@ pub use nook_protocol::task_text::*;
 /// How many bytes a piece has, except for the last one.
 const PIECE: usize = 256 * 1024;
 
-/// A text that is sent to a client.
 #[derive(Debug)]
 pub struct Text {
     source: Source,
@@ -37,9 +32,8 @@ enum Source {
 }
 
 impl Text {
-    /// What comes after the first `from` bytes of the file `path`, but nothing that is behind
-    /// its first `limit` bytes. All of that if the file is shorter than `from`, because it was
-    /// replaced then.
+    /// Skips the first `from` bytes, and stops after the first `limit` bytes of the file. Starts at
+    /// the beginning if the file is shorter than `from`, because it was replaced then.
     pub(crate) fn of_file(path: &Path, from: u64, limit: u64) -> Result<Self, Error> {
         let name = path.display().to_string();
         let open = || {

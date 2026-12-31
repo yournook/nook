@@ -26,13 +26,11 @@ impl Fixture {
         create(&self.nook, &self.project, self.id).unwrap()
     }
 
-    /// Whether nothing is left.
     fn remove(&self) -> bool {
         let removed = remove(&self.nook, &self.project, self.id);
         removed.is_some_and(|removed| removed.left().is_none())
     }
 
-    /// A directory of the user with a file in it.
     fn of_the_user(&self) -> PathBuf {
         let dir = self.home.path().join("mine");
         fs::create_dir_all(&dir).unwrap();
@@ -76,7 +74,6 @@ fn what_does_not_have_the_mark_of_the_task_stays() {
     let mark = dir.join(MARK);
     fs::remove_file(&mark).unwrap();
     assert!(!fixture.remove(), "no mark");
-    // The mark of another directory does not count.
     let elsewhere = fixture.home.path().join("mark");
     fs::write(&elsewhere, r#"{"project":"app","task":7}"#).unwrap();
     symlink(&elsewhere, &mark).unwrap();
@@ -109,7 +106,6 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     assert_eq!(kept(), [&*place]);
     assert_eq!(settle(), [&*place]);
 
-    // It cannot be moved there, so it stays where it is, with the mark.
     fs::remove_dir_all(of_the_project.join("7.kept")).unwrap();
     fs::write(of_the_project.join("7.kept"), "x").unwrap();
     fixture.create();
@@ -123,7 +119,6 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
     assert!(names(&dir, &fixture.project, id));
 
-    // Nobody can say whose it is without the mark.
     fs::remove_file(of_the_project.join("7.kept")).unwrap();
     let mark = fs::read(dir.join(MARK)).unwrap();
     fs::remove_file(dir.join(MARK)).unwrap();
@@ -131,13 +126,12 @@ fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
     assert!(named.join("tool").exists());
 
     fs::write(dir.join(MARK), mark).unwrap();
-    // The directory itself stays if something else needs it.
     assert_eq!(settle(), [place]);
     assert!(!stuck.exists() && dir.exists());
     assert!(fixture.remove());
 }
 
-/// The agent can have deleted the directory, and nobody can say whose one without a mark is.
+/// The agent can have deleted the directory, or its mark.
 #[test]
 fn the_configuration_for_git_goes_whatever_became_of_the_directory_and_only_for_this_task() {
     let fixture = Fixture::new();
@@ -180,7 +174,6 @@ fn a_link_in_place_of_the_directory_is_neither_used_nor_removed() {
     assert!(dir.is_symlink());
 }
 
-/// Only what Nook can look for and does not find is gone.
 #[test]
 fn a_directory_that_cannot_be_looked_up_does_not_count_as_removed() {
     let fixture = Fixture::new();
@@ -243,8 +236,7 @@ fn the_next_run_can_write_whatever_became_of_the_directory_and_its_mark() {
     assert!(fixture.remove());
 }
 
-/// Nothing can be written on a full disk, so the directory would lose its mark, and would
-/// stay for ever.
+/// On a full disk, the directory would lose its mark, and would stay for ever.
 #[test]
 fn a_mark_that_is_right_is_not_written_again() {
     let fixture = Fixture::new();
@@ -258,7 +250,6 @@ fn a_mark_that_is_right_is_not_written_again() {
     assert_eq!(fs::metadata(&mark).unwrap().modified().unwrap(), long_ago);
 }
 
-/// Whoever looks for what is left finds it by the mark.
 #[cfg(target_os = "macos")]
 #[test]
 fn what_cannot_be_deleted_keeps_its_mark_and_can_be_removed_later() {

@@ -46,7 +46,6 @@ fn the_end_of_a_quote_fits_and_each_line_of_it_is_marked() {
     ] {
         assert_eq!(end_of_quote(quoted, room), end, "{room}");
     }
-    // A character has three bytes here.
     assert_eq!(end_of_quote("> ああ", 7), "> あ");
 }
 
@@ -86,7 +85,6 @@ fn a_gate_that_prints_a_lot_leaves_room_for_the_others() {
     let names = "- a\n\n- b\n\n- c".len();
     let used = text.len() - names;
     assert!((TOTAL_LIMIT - 20..=TOTAL_LIMIT).contains(&used), "{used}");
-    // The two long gates have the same.
     let of_a = text.find("\n\n- b").unwrap();
     let of_c = text.len() - LEFT_OUT.len() - text.find("- c").unwrap();
     assert!(of_a.abs_diff(of_c) < 20, "{of_a} {of_c}");

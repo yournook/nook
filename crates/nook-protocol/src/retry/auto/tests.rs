@@ -14,7 +14,6 @@ use crate::next_start::{NextStart, StartReason};
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
 
-/// The events of a task that can be retried `max` times.
 struct Told(Vec<Event>);
 
 impl Told {
@@ -61,7 +60,6 @@ impl Told {
         }));
     }
 
-    /// The agent ends well, and then the gates `failing` fail.
     fn check(&mut self, failing: &[&str]) {
         if self.task().state == TaskState::Preparing {
             self.fire(Trigger::PreparationSucceeded);
@@ -80,7 +78,6 @@ impl Told {
         });
     }
 
-    /// Nook finds that the ref or the setting `name` changed.
     fn changes(&mut self, name: &str) {
         self.0.push(Event::RefsChanged(RefsChanged {
             changes: vec![RefChange {
@@ -93,7 +90,6 @@ impl Told {
         }));
     }
 
-    /// How the task has stopped last.
     fn stop(&self) -> StateChanged {
         let mut changes = self.0.iter().rev().filter_map(|event| match event {
             Event::StateChanged(change) => Some(change),
@@ -102,7 +98,6 @@ impl Told {
         changes.next().expect("the task has stopped").clone()
     }
 
-    /// The user opens a conversation and closes it, and nothing happens in it.
     fn talk_without_a_word(&mut self) {
         let stop = self.stop();
         self.fire(Trigger::Talk);
@@ -111,13 +106,12 @@ impl Told {
         self.0.push(Event::StateChanged(back));
     }
 
-    /// The agent runs and fails.
     fn fail(&mut self, failure: Option<Failure>) {
         self.fire(Trigger::PreparationSucceeded);
         self.end(Trigger::AgentFailed, failure);
     }
 
-    /// After how many seconds the next retry comes. Every event is at the epoch.
+    /// In seconds. Every event is at the epoch.
     fn next(&self) -> Option<u64> {
         let NextStart { at, why } = self.task().next_start()?;
         assert_eq!(why, StartReason::AutoRetry);
@@ -145,7 +139,7 @@ fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
     assert_eq!(told.next(), None);
     assert_eq!((told.report().had, told.report().left), (2, 0));
 
-    // The user starts it again, which gives it no new retries.
+    // A retry of the user gives it no new retries.
     told.fire(Trigger::Retry);
     assert!(!told.task().is_begun_by_nook());
     told.check(&["d"]);
@@ -153,8 +147,7 @@ fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
     assert_eq!(told.report().describe(), "2 of 2");
 }
 
-/// Nobody began that run, so it neither uses up a retry nor hides who began the one before, and a
-/// gate that fails after it as before has failed twice in a row.
+/// Nobody began that run, so it neither uses up a retry nor hides who began the one before.
 #[test]
 fn an_agent_that_solves_a_conflict_before_the_gates_changes_nothing_about_the_retries() {
     let asked = |told: &mut Told| {
@@ -178,7 +171,6 @@ fn an_agent_that_solves_a_conflict_before_the_gates_changes_nothing_about_the_re
     }
 }
 
-/// A person has committed before its agent started, see [`crate::by_hand::start`].
 #[test]
 fn a_retry_that_gives_its_place_back_is_planned_again_and_does_not_count() {
     let mut told = Told::new(1);
@@ -204,7 +196,6 @@ fn a_retry_that_gives_its_place_back_is_planned_again_and_does_not_count() {
         assert_eq!(told.report().describe(), "0 of 1");
     }
 
-    // One whose agent has run does.
     told.fire(Trigger::AutoRetry);
     told.fail(Some(Failure::Agent));
     told.talk_without_a_word();
@@ -278,7 +269,6 @@ fn a_result_that_a_recheck_takes_over_is_no_second_failure() {
     told.check(&["a", "slow"]);
     recheck(&mut told);
     assert_eq!(told.next(), Some(60));
-    // It is still the failure that the next one is compared with.
     told.fire(Trigger::AutoRetry);
     told.check(&["a"]);
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
@@ -295,7 +285,6 @@ fn no_agent_starts_by_itself_on_the_commits_of_a_person_until_somebody_starts_on
     told.fire(Trigger::Recheck);
     told.check(&["b"]);
     assert_eq!(told.next(), None);
-    // Nor after another run of the checks alone, or a conversation in which nothing happened.
     told.fire(Trigger::Recheck);
     told.check(&["c"]);
     assert_eq!(told.next(), None);
@@ -440,7 +429,6 @@ fn a_fix_that_changed_nothing_leaves_the_next_retry_as_it_was() {
     told.check(&["a"]);
     fix(&mut told);
     assert_eq!(told.next(), Some(60));
-    // The user can open a conversation after that too.
     told.talk_without_a_word();
     assert_eq!(told.next(), Some(60));
 
@@ -450,7 +438,6 @@ fn a_fix_that_changed_nothing_leaves_the_next_retry_as_it_was() {
     assert_eq!(told.next(), None);
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
 
-    // A task that had passed has nothing to retry after such a run either.
     let mut told = Told::new(9);
     told.check(&[]);
     told.fire(Trigger::Talk);
@@ -468,12 +455,10 @@ fn a_task_whose_conversation_is_gone_waits_for_the_user() {
     told.talk_without_a_word();
     assert_eq!(told.next(), None);
 
-    // The next failure is still compared with the gate that failed before.
     told.fire(Trigger::Retry);
     told.check(&["a"]);
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
 
-    // A retry that found that counts.
     let mut told = Told::new(9);
     told.fail(Some(Failure::Agent));
     told.fire(Trigger::AutoRetry);

@@ -1,22 +1,10 @@
-//! The daemon: one process per data directory that supervises child process
-//! groups, answers clients on a Unix domain socket, and stops its processes
-//! when it is told to shut down.
+//! The daemon: one process per data directory that supervises child process groups and answers
+//! clients on a Unix domain socket. The design follows `docs/platform-behavior.md`, sections 1 to
+//! 3.
 //!
-//! The design follows `docs/platform-behavior.md`, sections 1 to 3. The
-//! single-instance lock is an `flock` that the OS releases when the process
-//! dies, so a crashed daemon leaves no stale lock. Each supervised process
-//! leads its own process group, and shutdown stops it with `SIGTERM`, then
-//! `SIGKILL`, and waits until the group is empty.
-//!
-//! A client of a newer protocol version that finds the daemon idle makes it
-//! stop, so the client can start a daemon of its own version.
-//!
-//! After an update, a client asks the daemon to start again. It then ends as soon as no task
-//! is active, and whoever ran it starts the new program, see [`Ended`].
-//!
-//! The socket lives in the data directory, which only its owner can enter. The
-//! single-instance lock is taken first, so the daemon that holds it may
-//! remove a socket file that an earlier daemon left behind.
+//! The single-instance lock is an `flock` that the OS releases when the process dies, so a crashed
+//! daemon leaves no stale lock. It is taken first, so the daemon that holds it may remove a socket
+//! file that an earlier daemon left behind.
 
 use std::fs::{self, Permissions};
 use std::io;
@@ -49,33 +37,27 @@ use crate::system::supervisor::{GRACE, Supervisor};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ended {
     Stopped,
-    /// The daemon is to start again, with the program that is now where its own was.
+    /// The daemon starts again with the program that is now where its own was.
     ToRestart,
 }
 
-/// How long to wait after a failed `accept` before trying again, so that a
-/// persistent failure such as running out of descriptors does not spin.
+/// The wait keeps a failure that persists, such as running out of descriptors, from making the loop
+/// spin.
 const ACCEPT_RETRY: Duration = Duration::from_millis(100);
 
-/// How often is looked for build output that no task needs any more.
 const RECLAIM_INTERVAL: Duration = Duration::from_mins(10);
 
-/// How often is looked for what tasks left behind if none is closed. It is only some megabytes for
-/// each task, and most of it goes when a task is closed.
+/// A task leaves only some megabytes behind, and most of it goes when the task is closed.
 const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
 
-/// How often is looked for commits that a person added to the branch of a task.
 const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
 
-/// The longest socket path that binds, in bytes without the terminating NUL:
-/// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
-/// 108 - 1 on Linux (`docs/platform-behavior.md`, section 3).
+/// In bytes without the terminating NUL: `sizeof(sockaddr_un.sun_path)` minus one
+/// (`docs/platform-behavior.md`, section 3).
 const SOCKET_PATH_LIMIT: usize = if cfg!(target_os = "macos") { 103 } else { 107 };
 
-/// Creates the data directory and takes the lock that makes a daemon the only one in it.
-/// The holder's process ID is written to the lock file, so that a client can
-/// tell who holds it. The ID means nothing while the lock is free: the lock itself is the
-/// truth.
+/// The holder's process ID in the lock file means nothing while the lock is free: the lock itself
+/// is the truth.
 fn take_lock(nook: &NookDir) -> Result<ProjectLock, Error> {
     let path = nook.daemon_lock();
     let mut lock = ProjectLock::try_acquire(&path)?.ok_or_else(|| Error::DaemonAlreadyRunning {
@@ -99,8 +81,7 @@ fn socket_error(path: &Path) -> impl Fn(io::Error) -> Error {
     }
 }
 
-/// Fails if `path` is too long to bind as a Unix domain socket. The standard
-/// library's own error names neither the path nor the limit.
+/// The standard library's own error names neither the path nor the limit.
 fn check_socket_path(path: &Path) -> Result<(), Error> {
     let len = path.as_os_str().as_bytes().len();
     if len > SOCKET_PATH_LIMIT {
@@ -113,9 +94,8 @@ fn check_socket_path(path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// Removes the socket file an earlier daemon left behind. The caller holds
-/// the lock, so no other daemon is using it. Anything else at the path is
-/// left alone, and the bind that follows reports it.
+/// The caller holds the lock, so no other daemon is using it. Anything else at the path is left
+/// alone, and the bind that follows reports it.
 fn remove_stale_socket(path: &Path) -> Result<(), Error> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_socket() => {
@@ -127,12 +107,11 @@ fn remove_stale_socket(path: &Path) -> Result<(), Error> {
     }
 }
 
-/// Makes the data directory private and binds the socket in it, readable and
-/// writable only by the owner. The caller holds the lock.
+/// The caller holds the lock.
 fn bind_socket(nook: &NookDir) -> Result<UnixListener, Error> {
     let path = nook.socket();
-    // `NookDir::create` leaves the mode of an existing directory alone, so set
-    // it here: the directory is what keeps other users away from the socket.
+    // `NookDir::create` leaves the mode of an existing directory alone, and the directory is what
+    // keeps other users away from the socket.
     set_mode(nook.root(), 0o700)?;
     check_socket_path(&path)?;
     remove_stale_socket(&path)?;
@@ -141,8 +120,6 @@ fn bind_socket(nook: &NookDir) -> Result<UnixListener, Error> {
     Ok(listener)
 }
 
-/// A running daemon: it holds the lock of its data directory, answers clients
-/// on its socket, and shuts down on `SIGTERM` or `SIGINT`.
 #[derive(Debug)]
 pub struct Daemon {
     _lock: ProjectLock,
@@ -152,7 +129,6 @@ pub struct Daemon {
     signals: (SignalStream, SignalStream),
     engine: Arc<Engine>,
     environment: Environment,
-    /// What an earlier daemon left, to go on with it.
     recovered: Recovered,
     listener: UnixListener,
     socket: PathBuf,
@@ -160,27 +136,15 @@ pub struct Daemon {
 }
 
 impl Daemon {
-    /// Installs the signal handlers, takes the lock of `nook`, and binds its
-    /// socket. Must be called inside a Tokio runtime.
+    /// Must be called inside a Tokio runtime.
     ///
-    /// The order matters. A test, or the process that started the daemon, may
-    /// treat "the lock is held" as "the daemon is ready for `SIGTERM`". With
-    /// the handlers installed first, that is true: a signal sent as soon as
-    /// the lock is held cannot hit the default action and kill the process
-    /// without a graceful shutdown.
+    /// The order matters. The signal handlers are installed before the lock is taken, because a
+    /// test, or the process that started the daemon, may treat "the lock is held" as "the daemon is
+    /// ready for `SIGTERM`". The tasks that an earlier daemon left active are recovered before the
+    /// socket is bound, so no client sees them in a state that no daemon is driving.
     ///
-    /// With the lock held, the daemon first keeps its program, in which the steps
-    /// of the tasks start (see [`crate::system::launch`]), and refuses to start if that is
-    /// gone or is replaced right then. If it is there and cannot be kept, as on a full disk, the log says so,
-    /// and the daemon goes on with the path. Then it loads the environment of the user's
-    /// login shell (see [`crate::system::environment`]) and refuses to start if that
-    /// fails. Then it recovers the tasks that an earlier daemon left active
-    /// (see [`crate::run::recovery`]) before it binds the socket, so no
-    /// client sees them in a state that no daemon is driving. Then the data
-    /// directory gets mode `0700`, a stale socket file is removed, and the new
-    /// socket is bound with mode `0600`. Clients can connect once this
-    /// returns. Everything that this waits for shares one limit, which is
-    /// below the [`START_TIMEOUT`](crate::system::start_time::START_TIMEOUT) of the clients.
+    /// Everything that this waits for shares one limit, which is below the
+    /// [`START_TIMEOUT`](crate::system::start_time::START_TIMEOUT) of the clients.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
         let time = StartTime::begin();
         let install = |kind| {
@@ -218,9 +182,7 @@ impl Daemon {
         })
     }
 
-    /// Asks GitHub about the pull requests of the tasks, and tries again to start the queued tasks
-    /// of projects that could not be read, once per `interval`, for a test that cannot wait for
-    /// the usual one.
+    /// For a test that cannot wait for the usual interval.
     #[must_use]
     pub fn follow_every(self, interval: Duration) -> Self {
         Self {
@@ -229,8 +191,7 @@ impl Daemon {
         }
     }
 
-    /// Lets tasks and gates wait for space on the disks and for memory of this machine, or, for a
-    /// test, for what the file `told` says, see [`Told`].
+    /// For a test, the file `told` says what room there is, see [`Told`].
     #[must_use]
     pub fn wait_for_room(self, told: Option<PathBuf>) -> Self {
         let room = self.supervisor.room();
@@ -241,8 +202,7 @@ impl Daemon {
         self
     }
 
-    /// The environment loaded from the login shell, before a project's `[env]` and the task
-    /// variables are applied.
+    /// Before a project's `[env]` and the task variables are applied.
     #[must_use]
     pub fn environment(&self) -> &Environment {
         &self.environment
@@ -253,21 +213,11 @@ impl Daemon {
         &self.supervisor
     }
 
-    /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
-    /// are free, also later in a project that could not be read, retries the failed tasks whose
-    /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
-    /// the states of the tasks to their issues, removes what tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
-    /// is too full and starts the tasks that wait for it, looks for commits
-    /// that a person added to the branches of tasks, finds out how
-    /// much of a plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
-    /// until a client of a newer protocol version meets a daemon with no active task. Then it
-    /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
-    /// it stopped record how they ended, and returns. Open connections end when it returns. The
-    /// lock is released when the daemon is dropped on return.
-    ///
-    /// It also ends once no task is active after a client has asked for
-    /// [a restart](crate::service::protocol::Request::RestartDaemon). Clients that wait for an
-    /// answer, such as for the end of the last task, get a few seconds to receive it.
+    /// Serves clients until `SIGTERM` or `SIGINT`, until a client of a newer protocol version meets
+    /// a daemon with no active task, or until no task is active after a client has asked for [a
+    /// restart](crate::service::protocol::Request::RestartDaemon). Lets the tasks that it stopped
+    /// record how they ended before it returns. Before a restart, clients that wait for an answer
+    /// get a few seconds to receive it.
     pub async fn run(mut self) -> Result<Ended, Error> {
         let mut reclaiming = JoinSet::new();
         // No client is served yet, so all that is unfinished is of an earlier daemon. This comes
@@ -279,7 +229,6 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.look_again(unsaid));
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
-        // Dropping the set aborts it.
         let mut on_github = JoinSet::new();
         on_github.spawn(self.scheduler.clone().push_passed_tasks());
         let scheduler = self.scheduler.clone();
@@ -307,7 +256,6 @@ impl Daemon {
         metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         metering.spawn(self.scheduler.clone().look_again_when_projects_change());
         let (terminate, interrupt) = &mut self.signals;
-        // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();
         let scheduler = self.scheduler.clone();
         let mut closed_to_restart = pin!(scheduler.closed_to_restart());
@@ -324,8 +272,7 @@ impl Daemon {
                     tracing::info!("received SIGINT");
                     break Ended::Stopped;
                 }
-                // Collect finished connections. With none open this branch is
-                // disabled for the iteration.
+                // With no connection open, this branch is disabled for the iteration.
                 Some(closed) = connections.join_next() => {
                     if matches!(closed, Ok(Closed::ToStopDaemon)) {
                         tracing::info!(

@@ -1,6 +1,3 @@
-//! What `nook init` does, without saying it: register a repository and give it
-//! a `nook.toml`.
-
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -12,17 +9,15 @@ use crate::system::paths::NookDir;
 
 pub use nook_protocol::init::*;
 
-/// A repository without a `nook.toml`, for which one can be created.
 #[derive(Debug)]
 pub struct Proposal {
     root: PathBuf,
-    /// The kinds of project that the files in its top directory show. Never empty.
+    /// Never empty.
     pub found: Vec<&'static Preset>,
 }
 
 impl Proposal {
-    /// The one for the repository with the top directory `root`, or `None` if nook would
-    /// create no file there.
+    /// `None` if nook would create no file in the repository.
     fn new(root: &Path, home: &Settings) -> Option<Self> {
         let is_missing = root.join(config::CONFIG_FILE).symlink_metadata().is_err();
         (is_missing && !home.has_agent_and_gate()).then(|| Self {
@@ -36,8 +31,6 @@ impl Proposal {
         self.root.join(config::CONFIG_FILE)
     }
 
-    /// The file if the project is of all the kinds `presets` and has an agent of the kind
-    /// `agent`.
     #[must_use]
     pub fn draft(&self, presets: &[&'static Preset], agent: Kind) -> Draft {
         nook_presets::draft(
@@ -56,17 +49,16 @@ impl Proposal {
         )
     }
 
-    /// Whether Git has `file`, so that every worktree has it too. Nook leaves a copied file out
-    /// of the commit of a task, so a change of a tracked one would get lost. If Git cannot say
-    /// it, the file is not taken for tracked, because a task that lacks a file fails.
+    /// Nook leaves a copied file out of the commit of a task, so a change of a tracked one would
+    /// get lost. If Git cannot say it, the file is not taken for tracked, because a task that lacks
+    /// a file fails.
     fn is_tracked(&self, file: &str) -> bool {
         let listed = git(&self.root, ["ls-files", "--error-unmatch", "--", file]).succeeds();
         listed.unwrap_or(false)
     }
 }
 
-/// What [`init`] would let the user choose from for the repository that contains `dir`, or
-/// `None` if it would create no `nook.toml`. Changes nothing.
+/// `None` if [`init`] would create no `nook.toml`. Changes nothing.
 pub fn propose(nook: &NookDir, dir: &Path) -> Result<Option<Proposal>, Error> {
     ensure_new_enough(None)?;
     let root = project::worktree_root(dir)?;
@@ -76,26 +68,19 @@ pub fn propose(nook: &NookDir, dir: &Path) -> Result<Option<Proposal>, Error> {
 #[derive(Debug)]
 pub struct Initialized {
     pub registration: Registration,
-    /// What happened to its `nook.toml`. The registration stays if this step
-    /// fails, so it is told apart from the errors that stop before it.
+    /// The registration stays if the step for this file fails.
     pub nook_toml: Result<NookToml, Error>,
-    /// What to add to the agents of both files, see
-    /// [`Config::kind_hints`](config::Config::kind_hints).
+    /// For the agents of both files, see [`Config::kind_hints`](config::Config::kind_hints).
     pub kind_hints: Vec<String>,
 }
 
-/// Registers the repository that contains `dir`, as [`project::register`] does,
-/// and creates its `nook.toml` if it is missing and `~/.nook/nook.toml` does not
-/// already have an agent and a gate. Those of the new file would replace them.
+/// No `nook.toml` is created if `~/.nook/nook.toml` already has an agent and a gate, because those
+/// of the new file would replace them. `choose` is asked before anything is written, and `None`
+/// creates no file.
 ///
-/// Before anything is written, and only if a file is to be created, `choose` says
-/// which one, or `None` for none.
-///
-/// It succeeds again if it is run for a registered repository without a name or
-/// with the name that the project has, so that a run that stopped between the
-/// two steps can be completed.
-///
-/// If this fails, nothing is registered.
+/// Succeeds again for a registered repository without a name or with the name that the project has,
+/// so that a run that stopped between the two steps can be completed. If this fails, nothing is
+/// registered.
 pub fn init(
     nook: &NookDir,
     dir: &Path,

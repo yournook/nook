@@ -12,28 +12,23 @@ use crate::repo::TestRepo;
 use crate::shared::{copy, once};
 use crate::shell::wait_while_exists;
 
-/// What stands in for `gh`. It knows the requests that nook sends, and refuses a pull
-/// request as GitHub does. The title is the last field of the request.
+/// The title is the last field of the request for a pull request.
 ///
-/// What it says about a pull request is put together when it is asked: the commits and
-/// whether they conflict come from the repository, and the rest from files that hold what
-/// a test has set. Checks belong to the commit that they were set for.
+/// The commits and whether they conflict come from the repository, and the rest from files that
+/// hold what a test has set. Checks belong to the commit that they were set for.
 const GH: &str = include_str!("gh.sh");
 
-/// What stands in for `ssh`, with the host and the command as arguments.
+/// It gets the host and the command as arguments.
 const SSH: &str = "#!/bin/sh\nexec \"${2%% *}\" '{dir}/app.git'\n";
 
-/// What a login shell reads last, so that the fakes come first in `PATH`.
+/// A login shell reads it last, so that the fakes come first in `PATH`.
 const PROFILE: &str = "PATH='{dir}/bin':$PATH\nGIT_SSH_COMMAND='{dir}/bin/ssh'\n\
                        GIT_SSH_VARIANT=simple\nexport PATH GIT_SSH_COMMAND GIT_SSH_VARIANT\n";
 
-/// Waits while a test holds pushes, and notes that one has arrived.
 const PRE_RECEIVE: &str = "#!/bin/sh\ntouch '{dir}/push-arrived'\n{wait_while_pushes_are_held}\n";
 
-/// Notes every ref that a push changed.
 const POST_RECEIVE: &str = "#!/bin/sh\ncat >> '{dir}/pushes'\n";
 
-/// How a pull request is merged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Merge {
     Commit,
@@ -41,21 +36,19 @@ pub enum Merge {
     Rebase,
 }
 
-/// An issue for [`FakeGitHub::set_labeled_issues`].
 #[derive(Debug, Clone, Copy)]
 pub struct LabeledIssue {
     pub number: u64,
-    /// `owner/name` of its repository, which is another one if it was moved.
+    /// As `owner/name`, which is another one if the issue was moved.
     pub repository: &'static str,
     pub title: &'static str,
     pub body: &'static str,
     /// What its author `mika` is to the repository.
     pub role: &'static str,
     pub labels: &'static [&'static str],
-    /// The repositories and the numbers of the issues that block it.
     pub blocked_by: &'static [(&'static str, u64)],
     pub is_open: bool,
-    /// Why it was closed, in the words of GitHub, if it is not open.
+    /// In the words of GitHub, if it is not open.
     pub closed_as: &'static str,
     /// Whether the list has it, if it is open.
     pub is_listed: bool,
@@ -64,7 +57,6 @@ pub struct LabeledIssue {
 }
 
 impl LabeledIssue {
-    /// The open issue `number` of `yournook/app` with the label `nook`.
     #[must_use]
     pub const fn new(number: u64) -> Self {
         Self {
@@ -106,8 +98,8 @@ impl LabeledIssue {
     }
 }
 
-/// A repository `yournook/app` on a GitHub that is a directory, with a `gh` and an
-/// `ssh` that reach it. Nothing leaves the machine.
+/// A GitHub that is a directory, with a `gh` and an `ssh` that reach it. Nothing leaves the
+/// machine.
 ///
 /// A daemon finds both if its `SHELL` is `/bin/sh` and its `HOME` is the one given to
 /// [`FakeGitHub::new`].
@@ -117,11 +109,9 @@ pub struct FakeGitHub {
 }
 
 impl FakeGitHub {
-    /// The URL of the repository, for a remote.
     pub const URL: &str = "git@github.com:yournook/app.git";
 
-    /// Creates the repository, which is empty, and the programs in `home`, and
-    /// writes its `.profile`.
+    /// The repository is empty. Also writes the `.profile` of `home`.
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
@@ -141,9 +131,8 @@ impl FakeGitHub {
         github
     }
 
-    /// The one that is in `home` already, which is a [copy](crate::TempHome::copy_of). Its
-    /// programs are written anew, because each belongs to the test that wrote it, and does not
-    /// wait for anything once that is gone.
+    /// The `home` is a [copy](crate::TempHome::copy_of). The programs are written anew, because
+    /// each belongs to the test that wrote it, and does not wait for anything once that is gone.
     #[must_use]
     pub fn at(home: &Path) -> Self {
         let dir = home.join("github");
@@ -169,8 +158,8 @@ impl FakeGitHub {
         Self { dir }
     }
 
-    /// Makes this the `origin` of `repo`, which is on `main`, as if `main` had been pushed
-    /// before. It is no push that [`pushes`](Self::pushes) has.
+    /// As if `main` of `repo` had been pushed before. It is no push that [`pushes`](Self::pushes)
+    /// has.
     ///
     /// It writes what `git remote add` and `git push` write, and starts no process.
     pub fn be_origin_of(&self, repo: &TestRepo) {
@@ -196,7 +185,6 @@ impl FakeGitHub {
         self.dir.join("app.git")
     }
 
-    /// The commit of `branch`, if the repository has it.
     #[must_use]
     pub fn branch(&self, branch: &str) -> Option<String> {
         let name = format!("refs/heads/{branch}");
@@ -205,19 +193,17 @@ impl FakeGitHub {
         (!found.is_empty()).then_some(found)
     }
 
-    /// The refs that pushes changed, each as the old commit, the new one, and the name.
+    /// Each as the old commit, the new one, and the name of the ref.
     #[must_use]
     pub fn pushes(&self) -> Vec<String> {
         self.lines("pushes")
     }
 
-    /// The arguments of every `gh` so far.
     #[must_use]
     pub fn requests(&self) -> Vec<String> {
         self.lines("requests")
     }
 
-    /// The JSON that each pull request was opened with, in order.
     #[must_use]
     pub fn pull_requests(&self) -> Vec<String> {
         let mut all = Vec::new();
@@ -230,7 +216,7 @@ impl FakeGitHub {
         }
     }
 
-    /// The JSON that each issue was opened with, in order. The first one is #61.
+    /// In order. The first one is #61.
     #[must_use]
     pub fn opened_issues(&self) -> Vec<Value> {
         let mut all = Vec::new();
@@ -244,14 +230,13 @@ impl FakeGitHub {
         }
     }
 
-    /// Makes GitHub refuse every new issue as it does where issues are turned off, until
-    /// it is called with `false`.
+    /// GitHub refuses every new issue, as it does where issues are turned off.
     pub fn refuse_issues(&self, refuses: bool) {
         self.set("no-issues", refuses.then_some(""));
     }
 
-    /// Replaces the open issues, each as its number, title, text, and labels, from the
-    /// newest on. As on GitHub, there are 100 on a page. #9999 is a pull request.
+    /// Each as its number, title, text, and labels, from the newest on. As on GitHub, there are 100
+    /// on a page. #9999 is a pull request.
     pub fn set_issues(&self, issues: &[(u64, &str, &str, &[&str])]) {
         let entry = |&(number, title, body, labels): &(u64, &str, &str, &[&str])| {
             let labels: Vec<Value> = labels.iter().map(|name| json!({ "name": name })).collect();
@@ -292,9 +277,7 @@ impl FakeGitHub {
         }
     }
 
-    /// Replaces the issues that GitHub lists by their labels, in this order, and shows by
-    /// their numbers. As on GitHub, there are 100 on a page. A repository other than
-    /// `yournook/app` lists none.
+    /// As on GitHub, there are 100 on a page. A repository other than `yournook/app` lists none.
     pub fn set_labeled_issues(&self, issues: &[LabeledIssue]) {
         let dir = self.dir.join("labeled");
         if dir.exists() {
@@ -326,14 +309,14 @@ impl FakeGitHub {
         }
     }
 
-    /// Lets GitHub not read a part of this page of the issues with a label, until it is
-    /// `None`. It still sends the rest, and answers everything else in the request.
+    /// GitHub cannot read a part of this page, until it is `None`. It still sends the rest, and
+    /// answers everything else in the request.
     pub fn break_issue_page(&self, page: Option<u64>) {
         self.set("broken-page", page.map(|page| page.to_string()).as_deref());
     }
 
-    /// Lets GitHub not read the labeled issue `number` for those who ask for it by its
-    /// number, until it is `None`. It does not say that there is no such issue.
+    /// GitHub cannot read this labeled issue for those who ask for it by its number. It does not
+    /// say that there is no such issue.
     pub fn break_issue(&self, number: Option<u64>) {
         self.set(
             "broken-issue",
@@ -341,34 +324,33 @@ impl FakeGitHub {
         );
     }
 
-    /// The numbers of the issues that were asked for one by one, with their texts.
+    /// Those that were asked for one by one, with their texts.
     #[must_use]
     pub fn named_issues(&self) -> Vec<u64> {
         let number = |line: String| line.parse().expect("it should be a number");
         self.lines("named").into_iter().map(number).collect()
     }
 
-    /// Closes issue `number`, for those who ask for it by its number.
+    /// Only those who ask for it by its number see that.
     pub fn close_issue(&self, number: u64) {
         self.change_issue(number, &[("state", json!("closed"))]);
     }
 
-    /// Deletes issue `number`, for those who ask for it by its number. GitHub remembers that
-    /// there was one, except for GraphQL.
+    /// Only those who ask for it by its number see that. GitHub remembers that there was one,
+    /// except for GraphQL.
     pub fn delete_issue(&self, number: u64) {
         self.set(&format!("issues/deleted-{number}"), Some(""));
         let file = self.dir.join(format!("issues/issue-{number}.json"));
         fs::remove_file(file).expect("the issue should be there");
     }
 
-    /// Calls the repository `name` from now on, as `owner/name`. GitHub still finds it by its
-    /// old name, but `gh` cannot send anything there.
+    /// As `owner/name`. GitHub still finds it by its old name, but `gh` cannot send anything there.
     pub fn rename(&self, name: &str) {
         self.set("renamed", Some(name));
     }
 
-    /// Logs `gh` in as somebody who did not write the comments on issues that there are, and
-    /// who must not change those of others, unless [`Self::allow_foreign_changes`] says so.
+    /// The new login did not write the comments that there are, and must not change those of
+    /// others, unless [`Self::allow_foreign_changes`] says so.
     pub fn switch_login(&self) {
         let issues = fs::read_dir(self.dir.join("commented"))
             .into_iter()
@@ -382,25 +364,23 @@ impl FakeGitHub {
         }
     }
 
-    /// Lets the login change the comments of others on issues, as one who may write to the
-    /// repository can.
+    /// One who may write to the repository can change the comments of others.
     pub fn allow_foreign_changes(&self) {
         self.set("changes-all", Some(""));
     }
 
-    /// Lets every change of a comment on an issue fail as if GitHub had a fault, until it is
-    /// called with `false`. New comments still work.
+    /// Every change of a comment on an issue fails, as if GitHub had a fault. New comments still
+    /// work.
     pub fn break_comment_changes(&self, breaks: bool) {
         self.set("breaks-changes", breaks.then_some(""));
     }
 
-    /// Lets the repository have a label with this `name`. An issue gets it for each name that
-    /// differs only in its case.
+    /// An issue gets this label for each name that differs only in its case.
     pub fn have_label(&self, name: &str) {
         self.set("repository-label", Some(name));
     }
 
-    /// The comments on issue `number` by their IDs, those of the login and of others.
+    /// By their IDs, those of the login and of others.
     #[must_use]
     pub fn issue_comments(&self, number: u64) -> BTreeMap<u64, String> {
         let dir = self.dir.join(format!("commented/{number}"));
@@ -420,7 +400,6 @@ impl FakeGitHub {
             .collect()
     }
 
-    /// Lets somebody else write the comment `id` on issue `number`.
     pub fn add_foreign_comment(&self, number: u64, id: u64, body: &str) {
         let dir = self.dir.join(format!("commented/{number}"));
         fs::create_dir_all(&dir).expect("the directory should be created");
@@ -428,13 +407,12 @@ impl FakeGitHub {
         self.write_whole(&dir.join(format!("{id}.body")), &json!(body).to_string());
     }
 
-    /// Lets somebody delete the comment `id` on issue `number`.
     pub fn delete_comment(&self, number: u64, id: u64) {
         let file = self.dir.join(format!("commented/{number}/{id}.body"));
         fs::remove_file(file).expect("the comment should be there");
     }
 
-    /// The labels that `gh` set on issue `number` and did not remove, sorted.
+    /// Those that `gh` set and did not remove, sorted.
     #[must_use]
     pub fn issue_labels(&self, number: u64) -> Vec<String> {
         let dir = self.dir.join(format!("issue-labels/{number}"));
@@ -447,25 +425,22 @@ impl FakeGitHub {
         labels
     }
 
-    /// Refuses to set or remove a label through `gh` and says `why`, until it is `None`.
     pub fn refuse_labels(&self, why: Option<&str>) {
         self.set("refuses-labels", why);
     }
 
-    /// Answers every new label as if the issue were not there, until it is called with `false`.
+    /// GitHub answers every new label as if the issue were not there.
     pub fn lose_labels(&self, loses: bool) {
         self.set("loses-labels", loses.then_some(""));
     }
 
-    /// Lets the answer to every comment on an issue that is new or changed, to every label
-    /// that is set or removed, and to every run of failed jobs get lost after GitHub has done
-    /// it, until it is called with `false`.
+    /// The answers about comments, labels, and runs of failed jobs get lost after GitHub has done
+    /// what was asked, until it is called with `false`.
     pub fn lose_answers(&self, loses: bool) {
         self.set("loses-answers", loses.then_some(""));
     }
 
-    /// Moves issue `number` to another repository, where it has the page `url` and the
-    /// number `now`. `gh` follows GitHub there and shows that one.
+    /// It has the page `url` and the number `now` there. `gh` follows GitHub and shows that one.
     pub fn move_issue(&self, number: u64, url: &str, now: u64) {
         self.change_issue(number, &[("html_url", json!(url)), ("number", json!(now))]);
     }
@@ -480,7 +455,7 @@ impl FakeGitHub {
         self.write_whole(&file, &issue.to_string());
     }
 
-    /// Opens a pull request for `branch`, which GitHub has, and returns its number.
+    /// GitHub has the `branch` already. Returns the number.
     #[must_use]
     pub fn open(&self, branch: &str) -> u64 {
         let request =
@@ -502,9 +477,8 @@ impl FakeGitHub {
         answer["number"].as_u64().expect("it has a number")
     }
 
-    /// Replaces the checks of the last commit of pull request `number`, each as its name
-    /// and its conclusion, or `None` while it runs. The job of the check at `index` has the
-    /// number `100 * number + index`.
+    /// For the last commit, each as its name and its conclusion, or `None` while it runs. The job
+    /// of the check at `index` has the number `100 * number + index`.
     pub fn set_checks(&self, number: u64, checks: &[(&str, Option<&str>)]) {
         let checks: Vec<_> = { (100 * number..).zip(checks) }
             .map(|(job, &(name, conclusion))| (job, name, conclusion))
@@ -512,8 +486,8 @@ impl FakeGitHub {
         self.set_checks_of_jobs(number, &checks);
     }
 
-    /// Like [`Self::set_checks`], but each check has the number of its job first. One with the
-    /// number 0 is of another app than GitHub Actions.
+    /// Each check has the number of its job first. One with the number 0 is of another app than
+    /// GitHub Actions.
     pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
         let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
             let app = if *job == 0 { "other" } else { "github-actions" };
@@ -534,15 +508,14 @@ impl FakeGitHub {
         self.set_part(number, &format!("checks-{head}"), &rollup);
     }
 
-    /// Lets GitHub say that the pull request `number` is to be merged into the branch `base`,
-    /// which goes into the answer as it is, so without quotes and backslashes. What it merges
-    /// into is still `main`.
+    /// The `base` goes into the answer as it is, so without quotes and backslashes. What GitHub
+    /// merges into is still `main`.
     pub fn set_base(&self, number: u64, base: &str) {
         self.write_whole(&self.part(number, "base"), base);
     }
 
-    /// Lets the last commit of the pull request `number` have these commit statuses, each with
-    /// its context, its state, and the address of its page, and no other check.
+    /// Each has its context, its state, and the address of its page. The last commit has no other
+    /// check then.
     pub fn set_statuses(&self, number: u64, statuses: &[(&str, &str, &str)]) {
         let status = |(context, state, url): &(&str, &str, &str)| {
             json!({
@@ -557,33 +530,28 @@ impl FakeGitHub {
         self.set_part(number, &format!("checks-{head}"), &rollup);
     }
 
-    /// Makes pull request `number` a draft, or one that is ready for review.
     pub fn set_draft(&self, number: u64, is_draft: bool) {
         self.set_part(number, "draft", &json!(is_draft));
     }
 
-    /// Gives the job `job` the log `text`.
     pub fn set_job_log(&self, job: u64, text: &str) {
         self.write_whole(&self.dir.join(format!("logs/{job}")), text);
     }
 
-    /// Whether `gh` is from now on one that prints the log of a job as it is and has no
-    /// option for that. Otherwise it is as 2.107.0, which refuses to print escape sequences
-    /// without the option.
+    /// An old `gh` prints the log of a job as it is and has no option for that. Otherwise it is as
+    /// 2.107.0, which refuses to print escape sequences without the option.
     pub fn use_old_gh(&self, is_old: bool) {
         self.set("old-gh", is_old.then_some(""));
     }
 
-    /// Replaces the opinions about pull request `number`, each as the ID of the review,
-    /// the person, and `APPROVED` or `CHANGES_REQUESTED`.
+    /// Each as the ID of the review, the person, and `APPROVED` or `CHANGES_REQUESTED`.
     pub fn set_reviews(&self, number: u64, reviews: &[(&str, &str, &str)]) {
         let opinion = |(id, author, state): &(&str, &str, &str)| json!({ "id": id, "state": state, "author": { "login": author } });
         let nodes: Vec<Value> = reviews.iter().map(opinion).collect();
         self.set_part(number, "opinions", &list(&nodes));
     }
 
-    /// Replaces the comments on lines of pull request `number`, each as its author, file,
-    /// line, text, and whether it is resolved.
+    /// Each as its author, file, line, text, and whether it is resolved.
     pub fn set_line_comments(&self, number: u64, comments: &[(&str, &str, u64, &str, bool)]) {
         let thread = |(author, path, line, body, is_resolved): &(&str, &str, u64, &str, bool)| {
             let said = said(author, "MEMBER", body);
@@ -598,8 +566,8 @@ impl FakeGitHub {
         self.set_part(number, "threads", &list(&nodes));
     }
 
-    /// Replaces the comments in the conversation of pull request `number`, each as its
-    /// author, what they are to the repository, such as `OWNER` or `NONE`, and its text.
+    /// Each as its author, what they are to the repository, such as `OWNER` or `NONE`, and its
+    /// text.
     pub fn set_comments(&self, number: u64, comments: &[(&str, &str, &str)]) {
         let comments = comments.iter();
         let nodes: Vec<Value> = comments
@@ -608,43 +576,38 @@ impl FakeGitHub {
         self.set_part(number, "comments", &list(&nodes));
     }
 
-    /// Whether GitHub has not decided from now on if a pull request has a conflict.
     pub fn leave_conflicts_undecided(&self, undecided: bool) {
         self.set("undecided", undecided.then_some(""));
     }
 
-    /// Merges pull request `number` into `main`, as one of the buttons of GitHub does.
     pub fn merge(&self, number: u64, how: Merge) {
         let head = self.branch(&self.head(number));
         self.merge_commit(number, &head.expect("the branch should exist"), how);
     }
 
-    /// Gives `main` a merge queue, so that nothing is merged past it.
+    /// Nothing is merged into `main` past the queue then.
     pub fn have_merge_queue(&self) {
         self.set("merge-queue", Some(""));
     }
 
-    /// The commit of pull request `number` that is in the merge queue.
     #[must_use]
     pub fn queued(&self, number: u64) -> Option<String> {
         fs::read_to_string(self.part(number, "queued")).ok()
     }
 
-    /// Queues the last commit of pull request `number`, as the button of GitHub does.
     pub fn enqueue(&self, number: u64) {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch should exist");
         self.write_whole(&self.part(number, "queued"), &head);
     }
 
-    /// Takes pull request `number` out of the merge queue for this `reason`.
     pub fn take_out(&self, number: u64, reason: &str) {
         self.write_whole(&self.part(number, "taken-out"), reason);
         fs::remove_file(self.part(number, "queued")).expect("it should be in the queue");
     }
 
-    /// Merges the commit of pull request `number` that was queued, with a squash. As GitHub does,
-    /// it names the last commit of the branch afterwards, also if that is another one.
+    /// This merges with a squash. As GitHub does, it names the last commit of the branch
+    /// afterwards, also if that is another one.
     pub fn merge_queued(&self, number: u64) {
         let queued = self.queued(number).expect("it should be in the queue");
         self.merge_commit(number, &queued, Merge::Squash);
@@ -678,25 +641,21 @@ impl FakeGitHub {
         self.write_whole(&self.part(number, "state"), "MERGED");
     }
 
-    /// Closes pull request `number` without a merge.
     pub fn close(&self, number: u64) {
         self.write_whole(&self.part(number, "state"), "CLOSED");
     }
 
-    /// Opens pull request `number` again, which was closed.
     pub fn reopen(&self, number: u64) {
         fs::remove_file(self.part(number, "state")).expect("the pull request should be closed");
     }
 
-    /// Lets GitHub not read something inside of pull request `number`, until it is `None`. What it
-    /// sends of the pull request still looks whole.
+    /// What GitHub sends of the pull request still looks whole. `None` ends it.
     pub fn break_pull_request(&self, number: Option<u64>) {
         let number = number.map(|number| number.to_string());
         self.set("broken-pull", number.as_deref());
     }
 
-    /// Sets whether the repository allows a merge commit, a squash, and a rebase, and which
-    /// of them is the default: `MERGE`, `SQUASH`, or `REBASE`.
+    /// The default is `MERGE`, `SQUASH`, or `REBASE`.
     pub fn allow_merges(&self, [merge, squash, rebase]: [bool; 3], default: &str) {
         let methods = json!({
             "mergeCommitAllowed": merge,
@@ -707,29 +666,26 @@ impl FakeGitHub {
         self.set("merge-methods", Some(&methods.to_string()));
     }
 
-    /// The JSON of every merge that `gh` was asked for and GitHub did.
+    /// Those that `gh` was asked for and GitHub did.
     #[must_use]
     pub fn merges(&self) -> Vec<Value> {
         let parse = |line: String| serde_json::from_str(&line).expect("it should be JSON");
         self.lines("merges").into_iter().map(parse).collect()
     }
 
-    /// Refuses to merge a pull request through `gh` and says `why`, until it is `None`.
     pub fn refuse_merges(&self, why: Option<&str>) {
         self.set("refuses-merges", why);
     }
 
-    /// Refuses to close a pull request through `gh` and says `why`, until it is `None`.
     pub fn refuse_closes(&self, why: Option<&str>) {
         self.set("refuses-closes", why);
     }
 
-    /// Refuses to write or change a comment through `gh` and says `why`, until it is `None`.
     pub fn refuse_comments(&self, why: Option<&str>) {
         self.set("refuses-comments", why);
     }
 
-    /// The comments that `gh` wrote on pull request `number` while it was open.
+    /// These are the ones that `gh` wrote while it was open.
     #[must_use]
     pub fn comments(&self, number: u64) -> Vec<String> {
         let body = |line: String| {
@@ -741,8 +697,7 @@ impl FakeGitHub {
         lines.into_iter().map(body).collect()
     }
 
-    /// Lets another commit reach `branch` just before GitHub looks at a merge, and returns
-    /// that commit.
+    /// Another commit reaches `branch` just before GitHub looks at a merge. Returns that commit.
     #[must_use]
     pub fn push_before_merge(&self, branch: &str) -> String {
         let repo = self.repository();
@@ -754,32 +709,30 @@ impl FakeGitHub {
         commit
     }
 
-    /// Lets every question about pull requests and labeled issues fail with `why`, until it
-    /// is `None`.
+    /// Every question about pull requests and labeled issues fails with `why`.
     pub fn fail(&self, why: Option<&str>) {
         self.set("fails", why);
     }
 
-    /// Lets every question about pull requests wait, until it is called with `false`.
+    /// Questions about pull requests wait until it is called with `false`.
     pub fn hang(&self, hang: bool) {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// Lets the next question about pull requests, or for the log of a job, be answered with
-    /// what is true when it is asked, but only once [`hand_out`](Self::hand_out) is called with
-    /// `name`. The answer waits as soon as [`held`](Self::held) is there. Questions that come
-    /// later are answered meanwhile.
+    /// The next question about pull requests, or for the log of a job, is answered with what is
+    /// true when it is asked, but only once [`hand_out`](Self::hand_out) is called with `name`. The
+    /// answer waits as soon as [`held`](Self::held) is there. Questions that come later are
+    /// answered meanwhile.
     pub fn hold_next_answer(&self, name: &str) {
         self.set("holds-answer", Some(name));
     }
 
-    /// The file that is there while the answer `name` waits.
+    /// It is there while the answer `name` waits.
     #[must_use]
     pub fn held(&self, name: &str) -> PathBuf {
         self.dir.join(format!("held-{name}"))
     }
 
-    /// Gives the answer `name` to who asked.
     pub fn hand_out(&self, name: &str) {
         fs::remove_file(self.held(name)).expect("the answer should wait");
     }
@@ -796,22 +749,19 @@ impl FakeGitHub {
         self.write_whole(&self.part(number, name), &value.to_string());
     }
 
-    /// Whether `gh` has no login from now on.
     pub fn log_out(&self, out: bool) {
         self.set("logged-out", out.then_some(""));
     }
 
-    /// Refuses to open a pull request and says `why`, until it is `None`.
     pub fn refuse(&self, why: Option<&str>) {
         self.set("refuses", why);
     }
 
-    /// Lets every push wait on the side of GitHub, until it is called with `false`.
     pub fn hold_pushes(&self, hold: bool) {
         self.set("holds-pushes", hold.then_some(""));
     }
 
-    /// Whether a push has reached GitHub, also one that waits.
+    /// This is also true for one that waits.
     #[must_use]
     pub fn a_push_arrived(&self) -> bool {
         self.dir.join("push-arrived").exists()
@@ -826,16 +776,15 @@ impl FakeGitHub {
         }
     }
 
-    /// Writes `file` under another name and renames it, because a daemon may run a `gh` that
-    /// reads it at any moment.
+    /// The file is renamed into its place, because a daemon may run a `gh` that reads it at any
+    /// moment.
     fn write_whole(&self, file: &Path, text: &str) {
         let partial = self.dir.join(format!("partial.{}", std::process::id()));
         fs::write(&partial, text).expect("the file should be written");
         fs::rename(partial, file).expect("the file should get its name");
     }
 
-    /// The lines of a file that `gh` or a hook adds lines to. One that has no newline yet is
-    /// still being written, so it is left out.
+    /// One that has no newline yet is still being written, so it is left out.
     fn lines(&self, name: &str) -> Vec<String> {
         let mut text = fs::read(self.dir.join(name)).unwrap_or_default();
         let end = text.iter().rposition(|byte| *byte == b'\n');
@@ -862,7 +811,6 @@ fn said(author: &str, association: &str, body: &str) -> Value {
     json!({ "body": body, "authorAssociation": association, "author": { "login": author } })
 }
 
-/// `nodes` as a list of GitHub that has nothing more.
 fn list(nodes: &[Value]) -> Value {
     json!({ "pageInfo": { "hasNextPage": false, "hasPreviousPage": false }, "nodes": nodes })
 }

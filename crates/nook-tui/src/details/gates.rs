@@ -1,5 +1,3 @@
-//! The gates of a task, and the steps before and after them.
-
 use nook_protocol::event::{CheckOutcome, WaitsFor};
 use nook_protocol::limit;
 use nook_protocol::status::{CheckReport, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState};
@@ -81,7 +79,7 @@ pub(super) fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     }
 }
 
-/// The item of a gate that has not started, and so has no log.
+/// Such a gate has no log.
 fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<Item> {
     let (mark, name, right, text) = match check.state {
         // These are known from their logs.
@@ -130,7 +128,7 @@ pub(super) fn step_name(name: &str, run: u32) -> String {
     }
 }
 
-/// The name of the step in the list, where the setup and the agent are words and a gate is a name.
+/// The setup and the agent are words there, and a gate is a name.
 pub(super) fn listed(log: &StepLog) -> String {
     let name = step_name(&log.name, log.run);
     if log.is_gate() { name } else { sentence(&name) }

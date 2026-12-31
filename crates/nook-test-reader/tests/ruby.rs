@@ -1,8 +1,5 @@
-//! What is found in the test files of Ruby.
-
 use nook_test_reader::{Marker, Test, Tests, language_of};
 
-/// What is found in a file with `code`.
 fn read(code: &str) -> Result<Tests, String> {
     let language = language_of("spec/a_spec.rb").expect("the language is known");
     language.tests_in(code)
@@ -14,7 +11,6 @@ fn names(code: &str) -> Vec<String> {
     tests.map(|test| test.name).collect()
 }
 
-/// The first test in a file with `code`.
 #[track_caller]
 fn first(code: &str) -> Test {
     let mut tests = read(code).expect(code).all;
@@ -226,7 +222,6 @@ fn a_shared_group_that_is_taken_over_is_told_from_another_one() {
     assert!(!test.is_ignored && test.conditions.is_empty() && test.assertions == 0);
 }
 
-/// `body` in a test, and `line` before a test, in a group of `RSpec` and in a class.
 fn in_a_test(body: &str) -> String {
     format!("describe A do\n  it 'a' do\n    {body}\n  end\nend\n")
 }
@@ -348,7 +343,6 @@ fn what_only_looks_like_a_skip_is_none() {
     }
 }
 
-/// The first test of `code` has these `conditions` and is not skipped.
 #[track_caller]
 fn check_conditions(code: &str, conditions: &[&str]) {
     let test = first(code);
@@ -578,7 +572,6 @@ fn assertions_are_counted_wherever_they_are_in_the_test() {
         ),
         ("expect_offense(a); page.assert_text 'b'; assert_valid", 3),
         ("[1].each { |a| assert a if b }", 1),
-        // These check nothing.
         ("expect(a); expect(a).b; is_expected", 0),
         ("a.to eq(1); a.not_to b; allow(a).to receive(:b)", 0),
         ("asserts; refuted; assertions; must; mustard_a; expected", 0),

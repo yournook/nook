@@ -1,5 +1,4 @@
-//! That a gate of a run that really runs waits is tested in
-//! `service/scheduler/next_start/tests/with_daemon.rs`.
+//! A real run with a gate is tested in `service/scheduler/next_start/tests/with_daemon.rs`.
 
 use std::future::pending;
 
@@ -12,10 +11,8 @@ use crate::records::transition::Trigger;
 
 const A_BIT: Duration = Duration::from_millis(1);
 
-/// A bit less than [`MOMENT`].
 const NEARLY: Duration = Duration::from_millis(4_999);
 
-/// A task whose agent runs after `start`.
 fn runs_after(start: Trigger) -> (Fixture, EventStore, TaskId) {
     let fixture = Fixture::new();
     let mut store = fixture.open();
@@ -38,7 +35,6 @@ async fn a_failure_counts_unless_the_daemon_stops_right_after() {
         (A_BIT, true, true, A_BIT),
         (NEARLY, true, true, NEARLY),
         (MOMENT + A_BIT, true, false, MOMENT),
-        // A person stops the task.
         (A_BIT, false, false, A_BIT),
         (MOMENT + A_BIT, false, false, MOMENT),
     ] {
@@ -63,13 +59,12 @@ async fn a_failure_counts_unless_the_daemon_stops_right_after() {
         };
         let (found, ()) = tokio::join!(found, stops);
         assert_eq!(found, (stopped, waits), "{after:?} {by_daemon}");
-        // The next daemon runs the gate again only if this is there.
+        // The next daemon runs the gate again only if this is kept.
         let kept = store.kept(id).unwrap().stopped;
         assert_eq!(kept, stopped.then_some(StopOf::Daemon), "{after:?}");
     }
 }
 
-/// Nobody has to wait for a run that a person started.
 #[tokio::test(start_paused = true)]
 async fn a_run_that_is_no_automatic_retry_is_judged_at_once() {
     let (_fixture, mut store, id) = runs_after(Trigger::Retry);

@@ -1,6 +1,5 @@
-//! Tests of `nook task recheck`, through the binary and the daemon.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "A recheck does not hide a flaky check." and "More time comes only from a request."
+//! Tests of `nook task recheck`. They protect `docs/security-model.md#what-nook-protects`, "A
+//! recheck does not hide a flaky check." and "More time comes only from a request."
 
 mod common;
 
@@ -17,23 +16,20 @@ use nook_test_support::{
 };
 use serde_json::{Value, json};
 
-/// A check that fails the first time and passes every time after, counting in a
-/// file outside the worktree. It prints which time it is.
+/// Fails the first time and passes every time after, counting in a file outside the worktree.
 const FLAKY: &str = "n=$(cat '{counter}' 2>/dev/null || echo 0); echo $((n + 1)) > '{counter}'; \
                      echo \"attempt $n\"; test \"$n\" -ge 1";
 
-/// A check that passes once `go` exists in the home directory, and until then
-/// signals that it runs in its check directory and waits.
+/// Passes once `go` exists in the home directory. The file `ready` signals that the check runs and
+/// waits.
 fn waits_for_go() -> String {
     let waits = wait_until_exists("'{go}'");
     format!("test -e '{{go}}' || touch \"$NOOK_CHECK_DIR/ready\"; {waits}")
 }
 
-/// The sentence of the signal for a check that failed first and passes now.
 const CHANGED: &str =
     "the check \"test\" failed in run 1 and passed in this run, on the same commit";
 
-/// The registered project `app`, whose agent adds a file.
 struct Fixture {
     project: Project,
     slots: usize,
@@ -48,7 +44,6 @@ impl Deref for Fixture {
 }
 
 impl Fixture {
-    /// `gates` is as in [`write_config`](Self::write_config), whose `config` is empty.
     fn new(agent: &FakeAgent, gates: &str) -> Self {
         Self::in_home(TempHome::new(), agent, 3, gates, "")
     }
@@ -60,15 +55,15 @@ impl Fixture {
         Self { project, slots }
     }
 
-    /// `gates` is the text of the `[[gate]]` entries, and `config` what stands before them, after
-    /// the agent. `{counter}` and `{go}` in either are the paths of files in the home directory.
+    /// In `gates` and `config`, `{counter}` and `{go}` are the paths of files in the home
+    /// directory.
     fn settings(slots: usize, gates: &str, config: &str) -> String {
         format!("max_parallel = {slots}\n{FAKE}{config}{gates}")
             .replace("{counter}", "{home}/counter")
             .replace("{go}", "{home}/go")
     }
 
-    /// Writes `nook.toml`, as in [`settings`](Self::settings), without committing it.
+    /// Writes `nook.toml` without committing it.
     fn write_config(&self, gates: &str, config: &str) {
         let home = self.home.path().to_string_lossy();
         let settings = Self::settings(self.slots, gates, config);
@@ -76,7 +71,6 @@ impl Fixture {
             .write_nook_toml(&settings.replace("{home}", &home));
     }
 
-    /// Changes `nook.toml` on the base branch.
     fn change_config(&self, gates: &str, config: &str) {
         self.write_config(gates, config);
         self.repo
@@ -87,14 +81,11 @@ impl Fixture {
         self.path("go")
     }
 
-    /// Runs the first task, or the next one, and waits for its end.
     #[track_caller]
     fn run(&self, code: i32) {
         self.nook(&["run", "a prompt", "--wait"], code);
     }
 
-    /// Asks for a recheck of task `id`, which must be accepted, and waits until
-    /// the task has ended again.
     #[track_caller]
     fn recheck(&self, id: u64) -> Value {
         let output = self.prints(&["task", "recheck", &id.to_string()]);
@@ -103,8 +94,6 @@ impl Fixture {
         self.details(id)
     }
 
-    /// Asks for a recheck of task `id`, which must be refused with a message that
-    /// contains `reason`, and checks that nothing changed.
     #[track_caller]
     fn assert_refused(&self, id: u64, reason: &str) -> String {
         let (events, state) = (self.events_in_order(id), self.task(id).state);
@@ -115,7 +104,6 @@ impl Fixture {
         message
     }
 
-    /// Waits until the check of the run `run` of task `id` is waiting for `go`.
     #[track_caller]
     fn wait_until_waiting(&self, id: u64, run: u32) {
         let dir = if run == 1 {
@@ -135,16 +123,13 @@ impl Fixture {
         });
     }
 
-    /// A project whose agent changes nothing, and whose check is
-    /// [`waits_for_go`].
     fn waiting() -> Self {
         let waits = waits_for_go();
         let gate = format!("[[gate]]\nname = \"test\"\ncommand = \"\"\"{waits}\"\"\"\n");
         Self::new(&FakeAgent::new(), &gate)
     }
 
-    /// Runs the first task of [`waiting`](Self::waiting) to Needs review. Its
-    /// check passes because `go` exists. Then `go` is removed, so the next run
+    /// The check of the first run passes because `go` exists. Then `go` is removed, so the next run
     /// waits.
     #[track_caller]
     fn run_then_hold_back(&self) {
@@ -166,7 +151,6 @@ fn adds_a_file() -> FakeAgent {
     FakeAgent::new().write("added", "x\n")
 }
 
-/// The `kind` and the `detail` of each signal in `details`.
 fn signals(details: &Value) -> Vec<(String, String)> {
     let signals = details["signals"].as_array().expect("signals is an array");
     signals
@@ -178,7 +162,6 @@ fn signals(details: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The `name` and the `outcome` of each check of `run`.
 fn outcomes(details: &Value, run: u64) -> Vec<(String, String)> {
     let checks = details["checks"].as_array().expect("checks is an array");
     checks
@@ -218,7 +201,6 @@ fn a_check_that_passes_the_second_time_needs_review_and_names_both_outcomes() {
         outcomes(&details, 2),
         [("test".to_owned(), "passed".to_owned())]
     );
-    // The commit is the one that the first run checked.
     assert_eq!(
         details["checks"][0]["commit"],
         details["checks"][1]["commit"]
@@ -259,7 +241,6 @@ fn a_fixed_command_runs_and_the_earlier_result_does_not_count() {
         outcomes(&details, 2),
         [("test".to_owned(), "passed".to_owned())]
     );
-    // The result belongs to the new commit of the settings.
     assert_ne!(
         details["checks"][0]["config_commit"],
         details["checks"][1]["config_commit"]
@@ -407,7 +388,6 @@ fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
     fixture.run(4);
     let worktree = fixture.worktree(1);
 
-    // Changes.
     fs::write(worktree.join("untracked"), "x\n").expect("the file should be written");
     let message = fixture.assert_refused(1, "does not match the commit");
     assert!(message.contains("?? untracked"), "{message}");
@@ -447,16 +427,13 @@ fn a_task_whose_worktree_is_not_what_was_checked_is_refused() {
 
     fs::write(&dot_git, original).expect(".git should be written");
 
-    // What was checked is what the worktree holds again.
     assert_eq!(fixture.recheck(1)["state"], "failed");
 
-    // Its branch is gone.
     let head = git(&worktree, &["rev-parse", "HEAD"]);
     git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
     fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");
     git(&worktree, &["update-ref", "refs/heads/nook/1", &head]);
 
-    // It is gone itself.
     fs::remove_dir_all(&worktree).expect("the worktree should be removed");
     let message = fixture.assert_refused(1, &worktree.display().to_string());
     assert!(message.contains("is gone"), "{message}");
@@ -485,7 +462,6 @@ fn files_that_were_copied_into_the_worktree_do_not_block_a_recheck() {
     assert!(fixture.worktree(1).join(".env").exists());
 }
 
-/// The step `step` among the logs in `details`.
 fn log_of<'a>(details: &'a Value, step: &str) -> &'a Value {
     let logs = details["logs"].as_array().expect("logs is an array");
     logs.iter()
@@ -556,9 +532,8 @@ fn a_task_is_stopped_during_a_recheck() {
     fixture.assert_no_process_left(1);
 }
 
-/// A gate that counts its runs in `{counter}`, and one with a limit of 1 s that goes on
-/// from where it stopped: it waits to be stopped, unless the stopped run left its mark.
-/// Then it writes the directory of that run into `{go}` and passes.
+/// The gate with a limit of 1 s waits to be stopped, unless the stopped run left its mark. Then it
+/// writes the directory of that run into `{go}` and passes.
 fn slow_and_fast() -> String {
     let runs = run_until_stopped();
     let slow = format!(
@@ -572,7 +547,6 @@ fn slow_and_fast() -> String {
     )
 }
 
-/// The name of each check of `run`, with its `field`.
 fn of_checks(details: &Value, run: u64, field: &str) -> Vec<(String, Value)> {
     let checks = details["checks"].as_array().expect("checks is an array");
     checks
@@ -639,7 +613,6 @@ fn a_gate_that_did_not_finish_goes_on_with_more_time_and_the_others_keep_their_r
         details["limits"],
         json!([{ "name": "slow", "timeout_ms": 30_000 }])
     );
-    // Only the gate that did not finish ran again, with the files of its stopped run.
     let counter = fs::read_to_string(fixture.path("counter"));
     assert_eq!(counter.expect("fast should have run"), "ran\n");
     let stopped = fs::read_to_string(fixture.go()).expect("slow should have gone on");
@@ -707,7 +680,6 @@ fn a_gate_that_runs_out_of_time_again_can_get_more_time_again() {
         text.contains("slow  did not finish in 2s, the limit that you gave\n"),
         "{text}"
     );
-    // It can go on again, and only the gate that did not finish gets more time.
     let message = fixture.refused(&["task", "recheck", "1", "--limit", "fast=1m"]);
     assert!(
         message.contains("the gate \"fast\" of task 1 did not run out of time; these did: slow"),

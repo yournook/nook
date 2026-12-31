@@ -1,7 +1,5 @@
-//! The thread that asks the daemon to do something, and for what a dialog offers.
-//!
-//! Each request has a connection and a thread of its own, because stopping a task is
-//! answered only once the task has ended.
+//! Each request has a connection and a thread of its own, because stopping a task is answered only
+//! once the task has ended.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -31,28 +29,24 @@ pub(crate) struct Ask {
     pub(crate) then: Then,
 }
 
-/// It names the machine that is asked: that of what it is about, and not the one that happens to be
-/// shown when it is asked.
+/// It names the machine of what it is about, which can be another one than the shown one.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Want {
-    /// What the daemon of this machine answers to this.
     Daemon(MachineId, Box<Request>),
     Agents(ProjectKey),
-    /// The Git repositories that can be added as projects. The one in the folder `first`
-    /// is the first of them.
+    /// The one in the folder `first` is the first of them.
     Repositories {
         machine: MachineId,
         first: Option<PathBuf>,
     },
     /// The projects, once this is done to them.
     Projects(Work),
-    /// A page, opened in the browser of the machine that the UI is on.
+    /// The browser is that of the machine that the UI is on.
     Open(String),
 }
 
-/// What an answer is for. `form` is the number of the dialog that asked, and `talk`
-/// that of the conversation.
+/// `form` is the number of the dialog that asked, and `talk` that of the conversation.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Then {
@@ -102,14 +96,12 @@ impl Ask {
     }
 }
 
-/// What is done to the projects. The daemon decides what can be removed, and what a name and
-/// a repository are.
+/// The daemon decides what can be removed, and what a name and a repository are.
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Work {
     Add(MachineId, PathBuf, File),
-    /// Change the name that is shown for a project, the group that it is in, or both in one
-    /// step.
+    /// Both are changed in one step.
     Arrange(ProjectKey, Option<DisplayName>, Option<ToGroup>),
     RenameGroup(MachineGroup, GroupName),
     RemoveGroup(MachineGroup),
@@ -122,15 +114,13 @@ pub(crate) enum Work {
 #[derive(Debug, PartialEq, Eq)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum File {
-    /// It is shown to the user first, for these kinds of project or for those that Nook
-    /// finds, and nothing is registered. A repository that needs none is registered.
+    /// The user sees it first, for these kinds of project or for those that Nook finds, and nothing
+    /// is registered. A repository that needs none is registered.
     Show(Option<Vec<&'static Preset>>),
-    /// This one is written.
     Write(Draft),
     LeaveOut,
 }
 
-/// A `nook.toml` that the user can have.
 #[derive(Debug)]
 pub(crate) struct Offer {
     pub(crate) folder: PathBuf,
@@ -153,7 +143,6 @@ impl Work {
     }
 }
 
-/// What came of an [`Ask`].
 #[derive(Debug)]
 pub(crate) struct Answer {
     pub(crate) then: Then,
@@ -171,8 +160,7 @@ pub(crate) enum Got {
 }
 
 impl Got {
-    /// Whether it only says that what was asked for is done. What the daemon says next shows
-    /// what became of it.
+    /// Whether it only says that what was asked for is done.
     pub(crate) fn is_done(&self) -> bool {
         matches!(
             self,
@@ -201,7 +189,6 @@ impl Want {
                 let _waiting = access.waits.begin(Instant::now());
                 return change_projects(access, work).map_err(said);
             }
-            // A page is not the business of a daemon.
             Self::Open(url) => return open(&url).map(|()| Got::Nothing),
         };
         let access = &accesses[&machine];
@@ -215,7 +202,6 @@ impl Want {
     }
 }
 
-/// Does what `asks` asks for until the UI is gone.
 pub(crate) fn serve(accesses: &Accesses, asks: &Receiver<Ask>, updates: &Sender<Message>) {
     for Ask { want, then } in asks {
         let (accesses, updates) = (accesses.clone(), updates.clone());
@@ -232,9 +218,8 @@ fn said(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
 
-/// Does `work`, and reads the projects again, because a label changes when another
-/// project with the same name comes or goes. If the user has to see a `nook.toml` first, it
-/// is the answer and nothing is done.
+/// Reads the projects again, because a label changes when another project with the same name comes
+/// or goes. If the user has to see a `nook.toml` first, it is the answer and nothing is done.
 fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
     let mut daemon = access.connect()?;
     let request = match work {
@@ -300,8 +285,8 @@ fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
     Ok(Got::Projects(changed))
 }
 
-/// The `nook.toml` for the repository in `folder`, or `None` if it needs none. It is for
-/// `chosen`, or else for the kinds of project that Nook finds.
+/// `None` if the repository needs none. Without `chosen`, it is for the kinds of project that Nook
+/// finds.
 fn offer(
     daemon: &mut Connection,
     folder: &Path,
@@ -328,7 +313,6 @@ fn offer(
     offer.transpose()
 }
 
-/// Opens `url` with the program that this machine has for it.
 fn open(url: &str) -> Result<(), String> {
     // The address can come from the daemon, which may be on another machine. For another
     // kind of address, the program would open a file or start another program.
@@ -352,7 +336,6 @@ fn open(url: &str) -> Result<(), String> {
     }
 }
 
-/// The answer to `request`, if that is not an error.
 fn send(daemon: &mut Connection, request: &Request) -> anyhow::Result<Response> {
     match daemon.request(request)? {
         error @ Response::Error { .. } => Err(unexpected(error)),

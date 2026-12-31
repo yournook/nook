@@ -24,14 +24,13 @@ pub struct ByHand {
     pub after_run: bool,
 }
 
-/// A commit in one line for a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommitLine {
     /// The full hash.
     pub hash: String,
-    /// The name of the author, safe to print in a terminal.
+    /// The name, safe to print in a terminal.
     pub author: String,
-    /// The subject, safe to print in a terminal.
+    /// Safe to print in a terminal.
     pub subject: String,
 }
 
@@ -49,7 +48,6 @@ pub enum CommitBy {
     Person,
     /// The agent, or whoever committed while it ran.
     Agent,
-    /// Nook cannot tell.
     Unknown,
 }
 
@@ -108,17 +106,16 @@ impl ByHand {
         }
     }
 
-    /// What the board says about it, or `None` if all of it is what the agent committed in a run
-    /// that did not get as far as its gates. Only the details say that.
+    /// This is `None` if all of it is what the agent committed in a run that did not get as far as
+    /// its gates. Only the details say that.
     #[must_use]
     pub fn note(&self) -> Option<String> {
         let is_own = !self.after_run && !self.is_rewritten() && self.is_all_by(CommitBy::Agent);
         (!is_own).then(|| self.describe())
     }
 
-    /// Why the pull request `number`, which has the recorded commit, is not merged without this, or
-    /// `None` if the board says nothing about it either. The task is closed after a merge, and
-    /// nobody could take it over anymore.
+    /// The task is closed after a merge, and nobody could take the commits over anymore. This is
+    /// `None` if the board says nothing about them either.
     pub(crate) fn why_not_merged(&self, number: u64) -> Option<String> {
         let what = self.note()?;
         let (them, are) = if self.is_rewritten() || self.count == 1 {
@@ -136,7 +133,6 @@ impl ByHand {
         ))
     }
 
-    /// Whether the branch does not have the commit anymore that Nook recorded.
     #[must_use]
     pub fn is_rewritten(&self) -> bool {
         !self.lost.is_empty()
@@ -172,8 +168,7 @@ impl WorktreeNow {
 }
 
 impl Task {
-    /// Whether commits that its branch gets now can be taken over: it has ended, and nobody has
-    /// closed it.
+    /// The task has ended, and nobody has closed it.
     #[must_use]
     pub fn takes_commits(&self) -> bool {
         matches!(

@@ -1,5 +1,3 @@
-//! `nook daemon`: manage the nook daemon.
-
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;

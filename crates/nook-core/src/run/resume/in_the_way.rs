@@ -1,8 +1,5 @@
-//! What people are told if the account of a conversation, or a variable that decides about the
-//! login in place of it, is in the way.
-//!
-//! A variable can be removed again, but that helps only if the conversation is still there. So nook
-//! looks for its record as well, and promises nothing that it did not see.
+//! To remove a variable that decides about the login helps only if the conversation is still there.
+//! So nook looks for its record as well, and promises nothing that it did not see.
 
 use tokio::task::spawn_blocking;
 
@@ -12,8 +9,7 @@ use crate::records::task::conversations::{AGAIN, Conversation};
 use crate::run::account::{Accounts, Obstacle, not_this};
 use crate::system::environment::Environment;
 
-/// For a user who can still decide what to do. `talks` says whether they talk to the agent. This
-/// reads the record.
+/// `talks` says whether the user talks to the agent. This reads the record.
 pub(crate) fn why_not(
     obstacle: Obstacle,
     conversation: Option<&Conversation>,
@@ -42,9 +38,6 @@ pub(crate) fn why_not(
     }
 }
 
-/// What the user is asked about a task whose agent was about to go on in `conversation` when
-/// `obstacle` was in the way: the reason for the state of the task. `None` if that can be over in a
-/// moment.
 pub(super) fn ask_about(
     obstacle: Obstacle,
     conversation: &Conversation,
@@ -69,7 +62,7 @@ pub(super) fn ask_about(
     Some(asks)
 }
 
-/// Like [`super::is_gone`], but only what the account says, for an agent that did not start.
+/// Only what the account says, for an agent that did not start.
 pub(crate) async fn stopped_by_account(
     conversation: &Conversation,
     agent: &config::Agent,
@@ -83,8 +76,8 @@ pub(crate) async fn stopped_by_account(
     asks.await.expect("reading a record does not panic")
 }
 
-/// Whether `agent` could go on in `conversation` if no variable was in the way, or why it could
-/// not. The inner error says that nobody can tell now.
+/// Whether the conversation could go on if no variable was in the way. The inner error says that
+/// nobody can tell now.
 fn is_there(
     is_being_removed: bool,
     conversation: Option<&Conversation>,

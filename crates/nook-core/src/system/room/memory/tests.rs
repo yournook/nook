@@ -6,11 +6,9 @@ use super::is_short;
 
 const MB: u64 = 1_000_000;
 
-/// The files of a Linux system.
 struct System(TempHome);
 
 impl System {
-    /// A machine with this much memory in MB, whose Nook is in these groups.
     fn new(total: u64, available: u64, groups: &str) -> Self {
         let system = Self(TempHome::new());
         let kilobytes = |mb: u64| mb * MB / 1024 + 1;
@@ -30,7 +28,6 @@ impl System {
         fs::write(path, text).unwrap();
     }
 
-    /// Gives the group at `dir` of version 2 a limit and what it uses, in MB.
     fn limit(&self, dir: &str, max: &str, current: u64, inactive: u64) {
         self.write(&format!("sys/fs/cgroup/{dir}/memory.max"), max);
         let current = (current * MB).to_string();
@@ -77,7 +74,7 @@ fn a_group_and_each_one_around_it_can_have_less_left_than_the_machine() {
 
 #[test]
 fn files_that_were_read_again_and_again_are_only_cached_too() {
-    // As on a machine that builds all day: almost all of it is files.
+    // On a machine that builds all day, almost all of it is files.
     let system = System::new(32_000, 20_000, "0::/a\n5:memory:/a\n");
     let (limit, used) = ("4000000000\n", "3900000000\n");
     let check = |dir: &str, names: [&str; 3], active: &str, inactive: &str| {
@@ -137,7 +134,6 @@ fn a_system_that_does_not_say_it_is_an_error() {
     system.write("proc/meminfo", "MemTotal: 32000000 kB\n");
     let error = is_short(system.0.path()).unwrap_err();
     assert_eq!(error.to_string(), "/proc/meminfo has no MemAvailable:");
-    // A directory in the place of the file cannot be read.
     let system = System::new(32_000, 20_000, "0::/a\n");
     system.write("sys/fs/cgroup/a/memory.max/file", "");
     let error = is_short(system.0.path()).unwrap_err().to_string();

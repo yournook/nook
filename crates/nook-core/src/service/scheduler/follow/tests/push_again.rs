@@ -1,5 +1,3 @@
-//! Tests of a push that Nook does again by itself, because there was no connection.
-
 use nook_protocol::cause::CauseKind;
 use nook_protocol::event::PushFailed;
 use nook_test_support::git;
@@ -11,13 +9,12 @@ use super::*;
 const OFFLINE: &str = "echo 'ssh: connect to host github.com port 22: Connection refused' >&2
 exit 255";
 
-/// The push arrives, and what GitHub says about it is lost. Before that, Git is told the refs.
+/// The push arrives, and what GitHub says about it is lost.
 const LOSES_THE_ANSWER: &str = "refs=$(git receive-pack --advertise-refs \"$app\" | wc -c)
 git receive-pack \"$app\" | dd bs=1 count=\"$((refs))\" 2> /dev/null
 exit 255";
 
 impl Fixture {
-    /// Lets `script` be the connection to GitHub for Git.
     pub(super) fn connect_with(&self, script: &str) {
         let ssh = self.home.path().join("github/bin/ssh");
         let app = self.github.repository();
@@ -29,14 +26,12 @@ impl Fixture {
         drop(FakeGitHub::at(self.home.path()));
     }
 
-    /// Pushes task 1 as Nook does by itself, and returns why that failed.
     async fn fail_to_push(&self) -> PushFailed {
         let push = |this: &Scheduler| this.push_unasked(&project(), id(1));
         self.scheduler.blocking(push).await;
         self.task().push_failed.expect("the push should fail")
     }
 
-    /// Asks GitHub once, and waits until task 1 has the only pull request.
     async fn is_pushed_after_a_round(&mut self) {
         self.round().await;
         let store = self.store();
@@ -60,7 +55,6 @@ async fn a_push_without_a_connection_is_done_again_by_the_next_daemon_once_githu
     );
     assert!(failed.detail.contains("Connection refused"), "{failed:?}");
     assert_eq!(fixture.task().causes(), []);
-    // Only an answer of GitHub is a reason to try again, or nook would do nothing else.
     let to_push = fixture.scheduler.tasks_to_push_of(&project()).unwrap();
     assert_eq!(to_push, []);
     fixture.connect();
@@ -70,7 +64,6 @@ async fn a_push_without_a_connection_is_done_again_by_the_next_daemon_once_githu
     fixture.is_pushed_after_a_round().await;
 }
 
-/// It would fail for another reason than the connection then, which leaves it to the user for good.
 #[test]
 fn a_push_is_not_done_again_while_github_only_fails() {
     // With one thread, what a round has begun is over before anything else begins.
@@ -106,7 +99,6 @@ async fn a_push_that_arrived_although_its_answer_was_lost_leads_to_one_pull_requ
     fixture.is_pushed_after_a_round().await;
 }
 
-/// Whoever closed it did not want one, also if nook never heard that it was there.
 #[tokio::test]
 async fn another_pull_request_is_not_opened_if_the_answer_was_lost_and_a_person_closed_it() {
     let mut fixture = Fixture::with_first().await;
@@ -148,7 +140,6 @@ async fn a_closed_pull_request_with_another_commit_does_not_keep_nook_from_openi
     assert_eq!(task.pull_request.map(|it| it.number), Some(number + 1));
 }
 
-/// What the hooks say about a connection is about one of their own.
 #[tokio::test]
 async fn a_push_that_was_refused_is_left_to_the_user() {
     for hook in [
@@ -167,7 +158,6 @@ async fn a_push_that_was_refused_is_left_to_the_user() {
         let causes = fixture.task().causes();
         let causes: Vec<_> = causes.iter().map(|it| it.kind).collect();
         assert_eq!(causes, [CauseKind::PushFailed]);
-        // Nothing waits for GitHub, so nobody asks it.
         fixture.round().await;
         assert_eq!(fixture.questions(), 0);
     }

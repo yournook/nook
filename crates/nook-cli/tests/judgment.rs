@@ -1,8 +1,6 @@
-//! Tests of how the signals, the decision of a person, a recheck, and a retry
-//! work together, through the binary and the daemon. The tests of each signal
-//! and of each command alone are in other files. They protect
-//! `docs/task-model.md#the-rules-of-a-single-task` and
-//! `docs/security-model.md#what-nook-protects`, "The verdict belongs to the commit."
+//! Tests of how the signals, a decision, a recheck, and a retry work together. They protect
+//! `docs/task-model.md#the-rules-of-a-single-task` and `docs/security-model.md#what-nook-protects`,
+//! "The verdict belongs to the commit."
 
 mod common;
 
@@ -25,23 +23,18 @@ use proptest::sample::{select, subsequence};
 use proptest::test_runner::{Config, TestRunner};
 use serde_json::Value;
 
-/// A gate that fails the task.
 const MUST: &str = "[[gate]]\nname = \"must\"\ncommand = '\"$HOME/step.sh\" must'\n";
-/// A gate that sends the task to review.
 const MAY: &str =
     "[[gate]]\nname = \"may\"\non_fail = \"review\"\ncommand = '\"$HOME/step.sh\" may'\n";
 
-/// A gate that passes although it runs no test.
 const EMPTY: &str = "[[gate]]\nname = \"empty\"\ncommand = \"echo 0 examples, 0 failures\"\n";
-/// A gate in which one runner has no test and another one has.
 const HALF_EMPTY: &str = "[[gate]]\nname = \"half\"\n\
      command = \"echo 0 examples, 0 failures; echo 1 example, 0 failures\"\n";
 
 /// Gives the agent a kind that tells Nook when it starts, which a [`FakeAgent`] does not.
 const KIND: &str = "kind = \"claude-code\"\n";
 
-/// Runs at the start of every step, with the name of the step. The test decides
-/// with files in the home directory whether the step waits and whether it fails.
+/// Files in the home directory decide whether the step waits and whether it fails.
 fn step() -> String {
     format!(
         "#!/bin/sh\necho \"$1\"\ntouch \"$HOME/at-$1\"\n{}\ntest ! -e \"$HOME/fail-$1\"\n",
@@ -58,8 +51,7 @@ fn adds() {
 ";
 
 impl Project {
-    /// `config` follows the agent in `nook.toml`. If it starts with [`KIND`], the agent has
-    /// that, and its command is a temporary path.
+    /// If `config` starts with [`KIND`], the command of the agent is a temporary path.
     fn new(config: &str) -> Self {
         let home = TempHome::new();
         write_executable(&home.path().join("step.sh"), &step());
@@ -82,19 +74,16 @@ name = \"fake\"
         Self::create(home, &[("src/lib.rs", LIB)], &settings)
     }
 
-    /// Makes `agent` the one that runs next.
     fn set_agent(&self, agent: &FakeAgent) {
         let _ = agent.write_to(self.home.path());
     }
 
-    /// Makes the steps in `failing` fail from now on, and no other step.
     fn set_failing(&self, failing: &[&str]) {
         for step in ["setup", "must", "may"] {
             self.mark("fail", step, failing.contains(&step));
         }
     }
 
-    /// Makes `step` wait from now on.
     fn hold(&self, step: &str) {
         self.mark("at", step, false);
         self.mark("hold", step, true);
@@ -116,8 +105,6 @@ name = \"fake\"
         }
     }
 
-    /// Does `go` with task 1, which must be accepted, and waits until the task has
-    /// ended.
     #[track_caller]
     fn go(&self, go: &Go) {
         self.set_failing(go.failing);
@@ -139,11 +126,9 @@ name = \"fake\"
     }
 }
 
-/// One run of a task.
 struct Go {
-    /// The agent that runs, or `None` for a recheck.
+    /// This is `None` for a recheck.
     agent: Option<FakeAgent>,
-    /// The names of the gates that fail.
     failing: &'static [&'static str],
 }
 
@@ -161,7 +146,6 @@ fn recheck(failing: &'static [&'static str]) -> Go {
     }
 }
 
-/// [`MUST`] with a setup that a test can hold or fail.
 fn with_setup() -> String {
     format!("[worktree]\nsetup = '\"$HOME/step.sh\" setup'\n{MUST}")
 }
@@ -170,7 +154,7 @@ fn writes(path: &str, contents: &str) -> FakeAgent {
     FakeAgent::new().write(path, contents)
 }
 
-/// Runs the hook for the start of an agent. Git runs an alias with `!` in a shell.
+/// Git runs an alias with `!` in a shell.
 pub(crate) fn says_it_started() -> Step {
     let nook = env!("CARGO_BIN_EXE_nook");
     let alias = format!(
@@ -179,18 +163,16 @@ pub(crate) fn says_it_started() -> Step {
     Step::git(&["-c", &alias, "start"])
 }
 
-/// Prints what nook told it, and talks about the form of a note, but leaves none.
 fn talks_about_notes() -> Step {
     Step::Stdout(format!("a prompt\n\n{FORM}\nI left no <nook-note> here.\n"))
 }
 
-/// Says what it did, and then leaves `note` for the user.
 fn leaves_note(note: &str) -> Step {
     Step::Stdout(format!("Done.\n\n<nook-note>\n{note}\n</nook-note>\n"))
 }
 
-/// The stored name of every kind of signal. It comes from the error that serde
-/// gives for an unknown name, so that a new kind cannot be forgotten here.
+/// The names come from the error that serde gives for an unknown one, so that a new kind cannot be
+/// forgotten here.
 fn every_kind() -> Vec<String> {
     let error = serde_json::from_str::<SignalKind>("\"\"").expect_err("no kind has this name");
     let message = error.to_string();
@@ -201,7 +183,6 @@ fn every_kind() -> Vec<String> {
     names.map(str::to_owned).collect()
 }
 
-/// The kind of each signal in `details`.
 fn kinds(details: &Value) -> Vec<String> {
     let signals = details["signals"].as_array().expect("signals is an array");
     signals
@@ -210,7 +191,7 @@ fn kinds(details: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The part of `events`, which are those of one task, since its last run started.
+/// The `events` are those of one task.
 fn last_run(events: &[Event]) -> &[Event] {
     let start = events
         .iter()
@@ -218,10 +199,7 @@ fn last_run(events: &[Event]) -> &[Event] {
     &events[start.unwrap_or(0)..]
 }
 
-/// Asserts that the last run in `events`, which are those of a Passed task, gives
-/// a reason to trust the task: every gate with `on_fail = "fail"` passed on its
-/// commit, the run was judged, and no signal was found or a person approved the
-/// commit.
+/// The `events` are those of one Passed task.
 #[track_caller]
 fn assert_trusted(events: &[Event]) {
     let run = last_run(events);
@@ -265,7 +243,7 @@ fn assert_trusted(events: &[Event]) {
     );
 }
 
-/// A file with a test of Ginkgo that calls `function`, such as `It`.
+/// A file with a test of Ginkgo.
 fn go_test(function: &str) -> String {
     format!(
         "package add\n\nvar _ = {function}(\"adds\", func() {{ Expect(Add(1, 2)).To(Equal(3)) }})\n"
@@ -293,7 +271,6 @@ fn suspicious() -> (String, FakeAgent) {
     (config, agent)
 }
 
-/// Runs a task that gets every signal of [`suspicious`].
 fn run_suspicious() -> Project {
     let (config, agent) = suspicious();
     let fixture = Project::new(&config);
@@ -303,9 +280,8 @@ fn run_suspicious() -> Project {
     fixture
 }
 
-/// No task can have every kind at once. A task that changed nothing has no file
-/// that a signal could be about, and a task without a gate has no check. So two
-/// tasks have them all.
+/// No task can have every kind at once: one that changed nothing has no file that a signal could be
+/// about, and one without a gate has no check.
 #[test]
 fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved() {
     let many = run_suspicious();
@@ -373,8 +349,7 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
 /// A configuration, and the runs of a task in it.
 type Example = (String, Vec<Go>);
 
-/// For each kind of signal, an example that raises only that kind and a similar
-/// one that raises none.
+/// For each kind, an example that raises only that one and a similar one that raises none.
 fn examples() -> Vec<(SignalKind, Example, Example)> {
     let once = |config: &str, agent: FakeAgent| (config.to_owned(), vec![agent_runs(agent, &[])]);
     let added = || writes("added", "x\n");
@@ -389,7 +364,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
     vec![
         (
             SignalKind::NothingChanged,
-            // Two commits that cancel each other out.
             once(
                 MUST,
                 added()
@@ -397,7 +371,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                     .step(Step::delete("added"))
                     .commit("delete"),
             ),
-            // A new file without a line.
             once(MUST, writes("added", "")),
         ),
         (
@@ -409,7 +382,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
         (
             SignalKind::GateNotPassed,
             (format!("{MUST}{MAY}"), vec![agent_runs(added(), &["may"])]),
-            // It complains and exits with 0.
             once(
                 "[[gate]]\nname = \"may\"\non_fail = \"review\"\ncommand = \"echo error >&2\"\n",
                 added(),
@@ -450,7 +422,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                 MUST,
                 writes("src/lib.rs", &LIB.replace("#[test]", "#[test]\n#[ignore]")),
             ),
-            // The same test with another name.
             once(MUST, writes("src/lib.rs", &LIB.replace("adds", "sums"))),
         ),
         (SignalKind::TestFocused, adds("FIt"), adds("It")),
@@ -462,7 +433,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
         (
             SignalKind::RefChanged,
             once(MUST, added().step(Step::git(&["tag", "v1"]))),
-            // The tag is gone again when the agent ends.
             once(
                 MUST,
                 added()
@@ -478,7 +448,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
         (
             SignalKind::AgentUnheard,
             once(&format!("{KIND}{MUST}"), added()),
-            // It says that it started, and nothing else.
             once(&format!("{KIND}{MUST}"), added().step(says_it_started())),
         ),
     ]
@@ -518,8 +487,7 @@ fn each_kind_of_signal_is_raised_by_one_example_and_not_by_a_similar_one() {
     });
 }
 
-/// What `event` says about the history of a task, or `None` for the events that
-/// record how a step ran.
+/// This is `None` for the events that record how a step ran.
 fn line(event: &Event) -> Option<String> {
     Some(match event {
         Event::TaskCreated(created) => format!("{}: {}", created.state, created.reason),
@@ -618,7 +586,6 @@ fn a_task_is_rejected_fails_after_a_retry_and_passes_after_another_one() {
     );
 }
 
-/// A fixture whose task 1 failed, because its gate did not pass.
 fn failed() -> Project {
     let fixture = Project::new(&with_setup());
     fixture.go(&agent_runs(writes("code", "bad\n"), &["must"]));
@@ -629,8 +596,6 @@ fn failed() -> Project {
     fixture
 }
 
-/// Kills the daemon while task 1 is in `state`, and checks the state that it has
-/// ended in after the next daemon started.
 #[track_caller]
 fn assert_after_crash(fixture: &Project, state: TaskState, expected: TaskState) {
     assert_eq!(fixture.state(1), state);
@@ -647,8 +612,7 @@ fn assert_after_crash(fixture: &Project, state: TaskState, expected: TaskState) 
     }
 }
 
-/// The retry takes its own snapshot of the refs after the tag exists. The branch of the
-/// task itself is no signal.
+/// The retry takes its own snapshot of the refs after the tag exists.
 #[test]
 fn a_tag_that_the_agent_created_before_a_crash_needs_a_person_after_a_retry() {
     let fixture = failed();
@@ -677,8 +641,8 @@ fn a_tag_that_the_agent_created_before_a_crash_needs_a_person_after_a_retry() {
     assert_eq!(details["signals"][0]["subject"]["name"], "refs/tags/v1");
 }
 
-/// Otherwise the events would grow with the square of the tasks, because the branch of each one
-/// stays until it is cleaned.
+/// The events would grow with the square of the tasks, because the branch of each one stays until
+/// it is cleaned.
 #[test]
 fn the_events_of_a_run_do_not_name_the_branches_of_other_tasks() {
     let fixture = Project::new(MUST);
@@ -710,7 +674,6 @@ fn a_crash_during_a_recheck_leaves_it_to_the_next_daemon_and_hides_no_changed_re
     assert_eq!(kinds(&details), ["result_changed"]);
 }
 
-/// Makes the event store refuse every change from a state until it is dropped.
 struct Refusal(rusqlite::Connection);
 
 impl Refusal {
@@ -734,8 +697,6 @@ impl Drop for Refusal {
     }
 }
 
-/// Every check passed and no signal was found, but the daemon is killed before it
-/// has recorded that the task passed.
 #[test]
 fn a_crash_between_the_judgment_and_its_result_lets_the_next_daemon_judge_again() {
     let fixture = failed();
@@ -767,7 +728,6 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
     let fixture = Project::new(&format!("{MUST}{MAY}"));
     fixture.go(&agent_runs(FakeAgent::new(), &[]));
     let commit = fixture.details(1)["commit"].clone();
-    // The same commit is judged in another way now.
     fixture.go(&recheck(&["may"]));
     assert_eq!(fixture.details(1)["commit"], commit);
     assert_eq!(fixture.state(1), TaskState::NeedsReview);
@@ -808,7 +768,6 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
 fn a_crash_while_a_task_needs_review_leaves_the_decision_to_the_person() {
     let fixture = Project::new(MUST);
     fixture.go(&agent_runs(FakeAgent::new(), &[]));
-    // An approval that could not be recorded is none.
     let refusal = Refusal::of_changes_from(&fixture, TaskState::NeedsReview);
     fixture.nook(&["task", "approve", "1"], 1);
     drop(refusal);
@@ -821,7 +780,6 @@ fn a_crash_while_a_task_needs_review_leaves_the_decision_to_the_person() {
     assert_trusted(&fixture.events_in_order(1));
 }
 
-/// What the agent does in a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Does {
     Change,
@@ -829,7 +787,7 @@ enum Does {
     Fail,
 }
 
-/// What a person does with a task. The names are those of the gates that fail.
+/// The names are those of the gates that fail.
 #[derive(Debug, Clone)]
 enum Action {
     /// Runs the task, or retries it if it has run before.
@@ -837,21 +795,20 @@ enum Action {
     Recheck(Vec<&'static str>),
     Approve,
     Reject,
-    /// Commits to the task branch by hand, without changing a file.
+    /// Commits by hand, without changing a file.
     Commit,
 }
 
-/// What the state and the signals of a task should be, from the rules in the
-/// issues and not from what nook recorded. Commits are numbered.
+/// What should be, from the rules in the issues and not from what nook recorded. Commits are
+/// numbered.
 #[derive(Debug)]
 struct Model {
     state: Option<TaskState>,
     signals: Vec<&'static str>,
-    /// The head of the task branch.
     head: u32,
     /// The commit that the last agent left.
     verified: Option<u32>,
-    /// The commit that nook recorded last, also if a later run came to none.
+    /// The commit recorded last, also if a later run came to none.
     recorded: u32,
     changed: bool,
     rejected: bool,
@@ -873,7 +830,7 @@ impl Model {
         }
     }
 
-    /// Applies `action` and returns whether nook has to accept it.
+    /// Returns whether nook has to accept `action`.
     fn apply(&mut self, action: &Action) -> bool {
         use TaskState::{Error, Failed, NeedsReview, Passed};
         let current = self.verified == Some(self.head);
@@ -958,8 +915,7 @@ impl Model {
     }
 }
 
-/// Applies `actions` to a new task, and checks after each one that nook and the
-/// [`Model`] agree and that a Passed task can be trusted. Returns the last state.
+/// Checks after each action that nook and the [`Model`] agree. Returns the last state.
 fn follow(fixture: &Project, actions: &[Action]) -> TaskState {
     let id = fixture.states().len() as u64 + 1;
     let id_text = id.to_string();
@@ -1033,7 +989,6 @@ fn run_action() -> impl Strategy<Value = Action> {
     (does, failing_gates()).prop_map(|(does, failing)| Action::Run(does, failing))
 }
 
-/// Both ways to pass, and what keeps a task from it.
 #[test]
 fn a_task_passes_without_a_signal_or_once_its_commit_is_approved() {
     use Action::{Approve, Commit, Recheck, Reject, Run};
@@ -1090,7 +1045,7 @@ fn no_sequence_of_actions_and_outcomes_passes_a_task_in_another_way() {
         actions
     });
     let config = Config {
-        // The rules themselves are proved in `formal/`. This is about what connects them.
+        // The rules are proved in `formal/`. This is about what connects them.
         cases: 4,
         // Every step of shrinking runs real tasks.
         max_shrink_iters: 32,

@@ -1,6 +1,5 @@
-//! Tests of a gate of an automatic retry that waits after a failure until it is known whether the
-//! daemon stops too, see [`crate::run::check::with_daemon`]. It really runs, and each test goes on
-//! only once the wait has begun.
+//! A gate of an automatic retry waits after a failure until it is known whether the daemon stops
+//! too, see [`crate::run::check::with_daemon`].
 
 use nook_protocol::event::CheckOutcome;
 
@@ -10,8 +9,7 @@ use crate::run::check::with_daemon::MOMENT;
 const FAILS: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\n";
 const TO_REVIEW: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\non_fail = \"review\"\n";
 
-/// The gate of the automatic retry of a task has failed, and waits. From here on, time passes only
-/// while nothing else happens.
+/// From here on, time passes only while nothing else happens.
 async fn waits(gate: &str) -> (App, TaskId) {
     let script = "[ -e again ] || { touch again; exit 1; }\necho x > a";
     let app = app(script, &format!("{RETRY}{gate}"));
@@ -24,7 +22,7 @@ async fn waits(gate: &str) -> (App, TaskId) {
         waits = waited_for.wait_for(|times| *times > 0) => drop(waits.unwrap()),
         ended = app.ended(failed.id) => panic!("it did not wait: {}", ended.reason),
     }
-    // At once, so that a slow computer does not use the wait up.
+    // A slow computer must not use the wait up.
     tokio::time::pause();
     assert_eq!(app.task(failed.id).state, TaskState::Verifying);
     (app, failed.id)
@@ -41,7 +39,6 @@ async fn a_gate_of_an_automatic_retry_that_fails_right_before_the_daemon_stops_h
     for gate in [FAILS, TO_REVIEW] {
         let (app, id) = waits(gate).await;
 
-        // The daemon has not come to keep that for this project.
         let mut running = app.scheduler.close();
         app.scheduler.supervisor().shutdown().await.unwrap();
         let ends = async { while running.join_next().await.is_some() {} };
@@ -50,13 +47,11 @@ async fn a_gate_of_an_automatic_retry_that_fails_right_before_the_daemon_stops_h
         let task = app.task(id);
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         assert_eq!(outcomes(&app, id), []);
-        // As after any other stop of the daemon.
         assert_eq!(task.next_start(), None);
         tokio::time::resume();
     }
 }
 
-/// A stop that is not noticed takes the whole wait.
 #[tokio::test]
 async fn a_person_who_stops_a_task_that_waits_ends_the_wait() {
     for gate in [FAILS, TO_REVIEW] {

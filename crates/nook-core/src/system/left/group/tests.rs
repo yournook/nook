@@ -33,7 +33,7 @@ async fn the_start_of_a_process_is_that_of_the_list_and_gone_with_it() {
     assert_eq!(started_now(cat.id()), None);
 }
 
-/// `ps` and `/proc` show the environment of this program. macOS hides that of its own ones.
+/// macOS hides the environment of its own programs, but not that of this one.
 #[tokio::test]
 async fn the_environment_of_a_process_is_that_of_its_start() {
     let mut command = std::process::Command::new(std::env::current_exe().unwrap());
@@ -59,10 +59,8 @@ async fn the_environment_of_a_process_is_that_of_its_start() {
     child.wait().unwrap();
 }
 
-/// The clock of these tests does not run, so nobody waits for this.
 const LONG: Duration = Duration::from_secs(60);
 
-/// The answer that a look found the process `id`, with everything that was asked of it.
 fn found(id: u32) -> Looked {
     let mut looked = Looked::silent(id);
     looked.running.process.command = "one".to_owned();
@@ -70,13 +68,11 @@ fn found(id: u32) -> Looked {
     looked
 }
 
-/// Nothing is looked up or signalled with these.
 struct Unproven {
     groups: [ProcessGroup; 5],
     owner: Owner,
 }
 
-/// The mark of each of the groups of [`Unproven`], and what is found of it.
 const FOUND: [(Option<&str>, Option<u32>, Proof); 5] = [
     (Some("nobody is there"), None, Proof::Unknown),
     (Some("one"), Some(11), Proof::Unknown),
@@ -94,7 +90,6 @@ impl Unproven {
         }
     }
 
-    /// Which of them are proven once `ask` was asked for the open files. `None` if that is unsaid.
     async fn proven<'a, F: Future<Output = Vec<io::Result<bool>>>>(
         &'a self,
         patience: &Patience,
@@ -117,7 +112,6 @@ impl Unproven {
         });
         let seen_at = all.each_ref().map(|it| it.seen_at);
         prove_by_files(&groups, &mut all, patience, ask).await;
-        // Nobody has asked again who is in the group, however long this took.
         assert_eq!(all.each_ref().map(|it| it.seen_at), seen_at);
         all.map(|it| (!it.is_unsaid).then_some(it.proof == Proof::Proven))
     }
@@ -139,7 +133,6 @@ async fn the_open_files_are_asked_for_once_and_not_for_a_group_without_processes
     assert_eq!(*asked.borrow(), [expected]);
 }
 
-/// One whose files cannot be read does not keep the other one from its proof.
 #[tokio::test(start_paused = true)]
 async fn only_what_nobody_could_say_is_asked_again() {
     let failed = || Err(io::Error::other("too many open files"));
@@ -166,7 +159,6 @@ async fn only_what_nobody_could_say_is_asked_again() {
         let expected = [2, 1, 1];
         let times = ASK_LIMIT.min(failures + 1);
         assert_eq!(*asked.borrow(), expected[..times]);
-        // What made it fail gets a moment to pass, but the first question comes at once.
         let pauses = u32::try_from(times).unwrap() - 1;
         assert_eq!(begin.elapsed(), pauses * PAUSE);
     }
@@ -197,25 +189,21 @@ async fn a_question_that_hangs_proves_nothing_and_leaves_time_for_the_lists() {
     assert_eq!(asked.get(), 2, "nothing is asked after the end");
 }
 
-/// A question that is only slow is not lost, and one that hangs is asked again (#665). Each takes so
-/// many seconds of the minute that there is, and succeeds or fails then.
+/// Each question takes so many seconds of the minute that there is, and succeeds or fails then
+/// (#665).
 #[tokio::test(start_paused = true)]
 async fn a_question_that_takes_long_goes_on_beside_a_second_one() {
     const NEVER: u64 = 1000;
-    // What the two do, which of them answers, after how many seconds, and how often was asked.
     for (first, second, answers, after, times) in [
         ((0, true), (0, true), Some(1), 0, 1),
         ((29, true), (0, true), Some(1), 29, 1),
         ((29, false), (0, true), None, 29, 1),
-        // As a slow `ps`, which takes as long each time.
         ((50, true), (50, true), Some(1), 50, 2),
         ((NEVER, true), (3, true), Some(2), 33, 2),
-        // One of them fails, and the other one still answers.
         ((40, false), (20, true), Some(2), 50, 2),
         ((50, true), (10, false), Some(1), 50, 2),
         ((40, false), (20, false), None, 50, 2),
         ((50, false), (10, false), None, 50, 2),
-        // The answer comes after the time is over.
         ((61, true), (31, true), None, 60, 2),
         ((NEVER, true), (NEVER, true), None, 60, 2),
         ((40, false), (NEVER, true), None, 60, 2),
@@ -262,19 +250,16 @@ async fn nothing_is_asked_after_the_end() {
     }
 }
 
-/// Nobody has looked at a process before.
 static NOT_ASKED: BTreeMap<u32, u32> = BTreeMap::new();
 
-/// The process `id` in a list, in a group that nobody asks for.
 fn alone(id: u32) -> Listed {
     Listed { id, group: 0 }
 }
 
-/// From here on, no process has an ID as high as this.
+/// No process has an ID as high as this.
 const NOBODY: u32 = 2_000_000_000;
 
-/// It can have started another one, which the list does not have (#665). That is so whenever it ends
-/// before the answer is complete, also after a look that said all of it.
+/// A process that ended can have started another one, which the list does not have (#665).
 #[tokio::test]
 async fn a_group_is_not_empty_if_its_process_has_ended_since_the_list() {
     let groups = [NOBODY, NOBODY + 100].map(|id| ProcessGroup::orphan(id).unwrap());
@@ -306,11 +291,9 @@ async fn a_group_is_not_empty_if_its_process_has_ended_since_the_list() {
     }
 }
 
-/// A process that waits until it is dropped.
 struct Waits(std::process::Child);
 
 impl Waits {
-    /// It leads the group `of`, or is in that one.
     fn in_group(of: Option<u32>) -> Self {
         let mut command = std::process::Command::new("cat");
         command.stdin(std::process::Stdio::piped());
@@ -330,7 +313,6 @@ impl Drop for Waits {
     }
 }
 
-/// The process `id` with its start, as it was known when it was proven.
 fn known(id: u32) -> LeftProcess {
     LeftProcess {
         started: Some("then".to_owned()),
@@ -338,15 +320,14 @@ fn known(id: u32) -> LeftProcess {
     }
 }
 
-/// The answer that this is still the one that was [`known`].
 fn found_again(id: u32) -> Looked {
     let mut looked = found(id);
     looked.running.process = known(id);
     looked
 }
 
-/// A step with hundreds of processes, such as a build, makes the Mac slow by itself. Neither it nor the
-/// small one beside it may lose its proof because of that (#665).
+/// A step with hundreds of processes makes the Mac slow by itself, which may cost no group its
+/// proof (#665).
 #[tokio::test(start_paused = true)]
 async fn a_large_group_keeps_no_other_one_from_its_proof() {
     const MANY: u32 = 1000;
@@ -377,8 +358,7 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
         sleep(Duration::from_millis(200)).await;
         Some(found_again(id))
     };
-    // Half of the time is left for the question who has a file open. No look goes on for longer than what the
-    // list has shown holds.
+    // Half of the time is left for the question who has a file open.
     for (looks, left, takes) in [
         (LooksFor::Signal, 60, 5),
         (LooksFor::Signal, 3, 3),
@@ -397,15 +377,13 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
         assert!(off < Duration::from_secs(1), "{case}: {took:?}");
         let (members, is_whole) = recorded[1].members(&few);
         assert_eq!((members.proof, is_whole), (Proof::Proven, true), "{case}");
-        // What nobody has looked at has not ended, and all of it is in the answer.
         assert_eq!(few.len(), of_large.len() + 1);
         let looked_at = few.iter().filter(|it| it.looked.is_some()).count();
         assert!(looked_at > AT_ONCE, "{case}: {looked_at}");
     }
 }
 
-/// After a signal, nobody knows the start of any of them. The one of the small group is known in time all
-/// the same.
+/// After a signal, nobody knows the start of any process.
 #[tokio::test(start_paused = true)]
 async fn a_large_group_keeps_nobody_from_the_start_of_what_is_in_another_one() {
     let small = Waits::in_group(None);
@@ -446,7 +424,6 @@ async fn each_process_of_a_large_group_gets_its_turn_in_one_of_the_looks() {
     let owner = Owner::new(None, nowhere, nowhere, Vec::new());
     let ids: Vec<u32> = (1..=100).map(|number| NOBODY + number).collect();
     let mut asked = BTreeMap::new();
-    // Each look has time for 40, and the last one begins again with those of the first one.
     for looked_at in [&ids[..40], &ids[40..80], &[&ids[80..], &ids[..20]].concat()] {
         let recorded = Recorded {
             group: &group,
@@ -478,7 +455,7 @@ async fn each_process_of_a_large_group_gets_its_turn_in_one_of_the_looks() {
     }
 }
 
-/// One proof is enough, so a signal does not wait for more. The others are still there.
+/// One proof is enough, so a signal does not wait for more.
 #[tokio::test(start_paused = true)]
 async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
     let leader = Waits::in_group(None);
@@ -491,7 +468,6 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
         id,
         group: leader.id(),
     });
-    // Who was proven before, whether the leader says something, and at whom is looked in which order.
     for (proven, says, looks, looked_at, proof) in [
         (&ids[..2], true, LooksFor::Signal, &ids[..2], Proof::Proven),
         (&ids[..2], false, LooksFor::Signal, &ids[..2], Proof::Proven),
@@ -502,10 +478,8 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
             &ids[..1],
             Proof::Unknown,
         ),
-        // Whatever was not looked at cannot prove it, and nothing says that it ended.
         (&[], true, LooksFor::Signal, &ids[..1], Proof::Unknown),
         (&ids[1..2], true, LooksFor::Proof, &ids[..], Proof::Proven),
-        // After the signal, those whose start is not known yet are looked at, and no others.
         (&ids[..1], true, LooksFor::Starts, &ids[1..], Proof::Unknown),
         (&ids[..], true, LooksFor::Starts, &[], Proof::Unknown),
         (&[], true, LooksFor::Starts, &ids[..], Proof::Unknown),
@@ -542,7 +516,6 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
         assert_eq!(members.asked, looked_at, "{case}");
     }
 
-    // The leader proves it at once, so nobody waits for the other one, which hangs.
     let proven = [ids[0], ids[1]].map(known);
     let recorded = Recorded {
         group: &group,
@@ -564,7 +537,7 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
     assert_eq!(few.iter().filter(|it| it.looked.is_some()).count(), 1);
 }
 
-/// One process that the system says nothing of would take the time of all others (#665).
+/// One process that says nothing would take the time of all others (#665).
 #[tokio::test(start_paused = true)]
 async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() {
     let leads = [(); 2].map(|()| Waits::in_group(None));
@@ -587,7 +560,6 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
         if id == hangs {
             std::future::pending::<()>().await;
         }
-        // Slow, but not lost.
         sleep(Duration::from_secs(1)).await;
         Some(found(id))
     };
@@ -605,8 +577,8 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
     );
 }
 
-/// After a signal, what was seen proves the group for a moment only. A slow look at a process of another
-/// group must not move that (#665).
+/// What was seen proves a group for a moment only, and a slow look at another one must not move
+/// that (#665).
 #[tokio::test(start_paused = true)]
 async fn what_is_in_a_group_was_seen_right_after_the_list_however_long_the_looks_take() {
     let leads = [(); 2].map(|()| Waits::in_group(None));
@@ -646,10 +618,9 @@ async fn what_is_in_a_group_was_seen_right_after_the_list_however_long_the_looks
     }
 }
 
-/// The ID can have been given out again since the list, so this says nothing about the group that had it.
+/// The ID can have been given out again since the list.
 #[tokio::test]
 async fn what_got_into_a_group_only_after_the_list_was_not_seen_there() {
-    // Whether the list still had it in a group with that ID.
     for was_listed in [false, true] {
         let mut command = std::process::Command::new(nook_test_support::fakes());
         let test = std::process::id().to_string();
@@ -701,7 +672,7 @@ async fn what_got_into_a_group_only_after_the_list_was_not_seen_there() {
     }
 }
 
-/// What the step still starts gets there after the list, and must not hide what was there before.
+/// What the step still starts gets there after the list.
 #[test]
 fn one_process_that_was_seen_in_a_group_is_enough_whatever_got_there_later() {
     let leader = Waits::in_group(None);
@@ -735,7 +706,6 @@ fn one_process_that_was_seen_in_a_group_is_enough_whatever_got_there_later() {
 /// Reading the arguments of all processes is what is slow on a busy Mac (#665).
 #[tokio::test]
 async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still_there() {
-    // One leads a group, and the other one is in that of this process.
     let [mut leads, mut elsewhere] = [true, false].map(|leads| {
         let mut command = std::process::Command::new("cat");
         command.stdin(std::process::Stdio::piped());
@@ -775,7 +745,6 @@ async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still
         let mut expected = [elsewhere.id(), leads.id()];
         expected.sort_unstable();
         assert_eq!(*looked_at.borrow(), expected);
-        // The other one has only the ID of a leader, so it is in no group, whatever is said of it.
         let members = recorded.each_ref().map(|group| group.members(&few));
         let commands = members.each_ref().map(|(members, _)| {
             let processes = members.processes.iter();
@@ -813,7 +782,6 @@ async fn many_processes_are_looked_at_a_few_at_a_time_and_listed_in_order() {
         let (at_once, most) = (at_once.clone(), most.clone());
         async move {
             most.fetch_max(at_once.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-            // The first ones take longest.
             sleep(Duration::from_millis((NOBODY + 100 - id).into())).await;
             at_once.fetch_sub(1, Ordering::SeqCst);
             Some(found(id))
@@ -842,7 +810,6 @@ fn all_is_said_unless_nobody_knows_who_has_a_file_open_or_what_a_process_is() {
         (Proof::Unknown, false, true, true),
         (Proof::Unknown, true, true, false),
         (Proof::Unknown, false, false, false),
-        // What is not known of one changes nothing if another one proves the group.
         (Proof::Proven, false, false, true),
         (Proof::Gone, false, true, true),
     ] {
@@ -860,7 +827,6 @@ fn all_is_said_unless_nobody_knows_who_has_a_file_open_or_what_a_process_is() {
     }
 }
 
-/// The end comes during the pause, so there would be no other try after it.
 #[tokio::test(start_paused = true)]
 async fn nobody_waits_for_a_try_that_would_come_after_the_end() {
     for (left, tries) in [(PAUSE / 2, 1), (PAUSE / 2 * 3, 2)] {
@@ -904,7 +870,7 @@ async fn the_start_of_a_process_is_asked_for_again_if_that_failed_for_a_moment()
 async fn the_processes_are_listed_again_if_that_failed_for_a_moment() {
     let own = std::process::id();
     let failed = || Err(io::Error::other("too many open files"));
-    // A list without this process is not whole, such as an empty one.
+    // A list without this process is not whole.
     for fails in [failed, || Ok(Vec::new()), || Ok(vec![alone(1)])] {
         for failures in 0..=ASK_LIMIT {
             let asked = std::cell::Cell::new(0);

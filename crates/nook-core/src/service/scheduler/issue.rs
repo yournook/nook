@@ -1,5 +1,3 @@
-//! Reading the issues that a task can start from.
-
 use super::Scheduler;
 use crate::Error;
 use crate::records::issue::{self, NamedIssue, OpenIssues};
@@ -15,8 +13,7 @@ impl Scheduler {
         .await
     }
 
-    /// Reads the issue `number` of the repository on GitHub that the project pushes to,
-    /// whether it is open or closed.
+    /// The issue can be open or closed.
     pub(crate) async fn named_issue(
         &self,
         project: ProjectName,

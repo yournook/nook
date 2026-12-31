@@ -1,29 +1,21 @@
-//! Following the events of one project.
+//! A [`Subscription`] is a cursor into the event store of a project. After every commit the store
+//! signals a channel, and the subscription reads the events after its cursor. Nothing is buffered
+//! for a client, so a slow one holds up only itself, and can neither miss an event nor get one
+//! twice.
 //!
-//! A [`Subscription`] is a cursor into the event store of a project: the
-//! sequence number of the last event that was handed out. The store is the
-//! only source. After every commit it signals a channel, and the subscription
-//! then reads the events after its cursor. Nothing is buffered for a client,
-//! so a client that reads slowly holds up its own connection and nothing else,
-//! and it can neither miss an event nor get one twice.
-//!
-//! A subscription yields messages in this order: the tasks as of a sequence
-//! number, or nothing if the client resumes after an event it saw; then every
-//! event after that number, in order; and the slots after each of these steps
-//! that changed them, but not before the client has every event that there is. Whether the project
-//! is stopped, whether its automatic retries are, how far its issues are read, and whether its
-//! queued tasks wait for room come after the first of these, in this order, and again whenever they
-//! change. The events are handed out in batches, so that a client that is far behind catches up
-//! without the daemon reading everything at once.
+//! The order: the tasks as of a sequence number, or nothing if the client resumes; then every event
+//! after that number; and the slots after each of these steps that changed them, but not before the
+//! client has every event that there is. Whether the project is stopped, whether its automatic
+//! retries are, how far its issues are read, and whether its queued tasks wait for room come after
+//! the first of these, in this order, and again whenever they change.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
-//! daemon knows of a try that failed before it records the merge, so a client never
-//! shows a task that needs a person only until the next try.
+//! daemon knows of a try that failed before it records the merge, so a client never shows a task
+//! that needs a person only until the next try.
 //!
-//! What the agents and the gates do is not in the store ([`crate::records::activity`]). While a
-//! task of the project is active, the subscription looks at it every [`INTERVAL`], and
-//! hands out what is new before the slots. So with the first slots, a client that resumes knows
-//! all that a snapshot would have told it.
+//! What the agents and the gates do is not in the store ([`crate::records::activity`]). The
+//! subscription looks at it every [`INTERVAL`], and hands out what is new before the slots. So with
+//! the first slots, a client that resumes knows all that a snapshot would have told it.
 
 use std::collections::BTreeMap;
 
@@ -41,7 +33,6 @@ use crate::service::scheduler::{Held, Scheduler, Unclosed};
 
 pub use nook_protocol::subscription::*;
 
-/// The most events that one batch holds.
 const BATCH: usize = 100;
 
 #[derive(Debug)]
@@ -49,17 +40,13 @@ pub struct Subscription {
     scheduler: Scheduler,
     project: ProjectName,
     recorded: watch::Receiver<()>,
-    /// The sequence number of the last event handed out, or `None` while the
-    /// tasks have not been.
+    /// The number of the last event handed out. `None` while the tasks have not been.
     after: Option<u64>,
     slots: Option<Slots>,
-    /// The message about the stop, or that there is none, that was handed out last. It is
-    /// boxed, so that a subscription stays small.
     stop: Option<Box<Response>>,
     issues: Option<Box<Response>>,
     held: watch::Receiver<Held>,
     no_room: Option<Box<Response>>,
-    /// The merged tasks that could not be closed, in every project.
     unclosed: watch::Receiver<Unclosed>,
     not_closed: Option<Box<Response>>,
     activities: BTreeMap<TaskId, Activity>,
@@ -88,13 +75,11 @@ impl Subscription {
         }
     }
 
-    /// The next messages, which are never empty. Waits until there are some.
-    ///
-    /// If this fails, the client can resume after the last event it received.
+    /// The messages are never empty. If this fails, the client can resume after the last event it
+    /// received.
     pub(crate) async fn next(&mut self) -> Result<Vec<Response>, Error> {
         loop {
-            // Marked as seen before anything is read, so that a commit after
-            // the read wakes the wait below.
+            // This is before anything is read, so that a later commit wakes the wait below.
             self.recorded.borrow_and_update();
             let mut messages = match self.after {
                 None => {
@@ -117,7 +102,6 @@ impl Subscription {
                     if let Some(last) = events.last() {
                         self.after = Some(last.seq);
                     }
-                    // The client may have dropped what it knew.
                     for recorded in &events {
                         self.activities.remove(&recorded.task);
                     }

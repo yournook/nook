@@ -1,6 +1,3 @@
-//! Whether the program of an agent keeps to the home of an account, and what else is asked of it
-//! without a terminal.
-//!
 //! A program that does not know the variable of the home would work with the login of the user, and
 //! a sign-in would replace that login. So it is asked for its version first, each time, because a
 //! person can install another one at any time. No answer is a refusal, too.
@@ -22,21 +19,17 @@ use crate::system::error::{describe, describe_exit};
 use crate::system::spawn::spawn;
 use crate::system::supervisor::{KillOnDrop, ProcessGroup};
 
-/// How long the program may take. It asks nobody.
 const LIMIT: Duration = Duration::from_secs(30);
 
-/// How long reading what it has printed may take, once it has ended.
 const READ_LIMIT: Duration = Duration::from_secs(5);
 
 const PRINTED_LIMIT: u64 = 1024;
 
-/// The arguments with which a program is asked for its version.
 pub(super) const VERSION: &[&str] = &["--version"];
 
 impl InUse {
-    /// Fails, with why for the user, if an agent that runs `command` with `args` in `dir` and
-    /// `environment` can work with another login than that of this account. The caller drops it if
-    /// that takes too long.
+    /// Fails, with why for the user, if the agent can work with another login than that of this
+    /// account.
     pub(crate) async fn check(
         &self,
         command: &str,
@@ -54,7 +47,7 @@ impl InUse {
         };
         (login.check_args)(args).map_err(refused)?;
         check_file(login, &home.own).map_err(refused)?;
-        // Nobody knows what a script does, and the clients are told so.
+        // Nobody knows what a script does.
         let Some(check) = login.check_version.filter(|_| is_program_of(kind, command)) else {
             return Ok(());
         };
@@ -71,8 +64,8 @@ impl InUse {
     }
 }
 
-/// Fails, with why for the user, if the [file](Login::file) of the account with this `home` is not
-/// there. An agent would make a new one, and could put an old login of the user in it.
+/// Without the [file](Login::file), an agent would make a new one, and could put an old login of
+/// the user in it.
 pub(super) fn check_file(login: &Login, home: &Path) -> Result<(), String> {
     let Some(file) = login.file.map(|file| home.join(file)) else {
         return Ok(());
@@ -84,8 +77,7 @@ pub(super) fn check_file(login: &Login, home: &Path) -> Result<(), String> {
     }
 }
 
-/// Fails, with why for the user, if the program of `kind` that `asked` asks for its version, and
-/// that people know by the other text, would not keep a login in the home of an account.
+/// Fails, with why for the user, if the program would not keep a login in the home of an account.
 pub(super) async fn check_program(kind: Kind, asked: (Command, String)) -> Result<(), Error> {
     let Some(check) = kind.login().and_then(|login| login.check_version) else {
         return Ok(());
@@ -104,8 +96,7 @@ async fn ask_version(
     check(&printed).map_err(Error::other)
 }
 
-/// Runs `command`, which people know as `title`, and returns what it printed to `stdout`, if that
-/// is a pipe. An error never has a part of that. No process of it is left then.
+/// An error never has a part of what the command printed. No process of it is left then.
 pub(super) async fn run(
     mut command: Command,
     title: &str,
@@ -142,8 +133,7 @@ pub(super) async fn run(
     }
     let mut printed = Vec::new();
     if let Some(stdout) = stdout {
-        // It is in the pipe by now, which something that the program left running can keep open
-        // only outside its group.
+        // Something that the program left running outside its group can keep the pipe open.
         let mut stdout = stdout.take(PRINTED_LIMIT);
         let read = timeout(READ_LIMIT, stdout.read_to_end(&mut printed)).await;
         let read = read.unwrap_or_else(|elapsed| Err(elapsed.into()));

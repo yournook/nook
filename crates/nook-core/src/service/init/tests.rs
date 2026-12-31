@@ -12,17 +12,14 @@ use crate::repository::project::{DisplayName, Registration, Registry};
 use crate::system::paths;
 use crate::system::paths::NookDir;
 
-/// Takes what was found, without asking.
 fn init(nook: &NookDir, dir: &Path, name: Option<DisplayName>) -> Result<Initialized, Error> {
     super::init(nook, dir, name, |it| Ok(Some(draft(it, &it.found))))
 }
 
-/// The file with the agent that it has unless the user chooses another one.
 fn draft(proposal: &Proposal, presets: &[&'static Preset]) -> Draft {
     proposal.draft(presets, Kind::of_template())
 }
 
-/// The configuration of a project whose `nook.toml` is `draft`.
 fn read(draft: &Draft) -> Config {
     let settings = Settings::parse(ConfigFile::Project, &draft.text).unwrap();
     config::merge(Settings::default(), settings)
@@ -184,8 +181,6 @@ fn the_sandbox_opens_what_the_project_needs_as_far_as_the_agent_can() {
     }
 }
 
-/// What the rules of the kind `name` say about a changed file: whether only a new one is
-/// free, whether it is protected at all, and whether it is a high risk.
 fn said_about(name: &str, path: &str) -> &'static str {
     let temp = TempHome::new();
     let proposal = Proposal {

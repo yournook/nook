@@ -1,14 +1,11 @@
 //! What keeps a task from starting although every task that it needs is done.
 //!
-//! A free slot is not always a good reason to start the next task. It also waits while as
-//! many tasks run over all projects as the user allows, while too many wait for a person in
-//! Needs review, while a disk or the memory is short (see [`crate::room`]), and while a task
-//! runs that may change the same files. A conversation waits for none of this, because the
-//! user is there. In a [stopped](crate::stop) project, nothing starts at all.
+//! A conversation waits for no limit, because the user is there. In a [stopped](crate::stop)
+//! project, nothing starts at all.
 //!
-//! None of it is recorded as a state. It comes from the settings and from what the tasks are
-//! at the moment, so it is never out of date. The reason that is recorded when a task is queued
-//! can be, so nobody is told from it that the machine lacks something, see [`without_lack`].
+//! None of it is recorded as a state. It comes from the settings and from what the tasks are at the
+//! moment, so it is never out of date. The reason that is recorded when a task is queued can be, so
+//! nobody is told from it that the machine lacks something, see [`without_lack`].
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,10 +21,9 @@ use crate::task::{Task, TaskId, TaskState};
 pub struct Limits {
     pub max_parallel: NonZeroUsize,
     pub max_in_review: Option<NonZeroUsize>,
-    /// How many tasks may run over all projects, if as many do now. The tasks of the other
-    /// projects are not known here, so the caller has counted them.
+    /// The tasks of the other projects are not known here, so the caller has counted them.
     pub total_reached: Option<NonZeroUsize>,
-    /// What the machine lacks for one more task. It is measured before the store is asked.
+    /// This is measured before the store is asked.
     pub no_room: Option<Hold>,
 }
 
@@ -43,11 +39,10 @@ impl Limits {
     }
 }
 
-/// Why a task does not start, as text for people.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hold {
     Stopped,
-    /// As many tasks as `max_in_review` allows need review.
+    /// As many as `max_in_review` allows.
     Review {
         limit: NonZeroUsize,
         tasks: Vec<TaskId>,
@@ -55,28 +50,27 @@ pub enum Hold {
     Slots {
         limit: NonZeroUsize,
     },
-    /// As many tasks as `max_parallel_total` allows run over all projects.
+    /// As many as `max_parallel_total` allows.
     Total {
         limit: NonZeroUsize,
     },
-    /// These disks have less than `min` bytes free, which is `min_free_disk`.
+    /// In bytes, `min` is `min_free_disk`.
     Disk {
         disks: Vec<ShortDisk>,
         min: u64,
-        /// Whether the project says which build output Nook can remove, with
-        /// `worktree.reclaim`.
+        /// Whether the project has `worktree.reclaim`.
         can_reclaim: bool,
     },
     /// Memory is short, and something of Nook works that may give some back.
     Memory,
-    /// These tasks run and may change the same files.
+    /// These tasks may change the same files.
     SameFiles(Vec<TaskId>),
     /// Others that wait come first, or have to be done first.
     Others,
 }
 
 impl Hold {
-    /// The rest of a sentence that says that a task waits: `for one of 3 slots`.
+    /// Such as `for one of 3 slots`.
     #[must_use]
     pub fn why(&self, limits: &Limits) -> String {
         match self {
@@ -95,7 +89,6 @@ impl Hold {
         matches!(self, Self::Disk { .. } | Self::Memory)
     }
 
-    /// What a client shows on each task that waits for this.
     #[must_use]
     pub fn no_room(&self) -> NoRoom {
         let short = match self {
@@ -167,8 +160,7 @@ fn names(tasks: &[TaskId]) -> String {
     names.join(" and ")
 }
 
-/// Those of `tasks` that run and may change a file that a pattern in `scope` matches. Nobody
-/// knows the files of a task without a scope, so it is none of them, and has none.
+/// Nobody knows the files of a task without a scope, so it is none of them, and has none.
 #[must_use]
 pub fn same_files<'a>(
     tasks: impl IntoIterator<Item = &'a Task>,
@@ -185,34 +177,31 @@ pub fn same_files<'a>(
         .collect()
 }
 
-/// How the reason begins that says what holds a task back now.
 const WAITS_BECAUSE: &str = "waiting because ";
 
-/// The reason of a task that [does not start](Task::is_left_in_the_queue) because its pull request
-/// was closed, in the place of the recorded one.
+/// In place of the recorded reason of a task that [does not start](Task::is_left_in_the_queue)
+/// because its pull request was closed.
 #[must_use]
 pub fn as_closed() -> String {
     format!("{WAITS_BECAUSE}{YOU_DECIDE}")
 }
 
-/// What the machine lacks for a task that has just been queued for this `reason`, if that is why:
-/// `space on the disk` or `memory`.
+/// This is `space on the disk` or `memory`, if the task was queued for that.
 #[must_use]
 pub fn lacks(reason: &str) -> Option<&'static str> {
     let is_lacking = |what: &&str| reason.ends_with(&format!("for {what}"));
     [DISK, MEMORY].into_iter().find(is_lacking)
 }
 
-/// The recorded `reason` of a task that still waits, for one who does not know that the machine
-/// lacks anything now. What it lacked when that was recorded may be there again, so it is not
-/// repeated: `waiting for its turn`.
+/// For one who does not know that the machine lacks anything now. What it lacked when `reason` was
+/// recorded may be there again, so it is not repeated: `waiting for its turn`.
 #[must_use]
 pub fn without_lack(reason: &str) -> String {
     now(reason, "for its turn")
 }
 
-/// The recorded `reason` of a task that still waits, with `why` it waits now, as [`Hold::why`]
-/// says it, in the place of what the machine lacked then. Any other reason stays as it is.
+/// What [`Hold::why`] says now replaces what the machine lacked then. Any other reason stays as it
+/// is.
 #[must_use]
 pub fn now(reason: &str, why: &str) -> String {
     let lacked = lacks(reason).and_then(|what| reason.strip_suffix(&format!("for {what}")));
@@ -221,8 +210,6 @@ pub fn now(reason: &str, why: &str) -> String {
 
 const ALTHOUGH: &str = ", although ";
 
-/// The `reason` why a conversation starts, and after it what the person has to know if a disk
-/// is short.
 #[must_use]
 pub fn although(reason: &str, no_room: Option<&Hold>) -> String {
     match no_room {
@@ -231,16 +218,14 @@ pub fn although(reason: &str, no_room: Option<&Hold>) -> String {
     }
 }
 
-/// What the person has to know about a conversation that has just started for this `reason`,
-/// if a disk is short: `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`.
+/// Such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`.
 #[must_use]
 pub fn warning(reason: &str) -> Option<&str> {
     Some(reason.split_once(ALTHOUGH)?.1)
 }
 
-/// The limit that keeps every task of the project from starting, if one does. `tasks` are
-/// those of the project. The task `id`, if it is one of them, does not count, because it
-/// leaves its state when it starts.
+/// The task `id`, if it is one of `tasks`, does not count, because it leaves its state when it
+/// starts.
 #[must_use]
 pub fn by_limits(
     limits: &Limits,
@@ -263,7 +248,7 @@ pub fn by_limits(
     total.or_else(|| limits.no_room.clone())
 }
 
-/// How many slots are in use. There can be more than the limit after it was lowered.
+/// There can be more than the limit after it was lowered.
 #[must_use]
 pub fn used_slots(tasks: &BTreeMap<TaskId, Task>) -> usize {
     tasks.values().filter(|task| task.takes_slot()).count()

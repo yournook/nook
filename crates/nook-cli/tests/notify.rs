@@ -1,8 +1,7 @@
-//! Tests of what the terminal UI sends to the terminal when a task needs the user, on
-//! a pseudo-terminal, against a real daemon and fake agents.
+//! Tests of what the terminal UI sends to the terminal when a task needs the user.
 //!
-//! That nothing is sent for something is shown by a later task that is told about: what
-//! was sent until then is compared as a whole.
+//! That nothing is sent for something is shown by a later task that is told about: what was sent
+//! until then is compared as a whole.
 
 mod common;
 
@@ -14,8 +13,7 @@ use nook_test_support::{
     FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, git, stderr_of, wait_until,
 };
 
-/// The registered projects `app`, whose board is shown, and `other`. Each has an agent
-/// for every way in which a task can end.
+/// The board of `app` is shown. Each project has an agent for every way in which a task can end.
 struct Fixture {
     home: TempHome,
     app: PathBuf,
@@ -74,12 +72,10 @@ impl Fixture {
         assert!(output.status.success(), "{}", stderr_of(&output));
     }
 
-    /// Runs a task with `agent` to its end, whatever that is.
     fn run(&self, repo: &Path, agent: &str) {
         self.output(repo, &["run", "fix it", "--agent", agent, "--wait"]);
     }
 
-    /// The board of `app`, once it follows both projects.
     fn board(&self, options: &TerminalOptions) -> Terminal {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command.current_dir(&self.app);
@@ -88,7 +84,6 @@ impl Fixture {
         terminal
     }
 
-    /// Runs a task in each project that passes, and waits until the list counts them.
     fn wait_until_both_are_followed(&self, terminal: &Terminal) {
         let ready = |screen: &str| screen.matches('✓').count();
         let before = ready(&terminal.screen_text());
@@ -133,7 +128,6 @@ fn wait_until_sent(terminal: &Terminal, expected: &str) {
     assert_eq!(sent(terminal), expected);
 }
 
-/// The bytes for task `id` of `other`, which ended with `state` for `reason`.
 fn about(id: u64, state: &str, reason: &str) -> String {
     format!("\x1b]9;nook: other · task {id} {state} · fix it · {reason}\x1b\\\x07")
 }

@@ -1,5 +1,4 @@
-//! Whether a task needs a person, and why. The board and the issue of the task both follow
-//! this, so that they never say different things.
+//! The board and the issue of a task both follow this, so that they never say different things.
 
 use super::{Task, TaskState};
 use crate::Error;
@@ -7,7 +6,6 @@ use crate::error::describe;
 use crate::protocol::TaskNotClosed;
 use crate::pull_request::Problem;
 
-/// Why a task does not go on without a person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Need<'a> {
     StuckBehind,
@@ -18,31 +16,28 @@ pub enum Need<'a> {
     Answer,
     Review,
     Rejected,
-    /// The conversation could not go on: it was gone, or a variable stood in the way.
+    /// It was gone, or a variable stood in the way.
     ConversationGone,
     CheckFailed,
     LimitReached,
-    /// Something other than a check went wrong.
     Error,
     EarlierChanged,
     UpdateConflict,
     /// Nook could not bring in what an earlier task became with its merge.
     UpdateFailed,
-    /// Its pull request was merged and Nook could not close it, because of this. It tries again.
+    /// Nook could not close it after the merge, because of this, and tries again.
     NotClosed(&'a str),
-    /// Something is wrong with its pull request.
     PullRequest(Problem<'a>),
 }
 
-/// That Nook could not close a task whose pull request was merged. It tries again.
+/// Nook could not close a task whose pull request was merged, and tries again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NotClosed {
-    /// Only the first try after the merge failed. That can pass by itself, so nobody has to know.
+    /// Only the first try failed. That can pass by itself, so nobody has to know.
     MayPass,
-    /// It failed again, because of this.
     Fails(String),
-    /// It failed again, because of this, which is about what was merged and not about the task: Nook
-    /// cannot tell whether that is all of the task, or it is more. That keeps nobody from dropping it.
+    /// This is about what was merged and not about the task: Nook cannot tell whether that is all
+    /// of the task, or it is more. That keeps nobody from dropping it.
     ByMerge(String),
 }
 
@@ -57,7 +52,7 @@ impl NotClosed {
 }
 
 impl From<&Error> for NotClosed {
-    /// What is told of `error` from the second try on.
+    /// From the second try on.
     fn from(error: &Error) -> Self {
         let is_by_merge = matches!(
             error,
@@ -88,8 +83,8 @@ impl Task {
         !self.needs_from_person().is_empty()
     }
 
-    /// Why the task does not go on without a person. Empty if it does, also if Nook is to start it
-    /// again by itself, or if it is closed.
+    /// Empty if the task goes on without a person, also if Nook is to start it again by itself, or
+    /// if it is closed.
     #[must_use]
     pub fn needs_from_person(&self) -> Vec<Need<'_>> {
         if self.next_start().is_some() {
@@ -154,7 +149,6 @@ impl Task {
     }
 }
 
-/// Those of `needs` that there are.
 fn of<const N: usize>(needs: [(bool, Need<'_>); N]) -> Vec<Need<'_>> {
     { needs.into_iter() }
         .filter_map(|(is_so, need)| is_so.then_some(need))

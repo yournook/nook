@@ -2,10 +2,9 @@
 
 use nook_protocol::by_hand::{ByHand, CommitBy, WorktreeNow};
 
-/// What a take-over means for what was decided before.
 pub const DECIDED_BEFORE: &str = "An approval or a rejection from before does not count for them.";
 
-/// The commits that are new, each below who made it, and only the newest `most` of them.
+/// Each commit is below who made it, and only the newest `most` of them are there.
 #[must_use]
 pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     let older = found.commits.len().saturating_sub(most);
@@ -28,7 +27,7 @@ pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     lines
 }
 
-/// The commits that the task loses, and only the newest `most` of them.
+/// Only the newest `most` of the commits.
 #[must_use]
 pub fn lost_commits(found: &ByHand, most: usize) -> Vec<String> {
     if !found.is_rewritten() {
@@ -56,7 +55,7 @@ pub fn in_the_way(now: &WorktreeNow) -> Vec<String> {
     [files, way, not_known].into_iter().flatten().collect()
 }
 
-/// The text with a capital first letter, but the name of the product is always written small.
+/// The name of the product is always written small.
 fn capitalized(text: &str) -> String {
     if text.starts_with("nook") {
         return text.to_owned();

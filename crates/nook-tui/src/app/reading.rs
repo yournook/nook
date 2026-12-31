@@ -1,5 +1,3 @@
-//! What is read for the details and the cards, and what of it is still true.
-
 use std::time::Duration;
 
 use nook_protocol::task::TaskId;
@@ -9,8 +7,8 @@ use crate::form::Form;
 use crate::reader::{Read, Reading, Results, Wanted};
 
 impl App {
-    /// Takes in what the reader has read. What it read for another project than the
-    /// shown one, or than that of the open details, is not wanted anymore.
+    /// What was read for another project than the shown one, or than that of the open details, is
+    /// not wanted anymore.
     pub(crate) fn read(&mut self, read: Read) {
         let shown = &self.spaces.shown().project;
         if let Read::Results {
@@ -49,9 +47,7 @@ impl App {
         self.settle_details();
     }
 
-    /// What the reader has to read: for the open details, or else for a dialog or
-    /// the keys on the board. The list has more rows to go through, so it waits until the choice
-    /// stands still.
+    /// The list has more rows to go through, so it waits until the choice stands still.
     pub(crate) fn wanted(&self) -> Option<Wanted> {
         if let Some(details) = &self.details {
             let mut wanted = details.wanted();
@@ -77,8 +73,7 @@ impl App {
             })
     }
 
-    /// What is read at a glance, if it is of the project that what the user does is for: a
-    /// task of another one can have the same number.
+    /// A task of another project can have the same number.
     pub(crate) fn glanced(&self) -> Option<&Reading> {
         let (of, glance) = self.glance.as_ref()?;
         (*of == self.spaces.shown().number).then_some(glance)
@@ -109,8 +104,7 @@ impl App {
         all.find(|reading| reading.task == task)
     }
 
-    /// Makes the glance that of the task that a dialog is about, or else that of
-    /// the selected one.
+    /// The task that a dialog is about comes before the selected one.
     pub(super) fn look_at_selected(&mut self) {
         let selected = self.spaces.shown().selected;
         let about = self.form.as_ref().and_then(Form::task).or(selected);
@@ -122,8 +116,7 @@ impl App {
         }
     }
 
-    /// Has what is known about `task` read again, because nothing tells it when somebody changes
-    /// files.
+    /// Nothing tells it when somebody changes files.
     pub(crate) fn read_again(&mut self, task: TaskId) {
         let number = self.next_number();
         let details = self.details.as_mut().map(|details| &mut details.reading);

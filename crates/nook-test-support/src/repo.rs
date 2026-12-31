@@ -7,20 +7,18 @@ use crate::git::{git, without_maintenance};
 use crate::home::names_a_home;
 use crate::shared::{copy, once};
 
-/// A Git repository whose commit hashes are the same on every run.
+/// Every Git command is isolated by [`isolate_git`](crate::isolate_git), so the commit hashes are
+/// the same on every run.
 ///
-/// Every Git command it runs is isolated by [`isolate_git`](crate::isolate_git),
-/// and the default branch is `main`.
-///
-/// The steps up to the first commit are the same in many tests, so git does them once for
-/// a test binary, and the other tests get a copy of the files, see `shared.rs`.
+/// The steps up to the first commit are the same in many tests, so git does them once for a test
+/// binary, and the other tests get a copy of the files, see `shared.rs`.
 #[derive(Debug)]
 pub struct TestRepo {
     path: PathBuf,
 }
 
 impl TestRepo {
-    /// Creates `dir` if needed and makes it what `git init -b main` does.
+    /// As `git init -b main` does.
     #[must_use]
     #[track_caller]
     pub fn init(dir: impl Into<PathBuf>) -> Self {
@@ -39,7 +37,7 @@ impl TestRepo {
         Self { path }
     }
 
-    /// The repository that is at `dir` already, in a [copy](crate::TempHome::copy_of) of a home.
+    /// It is there already, in a [copy](crate::TempHome::copy_of) of a home.
     #[must_use]
     pub fn at(dir: impl Into<PathBuf>) -> Self {
         Self { path: dir.into() }
@@ -64,8 +62,7 @@ impl TestRepo {
         }
     }
 
-    /// Gives the repository a name and an email address of its own, as a user would, so that
-    /// Nook can commit in it too.
+    /// Nook can then commit in it too.
     #[track_caller]
     pub fn set_user(&self) -> &Self {
         self.git(&["config", "user.name", "Dev"]);
@@ -73,7 +70,6 @@ impl TestRepo {
         self
     }
 
-    /// Writes `contents` to `rel_path`, creating parent directories.
     #[track_caller]
     pub fn write(&self, rel_path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> &Self {
         let path = self.path.join(rel_path);
@@ -90,14 +86,12 @@ impl TestRepo {
         self
     }
 
-    /// Writes `text` to `nook.toml` at the root of the repository.
     #[track_caller]
     pub fn write_nook_toml(&self, text: &str) -> &Self {
         self.write("nook.toml", text)
     }
 
-    /// Stages every change, commits it with `message`, and returns the hash of
-    /// the new commit.
+    /// Returns the hash of the new commit.
     #[track_caller]
     pub fn commit(&self, message: &str) -> String {
         self.step(&["commit", message], || {
@@ -125,8 +119,7 @@ impl TestRepo {
             )
     }
 
-    /// Lets `run` do `step`, which changes only the Git directory, or copies what it did
-    /// in another test that had the same files.
+    /// The `step` changes only the Git directory. It is copied if another test had the same files.
     #[track_caller]
     fn step(&self, step: &[&str], run: impl FnOnce()) {
         let Some(name) = self.name_of(step) else {
@@ -152,9 +145,8 @@ impl TestRepo {
         }
     }
 
-    /// A name for `step` in a repository with these files. None after the first commit,
-    /// because the index then has the times of the files, and none if something names the
-    /// home of the test, because no other test has that.
+    /// None after the first commit, because the index then has the times of the files, and none if
+    /// something names the home of the test, because no other test has that.
     #[track_caller]
     fn name_of(&self, step: &[&str]) -> Option<String> {
         if self.path.join(".git/index").exists() || names_a_home(step.concat().as_bytes()) {
@@ -167,7 +159,7 @@ impl TestRepo {
     }
 }
 
-/// Adds everything in `dir` to `hasher`. None if a file names the home of a test.
+/// None if a file names the home of a test.
 #[track_caller]
 fn hash_files(dir: &Path, hasher: &mut DefaultHasher) -> Option<()> {
     let entries = fs::read_dir(dir).expect("directory should be read");

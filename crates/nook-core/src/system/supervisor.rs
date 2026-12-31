@@ -1,11 +1,9 @@
-//! Starting processes as leaders of their own process groups, and stopping the groups.
+//! Starting processes as leaders of their own process groups, and stopping the groups with
+//! `SIGTERM`, then `SIGKILL`, see `docs/platform-behavior.md`, sections 1 and 2.
 //!
-//! The design follows `docs/platform-behavior.md`, sections 1 and 2. A group is stopped with
-//! `SIGTERM`, then `SIGKILL`, and is gone once it is empty.
-//!
-//! An interactive agent runs on a pseudo-terminal and leads a session too (sections 7 and 8). A
-//! shell with job control that it starts puts its jobs in groups of their own, so after the group,
-//! every other group of the session is killed.
+//! An interactive agent leads a session too (sections 7 and 8). A shell with job control that it
+//! starts puts its jobs in groups of their own, so after the group, every other group of the
+//! session is killed.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -49,54 +47,44 @@ pub(crate) enum Role {
     },
 }
 
-/// How long a process group gets to leave after `SIGTERM` before `SIGKILL`.
+/// The time between `SIGTERM` and `SIGKILL`.
 pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
-/// How long to wait for a group to be gone after `SIGKILL`.
 pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
 
-/// How long a list of the processes may take before it counts as one that hangs. It takes a few
-/// milliseconds, but much longer on a computer that is very busy.
+/// A list of the processes that takes longer counts as one that hangs. It takes a few milliseconds,
+/// but much longer on a very busy computer.
 const LONGEST_LIST: Duration = Duration::from_secs(5);
 
 /// The longest that [`kill_sessions_within`] takes: the last list that begins in time, the next
-/// one, and another one that confirms it. The pauses between them are too short to count.
+/// one, and another one that confirms it.
 const LONGEST_SESSION_STOP: Duration = KILL_DEADLINE.saturating_add(LONGEST_LIST.saturating_mul(3));
 
 /// The longest that [`terminate`] takes. A daemon that stops needs up to 15 seconds more for the
-/// rest, and `nook daemon stop` waits for 60. It takes this long only if the processes ignore
-/// SIGTERM and SIGKILL and each list takes seconds. A list that hangs ends it. A step that is [not
-/// cut off](Supervisor::not_cut_off) comes before that. It takes longer than moments only if a disk
-/// hangs.
+/// rest, and `nook daemon stop` waits for 60. A step that is [not cut off](Supervisor::not_cut_off)
+/// comes before that.
 const LONGEST_STOP: Duration = GRACE
     .saturating_add(KILL_DEADLINE)
     .saturating_add(LONGEST_SESSION_STOP);
 
-/// How long a leader is kept that proves whose its group is, while others are in a group that is
-/// being stopped.
-///
-/// Whoever stops the group usually sends SIGTERM as this begins. The leader must not end before the
-/// others get SIGKILL: if the daemon died right then, the next one could not prove the group
-/// anymore. So this is longer than [`LONGEST_STOP`], with room for a slow machine.
+/// How long a leader is kept that proves whose its group is, while the group is being stopped. It
+/// must not end before the others get SIGKILL: if the daemon died right then, the next one could
+/// not prove the group anymore. So this is longer than [`LONGEST_STOP`].
 const LEADER_STAYS: Duration = LONGEST_STOP.saturating_add(Duration::from_secs(5));
 
-/// How often the groups are checked while waiting for them to leave.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
-/// A process group to stop: one whose leader this daemon started, so its group ID is the leader's
-/// process ID, or one that an earlier daemon left behind.
+/// One whose leader this daemon started, or one that an earlier daemon left behind.
 ///
 /// A leader that has exited but is not yet reaped still counts, so the task that waits for it (see
 /// [`ProcessGroup::lead`]) must get to run before the group can be gone.
 #[derive(Debug, Clone)]
 pub(crate) struct ProcessGroup {
     pgid: Pid,
-    /// Whether its leader may lead a session as well, whose other groups are then
-    /// stopped with it.
+    /// If its leader leads a session, the other groups of that are stopped too.
     may_lead_session: bool,
 }
 
-/// A process that a [`Supervisor`] started as the leader of its own process group.
 #[derive(Debug)]
 pub struct Spawned {
     pub pgid: u32,
@@ -123,9 +111,8 @@ impl Spawned {
 }
 
 impl ProcessGroup {
-    /// Starts `command` as the leader of a new process group. Without a `terminal`, its standard
-    /// input is closed. With one, it leads a session as well, and the terminal is its standard
-    /// input, output, and error.
+    /// With a `terminal`, the process leads a session as well, and the terminal is its standard
+    /// input, output, and error. Without one, its input is closed.
     ///
     /// A task reaps the leader as soon as it exits, whether or not anyone waits on the returned
     /// [`Spawned`]. For `pipe`, see [`spawn::spawn_leader`].
@@ -142,8 +129,8 @@ impl ProcessGroup {
             .map_err(|error| not_started(&program, error))
     }
 
-    /// Like [`spawn`](Self::spawn), but the process first waits in the program `nook`, and becomes
-    /// `command` only once the returned [`Launch`] lets it go.
+    /// The process first waits in the program `nook`, and becomes `command` only once the returned
+    /// [`Launch`] lets it go.
     fn launch(
         nook: Option<&Path>,
         command: &Command,
@@ -187,7 +174,6 @@ impl ProcessGroup {
             .ok();
         let (sender, exit) = oneshot::channel();
         tokio::spawn(async move {
-            // The receiver is gone when nobody waits for the process.
             let _ = sender.send(child.wait().await);
         });
         let group = Self {
@@ -198,11 +184,11 @@ impl ProcessGroup {
         Ok((group, Spawned { pgid, exit, trace }))
     }
 
-    /// The group `pgid` that an earlier daemon started, or `None` for an ID that names no process
-    /// group. It may have been that of an interactive agent.
+    /// The group `pgid` that an earlier daemon started. `None` for an ID that names no process
+    /// group.
     ///
     /// No group of nook has the ID 1. To signal it would reach every process of the user, because
-    /// `kill` takes -1 for all of them, so a record that is wrong must not lead there.
+    /// `kill` takes -1 for all of them.
     pub(crate) fn orphan(pgid: u32) -> Option<Self> {
         if pgid <= 1 {
             return None;
@@ -218,7 +204,6 @@ impl ProcessGroup {
         self.pgid.as_raw_nonzero().get().cast_unsigned()
     }
 
-    // Sends `signal` to the group. A group that is already gone is fine.
     pub(crate) fn send(&self, signal: Signal) {
         match kill_process_group(self.pgid, signal) {
             Ok(()) | Err(Errno::SRCH) => {}
@@ -232,16 +217,14 @@ impl ProcessGroup {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 
-    /// Waits until the leader is alone in the group. If the group `is_stopped`, this takes at most
-    /// [`LEADER_STAYS`], and the group is killed by then. If not, nobody ends a process that what
-    /// ran in the group has left there, so this takes at most [`GRACE`]. Sends no signal.
+    /// If the group `is_stopped`, this takes at most [`LEADER_STAYS`], and the group is killed by
+    /// then. If not, nobody ends what is left in the group, so this takes at most [`GRACE`]. Sends
+    /// no signal.
     pub(crate) async fn until_leader_is_alone(&self, is_stopped: bool) {
         let limit = if is_stopped { LEADER_STAYS } else { GRACE };
         self.until_alone_within(limit, process_ids).await;
     }
 
-    /// [`until_leader_is_alone`](Self::until_leader_is_alone) with a `limit` that holds also if a
-    /// `list` hangs.
     async fn until_alone_within(
         &self,
         limit: Duration,
@@ -280,15 +263,12 @@ impl ProcessGroup {
         group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
     }
 
-    /// Whether the process `id` is in the group of this [`orphan`](Self::orphan), or in the session
-    /// that the leader of the group led.
+    /// Also true for a process in the session that the leader of the group led.
     pub(crate) fn reaches(&self, id: i32) -> bool {
         let session = nix::unistd::getsid(Some(nix::unistd::Pid::from_raw(id)));
         self.has(id) || session.is_ok_and(|session| session.as_raw() == self.pgid.as_raw_pid())
     }
 
-    /// Sends `SIGKILL` to the group of each of the processes `ids` that this
-    /// [`orphan`](Self::orphan) still [reaches](Self::reaches).
     pub(crate) fn kill_groups_of(&self, ids: impl Iterator<Item = u32>) {
         let mut killed = Vec::new();
         for id in ids.map(u32::cast_signed) {
@@ -305,9 +285,8 @@ impl ProcessGroup {
     }
 }
 
-/// Whether a process of the group `pgid`, which can be that of an earlier daemon, may still do
-/// something. One that has exited cannot, although it stays in the group until it is reaped. This
-/// lists the processes, so call it where it may block.
+/// Whether a process of the group may still do something. One that has exited cannot, although it
+/// stays in the group until it is reaped. Call this where it may block.
 pub(crate) fn may_run(pgid: u32) -> bool {
     let is_listed = || {
         // If nobody knows, it can be there.
@@ -320,8 +299,8 @@ pub(crate) fn may_run(pgid: u32) -> bool {
             .any(|is_listed| is_listed)
 }
 
-/// Kills a group when it is dropped, for a group whose work can be given up at any time. A task
-/// goes on as [`kill`] does, and says so in the log if the group is not gone then.
+/// For a group whose work can be given up at any time. The log says so if the group is not gone
+/// after a [`kill`].
 #[derive(Debug)]
 pub(crate) struct KillOnDrop(Option<ProcessGroup>);
 
@@ -356,8 +335,8 @@ impl Drop for KillOnDrop {
     }
 }
 
-/// `SIGTERM` to every group, then [`kill`] for the groups still alive after `grace`, and then
-/// [`kill_sessions`] for what is left of the sessions that their leaders led.
+/// `SIGTERM` to every group, [`kill`] for those alive after `grace`, and then [`kill_sessions`] for
+/// what is left of the sessions that their leaders led.
 pub(crate) async fn terminate(groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
     let sessions = led_by(&groups);
     let groups = terminate_groups(groups, grace).await;
@@ -389,8 +368,7 @@ pub(crate) async fn kill(groups: Vec<ProcessGroup>) -> Result<(), Error> {
     kill_within(groups, KILL_DEADLINE).await
 }
 
-/// Sends `SIGKILL` to `groups` until none has a process left. One signal is not enough: on macOS
-/// it can miss a process that is being forked at that moment.
+/// One `SIGKILL` is not enough: on macOS it can miss a process that is being forked at that moment.
 pub(crate) async fn kill_within(
     mut groups: Vec<ProcessGroup>,
     limit: Duration,
@@ -411,19 +389,17 @@ pub(crate) async fn kill_within(
     }
 }
 
-/// [`kill_sessions_within`] with [`KILL_DEADLINE`] and [`LONGEST_LIST`].
 async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
     kill_sessions_within(sessions, KILL_DEADLINE, LONGEST_LIST, groups_in).await
 }
 
-/// Sends `SIGKILL` to every process group of `sessions`, which the IDs of their leaders name, until
-/// no process is left in them. `list` finds these groups. That can take long or hang, so it runs on
-/// another thread. One list without any is no proof, as for [`StillRuns`].
+/// Sends `SIGKILL` to every process group of `sessions` until no process is left in them. `list`
+/// can take long or hang, so it runs on another thread. One list without any group is no proof, as
+/// for [`StillRuns`].
 ///
-/// A list that is only slow is no reason to fail. So the `limit` is for the processes, and each
+/// A list that is only slow is no reason to fail, so the `limit` is for the processes, and each
 /// list may take `longest_list`. What a list finds that began before the limit has just got its
-/// signal, and the next one says what came of that. One without any always gets the one that
-/// confirms it.
+/// signal, and the next one says what came of that.
 async fn kill_sessions_within(
     sessions: Vec<Pid>,
     limit: Duration,
@@ -543,8 +519,8 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
     Ok(parents)
 }
 
-/// `None` if the process has ended, or if this user may not read its file in `/proc` (Linux). Any
-/// other failure is an error: the process can run, so a list without it would be wrong.
+/// `None` if the process has ended, or if this user may not read its file in `/proc`. Any other
+/// failure is an error, because a list without a process that runs would be wrong.
 #[cfg(any(target_os = "linux", test))]
 fn unless_ended(read: io::Result<Vec<u8>>) -> io::Result<Option<Vec<u8>>> {
     match read {
@@ -568,8 +544,6 @@ fn parent_in(stat: &[u8]) -> Option<i32> {
     }
 }
 
-/// Removes the groups that are gone from `groups`, polling until none is left or `timeout` has
-/// passed.
 pub(crate) async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
@@ -590,7 +564,7 @@ enum State {
 #[derive(Debug)]
 struct Known {
     group: ProcessGroup,
-    /// Whether it is being stopped, so that nothing can join it anymore.
+    /// Nothing can join a group that is being stopped.
     is_over: bool,
 }
 
@@ -604,8 +578,8 @@ fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
 pub(crate) struct Joining(Arc<Mutex<State>>);
 
 impl Joining {
-    /// Starts `command` in the group `pgid`, where the caller may block. A group that is being
-    /// stopped takes no process anymore, because that would miss the signal that the others got.
+    /// The caller may block. A group that is being stopped takes no process anymore, because that
+    /// would miss the signal that the others got.
     pub(crate) fn start(
         &self,
         pgid: u32,
@@ -624,7 +598,6 @@ impl Joining {
         spawn::spawn_blocking(command)
     }
 
-    /// For a group which no supervisor started.
     #[cfg(test)]
     pub(crate) fn of(pgid: u32) -> Self {
         let known = Known {
@@ -638,15 +611,14 @@ impl Joining {
 #[derive(Debug)]
 pub struct Supervisor {
     state: Arc<Mutex<State>>,
-    /// The process groups of the agents that run, also while they are being stopped.
+    /// The process groups of the agents, also while they are being stopped.
     agents: Mutex<Vec<(u32, Role)>>,
     stopping: watch::Sender<bool>,
     uncut: RwLock<()>,
     still_runs: StillRuns,
     room: Room,
-    /// The program in which a step [waits](launch), or `None` if its path is not known.
+    /// A step [waits](launch) in this program. `None` if its path is not known.
     nook: Option<Program>,
-    /// The name that the pipe of each step has until it is open, see [`spawn::spawn_leader`].
     pipe: PathBuf,
     /// How many failures of automatic retries have
     /// [waited](crate::run::check::with_daemon::stopped_too) for the shutdown.
@@ -661,15 +633,12 @@ impl Default for Supervisor {
 }
 
 impl Supervisor {
-    /// A [`Daemon`](crate::service::daemon::Daemon) has one; tests and callers that run without a
-    /// daemon can make their own.
     #[must_use]
     pub fn new() -> Self {
         Self::with(launch::program::running().ok().map(Program::at))
     }
 
-    /// Like [`new`](Self::new), for the daemon of `nook`. Its steps also start after another
-    /// version of `nook` was put in the place of its own.
+    /// The steps also start after another version of `nook` was put in the place of its own.
     pub(crate) fn of_daemon(nook: &NookDir) -> Result<Self, Error> {
         let program = launch::program::of_daemon(nook)?;
         Ok(Self {
@@ -680,8 +649,8 @@ impl Supervisor {
         })
     }
 
-    /// Like [`new`](Self::new), for a caller that is not the program `nook`. Its steps wait in
-    /// `nook`, which can be any program that does what [`launch::wait`] says.
+    /// For a caller that is not the program `nook`. The steps wait in `nook`, which can be any
+    /// program that does what [`launch::wait`] says.
     #[must_use]
     pub fn with_program(nook: PathBuf) -> Self {
         Self::with(Some(Program::at(nook)))
@@ -722,16 +691,14 @@ impl Supervisor {
         self.agents.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Each with what it is. Its ID is that of its leader.
     pub(crate) fn agents(&self) -> Vec<(i32, Role)> {
         let agents = self.lock_agents();
         let agents = agents.iter().map(|&(id, role)| (id.cast_signed(), role));
         agents.collect()
     }
 
-    /// Like [`Supervisor::spawn`], for a step of a task. The process [waits](launch) until the
-    /// returned [`Launch`] lets it go. Only then it becomes `command`, with the environment that is
-    /// set for it and nothing else.
+    /// For a step of a task. The process [waits](launch) until the returned [`Launch`] lets it go.
+    /// Only then it becomes `command`, with only the environment that is set for it.
     ///
     /// An `agent` is one of [`Supervisor::agents`] until it is stopped.
     pub(crate) fn launch(
@@ -741,7 +708,7 @@ impl Supervisor {
         agent: Option<Role>,
     ) -> Result<(Spawned, Launch), Error> {
         let start = || {
-            // Right before it is started, because another file can be there at any time.
+            // Looked up right before the start, because another file can be there.
             let nook = self.nook.as_ref().map(Program::path);
             ProcessGroup::launch(nook, command, output, &self.pipe)
         };
@@ -753,8 +720,7 @@ impl Supervisor {
         Ok((spawned, launch))
     }
 
-    /// Starts `command` as the leader of a new process group, on the `terminal` if there is one,
-    /// and with its standard input closed if not. Must be called inside a Tokio runtime.
+    /// Without a `terminal`, the standard input is closed. Must be called inside a Tokio runtime.
     ///
     /// The output of a terminal has to be read until the process has exited, also while it is being
     /// stopped. On macOS, it does not finish its exit before that.
@@ -779,11 +745,9 @@ impl Supervisor {
         Ok(started)
     }
 
-    /// Terminates the process group `pgid`, which this supervisor started, and waits until no
-    /// process is left in it, nor in the session that an interactive agent led. A group that
-    /// [`Supervisor::shutdown`] has taken over is left to it.
-    ///
-    /// If this fails, shutdown tries again if the group still has one.
+    /// Waits until no process is left in the group, nor in the session that an interactive agent
+    /// led. A group that [`Supervisor::shutdown`] has taken over is left to it. If this fails,
+    /// shutdown tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
         let group = match &mut *self.lock() {
             State::Accepting(groups) => {
@@ -806,10 +770,9 @@ impl Supervisor {
         Ok(())
     }
 
-    /// For a group that a shutdown has taken over from [`Supervisor::stop`]: waits until no process
-    /// of it, or of the session that its leader led, can do anything anymore. If the shutdown
-    /// cannot stop it, or nobody can find out whether it did, this never completes. Without a
-    /// shutdown, it completes at once.
+    /// Waits until no process of a group that a shutdown has taken over, or of its session, can do
+    /// anything anymore. If the shutdown cannot stop it, or nobody can find out whether it did,
+    /// this never completes. Without a shutdown, it completes at once.
     pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
         self.left_to_shutdown_in(pgid, groups_and_sessions).await;
     }
@@ -827,8 +790,7 @@ impl Supervisor {
         }
     }
 
-    /// Set before the first process is signaled, so a process that the shutdown ended is always
-    /// seen as such.
+    /// Set before the first signal, so a process that the shutdown ended is always seen as such.
     pub(crate) fn is_stopping(&self) -> bool {
         *self.stopping.borrow()
     }
@@ -843,31 +805,28 @@ impl Supervisor {
         ended.map_or_else(|error| error, |status| launch::never_ran(program, status))
     }
 
-    /// Completes when [`Supervisor::shutdown`] begins, also if it already has.
+    /// Completes also if [`Supervisor::shutdown`] has already begun.
     pub(crate) async fn stopping(&self) {
         let mut stopping = self.stopping.subscribe();
         let begun = stopping.wait_for(|&yes| yes).await;
         begun.expect("the supervisor keeps the sender");
     }
 
-    /// Lets the shutdown stop no process until what this returns is dropped, for a short step that
-    /// must not end in the middle. One that runs already can start further processes in its group
-    /// meanwhile.
+    /// The shutdown stops no process until the result is dropped, for a short step that must not
+    /// end in the middle. One that runs already can start further processes in its group meanwhile.
     pub(crate) async fn not_cut_off(&self) -> RwLockReadGuard<'_, ()> {
         self.uncut.read().await
     }
 
-    /// Stops accepting new processes, then terminates every process group started so far. Between
-    /// the two, it waits for the steps that are [not cut off](Self::not_cut_off). A second call
-    /// finds nothing left to stop.
+    /// Accepts no new processes, waits for the steps that are [not cut off](Self::not_cut_off), and
+    /// then terminates every process group.
     pub async fn shutdown(&self) -> Result<(), Error> {
         self.shutdown_after(async {}).await
     }
 
-    /// Like [`shutdown`](Self::shutdown), and waits for `first` between the two: no group starts
-    /// anymore, and no process has got a signal from it yet. One that ends meanwhile counts as
-    /// ended by the shutdown, because the system can be stopping everything of the user at the same
-    /// time.
+    /// Waits for `first` when no group starts anymore and no process has got a signal yet. One that
+    /// ends meanwhile counts as ended by the shutdown, because the system can be stopping
+    /// everything of the user at the same time.
     pub(crate) async fn shutdown_after(
         &self,
         first: impl Future<Output = ()>,
@@ -894,11 +853,8 @@ impl Supervisor {
         // An agent that has ended by itself since the shutdown began can have left jobs in groups
         // of their own, which nobody else stops. Its own group gets no signal, because its ID can
         // be that of another group by now. The session is safe: as long as a job is left in it, the
-        // system gives its ID to nobody else, and without one there is nothing to kill. For the
-        // session to be of another program, that one would have to get the ID, lead a session, and
-        // end, all in the moment since the agent ended, and the system goes through the other IDs
-        // first. If the group `is_over`, the agent can have ended long ago, and whoever stops it
-        // deals with its session.
+        // system gives its ID to nobody else, and without one there is nothing to kill. If the
+        // group `is_over`, whoever stops it deals with its session.
         let sessions = { gone.iter() }.filter(|known| !known.is_over);
         let sessions = led_by(sessions.map(|known| &known.group));
         let groups: Vec<_> = left.into_iter().map(|known| known.group).collect();
@@ -907,7 +863,6 @@ impl Supervisor {
             sessions = sessions.len(),
             "shutting down"
         );
-        // At the same time, so that this takes no longer, and the IDs are used at once.
         let (groups, sessions) = tokio::join!(terminate(groups, GRACE), kill_sessions(sessions));
         groups.and(sessions)?;
         tracing::info!("shutdown complete");

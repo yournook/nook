@@ -1,7 +1,7 @@
-//! What the agent of a conversation has changed so far, as a text beside its screen.
+//! What the agent of a conversation has changed so far.
 //!
-//! The daemon decides when it looks at the worktree. This asks it again and again
-//! while the conversation is on the screen, and keeps the place where the user reads.
+//! This asks the daemon again and again while the conversation is on the screen, and keeps the
+//! place where the user reads.
 
 use std::borrow::Cow;
 use std::time::{Duration, SystemTime};
@@ -11,14 +11,12 @@ use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar, MAX_FILE}
 use crate::doc::{Doc, Kind, LineKind, Pager};
 use crate::patch::counts_of;
 
-/// How long to wait after an answer before the daemon is asked again.
+/// After an answer, before the daemon is asked again.
 const PAUSE: Duration = Duration::from_millis(500);
 
-/// What is never in the text.
 const IGNORED: &str = "Files that Git ignores are not shown.";
 
-/// The answer of the daemon: the number of the computation, and the changes unless they
-/// are known.
+/// The number of the computation, and the changes unless they are known.
 pub(crate) type Answered = Result<(u64, Option<ChangesSoFar>), String>;
 
 #[derive(Debug, Default)]
@@ -36,12 +34,12 @@ pub(crate) struct TalkChanges {
 struct Text {
     total: u64,
     pager: Pager,
-    /// The path of each file, and the line of the text with which it begins.
+    /// The path, and the line of the text with which the file begins.
     files: Vec<(String, usize)>,
 }
 
 impl TalkChanges {
-    /// Whether it is time to ask the daemon. An answer is expected then.
+    /// If this returns true, an answer is expected.
     pub(crate) fn begin_to_ask(&mut self, now: SystemTime) -> bool {
         let is_early = self.answered_at.is_some_and(|at| {
             // A clock that was set back does not make it longer.
@@ -104,8 +102,7 @@ impl TalkChanges {
     }
 }
 
-/// Where the text of a file that was at `line` is now: as far below the beginning of
-/// its file as before. `end` is the number of lines now.
+/// As far below the beginning of its file as before. `end` is the number of lines now.
 fn moved(line: usize, before: &[(String, usize)], after: &[(String, usize)], end: usize) -> usize {
     let file = before.iter().rev().find(|(_, start)| *start <= line);
     let now = file.and_then(|(path, start)| {
@@ -116,7 +113,7 @@ fn moved(line: usize, before: &[(String, usize)], after: &[(String, usize)], end
     now.unwrap_or(line)
 }
 
-/// The text for `changes`, and where each file begins in it.
+/// With the line where each file begins.
 fn text_of(changes: &ChangesSoFar) -> (Doc, Vec<(String, usize)>) {
     let mut doc = Doc::new(Kind::Styled);
     let mut starts = Vec::new();
@@ -151,7 +148,6 @@ fn text_of(changes: &ChangesSoFar) -> (Doc, Vec<(String, usize)>) {
     (doc, starts)
 }
 
-/// What follows the name of a file: its line counts, or why its lines are not there.
 fn about(file: &FileSoFar) -> Cow<'static, str> {
     const MB: u64 = 1024 * 1024;
     match &file.content {

@@ -1,5 +1,5 @@
-//! The examples of every message. Those of the requests and responses of a feature are in a
-//! file here, and those of its events next to its code. The golden files are made of them.
+//! The golden files are made of these examples of every message. Those of the events of a feature
+//! are next to its code.
 
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -33,18 +33,15 @@ mod task_log;
 mod timeline;
 mod usage;
 
-/// The examples of one feature.
 #[derive(Default)]
 pub struct Samples {
     pub requests: Vec<Request>,
-    /// What an attached client sends, which only a session has.
     pub inputs: Vec<SessionInput>,
-    /// The responses, with the events of the feature.
+    /// With the events of the feature.
     pub responses: Vec<Response>,
 }
 
 impl Samples {
-    /// Those of a feature that has nothing but events.
     fn of_events(responses: Vec<Response>) -> Self {
         Self {
             responses,
@@ -53,12 +50,12 @@ impl Samples {
     }
 }
 
-/// The examples of every feature, each with the name of its golden file.
+/// Each with the name of its golden file.
 #[rustfmt::skip]
 #[must_use]
 pub fn features() -> Vec<(&'static str, Samples)> {
     vec![
-        // One line for each feature, sorted by name.
+        // Sorted by name.
         ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
         ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
@@ -107,7 +104,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
     ]
 }
 
-/// Those of what several features share: the handshake, `ping`, and every error code.
+/// What several features share: the handshake, `ping`, and every error code.
 fn shared() -> Samples {
     Samples {
         requests: vec![
@@ -142,8 +139,7 @@ fn shared() -> Samples {
     }
 }
 
-/// `event` as a client that follows the project gets it. Any `seq` will do, also one that
-/// another example has.
+/// Any `seq` will do, also one that another example has.
 #[must_use]
 pub fn sample_recorded(seq: u64, event: Event) -> Response {
     Response::Event(Box::new(RecordedEvent {

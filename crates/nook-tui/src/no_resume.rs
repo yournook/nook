@@ -1,6 +1,3 @@
-//! The dialog that keeps Nook from resuming a task by itself once the limit is over at which its
-//! agent stopped.
-
 use nook_client::clock::Now;
 use nook_client::text::at;
 use nook_protocol::task::{Task, TaskId};
@@ -8,14 +5,13 @@ use nook_protocol::task::{Task, TaskId};
 use crate::keys::fill;
 use crate::ui_settings::Keys;
 
-/// What it does, in the list of the keys.
 pub(crate) const ABOUT: &str = "Keep it from resuming";
 
 pub(crate) fn title(task: TaskId) -> String {
     format!("Keep task {task} from resuming?")
 }
 
-/// What Nook would do, and what happens instead. Each line fits into the dialog.
+/// Each line fits into the dialog.
 pub(crate) fn says(overview: &Task, now: Now<'_>, keys: &Keys) -> Vec<String> {
     if !overview.can_decline_resume() {
         // It went on while the dialog was open.

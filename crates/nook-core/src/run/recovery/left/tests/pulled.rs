@@ -1,12 +1,11 @@
-//! Tests of a task that is settled while its daemon serves its clients, so that a person can have pulled
-//! since the run read the refs. They protect `docs/security-model.md#what-nook-protects`.
+//! A person can have pulled since the run read the refs. See
+//! `docs/security-model.md#what-nook-protects`.
 
 use nook_test_support::{FakeGitHub, write_executable};
 
 use super::*;
 use crate::system::environment::Environment;
 
-/// What `work` returns. It can wait for the remote in a runtime that another thread drives.
 fn in_runtime<T>(work: impl FnOnce() -> T) -> T {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().unwrap();
@@ -14,21 +13,18 @@ fn in_runtime<T>(work: impl FnOnce() -> T) -> T {
     std::thread::scope(|scope| {
         scope.spawn(|| runtime.block_on(is_over));
         let _entered = runtime.enter();
-        // Also if this panics, or nobody would end the other thread.
         let _over = over;
         work()
     })
 }
 
-/// A repository from GitHub with the branches `a` and `main`, whose task is left active.
 struct Cloned {
     fixture: Fixture,
-    /// With it, Git reaches what stands for GitHub, and creates the file `asked` in the home.
+    /// With it, Git reaches the fake GitHub, and creates the file `asked` in the home.
     environment: Environment,
 }
 
 impl Cloned {
-    /// The task is Verifying if it `is_checked`, and Running if not.
     fn new(is_checked: bool) -> Self {
         let mut fixture = Fixture::new(false);
         FakeGitHub::new(fixture.home.path()).be_origin_of(&fixture.repo);
@@ -55,8 +51,7 @@ impl Cloned {
         }
     }
 
-    /// Commits to `branch`, as a pull does it if GitHub has the commit, which is so if it `is_pushed`.
-    /// Returns how the branch moved.
+    /// GitHub has the commit if it `is_pushed`. Returns how the branch moved.
     fn moves(&self, branch: &str, is_pushed: bool) -> RefChange {
         let repo = &self.fixture.repo;
         repo.git(&["checkout", "-q", branch]);
@@ -73,17 +68,14 @@ impl Cloned {
         }
     }
 
-    /// What becomes of the task in a daemon that serves its clients.
     fn settle(&mut self) -> Result<Task, Error> {
         self.settle_while(None)
     }
 
-    /// The same while `still_runs` may still run.
     fn settle_while(&mut self, still_runs: Option<&str>) -> Result<Task, Error> {
         self.settle_asking(still_runs, || still_runs.is_some())
     }
 
-    /// The same if `agent_may_run` says whether that is so of the agent.
     fn settle_asking(
         &mut self,
         still_runs: Option<&str>,
@@ -114,7 +106,7 @@ impl Cloned {
         self.fixture.home.path().join("asked").exists()
     }
 
-    /// The names of what was recorded last: what a person has to look at, and what was only pulled.
+    /// The names of what a person has to look at, and of what was only pulled.
     fn found(&self) -> [Vec<String>; 2] {
         let history = self.fixture.store.history(self.fixture.id).unwrap();
         let last = { history.runs.last().unwrap().ref_changes.last() }.cloned();
@@ -134,7 +126,6 @@ fn a_pull_during_the_wait_for_the_next_look_needs_nobody() {
         let state = if is_later {
             cloned.settle().unwrap().state
         } else {
-            // The daemon starts, and nobody waits for the remote then.
             cloned.fixture.settle().to
         };
 
@@ -172,7 +163,6 @@ fn the_remote_is_asked_only_about_what_it_has_not_confirmed_yet() {
     assert_eq!(cloned.found(), [vec![], both]);
 }
 
-/// The agent can have set another repository as the remote, or can still do it.
 #[test]
 fn the_remote_is_not_trusted_if_nobody_knows_that_it_is_still_the_same() {
     for is_worktree_gone in [true, false] {
@@ -193,7 +183,6 @@ fn the_remote_is_not_trusted_if_nobody_knows_that_it_is_still_the_same() {
     }
 }
 
-/// The answer can take seconds, and each run that ends so would wait for it.
 #[test]
 fn nobody_asks_whether_the_agent_runs_unless_the_remote_would_be_asked() {
     type Before = fn(&Cloned);
@@ -264,7 +253,7 @@ fn nobody_asks_whether_the_agent_runs_unless_the_remote_would_be_asked() {
     }
 }
 
-/// Until it is known whether the agent runs, it can still change what was compared before.
+/// Until its end is known, the agent can still change what was compared before.
 #[test]
 fn what_changed_until_the_agent_had_ended_is_not_trusted() {
     let config = "config remote.origin.url";
@@ -309,7 +298,6 @@ fn what_changed_until_the_agent_had_ended_is_not_trusted() {
     }
 }
 
-/// It is tried again every second then. Nobody asks what runs either, which can take seconds.
 #[test]
 fn the_remote_is_not_asked_while_nothing_can_be_recorded() {
     let mut cloned = Cloned::new(true);
@@ -329,8 +317,7 @@ fn the_remote_is_not_asked_while_nothing_can_be_recorded() {
     assert_eq!(cloned.found(), [vec![], vec![MAIN.to_owned()]]);
 }
 
-/// The daemon in which the end could not be recorded serves its clients too. The remote is not trusted
-/// while the agent still runs.
+/// The remote is not trusted while the agent still runs.
 #[test]
 fn a_pull_before_a_kept_end_is_recorded_needs_nobody_once_the_agent_has_ended() {
     for still_runs in [false, true] {
@@ -359,7 +346,6 @@ fn a_pull_before_a_kept_end_is_recorded_needs_nobody_once_the_agent_has_ended() 
         let environment = &cloned.environment;
         let recorded =
             in_runtime(|| record_kept_end(nook, project, &git_dir, store, &task, environment));
-        // Before anything can fail, so that nothing is left of the test.
         let _ = agent.kill();
         agent.wait().unwrap();
 

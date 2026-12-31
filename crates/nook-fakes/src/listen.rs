@@ -18,8 +18,8 @@ use crate::wait::Test;
 
 const ANY_PORT: &str = "127.0.0.1:0";
 
-/// `listen <test> <sshd> <config> <log> <file for the port>`: passes on the bytes of each connection.
-/// Once it is gone, so is every `ssh` and `sshd`. It ends with the script, also if something kills that.
+/// The arguments are `<test> <sshd> <config> <log> <file for the port>`. Once this is gone, so is
+/// every `ssh` and `sshd`. It ends with the script, also if something kills that.
 pub(crate) fn run(args: &[String]) {
     let [script, sshd, config, log, port] = args else {
         fail("listen needs the script, sshd, its configuration, a log, and a file for the port");
@@ -74,7 +74,7 @@ fn serve(client: &TcpStream, mut sshd: Command) -> io::Result<()> {
     child.wait().map(drop)
 }
 
-/// Passes on what `from` says until one of both has ended, and ends both then.
+/// Once one of both has ended, the other is ended too.
 fn pass_on(mut from: &TcpStream, mut to: &TcpStream) {
     let _ = io::copy(&mut from, &mut to);
     for end in [from, to] {

@@ -24,19 +24,16 @@ async fn a_second_daemon_on_the_same_directory_is_refused() {
         Daemon::start(&nook).await,
         Err(Error::DaemonAlreadyRunning { .. })
     ));
-    // The one that was refused leaves the process ID of the first in the file.
     let holder = std::fs::read_to_string(nook.daemon_lock()).unwrap();
     assert_eq!(holder, format!("{}\n", std::process::id()));
     let lock = std::fs::metadata(nook.daemon_lock()).unwrap();
     assert_eq!(lock.permissions().mode() & 0o777, 0o600);
 
-    // Releasing the lock is checked across processes, in the CLI tests. Here
-    // another test thread may fork a child that briefly holds a copy of
-    // the descriptor, which would make a release check flaky.
+    // That the lock is free now is checked in the CLI tests. Here another test thread may fork a
+    // child that briefly holds a copy of the descriptor.
     drop(first);
 }
 
-/// Nobody asks for it, and no client is there.
 #[tokio::test]
 async fn a_daemon_looks_again_at_what_the_system_did_not_say_at_its_start() {
     let home = TempHome::new();

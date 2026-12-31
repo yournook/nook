@@ -1,5 +1,3 @@
-//! A daemon that a test answers for.
-
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::Arc;
@@ -21,14 +19,13 @@ pub(crate) struct FakeDaemon {
 }
 
 impl FakeDaemon {
-    /// Answers each request with what `answer` gives. It closes the connection if that is
-    /// nothing.
+    /// Closes the connection if `answer` gives nothing.
     pub(crate) fn start(answer: impl FnMut(Request) -> Option<Response> + Send + 'static) -> Self {
         Self::greeting(welcome(), answer)
     }
 
-    /// One of an older version, which only refuses the handshake. It does not stop then, so
-    /// that a test can count the handshakes.
+    /// It only refuses the handshake, and does not stop then, so that a test can count the
+    /// handshakes.
     pub(crate) fn of_another_version() -> Self {
         Self::greeting(of_another_version(), |_| None)
     }
@@ -57,18 +54,15 @@ impl FakeDaemon {
         }
     }
 
-    /// The way to it, as the only machine.
     pub(crate) fn accesses(&self) -> Accesses {
         Accesses::from([(MachineId::FIRST, self.access.clone())])
     }
 
-    /// How many connections there were.
     pub(crate) fn connections(&self) -> usize {
         self.connections.load(Ordering::SeqCst)
     }
 }
 
-/// What a daemon of this version answers to the handshake.
 pub(crate) fn welcome() -> Response {
     Response::Welcome {
         protocol: PROTOCOL_VERSION,
@@ -76,7 +70,7 @@ pub(crate) fn welcome() -> Response {
     }
 }
 
-/// What an idle daemon of an older version answers to the handshake.
+/// From an idle daemon of an older version.
 pub(crate) fn of_another_version() -> Response {
     let code = ErrorCode::VersionMismatch {
         daemon_protocol: PROTOCOL_VERSION - 1,
@@ -86,7 +80,6 @@ pub(crate) fn of_another_version() -> Response {
     Response::error(code, "another version")
 }
 
-/// Answers the handshake on `stream` with `greeting`, and nothing after it.
 pub(crate) fn greet(stream: UnixStream, greeting: &Response) {
     serve(stream, greeting, &mut |_| None);
 }

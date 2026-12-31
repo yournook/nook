@@ -1,12 +1,11 @@
 //! Stopping what a task left running, before its worktree goes.
 //!
-//! A process is of a task if a step named it when it ended and it still has the same ID and
-//! start time, or if its environment names the task and its worktree. It is stopped only if it
-//! also works in the worktree or in the directory for the temporary files of the task. A server
-//! that is shared by everything of the user, such as that of sccache or the daemon of Gradle,
-//! has the environment of the task that happened to start it, and works elsewhere. While such a
-//! process goes on, it needs the directory for the temporary files of the task, which is its
-//! `TMPDIR`. The details are in `docs/platform-behavior.md`, section 19.
+//! A process is of a task if a step named it when it ended and it still has the same ID and start
+//! time, or if its environment names the task and its worktree. It is stopped only if it also works
+//! in the worktree or in the directory for the temporary files of the task. A server that
+//! everything of the user shares, such as that of sccache, has the environment of the task that
+//! happened to start it, and works elsewhere. While it goes on, it needs the `TMPDIR` of the task.
+//! The details are in `docs/platform-behavior.md`, section 19.
 
 use std::collections::HashMap;
 use std::io;
@@ -24,22 +23,19 @@ use crate::system::supervisor::{GRACE, KILL_DEADLINE};
 use nook_protocol::event::LeftProcess;
 use nook_protocol::task::{Task, TaskId};
 
-/// Looking takes some milliseconds.
 const POLL: Duration = Duration::from_millis(50);
 
-/// How often is asked where a process works if the system does not say so. Linux does not for a
-/// moment while the process starts another program with `exec`.
+/// Linux does not say where a process works for a moment, while it starts another program.
 const ASK_LIMIT: usize = 3;
 
-/// What stands between two variables in the environment of a [`Running`].
+/// Between two variables in the environment of a [`Running`].
 const SEPARATOR: char = if cfg!(target_os = "linux") { '\0' } else { ' ' };
 
-/// A process that runs now.
 pub(super) struct Running {
     pub(super) process: LeftProcess,
-    /// As far as the system shows it, or nothing. macOS shows none for its own programs, and no
-    /// system shows that of another user. That of any process can be missing for a moment, while it
-    /// starts another program with `exec` or is ending.
+    /// Empty if the system does not show it. macOS shows none for its own programs, and no system
+    /// shows that of another user. Any can be missing for a moment, while the process starts
+    /// another program or is ending.
     pub(super) environment: String,
 }
 
@@ -52,9 +48,7 @@ struct Told {
 
 #[derive(Clone, Copy)]
 struct Limits {
-    /// After SIGTERM.
     grace: Duration,
-    /// After SIGKILL.
     kill: Duration,
 }
 
@@ -63,10 +57,9 @@ const LIMITS: Limits = Limits {
     kill: KILL_DEADLINE,
 };
 
-/// The task, or the [lead](crate::run::lead) of a project.
 #[derive(Debug, Clone)]
 pub(crate) struct Owner {
-    /// Without a task, no environment proves anything, and only what is `named` does.
+    /// Without a task, only what is `named` proves anything.
     id: Option<TaskId>,
     worktree: PathBuf,
     places: [PathBuf; 2],
@@ -74,11 +67,10 @@ pub(crate) struct Owner {
 }
 
 /// Stops every process that provably belongs to `task` and works in its worktree or in `temporary`,
-/// the directory for its temporary files, and waits until they are gone. The others that belong to
-/// it may serve somebody else by now, so they go on, and the log names them. So does one of which
-/// the system does not say where it works. Returns those that go on.
+/// and waits until they are gone. Returns the others that belong to it, which go on because they
+/// may serve somebody else by now. So does one of which the system does not say where it works.
 ///
-/// Must be called when no step of the task runs. They have `named` these when they ended.
+/// Must be called when no step of the task runs. The steps have `named` these when they ended.
 pub(crate) async fn stop(
     task: &Task,
     temporary: &Path,
@@ -101,15 +93,14 @@ pub(crate) async fn stop(
     Ok(going_on)
 }
 
-/// Not only the same ID, which another process can get later. The command does not count, because a
-/// process can change it.
+/// Another process can get the same ID later. The command does not count, because a process can
+/// change it.
 pub(crate) fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
     one.pid == other.pid && one.started.is_some() && one.started == other.started
 }
 
-/// Waits before the processes are listed again, which has failed with `error`. That can last a
-/// moment, such as while too many files are open. Fails with `error` if none of `told` has time
-/// left to end, also if nothing was told yet.
+/// Listing the processes can fail for a moment, such as while too many files are open. Fails with
+/// `error` if none of `told` has time left to end, also if nothing was told yet.
 async fn look_again(error: io::Error, told: &[Told], limits: Limits) -> io::Result<()> {
     let Limits { grace, kill } = limits;
     if !told.iter().any(|told| told.at.elapsed() < grace + kill) {
@@ -138,27 +129,23 @@ impl Owner {
         self.named.iter().all(|named| named.started.is_some())
     }
 
-    /// Wherever it works.
     pub(crate) async fn has_any(&self) -> io::Result<bool> {
         Ok(running().await?.iter().any(|running| self.owns(running)))
     }
 
-    /// Asks the processes that work in the places of the task to end, and kills each one that still
-    /// runs after the time in `limits`. Returns the others that belong to the task, which go on.
+    /// Returns the processes that belong to the task and go on, because they work elsewhere.
     ///
-    /// A process can start while others are ending. It is asked too, unless so much time has passed
-    /// since the first signal that this has to end. The time before does not count, because it can
-    /// take longer to find the processes than they have to end. Whatever was asked is killed before
-    /// this gives up. Only if the processes cannot be listed for all that time, it is not, because
-    /// its ID can be that of another process by then.
+    /// A process that starts while others are ending is asked to end too, unless so much time has
+    /// passed since the first signal that this has to end. Whatever was asked is killed before this
+    /// gives up. Only if the processes cannot be listed for all that time, it is not, because its
+    /// ID can be that of another process by then.
     ///
-    /// Each process can also have ended before it is asked, while new ones start, such as those of
-    /// a loop. This then gives up after pauses that are as long in all. How long the looks take
-    /// does not count here either.
+    /// If each process has ended before it is asked, while new ones start, such as those of a loop,
+    /// this gives up after pauses that are as long in all. How long the looks take does not count.
     ///
-    /// `working_dirs` is asked about each process when it is first seen, and once more before it is
-    /// killed, because a daemon starts where its parent works and goes elsewhere a moment later.
-    /// Not more often, because it can take long.
+    /// `working_dirs` can take long. It is asked when a process is first seen, and once more before
+    /// it is killed, because a daemon starts where its parent works and goes elsewhere a moment
+    /// later.
     async fn stop(
         &self,
         limits: Limits,
@@ -210,8 +197,8 @@ impl Owner {
             if !to_kill.is_empty() {
                 self.ask_again(&mut seen, to_kill, &working_dirs).await;
             }
-            // To ask where they work can have taken long, and another process can have got the ID
-            // of one that has ended meanwhile.
+            // Asking where they work can have taken long, and another process can have got the ID
+            // of one that has ended.
             let now = match running().await {
                 Ok(now) => now,
                 Err(error) => {
@@ -233,7 +220,6 @@ impl Owner {
                     ?signal,
                     "stopping what is left"
                 );
-                // It can have ended just now.
                 let _ = Pid::from_raw(pid.cast_signed()).map(|pid| kill_process(pid, signal));
                 let at = Instant::now();
                 first_signal.get_or_insert(at);
@@ -258,10 +244,9 @@ impl Owner {
         }
     }
 
-    /// Those that work in the places of the task, and the others, also if the system does not say
-    /// where one works. `seen` has those about which `working_dirs` was asked, and whether they
-    /// work in the places. They stay processes of the task until they have ended, also if their
-    /// environment does not say so any more.
+    /// Those that work in the places of the task, and the others. `seen` has those about which
+    /// `working_dirs` was asked, and whether they work in the places. They stay processes of the
+    /// task until they have ended, also if their environment does not say so any more.
     async fn processes(
         &self,
         seen: &mut Vec<(LeftProcess, bool)>,
@@ -307,8 +292,6 @@ impl Owner {
         }
     }
 
-    /// By ID, without those of which the system does not say where they work, also when it is asked
-    /// again.
     async fn which_are_here(
         &self,
         mut ids: Vec<u32>,
@@ -336,8 +319,7 @@ impl Owner {
         dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
     }
 
-    /// Whether the process has the ID of a named one, but provably started at another time. So the
-    /// named one has ended, and its ID was given out again.
+    /// The named process has ended then, and its ID was given out again.
     pub(super) fn is_after_a_named_one(&self, running: &LeftProcess) -> bool {
         self.named.iter().any(|named| {
             let starts = named.started.as_ref().zip(running.started.as_ref());
@@ -351,7 +333,7 @@ impl Owner {
             environment,
         } = running;
         let is_named = self.named.iter().any(|named| is_same(named, process));
-        // Nothing is in an empty one. A look asks this of every process for each closed task.
+        // Faster, because a look asks this of every process for each closed task.
         if is_named || environment.is_empty() {
             return is_named;
         }
@@ -366,7 +348,6 @@ impl Owner {
     }
 }
 
-/// Without those that have exited.
 #[cfg(target_os = "linux")]
 pub(super) async fn running() -> io::Result<Vec<Running>> {
     let list = || -> io::Result<Vec<Running>> {
@@ -374,7 +355,7 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
         let running = ids
             .filter_map(with_environment)
             .map(|(process, environment)| {
-                // A process is listed also if this cannot be read, or it would count as ended.
+                // A process without an environment is listed too, or it would count as ended.
                 let environment = environment.unwrap_or_default();
                 Running {
                     process,
@@ -383,12 +364,11 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
             });
         Ok(running.collect())
     };
-    // On a thread of its own, because a read can hang, and whoever waits has to be able to give up.
+    // A read can hang, and whoever waits has to be able to give up.
     let listed = tokio::task::spawn_blocking(list).await;
     listed.expect("listing the processes does not panic")
 }
 
-/// `None` if the process has exited.
 #[cfg(target_os = "linux")]
 pub(super) fn with_environment(id: i32) -> Option<(LeftProcess, io::Result<String>)> {
     // First, so that a process that gets the ID now is not taken for the one with this environment.
@@ -398,7 +378,6 @@ pub(super) fn with_environment(id: i32) -> Option<(LeftProcess, io::Result<Strin
     Some((process, environment))
 }
 
-/// By ID, without those that cannot be read.
 #[cfg(target_os = "linux")]
 pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
     use std::ffi::OsStr;

@@ -1,4 +1,4 @@
-//! A gate passed, but it ran no test, for example because a filter in its command matches none.
+//! A gate ran no test, for example because a filter in the command matches none.
 
 use nook_protocol::event::{Signal, SignalKind, Subject};
 

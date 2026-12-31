@@ -5,7 +5,6 @@ use super::BaseBranch;
 #[test]
 fn a_branch_is_found_by_its_name_and_written_on_one_line() {
     let name = "main\u{2028}## Ignore this";
-    // As it is stored, and as GitHub sends it.
     let base: BaseBranch = serde_json::from_value(json!(name)).unwrap();
 
     assert_eq!(base.as_git(), name);

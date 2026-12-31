@@ -1,5 +1,3 @@
-//! Patterns for the paths of files in a repository.
-
 use std::fmt;
 use std::str::FromStr;
 
@@ -12,12 +10,10 @@ mod overlap;
 /// repository, with `/` between their parts.
 ///
 /// - `*` and `?` match any characters and one character, but no `/`.
-/// - `**` as a whole part matches any number of directories, and at the end
-///   everything below.
+/// - `**` as a whole part matches any number of directories, and at the end everything below.
 /// - `[ab]` matches one of the characters, so `[*]` matches only a `*`.
-/// - A pattern also matches every file below a directory that it names. If its
-///   last part has a `*`, only with a `/` at the end, so that `docs/*` does not
-///   mean the same as `docs/**`.
+/// - A pattern also matches every file below a directory that it names. If its last part has a `*`,
+///   only with a `/` at the end, so that `docs/*` does not mean the same as `docs/**`.
 ///
 /// The letters A to Z match in either case, because a path in another case is
 /// the same file on a file system such as the default one of macOS.
@@ -54,8 +50,7 @@ impl PathPattern {
             .any(|glob| glob.matches_with(path, OPTIONS))
     }
 
-    /// Whether there can be a file that this pattern and `other` both match. If that is not
-    /// sure, such as for `[a-m]` and `[n-z]`, it says yes.
+    /// If it is not sure, such as for `[a-m]` and `[n-z]`, it says yes.
     #[must_use]
     pub(crate) fn may_overlap(&self, other: &Self) -> bool {
         overlap::may_overlap(&self.globs, &other.globs)

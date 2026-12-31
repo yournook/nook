@@ -1,9 +1,8 @@
-//! What the history of a task shows for each event. They protect
-//! `docs/task-history.md#what-the-entries-say`.
+//! These tests protect `docs/task-history.md#what-the-entries-say`.
 
 use super::What;
 
-/// The words and the signs were agreed on in #478, and the terminal UI shows the same ones.
+/// The words and the signs were agreed on in #478.
 #[test]
 fn each_entry_has_its_sign_and_word() {
     let cases = [

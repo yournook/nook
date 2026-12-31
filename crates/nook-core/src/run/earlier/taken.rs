@@ -1,16 +1,12 @@
-//! Which of the recorded starts the branch of a task has, and which commits of the earlier tasks
-//! belong to that one.
-//!
 //! Several starts can be recorded: one for each run that was about to make the branch, and one for
-//! each update, whether the branch got it or not. There is one rule for all of them. The [`newest`]
-//! start that the branch has counts, with exactly the tasks that were recorded with it. History
-//! decides what is newer, and never the order in which the starts were recorded, unless neither of
-//! two has the other.
+//! each update, whether the branch got it or not. The [`newest`] start that the branch has counts,
+//! with exactly the tasks that were recorded with it. History decides what is newer, and never the
+//! order in which the starts were recorded, unless neither of two has the other.
 //!
 //! An agent can also merge a newer commit of an earlier task by itself. That is the start then, but
-//! only if it has everything that the start had. Otherwise no commit has both, and the start stays.
-//! Each task is at the newest of its commits whose changes the start has. So a task whose newer
-//! commit the branch has and the start does not is still behind, and an update corrects that.
+//! only if it has everything that the start had. Each task is at the newest of its commits whose
+//! changes the start has. So a task whose newer commit the branch has and the start does not is
+//! still behind, and an update corrects that.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,10 +19,6 @@ use crate::repository::bases::{Bases, has_commit, heads, is_ancestor};
 use crate::repository::git::git;
 use crate::repository::task_git::TaskGit;
 
-/// What the branch of `task` is built on by now, if that is something else than what is recorded:
-/// `start` and the earlier tasks of `task`. That is so after an update, and if an agent merged
-/// newer changes, also if that merge is not committed yet. `commits` has the commit of every task
-/// now.
 pub(crate) fn taken_since(
     git: &TaskGit,
     task: &Task,
@@ -36,9 +28,8 @@ pub(crate) fn taken_since(
 ) -> Result<Option<BuiltOn>, Error> {
     let recorded = task.built_on(start);
     if recorded.of.is_empty() && history.offered.is_empty() {
-        // Whatever the branch has, there is only one start, and no task whose commit could be
-        // newer. But nothing else looks at each commit since the start, and one that is missing or
-        // damaged must not pass.
+        // There is only one start here. But nothing else looks at each commit since the start, and
+        // one that is missing or damaged must not pass.
         if git.git(["cat-file", "-e", start]).succeeds()? {
             // `merge-base` says nothing about it before Git 2.45.
             let since = format!("{start}..HEAD");
@@ -51,13 +42,12 @@ pub(crate) fn taken_since(
     let heads: Vec<&str> = heads.lines().collect();
     let built_on: Vec<_> = std::iter::once(&recorded).chain(&history.offered).collect();
     let starts: Vec<_> = built_on.iter().map(|it| it.start.as_str()).collect();
-    // A branch that the agent moved elsewhere has none of them.
     let built_on = built_on[newest(repo, &starts, &heads)?.unwrap_or_default()];
 
     let now = |taken: &Taken| commits.get(&taken.task).cloned().flatten();
     let mut merged = Bases::default();
     for now in built_on.of.iter().filter_map(now) {
-        // One that the start has already may be a commit from before it.
+        // A commit that the start has may be from before it.
         if is_in(repo, &now, &heads)? && !is_in(repo, &now, &[&built_on.start])? {
             merged.add(Some(now));
         }
@@ -77,8 +67,7 @@ pub(crate) fn taken_since(
     Ok(Some(found).filter(|found| *found != recorded))
 }
 
-/// The one that was `taken` with the start `before`, or the one that the task has `now`, if that is
-/// newer.
+/// Returns the commit that was `taken`, or the one that the task has `now`, if that is newer.
 fn commit_in(
     repo: &Path,
     start: &str,
@@ -95,8 +84,8 @@ fn commit_in(
         return Ok(taken.commit.clone());
     }
     let mut known: Vec<&str> = taken.commit.as_deref().into_iter().chain([&*now]).collect();
-    // The last one counts if neither was made on top of the other. If the start had both before,
-    // it was made with the one that was taken, and the task went back to the other one.
+    // The last commit counts if neither was made on top of the other. If the start had both before,
+    // the task went back to the one that was not taken.
     if is_in(repo, &now, &[before])? {
         known.reverse();
     }
@@ -107,9 +96,8 @@ fn commit_in(
     }))
 }
 
-/// Whether `start` has the changes of `commit`, which is in its history. That is not so if a merge
-/// in between left them out, as an update does that takes away what an earlier task gave up.
-/// `before` is a commit of the same task whose changes `start` has, if there is one.
+/// A merge in between can have left the changes out, as an update does that takes away what an
+/// earlier task gave up. `before` is a commit of the same task whose changes `start` has.
 pub(super) fn keeps_changes_of(
     repo: &Path,
     start: &str,
@@ -117,14 +105,14 @@ pub(super) fn keeps_changes_of(
     before: Option<&str>,
 ) -> Result<bool, Error> {
     // With a path, Git follows only the parent of a merge that has the same files as the merge. It
-    // leaves out a commit that changed nothing, so the last one that did stands for `commit`.
+    // leaves out a commit that changed nothing.
     let last = git(repo, ["rev-list", "-1", commit, "--", "."]).text()?;
     let kept = git(repo, ["rev-list", start, "--", "."]).text()?;
     if kept.lines().any(|kept| kept == last.trim()) {
         return Ok(true);
     }
     // Git also leaves out a commit whose changes the other parent of a merge had already, such as
-    // from a cherry-pick. Then the files that it changed are the same.
+    // from a cherry-pick.
     let Some(before) = before else {
         return Ok(false);
     };
@@ -137,8 +125,7 @@ pub(super) fn keeps_changes_of(
     Ok(!changed.iter().any(|path| others.contains(path)))
 }
 
-/// The place in `commits` of the newest one that one of `heads` has: none of the others that they
-/// have was made on top of it. If that is so for several, it is the last of those.
+/// Returns the place in `commits`. If none was made on top of the others, it is the last one.
 pub(crate) fn newest(
     repo: &Path,
     commits: &[&str],
@@ -150,7 +137,6 @@ pub(crate) fn newest(
             found.push((place, commit));
         }
     }
-    // Nothing can be newer than the only one.
     if let [] | [_] = found[..] {
         return Ok(found.first().map(|(place, _)| *place));
     }

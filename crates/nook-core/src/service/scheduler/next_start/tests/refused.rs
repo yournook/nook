@@ -1,5 +1,4 @@
-//! What refuses a retry or a resume by a person of a task that has ended. The task is only recorded,
-//! and its worktree is there.
+//! The task is only recorded, and its worktree is there.
 
 use std::thread;
 
@@ -14,10 +13,8 @@ const SETTINGS: &str = "[pull_request]\nauto = false\n\
      [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"true\"\n\
      args = [\"{prompt}\"]\ninteractive_args = [\"{prompt}\"]\n";
 
-/// The text that each task was created with.
 const FIRST: &str = "a prompt";
 
-/// What a person asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Asks {
     Retry,
@@ -27,14 +24,11 @@ enum Asks {
 
 const ALL: &[Asks] = &[Asks::Retry, Asks::Resume, Asks::ResumeOrRetry];
 
-/// What is wrong.
 #[derive(Debug, Clone, Copy)]
 enum Broken {
     Nothing,
-    /// The first text in the settings of the project is the second one.
     Settings(&'static str, &'static str),
     OldGit,
-    /// The file with the accounts has this text.
     Accounts(&'static str),
     AnotherBranch,
     BranchGone,
@@ -45,7 +39,6 @@ enum Broken {
     Closed,
 }
 
-/// A task that has ended.
 struct Ended {
     app: App,
     id: TaskId,
@@ -93,7 +86,6 @@ impl Ended {
                 symlink(&record, &record).unwrap();
             }
             Broken::RecordGone | Broken::RecordUnreadable => {
-                // There is none anymore, or only the link.
                 let _ = fs::remove_file(&record);
                 fs::write(record, "{\"type\":\"user\"}\n").unwrap();
             }
@@ -121,7 +113,6 @@ impl Ended {
         }
     }
 
-    /// Checks that `asks` is refused, and that nothing changed. Returns why.
     async fn why_refused(&self, asks: Asks, prompt: Option<&str>, agent: Option<&str>) -> String {
         let events = || self.app.open_store().events(self.id).unwrap();
         let before = events();
@@ -133,7 +124,6 @@ impl Ended {
 }
 
 impl App {
-    /// With the [`SETTINGS`] and the [`ACCOUNT`].
     fn with_account() -> Self {
         let app = Self::new(SETTINGS);
         let id = AccountId::try_from("0000000a".to_owned()).unwrap();
@@ -146,7 +136,6 @@ impl App {
         self.home.path().join(format!("record-{id}.jsonl"))
     }
 
-    /// A task whose agent failed in a conversation.
     fn record_ended(&self) -> TaskId {
         let mut store = self.open_store();
         let task = store.create_task(|id| TaskCreated {
@@ -224,8 +213,6 @@ async fn ask(
     }
 }
 
-/// What a retry and a resume refuse: what is wrong, what the person asks for with which prompt
-/// and agent, and what the refusal says.
 type Refusal = (
     Broken,
     &'static [Asks],
@@ -309,7 +296,6 @@ async fn a_retry_and_a_resume_are_refused_without_a_change_and_say_why() {
     }
 }
 
-/// So that nothing else was the reason in the list above.
 #[tokio::test]
 async fn without_a_reason_nothing_is_refused() {
     for &asks in ALL {
@@ -319,7 +305,7 @@ async fn without_a_reason_nothing_is_refused() {
     }
 }
 
-/// Git can hang, and everybody else needs that lock, also the daemon to stop.
+/// Git can hang, and the daemon needs that lock to stop.
 #[tokio::test]
 async fn the_settings_are_read_before_the_running_tasks_are_locked() {
     for &asks in ALL {
@@ -332,20 +318,17 @@ async fn the_settings_are_read_before_the_running_tasks_are_locked() {
             let id = ended.id;
             move || runtime.block_on(ask(&scheduler, project, id, asks, (None, None)))
         });
-        // It is taken after they were read.
         let lock = app.nook.project_lock(&app.project);
         wait_until(DEADLINE, || {
             let is_taken = ProjectLock::try_acquire(&lock).unwrap().is_none();
             is_taken.then_some(()).ok_or("not taken")
         });
-        // Whoever reads them from now on fails.
         ended.set(Broken::Settings("[pull_request]", "[pull_request"), true);
         drop(locked);
         asked.join().unwrap().unwrap();
     }
 }
 
-/// Such a task starts by itself.
 #[tokio::test]
 async fn a_task_whose_automatic_retry_waits_in_the_queue_is_refused() {
     let Ended { app, id } = Ended::new();

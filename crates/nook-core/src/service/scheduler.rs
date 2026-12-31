@@ -1,39 +1,14 @@
 //! Starting tasks within the limits that the user has set.
 //!
-//! At most `max_parallel` tasks of a project are active, that is Preparing,
-//! Running, or Verifying. The rest wait in Queued and start in the order that
-//! [`crate::records::queue`] says. A conversation takes no slot and waits for none, because the
-//! user is there. A task that needs others waits in Waiting until they are done, see
-//! [`nook_protocol::dependency`], and is queued then. The event store is the only record of all
-//! this, so a restarted daemon goes on from it.
+//! The event store is the only record of all this, so a restarted daemon goes on from it. The
+//! scheduler only wakes the waiting clients and passes an interruption to the step that runs. If
+//! the store fails for a while, for example on a full disk, the end of a task and the start of the
+//! next one are tried again until it works.
 //!
-//! Other limits hold a task back although a slot is free, see [`crate::records::hold`]. One of them
-//! counts over all projects, which share the slots as `share.rs` says.
-//!
-//! When a task ends or is approved, the scheduler starts queued tasks until one of the limits
-//! is reached again. They are read from both `nook.toml` files each time, so a
-//! change takes effect without a restart. After a lower limit, the tasks that run go on,
-//! and none starts until there are fewer. In a project that the user stopped, none starts at
-//! all, see [`crate::records::stop`].
-//!
-//! At most one exclusive check runs at a time, over the tasks of every project. The
-//! others wait in the order in which they got there, see [`crate::system::exclusive`], and
-//! their tasks keep their slots.
-//!
-//! A client can wait until a task has ended and can interrupt one. The state in
-//! the event store decides both; the scheduler only wakes the waiting clients
-//! and passes the interruption to the step that runs.
-//!
-//! A task that failed can start again by itself, see `next_start.rs`. The checks that an earlier
-//! daemon left run again, see `check_again.rs`.
-//!
-//! A task that has passed is pushed and gets its pull request, see `push.rs`. The pull
-//! requests of the tasks are followed on GitHub, see `follow.rs`, and merged or closed there
-//! when the user says so, see `end.rs`.
-//!
-//! The event store can fail for a while, for example on a full disk. The end of
-//! a task and the start of the next one are then tried again until the store
-//! works, and a waiting client keeps waiting.
+//! The limits are read from both `nook.toml` files each time, so a change takes effect without a
+//! restart. A conversation takes no slot and waits for none, because the user is there. At most one
+//! exclusive check runs at a time, over the tasks of every project, and the tasks of the others
+//! keep their slots.
 
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;
@@ -126,7 +101,6 @@ mod timeline;
 mod unclear;
 mod update;
 
-/// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
@@ -137,51 +111,34 @@ struct Inner {
     nook: NookDir,
     supervisor: Arc<Supervisor>,
     environment: Environment,
-    /// Where the exclusive checks of every project wait for their turn.
     line: Line,
-    /// Where the agents ask before each operation.
     hooks: Hooks,
-    /// Says with which account an agent works.
     accounts: Accounts,
-    /// The tasks that are running, or `None` once closed. Locked while a task
-    /// is started, so that no task becomes active after the close.
+    /// `None` once closed. Locked while a task is started, so that no task becomes active after the
+    /// close.
     running: Mutex<Option<Running>>,
-    /// The leads of the projects, which are no tasks.
     leads: Leads,
-    /// Changes whenever a task has ended.
     ended: watch::Sender<()>,
-    /// Changes whenever a client has changed the projects or their groups.
     projects_changed: watch::Sender<()>,
-    /// The event stores, which signal every event recorded in any project.
     stores: Stores,
-    /// Who reads a worktree for a person at the moment.
     looks: Mutex<by_hand::Looks>,
-    /// Wakes the one that follows the pull requests and the issues, after a push and after a
-    /// person agreed to an issue.
+    /// Wakes the loop that follows the pull requests and the issues.
     pushed: Notify,
-    /// Wakes the one that pushes the tasks: one may have passed, or a push is over.
     to_push: Notify,
-    /// Wakes the one that starts tasks by itself: one may have failed, or a project started.
     to_start: Notify,
-    /// Wakes the one that looks for what tasks left behind, after a task was closed.
     closed: Notify,
-    /// Locked while worktrees of closed tasks are deleted. Whoever needs the room waits for that.
+    /// Locked while worktrees of closed tasks are deleted.
     deleting: Mutex<()>,
-    /// What the machine lacks for the tasks that wait. What is said of the queued ones changes only
-    /// while `running` is locked.
+    /// What it says of the queued tasks changes only while `running` is locked.
     held: watch::Sender<Held>,
-    /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
-    /// Locked while the issues of a project are read and its tasks follow them, so that a
-    /// client and the one that follows GitHub do not make two tasks of one issue.
+    /// Locked while the issues of a project are read, so that a client and the loop that follows
+    /// GitHub do not make two tasks of one issue.
     issues: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
-    /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
-    /// The merged tasks that could not be closed.
     unclosed: watch::Sender<Unclosed>,
-    /// Why nobody can tell whether these projects have tasks, as the log says it, see `unclear.rs`.
+    /// Why nobody can tell whether a project has tasks, see `unclear.rs`.
     unclear: Mutex<HashMap<ProjectName, String>>,
-    /// The projects whose queued tasks are still to be started.
     passed_over: passed_over::PassedOver,
 }
 
@@ -189,33 +146,26 @@ struct Inner {
 struct Running {
     tasks: JoinSet<()>,
     controls: HashMap<(ProjectName, TaskId), Controls>,
-    /// The project of every clean and drop that is going on. No queued task of it
-    /// starts meanwhile, because its worktree may be removed.
+    /// No queued task of a project in here starts, because the clean or drop that is going on may
+    /// remove its worktree.
     closing: Vec<ProjectName>,
-    /// The tasks that are being pushed, so that no two requests open a pull request
-    /// for the same one.
+    /// Keeps two requests from opening a pull request for the same task.
     pushing: HashSet<(ProjectName, TaskId)>,
     /// The projects that have started a task in a slot, the last one at the end.
     turns: Vec<ProjectName>,
 }
 
-/// What reaches a task that is running.
 #[derive(Debug)]
 struct Controls {
     interruption: Interruption,
-    /// The terminal of the agent, which is never used if the task is not
-    /// interactive.
+    /// The terminal is never used if the task is not interactive.
     terminal: Terminal,
-    /// What the agent of a conversation has changed so far.
     changes: changes::Shared,
-    /// Whether the run counts for the limits of tasks that run at once, which that of a
-    /// conversation does not.
+    /// `false` for a conversation.
     takes_slot: bool,
-    /// Counts the run as one that works, see [`crate::system::room`].
     _work: crate::system::room::Work,
 }
 
-/// Keeps the queued tasks of a project from starting until it is dropped.
 struct QueuePause<'a> {
     scheduler: &'a Scheduler,
     project: &'a ProjectName,
@@ -241,9 +191,7 @@ impl Drop for QueuePause<'_> {
 }
 
 impl Running {
-    /// Runs `task`, which is Preparing, Running for a conversation, or Verifying for its checks
-    /// alone, on `scheduler` with `loaded`, the project and its configuration as they
-    /// were just read.
+    /// `task` is Preparing, Running for a conversation, or Verifying for its checks alone.
     fn start(
         &mut self,
         scheduler: &Scheduler,
@@ -264,7 +212,6 @@ impl Running {
         self.tasks.spawn(run);
     }
 
-    /// Makes the active `task` one that a client can reach. Returns the other side of its controls.
     fn control(
         &mut self,
         scheduler: &Scheduler,
@@ -287,8 +234,6 @@ impl Running {
 }
 
 impl Scheduler {
-    /// A scheduler that has started nothing. `environment` is the one that the
-    /// `[env]` of each project is applied to.
     #[must_use]
     pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
         let stores = Stores::new(nook.clone());
@@ -332,8 +277,7 @@ impl Scheduler {
         &self.0.supervisor
     }
 
-    /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
-    /// [`Running::start`], and `short` as for [`Running::limits`]. Returns it [`as_requested`].
+    /// Returns the task [`as_requested`].
     fn start_requested(
         &self,
         running: &mut Running,
@@ -345,9 +289,8 @@ impl Scheduler {
         if !task.state.is_pending() {
             running.start(self, project, task.clone(), loaded);
         }
-        // Usually there is nothing to start. There is if a limit was raised or could not be
-        // read earlier, and the new task may then start too, or if the task was one of too
-        // many in Needs review.
+        // There is something to start if a limit was raised or could not be read earlier, and the
+        // new task may then start too, or if the task was one of too many in Needs review.
         let current = self
             .fill(running, store, project, (loaded, short))
             .and_then(|()| as_requested(store, &task));
@@ -362,12 +305,9 @@ impl Scheduler {
         })
     }
 
-    /// Waits until the task has ended, that is until it is Needs review,
-    /// Passed, Failed, Error, or closed, and returns it. Keeps waiting
-    /// while the event store cannot be read.
-    ///
-    /// By then, it is recorded where the run left the branch. So a commit that somebody makes once
-    /// this has returned is not taken for one of the run.
+    /// Keeps waiting while the event store cannot be read. When this returns, it is recorded where
+    /// the run left the branch, so a commit that somebody makes then is not taken for one of the
+    /// run.
     pub async fn wait(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Subscribed before the state is read, so that no end is missed.
@@ -387,7 +327,7 @@ impl Scheduler {
         Ok(task)
     }
 
-    /// Like [`wait`](Self::wait), but looks at the task only each time that `news` says something.
+    /// Looks at the task only each time that `news` says something.
     async fn until_ended(
         &self,
         project: &ProjectName,
@@ -403,8 +343,7 @@ impl Scheduler {
         self.first_end(project, id, task.state_event, news).await
     }
 
-    /// Waits for the first end of the task after the event `seq`. Nook can have started the task
-    /// again by the time that this looks.
+    /// Nook can have started the task again by the time that this looks for its end.
     async fn first_end(
         &self,
         project: &ProjectName,
@@ -425,7 +364,6 @@ impl Scheduler {
         }
     }
 
-    /// What `read` finds about a task that a client waits for, once the event store works.
     async fn read_awaited<T: Send + 'static>(
         &self,
         project: &ProjectName,
@@ -438,10 +376,6 @@ impl Scheduler {
             .await
     }
 
-    /// Tells those who wait that a task may have ended, and starts queued tasks,
-    /// because a slot may have become free during the pause, or one task fewer needs review.
-    /// An update before a push may have waited for that too.
-    ///
     /// What the task left behind is looked for only if `is_closed`. That takes a while, and a
     /// merged task that cannot be closed is tried again every minute.
     fn after_closing(&self, project: &ProjectName, is_closed: bool) {
@@ -453,12 +387,9 @@ impl Scheduler {
         self.start_queued_of_now(project);
     }
 
-    /// Takes the project lock once the run of task `id` that ended is over, and returns
-    /// it with what `check` returns under it.
-    ///
-    /// `check` refuses a task that has not ended. It is asked before the wait, so that a
-    /// refusal does not wait, and again after it, because another request may have
-    /// taken the lock first. Fails with [`Error::RunNotOver`] instead of waiting unless it `waits`.
+    /// `check` refuses a task that has not ended. It is asked before the wait, so that a refusal
+    /// does not wait, and again after it, because another request may have taken the lock first.
+    /// Fails with [`Error::RunNotOver`] instead of waiting unless it `waits`.
     ///
     /// The caller must not hold `running`.
     fn lock_when_over<T>(
@@ -484,12 +415,11 @@ impl Scheduler {
         }
     }
 
-    /// Waits until the run of task `id` that ended has let go of everything: its
-    /// interrupt, which is removed after the end is recorded, and its index, which
-    /// is deleted when its Git is dropped. Waits for nothing if no run is on.
+    /// Waits until the run has let go of everything: its interrupt, which is removed after the end
+    /// is recorded, and its index, which is deleted when its Git is dropped.
     ///
-    /// The caller must not hold `running`, nor the project lock, which the run takes
-    /// after its end is recorded.
+    /// The caller must not hold `running`, nor the project lock, which the run takes after its end
+    /// is recorded.
     fn wait_until_over(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         // Subscribed before the entry is looked for, so that no end is missed.
         let mut ended = self.0.ended.subscribe();
@@ -508,7 +438,6 @@ impl Scheduler {
         Ok(!running.controls.contains_key(&(project.clone(), id)))
     }
 
-    /// Runs an active task to its end, then gives its slot to the next.
     async fn run(
         self,
         project: ProjectName,
@@ -567,8 +496,7 @@ impl Scheduler {
         }
     }
 
-    /// Runs `task` and makes sure that it is not active afterwards. If the
-    /// event store fails, this takes until the store works again.
+    /// If the event store fails, this takes until the store works again.
     async fn run_to_end(
         &self,
         project: &ProjectName,
@@ -613,8 +541,8 @@ impl Scheduler {
         self.end_with_error((project, id), &error, failure).await
     }
 
-    /// Moves the task to Error because of `error`, unless it is not active. The log says `failure` if
-    /// that cannot be recorded, which is tried until the store works.
+    /// If the end cannot be recorded, the log says `failure`, and this tries it until the store
+    /// works.
     async fn end_with_error(
         &self,
         (project, id): (&ProjectName, TaskId),
@@ -631,7 +559,6 @@ impl Scheduler {
         .await
     }
 
-    /// Takes `task` through its steps, with what this scheduler has for them.
     async fn run_steps(
         &self,
         project: &ProjectName,
@@ -670,7 +597,6 @@ impl Scheduler {
         run.run(&mut store, task, host, changes).await
     }
 
-    /// Reads the store of `project` where it may block.
     pub(crate) async fn with_store<T: Send + 'static>(
         &self,
         project: &ProjectName,
@@ -679,8 +605,7 @@ impl Scheduler {
         with_store(&self.0.stores, project, |store| work(store)).await
     }
 
-    /// Does `work` on a thread where it may block, and returns what it returns. A request
-    /// leaves the async world here. A panic of `work` goes on in the caller.
+    /// A panic of `work` goes on in the caller.
     pub(crate) async fn blocking<T: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> T + Send + 'static,
@@ -697,14 +622,13 @@ impl Scheduler {
         lock.blocking_lock_owned()
     }
 
-    /// The store of `project`, which is empty and only to be read if there is no database. What can
-    /// come before the first task asks [`Stores::create`].
+    /// Without a database, the store is empty and only to be read. What can come before the first
+    /// task asks [`Stores::create`].
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {
         self.0.stores.open(project)
     }
 
-    /// Moves the task to Error because of `reason`, unless it is not active. `by_user` is
-    /// whether the user interrupted it.
+    /// `by_user` is whether the user interrupted it.
     fn record_error(
         &self,
         project: &ProjectName,
@@ -736,9 +660,7 @@ impl Scheduler {
         store.change_state(id, change).map(drop)
     }
 
-    /// Repeats `work` where it may block until it ends in anything but a failure
-    /// of the event store, and returns that. The log names `task` and says with
-    /// `failure` what did not work.
+    /// Repeats `work` until it ends in anything but a failure of the event store.
     async fn until_store_works<T: Send + 'static>(
         &self,
         task: TaskId,
@@ -764,8 +686,7 @@ impl Scheduler {
         }
     }
 
-    /// The number of tasks that are running, over all projects, and of the leads that
-    /// work, so of all that a stop of the daemon would interrupt.
+    /// Also counts the leads that work, so all that a stop of the daemon would interrupt.
     pub(crate) fn active_tasks(&self) -> u32 {
         let tasks = self.running().as_mut().map_or(0, |running| {
             while running.tasks.try_join_next().is_some() {}
@@ -774,8 +695,7 @@ impl Scheduler {
         tasks.saturating_add(self.0.leads.working())
     }
 
-    /// Starts no task and no lead from now on and returns the running ones. Dropping the
-    /// returned set aborts them.
+    /// Dropping the returned set aborts the running ones.
     pub(crate) fn close(&self) -> JoinSet<()> {
         let mut tasks = self.running().take().unwrap_or_default().tasks;
         let mut leads = self.0.leads.close();
@@ -796,9 +716,9 @@ impl Scheduler {
     }
 }
 
-/// The answer to whoever requested `task`. One that waited can have started by now. One that started
-/// at once is as it was then, because its first reason can have a warning for the person, and the
-/// next one takes its place at any moment.
+/// A task that waited can have started by now. One that started at once is returned as it was then,
+/// because its first reason can have a warning for the person, and the next one takes its place at
+/// any moment.
 fn as_requested(store: &EventStore, task: &Task) -> Result<Task, Error> {
     if task.state.is_pending() {
         store.task(task.id)

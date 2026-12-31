@@ -31,7 +31,6 @@ fn two_patterns_overlap_if_a_file_can_match_both() {
         ("v[12]/a", "v3/a", false),
         ("v[!12]/a", "v2/a", false),
         ("v[!12]/a", "v3/a", true),
-        // A directory whose name contains a glob character.
         ("app/[[]id[]]/**", "app/[[]id[]]/page.tsx", true),
         ("app/[[]id[]]/**", "app/users/**", false),
         // It is not sure, so it counts as one.
@@ -50,8 +49,7 @@ fn two_patterns_overlap_if_a_file_can_match_both() {
     }
 }
 
-/// Patterns of few letters, so that two of them often match the same path. Some texts
-/// are none.
+/// Few letters, so that two patterns often match the same path.
 fn pattern() -> impl Strategy<Value = String> {
     let part = prop_oneof![
         1 => Just("**".to_owned()),

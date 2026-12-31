@@ -21,20 +21,16 @@ fn other_kind() -> Kind {
     Kind::all().find(|other| *other != kind()).unwrap()
 }
 
-/// Accounts that never change.
 fn no_accounts() -> Accounts {
     Accounts::new(NookDir::new("/nonexistent"), Environment::default())
 }
 
-/// How long the fake answer takes.
 const ANSWER: Duration = Duration::from_secs(5);
 
 async fn settle() {
     sleep(Duration::from_millis(1)).await;
 }
 
-/// Runs `client` beside a meter whose answers take [`ANSWER`], with the number of
-/// times that it has asked.
 async fn with_meter(client: impl AsyncFnOnce(&Arc<Meter>, &Cell<u32>)) {
     let meter = Arc::new(Meter::new([kind()]));
     let asked = Cell::new(0);
@@ -85,7 +81,6 @@ async fn a_kind_that_does_not_answer_holds_no_other_up() {
         assert_eq!(usages[1].kind, quick);
         assert!(!usages[1].asking && usages[1].last_told().is_some());
 
-        // The one that is still being asked does not wake the other.
         sleep(INTERVAL / 2).await;
         assert_eq!(asked.get(), 1);
         meter.refresh();
@@ -332,8 +327,8 @@ fn failed(reason: &str) -> Finding {
     }
 }
 
-/// What a client sees of these findings, one after the other, and how long it was
-/// from each answer until the agent was asked again.
+/// What a client sees of the findings, and how long it was from each answer until the agent was
+/// asked again.
 async fn after(findings: Vec<Finding>) -> (Vec<Answer>, Vec<Duration>) {
     let count = findings.len();
     let left = RefCell::new(findings.into_iter());

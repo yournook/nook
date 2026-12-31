@@ -1,5 +1,4 @@
-//! The order in which the event store starts tasks, and what it says about it before.
-//! They protect `docs/task-model.md#which-task-is-next`.
+//! Protects `docs/task-model.md#which-task-is-next`.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
@@ -26,14 +25,12 @@ use crate::records::transition::Trigger;
 
 const ONE: &Limits = &Limits::new(NonZeroUsize::MIN);
 
-/// A project with one slot, in which task 1 runs.
 struct Project {
     store: EventStore,
     _fixture: Fixture,
 }
 
 impl Project {
-    /// The tasks from 2 on, each with its priority and what it waits for.
     fn new(tasks: &[(Priority, &[u64])]) -> Self {
         let fixture = Fixture::new();
         let mut project = Self {
@@ -91,7 +88,6 @@ impl Project {
         self.store.reschedule(id_of(id), &change)
     }
 
-    /// The tasks in the order in which Nook says that they start.
     fn told(&self) -> Vec<u64> {
         let tasks = self.store.tasks().unwrap();
         let place = |task: &Task| Some((task.turn.as_ref()?.place?, task.id.get()));
@@ -100,7 +96,6 @@ impl Project {
         told.into_iter().map(|(_, id)| id).collect()
     }
 
-    /// The tasks in the order in which they start if every one passes.
     fn started(&mut self) -> Vec<u64> {
         let mut started = Vec::new();
         loop {
@@ -121,7 +116,6 @@ impl Project {
         assert_eq!(self.started(), order);
     }
 
-    /// The tasks that this one is stuck behind.
     fn stuck_behind(&self, id: u64) -> Vec<(u64, TaskState)> {
         let task = self.task(id);
         let holders = task.stuck_behind().iter();
@@ -242,7 +236,7 @@ fn a_change_that_makes_no_sense_is_refused_and_one_that_changes_nothing_is_not_r
 fn a_retry_goes_behind_the_others_and_a_task_that_waits_again_keeps_its_place() {
     let mut project = Project::new(&[(Normal, &[]), (Normal, &[]), (Normal, &[])]);
     let since = project.task(3).turn.unwrap().since;
-    // Task 3 waits and is queued again, which is not a new wish of the user.
+    // To be queued again is not a new wish of the user.
     project.change(3, None, &[1], &[]).unwrap();
     project.change(3, None, &[], &[1]).unwrap();
     assert_eq!(project.task(3).turn.unwrap().since, since);
@@ -256,7 +250,6 @@ fn a_retry_goes_behind_the_others_and_a_task_that_waits_again_keeps_its_place() 
 
 #[test]
 fn the_tasks_behind_a_dropped_one_are_stuck_until_a_person_frees_them() {
-    // Task 3 needs task 2, and task 4 needs task 3.
     let mut project = Project::new(&[(Normal, &[]), (Normal, &[2]), (Normal, &[3])]);
     assert_eq!(project.stuck_behind(3), []);
     project.move_to(2, Dropped);
@@ -265,7 +258,6 @@ fn the_tasks_behind_a_dropped_one_are_stuck_until_a_person_frees_them() {
         assert_eq!((project.state(id), project.told()), (Waiting, vec![]));
     }
 
-    // Dropping task 3 too leaves task 4 to the person.
     project.move_to(3, Dropped);
     assert_eq!(project.stuck_behind(4), [(3, Dropped)]);
     let freed = project.change(4, None, &[], &[3]).unwrap();
@@ -273,8 +265,7 @@ fn the_tasks_behind_a_dropped_one_are_stuck_until_a_person_frees_them() {
     project.assert_order(&[4]);
 }
 
-/// Each of these can be the last thing that is recorded for a while, so each of them arranges the
-/// tasks anew.
+/// Each of these can be the last thing that is recorded for a while.
 #[test]
 fn a_task_whose_pull_request_was_closed_has_no_place_nor_have_those_that_need_it() {
     let mut project = Project::new(&[(Urgent, &[]), (Normal, &[]), (Normal, &[2])]);
@@ -303,7 +294,6 @@ fn a_task_whose_pull_request_was_closed_has_no_place_nor_have_those_that_need_it
     project.store.change_state(id_of(2), by_nook).unwrap();
     assert_eq!(project.told(), [3]);
     assert_eq!((project.state(2), project.state(4)), (Queued, Waiting));
-    // Also if it waits for another task itself.
     project.change(2, None, &[3], &[]).unwrap();
     assert_eq!((project.state(2), project.told()), (Waiting, vec![3]));
     project.change(2, None, &[], &[3]).unwrap();
@@ -327,9 +317,8 @@ fn only_a_task_that_was_given_up_leaves_the_others_to_a_person() {
     }
 }
 
-/// The next task by the rules as the user reads them, from what was asked for alone: of the
-/// open tasks that wait for nothing, the one that the highest priority waits for or that has
-/// it, and of these the oldest.
+/// This looks at what was asked for alone: of the open tasks that wait for nothing, the one that
+/// the highest priority waits for or that has it, and of these the oldest.
 fn next_by_the_rules(wishes: &[(Priority, BTreeSet<u64>)], started: &[u64]) -> Option<u64> {
     let open = |id: &u64| *id != 1 && !started.contains(id);
     let after = |id: u64| &wishes[usize::try_from(id).unwrap() - 1].1;
@@ -373,7 +362,6 @@ proptest! {
         }
         for (id, priority, on, adds) in changes {
             let (after, not_after) = if adds { (vec![on], vec![]) } else { (vec![], vec![on]) };
-            // It is refused if it makes no sense.
             if project.change(id, Some(priority), &after, &not_after).is_ok() {
                 let wish = &mut wishes[usize::try_from(id).unwrap() - 1];
                 wish.0 = priority;

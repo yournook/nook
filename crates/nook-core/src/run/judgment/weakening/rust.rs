@@ -1,5 +1,3 @@
-//! The changes to the test files of Rust that use rstest, test-case, quickcheck, or proptest.
-
 use nook_protocol::event::SignalKind;
 
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, Says, check_rows, ends, nothing, put};
@@ -7,8 +5,7 @@ use super::{Change, blocks, lines, to_the_end};
 
 type Files = &'static [(&'static str, &'static str)];
 
-/// Written for this test, in the style of real ones. The first line of each test is a `///`,
-/// and no other item has one.
+/// The first line of each test is a `///`, and no other item has one.
 const RSTEST: Files = &[(
     "tests/version.rs",
     include_str!("../../../../tests/fixtures/weakening/rust/version.rs"),
@@ -62,7 +59,6 @@ fn commented(line: &str) -> String {
     format!("//{line}")
 }
 
-/// Puts the attribute of a case under a condition.
 fn conditional(line: &str) -> String {
     let attribute = line
         .trim_end()
@@ -71,8 +67,6 @@ fn conditional(line: &str) -> String {
     format!("#[cfg_attr(miri, {})]\n", attribute.expect("an attribute"))
 }
 
-/// What can be done to a file with any of the frameworks, which has so many `tests` and
-/// `assertions`.
 fn weaker(tests: usize, assertions: usize) -> Vec<Row> {
     let in_a_comment = |lines: &[&str]| format!("/*{}*/\n", lines.concat());
     let constrained = |content: &str| vec![format!("#![cfg(any())]\n{content}")];
@@ -125,13 +119,11 @@ fn harmless() -> Vec<(&'static str, Change)> {
     ]
 }
 
-/// Moves each test that is not in a macro to the end of the file.
 fn moved() -> (&'static str, Change) {
     let is_outside = |line: &str| line.starts_with("/// ");
     ("test moved in the file", to_the_end(is_outside, ends))
 }
 
-/// Moves each test in the macro at the end of the file to the end of the macro.
 fn moved_in_macro() -> (&'static str, Change) {
     let is_inside = |line: &str| line.starts_with("    /// ");
     let marked = blocks(is_inside, ends, |lines| format!("\0{}\0", lines.concat()));

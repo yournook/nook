@@ -3,7 +3,7 @@ use tokio::time::{sleep, timeout};
 use super::*;
 use crate::system::logging::logged;
 
-/// So the next log says by itself which question was slow, and how slow (#665).
+/// So the next log says by itself which question was slow (#665).
 #[test]
 fn the_log_says_which_question_was_slow_or_given_up() {
     let runtime = tokio::runtime::Builder::new_current_thread()

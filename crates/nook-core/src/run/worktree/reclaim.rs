@@ -2,7 +2,7 @@
 //!
 //! The agent, a process that it left, and the user can change the worktree at any time. So a
 //! directory is looked up without following a link, is moved out by its handle, and goes back if
-//! Git then sees any difference. Only what was moved out is deleted.
+//! Git then sees any difference.
 
 use std::ffi::OsString;
 use std::io;
@@ -30,25 +30,24 @@ pub(crate) struct Output<'a> {
     status: Vec<String>,
 }
 
-/// What became of [`Output`] that was to be moved out of the worktree.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Moved {
-    /// It is in the [`Trash`], and nobody needs it.
     Out,
     /// Something in it is needed, so it is in the worktree again.
     Back,
     /// The same, but something else is in its place by now, so it has this name next to that.
     Beside(OsString),
-    /// Something in it is or may be needed, but it could not get back into the worktree. It is `at`
-    /// this place, where it stays.
-    Kept { at: PathBuf, why: Errno },
+    /// The directory could not get back into the worktree, and stays `at` this place.
+    Kept {
+        at: PathBuf,
+        why: Errno,
+    },
 }
 
 impl<'a> Output<'a> {
-    /// Looks up `dir` in the worktree of `git`. Returns `None` if there is no such directory or if
-    /// it has to stay: it is or is in a link, it has a file that Git tracks or does not ignore, it
-    /// is of another repository or has one anywhere below it, or it has to do with one of the paths
-    /// `kept`, which nook put there and which nothing makes again.
+    /// Returns `None` if the directory has to stay: it is or is in a link, it has a file that Git
+    /// tracks or does not ignore, it is of another repository or has one anywhere below it, or it
+    /// has to do with one of the paths `kept`, which nothing makes again.
     pub(crate) fn find(
         git: &'a TaskGit,
         dir: &Path,
@@ -70,9 +69,8 @@ impl<'a> Output<'a> {
         }))
     }
 
-    /// Moves the directory to `trash`. If Git sees a difference, something in it was not ignored or
-    /// is tracked by now, and it goes back. So it does if somebody has made a repository in it
-    /// since it was looked up. If git fails, nobody can tell, so it goes back too, and the error is
+    /// If Git sees a difference, something in the directory was not ignored or is tracked by now,
+    /// and it goes back. If git fails, nobody can tell, so it goes back too, and the error is
     /// returned next to what became of it.
     pub(crate) fn move_to(self, trash: &mut Trash) -> Result<(Moved, Result<(), Error>), Error> {
         let Self {
@@ -105,8 +103,6 @@ impl<'a> Output<'a> {
     }
 }
 
-/// Looks up `dir`, which has to be a directory that Git ignores with everything in it and that has
-/// nothing to do with one of the paths `kept`.
 fn ignored(git: &TaskGit, dir: &Path, kept: &[PathBuf]) -> Result<Option<LookedUp>, Error> {
     let dir = &*normalized(dir);
     let is_kept = |path: &PathBuf| path.starts_with(dir) || dir.starts_with(path);
@@ -136,9 +132,8 @@ fn can_have_repository(inside: &OwnedFd, dir: &Path) -> bool {
     can_have
 }
 
-/// Without what differs inside a submodule. Git would run in there with its settings, which an
-/// agent can write, and which can name programs. No output is taken out of a submodule, so nothing
-/// in there is at stake.
+/// Leaves out what differs inside a submodule. Git would run in there with its settings, which an
+/// agent can write, and which can name programs.
 fn status(git: &TaskGit) -> Result<Vec<String>, Error> {
     let status = git.git_with_its_index(&STATUS);
     status.args(["--ignore-submodules=dirty"]).entries()
@@ -146,8 +141,7 @@ fn status(git: &TaskGit) -> Result<Vec<String>, Error> {
 
 type LookedUp = (OwnedFd, OsString, OwnedFd);
 
-/// `None` if a part of the path is missing, is no directory but for example a link, or is a
-/// repository of its own.
+/// `None` if a part of the path is missing, is no directory, or is a repository of its own.
 fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
     let mut found = None;
     let mut parent = open(worktree, NO_LINK, Mode::empty())?;
@@ -173,9 +167,8 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
     Ok(found.map(|(name, inside)| (parent, name, inside)))
 }
 
-/// Whether a `.git` is anywhere below `dir`: the directory of a repository, or the file of a
-/// worktree or a submodule. Git says nothing about a repository in a directory that it ignores, and
-/// its commits may be nowhere else. No link is followed.
+/// Git says nothing about a repository in a directory that it ignores, and its commits may be
+/// nowhere else. No link is followed.
 fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
     is_below(dir, c".git")
 }
@@ -199,7 +192,6 @@ pub(crate) mod tests {
     }
 
     impl Fixture {
-        /// A repository that ignores `out/` and `cache/`, with a file in each.
         fn new() -> Self {
             let home = TempHome::new();
             let repo = TestRepo::init(home.path().join("repo"));
@@ -220,7 +212,6 @@ pub(crate) mod tests {
             Output::find(&self.git, Path::new(dir), &[]).unwrap()
         }
 
-        /// The directory for temporary files.
         fn tmp(&self) -> PathBuf {
             let tmp = self.home.path().join("tmp");
             fs::create_dir_all(&tmp).unwrap();
@@ -231,22 +222,19 @@ pub(crate) mod tests {
             Trash::new(&self.tmp()).unwrap()
         }
 
-        /// Whether `dir` could be moved out.
         fn moves(&self, dir: &str, trash: &mut Trash) -> bool {
             moved(self.find(dir).unwrap(), trash) == Moved::Out
         }
     }
 
-    /// Moves `output` to `trash` while Git works.
     fn moved(output: Output<'_>, trash: &mut Trash) -> Moved {
         let (moved, compared) = output.move_to(trash).unwrap();
         compared.unwrap();
         moved
     }
 
-    /// Lets the next `git status` in `repo` run `script` as long as `out/` is not there, so after
-    /// nook has moved it out and before it knows whether that was right. The repository has the
-    /// file `file`, with `x` and a newline.
+    /// Lets the next `git status` in `repo` run `script` after nook has moved `out/` out and before
+    /// it knows whether that was right. The repository has the file `file`, with `x` and a newline.
     pub(crate) fn once_out_is_gone(repo: &Path, file: &str, script: &str) {
         let program = format!("test -d out || {{ {script}; }}; cat");
         let git = |args: &[&str]| {
@@ -262,10 +250,8 @@ pub(crate) mod tests {
         fs::write(repo.join(file), "y\n").unwrap();
     }
 
-    /// What [`once_out_is_gone`] runs so that Git sees a difference and `out/` cannot get back.
     pub(crate) const IN_THE_WAY: &str = "mkdir -p out/new out.nook-kept; echo > out.nook-kept/new";
 
-    /// Lets that `git status` fail after it has run `script`.
     pub(crate) fn git_fails_once_out_is_gone(repo: &Path, file: &str, script: &str) {
         once_out_is_gone(repo, file, &format!("{script}; exit 1"));
         let git = Git::new(Hooks::Off, None, repo);
@@ -337,7 +323,6 @@ pub(crate) mod tests {
         assert!(fixture.find("sub/cache").is_none(), "a file");
     }
 
-    /// More levels than the daemon can have files open, and than a path of the system can have.
     #[test]
     fn output_goes_however_deep_it_is_and_a_repository_there_is_seen() {
         let fixture = Fixture::new();
@@ -408,8 +393,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// Git sees a difference, so nobody can say that it is not needed, although it has no
-    /// repository.
     #[test]
     fn output_that_cannot_get_back_stays_and_nook_says_where() {
         let fixture = Fixture::new();
@@ -459,7 +442,6 @@ pub(crate) mod tests {
         assert!(!Trash::is_left(&fixture.tmp()));
     }
 
-    /// The first removal does not hold the lock any more while it deletes.
     #[test]
     fn a_removal_that_still_deletes_leaves_what_the_next_one_moved_out() {
         let fixture = Fixture::new();
@@ -496,7 +478,6 @@ pub(crate) mod tests {
         assert!(fixture.find("out").is_none());
         assert!(fixture.find("out/cache").is_none());
 
-        // The agent puts the link there after Nook has looked.
         let found = fixture.find("sub/cache").unwrap();
         fs::rename(fixture.path("sub"), fixture.path("moved")).unwrap();
         symlink(&mine, fixture.path("sub")).unwrap();
@@ -520,7 +501,6 @@ pub(crate) mod tests {
         assert!(fixture.path("out/deep/file").exists());
     }
 
-    /// The agent can write the settings of a submodule.
     #[test]
     fn output_goes_without_running_a_program_that_a_submodule_names() {
         let fixture = Fixture::new();

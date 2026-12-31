@@ -1,5 +1,5 @@
-//! Tests of a run that takes the base branch in before its gates. Those that are cut off while the
-//! branch moves are in `service/scheduler/take_in_tests.rs`. They protect
+//! A run that takes the base branch in before its gates. Those that are cut off while the branch
+//! moves are in `service/scheduler/take_in_tests.rs`. These tests protect
 //! `docs/task-model.md#the-base-branch-before-the-gates`.
 
 use rustix::process::{Pid, test_kill_process};
@@ -14,7 +14,6 @@ use crate::run::task_run::take_in::LIMIT;
 const MINE: &str = "echo mine > code";
 
 impl Fixture {
-    /// Takes the base branch in, with `gate` as in [`Fixture::with_gate`].
     fn taking_in(gate: &str) -> Self {
         let fixture = Self::with_gate(gate);
         fixture.take_in();
@@ -26,21 +25,19 @@ impl Fixture {
         fs::remove_file(self.home.nook_dir().join("nook.toml")).unwrap();
     }
 
-    /// Commits a new `file` to `main` on GitHub. Returns the commit.
     fn new_on_github(&self, file: &str) -> String {
         self.commit_on_github(|main| {
             main.write(file, "theirs\n");
         })
     }
 
-    /// Gets `main` of GitHub, but no branch here has it.
     fn fetch(&self) {
         let remote = self.github.repository();
         let fetch = ["fetch", "-q", remote.to_str().unwrap(), "main"];
         self.repo.git(&fetch);
     }
 
-    /// Lets Git do this each time that it asks GitHub, before it gets an answer.
+    /// Git does this each time that it asks GitHub, before it gets an answer.
     fn when_asked(&self, script: &str) {
         let answer = format!(
             "exec \"${{2%% *}}\" '{}'",
@@ -50,8 +47,8 @@ impl Fixture {
         write_executable(&ssh, &format!("#!/bin/sh\n{script}\n{answer}\n"));
     }
 
-    /// Starts task 1 and waits until it asks GitHub, which does not answer before the file `go` is
-    /// in the home. Returns the process that waits for that.
+    /// GitHub does not answer before the file `go` is in the home. Returns the process that waits
+    /// for that.
     async fn wait_when_asked(&self) -> Pid {
         let [part, asked, go] = ["part", "asked", "go"].map(|name| self.in_home_file(name));
         let wait = wait_until_exists(&format!("'{}'", go.display()));
@@ -64,7 +61,7 @@ impl Fixture {
         Pid::from_raw(pid).unwrap()
     }
 
-    /// Task 1, in whose worktree a person `does` something while Nook asks GitHub.
+    /// A person `does` something in the worktree while Nook asks GitHub.
     pub(super) async fn run_while(&self, does: &str) -> Task {
         let [place, first] = ["place", "first"].map(|name| self.in_home_file(name));
         let (place, first) = (place.display(), first.display());
@@ -74,7 +71,6 @@ impl Fixture {
         self.run(&format!("{MINE}; pwd > '{place}'")).await
     }
 
-    /// Lets GitHub answer nobody.
     fn cut_github_off(&self) {
         self.when_asked("echo 'no route to host' >&2; exit 255");
     }
@@ -83,14 +79,12 @@ impl Fixture {
         self.home.path().join(name)
     }
 
-    /// Waits until the file `name` is in the home, and returns what is in it.
     async fn until_there(&self, name: &str) -> String {
         let file = self.in_home_file(name);
         let read = move || wait_until(LONG, || fs::read_to_string(&file));
         spawn_blocking(read).await.unwrap()
     }
 
-    /// The task after a recheck by a person who has seen what its branch has.
     async fn rechecked(&self, number: u64) -> Task {
         let (scheduler, id) = (&self.scheduler, id(number));
         let seen = self.details_of(number).await.task.by_hand;
@@ -100,19 +94,16 @@ impl Fixture {
         scheduler.wait(&project(), id).await.unwrap()
     }
 
-    /// The kind and the text of each signal of task 1.
     async fn signals(&self) -> Vec<(SignalKind, String)> {
         let signals = self.details().await.signals.into_iter();
         signals.map(|it| (it.kind, it.detail)).collect()
     }
 
-    /// What `git status` says in the worktree of task 1.
     fn uncommitted(&self) -> String {
         nook_test_support::git(&self.task().worktree, &["status", "--porcelain"])
     }
 
-    /// Lets Git hang when it is about to write `file`. It says its process in the file `writes` of
-    /// the home then.
+    /// Git says its process in the file `writes` of the home when it hangs.
     fn hangs_at(&self, file: &str) {
         let [slow, part, writes] = ["slow", "part", "writes"].map(|name| self.in_home_file(name));
         let (from, to) = (part.display(), writes.display());
@@ -127,8 +118,7 @@ impl Fixture {
         self.repo.write(".git/info/attributes", &attributes);
     }
 
-    /// Checks that task 1 ended with a commit of its own on top of `start`, which has nothing
-    /// of the base branch.
+    /// The commit is on top of `start`, which has nothing of the base branch.
     #[track_caller]
     fn has_own_commit_on(&self, start: &str) {
         let task = self.task();
@@ -146,7 +136,6 @@ async fn the_gates_check_what_will_be_merged() {
     let started = fixture.repo.head();
     let main = fixture.commit_on_github(|main| {
         main.write("new", "theirs\n");
-        // It would be a signal if the task had changed it.
         main.write("guarded", "theirs\n");
     });
 
@@ -162,7 +151,6 @@ async fn the_gates_check_what_will_be_merged() {
     assert_eq!(fixture.uncommitted(), "");
     let new = fs::read_to_string(task.worktree.join("new")).unwrap();
     assert_eq!(new, "theirs\n");
-    // The changes are those of the task alone.
     assert_eq!(details.signals, []);
     assert_eq!(details.diff.as_ref().unwrap().base_commit, main);
     assert_eq!(changed(&details), ["code"]);
@@ -171,7 +159,6 @@ async fn the_gates_check_what_will_be_merged() {
     let message = ["log", "-1", "--format=%s", &commit];
     assert_eq!(fixture.repo.git(&message), "Merge main for task 1");
     assert_eq!(details.runs, 1);
-    // Only the branch of the task moved.
     assert_eq!(fixture.repo.head(), started);
 
     let plan = fixture.scheduler.plan_pull_request(project(), id(1)).await;
@@ -202,7 +189,6 @@ async fn each_run_with_an_agent_takes_in_what_is_new_and_a_recheck_does_not() {
     assert_eq!(fixture.parents(&second), format!("{first} {two}"));
     assert_eq!(changed(&fixture.details().await), ["code"]);
 
-    // Nothing is new after that, and nothing says that something was taken in.
     let taken = || {
         let events = fixture.store().events(id(1)).unwrap().into_iter();
         let taken = events.filter(|it| matches!(it.event, Event::ChangesTaken(_)));
@@ -236,7 +222,6 @@ async fn the_settings_of_the_run_can_turn_it_off_also_for_a_retry() {
     fixture.new_on_github("one");
     let first = fixture.run(MINE).await.commit;
     fixture.new_on_github("two");
-    // The worktree was prepared while it was on.
     let settings = fixture.home.nook_dir().join("nook.toml");
     fs::write(settings, "[worktree]\ntake_in_base = false\n").unwrap();
 
@@ -247,7 +232,7 @@ async fn the_settings_of_the_run_can_turn_it_off_also_for_a_retry() {
 }
 
 const CONFLICT: &str = "the last changes of main conflict in code";
-/// The agent here has no conversation that Nook knows. In `solve.rs` it has one, and is asked.
+/// The agent here has no conversation that Nook knows.
 const NOT_ASKED: &str = "; its agent could not be asked to solve that: the agent fake has no \
                          `kind`, so nook does not know how to resume it";
 
@@ -258,7 +243,6 @@ async fn in_conflict() -> (Fixture, String) {
     let main = fixture.new_on_github("code");
     let task = fixture.run(MINE).await;
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-    // The gates ran on the commit of the task.
     assert_eq!(fixture.parents(&task.commit.unwrap()), started);
     assert!(fixture.diff().contains("+mine"), "{}", fixture.diff());
     (fixture, main)
@@ -271,10 +255,8 @@ async fn a_conflict_needs_a_person_also_after_a_recheck_until_they_approve() {
     assert_eq!(fixture.signals().await, expected);
     let task = fixture.task();
     assert!(task.reason.contains(CONFLICT), "{}", task.reason);
-    // The reason has it already.
     assert_eq!(task.about_earlier(), None);
     assert_eq!(fixture.uncommitted(), "");
-    // An update would bring nothing in, because the task needs no other one.
     assert!(!task.is_behind() && !task.may_need_update());
 
     let task = fixture.rechecked(1).await;
@@ -287,7 +269,6 @@ async fn a_conflict_needs_a_person_also_after_a_recheck_until_they_approve() {
     assert_eq!((task.base_conflict(), task.about_earlier()), (None, None));
 }
 
-/// Somebody takes the commit back with a force push, and can push another one instead.
 #[tokio::test]
 async fn a_conflict_ends_once_github_says_that_the_base_branch_does_not_have_it() {
     for has_another in [false, true] {
@@ -300,7 +281,6 @@ async fn a_conflict_ends_once_github_says_that_the_base_branch_does_not_have_it(
         nook_test_support::git(&clone, &["reset", "-q", "--hard", &started]);
         let another = has_another.then(|| fixture.new_on_github("new"));
 
-        // Without an answer, the commit in conflict is still the last one that is known.
         fixture.cut_github_off();
         fixture.talk().await;
         let task = fixture.say("echo more > added").await;
@@ -382,7 +362,6 @@ async fn the_agent_can_solve_a_conflict_in_a_fix() {
     assert!(fixture.diff().contains("-theirs\n+both"));
 }
 
-/// A gate says what is wrong with the commit, and the conflict is not in that.
 #[tokio::test]
 async fn a_failed_task_says_that_the_base_branch_conflicts() {
     let fixture = Fixture::taking_in("false");
@@ -404,14 +383,11 @@ async fn a_task_passes_although_github_does_not_answer() {
     fixture.run(MINE).await;
     fixture.has_own_commit_on(&started);
 
-    // Nook does not take the branch here for the one on GitHub.
     fixture.repo.write("local", "x\n").commit("only here");
     let (first, _) = fixture.change_the_first("echo ours > code").await;
     fixture.has_own_commit_on(&first);
 }
 
-/// What GitHub said about the pull request of any task of the project, if that goes into the same
-/// branch, and before that about the one of this task.
 #[tokio::test]
 async fn what_github_named_before_counts_if_it_does_not_answer() {
     for (about, base, last, is_taken) in [
@@ -436,7 +412,6 @@ async fn what_github_named_before_counts_if_it_does_not_answer() {
             fixture.store().record(id(about), observed).unwrap();
         };
         named(&main);
-        // The repository does not have this one.
         if let Some(commit) = last {
             named(&commit.repeat(10));
         }
@@ -455,8 +430,6 @@ async fn what_github_named_before_counts_if_it_does_not_answer() {
     }
 }
 
-/// It would show everything that is new on the default branch. Until GitHub has said where the pull
-/// request goes, it can be one of those.
 #[tokio::test]
 async fn a_task_whose_pull_request_may_go_into_another_branch_stays_as_it_is() {
     for base in [Some("main"), Some("release"), None] {
@@ -486,11 +459,9 @@ async fn a_task_whose_pull_request_may_go_into_another_branch_stays_as_it_is() {
     }
 }
 
-/// The base branch does not have the changes of the first task yet, so a merge would take them away.
 #[tokio::test]
 async fn a_later_task_takes_the_base_branch_in_once_the_earlier_one_is_merged() {
     for how in [Merge::Commit, Merge::Squash] {
-        // Only the second task has `added`.
         let mut fixture = Fixture::taking_in("{ test ! -e added || test -e new; }");
         fixture.pass_after(&[], MINE).await;
         fixture.push(id(1)).await;
@@ -524,15 +495,12 @@ async fn a_later_task_takes_the_base_branch_in_once_the_earlier_one_is_merged() 
     }
 }
 
-/// Where the changes of the first task were merged, and whether Nook knows it.
 #[derive(Debug, Clone, Copy)]
 enum Merged {
     Seen(Merge),
     Unseen(Merge),
 }
 
-/// Only a merge that Nook saw says which commit of the base branch has the first task, and that is
-/// an older one. A start there would take back what others merged since.
 #[tokio::test]
 async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
     for merged in [
@@ -571,8 +539,6 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
     }
 }
 
-/// Somebody asked for the update, so it has no limit of its own. Nobody can tell the files that Git
-/// has written from those that a person changes after that, so they stay until one decides.
 #[tokio::test]
 async fn a_stop_cuts_an_update_off_while_the_branch_moves() {
     update_cut_off(true).await;
@@ -583,7 +549,6 @@ async fn the_end_of_the_daemon_cuts_an_update_off_while_the_branch_moves() {
     update_cut_off(false).await;
 }
 
-/// Nothing is in the way then, so the task says only that somebody stopped it.
 #[tokio::test]
 async fn a_stop_before_git_writes_a_file_of_the_update_leaves_nothing() {
     let fixture = Fixture::with_one_on_another().await;
@@ -618,7 +583,6 @@ async fn update_cut_off(by_user: bool) {
     let new = before.worktree.join("a");
     assert!(new.exists(), "Git writes this one first");
     if !by_user {
-        // Nothing of this daemon looks at the files then, beside the next one.
         fixture.scheduler.supervisor().shutdown().await.unwrap();
         let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
         assert!(test_kill_process(Pid::from_raw(pid).unwrap()).is_err());
@@ -640,7 +604,6 @@ async fn update_cut_off(by_user: bool) {
     let status = ["status", "--porcelain"];
     let left = git(&status);
 
-    // No run and no update works beside them.
     let retried = fixture.scheduler.retry(project(), id(2), None, None).await;
     let refused = retried.unwrap_err().to_string();
     assert!(refused.contains(says), "{refused}");
@@ -663,8 +626,6 @@ async fn update_cut_off(by_user: bool) {
     assert!(new.exists());
 }
 
-/// Nobody has pushed what the branch here has besides, so that does not say which commit of the base
-/// branch is the last one.
 #[tokio::test]
 async fn an_update_starts_from_github_also_if_the_branch_here_has_a_commit_of_its_own() {
     let mut fixture = Fixture::with_gate("true");
@@ -690,7 +651,6 @@ async fn an_update_starts_from_github_also_if_the_branch_here_has_a_commit_of_it
     assert_eq!(changed(&fixture.details_of(3).await), ["last"]);
 }
 
-/// Newer changes of the first task say nothing about the base branch.
 #[tokio::test]
 async fn a_conflict_with_the_base_branch_stays_if_only_an_earlier_task_is_merged() {
     let fixture = Fixture::taking_in("{ test ! -e added || test -e new; }");
@@ -698,7 +658,6 @@ async fn a_conflict_with_the_base_branch_stays_if_only_an_earlier_task_is_merged
     fixture.push(id(1)).await;
     fixture.request_after(&[1], "echo more > added").await;
     fixture.scheduler.wait(&project(), id(2)).await.unwrap();
-    // Nook does not know of the merge, so the first task goes on.
     fixture.github.merge(1, Merge::Commit);
     let main = fixture.new_on_github("added");
     let task = fixture.retried(2).await;
@@ -732,8 +691,6 @@ async fn a_conflict_with_the_base_branch_stays_if_only_an_earlier_task_is_merged
     assert_eq!(task.update_conflict, None);
 }
 
-/// Nook merges a commit of its own then, which has both that of the base branch and that of the
-/// first task. A person knows only the former.
 #[tokio::test]
 async fn a_person_can_solve_a_conflict_after_a_squash_with_a_merge_of_the_base_branch() {
     let mut fixture = Fixture::taking_in("{ test ! -e added || test -e new; }");
@@ -779,7 +736,6 @@ async fn a_stop_ends_the_wait_for_github() {
             timeout(LONG, end).await.expect("it ends").unwrap();
         }
 
-        // Nook would have stopped it, had it waited as long as it may.
         test_kill_process(pid).expect("Git still waits for GitHub");
         fs::write(fixture.in_home_file("go"), "").unwrap();
         let task = fixture.task();
@@ -809,7 +765,6 @@ async fn the_gates_do_not_wait_longer_than_the_limit() {
     fixture.has_own_commit_on(&started);
 }
 
-/// One waits for GitHub, and the other one does all that it has to do meanwhile.
 #[tokio::test]
 async fn who_waits_for_github_holds_nobody_up() {
     let fixture = Fixture::taking_in("true");
@@ -885,10 +840,9 @@ async fn an_ignored_file_in_the_way_stays_as_it_is() {
     assert!(!worktree.join("code2").exists());
 }
 
-/// A person works in the worktree while Nook asks GitHub.
 #[tokio::test]
 async fn what_a_person_does_meanwhile_stays_as_it_is() {
-    // What they do, whether that is a commit, and how the task ends with it, as it always did.
+    // What they do, whether that is a commit, and how the task ends with it.
     for (does, moves, state) in [
         ("git checkout -q -b theirs", false, TaskState::NeedsReview),
         ("git commit -q --allow-empty -m x", true, TaskState::Error),
@@ -915,7 +869,6 @@ async fn what_a_person_does_meanwhile_stays_as_it_is() {
     }
 }
 
-/// The branch has the merge then, and its worktree cannot be used until the index does.
 #[tokio::test]
 async fn a_merge_that_only_the_index_lacks_ends_the_run_and_nobody_else_made_it() {
     let fixture = Fixture::taking_in("true");

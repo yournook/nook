@@ -17,7 +17,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A worktree in the directory of Nook, as each task has one.
     fn new() -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -50,12 +49,10 @@ impl Fixture {
         Guard::new(Rules::default(), &nook, &self.worktree, environment, talks).unwrap()
     }
 
-    /// Links `name` in the worktree to `target`.
     fn link(&self, name: &str, target: impl AsRef<Path>) {
         symlink(target, self.worktree.join(name)).unwrap();
     }
 
-    /// The first of `count` links in the worktree, of which the last leads to `target`.
     fn chain(&self, name: &str, count: usize, target: &str) -> String {
         for at in 1..count {
             self.link(&format!("{name}-{at}"), format!("{name}-{}", at + 1));
@@ -93,7 +90,6 @@ fn an_edit_is_refused_wherever_its_path_ends_up_in_nook_or_git() {
     fs::create_dir_all(nook.join("projects/app")).unwrap();
     fixture.link("to-nook", &nook);
     fixture.link("to-app", nook.join("projects/app"));
-    // The file does not exist, and the link has no `/` in front.
     fixture.link("to-new-file", "../../../nook.toml");
     fixture.link("to-link", "to-new-file");
     fs::create_dir_all(home.join("far/away")).unwrap();
@@ -111,7 +107,7 @@ fn an_edit_is_refused_wherever_its_path_ends_up_in_nook_or_git() {
         at(&fixture.worktree, "to-link"),
         // The system goes up from where the link leads.
         at(&fixture.worktree, "to-app/../../nook.toml"),
-        // An agent that takes out the `..` first gets there, and the system would not.
+        // An agent that takes out the `..` first gets there.
         at(home, "away/../.nook/nook.toml"),
         "../../../nook.toml".to_owned(),
         "~/.nook/nook.toml".to_owned(),
@@ -184,7 +180,7 @@ fn only_the_home_of_its_own_account_can_be_edited() {
     }
 }
 
-/// The agents make the directory with their settings themselves.
+/// The agents make the directory of their settings themselves.
 #[test]
 fn a_link_to_the_settings_of_another_account_that_was_made_since_the_start_is_known() {
     let fixture = Fixture::new();
@@ -210,7 +206,6 @@ fn a_link_to_the_settings_of_another_account_that_was_made_since_the_start_is_kn
     }
 }
 
-/// Some people have what is large on another disk.
 #[test]
 fn the_way_to_the_files_of_the_task_can_go_through_links() {
     let disk = TempHome::new();
@@ -265,7 +260,6 @@ fn the_way_to_the_files_of_the_task_can_go_through_links() {
     }
 }
 
-/// The disk of one of them can stop answering, and nothing may ask it then.
 #[test]
 fn what_is_protected_is_known_from_the_start() {
     let fixture = Fixture::new();
@@ -274,7 +268,6 @@ fn what_is_protected_is_known_from_the_start() {
     for dir in [&disk.join("plans"), &default, &src] {
         fs::create_dir_all(dir).unwrap();
     }
-    // The way to the settings goes through another link.
     let dotfiles = home.join("dotfiles");
     fs::create_dir(&dotfiles).unwrap();
     fs::create_dir(home.join("skills")).unwrap();
@@ -295,14 +288,12 @@ fn what_is_protected_is_known_from_the_start() {
         assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
     }
 
-    // Both would lead into the worktree if anything asked now where they are.
     fs::rename(&disk, home.join("moved")).unwrap();
     symlink(&src, &disk).unwrap();
     fs::remove_file(dotfiles.join("skills")).unwrap();
     symlink(&src, dotfiles.join("skills")).unwrap();
 
     assert_eq!(guard.answer(&edit(&["src/file"])), Answer::Allow);
-    // It has another name now, and is what it was.
     let refusal = refusal(guard.answer(&edit(&["~/moved/plans/a.md"])));
     assert!(refusal.reason.contains("another account"), "{refusal:?}");
 }

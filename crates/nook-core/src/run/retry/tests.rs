@@ -5,7 +5,7 @@ use nook_test_support::{TempHome, TestRepo};
 use super::*;
 use crate::records::task::samples::task;
 
-/// An agent can leave a process that writes to the `.git` of its worktree at any time.
+/// An agent can leave a process that writes to the `.git` of its worktree.
 #[test]
 fn an_opened_worktree_stays_that_of_the_task_if_its_git_file_leads_elsewhere_then() {
     let home = TempHome::new();
@@ -32,7 +32,6 @@ fn an_opened_worktree_stays_that_of_the_task_if_its_git_file_leads_elsewhere_the
     assert_eq!(base_commit, commit);
     assert_eq!(git.head().unwrap(), commit);
     assert_ne!(commit, others);
-    // Whoever opens it now is told.
     let error = open().unwrap_err().to_string();
     assert!(
         error.contains("no longer a worktree of this repository"),

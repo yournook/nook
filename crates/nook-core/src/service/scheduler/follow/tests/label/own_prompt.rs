@@ -1,5 +1,3 @@
-//! Tests of a task from an issue whose text a person changed before it started.
-
 use std::collections::HashMap;
 
 use nook_protocol::requests::AskedBy;
@@ -15,7 +13,6 @@ cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#;
 const THEIRS: LabeledIssue = of_a_stranger(NEW);
 
 impl Fixture {
-    /// Task 2, which is queued and made from [`OLD`].
     async fn from_an_issue() -> Self {
         let mut fixture = Self::with_a_full_queue(SYNC).await;
         fixture.follow(&[OLD]).await;

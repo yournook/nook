@@ -1,5 +1,3 @@
-//! Tests of `nook task drop`, through the binary and the daemon.
-
 mod common;
 
 use std::path::PathBuf;
@@ -9,9 +7,7 @@ use common::project::{FAKE, Project};
 use nook_core::records::task::TaskState;
 use nook_test_support::{FakeAgent, Step, TempHome, wait_until};
 
-/// A gate that passes.
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
-/// A gate that fails.
 const FAILING: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\n";
 
 impl Project {
@@ -32,7 +28,6 @@ impl Project {
         self.repo.git(&["rev-parse", &format!("nook/{id}")])
     }
 
-    /// The IDs of `nook status --json` with `options`.
     fn listed(&self, options: &[&str]) -> Vec<u64> {
         let json = self.json(&[&["status", "--json"], options].concat());
         let tasks = json["tasks"].as_array().expect("an array").iter();
@@ -136,7 +131,6 @@ fn uncommitted_changes_are_in_a_commit_on_the_branch() {
     assert_eq!(shown("nook.toml"), "broken by the agent");
     assert_eq!(shown("new file"), "untracked");
     assert!(!fixture.worktree(1).exists());
-    // Both places say where the changes went.
     let short = &head[..12];
     assert!(stdout.contains(short), "{stdout}");
     let reason = fixture.task(1).reason;
@@ -229,7 +223,6 @@ fn closed_tasks_are_listed_apart_from_the_open_ones() {
     only_closed.sort_unstable();
     assert_eq!(only_closed, [1, 2]);
 
-    // Their logs can be deleted.
     fixture.nook(&["task", "delete-logs", "2"], 0);
     assert!(!fixture.logs(2).exists());
 }

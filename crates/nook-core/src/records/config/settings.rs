@@ -1,5 +1,3 @@
-//! What one `nook.toml` says, and how two of them become a [`Config`].
-
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -17,15 +15,13 @@ use crate::Error;
 use crate::system::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
-/// A build of Nook made 4.3 GB, and that of every other kind of project less than 0.3 GB, see
-/// section 17 of `docs/platform-behavior.md`.
+/// A build of Nook made 4.3 GB, see section 17 of `docs/platform-behavior.md`.
 const DEFAULT_MIN_FREE_DISK: u64 = 5_000_000_000;
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
-/// Shorter than that of the setup, because the project is locked meanwhile.
+/// Short, because the project is locked meanwhile.
 const DEFAULT_TEARDOWN_TIMEOUT: Duration = Duration::from_mins(2);
 
-/// The validated contents of one `nook.toml`. A setting that the file leaves
-/// out is `None` or empty, so that the other file can give it.
+/// A setting that the file leaves out is `None` or empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Settings {
     pub(super) max_parallel: Option<NonZeroUsize>,
@@ -43,8 +39,7 @@ pub struct Settings {
     pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
-    /// Whether nook asks for a newer version. It is about the person and not about a project, so
-    /// it is not part of a [`Config`].
+    /// An update is about the person, so it is not part of a [`Config`].
     pub update: Update,
 }
 
@@ -73,7 +68,6 @@ pub(super) struct WorktreeSettings {
 }
 
 impl Settings {
-    /// Every problem found is reported, not just the first.
     pub fn parse(file: ConfigFile, text: &str) -> Result<Self, Error> {
         let root: Table = text
             .parse()
@@ -87,32 +81,25 @@ impl Settings {
         }
     }
 
-    /// Whether a task can run and be checked with these settings alone.
     #[must_use]
     pub(crate) fn has_agent_and_gate(&self) -> bool {
         !self.agents.is_empty() && !self.gates.is_empty()
     }
 }
 
-/// Merges the settings for every project with those of one project, and
-/// fills in the defaults. Where both say something, `project` wins:
+/// Where both say something, `project` wins:
 ///
-/// - Single values and the keys of `[worktree]`, `[github.issues]`, `[retry]`, and
-///   `[env]` are taken one by one.
-/// - An agent of `project` replaces the one with the same name. The agents
-///   of `project` come first, so its first one is the default.
-/// - The gates are those of `project` if it has any, and otherwise those of
-///   `home`, so that one file shows which gates run.
-/// - The rules for protected files, for forbidden commands, and for the risk of
-///   both apply, so that a project cannot turn off those of `home`. Only `home`
-///   says which commands are not forbidden by default.
-/// - Only `home` limits the tasks of all projects together, and says how much room the
-///   machine has to have. Of two limits for the tasks in Needs review, the lower one
-///   counts, so that a project cannot raise that of `home`.
-/// - Nook opens pull requests on its own only if neither file turns that off, so
-///   that a project cannot turn it on against `home`.
-/// - Nook writes to issues, and sets labels there, only if a file turns that on and
-///   neither turns it off, for the same reason.
+/// - Single values and the keys of `[worktree]`, `[github.issues]`, `[retry]`, and `[env]` are
+///   taken one by one.
+/// - An agent of `project` replaces the one with the same name. Its first one is the default.
+/// - The gates are those of `project` if it has any, so that one file shows which gates run.
+/// - The rules for protected files, for forbidden commands, and for the risk of both apply, so that
+///   a project cannot turn off those of `home`.
+/// - Only `home` limits the tasks of all projects together, and says how much room the machine has
+///   to have. Of two limits for the tasks in Needs review, the lower one counts.
+/// - Nook opens pull requests on its own only if neither file turns that off.
+/// - Nook writes to issues, and sets labels there, only if a file turns that on and neither turns
+///   it off.
 #[must_use]
 pub fn merge(home: Settings, project: Settings) -> Config {
     let mut agents = project.agents;

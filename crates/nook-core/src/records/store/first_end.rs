@@ -1,4 +1,4 @@
-//! The first end of a task after an event, also if it runs again by now.
+//! The first end counts also if the task runs again by now.
 
 use std::collections::BTreeSet;
 
@@ -9,13 +9,13 @@ use crate::Error;
 use crate::records::task::{Task, TaskId};
 
 impl EventStore {
-    /// The task `id` as it was when it ended for the first time after the event `seq`, or `None`
-    /// if it has not ended since. If the event of an end cannot be read, it is the next one that can,
-    /// or the task as it is now. The task must not have ended before `seq`.
+    /// Returns the first end after the event `seq`, or `None` if there is none. If its event cannot
+    /// be read, it is the next one that can, or the task as it is now. The task must not have ended
+    /// before `seq`.
     pub(crate) fn first_end(&self, id: TaskId, seq: u64) -> Result<Option<Task>, Error> {
         let now = self.task(id)?;
         let mut end = None;
-        // What another task is matters for one that has ended only if it has the changes of that.
+        // What another task is matters only if this one has its changes.
         let mut earlier = BTreeSet::new();
         let mut events = self.stored_events(id)?;
         for stored in &events {

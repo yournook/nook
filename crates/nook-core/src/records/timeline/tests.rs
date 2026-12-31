@@ -1,5 +1,4 @@
-//! What the history of a task shows for each event. They protect
-//! `docs/task-history.md#what-the-entries-say`.
+//! Protects `docs/task-history.md#what-the-entries-say`.
 
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -30,11 +29,8 @@ use crate::run::resume::ask;
 use crate::run::start::event::samples::sample_conflict;
 use crate::service::protocol::samples::fix::sample_faults;
 
-/// The first prompt of the task.
 const FIRST: &str = "add a table";
 
-/// The history of a task that can be retried twice, one event after the other. Each event comes a
-/// minute after the one before.
 struct Told {
     reader: Reader,
     seq: u64,
@@ -60,7 +56,6 @@ impl Told {
         told
     }
 
-    /// One whose last checks had these results, and ended with this trigger.
     fn checked(results: &[CheckResult], trigger: Trigger) -> Self {
         let mut told = Self::new();
         told.run();
@@ -102,7 +97,6 @@ impl Told {
         }));
     }
 
-    /// The text for an agent that is to begin a new conversation. Nobody is asked about it anymore.
     fn prompted_anew(&mut self, prompt: &str) {
         self.take(Event::AgentPrompted(AgentPrompted {
             agent: "fake".to_owned(),
@@ -115,7 +109,6 @@ impl Told {
         self.take(Event::AgentStarted(AgentStarted { pgid: 7 }));
     }
 
-    /// A task that is Preparing comes to its checks, with an agent that gets a text.
     fn run(&mut self) {
         self.fire(Trigger::PreparationSucceeded, "ready");
         self.prompted("some text");
@@ -133,7 +126,6 @@ impl Told {
     fn history(self) -> Timeline {
         let in_details = self.reader.history.stops;
         let history = self.reader.finish();
-        // The details of the task say it without this history.
         assert_eq!(history.stops, in_details);
         history
     }
@@ -143,7 +135,6 @@ impl Told {
     }
 }
 
-/// Each entry on a line: the words, who did it, and what the agent was told.
 fn shown(history: Timeline) -> Vec<String> {
     let entries = history.entries.into_iter();
     let shown = entries.map(|entry| {
@@ -174,7 +165,6 @@ fn failed(name: &str) -> CheckResult {
     result(name, CheckOutcome::Failed, Some(101))
 }
 
-/// The run that a person asks for with `prompt`, as a change of the state has it.
 fn retry(prompt: Option<&str>) -> Option<Retry> {
     let retry = Retry {
         prompt: prompt.map(str::to_owned),
@@ -185,10 +175,8 @@ fn retry(prompt: Option<&str>) -> Option<Retry> {
     retry.into()
 }
 
-/// What Nook tells the agent of an automatic retry.
 const WITH_LOGS: &str = "You go on.\n\n## Gates that did not pass\n\n- test exited with code 101";
 
-/// The end at a limit after which Nook resumes the task, or not if its end is not known.
 fn at_limit(told: &Told, is_known: bool) -> StateChanged {
     let mut limit = sample_limit();
     if !is_known {
@@ -204,7 +192,7 @@ fn at_limit(told: &Told, is_known: bool) -> StateChanged {
     }
 }
 
-/// Retried twice, resumed after the limit of its plan, and approved: what #478 is about.
+/// This is what #478 is about.
 #[test]
 fn a_task_that_was_retried_resumed_and_approved_shows_each_step() {
     let mut told = Told::checked(&[passed("fmt"), failed("test")], Trigger::CheckFailed);
@@ -266,11 +254,10 @@ fn decided(verdict: Verdict) -> StateChanged {
     StateChanged::decided(TaskState::NeedsReview, decision).unwrap()
 }
 
-/// How the entry reads that each trigger leaves, from a task that was made ready for it with as few
-/// events as possible. Whoever adds a trigger has to say here what the history shows for it.
+/// Whoever adds a trigger has to say here what the history shows for it.
 fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
     Some(match trigger {
-        // The first start has no entry, and these are the steps of a run or moves in the queue.
+        // The first start, the steps of a run, and moves in the queue have no entry.
         Trigger::Run
         | Trigger::RunAtLimit
         | Trigger::RunWaiting
@@ -282,7 +269,6 @@ fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
         | Trigger::SolvingFailed
         | Trigger::ResourcesLow => return None,
         Trigger::ConflictToSolve => What::Fixing,
-        // From Queued, the disk has room again.
         Trigger::ConditionMet if from == TaskState::Queued => return None,
         Trigger::ConditionMet
         | Trigger::ConditionMetAtLimit
@@ -290,12 +276,10 @@ fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
         | Trigger::RetryAtLimit
         | Trigger::AutoRetry
         | Trigger::AutoRetryAtLimit
-        // Without a fault, which only a real one has.
         | Trigger::Fix
         | Trigger::FixAtLimit => What::Retried,
         Trigger::Resume | Trigger::ResumeAtLimit => What::WentOn,
         Trigger::Talk => What::Talked,
-        // An update has an event of its own before it.
         Trigger::Recheck | Trigger::Update | Trigger::ChecksRestarted => What::Rechecked,
         Trigger::ChangesConflict => What::Waits,
         Trigger::Interrupted => What::Paused,
@@ -322,7 +306,6 @@ fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
 #[test]
 fn every_way_to_stop_or_start_a_task_has_its_entry() {
     for (from, trigger, _) in transitions() {
-        // The first state is no change of one.
         let Some(from) = from else { continue };
         let mut told = Told::new();
         told.changes(change(TaskState::Preparing, from, "on the way"));
@@ -355,7 +338,6 @@ fn a_gate_that_failed_says_how() {
             vec![result("test", CheckOutcome::Failed, None)],
             "Stopped: test: ended by a signal",
         ),
-        // One that only asks for a review did not fail the task.
         (vec![review, failed("e2e")], "Stopped: e2e: exit code 101"),
         (vec![], "Stopped: the recorded reason"),
     ];
@@ -466,7 +448,6 @@ fn a_limit_says_if_nook_does_not_resume_the_task() {
         ["Paused: limit of the plan, no resume by itself: a protected Git setting changed"]
     );
 
-    // Without a step, nothing waits for the end of the limit, and only the reason says why.
     for (recorded, expected) in [
         (
             "usage limit; could not find out whether Git settings changed: no such file",
@@ -486,7 +467,6 @@ fn a_limit_says_if_nook_does_not_resume_the_task() {
         });
         assert_eq!(told.shown(), [expected]);
     }
-    // Nook stopped the agent as it always does, and resumes the task.
     let mut waits = running();
     waits.changes(StateChanged {
         reason: "usage limit; nook stopped the agent and what it still ran".to_owned(),
@@ -542,7 +522,6 @@ fn a_run_that_ended_before_the_user_could_stop_it_says_both() {
         ["Stopped: exited with code 1, and you stopped it"]
     );
 
-    // What the next daemon found after that is not lost.
     let mut left = running();
     let mut end = left.change(Trigger::AgentFailed, "exited with code 1");
     end.stop_by_user();
@@ -564,7 +543,6 @@ fn a_run_that_ended_before_the_user_could_stop_it_says_both() {
         ["Stopped: test: exit code 101, and you stopped it"]
     );
 
-    // One gate failed, and the user stopped the task while the next one ran.
     let stop = "the check \"e2e\" was interrupted by the user; process 7 still runs";
     let mut next = Told::new();
     next.run();
@@ -584,13 +562,11 @@ fn a_run_that_ended_before_the_user_could_stop_it_says_both() {
         fine.shown(),
         ["Paused [User]: by you; process 7 still runs"]
     );
-    // What else ended the gates is why it stopped.
     let mut other = Told::new();
     other.run();
     other.take(Event::CheckResult(failed("lint")));
     other.fire(Trigger::CheckNotStarted, "\"e2e\" did not start");
     assert_eq!(other.shown(), ["Stopped: \"e2e\" did not start"]);
-    // The gate that failed before the retry has nothing to do with this stop.
     let mut later = retried(None);
     later.fire(
         Trigger::Interrupted,
@@ -617,7 +593,6 @@ fn a_run_that_ended_before_the_user_could_stop_it_says_both() {
         assert_eq!(stopped.shown(), [expected]);
     }
 
-    // An agent can print the same words, and nobody stopped anything.
     let mut said = running();
     said.fire(Trigger::AgentFailed, "it failed; the user stopped the task");
     assert_eq!(
@@ -664,7 +639,7 @@ fn a_start_says_who_wanted_it() {
     }
 }
 
-/// #644: the history says that Nook asked the agent, why, and what came of it.
+/// This is for #644.
 #[test]
 fn a_conflict_before_the_gates_shows_that_nook_asked_the_agent_and_what_came_of_it() {
     let commit = || {
@@ -677,7 +652,6 @@ fn a_conflict_before_the_gates_shows_that_nook_asked_the_agent_and_what_came_of_
     let ended = |is_solved: bool, trigger, reason: &str| {
         let mut told = Told::new();
         told.run();
-        // What the first agent made says nothing about a conflict.
         told.take(commit());
         told.take(conflict());
         let mut asked = told.change(Trigger::ConflictToSolve, "main conflicts, so it is asked");
@@ -731,7 +705,6 @@ fn an_update_has_its_recorded_reason_and_the_next_recheck_does_not() {
     assert_eq!(shown[3], "Rechecked [User]: by you");
 }
 
-/// Nook does that in each run that changed something, so it says nothing about why one began.
 #[test]
 fn a_run_that_takes_the_base_branch_in_is_no_update() {
     let mut told = Told::new();
@@ -796,7 +769,6 @@ fn another_agent_does_not_go_on_in_the_conversation() {
     assert_eq!(after_another_agent(by_nook, other), expected);
     let expected = "WentOn [Nook]: the limit is over";
     assert_eq!(after_another_agent(by_nook, None), expected);
-    // An automatic retry is one with any agent.
     let auto = |change: StateChanged| StateChanged {
         retry: retry(None),
         auto_retry: true,
@@ -829,14 +801,12 @@ fn a_run_that_changed_nothing_is_no_stop() {
         assert_eq!(format!("{:?}: {reason}", last.what), expected);
     }
 
-    // Here the reason is of this run, and no earlier stop comes back.
     let mut told = Told::checked(&[passed("test")], Trigger::ChecksPassed);
     told.fire(Trigger::Talk, "the user started a conversation");
     let why = "nothing changed in the conversation: there is no such program";
     told.fire(Trigger::NothingChanged, why);
     assert_eq!(told.shown()[2], format!("AsBefore: {why}"));
 
-    // Nobody drops a dropped task once more.
     let mut told = failed_once();
     told.fire(Trigger::Drop, "dropped by the user");
     told.fire(Trigger::Retry, "the user asked for a retry");
@@ -854,7 +824,6 @@ fn a_conversation_that_is_gone_stops_the_task_with_its_reason() {
     told.fire(Trigger::Resume, "the user resumed the task");
     told.fire(Trigger::PreparationSucceeded, "ready");
     told.fire(Trigger::ConversationGone, "its conversation is gone");
-    // Not the gate that had failed before.
     assert_eq!(told.shown()[2], "Stopped: its conversation is gone");
 }
 
@@ -946,7 +915,6 @@ fn a_task_whose_earlier_tasks_conflict_waits_until_that_is_solved() {
     told.fire(Trigger::ChangesConflict, "the changes conflict");
     told.take(Event::StartConflicted(sample_conflict()));
     told.fire(Trigger::DependenciesMet, "task 1 has another commit");
-    // Without a conflict, that is only a move in the queue.
     told.fire(Trigger::DependencyOpen, "task 1 runs again");
     told.fire(Trigger::DependenciesMet, "task 1 is done");
     assert_eq!(
@@ -958,7 +926,6 @@ fn a_task_whose_earlier_tasks_conflict_waits_until_that_is_solved() {
     );
 }
 
-/// The task was retried by the user with `prompt`, and its agent is about to get a text.
 fn retried(prompt: Option<&str>) -> Told {
     let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
     told.changes(StateChanged {
@@ -969,7 +936,6 @@ fn retried(prompt: Option<&str>) -> Told {
     told
 }
 
-/// What the agents of the runs after the first one were told, by [`Told::shown`].
 fn told_in(told: Told) -> Vec<Option<String>> {
     let entries = told.history().entries.into_iter();
     let starts = entries.filter(|entry| entry.what.sign() == '↻');
@@ -995,7 +961,6 @@ fn an_agent_was_told_what_the_user_wrote_once_it_runs() {
         told.started();
         assert_eq!(told_in(told), some(&[expected]));
     }
-    // An agent that was started without a text got none.
     let mut told = retried(Some("rename it"));
     told.started();
     assert_eq!(told_in(told), [None]);
@@ -1044,7 +1009,6 @@ fn an_automatic_retry_has_no_count_if_the_settings_cannot_be_read() {
 fn what_no_agent_got_is_told_to_the_next_one() {
     let mut told = retried(Some("rename it"));
     told.fire(Trigger::DaemonCrashed, "daemon stopped unexpectedly");
-    // The same text once more is no second one.
     told.changes(StateChanged {
         retry: retry(Some("rename it")),
         ..told.change(Trigger::Resume, "the user resumed the task")
@@ -1081,7 +1045,6 @@ fn an_agent_that_never_worked_was_told_nothing() {
         assert_eq!(told_twice(told), [None, Some("rename it".to_owned())]);
     }
 
-    // It was never heard, and did not do its work.
     let mut told = retried(Some("rename it"));
     told.prompted("rename it");
     told.started();
@@ -1092,7 +1055,6 @@ fn an_agent_that_never_worked_was_told_nothing() {
     told.fire(Trigger::AgentFailed, "exited with code 1");
     assert_eq!(told_twice(told), [None, Some("rename it".to_owned())]);
 
-    // Nor did it get the logs of the gates.
     let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
     told.fire(Trigger::AutoRetry, "nook retried the task by itself");
     told.fire(Trigger::PreparationSucceeded, "ready");
@@ -1104,13 +1066,11 @@ fn an_agent_that_never_worked_was_told_nothing() {
     });
     assert_eq!(told_in(told), [None]);
 
-    // Its command never ran.
     let mut told = retried(Some("rename it"));
     told.prompted("rename it");
     told.fire(Trigger::AgentFailed, "there is no such program");
     assert_eq!(told_twice(told), [None, Some("rename it".to_owned())]);
 
-    // Nor did anybody say a word in the conversation.
     let mut told = retried(Some("rename it"));
     told.fire(Trigger::DaemonCrashed, "daemon stopped unexpectedly");
     let stop = change(TaskState::Running, TaskState::Error, "it crashed");
@@ -1125,7 +1085,6 @@ fn an_agent_that_never_worked_was_told_nothing() {
     assert_eq!(told_twice(told), expected);
 }
 
-/// What the agents were told after one more retry, for which the user wrote the same.
 fn told_twice(mut told: Told) -> Vec<Option<String>> {
     told.changes(StateChanged {
         retry: retry(Some("rename it")),
@@ -1139,7 +1098,6 @@ fn told_twice(mut told: Told) -> Vec<Option<String>> {
 
 #[test]
 fn an_agent_that_did_its_work_keeps_what_it_was_told() {
-    // The daemon is killed while the gates run, and the agent had told nothing.
     let mut told = retried(Some("rename it"));
     told.prompted("rename it");
     told.started();
@@ -1150,7 +1108,6 @@ fn an_agent_that_did_its_work_keeps_what_it_was_told() {
     });
     assert_eq!(told_in(told), some(&["rename it"]));
 
-    // The setup of the next run fails, which says nothing about this one.
     let mut told = retried(Some("rename it"));
     told.prompted("rename it");
     told.started();
@@ -1229,7 +1186,6 @@ fn an_agent_that_begins_anew_in_the_same_run_is_told_it_instead() {
     told.take(Event::ConversationLeft(ConversationLeft {
         reason: "its conversation is gone".to_owned(),
     }));
-    // Whether another one begins is not known yet: something else can go wrong first.
     assert_eq!(told.reader.entries.len(), 2);
     assert_eq!(told.reader.entries[1].told, None);
     told.prompted_anew("everything and rename it");
@@ -1244,7 +1200,6 @@ fn an_agent_that_begins_anew_in_the_same_run_is_told_it_instead() {
         ]
     );
 
-    // It did not start, and the agent of the next run has a conversation of its own.
     let mut told = retried(Some("rename it"));
     told.prompted_anew("everything and rename it");
     told.fire(Trigger::AgentFailed, "there is no such program");
@@ -1276,7 +1231,6 @@ fn an_agent_did_not_get_a_text_if_what_says_so_cannot_be_read() {
         told
     };
     let miss = |told: &mut Told, kind| told.reader.miss(kind, UNIX_EPOCH, "not valid");
-    // The text of an agent that began anew.
     let mut told = resumed();
     told.take(Event::ConversationLeft(ConversationLeft {
         reason: "its conversation is gone".to_owned(),
@@ -1291,7 +1245,6 @@ fn an_agent_did_not_get_a_text_if_what_says_so_cannot_be_read() {
     told.fire(Trigger::AgentFailed, "exited with code 1");
     assert_eq!(told_in(told), [None]);
 
-    // What is known for good stays.
     let mut told = resumed();
     told.fire(Trigger::AgentSucceeded, "done");
     miss(&mut told, "note_left");
@@ -1325,7 +1278,6 @@ fn what_nook_wrote_is_not_shown_as_a_text_of_the_user() {
         told.started();
         told_in(told)
     };
-    // A conversation has the last text again, which can be the first prompt.
     let talk = |change: StateChanged| StateChanged {
         retry: retry(Some(FIRST)),
         ..change
@@ -1351,7 +1303,6 @@ fn what_the_user_took_out_of_the_text_of_a_fix_was_not_told() {
     for (is_fix, text, expected) in [
         (true, "Fix the gate.", None),
         (true, "Fix the gate.\n\nrename it", Some("rename it")),
-        // Any other text is not shown to the user before.
         (false, "Go on.", Some("rename it")),
     ] {
         let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
@@ -1398,7 +1349,6 @@ fn only_nook_tells_an_agent_the_logs_of_gates() {
     let logs = some(&["the log of the gate"]);
     assert_eq!(told_with(&one, Trigger::AutoRetry, WITH_LOGS), logs);
     assert_eq!(told_with(&one, Trigger::AutoRetry, "go on"), [None]);
-    // A person can write such a heading, also for a later run of Nook.
     assert_eq!(told_with(&one, Trigger::Retry, WITH_LOGS), [None]);
     let passed = [passed("test")];
     assert_eq!(told_with(&passed, Trigger::AutoRetry, WITH_LOGS), [None]);
@@ -1428,7 +1378,6 @@ fn an_agent_that_goes_on_or_talks_is_told_why_the_task_stopped() {
     assert_eq!(told_with(Trigger::Resume, true, rejected), why);
     assert_eq!(told_with(Trigger::Retry, false, rejected), [None]);
 
-    // The user wrote that heading, so nothing says that Nook did too.
     let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
     told.take(Event::PromptAdded(PromptAdded {
         prompt: "## Why the user rejected it\n\nuse a table".to_owned(),
@@ -1457,7 +1406,6 @@ fn an_event_that_cannot_be_read_spoils_only_its_own_entry() {
     told.take(Event::CheckResult(passed("test")));
     told.fire(Trigger::SignalsFound, "\"lint\" exited with code 1");
     let history = told.history();
-    // Whether the task stopped with the first one is not known.
     assert_eq!(history.stops, 0);
     assert_eq!(
         shown(history),
@@ -1466,7 +1414,6 @@ fn an_event_that_cannot_be_read_spoils_only_its_own_entry() {
             "Retried [User]: by you",
             "Unreadable: note_left: event 11 is not valid",
             "Unreadable: check_result: event 15 is not valid",
-            // Nobody knows whether every gate passed.
             "ToReview: \"lint\" exited with code 1",
         ]
     );
@@ -1474,7 +1421,6 @@ fn an_event_that_cannot_be_read_spoils_only_its_own_entry() {
 
 #[test]
 fn a_change_that_cannot_be_read_does_not_mix_two_runs() {
-    // The checks of the second run began with it, and nobody knows whether these are all.
     let mut told = Told::checked(&[passed("test")], Trigger::SignalsFound);
     let again = change(TaskState::NeedsReview, TaskState::Preparing, "again");
     told.changes(again);
@@ -1488,7 +1434,6 @@ fn a_change_that_cannot_be_read_does_not_mix_two_runs() {
     told.changes(end);
     assert_eq!(told.shown()[3], "ToReview: it deleted a test");
 
-    // The second start is lost, so the first one did not get what the agent after it did.
     let mut told = retried(Some("rename it"));
     told.fire(Trigger::DaemonCrashed, "daemon stopped unexpectedly");
     told.reader.miss("state_changed", UNIX_EPOCH, "not valid");
@@ -1504,7 +1449,6 @@ fn the_kind_of_an_event_that_cannot_be_read_still_counts() {
     told.fire(Trigger::Update, "task 1 was merged");
     assert_eq!(told.shown()[2], "Updated: task 1 was merged");
 
-    // Without the task there is nothing to say.
     let mut reader = Reader::new();
     reader.miss("task_created", UNIX_EPOCH, "not valid");
     assert_eq!(reader.finish(), Timeline::default());

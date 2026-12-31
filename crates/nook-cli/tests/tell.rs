@@ -1,5 +1,4 @@
-//! Tests of the commands that write the registry without the daemon: a terminal UI that is open
-//! hears of it.
+//! A terminal UI that is open hears of the commands that write the registry without the daemon.
 
 mod common;
 
@@ -24,7 +23,6 @@ fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .expect("nook should run")
 }
 
-/// The folders of the projects, as a terminal UI hears of them: now, and after each change.
 fn follow(home: &TempHome) -> Receiver<Vec<String>> {
     let Attempt::Ready(connection) = attempt(NookDir::new(home.nook_dir())).unwrap() else {
         panic!("the daemon should run");
@@ -45,7 +43,6 @@ fn follow(home: &TempHome) -> Receiver<Vec<String>> {
     heard
 }
 
-/// Waits until the projects have exactly these folders.
 #[track_caller]
 fn hears(heard: &Receiver<Vec<String>>, folders: &[&str]) {
     loop {

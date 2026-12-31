@@ -1,5 +1,3 @@
-//! Running the agent of a task (#18), with shell scripts as fake agents.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -31,8 +29,7 @@ use nook_test_support::{
 use tokio::sync::Notify;
 use tokio::time::timeout;
 
-/// Longer than any test should take, so an agent that is not stopped for
-/// another reason ends with a timeout and fails the test.
+/// An agent that is not stopped for another reason ends with a timeout and fails the test.
 const LONG: Duration = Duration::from_secs(60);
 
 struct Fixture {
@@ -50,8 +47,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A Preparing task with an empty repository as its worktree, and `agent`
-    /// as `agent.sh`, which only the `PATH` of the agent's environment finds.
+    /// Only the `PATH` of the agent's environment finds `agent.sh`.
     fn new(agent: &FakeAgent) -> Self {
         let home = TempHome::new();
         let script = agent.write_to(home.path());
@@ -101,7 +97,6 @@ impl Fixture {
         self.run_unless_unchanged(prompt, cancel, None).await
     }
 
-    /// Runs the agent, which changed nothing if there is a trigger for that.
     async fn run_unless_unchanged(
         &mut self,
         prompt: &str,
@@ -112,8 +107,7 @@ impl Fixture {
         self.run_and_compare(prompt, cancel, unchanged, same).await
     }
 
-    /// Like [`run_unless_unchanged`](Self::run_unless_unchanged), with what the comparison of the
-    /// refs and the Git settings finds.
+    /// Like [`run_unless_unchanged`](Self::run_unless_unchanged), with what the comparison finds.
     async fn run_and_compare(
         &mut self,
         prompt: &str,
@@ -155,7 +149,6 @@ impl Fixture {
             std::future::ready(unchanged),
             changed_refs,
         );
-        // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
         let Ran::Over { task: returned, .. } = ran.unwrap() else {
             panic!("it has no conversation to leave");
@@ -164,12 +157,10 @@ impl Fixture {
         *returned
     }
 
-    /// Runs the agent with no cancel request.
     async fn run_to_end(&mut self) -> Task {
         self.run("a prompt", std::future::pending()).await
     }
 
-    /// The last recorded change of the state.
     fn last_change(&self) -> StateChanged {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         let change = events.rev().find_map(|recorded| match recorded.event {
@@ -179,7 +170,6 @@ impl Fixture {
         change.unwrap()
     }
 
-    /// The notes recorded for the task.
     fn notes(&self) -> Vec<AgentNote> {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         events
@@ -190,7 +180,6 @@ impl Fixture {
             .collect()
     }
 
-    /// What was recorded that Nook added to the start of the agent.
     fn added(&self) -> Vec<AgentExtended> {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         events
@@ -201,7 +190,6 @@ impl Fixture {
             .collect()
     }
 
-    /// What was recorded about an agent that ran no hook.
     fn unheard(&self) -> Vec<AgentUnheard> {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         events
@@ -212,7 +200,6 @@ impl Fixture {
             .collect()
     }
 
-    /// The process group recorded for the agent.
     fn pgid(&self) -> u32 {
         self.store
             .events(self.task.id)
@@ -225,7 +212,7 @@ impl Fixture {
             .expect("the process group should be recorded")
     }
 
-    /// Asserts that no process of the agent's group is left, and kills what is.
+    /// Also kills what is left of the group.
     fn assert_group_is_gone(&self) {
         let pgid = self.pgid();
         let left = live_processes_in_group(pgid);
@@ -249,7 +236,6 @@ async fn the_prompt_reaches_the_agent_unchanged_in_each_argument() {
         fixture.script.args(),
         ["-p", &whole, &format!("--title={whole}!"), "two words", ""]
     );
-    // What was recorded is what the agent got.
     let events = fixture.store.events(fixture.task.id).unwrap();
     let recorded = events
         .into_iter()
@@ -280,7 +266,6 @@ async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_se
         std::fs::read_to_string(&hooks).unwrap(),
         format!("{} hook other-agent\n", nook.display())
     );
-    // The adapter gets the arguments as they are in nook.toml, and what it adds stays so.
     let added = ["--settings", "mine {prompt}+nook", hooks.to_str().unwrap()];
     let whole = format!("a prompt\n\n{FORM}");
     assert_eq!(
@@ -306,7 +291,6 @@ async fn an_agent_of_another_kind_gets_what_its_adapter_adds_and_the_user_can_se
 async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
     let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
     let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
-    // It is started as its template says.
     let kind = Kind::new(&OTHER_AGENT);
     let template = kind.template(&["cargo test"], &Sandbox::default());
     let template: toml::Table = template.parse().unwrap();
@@ -379,10 +363,8 @@ async fn nothing_is_added_to_an_agent_without_a_kind() {
     assert!(!fixture.logs.join("agent.files").exists());
 }
 
-/// The last message of an agent, with a note.
 const WITH_NOTE: &str = "Done.\n<nook-note>\nThe docs are wrong.\n</nook-note>\n";
 
-/// What [`WITH_NOTE`] leaves.
 fn note() -> AgentNote {
     AgentNote {
         text: "The docs are wrong.".to_owned(),
@@ -401,7 +383,6 @@ async fn a_note_is_recorded_however_the_agent_ends() {
         (hangs, false, TaskState::Error),
     ] {
         let mut fixture = Fixture::new(&agent);
-        // One that hangs is interrupted once its whole message is in the log.
         let log = fixture.logs.join("agent.stdout");
         let said = async {
             while std::fs::read_to_string(&log).unwrap_or_default() != WITH_NOTE {
@@ -461,7 +442,6 @@ async fn an_agent_that_ran_no_hook_is_recorded_however_it_ends_if_it_started() {
         fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
         let never = std::future::pending();
 
-        // A task that is Passed again would hide it.
         let task = fixture
             .run_unless_unchanged("a prompt", never, Some(Trigger::NothingChanged))
             .await;
@@ -497,7 +477,6 @@ async fn the_agent_runs_in_the_worktree_with_the_task_variables() {
     assert_eq!(env["NOOK_BRANCH"], "nook/1");
 }
 
-/// A changed setting, as a comparison finds it.
 fn changed_setting() -> RefsChanged {
     RefsChanged {
         changes: vec![RefChange {
@@ -581,8 +560,8 @@ async fn a_task_that_the_user_stops_while_its_run_is_compared_has_no_failure() {
 /// What Claude Code wrote at a limit into the file of its conversation.
 const LIMIT: &str = include_str!("fixtures/claude-limit.jsonl");
 
-/// Runs an agent of `kind` that exits with `code`, and tells Nook before that these files are
-/// the one of its conversation, one after the other. `None` stands for a message without one.
+/// Nook is told that each of these files is the one of the conversation, one after the other.
+/// `None` stands for a message without one.
 async fn end_with_transcripts(
     kind: Option<Kind>,
     code: i32,
@@ -593,8 +572,7 @@ async fn end_with_transcripts(
     task
 }
 
-/// Like [`end_with_transcripts`], for an agent that then does `steps`, and at which Nook looks every
-/// `look`.
+/// The agent then does `steps`, and Nook looks at it every `look`.
 async fn run_with_transcripts(
     kind: Option<Kind>,
     steps: Vec<Step>,
@@ -645,11 +623,9 @@ async fn an_agent_that_failed_at_a_limit_says_so_and_when_it_ends() {
     let home = TempHome::new();
     let limit = home.path().join("limit.jsonl");
     std::fs::write(&limit, LIMIT).unwrap();
-    // What is not of the conversation can be long.
     let more = home.path().join("more.jsonl");
     let system = serde_json::json!({ "type": "system", "text": "x".repeat(100_000) });
     std::fs::write(&more, format!("{}\n{system}\n", LIMIT.trim_end())).unwrap();
-    // A message without a file changes nothing about the one before.
     for transcripts in [
         &[Some(&*limit)][..],
         &[Some(&*more)],
@@ -810,8 +786,8 @@ async fn a_process_the_agent_leaves_behind_is_stopped_before_verifying() {
     fixture.assert_group_is_gone();
 }
 
-/// An agent that ignores `SIGTERM`, as do its two background children, and
-/// creates the file `ready` in its worktree once both are started.
+/// The agent and its two background children ignore `SIGTERM`. The file `ready` is there once both
+/// are started.
 fn stubborn_agent() -> FakeAgent {
     FakeAgent::new()
         .step(Step::IgnoreSigterm)

@@ -1,5 +1,3 @@
-//! The examples of the messages of `issue`.
-
 use crate::issue::agreement::{Agreement, AgreementPlan};
 use crate::issue::{Issue, NamedIssue, OpenIssue, OpenIssues, event};
 use crate::protocol::samples::Samples;

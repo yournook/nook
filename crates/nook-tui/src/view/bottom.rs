@@ -1,5 +1,3 @@
-//! The last row: the keys that work now, or what was just said.
-
 use nook_protocol::board::Board;
 
 use super::list::buttons_of;
@@ -15,9 +13,8 @@ use crate::{projects_view, usage};
 
 use ratatui::layout::Rect;
 
-/// The last row: what can be done now, and at the right the usage of the agents, whose
-/// place does not depend on the buttons. If the user hides the hints, only the usage is there,
-/// while nothing is said in the row.
+/// The place of the usage at the right does not depend on the buttons. Without hints, only the
+/// usage is there, while nothing is said in the row.
 pub(super) fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rect) {
     if !ui.look.has_hints {
         if app.bottom == Bottom::Keys {
@@ -43,9 +40,8 @@ pub(super) fn usage_below(app: &App, ui: &mut Ui<'_>, mut last: Rect) {
     usage::on_the_board(app, ui, &mut last);
 }
 
-/// Draws what is said above the `last` row, from `left` cells in, or the field in
-/// it. Without hints, what is said is in the last row too, and the field is also `left` cells in.
-/// Returns where the cursor belongs, if a field is open.
+/// From `left` cells in. Without hints, what is said is in the last row too. Returns where the
+/// cursor belongs, if a field is open.
 pub(super) fn bottom(
     app: &mut App,
     ui: &mut Ui<'_>,

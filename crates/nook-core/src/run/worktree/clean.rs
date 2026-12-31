@@ -1,5 +1,3 @@
-//! Ending a task: removing its worktree, and its branch if that is merged.
-
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
@@ -33,37 +31,18 @@ use crate::system::paths::is_there;
 
 pub use nook_protocol::worktree::clean::*;
 
-/// Why a worktree stays that Git does not take for one of the repository.
 pub(super) const NOT_ITS_WORKTREE: &str = "it is no longer a worktree of this repository, so nobody can tell what is not committed in \
      it; delete the directory yourself if you need nothing in it";
 
-/// Cleans `task`: cancels it if it is waiting or queued, otherwise removes its worktree and, if the
-/// branch is merged into the local branch `base`, deletes the branch.
+/// Nothing is changed until every check has passed. The worktree is the entry of `git worktree
+/// list` that has both the task's branch and the task's stored path; the name of the directory is
+/// never used. It stays if something in it is not committed, except for what
+/// [`prepare`](super::prepare()) recorded and nobody edited since, or if commits of a submodule
+/// [may be nowhere else](super::submodules). The branch is deleted only if it still points to the
+/// commit that was checked as merged.
 ///
-/// A task that waits for its first run has nothing in git, so only its state changes. One that
-/// waits for a retry is treated like one that has ended. The caller makes sure that it does not
-/// start meanwhile. For these, the worktree is the entry of `git worktree list` that has both the
-/// task's branch and the task's stored path; the name of the directory is never used. A worktree
-/// with uncommitted changes, untracked files and those in submodules included, is not removed, and
-/// neither is one with a submodule that cannot be compared or whose commits [may be nowhere
-/// else](super::submodules). The untracked copies and links that [`prepare`](super::prepare())
-/// recorded, and what it recorded of the setup, are no such change while they are as recorded, and
-/// they are removed with the worktree; a link is removed itself, never the directory it points to.
-/// A copy that was edited since is a change. The branch is deleted only by its exact name and only
-/// if it still points to the commit that was checked as merged; otherwise it is kept, and so is a
-/// branch whose worktree was not found, because it may not be the task's own. Nothing is changed
-/// until every check has passed. The logs of the task are kept.
-///
-/// With a `teardown`, its command then runs in the worktree. The worktree is removed even if that
-/// fails, and the reason of the task says so. Only if a commit that was made in a submodule
-/// meanwhile would be lost, it stays, and this fails. The processes and the temporary files that
-/// the task left go too. This needs a Tokio runtime.
-///
-/// `repo` is any path inside the repository, `index` is as for [`TaskGit::open`], and `lock` is the
-/// lock file of the project, from
-/// [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock). Removing the worktree
-/// and the branch holds the [`ProjectLock`], so it waits for another operation that changes the
-/// repository's metadata. Cancelling a task that has never run does not take it.
+/// The caller makes sure that a task that waits for a retry does not start meanwhile. This needs a
+/// Tokio runtime.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,
@@ -81,11 +60,9 @@ pub fn clean(
     } else {
         // Held until the new state is recorded, so that whoever compares the refs under the lock
         // never sees the branch gone and the task not yet Cleaned. Listing the worktrees needs it
-        // too: that fails while another operation has half written `.git/worktrees`, just as
-        // removing does.
+        // too: that fails while another operation has half written `.git/worktrees`.
         _lock = ProjectLock::acquire(lock)?;
-        // A decision or another clean may have changed the task while this waited, and the new
-        // state must not be recorded from an old one.
+        // A decision or another clean may have changed the task while this waited.
         (task, trigger) = cleanable(store, id)?;
         let keeper = teardown.map(|teardown| teardown.keeper(&task));
         let history = unrecorded::complete(store, repo, &task, keeper)?;
@@ -110,7 +87,6 @@ pub(super) fn with_details(reason: String, details: impl IntoIterator<Item = Str
     format!("{reason} ({})", details.join("; "))
 }
 
-/// Fails if the state of the task cannot be cleaned.
 fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     let task = store.task(id)?;
     let trigger = if task.state.is_pending() {
@@ -127,7 +103,7 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     Ok((task, trigger))
 }
 
-/// Returns what did not go well too. The caller holds the [`ProjectLock`].
+/// The caller holds the [`ProjectLock`].
 fn remove_worktree_and_branch(
     store: &mut EventStore,
     repo: &Path,
@@ -179,17 +155,15 @@ fn remove_worktree_and_branch(
     Ok((Outcome::BranchDeleted, problems))
 }
 
-/// Deletes the local branch `branch` if it still points to `commit`. Git compares and deletes in
-/// one step, so a commit made in between is not lost. If the branch is an alias of another one,
-/// only the alias is deleted.
+/// Git compares and deletes in one step, so a commit made in between is not lost. If the branch is
+/// an alias of another one, only the alias is deleted.
 pub(crate) fn delete_branch(repo: &Path, branch: &str, commit: &str) -> Result<(), Error> {
     let name = format!("refs/heads/{branch}");
     git(repo, ["update-ref", "--no-deref", "-d", &name, commit]).run()
 }
 
-/// Names the directory of `task` for the user if it is there and Git has forgotten the worktree, as
-/// when nook was killed while Git removed it. nook does not delete it, because Git forgets a
-/// worktree also while its disk is away, and then nobody knows what is not committed.
+/// nook does not delete the directory, because Git forgets a worktree also while its disk is away,
+/// and then nobody knows what is not committed.
 pub(super) fn forgotten(
     repo: &Path,
     task: &Task,
@@ -206,14 +180,13 @@ pub(super) fn forgotten(
     )))
 }
 
-/// Removes `worktree`, with the files and links at `untracked_prepared` in it. Git refuses if
-/// anything else is not committed, and then nothing changes. The caller holds the [`ProjectLock`].
-/// Returns what could not be deleted, see [`rest::delete`](super::rest::delete).
+/// The caller holds the [`ProjectLock`]. Returns what could not be deleted, see
+/// [`rest::delete`](super::rest::delete).
 ///
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
 /// directory. So everything that Git would refuse is looked for right before, with `git`, which is
 /// `None` if the directory of the worktree is gone. Git also refuses a worktree with submodules.
-/// Only a [teardown](tear_down) removes one. `before` is as for [`submodules::check`].
+/// Only a [teardown](tear_down) removes one.
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
@@ -239,13 +212,11 @@ pub(super) fn remove_worktree(
     Ok(left)
 }
 
-/// Fails if the worktree of `git` or a submodule in it has uncommitted changes other than untracked
-/// files at or below `prepared`, the paths of what nook and the setup put there. Also fails if
-/// nobody can tell, as with a damaged submodule. Returns those untracked files.
+/// Also fails if nobody can tell, as with a damaged submodule. Returns the untracked files at or
+/// below `prepared`, which are no change.
 ///
 /// The error is [`Error::Refused`] if a commit of nook does not have one of the changes either,
-/// because it is in a submodule or outside the patterns of a sparse checkout. Any other change is
-/// in the next commit, also if somebody made it after the last one.
+/// because it is in a submodule or outside the patterns of a sparse checkout.
 pub(super) fn check_no_changes(
     git: &TaskGit,
     prepared: &HashSet<PathBuf>,
@@ -284,10 +255,9 @@ pub(super) fn check_no_changes(
     })
 }
 
-/// `change` is an entry of [`STATUS`](crate::repository::git::STATUS). A file that is gone counts
-/// too. Git takes one that it cannot read for a changed one.
+/// A `change` that deletes the file counts as readable. Git takes a file that it cannot read for a
+/// changed one.
 pub(super) fn can_be_read(worktree: &Path, change: &str) -> bool {
-    // After two letters and a space.
     let path = worktree.join(change.get(3..).unwrap_or_default());
     match fs::symlink_metadata(&path) {
         Ok(found) => !found.is_file() || read_if_exists(&path).is_ok(),
@@ -302,7 +272,6 @@ pub(super) fn not_removed(worktree: &Path, why: &str) -> Error {
     ))
 }
 
-/// For a `worktree` of which [`is_gone`] cannot tell whether it is there, because of `why`.
 pub(super) fn cannot_be_read(worktree: &Path, why: &str) -> Error {
     not_removed(
         worktree,
@@ -310,7 +279,6 @@ pub(super) fn cannot_be_read(worktree: &Path, why: &str) -> Error {
     )
 }
 
-/// `None` if the local `branch` does not exist.
 pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
     match resolve_branch(repo, branch) {
         Ok(commit) => Ok(Some(commit)),
@@ -319,8 +287,6 @@ pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>,
     }
 }
 
-/// Whether `git worktree list` has an entry with the task's branch and the task's stored worktree
-/// path.
 pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     let list = list_worktrees(repo)?;
     if on_branch(&list, &task.branch).contains(&canonical(&task.worktree)) {
@@ -336,8 +302,8 @@ pub(crate) fn has_index(worktree: &Path) -> Result<bool, Error> {
     is_there(&git(worktree, index).path()?)
 }
 
-/// Whether the worktree of `task` is there and has another branch than that of the task. One
-/// without a branch, as in the middle of a rebase, has none, and neither has one that is gone.
+/// Also `false` for a worktree without a branch, as in the middle of a rebase, and for one that is
+/// gone.
 pub(crate) fn is_on_another_branch(repo: &Path, task: &Task) -> Result<bool, Error> {
     let own = format!("branch refs/heads/{}", task.branch);
     let head = head_of_worktree(repo, task)?;
@@ -379,7 +345,6 @@ pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
 fn on_branch(list: &[u8], branch: &str) -> Vec<PathBuf> {
     let expected_branch = format!("refs/heads/{branch}");
     let mut found = Vec::new();
-    // In each entry, the `worktree` field comes before the `branch` field.
     let mut listed: Option<PathBuf> = None;
     for field in list.split(|&byte| byte == 0) {
         if let Some(path) = field.strip_prefix(b"worktree ") {
@@ -391,10 +356,8 @@ fn on_branch(list: &[u8], branch: &str) -> Vec<PathBuf> {
     found
 }
 
-/// Whether `git worktree list` has `worktree`, also if its directory is gone.
-///
-/// Fails if git fails, or if it left out the worktree or could have, because it cannot read an
-/// entry.
+/// Also true if the directory of `worktree` is gone. Fails if Git left the worktree out or could
+/// have, because it cannot read an entry.
 pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     is_in_list(repo, &list_worktrees(repo)?, worktree)
 }
@@ -418,11 +381,10 @@ fn is_in_list(repo: &Path, list: &[u8], worktree: &Path) -> Result<bool, Error> 
     }
 }
 
-/// Also if its directory is gone. Git locks a worktree itself while it makes it.
+/// Git locks a worktree itself while it makes it.
 pub(crate) fn is_locked(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     let list = list_worktrees(repo)?;
     let worktree = canonical(worktree);
-    // In each entry, the `worktree` field comes first.
     let mut is_it = false;
     for field in list.split(|&byte| byte == 0) {
         if let Some(path) = field.strip_prefix(b"worktree ") {

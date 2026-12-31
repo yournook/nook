@@ -17,8 +17,6 @@ use super::*;
 use crate::system::supervisor::Joining;
 use crate::system::supervisor::git_group::in_group;
 
-/// A repository with the files `code` and `mine`, and a commit on top that changes `code` and
-/// adds `new`.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -54,9 +52,7 @@ impl Fixture {
         self.repo.git(&["status", "--porcelain"])
     }
 
-    /// Moves the branch and the files, and not the index, as if the daemon ended there.
     fn move_without_index(&self) {
-        // Nook puts the new index here first.
         let in_the_way = self.in_git_dir("nook-index");
         fs::create_dir(&in_the_way).unwrap();
         let error = self.open().unwrap().move_to(&self.newer).unwrap_err();
@@ -66,7 +62,6 @@ impl Fixture {
         assert_eq!(self.status(), "MM code\nD  new\n?? new");
     }
 
-    /// Notes a move to `newer`, which has `added` these files, as Nook does before it begins.
     fn note(&self, added: &[&str], mover: Option<Mover>) {
         let note = Note {
             old: self.old.clone(),
@@ -78,7 +73,6 @@ impl Fixture {
         git.write_beside(NOTE, &note.content()).unwrap();
     }
 
-    /// What Nook notes before Git begins to move the branch to `newer`, and what came of the move.
     fn noted(&self, args: &[&str]) -> (Vec<u8>, Result<(), Error>) {
         let mut noted = Vec::new();
         let with = |merge: Git| {
@@ -91,7 +85,6 @@ impl Fixture {
         (noted, moved)
     }
 
-    /// The error of the worktree, which cannot be opened. That changes nothing.
     #[track_caller]
     fn refused(&self) -> String {
         let all = || (self.files(), self.status(), self.repo.head());
@@ -104,7 +97,6 @@ impl Fixture {
         error.to_string()
     }
 
-    /// Fails if the worktree cannot be opened, or if something is left of the move then.
     #[track_caller]
     fn goes_on(&self) {
         self.open().unwrap();
@@ -112,19 +104,17 @@ impl Fixture {
         assert!(!self.in_git_dir(NEW_FILES).exists());
     }
 
-    /// Runs `script` in the worktree, as a person does.
     #[track_caller]
     fn run(&self, script: &str) {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", script]).current_dir(self.repo.path());
-        // What Git asks for the message of a commit.
+        // Git asks for the message of a commit.
         isolate_git(&mut command).env("GIT_EDITOR", "echo kept >");
         let output = crate::system::spawn::output(&mut command).unwrap();
         let said = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{script}: {said}");
     }
 
-    /// Every file of the worktree with its text.
     fn files(&self) -> Vec<(PathBuf, String)> {
         let files = fs::read_dir(self.repo.path()).unwrap();
         let files = files.map(|file| file.unwrap().path());
@@ -147,7 +137,6 @@ fn a_move_brings_the_index_of_the_worktree_along() {
     assert_eq!(fixture.status(), "");
     assert!(!fixture.in_git_dir(NOTE).exists());
 
-    // What somebody stages now is not from before the move, also if it looks like that.
     fixture.repo.git(&["rm", "--quiet", "--cached", "new"]);
     fixture.open().unwrap();
     assert_eq!(fixture.status(), "D  new\n?? new");
@@ -164,7 +153,6 @@ fn whoever_opens_the_worktree_after_a_move_without_the_index_brings_it_up_to_dat
     assert_eq!(fixture.status(), "M  mine", "what is staged stays");
     assert!(!fixture.home.path().join("index.own").exists());
 
-    // The daemon can also end between the index and the note.
     fixture.note(&[], None);
     fixture.goes_on();
     assert_eq!(fixture.status(), "M  mine");
@@ -198,18 +186,15 @@ fn a_worktree_whose_index_cannot_be_brought_up_to_date_is_not_opened() {
         assert!(fs::read(&index).unwrap() == before);
     }
 
-    // As the error says.
     fixture.repo.git(&["reset", "--quiet"]);
     fixture.open().unwrap();
     let staged = fixture.repo.git(&["diff", "--cached", "--name-only"]);
     assert_eq!((&*fixture.status(), &*staged), ("M code", ""));
 }
 
-/// Git writes nothing then, whatever else is in the worktree.
 #[test]
 fn a_move_that_git_refuses_leaves_no_note_and_says_why() {
     let fixture = Fixture::new();
-    // The merge would overwrite this.
     fixture.repo.write("new", "mine\n").write("mine", "more\n");
     let files = fixture.files();
 
@@ -222,7 +207,7 @@ fn a_move_that_git_refuses_leaves_no_note_and_says_why() {
     assert!(!fixture.in_git_dir(NOTE).exists());
 }
 
-/// Somebody can change a file right before the move. If Git put that away, nobody would look for it.
+/// If Git stashed a change, nobody would look for it.
 #[test]
 fn a_change_that_is_in_the_way_is_not_stashed() {
     let fixture = Fixture::new();
@@ -240,7 +225,7 @@ fn a_change_that_is_in_the_way_is_not_stashed() {
     assert_eq!(fixture.repo.head(), fixture.old);
 }
 
-/// Git moves the branch last. The disk can also be full just then.
+/// Git moves the branch last, when the disk can be full.
 #[test]
 fn files_that_git_wrote_before_it_could_not_move_the_branch_are_not_forgotten() {
     let fixture = Fixture::new();
@@ -257,7 +242,7 @@ fn files_that_git_wrote_before_it_could_not_move_the_branch_are_not_forgotten() 
     assert!(error.contains(says), "{error}");
 }
 
-/// No branch has the merge that the daemon was to move to, so Git removes it after some time.
+/// No branch has the merge, so Git removes it after some time.
 #[test]
 fn a_worktree_can_be_opened_after_the_commit_that_it_did_not_get_is_gone() {
     let mut fixture = Fixture::new();
@@ -278,7 +263,6 @@ fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
         &format!("{old} \0\0end"),
         &format!(" {newer}\0\0end"),
         &format!("{old} {newer}"),
-        // The path goes on after the line break.
         &format!("{old} {newer}\0\0\0new\n"),
         &format!("--help {newer}\0\0end"),
         &format!("{old} HEAD\0\0end"),
@@ -290,7 +274,7 @@ fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
     }
 }
 
-/// Any name that a file can have. Many have a part of what is around it in a note.
+/// Many names have a part of what is around them in a note.
 fn path() -> impl Strategy<Value = PathBuf> {
     let of_a_note = select(vec!["\n", "end", " ", "1 2 3"]);
     let part = prop_oneof![
@@ -390,7 +374,7 @@ fn a_move_that_may_not_overwrite_what_is_ignored_runs_no_filter_of_an_ignored_fi
     assert!(!fixture.in_git_dir(NOTE).exists());
 }
 
-/// Git leaves it if it is killed while it writes the index, and then refuses to write another one.
+/// A killed Git leaves the lock, and then refuses to write another index.
 #[test]
 fn the_lock_of_an_index_that_git_never_finished_is_removed() {
     let fixture = Fixture::new();
@@ -399,7 +383,6 @@ fn the_lock_of_an_index_that_git_never_finished_is_removed() {
     assert_eq!(fixture.repo.head(), fixture.newer);
 }
 
-/// Somebody else has deleted it, and no other one is made of nothing.
 #[test]
 fn an_index_that_is_gone_is_not_brought_up_to_date() {
     let fixture = Fixture::new();
@@ -410,13 +393,11 @@ fn an_index_that_is_gone_is_not_brought_up_to_date() {
     assert!(!Path::new(&index).exists());
 }
 
-/// The daemon was killed before Git wrote a file, or a person has cleaned up or committed all of it.
 #[test]
 fn a_worktree_that_is_as_its_commit_goes_on() {
     type Does = fn(&Fixture);
     let cases: [(&str, Does); 5] = [
         ("nothing", |_| {}),
-        // Nook copies some, and none of them is from the merge.
         ("another new file", |fixture| {
             fixture.repo.write("other", "mine\n");
         }),
@@ -452,7 +433,6 @@ fn a_worktree_that_is_as_its_commit_goes_on() {
     }
 }
 
-/// Each file that Git writes can be the last one. What a person has changed is no other case.
 #[test]
 fn one_file_that_differs_is_enough_to_refuse_the_worktree() {
     for (file, text, says) in [
@@ -492,14 +472,12 @@ fn a_commit_of_only_some_of_the_files_does_not_end_it() {
     let error = fixture.refused();
     assert!(error.contains("among these:\n?? new\nLook"), "{error}");
 
-    // It is not one of the new files anymore.
     fixture.run("git add --force new && git commit new && rm new");
     let error = fixture.refused();
     assert!(error.contains("among these:\n D new\nLook"), "{error}");
 }
 
-/// The daemon can be killed after the note and before Git refuses the move because of an ignored
-/// file. That can have a password, so nobody may be told to delete or to commit it.
+/// An ignored file can have a password, so nobody may be told to delete or to commit it.
 #[test]
 fn a_file_that_was_there_before_the_move_does_not_count_unless_git_may_have_written_it() {
     for overwrites in [false, true] {
@@ -507,7 +485,6 @@ fn a_file_that_was_there_before_the_move_does_not_count_unless_git_may_have_writ
         fixture.repo.write(".git/info/exclude", "new\n");
         fixture.repo.write("new", "secret\n");
         let args: &[_] = if overwrites {
-            // Git has not begun then either.
             &["--no-such-option"]
         } else {
             &["--no-overwrite-ignore"]
@@ -530,7 +507,6 @@ fn a_file_that_was_there_before_the_move_does_not_count_unless_git_may_have_writ
         let new = || fs::read_to_string(fixture.repo.path().join("new")).unwrap();
         assert_eq!(new(), "secret\n");
 
-        // It has changed since. That can be Git, if it may do that.
         begun();
         fixture.repo.write("new", "another\n");
         if overwrites {
@@ -560,7 +536,6 @@ fn an_ignored_file_that_git_has_overwritten_is_from_the_move() {
     assert!(error.contains(says), "{error}");
 }
 
-/// Both commands are used as the error has them.
 #[test]
 fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
     let many: Vec<_> = (0..=MAX_LISTED).map(|it| format!("new {it}")).collect();
@@ -571,7 +546,6 @@ fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
         (&["-f", "it's $HOME", ":!x"], "", "?? it's $HOME"),
         (&["two\nlines", ":!x", "new"], "", "?? two?lines"),
         (&many, "new*\n", "and 2 more"),
-        // With `code`, that is as many as fit.
         (&many[..MAX_LISTED - 1], "", "?? new 8\nLook"),
         // Git shows `crlf` as changed with it, which nobody has touched.
         (&[".gitattributes", "new"], "", "?? .gitattributes"),
@@ -587,12 +561,10 @@ fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
             for file in added {
                 repo.write(file, "* text\n");
             }
-            // One that Git had not written yet.
             fixture.newer = repo.write("not there", "newer\n").commit("newer");
             repo.git(&["reset", "--quiet", "--hard", &fixture.old]);
             repo.write(".git/info/exclude", ignored);
             let before = fixture.files();
-            // No branch has it, so Git removes it after some time.
             fixture.newer = "c0de".repeat(10);
             let all = [added, &["not there"]].concat();
             fixture.note(&all, None);
@@ -618,7 +590,7 @@ fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
     }
 }
 
-/// It stays so whatever the person does, except for a commit that stores it in another way.
+/// Only a commit that stores the file in another way ends that.
 #[test]
 fn a_file_that_git_shows_as_changed_and_nobody_has_touched_does_not_keep_the_task_waiting() {
     let mut fixture = Fixture::new();
@@ -626,13 +598,12 @@ fn a_file_that_git_shows_as_changed_and_nobody_has_touched_does_not_keep_the_tas
     repo.git(&["config", "core.autocrlf", "false"]);
     let crlf = repo.path().join("crlf");
     repo.write("crlf", "x\r\n");
-    // Otherwise the next commit reads the file again, because it can have changed in the same
-    // second, and stores it as a text.
+    // The next commit would read a file again that can have changed in the same second, and store
+    // it as a text.
     let file = fs::File::options().write(true).open(&crlf).unwrap();
     file.set_modified(UNIX_EPOCH).unwrap();
     repo.commit("crlf");
     fixture.old = repo.write(".gitattributes", "* text\n").commit("text");
-    // No branch has it, so Git removes it after some time.
     fixture.newer = "c0de".repeat(10);
     let mode = |mode| fs::set_permissions(&crlf, fs::Permissions::from_mode(mode)).unwrap();
 
@@ -643,7 +614,6 @@ fn a_file_that_git_shows_as_changed_and_nobody_has_touched_does_not_keep_the_tas
     fixture.repo.git(&["reset", "--quiet", "--hard"]);
     fixture.goes_on();
 
-    // It can be from the move after all.
     fixture.note(&[], None);
     mode(0o755);
     let error = fixture.refused();
@@ -656,7 +626,6 @@ fn a_file_that_git_shows_as_changed_and_nobody_has_touched_does_not_keep_the_tas
     fixture.goes_on();
 }
 
-/// The commands would read an old one, or none.
 #[test]
 fn a_list_of_new_files_that_cannot_be_written_is_no_reason_to_go_on() {
     let fixture = Fixture::new();
@@ -671,7 +640,7 @@ fn a_list_of_new_files_that_cannot_be_written_is_no_reason_to_go_on() {
     assert!(error.contains("?? two?lines"), "{error}");
 }
 
-/// Git takes brackets for a pattern otherwise.
+/// Git takes brackets for a pattern.
 #[test]
 fn who_keeps_the_new_files_adds_no_ignored_one() {
     let fixture = Fixture::new();
@@ -689,7 +658,7 @@ fn who_keeps_the_new_files_adds_no_ignored_one() {
     assert_eq!(fixture.repo.git(&["ls-files"]), "[id]\ncode\nmine");
 }
 
-/// It would go on to write files beside whoever works there.
+/// This Git would write files beside whoever works there.
 #[test]
 fn a_worktree_waits_for_a_git_that_may_still_write() {
     let fixture = Fixture::new();
@@ -709,7 +678,6 @@ fn a_worktree_waits_for_a_git_that_may_still_write() {
 
     begun("another boot", Some(&started));
     fixture.goes_on();
-    // Another program has got the ID since.
     begun(&boot, Some("long ago"));
     fixture.goes_on();
     let errors = [Some(&*started), None].map(|started| {
@@ -724,7 +692,6 @@ fn a_worktree_waits_for_a_git_that_may_still_write() {
     writes.wait().unwrap();
     for error in errors {
         assert!(error.to_string().contains("may still run"), "{error}");
-        // A person has nothing to decide.
         assert!(!matches!(error, Error::Refused { .. }), "{error}");
     }
     fixture.goes_on();

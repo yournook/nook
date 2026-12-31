@@ -1,5 +1,5 @@
-//! Tests of a run whose agent solves a conflict with the base branch before the gates. The agent is
-//! a script that prints its conversation as Codex does, so it can go on in it. They protect
+//! A run whose agent solves a conflict with the base branch before the gates. The agent prints its
+//! conversation as Codex does, so it can go on in it. These tests protect
 //! `docs/task-model.md#the-base-branch-before-the-gates`.
 //!
 //! No hook of Nook runs here, so each task ends with a signal about that.
@@ -17,8 +17,8 @@ use crate::run::recovery::recover;
 
 const MINE: &str = "echo mine > code";
 
-/// Like [`AGENT`], and with a conversation. If it goes on in that, it writes what it was told to the
-/// file `asked-<number of the task>`, and runs the script `solves` with that command in `$merge`.
+/// Has a conversation. If it goes on in that, it writes what it was told to the file `asked-<number
+/// of the task>`, and runs the script `solves` with that command in `$merge`.
 const CODEX: &str = r#"
 for prompt; do :; done
 goes_on=
@@ -47,8 +47,8 @@ eval "${now%nook, which started you*}"
 const SOLVES: &str = "$merge >&2 || true; echo \"both $number\" > code; git commit -qam Merge";
 
 impl Fixture {
-    /// Takes the base branch in, with `gate` as in [`Fixture::with_gate`] and `settings` before the
-    /// first agent. Its agent runs the script `solves` if it is asked to solve a conflict.
+    /// `gate` is as in [`Fixture::with_gate`], and `settings` come before the first agent. The
+    /// agent runs the script `solves` if it is asked to solve a conflict.
     fn solving(solves: &str, gate: &str, settings: &str) -> Self {
         let fixture = Self::with_gate(gate);
         fs::remove_file(fixture.home.nook_dir().join("nook.toml")).unwrap();
@@ -78,7 +78,6 @@ impl Fixture {
         self.home.path().join(name)
     }
 
-    /// Changes `code` on GitHub. Returns the commit.
     fn conflicts(&self) -> String {
         self.commit_on_github(|main| {
             main.write("code", "theirs\n");
@@ -93,7 +92,6 @@ impl Fixture {
         format!("echo > '{}'; {wait}; {script}", self.at(name).display())
     }
 
-    /// Waits until the script `name` of [`Self::holds`] runs.
     async fn until_held(&self, name: &str) {
         let file = self.at(name);
         let is_there = move || file.exists().then_some(()).ok_or("it does not run");
@@ -105,14 +103,12 @@ impl Fixture {
         fs::write(self.at(&format!("go-{name}")), "").unwrap();
     }
 
-    /// The task once it has stopped.
     async fn end(&self, number: u64) -> Task {
         let project = project();
         let ended = self.scheduler.wait(&project, id(number));
         timeout(LONG, ended).await.expect("it ends").unwrap()
     }
 
-    /// Every change of the state of the task since its agent began, one after the other.
     fn changes(&self, number: u64) -> Vec<StateChanged> {
         let events = self.store().events(id(number)).unwrap().into_iter();
         let changes = events.filter_map(|recorded| match recorded.event {
@@ -123,13 +119,11 @@ impl Fixture {
         changes.skip_while(before).collect()
     }
 
-    /// How often the agent of the task was asked.
     fn times_asked(&self, number: u64) -> usize {
         let changes = self.changes(number).into_iter();
         changes.filter(StateChanged::asks_to_solve).count()
     }
 
-    /// How the agent of task 1 ended that was asked, if the gates ran after it.
     fn ended(&self) -> StateChanged {
         let mut changes = self.changes(1).into_iter();
         changes.find(StateChanged::asks_to_solve).unwrap();
@@ -138,7 +132,6 @@ impl Fixture {
         ended
     }
 
-    /// Rejects task 1, so that it can be retried.
     async fn reject(&self) {
         let verdict = Verdict::Rejected {
             reason: "it is not solved".to_owned(),
@@ -147,14 +140,12 @@ impl Fixture {
         decided.await.unwrap();
     }
 
-    /// What the signal about the base branch says.
     async fn said_about_base(&self, number: u64) -> Option<String> {
         let mut signals = self.details_of(number).await.signals.into_iter();
         let signal = signals.find(|signal| signal.kind == SignalKind::BaseConflict);
         signal.map(|signal| signal.detail)
     }
 
-    /// Checks that the gates of the task ran on a commit that solves the conflict with `main`.
     #[track_caller]
     fn is_solved(&self, task: &Task, main: &str) {
         let passed = [TaskState::Passed, TaskState::NeedsReview];
@@ -167,7 +158,6 @@ impl Fixture {
         assert_eq!(status, "");
     }
 
-    /// Kills the daemon, and starts another one.
     async fn killed(&mut self) {
         self.scheduler.close().shutdown().await;
         self.scheduler.supervisor().shutdown().await.unwrap();
@@ -179,8 +169,8 @@ impl Fixture {
     }
 }
 
-/// Task 1, whose change conflicts with a commit on GitHub, and whose agent does this if it is asked
-/// to solve that. Returns that commit too.
+/// The agent does `solves` if it is asked to solve the conflict with a commit on GitHub. Returns
+/// that commit too.
 async fn asked(solves: &str) -> (Fixture, Task, String) {
     let fixture = Fixture::solving(solves, "true", "");
     let main = fixture.conflicts();
@@ -229,8 +219,7 @@ async fn the_agent_solves_it_in_its_conversation_and_the_gates_check_that_once()
     assert!(matches!(before, Event::UpdateConflicted(_)), "{before:?}");
 
     let details = fixture.details().await;
-    // Only that no hook ran in both runs. The changes are those of the task, and so is what counts as
-    // its start.
+    // The only signal is that no hook ran in both runs.
     let kinds: Vec<_> = details.signals.iter().map(|it| it.kind).collect();
     assert_eq!(kinds, [SignalKind::AgentUnheard; 2]);
     assert_eq!(changed(&details), ["code"]);
@@ -238,7 +227,6 @@ async fn the_agent_solves_it_in_its_conversation_and_the_gates_check_that_once()
     assert_eq!(details.runs, 2);
 }
 
-/// Nook commits what the agent leaves, as after a fix.
 #[tokio::test]
 async fn a_merge_that_the_agent_did_not_commit_is_committed_with_a_title_that_says_why() {
     let (fixture, task, main) = asked("$merge >&2 || true; echo both > code").await;
@@ -250,7 +238,6 @@ async fn a_merge_that_the_agent_did_not_commit_is_committed_with_a_title_that_sa
     assert!(subject.ends_with(" (conflict with main)"), "{subject}");
 }
 
-/// The commits say that it is solved. Whether that is what somebody wants, the gates and a person say.
 #[tokio::test]
 async fn whoever_throws_one_side_away_has_solved_it() {
     let one_side = "$merge >&2 || true; git checkout -q --ours code";
@@ -297,8 +284,6 @@ async fn markers_that_the_agent_leaves_need_a_person_and_a_fix_solves_them_there
     assert_eq!(fixture.times_asked(1), 1);
 }
 
-/// Its files are those of the last commit then. Without a commit, `main` would count as taken in
-/// although the branch does not have it, and the next commit would bring it in without a word.
 #[tokio::test]
 async fn a_merge_that_changes_no_file_is_committed_too() {
     let solves = "$merge >&2 || true; git checkout -q --ours code; git add code";
@@ -353,7 +338,6 @@ async fn a_deleted_file_that_nobody_decided_about_needs_a_person_also_after_the_
     assert!(parents.ends_with(&format!(" {newer}")), "{parents}");
 }
 
-/// Git had left it there, so somebody took it away, also without `git rm`.
 #[tokio::test]
 async fn a_deleted_file_that_the_agent_deletes_too_is_solved() {
     let fixture = Fixture::solving("$merge >&2 || true; rm code", "true", "");
@@ -361,15 +345,12 @@ async fn a_deleted_file_that_the_agent_deletes_too_is_solved() {
         main.delete("code");
     });
 
-    // Something of the task has to be left.
     let task = fixture.run("echo mine > code; echo mine > own").await;
 
     assert_eq!(fixture.times_asked(1), 1);
     fixture.is_solved(&task, &main);
 }
 
-/// The drop commits the merge that is open, and only the index of the worktree said that nobody had
-/// decided.
 #[tokio::test]
 async fn what_nobody_decided_about_needs_a_person_also_after_a_drop_and_a_retry() {
     let deletes = |main: &TestRepo| {
@@ -412,7 +393,6 @@ async fn what_nobody_decided_about_needs_a_person_also_after_a_drop_and_a_retry(
     }
 }
 
-/// As if the daemon was killed between the two. The next run finds no trace of it in Git.
 #[tokio::test]
 async fn what_nobody_decided_about_is_recorded_before_the_commit_that_hides_it() {
     let fixture = Fixture::solving("$merge >&2 || true", "true", "");
@@ -442,7 +422,6 @@ async fn what_nobody_decided_about_is_recorded_before_the_commit_that_hides_it()
     assert_eq!(fixture.said_about_base(1).await.as_deref(), Some(says));
 }
 
-/// Both sides add the same text, and only one of them can be executed.
 #[tokio::test]
 async fn a_conflict_about_the_mode_alone_is_solved_by_another_mode() {
     let fixture = Fixture::solving("$merge >&2 || true", "true", "");
@@ -463,7 +442,6 @@ async fn a_conflict_about_the_mode_alone_is_solved_by_another_mode() {
     fixture.is_solved(&fixture.end(1).await, &main);
 }
 
-/// Nobody has decided about what `main` did to it, and the commit does not show that it is there.
 #[tokio::test]
 async fn a_file_that_the_task_took_out_of_git_needs_a_person_if_main_changed_it() {
     let fixture = Fixture::solving("$merge >&2 || true", "true", "");
@@ -476,7 +454,6 @@ async fn a_file_that_the_task_took_out_of_git_needs_a_person_if_main_changed_it(
     assert_eq!(task.base_conflict().unwrap().files, ["code"]);
 }
 
-/// What was recorded before that commit says nothing then, because the index still says it.
 #[tokio::test]
 async fn what_is_staged_after_a_commit_that_failed_is_solved() {
     let nested = "git init -q nested; git -C nested -c user.name=x -c user.email=x@x commit -q \
@@ -497,7 +474,6 @@ async fn what_is_staged_after_a_commit_that_failed_is_solved() {
     fixture.is_solved(&fixture.end(1).await, &main);
 }
 
-/// The branch does not have the newer commit then, so that one still has to be merged.
 #[tokio::test]
 async fn an_open_merge_with_an_older_commit_does_not_count_after_a_drop() {
     let fixture = Fixture::solving("true", "true", "");
@@ -520,7 +496,6 @@ async fn an_open_merge_with_an_older_commit_does_not_count_after_a_drop() {
     assert!(!fixture.task().base_conflict().unwrap().is_merged());
 }
 
-/// The branch still has to get the merge.
 #[tokio::test]
 async fn a_conflict_that_is_not_from_the_merge_does_not_count_as_the_merge() {
     let picks = "git cherry-pick \"${merge#git merge }\" >&2 || true";
@@ -538,7 +513,6 @@ async fn the_gates_run_if_the_agent_does_not_know_its_conversation_anymore() {
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
     let expected = Some(format!("{CONFLICTS}{IN_VAIN}"));
     assert_eq!(fixture.said_about_base(1).await, expected);
-    // Nobody is asked whether to begin anew, and what the user wrote is for the next agent.
     let ended = fixture.ended();
     let says = "Codex does not know its last conversation anymore";
     assert_eq!(
@@ -547,7 +521,6 @@ async fn the_gates_run_if_the_agent_does_not_know_its_conversation_anymore() {
     );
 }
 
-/// The gates run on what is there, and nobody asks a second time.
 #[tokio::test]
 async fn what_does_not_have_the_merge_needs_a_person_and_the_reason_says_that_the_agent_was_asked()
 {
@@ -558,7 +531,6 @@ async fn what_does_not_have_the_merge_needs_a_person_and_the_reason_says_that_th
         (aborts, false, false),
         (commits, true, false),
         ("exit 1", false, true),
-        // Nook commits that, and it is no merge.
         ("echo x > other", false, false),
     ] {
         let (fixture, task, _) = asked(solves).await;
@@ -592,7 +564,6 @@ async fn an_agent_that_fails_after_its_commit_has_solved_it() {
     assert!(ended.ends_with(NOTHING_LEFT), "{ended}");
 }
 
-/// Only a changed setting is a reason not to run the gates. Another ref is a signal, as in every run.
 #[tokio::test]
 async fn refs_that_a_person_makes_while_the_agent_solves_do_not_hide_what_it_committed() {
     let fixture = Fixture::solving("", "true", "");
@@ -621,8 +592,6 @@ async fn a_setting_that_an_agent_changes_before_it_fails_ends_the_task_with_that
     assert_eq!(last.from, TaskState::Running, "{}", last.reason);
 }
 
-/// The end that was kept first says that the task is over. If the store fails for a moment during the
-/// gates, nothing would run them anymore, and a stop would count as a failure of the project.
 #[tokio::test]
 async fn once_the_gates_run_nothing_says_anymore_that_the_agent_failed() {
     let fixture = Fixture::solving(&format!("{SOLVES}; exit 1"), "sh \"$HOME/gate.sh\"", "");
@@ -640,7 +609,6 @@ async fn once_the_gates_run_nothing_says_anymore_that_the_agent_failed() {
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
 }
 
-/// It began to make its commits anew, so only a part of what was there is on the branch.
 #[tokio::test]
 async fn an_agent_that_fails_after_it_took_its_commits_away_leaves_that_to_a_person() {
     let anew = "git reset -q --hard \"${merge#git merge }\"; echo x > part; git add part; \
@@ -648,11 +616,9 @@ async fn an_agent_that_fails_after_it_took_its_commits_away_leaves_that_to_a_per
     let (fixture, task, _) = asked(anew).await;
 
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-    // What it had made is still recorded, so a person can get it back.
     assert_eq!(fixture.file_at(&task.commit.unwrap(), "code"), "mine");
 }
 
-/// Otherwise the gates would run what a process of the first agent, or somebody else, has set there.
 #[tokio::test]
 async fn a_setting_that_changes_before_the_agent_is_asked_ends_the_task() {
     let fixture = Fixture::solving(SOLVES, "true", "");
@@ -664,7 +630,6 @@ async fn a_setting_that_changes_before_the_agent_is_asked_ends_the_task() {
 
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
     assert!(task.reason.contains("core.hookspath"), "{}", task.reason);
-    // It is the end that a changed setting has in every run, and not one of the agent.
     let last = fixture.changes(1).pop().unwrap();
     let settings = Some(StoppedBy::GitSettings);
     assert_eq!(
@@ -674,13 +639,11 @@ async fn a_setting_that_changes_before_the_agent_is_asked_ends_the_task() {
     assert!(!fixture.at("asked-1").exists(), "no agent started");
 }
 
-/// Nobody knows whether it is done, so nothing commits it and nothing removes it.
 #[tokio::test]
 async fn what_an_agent_that_fails_leaves_without_a_commit_stays_for_a_person() {
     let unknown = "echo half > code; echo \"no rollout found for thread id $session\" >&2; exit 1";
     for (solves, status) in [
         ("echo half > code; exit 1", "M code"),
-        // It says that it does not know its conversation, and has done something all the same.
         (unknown, "M code"),
         ("$merge >&2 || true; exit 1", "AA code"),
         // The files are those of the last commit, but the merge is still open.
@@ -701,7 +664,6 @@ async fn what_an_agent_that_fails_leaves_without_a_commit_stays_for_a_person() {
         let git = |args: &[&str]| nook_test_support::git(&task.worktree, args);
         let left = git(&["status", "--porcelain"]);
         assert_eq!(left.replace('U', "A").trim(), status, "{solves}");
-        // What it made before is still its commit.
         assert_eq!(task.commit, Some(fixture.head_of(1)), "{solves}");
         assert_eq!(fixture.file_at("nook/1", "code"), "mine", "{solves}");
         assert!(task.base_conflict().is_some());
@@ -716,7 +678,6 @@ async fn an_agent_that_switches_the_branch_is_an_error_as_in_every_run() {
     assert_eq!(fixture.file_at("nook/1", "code"), "mine");
 }
 
-/// The gates can run, because nothing of it is half done.
 #[tokio::test]
 async fn an_agent_that_does_not_end_is_stopped_at_its_limit() {
     let fixture = Fixture::solving("", "true", "");
@@ -726,7 +687,6 @@ async fn an_agent_that_does_not_end_is_stopped_at_its_limit() {
     fixture.until_held("solving").await;
 
     pause();
-    // No agent may work longer than this if the settings say nothing.
     advance(Duration::from_hours(24)).await;
     resume();
 
@@ -738,7 +698,6 @@ async fn an_agent_that_does_not_end_is_stopped_at_its_limit() {
     assert_eq!(fixture.said_about_base(1).await, expected);
 }
 
-/// A run that a person begins can ask again, and one of Nook cannot.
 #[tokio::test]
 async fn a_stop_ends_the_agent_and_a_retry_by_a_person_asks_again() {
     let fixture = Fixture::solving("", "true", "");
@@ -760,7 +719,6 @@ async fn a_stop_ends_the_agent_and_a_retry_by_a_person_asks_again() {
     assert_eq!(fixture.times_asked(1), 2);
 }
 
-/// Otherwise a base branch that moves all the time would keep the task from its gates.
 #[tokio::test]
 async fn the_base_branch_is_not_taken_in_again_if_it_moves_while_the_agent_solves() {
     let fixture = Fixture::solving("", "test ! -e later", "");
@@ -800,7 +758,6 @@ async fn a_person_can_solve_it_while_the_agent_works() {
     assert_eq!(task.commit, Some(theirs));
 }
 
-/// No lock of the project and no turn of the gate is held meanwhile, or the second one would wait.
 #[tokio::test]
 async fn another_task_gets_through_its_exclusive_gate_while_the_agent_solves() {
     let fixture = Fixture::solving("", "true", "");
@@ -819,7 +776,6 @@ async fn another_task_gets_through_its_exclusive_gate_while_the_agent_solves() {
     fixture.is_solved(&fixture.end(1).await, &main);
 }
 
-/// Lets only one gate run at a time, and this many tasks.
 fn exclusive(fixture: &Fixture, slots: usize) {
     let toml = fixture.repo.git(&["show", "main:nook.toml"]);
     let toml = toml.replace("max_parallel = 10", &format!("max_parallel = {slots}"));
@@ -830,7 +786,6 @@ fn exclusive(fixture: &Fixture, slots: usize) {
     fixture.repo.git(&push);
 }
 
-/// The agent keeps the slot, so the next task only begins once the first one has ended.
 #[tokio::test]
 async fn three_tasks_that_all_conflict_end_one_after_the_other_in_one_slot() {
     let fixture = Fixture::solving("", "true", "");
@@ -850,14 +805,13 @@ async fn three_tasks_that_all_conflict_end_one_after_the_other_in_one_slot() {
         assert_eq!(fixture.times_asked(number), 1, "{number}");
         let code = fixture.file_at(&format!("nook/{number}"), "code");
         assert_eq!(code, format!("both {number}"));
-        // It never went back to the queue.
         let changes = fixture.changes(number);
         assert!(changes.iter().all(|it| it.to != TaskState::Queued));
     }
 }
 
-/// Lets as many tasks as there are in `order` change the same file at once, and their agents end in
-/// this order. Each one is merged before the next one ends, which conflicts with it then.
+/// The agents end in this `order`. Each task is merged before the next one ends, which conflicts
+/// with it then.
 async fn merged_in(order: &[u64]) {
     let mut fixture = Fixture::solving(SOLVES, "true", "");
     exclusive(&fixture, 10);
@@ -897,7 +851,6 @@ async fn three_tasks_that_conflict_with_each_other_end_with_the_first_in_the_mid
     merged_in(&[2, 1, 3]).await;
 }
 
-/// As in a fix: the task is an Error, what the agent left stays, and a person says how it goes on.
 #[tokio::test]
 async fn a_daemon_that_is_killed_while_the_agent_works_leaves_everything_to_a_person() {
     let mut fixture = Fixture::solving("", "true", "");
@@ -917,14 +870,12 @@ async fn a_daemon_that_is_killed_while_the_agent_works_leaves_everything_to_a_pe
     assert_eq!(task.commit, Some(fixture.head_of(1)));
     assert_eq!(fixture.times_asked(1), 1);
 
-    // Its agent finishes the merge that is there, and what it makes counts.
     let retried =
         { &fixture.scheduler }.retry(project(), id(1), Some("echo both > code".to_owned()), None);
     retried.await.unwrap();
     fixture.is_solved(&fixture.end(1).await, &main);
 }
 
-/// The project is stopped right after the question, so the agent waits for its start.
 #[tokio::test]
 async fn what_a_person_changes_before_the_agent_starts_is_not_from_the_task_if_the_daemon_is_killed()
  {
@@ -956,7 +907,6 @@ async fn what_a_person_changes_before_the_agent_starts_is_not_from_the_task_if_t
     fixture.repo.git(&["config", "core.hooksPath", "elsewhere"]);
     fixture.repo.git(&["branch", "by-hand"]);
 
-    // The first daemon does nothing anymore while the project is stopped.
     recover(&NookDir::new(fixture.home.nook_dir()))
         .await
         .unwrap();
@@ -969,7 +919,6 @@ async fn what_a_person_changes_before_the_agent_starts_is_not_from_the_task_if_t
     let events = fixture.store().events(id(1)).unwrap();
     let is_blamed = |event: &Event| matches!(event, Event::RefsChanged(_));
     assert!(!events.iter().any(|it| is_blamed(&it.event)));
-    // It is still the stop of the person.
     assert_eq!(fixture.store().stop().unwrap(), Some(stop));
     assert!(!fixture.at("asked-1").exists(), "no agent started");
 }
@@ -977,7 +926,6 @@ async fn what_a_person_changes_before_the_agent_starts_is_not_from_the_task_if_t
 #[tokio::test]
 async fn a_daemon_that_is_killed_during_the_gates_after_the_agent_solved_it_lets_them_run_again() {
     let mut fixture = Fixture::solving(SOLVES, "sh \"$HOME/gate.sh\"", "");
-    // The first time, it does not end.
     let gate = fixture.holds("gate", "true");
     fs::write(fixture.at("gate.sh"), gate).unwrap();
     let main = fixture.conflicts();
@@ -995,7 +943,6 @@ async fn a_daemon_that_is_killed_during_the_gates_after_the_agent_solved_it_lets
     assert_eq!(fixture.times_asked(1), 1);
 }
 
-/// Otherwise the task would be where it was before that retry, and what the retry made would be hidden.
 #[tokio::test]
 async fn in_a_retry_of_nook_only_an_agent_that_is_not_to_solve_it_gives_way_to_a_person() {
     let retried = [
@@ -1030,7 +977,6 @@ async fn in_a_retry_of_nook_only_an_agent_that_is_not_to_solve_it_gives_way_to_a
     }
 }
 
-/// No agent starts in it, and the reason is there once a person starts the project again.
 #[tokio::test]
 async fn in_a_stopped_project_the_agent_is_not_asked_and_the_gates_wait() {
     let fixture = Fixture::solving(SOLVES, "true", "");
@@ -1039,7 +985,6 @@ async fn in_a_stopped_project_the_agent_is_not_asked_and_the_gates_wait() {
     fixture.request_after(&[], &work).await;
     fixture.until_held("works").await;
     let scheduler = &fixture.scheduler;
-    // The agents that run may go on.
     let stop = scheduler.stop_project(project(), None, false);
     stop.await.unwrap();
     fixture.go("works");

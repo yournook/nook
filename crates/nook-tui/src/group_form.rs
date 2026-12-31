@@ -1,5 +1,3 @@
-//! The row in the dialog of a project that chooses its group.
-
 use nook_client::text::one_line;
 use nook_protocol::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGroup};
 
@@ -18,12 +16,11 @@ pub(crate) enum Choice {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupRow {
-    /// What the user looks for, which can be the name of a new group.
+    /// Can be the name of a new group.
     pub(crate) find: Field,
     groups: Vec<(GroupId, GroupName)>,
     current: Option<GroupId>,
-    /// What the user chose. It is kept by what it is, because another client can change the
-    /// groups meanwhile.
+    /// It is kept by what it is, because another client can change the groups meanwhile.
     chosen: Option<Choice>,
     pub(crate) has_keys: bool,
     pub(crate) first_row: usize,
@@ -43,8 +40,7 @@ impl GroupRow {
         row
     }
 
-    /// Takes in the groups that there are now on the machine of `project`, which can go to no
-    /// other one.
+    /// Only those on the machine of `project`, which can go to no other one.
     pub(crate) fn take_groups(&mut self, spaces: &Spaces, project: &ProjectKey) {
         let groups = spaces.groups().iter();
         let groups = groups.filter(|it| it.id.machine == project.machine);
@@ -53,8 +49,8 @@ impl GroupRow {
         self.current = spaces.group_of(project).map(|group| group.id.id.clone());
     }
 
-    /// The rows of the list: the groups that have what was typed, a new one with that name if
-    /// none looks like it, and none.
+    /// The groups that have what was typed, a new one with that name if none looks like it, and
+    /// none.
     pub(crate) fn rows(&self) -> Vec<Choice> {
         let typed = self.find.text().trim();
         let wanted = fold(typed);
@@ -69,7 +65,6 @@ impl GroupRow {
         rows
     }
 
-    /// The group whose name was typed.
     fn exact(&self) -> Option<Choice> {
         let mut groups = self.groups.iter();
         let found = groups.find(|(_, name)| name.looks_like(self.find.text()))?;
@@ -84,8 +79,8 @@ impl GroupRow {
         *choice == self.current()
     }
 
-    /// What `enter` saves. Until the user chooses, it is the group that the project is in, or
-    /// what fits best to what was typed.
+    /// Until the user chooses, it is the group that the project is in, or what fits best to what
+    /// was typed.
     pub(crate) fn choice(&self) -> Choice {
         let rows = self.rows();
         if let Some(chosen) = self.chosen.as_ref().filter(|it| rows.contains(it)) {
@@ -102,7 +97,6 @@ impl GroupRow {
         rows.iter().position(|row| *row == choice).unwrap_or(0)
     }
 
-    /// Moves the choice by `steps`. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
         let at = self.at(&self.rows()).saturating_add_signed(steps);
         self.pick(at);
@@ -131,7 +125,7 @@ impl GroupRow {
         }
     }
 
-    /// Where the project is to go, or `None` if it stays where it is.
+    /// `None` if it stays where it is.
     pub(crate) fn change(&self) -> Option<ToGroup> {
         let choice = self.choice();
         if self.is_current(&choice) {

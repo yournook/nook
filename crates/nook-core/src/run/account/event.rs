@@ -1,5 +1,3 @@
-//! Recording the account of an agent in the event store.
-
 use nook_protocol::event::Event;
 
 use crate::Error;

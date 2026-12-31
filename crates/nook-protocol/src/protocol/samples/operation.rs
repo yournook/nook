@@ -1,5 +1,3 @@
-//! The examples of the messages of `operation`.
-
 use nook_agent::Said;
 use serde_json::json;
 

@@ -1,6 +1,5 @@
-//! Tests of `nook run --scope`, through the binary and the daemon.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "A change with high risk needs a person."
+//! Tests of `nook run --scope`. They protect `docs/security-model.md#what-nook-protects`, "A change
+//! with high risk needs a person."
 
 mod common;
 
@@ -25,8 +24,6 @@ impl Project {
         Self::create(home, &[], &settings)
     }
 
-    /// Checks that task `id` needs review, only because `Cargo.toml` is outside
-    /// the scope `src/**`.
     #[track_caller]
     fn assert_cargo_toml_is_outside(&self, id: u64) {
         let task = self.details(id);

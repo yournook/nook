@@ -31,6 +31,5 @@ fn a_plan_that_is_too_early_names_the_command_for_the_same_machine() {
         there.contains("`nook --host build task update 3`"),
         "{there}"
     );
-    // What the user wrote stays.
     assert!(there.contains("Name `nook status`"), "{there}");
 }

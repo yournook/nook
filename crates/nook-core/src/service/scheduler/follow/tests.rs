@@ -1,5 +1,5 @@
-//! Tests of following pull requests, with a fake agent and a GitHub that is a directory.
-//! Each calls the rounds itself, except for those about time.
+//! The tests have a fake agent and a GitHub that is a directory. Each one calls the rounds itself,
+//! except for those about time.
 
 use std::fs;
 use std::num::NonZeroU16;
@@ -65,14 +65,12 @@ mod unrecorded;
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// The kinds of the events that Nook pushed, and that GitHub told something new.
 const PUSHED: &str = "pull_request_recorded";
 const NAMED: &str = "pull_request_observed";
 
-/// What the agent runs. Alone, it runs its prompt as a shell script, without what Nook
-/// adds to it and without what was asked before. In a conversation, it records what it was
-/// told and runs the line that the user types. For a comment on GitHub, which nobody writes as
-/// a script, it records what it was told and makes a change.
+/// Alone, it runs its prompt as a shell script, without what Nook adds to it. In a conversation, it
+/// records what it was told and runs the line that the user types. For a comment on GitHub, which
+/// nobody writes as a script, it records what it was told and makes a change.
 const AGENT: &str = r#"
 case "$2" in *'What a person asks for on GitHub now'*)
     printf '%s' "$2" > "$home/asked"
@@ -90,7 +88,6 @@ read -r line
 eval "$line"
 "#;
 
-/// A test in the base branch, which others change there.
 const TESTS: &str =
     "#[test]\nfn one() { assert!(true); }\n\n#[test]\nfn two() { assert!(true); }\n";
 
@@ -107,7 +104,6 @@ impl Fixture {
         Self::with_gate("true")
     }
 
-    /// With `gate` as a second command of the gate.
     fn with_gate(gate: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -140,7 +136,6 @@ impl Fixture {
         Self::in_home(home)
     }
 
-    /// With the files that are in `home` already.
     fn in_home(home: TempHome) -> Self {
         let scheduler = Scheduler::new(
             NookDir::new(home.nook_dir()),
@@ -156,7 +151,6 @@ impl Fixture {
         }
     }
 
-    /// A new task whose agent runs `script`, once it has stopped.
     async fn run(&self, script: &str) -> Task {
         let scheduler = &self.scheduler;
         let requested = scheduler.request(NewTask::new(project(), Work::Prompt(script.to_owned())));
@@ -164,7 +158,6 @@ impl Fixture {
         scheduler.wait(&project(), id).await.unwrap()
     }
 
-    /// Pushes the task to its pull request, which is opened if there is none.
     async fn push(&self, id: TaskId) {
         let plan = self.scheduler.plan_pull_request(project(), id);
         let plan = plan.await.unwrap();
@@ -175,15 +168,14 @@ impl Fixture {
         opened.await.unwrap();
     }
 
-    /// Task 1, which passed and is in pull request 1.
     async fn with_pull_request(script: &str) -> Self {
         let runs = script.to_owned();
         let begin = async move || Self::pushed_here(&runs).await;
         Self::copied(&["with_pull_request", script], begin).await
     }
 
-    /// The same without a copy: the scheduler of the test ran the task and pushed it. See
-    /// [`one_daemon`] for the tests that need this.
+    /// The project is not a copy: the scheduler of the test ran the task and pushed it. See
+    /// [`one_daemon`].
     async fn pushed_here(script: &str) -> Self {
         let fixture = Self::new();
         let task = fixture.run(script).await;
@@ -192,7 +184,6 @@ impl Fixture {
         fixture
     }
 
-    /// Asks GitHub once.
     async fn round(&mut self) {
         let mut memory = self.memory.take().unwrap();
         let scheduler = self.scheduler.clone();
@@ -211,7 +202,6 @@ impl Fixture {
         self.store().task(id(1)).unwrap()
     }
 
-    /// Why task 1 needs the user because of its pull request. Its verdict has to stay.
     #[track_caller]
     fn problems(&self) -> Vec<String> {
         let task = self.task();
@@ -220,7 +210,6 @@ impl Fixture {
         problems.map(|problem| problem.to_string()).collect()
     }
 
-    /// What the card of task 1 says after the number of its open pull request.
     #[track_caller]
     fn readiness(&self) -> String {
         match self.task().pull_request_readiness() {
@@ -243,8 +232,7 @@ impl Fixture {
         self.store().events(id(1)).unwrap().len()
     }
 
-    /// Starts a conversation about task 1, and returns what the agent was told. By then, all
-    /// that Nook records about its start is recorded.
+    /// Returns what the agent was told. By then, all that Nook records about the start is recorded.
     async fn talk(&self) -> String {
         let _ = fs::remove_file(self.home.path().join("told"));
         let agents = |store: &EventStore| {
@@ -271,7 +259,6 @@ impl Fixture {
         told
     }
 
-    /// Waits until the agent talks, and returns what it was told.
     async fn told(&self) -> String {
         let told = self.home.path().join("told");
         spawn_blocking(move || wait_until(LONG, || fs::read_to_string(&told)))
@@ -279,7 +266,6 @@ impl Fixture {
             .unwrap()
     }
 
-    /// Types `line` for the agent of task 1, and waits until the task has stopped.
     async fn say(&self, line: &str) -> Task {
         let length = NonZeroU16::new(80).unwrap();
         let size = TerminalSize {
@@ -294,7 +280,6 @@ impl Fixture {
         self.scheduler.wait(&project(), id(1)).await.unwrap()
     }
 
-    /// Commits to `main` on GitHub what `change` does to a clone. Returns the commit.
     fn commit_on_github(&self, change: impl FnOnce(&TestRepo)) -> String {
         let remote = self.github.repository();
         let remote = remote.to_str().unwrap();
@@ -306,7 +291,6 @@ impl Fixture {
         commit
     }
 
-    /// Commits to the pull request of task 1 from elsewhere. Returns the commit.
     fn commit_to_the_pull_request(&self) -> String {
         let remote = self.github.repository();
         let remote = remote.to_str().unwrap();
@@ -318,14 +302,12 @@ impl Fixture {
         commit
     }
 
-    /// Lets GitHub name `commit` as the last one of the pull request of task 1.
     fn github_names(&self, commit: &str) {
         let remote = self.github.repository();
         let branch = ["update-ref", "refs/heads/nook/1", commit];
         nook_test_support::git(&remote, &branch);
     }
 
-    /// Makes the events of `kind` of task 1 look `ago` older, as if that time had passed.
     fn make_earlier(&self, kind: &str, ago: Duration) {
         let ago = ago.as_millis();
         let earlier =
@@ -337,18 +319,15 @@ impl Fixture {
         NookDir::new(self.home.nook_dir()).database(&project())
     }
 
-    /// The diff that the gate got last.
     fn diff(&self) -> String {
         fs::read_to_string(self.home.path().join("diff")).unwrap()
     }
 }
 
-/// Where the agent of a fixture is, which is in its `PATH`.
 fn agent(home: &TempHome) -> PathBuf {
     home.path().join("github/bin/agent.sh")
 }
 
-/// What the scheduler of a fixture in `home` gives to every process.
 fn environment(home: &Path) -> Environment {
     let bin = home.join("github/bin");
     let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
@@ -419,7 +398,6 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     assert_eq!(fixture.problems(), Vec::<String>::new());
     assert_eq!(fixture.readiness(), "✓ ready to merge");
 
-    // A draft is no problem, but GitHub does not merge it.
     fixture.github.set_draft(1, true);
     fixture.round().await;
     assert_eq!(fixture.readiness(), "✓ checks passed, draft");
@@ -444,7 +422,6 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
     assert_eq!(fixture.problems(), Vec::<String>::new());
     assert_eq!(fixture.status().reviews[0].verdict, ReviewVerdict::Approved);
 
-    // What does not change is not recorded again.
     let events = fixture.events();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
@@ -465,7 +442,6 @@ async fn an_approval_says_whether_nook_pushes_the_task() {
     };
 
     assert!(approve("echo mine > guarded").await);
-    // It changes nothing.
     assert!(!approve("true").await);
     let settings = fixture.home.nook_dir().join("nook.toml");
     fs::write(settings, "[pull_request]\nauto = false\n").unwrap();
@@ -487,7 +463,6 @@ async fn a_pull_request_without_checks_is_ready_two_minutes_after_the_push() {
     assert_eq!(fixture.readiness(), "✓ ready to merge");
 }
 
-/// Nook does not know when it was pushed, only when GitHub first told about it.
 #[tokio::test]
 async fn a_commit_from_elsewhere_without_checks_has_none_two_minutes_after_github_named_it() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -501,7 +476,6 @@ async fn a_commit_from_elsewhere_without_checks_has_none_two_minutes_after_githu
     fixture.round().await;
     assert_eq!(fixture.readiness(), waits);
 
-    // What GitHub says meanwhile does not start the time again.
     fixture.github.set_draft(1, true);
     fixture.round().await;
     assert_eq!(fixture.readiness(), format!("{waits}, draft"));
@@ -542,7 +516,6 @@ async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
 
     let task = fixture.say("echo ours > code").await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-    // GitHub still has the old commit, which the user has dealt with.
     assert_eq!(fixture.problems(), Vec::<String>::new());
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
@@ -551,7 +524,6 @@ async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
     assert_eq!(fixture.github.branch("nook/1"), task.commit);
     assert_eq!(fixture.github.pull_requests().len(), 1);
     assert_eq!(fixture.problems(), Vec::<String>::new());
-    // The review is still there on GitHub, until the person looks again.
     fixture.round().await;
     assert_eq!(fixture.problems(), Vec::<String>::new());
     assert!(fixture.status().reviews[0].is_answered);
@@ -571,7 +543,6 @@ async fn a_conflict_is_solved_by_a_merge_that_is_pushed_without_force() {
         main.write("code", "theirs\n");
         main.write("guarded", "theirs\n");
         main.write("new", "theirs\n");
-        // They removed a test.
         main.write("src/lib.rs", "#[test]\nfn one() { assert!(true); }\n");
     });
     fixture.round().await;
@@ -585,7 +556,6 @@ async fn a_conflict_is_solved_by_a_merge_that_is_pushed_without_force() {
     let told = fixture.talk().await;
     assert!(told.contains("- code\n"), "{told}");
     assert!(told.contains(&format!("git merge {others}")), "{told}");
-    // Left without a commit, as an agent may do.
     let merge = format!("git merge -q {others} || true; echo both > code");
     let task = fixture.say(&merge).await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
@@ -710,7 +680,6 @@ async fn a_merged_task_is_closed_and_keeps_only_its_logs_however_it_was_merged()
         let agent = logs.iter().find(|log| log.step == "agent").unwrap();
         assert_eq!(fs::read_to_string(&agent.stdout).unwrap(), "worked\n");
 
-        // Nothing is asked about it any more, and its branch can be used again.
         let requests = fixture.github.requests().len();
         fixture.round().await;
         assert_eq!(fixture.github.requests().len(), requests);
@@ -732,7 +701,6 @@ async fn a_merged_task_with_a_commit_that_was_not_pushed_is_left_to_the_user() {
     assert_eq!(fixture.problems(), ["was merged, but the task is open"]);
     assert!(task.worktree.join("added").exists());
 
-    // Its commit can go into another pull request.
     fixture.push(id(1)).await;
     assert_eq!(fixture.task().pull_request.unwrap().number, 2);
     assert_eq!(fixture.problems(), Vec::<String>::new());
@@ -751,7 +719,6 @@ async fn a_merged_task_whose_conversation_failed_is_left_to_the_user() {
     assert_eq!(fixture.task().state, TaskState::Error);
     assert!(task.worktree.join("added").exists());
 
-    // Also after the user resumed it in vain, which leaves it Failed.
     let mut store = fixture.store();
     for trigger in [Trigger::Resume, Trigger::ConversationGone] {
         let state = store.task(id(1)).unwrap().state;
@@ -776,7 +743,6 @@ async fn a_task_that_talks_when_it_is_merged_is_closed_after_it_stopped() {
     fixture.round().await;
 
     let task = fixture.task();
-    // Nothing more, so the branch was deleted.
     assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
 
@@ -815,14 +781,12 @@ async fn when_github_fails_the_last_status_stays_with_its_age() {
     );
     assert!(unreachable.last_answer <= asked);
 
-    // One event is enough, however long it lasts.
     let events = fixture.events();
     for _ in 0..4 {
         fixture.round().await;
     }
     assert_eq!(fixture.events(), events);
 
-    // Another daemon finds the time in the events.
     fixture.memory = Some(Memory::default());
     fixture.github.fail(None);
     fixture.round().await;
@@ -884,7 +848,6 @@ async fn ten_tasks_need_one_request_a_minute_and_fewer_when_github_fails() {
 
     sleep(Duration::from_secs(3600)).await;
     let in_an_hour = asked(&fixture);
-    // The last push woke it once more.
     assert!((60..=62).contains(&in_an_hour), "{in_an_hour}");
     for id in ids {
         let task = fixture.store().task(id).unwrap();

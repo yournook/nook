@@ -1,13 +1,10 @@
-//! What a dialog shows before the user confirms it, and which the daemon has to say first.
-
-/// What the daemon says would be done, and whether the user has it on the screen. Only
-/// what they could see can be confirmed.
+/// Only what the user could see can be confirmed.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Preview<T> {
-    /// What would be done, or why nothing can be. `None` until the daemon has answered.
+    /// `None` until the daemon has answered.
     pub(crate) said: Option<Result<Box<T>, String>>,
-    /// Whether the dialog was drawn since the answer came.
+    /// Since the answer came.
     is_drawn: bool,
 }
 
@@ -38,7 +35,7 @@ impl<T> Preview<T> {
     }
 }
 
-/// What the dialogs do with a preview, whatever it is of.
+/// What the dialogs do with a preview of any kind.
 pub(crate) trait Answer {
     fn is_there(&self) -> bool;
 

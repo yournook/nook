@@ -1,13 +1,11 @@
 //! The terminal UI of nook: a live board of the tasks of each registered project.
 //!
-//! The UI is a client of the daemon, like the CLI. It reads the tasks from the
-//! messages of a subscription and has no access to the event store, and it has
-//! no rule about states: what a state means stays in `nook-core`.
+//! The UI is a client of the daemon, like the CLI. It has no access to the event store and no rule
+//! about states, which stay in `nook-core`.
 //!
-//! One loop on the main thread owns the state. Everything that happens comes to
-//! it as a [`Message`] through one channel: what the terminal reports, what the
-//! daemon tells, and that the user wants to leave. A thread that ends is
-//! reported too, so that the UI ends with an error and does not hang.
+//! One loop on the main thread owns the state. Everything that happens comes to it as a [`Message`]
+//! through one channel, also that a thread has ended, so that the UI ends with an error and does
+//! not hang.
 
 mod accounts;
 mod action;
@@ -122,42 +120,34 @@ use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 use crate::ui_settings::Look;
 
-/// How long the loop waits for a message before it draws again, so that the
-/// ages of the tasks move.
+/// After this long without a message the loop draws again, so that the ages of the tasks move.
 const TICK: Duration = Duration::from_secs(1);
 
-/// How long the UI has to end after a signal. It is more than the 2 s that
-/// crossterm waits for a terminal that does not tell what its keyboard can do.
+/// After a signal. It is more than the 2 s that crossterm waits for a terminal that does not tell
+/// what its keyboard can do.
 const LEAVE_WITHIN: Duration = Duration::from_secs(3);
 
-/// Everything that makes the UI do something.
 #[derive(Debug)]
 enum Message {
     Terminal(Event),
     Daemon(u64, Update),
-    /// What the daemon of this machine knows of the usage of each account, and the accounts, or
-    /// `None` if it is gone.
+    /// `None` if the daemon of this machine is gone.
     Usage(MachineId, Option<(Vec<Usage>, AccountList)>),
     Projects(MachineId, ProjectList),
     Read(Read),
     Answer(Answer),
-    /// The way to the agent of the session with this number is open.
     Attached(u64, Line),
     Session(session::Update),
-    /// The file with the settings of the screen has changed to this.
     Settings(Look),
-    /// The process was asked to end.
     Leave,
     Ended(String),
 }
 
-/// Shows the tasks of every project of `list` on the terminal until the user leaves. The
-/// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
-/// this machine.
+/// The tasks go on running after the user leaves. `address` says where their daemon is, and `nook`
+/// has the settings of this machine.
 ///
-/// It begins with the board of the project in whose repository the user is, or else with the
-/// one that was open last, of a project or a group, or else with that of the first
-/// project. `connection` is a connection to the daemon, over which all projects are followed.
+/// It begins with the board of the project in whose repository the user is, or else with the one
+/// that was open last, or else with that of the first project.
 ///
 /// The terminal is restored in every case.
 pub fn run(
@@ -263,10 +253,9 @@ pub fn run(
     })
 }
 
-/// What asks the thread of each machine that reads for the details.
 type Readers = BTreeMap<MachineId, Sender<Option<Wanted>>>;
 
-/// Starts the threads that there are once for each machine. Returns what asks the reader.
+/// Those that there are once for each machine. Returns what asks the reader.
 fn follow_machine(access: Access, sender: &Sender<Message>) -> Sender<Option<Wanted>> {
     let (asks, asked) = mpsc::channel();
     spawn("reader", sender, {
@@ -283,15 +272,14 @@ fn follow_machine(access: Access, sender: &Sender<Message>) -> Sender<Option<Wan
     asks
 }
 
-/// The connections that stay open while the user does something.
+/// They stay open while the user does something.
 struct Long {
     sessions: Sessions,
-    /// Of its own, because a conversation can be open behind a sign-in.
+    /// A conversation can be open behind a sign-in.
     sign_ins: Sessions,
 }
 
 impl Long {
-    /// Where the session with this number belongs.
     fn sessions_of(&mut self, number: u64) -> &mut Sessions {
         if self.sign_ins.has(number) {
             &mut self.sign_ins
@@ -307,7 +295,7 @@ struct OnMachines {
     followers: Vec<Follower>,
 }
 
-/// Starts a thread that reports to `sender` when it ends, however it ends.
+/// It reports to `sender` however it ends.
 fn spawn(
     name: &'static str,
     sender: &Sender<Message>,
@@ -316,8 +304,7 @@ fn spawn(
     start(name, sender, false, work);
 }
 
-/// Starts a thread that may end for good, which is not a failure. It reports only
-/// that it panicked.
+/// That it ends is no failure. It reports only that it panicked.
 fn spawn_to_end_for_good(
     name: &'static str,
     sender: &Sender<Message>,
@@ -345,7 +332,7 @@ fn start(
 
 struct Ending {
     name: &'static str,
-    /// Whether the thread may end without a report. A panic is reported.
+    /// Without a report. A panic is always reported.
     may_end: bool,
     sender: Sender<Message>,
 }
@@ -367,8 +354,7 @@ impl Drop for Ending {
     }
 }
 
-/// How long the loop waits for a message before it goes on: a [`TICK`], or less if
-/// something has to happen earlier.
+/// A [`TICK`], or less if something has to happen earlier.
 fn patience(app: &App, now: Instant) -> Duration {
     let earlier = [
         app.notifier.time_left(now),
@@ -476,8 +462,7 @@ fn event_loop(
     }
 }
 
-/// Asks the machine of `wanted` for it. If the one of `before` is another machine, nothing of that
-/// is wanted anymore.
+/// If the one of `before` is another machine, nothing of that is wanted anymore.
 fn ask_to_read(readers: &Readers, before: Option<&Wanted>, wanted: Option<&Wanted>) {
     let of = |it: Option<&Wanted>| it.map(|it| it.project.machine);
     if let Some(machine) = of(before).filter(|_| of(before) != of(wanted)) {
@@ -493,7 +478,6 @@ mod fixtures;
 #[cfg(test)]
 mod golden;
 
-/// Has the threads do what the app wants.
 fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, on_machines: &OnMachines) {
     if let Some((machine, last)) = app.newly_open() {
         last::save(&on_machines.last[&machine], &last);

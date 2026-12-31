@@ -1,26 +1,14 @@
 //! Following the pull requests of the tasks on GitHub until they are merged.
 //!
-//! GitHub is asked for every open pull request of a project, and for every closed one that
-//! nobody has decided about, because it can be opened again, in one request, once per
-//! [`INTERVAL`] and after each push. Its request limit is therefore far away, however many
-//! tasks there are. While GitHub refuses to answer, it is asked less and less often. Without a
-//! connection it is asked as often as ever, which costs GitHub nothing and finds out soon that
-//! it is back. Either way the last answer stays. The same request asks for the [`issues`] of a
-//! project that wants them, which become tasks by their [`label`], and whose labels also give
-//! the tasks their [`priority`]. A project without them and without such a pull request asks
-//! for nothing.
+//! A project is asked about in one request, so the request limit of GitHub is far away, however
+//! many tasks there are. While GitHub refuses to answer, it is asked less and less often. Without a
+//! connection it is asked as often as ever, which costs GitHub nothing. A closed pull request that
+//! nobody has decided about is asked about too, because it can be opened again.
 //!
-//! Only what changed is recorded. What GitHub says changes no verdict: what of it needs
-//! the user is derived from the last answer, see
-//! [`problems`](crate::records::pull_request::problems). Only a merge changes the state of
-//! a task, which is then closed.
-//!
-//! Each project is followed on its own, so that one whose GitHub or remote does not answer holds
-//! up no other one. In a project, everything that GitHub said is recorded before Nook gets what
-//! takes longer: the logs of failed jobs and the files in conflict.
-//!
-//! Nothing here is remembered over a restart but what is in the event store, and every
-//! step can be done again.
+//! What GitHub says changes no verdict, and only a merge changes the state of a task. Each project
+//! is followed on its own, so that one whose GitHub or remote does not answer holds up no other
+//! one. Nothing here is remembered over a restart but what is in the event store, and every step
+//! can be done again.
 
 mod answers;
 mod blockers;
@@ -63,7 +51,6 @@ use crate::system::private;
 use nook_protocol::event::{Event, PullRequest};
 use nook_protocol::text::plain;
 
-/// How often GitHub is asked about the pull requests and the issues of a project.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
 
 /// The most intervals from one try to the next while GitHub refuses to answer.
@@ -72,11 +59,10 @@ pub(super) const LONGEST_PAUSE: u32 = 10;
 /// How many projects are asked about at the same time.
 const AT_ONCE: usize = 8;
 
-/// How often the log of a failed job is asked for. GitHub may have it a little later than
-/// the result, or never.
+/// GitHub may have the log of a failed job a little later than the result, or never.
 const LOG_TRIES: u32 = 3;
 
-/// The most bytes that are kept of the log of a job. The end says why it failed.
+/// In bytes. The end of a log says why the job failed.
 const LOG_LIMIT: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Default)]
@@ -85,7 +71,6 @@ struct Memory {
     log_tries: HashMap<u64, u32>,
 }
 
-/// How well GitHub answers about a project.
 #[derive(Debug, Default)]
 struct Pace {
     last_answer: Option<SystemTime>,
@@ -101,17 +86,16 @@ struct Round<'a> {
     log_tries: &'a mut HashMap<u64, u32>,
 }
 
-/// Tasks with their pull requests, by the repository of these.
+/// The key is the repository of the pull requests.
 type Followed = BTreeMap<String, Pulls>;
 
-/// Those that are open or that GitHub was not asked about yet, and those that were closed.
+/// `open` also has those that GitHub was not asked about yet.
 #[derive(Default)]
 struct Pulls {
     open: Vec<(Task, PullRequest)>,
     closed: Vec<(Task, PullRequest)>,
 }
 
-/// A pull request of a task of which GitHub has said something.
 type Answered<'a> = (GitHub<'a>, TaskId, &'a PullRequest);
 
 #[derive(Default)]
@@ -124,7 +108,6 @@ struct Asked<'a> {
 }
 
 impl Scheduler {
-    /// Follows the pull requests of every project, with `interval` between two rounds of each.
     /// Never returns.
     pub(crate) async fn follow_pull_requests(self, interval: Duration) {
         let mut followed = HashMap::<ProjectName, AbortHandle>::new();
@@ -181,7 +164,6 @@ impl Scheduler {
                 (is_there, memory)
             });
             let is_there;
-            // A panic is already reported by the panic hook.
             (is_there, memory) = round.await.unwrap_or((true, Memory::default()));
             drop(turn);
             if !is_there {
@@ -242,11 +224,8 @@ impl Scheduler {
         true
     }
 
-    /// Asks GitHub about the pull request of the task `id` now, if it has one that was not
-    /// merged. One that was closed can be open again.
-    ///
-    /// What is recorded then is this answer, or one that was asked for later. So the caller
-    /// can decide by it.
+    /// A pull request that was closed can be open again. What is recorded when this returns is this
+    /// answer, or one that was asked for later, so the caller can decide by it.
     pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         let registry = Registry::load(&self.0.nook)?;
         let registered = registry.find_by_name(project)?;
@@ -282,9 +261,8 @@ impl Scheduler {
         round.complete(&[(github, id, &pull_request)])
     }
 
-    /// Closes the task `id` if its `pull_request`, which was merged with the commit
-    /// `merged`, has everything of it. The new `status` is recorded with that. `_pushing` keeps the
-    /// task from being pushed until this is over.
+    /// The `pull_request` was merged with the commit `merged`. `_pushing` keeps the task from being
+    /// pushed until this is over.
     pub(super) fn close_merged(
         &self,
         _pushing: &Pushing<'_>,
@@ -299,10 +277,9 @@ impl Scheduler {
         let task = store.task(id)?;
         let is_known = task.commit.as_ref() == Some(&pull_request.commit);
         if !is_known && worktree::may_close_merged(&task, pull_request) {
-            // Somebody can have pushed after the commit of the task, from another clone. Only what was
-            // merged says then whether it has that commit too. GitHub can take a while, so this
-            // comes before `closing`, which keeps the queue from going on. If the task gets another
-            // commit meanwhile, what is missing is an error, and a later try gets it.
+            // Somebody can have pushed after the commit of the task, from another clone. Only what
+            // was merged says then whether it has that commit too. GitHub can take a while, so this
+            // comes before `closing`, which keeps the queue from going on.
             pull_request::fetch(&registered.git_dir, &self.0.environment, merged)
                 .map_err(|error| unknown(pull_request, error))?;
         }
@@ -370,8 +347,6 @@ impl<'r> Round<'r> {
         Ok((followed, waits_to_push))
     }
 
-    /// Asks about the open pull requests, the closed ones that nobody has decided about, and the
-    /// issues with the `labels`, the setting of the project.
     fn ask(
         &mut self,
         pace: &mut Pace,
@@ -417,8 +392,8 @@ impl<'r> Round<'r> {
         self.complete(&asked.answered)
     }
 
-    /// Asks GitHub about all of `followed`, and for the issues of `reading`. If there is nothing to
-    /// ask for, a push that `waits_to_push` is a reason to find out whether GitHub answers.
+    /// If there is nothing to ask for, a push that `waits_to_push` is a reason to find out whether
+    /// GitHub answers.
     fn ask_all<'a>(
         &mut self,
         followed: &'a Followed,
@@ -508,8 +483,7 @@ impl<'r> Round<'r> {
         Ok(round)
     }
 
-    /// Takes in what GitHub said to `question` about the pull requests of `tasks`, or why it
-    /// said nothing. Returns those of which it said something.
+    /// Returns those of which GitHub said something.
     fn take_statuses<'a>(
         &mut self,
         tasks: &'a [(Task, PullRequest)],
@@ -540,8 +514,8 @@ impl<'r> Round<'r> {
         Ok(answered)
     }
 
-    /// Records that GitHub does not answer about `task`, if that is new. What it said last
-    /// stays. Before this round, `last_answer` was its last one, if this daemon heard one.
+    /// What GitHub said last about `task` stays. Before this round, `last_answer` was its last one,
+    /// if this daemon heard one.
     fn lost(
         &mut self,
         task: &Task,
@@ -576,8 +550,7 @@ impl<'r> Round<'r> {
             .record_about_pull_request(task.id, pull_request, event)
     }
 
-    /// When the last event of `task` that `is_it` was recorded, or when the task entered
-    /// its state if there is none.
+    /// If there is no such event, this is when the task entered its state.
     fn last_recorded(
         &self,
         task: &Task,
@@ -588,8 +561,8 @@ impl<'r> Round<'r> {
         Ok(last.map_or(task.state_since, |recorded| recorded.recorded_at))
     }
 
-    /// Takes in what GitHub said about the `pull_request` of the task `id`. Something else can
-    /// become known about it at any moment. Then the same answer is worked out anew from that.
+    /// Something else can become known about the pull request at any moment. Then the same answer
+    /// is worked out anew from that.
     fn observe(
         &mut self,
         id: TaskId,
@@ -609,7 +582,6 @@ impl<'r> Round<'r> {
         }
     }
 
-    /// Adds to `status`, which GitHub said, what is known about the pull request of `task`.
     fn work_out(
         &self,
         task: &Task,
@@ -638,9 +610,8 @@ impl<'r> Round<'r> {
         Ok(status)
     }
 
-    /// Gets what is missing in the recorded statuses of `answered`: the logs of the failed jobs,
-    /// and then the files in conflict, which can need another connection. Each ends for this
-    /// round at the first one without an answer, because each try can take minutes.
+    /// Gets the logs of the failed jobs, and then the files in conflict. Each ends for this round
+    /// at the first one without an answer, because each try can take minutes.
     fn complete(&mut self, answered: &[Answered<'_>]) -> Result<(), Error> {
         let details: [fn(&mut Self, &Answered<'_>, &mut PullRequestStatus) -> _; 2] =
             [Self::keep_logs, Self::find_conflict];
@@ -671,7 +642,6 @@ impl<'r> Round<'r> {
         Ok(())
     }
 
-    /// The task `id` and what is recorded of its `pull_request`, while that is followed.
     fn followed_status(
         &self,
         id: TaskId,
@@ -684,8 +654,7 @@ impl<'r> Round<'r> {
         Ok(status.map(|status| (task, status)))
     }
 
-    /// Records the `status` that was worked out from `task`, and closes the task if its pull
-    /// request was merged. Returns `false` if the status has to be worked out anew.
+    /// Returns `false` if the status has to be worked out anew.
     fn take_in(
         &mut self,
         task: &Task,
@@ -724,8 +693,8 @@ impl<'r> Round<'r> {
         recorded
     }
 
-    /// Records `status`, unless it `is_known` or GitHub has answered a later question. Returns
-    /// `false` if it has to be worked out anew.
+    /// Records nothing if GitHub has answered a later question. Returns `false` if `status` has to
+    /// be worked out anew.
     fn record_status(
         &mut self,
         task: &Task,
@@ -740,7 +709,6 @@ impl<'r> Round<'r> {
             .record_pull_request_status(task, status, is_wanted)
     }
 
-    /// When GitHub first named `commit` as the last one of the pull request of `task`.
     fn first_named(&self, task: &Task, commit: &str) -> Result<Option<SystemTime>, Error> {
         let events = self.store.events(task.id)?;
         let first = events.iter().find(|recorded| {
@@ -749,11 +717,11 @@ impl<'r> Round<'r> {
         Ok(first.map(|recorded| recorded.recorded_at))
     }
 
-    /// Whether GitHub has not noticed the last push yet, and names a commit that was there
-    /// before it. Any other commit is one that Nook did not push.
+    /// Whether GitHub has not noticed the last push yet, and names a commit that was there before
+    /// it.
     ///
-    /// Nook never forces a push, so what it pushed has that commit in it, also if GitHub
-    /// never named it. Only if somebody else has forced a push, the events have to tell.
+    /// Nook never forces a push, so what it pushed has that commit in it, also if GitHub never
+    /// named it. Only if somebody else has forced a push, the events have to tell.
     fn is_behind(
         &self,
         task: &Task,
@@ -772,8 +740,8 @@ impl<'r> Round<'r> {
         Ok(was_there)
     }
 
-    /// Finds the files in conflict, and gets the commit that has to be merged, so that the
-    /// agent can merge it without asking GitHub. Returns `false` if the remote does not answer.
+    /// Also gets the commit that has to be merged, so that the agent can merge it without asking
+    /// GitHub. Returns `false` if the remote does not answer.
     fn find_conflict(&mut self, _: &Answered<'_>, status: &mut PullRequestStatus) -> bool {
         let head = &status.commit;
         let Mergeability::Conflict(conflict) = &mut status.mergeability else {
@@ -803,8 +771,7 @@ impl<'r> Round<'r> {
         }
     }
 
-    /// Keeps the log of every job that did not succeed, next to the logs of the task. Returns
-    /// `false` if GitHub does not answer.
+    /// Returns `false` if GitHub does not answer.
     fn keep_logs(
         &mut self,
         (github, id, _): &Answered<'_>,
@@ -862,9 +829,7 @@ impl<'r> Round<'r> {
         true
     }
 
-    /// Closes a task whose pull request was merged with the commit `merged`, and records the new
-    /// `status` with that. Returns whether it did. If that fails, a later round tries again, see
-    /// [`not_closed`].
+    /// Returns whether the task was closed. If not, a later round tries again, see [`not_closed`].
     fn close(
         &self,
         task: &Task,
@@ -899,8 +864,7 @@ impl<'r> Round<'r> {
     }
 }
 
-/// Fills in what `status` lacks and `known` has: the logs of the same jobs, and the files of the
-/// same conflict.
+/// Takes over the logs of the same jobs, and the files of the same conflict.
 fn take_over_details(status: &mut PullRequestStatus, known: &PullRequestStatus) {
     for check in &mut status.checks {
         if check.log.is_none() {
@@ -918,12 +882,10 @@ fn take_over_details(status: &mut PullRequestStatus, known: &PullRequestStatus) 
     }
 }
 
-/// Whether both are the same `owner/name` to GitHub.
 fn is_same(repository: &str, other: &str) -> bool {
     repository.eq_ignore_ascii_case(other)
 }
 
-/// What the user is told about `error`.
 pub(super) fn detail_of(error: Error) -> String {
     match error {
         Error::GitHub { detail } | Error::NoAnswer { detail, .. } => detail,
@@ -931,8 +893,8 @@ pub(super) fn detail_of(error: Error) -> String {
     }
 }
 
-/// Writes the end of `log` to `path`, as plain text: people and agents are told the path and
-/// print the file, and anyone whose code the job ran can write to its log.
+/// The log is kept as plain text: people and agents are told the path and print the file, and
+/// anyone whose code the job ran can write to its log.
 fn keep_log(path: &Path, log: &[u8]) -> io::Result<()> {
     let text = plain(&String::from_utf8_lossy(log));
     let from = text.ceil_char_boundary(text.len().saturating_sub(LOG_LIMIT));

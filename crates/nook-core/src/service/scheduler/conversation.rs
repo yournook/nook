@@ -1,7 +1,5 @@
-//! The user can start a conversation about a task that has stopped in any way: an
-//! interactive agent runs in the same worktree, as a new run of the task. The user is
-//! waiting, so it starts also if every slot is in use. It takes none, also while its gates
-//! run, so the other tasks start as if it were not there.
+//! Starting a conversation about a task that has stopped. The user is waiting, so it starts also if
+//! every slot is in use. It takes none, also while its gates run.
 
 use nook_protocol::event::Retry;
 
@@ -13,20 +11,13 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
 
 impl Scheduler {
-    /// Starts a conversation about a task that has stopped: its agent runs
-    /// interactively in the worktree of the task, as a new run of it, and is first told
-    /// why the task stopped. Returns the task, which is then Running, without waiting
-    /// for the agent.
+    /// Returns the task, which is then Running, without waiting for the agent. When the
+    /// conversation ends, a task that was Passed is Passed again at once, with the decision it had,
+    /// if nothing changed.
     ///
-    /// It starts also if every slot is in use. When it ends, the changes are committed
-    /// and checked as after every agent. A task that was Passed is Passed again at
-    /// once, with the decision it had, if nothing changed.
-    ///
-    /// The agent is that of the last run, in a new session of its own. Both `nook.toml`
-    /// files are read again when the run starts, except for the settings that the
-    /// worktree was prepared with.
-    ///
-    /// A refusal changes nothing.
+    /// The agent is that of the last run, in a new session of its own. Both `nook.toml` files are
+    /// read again, except for the settings that the worktree was prepared with. A refusal changes
+    /// nothing.
     pub async fn start_conversation(
         &self,
         project: ProjectName,

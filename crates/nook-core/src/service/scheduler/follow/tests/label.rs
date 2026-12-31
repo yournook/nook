@@ -1,5 +1,4 @@
-//! Tests of the tasks that the label of an issue makes and drops. The agent runs the text
-//! of the issue as a shell script, so what it did says which text it got.
+//! The agent runs the text of the issue as a shell script, so what it did says which text it got.
 
 use nook_protocol::dependency;
 use nook_protocol::event::{IssueChange, TaskCreated};
@@ -15,15 +14,13 @@ use crate::records::store::fixture::{change, created};
 mod agreement;
 mod own_prompt;
 
-/// Waits for [`Fixture::free`], or until the test is gone, with the script that
-/// [`Fixture::holding`] writes.
+/// The script waits for [`Fixture::free`], or until the test is gone.
 pub(super) const HOLD: &str = r#". "$home/hold""#;
 
-/// The prompt of the task that has the slot in [`Fixture::with_a_full_queue`].
 const HOLDS: &str = "has the only slot";
 
-/// Its agent says which text it got, once it may go on. Others can say theirs at the same time, so
-/// nobody may read a half of it.
+/// Its agent says which text it got. Others can say theirs at the same time, so nobody may read a
+/// half of it.
 pub(super) const OLD: LabeledIssue = LabeledIssue {
     title: "true Fix it",
     body: r#". "$home/hold"
@@ -32,7 +29,6 @@ cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#,
     ..LabeledIssue::new(7)
 };
 
-/// [`OLD`] after somebody changed its text.
 const NEW: LabeledIssue = LabeledIssue {
     body: r#"echo new > code
 cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#,
@@ -46,7 +42,6 @@ const UNLABELED: LabeledIssue = LabeledIssue {
     ..OLD
 };
 
-/// `issue` by an author who is no member of the repository.
 const fn of_a_stranger(issue: LabeledIssue) -> LabeledIssue {
     LabeledIssue {
         role: "CONTRIBUTOR",
@@ -54,7 +49,6 @@ const fn of_a_stranger(issue: LabeledIssue) -> LabeledIssue {
     }
 }
 
-/// `issue` as a person sees it.
 pub(super) fn read(issue: &LabeledIssue) -> Issue {
     Issue {
         number: issue.number,
@@ -65,20 +59,18 @@ pub(super) fn read(issue: &LabeledIssue) -> Issue {
 }
 
 impl Fixture {
-    /// With `settings` for every project, and the script that [`HOLD`] runs.
     pub(super) fn holding(settings: &str) -> Self {
         let fixture = Self::with_settings(settings);
         fixture.write_hold();
         fixture
     }
 
-    /// Writes the script that [`HOLD`] runs, which waits only as long as this test is there.
+    /// The script waits only as long as this test is there.
     pub(super) fn write_hold(&self) {
         let waits = wait_until_exists("\"$home/go\"");
         fs::write(self.home.path().join("hold"), waits).unwrap();
     }
 
-    /// Like [`Fixture::holding`], with one slot.
     pub(super) fn with_one_slot(settings: &str) -> Self {
         let fixture = Self::holding(settings);
         let config = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
@@ -88,8 +80,8 @@ impl Fixture {
         fixture
     }
 
-    /// With one slot, which task 1 has until [`Fixture::free`], so that no other task
-    /// starts. Only the store has its run, so this can begin with a copy.
+    /// Task 1 has the only slot until [`Fixture::free`]. Only the store has its run, so this can
+    /// begin with a copy.
     pub(super) async fn with_a_full_queue(settings: &str) -> Self {
         let begins = ["with_a_full_queue", settings];
         let settings = settings.to_owned();
@@ -111,8 +103,6 @@ impl Fixture {
         fixture
     }
 
-    /// Lets the agents go on that wait with [`HOLD`], and ends the run of
-    /// [`Fixture::with_a_full_queue`].
     async fn free(&self) {
         fs::write(self.home.path().join("go"), "").unwrap();
         let mut store = self.store();
@@ -128,16 +118,14 @@ impl Fixture {
         }
     }
 
-    /// Reads `issues` until nothing about them is new. An issue needs one round for the
-    /// list, and one for its text or for what became of it.
+    /// An issue needs one round for the list, and one for its text or for what became of it.
     pub(super) async fn follow(&mut self, issues: &[LabeledIssue]) {
         self.github.set_labeled_issues(issues);
         self.round().await;
         self.round().await;
     }
 
-    /// The tasks from issues that wait or were dropped, such as `2 queued` or `2 dropped:`
-    /// and the reason.
+    /// Each one is shown as `2 queued`, or as `2 dropped:` and the reason.
     pub(super) fn tasks(&self) -> Vec<String> {
         let tasks = self.store().tasks().unwrap().into_iter();
         { tasks.filter(|task| task.issue.is_some()) }
@@ -148,20 +136,18 @@ impl Fixture {
             .collect()
     }
 
-    /// The issues without a task, such as `#7 it is blocked by #4`.
+    /// Each one is shown as `#7 it is blocked by #4`.
     fn left_out(&self) -> Vec<String> {
         { self.sync().left_out.into_iter() }
             .map(|issue| format!("#{} {}", issue.number, issue.reason))
             .collect()
     }
 
-    /// What task `number` waits for.
     fn waits(&self, number: u64) -> String {
         let task = self.store().task(id(number)).unwrap();
         dependency::describe(&task.held_back_by, &task.blocked_by)
     }
 
-    /// Lets the agents go on, and waits until task `number` has passed.
     pub(super) async fn finish(&self, number: u64) -> Task {
         self.free().await;
         let task = self.scheduler.wait(&project(), id(number)).await.unwrap();
@@ -169,7 +155,6 @@ impl Fixture {
         task
     }
 
-    /// The text that the agent of an issue got last.
     fn said(&self) -> String {
         fs::read_to_string(self.home.path().join("said")).unwrap()
     }
@@ -196,7 +181,6 @@ async fn the_label_makes_the_task_that_nook_run_makes_and_only_one() {
 
     fixture.finish(2).await;
     assert_eq!(fixture.said(), "old\n");
-    // The issue is still open, and has had its task.
     fixture.follow(&[OLD]).await;
     assert_eq!(fixture.store().tasks().unwrap().len(), 3);
 }
@@ -217,7 +201,6 @@ async fn an_old_git_is_named_once_and_the_issues_get_their_tasks_with_a_newer_on
     assert_eq!(fixture.left_out(), Vec::<String>::new());
     assert_eq!(fixture.tasks(), Vec::<String>::new());
 
-    // Without an issue that waits for a task, there is nothing to say.
     fixture.follow(&[]).await;
     assert_eq!(fixture.sync().no_tasks, None);
 
@@ -273,7 +256,6 @@ async fn a_task_that_has_not_started_is_dropped_with_its_issue() {
     };
     fixture.github.set_labeled_issues(&[UNLABELED, closed]);
     fixture.round().await;
-    // The list lacks them, and GitHub was not asked for each of them yet.
     assert_eq!(fixture.tasks(), ["2 queued", "3 queued", "4 queued"]);
     fixture.round().await;
     let dropped = [
@@ -282,11 +264,9 @@ async fn a_task_that_has_not_started_is_dropped_with_its_issue() {
         "4 dropped: issue #9 was deleted or moved",
     ];
     assert_eq!(fixture.tasks(), dropped);
-    // The reason says it already.
     let details = fixture.scheduler.task_details(&project(), id(2)).await;
     assert_eq!(details.unwrap().about_issue(), None);
 
-    // Only the label that was removed and added again makes another task.
     let opened = LabeledIssue { number: 8, ..OLD };
     fixture.follow(&[OLD, opened]).await;
     assert_eq!(fixture.tasks()[..3], dropped);
@@ -321,7 +301,6 @@ async fn a_task_that_has_started_goes_on_with_the_old_text_and_shows_the_change(
         assert_eq!(details.about_issue().as_deref(), Some(shown));
     }
 
-    // The label that comes back makes a second task, also beside one that goes on.
     fixture.follow(&[OLD, changed]).await;
     assert_eq!(fixture.tasks().len(), 5);
     for number in 1..=5 {
@@ -412,14 +391,12 @@ async fn an_answer_that_fails_or_has_only_a_part_changes_no_task() {
 #[tokio::test]
 async fn what_a_person_did_with_the_tasks_of_an_issue_stays() {
     let mut fixture = Fixture::with_a_full_queue(SYNC).await;
-    // A person made the task of issue 8, so closing the issue does not drop it.
     let mine = LabeledIssue { number: 8, ..OLD };
     let by_hand = NewTask {
         issue: Some(read(&mine)),
         ..NewTask::new(project(), Work::Prompt(read(&mine).text()))
     };
     fixture.scheduler.request(by_hand).await.unwrap();
-    // It does not wait for what blocks the issue either, and that is not shown.
     let mine = LabeledIssue {
         blocked_by: &[("yournook/app", 4)],
         ..mine
@@ -626,7 +603,6 @@ async fn a_task_starts_at_once_when_nothing_blocks_its_issue_any_more() {
     while fixture.tasks() == ["1 waiting"] {
         fixture.round().await;
     }
-    // In the same round, not only in the next one.
     let task = fixture.store().task(id(1)).unwrap();
     assert!(task.state.is_active(), "{task:?}");
 }
@@ -678,7 +654,6 @@ async fn a_circle_on_github_changes_nothing_and_is_shown() {
     assert_eq!(fixture.left_out(), [left_out]);
     assert!(!fixture.sync().left_out[0].needs_agreement);
 
-    // The other way around there is none.
     fixture.follow(&[around, issue(9, &[])]).await;
     assert_eq!(fixture.tasks(), ["2 waiting", "3 queued"]);
     assert_eq!(fixture.sync().circles, Vec::<String>::new());
@@ -700,7 +675,6 @@ async fn what_a_person_lets_a_task_wait_for_stays() {
     fixture.follow(&[OLD, other]).await;
     assert_eq!(fixture.waits(3), "waits for task 2 (queued)");
 
-    // GitHub would close the circle.
     let blocked = LabeledIssue {
         blocked_by: &[("yournook/app", 8)],
         ..OLD
@@ -709,7 +683,6 @@ async fn what_a_person_lets_a_task_wait_for_stays() {
     assert_eq!(fixture.tasks(), ["2 queued", "3 waiting"]);
     assert_eq!(fixture.sync().circles, ["task 2 needs task 3 needs task 2"]);
 
-    // What comes from GitHub ends only there.
     change(3, after(&[], &[2])).await.unwrap();
     fixture.follow(&[blocked, other]).await;
     assert_eq!(fixture.tasks(), ["2 waiting", "3 queued"]);
@@ -768,7 +741,6 @@ async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_clos
     fixture.follow(&[first, second]).await;
     assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
 
-    // The list says that #8 is open, also while GitHub cannot show it by its number.
     fixture.github.break_issue(Some(8));
     fixture.follow(&[first, second, waits, stays]).await;
     let tasks = ["2 queued", "3 queued", "4 waiting", "5 waiting"];
@@ -782,7 +754,6 @@ async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_clos
         ..first
     };
     fixture.follow(&[closed, waits, stays]).await;
-    // An issue that is gone may be open where it was moved to.
     let unclear = "waits for #9 (GitHub does not show it)";
     assert_eq!(fixture.waits(5), unclear);
     let tasks = [
@@ -793,7 +764,6 @@ async fn an_issue_waits_for_one_with_the_label_until_github_says_that_it_is_clos
     ];
     assert_eq!(fixture.tasks(), tasks);
 
-    // One that waits has not started either.
     fixture.follow(&[closed, waits]).await;
     let dropped = "5 dropped: issue #10 was deleted or moved";
     assert_eq!(fixture.tasks()[3..], [dropped]);
@@ -812,8 +782,8 @@ async fn an_open_issue_does_not_block_like_one_of_another_repository_with_its_nu
         blocked_by: &[("yournook/other", 8)],
         ..OLD
     };
-    // The fake lists the open #8 of this repository. By its number it shows only the last #8
-    // that it was given, which is this one.
+    // When asked for #8 by its number, the fake shows only the last one that it was given, which is
+    // this one.
     let closed = LabeledIssue {
         repository: "yournook/other",
         is_open: false,
@@ -846,7 +816,6 @@ async fn without_the_setting_the_tasks_stay_and_only_the_command_reads() {
     let dropped = "2 dropped: issue #7 lost the label \"nook\"";
     assert_eq!(fixture.tasks(), [dropped, "3 queued"]);
 
-    // Nothing is left to do.
     let (_, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
     assert_eq!(tasks, []);
 }
@@ -906,8 +875,6 @@ async fn the_command_ends_although_the_list_goes_on_lacking_an_open_issue() {
     fixture.github.set_labeled_issues(&issues);
     fixture.scheduler.sync_issues(project()).await.unwrap();
 
-    // The first answer of a round says what became of the issue, and then the second page
-    // of the list lacks it again.
     issues[101].is_listed = false;
     fixture.github.set_labeled_issues(&issues);
     let questions = fixture.questions();

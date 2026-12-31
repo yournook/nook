@@ -1,5 +1,3 @@
-//! Gates that run, wait, did not finish, or did not run.
-
 use std::time::Duration;
 
 use nook_protocol::config::OnFail;
@@ -22,8 +20,7 @@ pub(crate) fn verifying(id: u64, gate: (u32, u32, &str), seconds: u64) -> Task {
     }
 }
 
-/// A task whose last gate `name` waits for that of task 19 of the project `of`, or of
-/// its own project.
+/// `of` is the project of the other gate, or `None` for its own.
 pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> Task {
     let mut overview = Task {
         running_check: None,
@@ -41,7 +38,6 @@ pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> Ta
     overview
 }
 
-/// Adds a check that was stopped at its limit of `limit`, and its log.
 pub(crate) fn timed_out(results: Results, name: &str, limit: Duration) -> Results {
     let mut results = checked(results, name, 0, OnFail::Fail);
     if let Some(check) = results.details.checks.last_mut() {
@@ -53,8 +49,7 @@ pub(crate) fn timed_out(results: Results, name: &str, limit: Duration) -> Result
     results
 }
 
-/// Task 21, which failed because its gate `mutants` did not finish within 45 minutes,
-/// after `lint` passed.
+/// Its gate `mutants` did not finish within 45 minutes.
 pub(crate) fn did_not_finish() -> (Task, Results) {
     let overview = Task {
         previous_state: Some(TaskState::Verifying),
@@ -75,7 +70,6 @@ pub(crate) fn did_not_finish() -> (Task, Results) {
     (overview, results)
 }
 
-/// Adds gates without a result to the last run, after those that have one.
 pub(crate) fn unfinished(mut results: Results, gates: &[(&str, UnfinishedState)]) -> Results {
     let run = results.details.runs;
     let ended = { results.details.checks.iter() }.filter(|check| check.run == run);
@@ -96,7 +90,7 @@ pub(crate) fn unfinished(mut results: Results, gates: &[(&str, UnfinishedState)]
     results
 }
 
-/// Task 17 whose second gate failed, so that the two gates after it did not run.
+/// The two gates after the second one did not run.
 pub(crate) fn second_gate_failed() -> (Task, Results) {
     let overview = Task {
         prompt: Some("Export the customer list as CSV".to_owned()),
@@ -111,8 +105,7 @@ pub(crate) fn second_gate_failed() -> (Task, Results) {
     (overview, unfinished(results, &not_run))
 }
 
-/// Task 19 while its third gate runs, for 1 minute and 20 seconds, and the fourth is
-/// still to come.
+/// The third gate runs for 1 minute and 20 seconds, and the fourth is still to come.
 pub(crate) fn third_gate_runs() -> (Task, Results) {
     let overview = Task {
         prompt: Some("Replace the hand-written date parser".to_owned()),
@@ -135,8 +128,7 @@ pub(crate) fn third_gate_runs() -> (Task, Results) {
     (overview, unfinished(results, &gates))
 }
 
-/// Task 21 while its last gate waits for that of task 19 of the project `of`, or of its
-/// own project.
+/// Waits for a gate of the project `of`, or of its own project.
 pub(crate) fn last_gate_waits(of: Option<&str>) -> (Task, Results) {
     let overview = Task {
         prompt: Some("Sort the results by date".to_owned()),

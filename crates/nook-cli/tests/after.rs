@@ -1,6 +1,4 @@
-//! Tests of `nook run --after` and `--priority`, and of `nook task change`, through the
-//! binary and the daemon. They protect
-//! `docs/task-model.md#the-rules-of-the-tasks-of-a-project` and
+//! These protect `docs/task-model.md#the-rules-of-the-tasks-of-a-project` and
 //! `docs/task-model.md#which-task-is-next`.
 
 mod common;
@@ -33,12 +31,11 @@ impl Project {
         Self::create(home, &[], &settings)
     }
 
-    /// Lets the agent of every later run also write the file `fixed`.
     fn fix(&self) {
         write_agent(&self.home, "echo x > fixed");
     }
 
-    /// Which tasks were Preparing and which passed, in the order in which they were.
+    /// Which tasks were Preparing and which passed, in that order.
     fn history(&self) -> Vec<(u64, TaskState)> {
         let store = self.store();
         let tasks = store.tasks().expect("the tasks should be read");
@@ -62,12 +59,10 @@ impl Project {
             .collect()
     }
 
-    /// What holds task `id` back, in the JSON output.
     fn held_back_by(&self, id: &str) -> Value {
         self.json(&["status", id, "--json"])["task"]["held_back_by"].take()
     }
 
-    /// The IDs of the tasks that are to start, in that order, in the JSON output.
     fn order(&self) -> Vec<u64> {
         let list = self.json(&["status", "--json"]);
         let tasks = list["tasks"].as_array().expect("it has a list of tasks");
@@ -79,8 +74,8 @@ impl Project {
     }
 }
 
-/// Writes an agent that adds a file named after its worktree, and then does `more`. A task
-/// starts with the files of those that it needs, so one that adds the same changes nothing.
+/// It adds a file named after its worktree, and then does `more`. A task starts with the files of
+/// those that it needs, so one that adds the same changes nothing.
 fn write_agent(home: &TempHome, more: &str) {
     let text = format!("#!/bin/sh\nset -eu\necho x > \"added-${{PWD##*/}}\"\n{more}\n");
     write_executable(&home.path().join("agent.sh"), &text);
@@ -216,7 +211,6 @@ fn a_task_waits_for_the_one_with_the_same_files_and_says_so_while_another_starts
     let shown = fixture.prints(&["status", "2"]);
     assert!(shown.contains(&format!(", {hold}\n")), "{shown}");
 
-    // One that waits for nobody's files goes first, although it was asked for last.
     fixture.prints(&["run", "a prompt", "--scope", "web/*.css", "--after", "1"]);
     let list = fixture.json(&["status", "--json"]);
     assert_eq!(list["next"]["task"], 5, "{list}");
@@ -271,7 +265,6 @@ fn tasks_start_by_priority_and_then_by_age_and_a_change_moves_them() {
     }
     let order = [3, 4, 5, 7, 2, 6];
     assert_eq!(fixture.order(), order);
-    // The low task that ran before the urgent ones were there still does.
     assert_eq!(fixture.history(), [(1, Preparing)]);
     for id in 1..=7 {
         fixture.put(&format!("go-{id}"), "");
@@ -360,7 +353,6 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
         assert!(shown.contains(says), "{shown}");
     }
 
-    // One of them goes on without the other, which is given up too.
     assert_eq!(
         fixture.prints(&["task", "change", "3", "--not-after", "2"]),
         "changed task 3, which started\n"
@@ -401,7 +393,6 @@ fn a_change_of_a_task_that_started_or_in_a_circle_is_refused() {
         let refusal = fixture.refused(&[&["task", "change"], args].concat());
         assert!(refusal.contains(says), "{refusal}");
     }
-    // Nothing to change, and a priority that there is not.
     fixture.nook(&["task", "change", "2"], 2);
     fixture.nook(&["task", "change", "2", "--priority", "high"], 2);
     let held = json!([{ "task": 1, "state": "preparing" }]);

@@ -1,108 +1,63 @@
-//! The wire protocol between a client, such as the CLI and the terminal UI, and the daemon.
+//! The wire protocol between a client, such as the CLI and the terminal UI, and the daemon:
+//! newline-delimited JSON over a Unix domain socket. The client sends one [`Request`] per line, and
+//! the daemon answers each with one [`Response`] line, except for those below. An error never
+//! closes the connection.
 //!
-//! Client and daemon exchange newline-delimited JSON over a Unix domain
-//! socket. The client sends one [`Request`] per line, and the daemon answers
-//! each with one [`Response`] line, except for those below. A request is at most
-//! [`MAX_LINE_BYTES`] bytes long, not counting its newline. A response has no limit.
+//! Every connection starts with a handshake: the client sends `{"type":"hello","protocol":N}`,
+//! where N is its [`PROTOCOL_VERSION`], and the daemon answers with `welcome`. These messages and
+//! the `version_mismatch` error must stay readable by every protocol version, because two versions
+//! find out with them that they differ. Change them never.
 //!
-//! Every connection starts with a handshake: the client sends
-//! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
-//! the daemon answers with `welcome`. Any other command before that gets the
-//! `handshake_required` error, except for `refresh_projects`. An error never closes the
-//! connection.
+//! The answer to `wait` and to an accepted `stop_task` comes only when the task has ended, and the
+//! daemon reads no other line of that connection until then.
 //!
-//! The answer to `wait` and to an accepted `stop_task` comes only when the task
-//! has ended, and the daemon reads no other line of that connection until then.
-//! A client that wants to interrupt the task meanwhile does so on a second
-//! connection.
+//! The answer to `read_text` is one or more `task_text` messages, each with the next piece of the
+//! text. The last one says that it is that. An error can come instead of any of them, and ends the
+//! text.
 //!
-//! The answer to `read_text` is one or more `task_text` messages, each with the next piece of
-//! the text. The last one says that it is that. An error can come instead of any of them, and
-//! ends the text. After either, the daemon reads the next request. It reads the text only as
-//! fast as the client takes it, and a client that wants no more of it closes the connection.
+//! `subscribe` takes over the connection. From then on the client sends only `subscribe` and
+//! `unsubscribe`, and none of them has an answer. A line that is something else ends the
+//! connection. The daemon sends a `followed` message for everything that is new in one of the
+//! projects. The news of each project come in this order.
 //!
-//! `subscribe` follows the events of a project and takes over the connection. From then on the
-//! client sends only `subscribe` for each further project and `unsubscribe` for one that it does
-//! not follow anymore, and none of them has an answer. A line that is something else ends the
-//! connection. A client that wants a request answered meanwhile uses another connection.
+//! 1. Without `after`, a `snapshot` with the sequence number of the last event and every task as of
+//!    it.
+//! 2. Every `event` after that sequence number, or after `after`, in order.
+//! 3. An `activity` message for each task whose agent or check does something else than the client
+//!    knows, at most once a second. An event that changes the state of a task or its check ends
+//!    what was known. Activities have no sequence number and are not repeated: a client that
+//!    resumes gets those of now.
+//! 4. A `slots` message after the snapshot and after events that changed the slots. Its `used` can
+//!    be ahead of the events that came before it.
+//! 5. A `project_stop` message after the first of these, and whenever the project is stopped or
+//!    started again. It has the stop, or `null` if the project is not stopped.
 //!
-//! The daemon sends a `followed` message for everything that is new in one of the projects, with
-//! the name of the project and the `news`. The projects go their own ways: following one more, or
-//! one less, changes nothing for the others, and one with many events takes turns with them. A
-//! `subscribe` for a project that is followed already begins it again. After an `unsubscribe`, a
-//! last message about the project can still come. The news of each project come in this order.
+//! After an `unsubscribe`, a last message about the project can still come. An `error` is the last
+//! of the news of a project, and the others go on. A client that lost the connection subscribes
+//! again with `after` set to the last sequence number that it received of each project, and gets
+//! exactly the events it missed.
 //!
-//! 1. Without `after`, a `snapshot` with the sequence number of the last event
-//!    and every task as of it.
-//! 2. Every `event` after that sequence number, or after `after`, in order. Each
-//!    carries its own sequence number, so none is missed or repeated.
-//! 3. An `activity` message after these for each task whose agent or check does
-//!    something else than the client knows, at most once a second. The snapshot has
-//!    the activity too. An event that changes the state of a task or its check ends
-//!    what was known. Activities are no events, so they have no sequence number and
-//!    are not repeated: a client that resumes gets those of now.
-//! 4. A `slots` message after the snapshot and after events that changed the slots. A client that
-//!    resumes gets the first one once it has every event that it missed, or at once if it missed
-//!    none. The `used` of a `slots` message can be ahead of the events that
-//!    came before it, and a new `max_parallel` shows with the next event.
-//! 5. A `project_stop` message after the first of these, and whenever the project is stopped
-//!    or started again. It has the stop, or `null` if the project is not stopped.
+//! An accepted `attach` takes over the connection. While the task is waiting or queued, there is no
+//! answer.
 //!
-//! An `error` is the last of the news of a project, and the others go on. It comes if the project
-//! does not exist, if `after` is past its last event, and if the daemon cannot read the events.
-//!
-//! The daemon keeps nothing for a client, so a client that reads slowly delays
-//! only its own connection. One that lost the connection subscribes again with
-//! `after` set to the last sequence number that it received of each project, and gets exactly the
-//! events it missed.
-//!
-//! `attach` gives a client the terminal of an interactive agent. A refused one
-//! gets an error, and the connection stays usable. While the task is waiting or
-//! queued, there is no answer. An accepted one takes over the connection.
-//!
-//! - The daemon sends `session_resized` and `session_output` messages from the
-//!   start of the session, in order, and goes on with new ones. The first one
-//!   comes when the agent is about to start, and is the size. A client that feeds
-//!   all of them to a terminal emulator has the same screen as every other client.
-//!   `session_ended` is the last message, and the daemon then closes the
-//!   connection. The task has left Running by then. It is the only message if the
-//!   agent was never started, for example because setup failed.
-//! - The client sends [`SessionInput`] messages, which have no answer. A line that
-//!   is not one ends the connection.
+//! - The daemon sends `session_resized` and `session_output` messages from the start of the
+//!   session, in order, so every client has the same screen. `session_ended` is the last message,
+//!   and the only one if the agent was never started.
+//! - The client sends [`SessionInput`] messages, which have no answer. A line that is not one ends
+//!   the connection.
 //! - Closing the connection detaches the client. The agent goes on.
 //!
-//! `finish_session` ends a session as if the agent had exited well, and
-//! `show_changes` says what the agent has changed so far. Both are requests of their
-//! own, for a second connection. A client that shows the changes asks again and
-//! again, and the daemon decides how often it looks at the worktree.
+//! `watch_usage` and `watch_projects` take over the connection as well. The daemon sends a `usage`
+//! or `projects` message now and each time that something changes. It finds out the usage only
+//! while a client watches.
 //!
-//! `watch_usage` takes over the connection as well. The daemon sends a `usage` message
-//! with what it knows of each account of each kind of agent and with the accounts, and another
-//! one each time that this changes. It finds out the usage only while a client watches.
-//! `watch_projects` does the same with a `projects` message for the projects and their groups,
-//! which any client can change.
-//!
-//! `add_account` runs the sign-in of an agent in a new account, on a terminal like that of a
-//! session. An accepted one takes over the connection, and both sides send the same messages as
-//! after `attach`. Only the last one is `account_added`, or an `error` if there is no account. A
-//! client cancels the sign-in by closing the connection.
+//! An accepted `add_account` takes over the connection too, with the same messages as after
+//! `attach`. Only the last one is `account_added`, or an `error` if there is no account. A client
+//! cancels the sign-in by closing the connection.
 //!
 //! The bytes of a terminal need not be UTF-8, so they are sent as Base64.
 //!
-//! The handshake messages (`hello`, `welcome` and the `version_mismatch`
-//! error) must stay readable by every protocol version, because they are what
-//! two versions use to find out that they differ. Change them never.
-//!
-//! [`Request`] and [`Response`] have the fields of every message, and
-//! `Engine::handle` says what the daemon does for each request. A type of its own is in
-//! a `protocol.rs` next to the code of its feature.
-//!
-//! The golden files in `tests/golden/protocol/` fix the JSON of every message, so changing it fails
-//! a test. The next release raises [`PROTOCOL_VERSION`] after any change that an older client or
-//! daemon does not understand.
-//!
-//! This module has no I/O. The `Session` of the daemon turns one line into one `Reply`, so the
-//! protocol is testable without a socket.
+//! The golden files in `tests/golden/protocol/` fix the JSON of every message.
 
 use std::fmt;
 use std::path::PathBuf;
@@ -147,20 +102,19 @@ use crate::worktree::{DropOutcome, Outcome};
 pub mod samples;
 mod told;
 
-/// The version of this protocol. The handshake fails if the two sides differ. Only a release
-/// raises it, once for everything that changed since the last one, see `docs/releases.md`.
+/// The handshake fails if the two sides differ. Only a release raises it, once for everything that
+/// changed since the last one, see `docs/releases.md`.
 pub const PROTOCOL_VERSION: u32 = 80;
 
-/// The longest line, in bytes without the newline, that the daemon reads. A
-/// longer line is discarded and answered with [`ErrorCode::LineTooLong`].
+/// In bytes without the newline. A longer line is discarded and answered with
+/// [`ErrorCode::LineTooLong`].
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
-/// A message from a client to the daemon. Its `type` is the variant in snake case. In
-/// those about a task, `project` is the project of the task and `task` its ID.
+/// A message from a client to the daemon. Its `type` is the variant in snake case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
-    /// The handshake. It must be the first message of a connection.
+    /// It must be the first message of a connection.
     Hello {
         protocol: u32,
     },
@@ -168,27 +122,24 @@ pub enum Request {
     Ping,
     /// Creates a task. It answers [`Response::Task`] without waiting for it.
     Run(NewTask),
-    /// Shows the terminal of an interactive agent and takes over the connection.
-    /// It answers with the messages described in the documentation of
-    /// [`crate::protocol`], or with an error if it is refused.
+    /// Shows the terminal of an interactive agent and takes over the connection, see
+    /// [`crate::protocol`].
     Attach {
         project: ProjectName,
         task: TaskId,
-        /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
     },
-    /// Ends the session of an interactive agent that runs. What the agent left is
-    /// committed and checked, as after an agent that exited with code 0. It answers
-    /// [`Response::FinishRequested`] without waiting for that, so the agent may still be
-    /// stopping then, and is refused if no session runs.
+    /// Ends the session of an interactive agent. What it left is committed and checked, as after an
+    /// exit with code 0. It answers [`Response::FinishRequested`] without waiting for that, and is
+    /// refused if no session runs.
     FinishSession {
         project: ProjectName,
         task: TaskId,
     },
-    /// Asks what an interactive agent has changed since its session started, with and
-    /// without a commit. It answers [`Response::Changes`], and is refused if no session
-    /// runs and the gates after it do not run either.
+    /// Asks what an interactive agent has changed since its session started, with and without a
+    /// commit. It answers [`Response::Changes`], and is refused if neither the session nor the
+    /// gates after it run.
     ShowChanges {
         project: ProjectName,
         task: TaskId,
@@ -201,15 +152,12 @@ pub enum Request {
         task: TaskId,
     },
     /// Interrupts an active task and cancels a waiting or queued one. It answers
-    /// [`Response::InterruptRequested`]. The task may still be stopping then, or
-    /// may have ended before the request.
+    /// [`Response::InterruptRequested`], and the task may still be stopping then.
     Interrupt {
         project: ProjectName,
         task: TaskId,
     },
-    /// Stops an active task and waits until it has ended. It answers
-    /// [`Response::Task`] then. It is refused if the task is waiting or
-    /// queued, or has ended.
+    /// Stops an active task. It answers [`Response::Task`] when the task has ended.
     StopTask {
         project: ProjectName,
         task: TaskId,
@@ -222,21 +170,19 @@ pub enum Request {
     ShowTask {
         project: ProjectName,
         task: TaskId,
-        /// Without what is in the worktree now, and without a look for new commits on the branch,
-        /// for a client that shows neither.
+        /// Without what is in the worktree now, and without a look for new commits on the branch.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         only_recorded: bool,
     },
-    /// Reads a long text of a task. It answers with [`Response::TaskText`] messages, as the
-    /// documentation of [`crate::protocol`] describes.
+    /// Reads a long text of a task. It answers with [`Response::TaskText`] messages, see
+    /// [`crate::protocol`].
     ReadText {
         project: ProjectName,
         task: TaskId,
         #[serde(flatten)]
         text: TaskText,
     },
-    /// Counts the operations of the agent of a run. It answers
-    /// [`Response::OperationsCounted`].
+    /// Counts the operations of a run. It answers [`Response::OperationsCounted`].
     CountOperations {
         project: ProjectName,
         task: TaskId,
@@ -247,52 +193,42 @@ pub enum Request {
         project: ProjectName,
         task: TaskId,
     },
-    /// Asks when and why a task stopped and started again. It answers
-    /// [`Response::TaskHistory`].
+    /// Asks when and why a task stopped and started. It answers [`Response::TaskHistory`].
     ShowHistory {
         project: ProjectName,
         task: TaskId,
     },
-    /// Changes the priority of a task that is waiting or queued, what it waits for, or its
-    /// agent. It answers [`Response::Task`] with the task as it is then, which has started if
-    /// nothing holds it back anymore and a slot is free. It is refused, and changes nothing,
-    /// if the task is in another state, if tasks would wait for each other, or if the agent
-    /// cannot run the task.
+    /// Changes a task that is waiting or queued. It answers [`Response::Task`] with the task as it
+    /// is then, which has started if nothing holds it back anymore and a slot is free. A refusal
+    /// changes nothing.
     ChangeTask {
         project: ProjectName,
         task: TaskId,
         #[serde(flatten)]
         change: Reschedule,
     },
-    /// Changes what a task is asked that has not started, or adds to what the next run of a task
-    /// is told that Nook starts by itself. It answers [`Response::Task`] with the task as it is
-    /// then, whose state and place in the queue are as before. It is refused, and changes nothing,
-    /// if the task has started, if no such run of it is planned, if it is not as `expects` says,
-    /// and if the text is empty or too long.
+    /// Changes what a task is asked that has not started, or adds to what the next run is told that
+    /// Nook starts by itself. It answers [`Response::Task`]. A refusal changes nothing.
     EditPrompt {
         project: ProjectName,
         task: TaskId,
         #[serde(flatten)]
         new: NewPrompt,
     },
-    /// Keeps Nook from resuming a task by itself once the limit of the plan is over at which its
-    /// agent stopped. It answers [`Response::Task`] with the task as it is then, which waits for a
-    /// person. It is refused, and changes nothing, if the task does not wait for the end of a
-    /// limit.
+    /// Keeps Nook from resuming a task by itself once the limit of the plan is over. It answers
+    /// [`Response::Task`] with the task, which waits for a person then.
     DeclineResume {
         project: ProjectName,
         task: TaskId,
     },
-    /// Removes the worktree of a finished task, and its branch if that is
-    /// merged, or cancels a waiting or queued task. It answers
-    /// [`Response::TaskCleaned`].
+    /// Removes the worktree of a finished task, and its branch if that is merged, or cancels one
+    /// that did not start. It answers [`Response::TaskCleaned`].
     CleanTask {
         project: ProjectName,
         task: TaskId,
     },
-    /// Gives up a task that is waiting, queued, or has ended: removes its worktree and keeps
-    /// its branch, with what was not committed yet. It answers
-    /// [`Response::TaskDropped`].
+    /// Removes the worktree of a task that is not active and keeps its branch, with what was not
+    /// committed yet. It answers [`Response::TaskDropped`].
     DropTask {
         project: ProjectName,
         task: TaskId,
@@ -304,227 +240,194 @@ pub enum Request {
     DecideTask {
         project: ProjectName,
         task: TaskId,
-        /// The run whose results the client showed. The decision is refused if the task ran
-        /// again since. `None` if the client showed nothing.
+        /// The run whose results the client showed, if any. The decision is refused if the task ran
+        /// again since.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
         verdict: Verdict,
     },
-    /// Runs the checks of a task that has ended again, on the commit that was
-    /// checked, and returns at once. It answers [`Response::Task`] with the task
-    /// as it is then, which is Verifying. It is refused, and changes nothing, if
-    /// the task cannot be rechecked.
+    /// Runs the checks of a task that has ended again, on the commit that was checked. It answers
+    /// [`Response::Task`] at once. A refusal changes nothing.
     RecheckTask {
         project: ProjectName,
         task: TaskId,
-        /// The new limits of the gates that did not finish in the last run, for this
-        /// task only. If there are any, only the checks without a result in that run
-        /// run again, and the others keep theirs.
+        /// The new limits of the gates that did not finish in the last run, for this task only. If
+        /// there are any, only the checks without a result run again.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         more_time: Vec<GateLimit>,
-        /// The commit of the branch that the client showed, if Nook found that it is not the
-        /// recorded one. The checks then run on that. The recheck is refused if the branch is
-        /// somewhere else.
+        /// The commit of the branch that the client showed, if it is not the recorded one. The
+        /// checks then run on that. The recheck is refused if the branch is somewhere else.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seen: Option<String>,
     },
-    /// Brings the last changes of the earlier tasks into the branch of a task that started
-    /// from them, runs its checks again, and returns at once. It answers
-    /// [`Response::Task`] with the task as it is then, which is Verifying. It is refused if
-    /// the task cannot be updated, also because of a conflict.
+    /// Brings the last changes of the earlier tasks into the branch of a task and runs its checks
+    /// again. It answers [`Response::Task`] at once, and is refused also because of a conflict.
     UpdateTask {
         project: ProjectName,
         task: TaskId,
     },
-    /// Runs the agent of a task that failed, ended in an error, or was dropped
-    /// again, in the worktree of the task, and returns at once. It answers [`Response::Task`]
-    /// with the task as it is then, which is Preparing or Queued. It is refused,
-    /// and changes nothing, if the task cannot be retried.
+    /// Runs the agent of a task that failed, ended in an error, or was dropped again, in the same
+    /// worktree. It answers [`Response::Task`] at once. A refusal changes nothing.
     RetryTask {
         project: ProjectName,
         task: TaskId,
-        /// What the user adds. The agent gets it after everything that they asked for
-        /// before. If missing, it gets only what they wrote when they created the task.
+        /// What the user adds to everything that they asked for before. If missing, the agent gets
+        /// only what they wrote when they created the task.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
-    /// Lets the agent of a task that has stopped go on in the conversation that it had, in the
-    /// worktree of the task, and returns at once. It answers [`Response::Task`] with the task as
-    /// it is then, which is Preparing, Queued, or Waiting. It is refused, and changes nothing, if
-    /// the task cannot be resumed. The error then says why and what else the user can do.
+    /// Lets the agent of a task that has stopped go on in the conversation that it had. It answers
+    /// [`Response::Task`] at once. A refusal changes nothing and says what else the user can do.
     ResumeTask {
         project: ProjectName,
         task: TaskId,
-        /// What the user adds. If missing, the agent is told to go on.
+        /// If missing, the agent is told to go on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
-        /// Whether to retry the task as [`Request::RetryTask`] does if it cannot be resumed. The
-        /// reason of the task, and its last run in the details, say which of them it was.
+        /// Whether to retry the task as [`Request::RetryTask`] does if it cannot be resumed.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         or_retry: bool,
     },
-    /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
-    /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if
-    /// nothing is wrong that the agent can fix.
+    /// Asks GitHub what [`Request::FixTask`] would do, and starts nothing. It answers
+    /// [`Response::FixPlan`], or with an error if nothing is wrong that the agent can fix.
     PlanFix {
         project: ProjectName,
         task: TaskId,
-        /// How many bytes the user is about to add to the text of the plan. Logs and comments
-        /// leave that much room for them.
+        /// How many bytes the user is about to add. Logs and comments leave that much room for
+        /// them.
         #[serde(default)]
         adds: usize,
     },
-    /// Runs the agent of a task again to fix what is wrong with it or with its pull
-    /// request, and returns at once. Sent only after the user has confirmed `faults`, and
-    /// refused if something else is wrong by now. It answers [`Response::Task`] with the
-    /// task as it is then, which is Preparing or Queued.
+    /// Runs the agent again to fix what is wrong with a task or its pull request. Sent only after
+    /// the user has confirmed `faults`, and refused if something else is wrong by now. It answers
+    /// [`Response::Task`] at once.
     FixTask {
         project: ProjectName,
         task: TaskId,
-        /// What is wrong, from [`Response::FixPlan`].
+        /// From [`Response::FixPlan`].
         faults: Vec<Fault>,
-        /// What the agent is told: the text of the plan, or what the user made of it.
+        /// The text of the plan, or what the user made of it.
         prompt: String,
-        /// The one of the plan that `prompt` is from. What the user wrote for the task since is
-        /// added to it. If this is missing, so is everything that no agent got yet: twice does
-        /// less harm than never.
+        /// The one of the plan that `prompt` is from. What the user wrote since is added to it. If
+        /// this is missing, so is everything that no agent got yet: twice does less harm than
+        /// never.
         #[serde(default)]
         as_of: u64,
-        /// The name of the agent, or the agent of the last run if missing.
+        /// The agent of the last run if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
     },
-    /// Asks GitHub for the open issues of the repository. It answers
-    /// [`Response::OpenIssues`], or with what is missing.
+    /// Asks GitHub for the open issues. It answers [`Response::OpenIssues`], or with what is
+    /// missing.
     ListIssues {
         project: ProjectName,
     },
-    /// Asks GitHub for one issue of the repository, open or closed, also if it is too old
-    /// for [`Request::ListIssues`]. It answers [`Response::Issue`], or with why there is
-    /// none.
+    /// Asks GitHub for one issue, open or closed, also if it is too old for
+    /// [`Request::ListIssues`]. It answers [`Response::Issue`], or with why there is none.
     ReadIssue {
         project: ProjectName,
         number: u64,
     },
-    /// Reads the issues with the label of a project now, also if its settings do not turn
-    /// that on, and makes, changes, and drops tasks as they say. It answers
-    /// [`Response::IssuesSynced`].
+    /// Makes, changes, and drops tasks as the issues with the label say, also if the settings do
+    /// not turn that on. It answers [`Response::IssuesSynced`].
     SyncIssues {
         project: ProjectName,
     },
-    /// Asks GitHub for an open issue, so that a person can read its text and agree to it. It
-    /// answers [`Response::AgreementPlan`], or with why there is none.
+    /// Asks GitHub for an open issue that a person may agree to. It answers
+    /// [`Response::AgreementPlan`].
     PlanAgreement {
         project: ProjectName,
         number: u64,
     },
-    /// Agrees that an agent gets the text of an issue that somebody else wrote. The label of
-    /// the issue then makes a task while GitHub has this text, and no other one. It answers
+    /// Agrees that an agent gets the text of an issue that somebody else wrote. The label then
+    /// makes a task while GitHub has this text, and no other one. It answers
     /// [`Response::AgreementRecorded`].
     AgreeToIssue {
         project: ProjectName,
-        /// The issue that the person has read, as [`Response::AgreementPlan`] had it.
+        /// What the person has read, as [`Response::AgreementPlan`] had it.
         issue: Issue,
     },
-    /// Starts a conversation with the agent about a task that has stopped, in the
-    /// worktree of the task, also if every slot is in use. It answers
-    /// [`Response::Task`] with the task, which is then Running, and
-    /// [`Request::Attach`] gives access to the terminal. It is refused, and changes
-    /// nothing, if the task has not stopped or is cleaned, or if its agent cannot run
-    /// interactively.
+    /// Starts a conversation about a task that has stopped, in its worktree, also if every slot is
+    /// in use. It answers [`Response::Task`], and [`Request::Attach`] then gives access to the
+    /// terminal.
     StartConversation {
         project: ProjectName,
         task: TaskId,
     },
-    /// Asks what [`Request::OpenPullRequest`] would do for a task. Asks GitHub and
-    /// changes nothing. It answers [`Response::PullRequestPlan`], or with what is
-    /// missing.
+    /// Asks GitHub what [`Request::OpenPullRequest`] would do, and changes nothing. It answers
+    /// [`Response::PullRequestPlan`], or with what is missing.
     PlanPullRequest {
         project: ProjectName,
         task: TaskId,
     },
-    /// Pushes the checked commit of a Passed task, and opens a pull request unless
-    /// the branch has an open one. Sent only after the user has confirmed `target` or
-    /// asked for the push with a command that prints it, and refused if the push would
-    /// go elsewhere by now. It answers
+    /// Pushes the checked commit of a Passed task, and opens a pull request unless the branch has
+    /// an open one. Sent only after the user has confirmed `target` or asked for the push with a
+    /// command that prints it, and refused if the push would go elsewhere now. It answers
     /// [`Response::PullRequest`]. After a failure it can be sent again.
     OpenPullRequest {
         project: ProjectName,
         task: TaskId,
         /// The target of the [`Plan`] that the user saw.
         target: Target,
-        /// The title of a new pull request.
         title: String,
-        /// Whether a new pull request is a draft.
         draft: bool,
     },
-    /// Asks what [`Request::MergePullRequest`] would do for a task. Asks GitHub and
-    /// changes nothing there. It answers [`Response::MergePlan`], or with why the pull
-    /// request cannot be merged now.
+    /// Asks GitHub what [`Request::MergePullRequest`] would do, and changes nothing there. It
+    /// answers [`Response::MergePlan`], or with why the pull request cannot be merged now.
     PlanMerge {
         project: ProjectName,
         task: TaskId,
     },
-    /// Merges the pull request of a Passed task on GitHub. Sent only after the user has
-    /// confirmed `target` or asked for the merge with a command that prints it, and
-    /// refused if something else would be merged by now. It answers [`Response::Task`],
-    /// with the task closed as merged if GitHub said already that it is, and still open if the
-    /// pull request went into a merge queue. After a failure
-    /// it can be sent again.
+    /// Merges the pull request of a Passed task. Sent only after the user has confirmed `target` or
+    /// asked for the merge with a command that prints it, and refused if something else would be
+    /// merged by now. It answers [`Response::Task`], still open if the pull request went into a
+    /// merge queue. After a failure it can be sent again.
     MergePullRequest {
         project: ProjectName,
         task: TaskId,
         /// The target of the [`MergePlan`] that the user saw.
         target: MergeTarget,
-        /// One of the methods of the [`MergePlan`], or `None` if that has none.
+        /// `None` if the [`MergePlan`] has no method.
         method: Option<MergeMethod>,
     },
-    /// Closes the pull request of a task on GitHub without a merge. The branch and the
-    /// task stay. Sent only when the user asks for it, and refused if `number` is not the
-    /// pull request of the task. It answers [`Response::Task`]. After a failure it can be
-    /// sent again.
+    /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
+    /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
+    /// again.
     ClosePullRequest {
         project: ProjectName,
         task: TaskId,
         /// The number of the pull request that the user saw.
         number: u64,
-        /// Why, if the user said so. It becomes a comment on the pull request, which stays
-        /// open if that cannot be written.
+        /// It becomes a comment on the pull request, which stays open if that cannot be written.
         reason: Option<String>,
     },
-    /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
-    /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
-    /// missing.
+    /// Drafts an issue from the note that the agent of a task left, and changes nothing. It answers
+    /// [`Response::IssueDraft`], or with what is missing.
     DraftIssue {
         project: ProjectName,
         task: TaskId,
-        /// The run whose note it is from, or the last run with a note that has no
-        /// issue if missing.
+        /// If missing, the last run with a note that has no issue.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
     },
-    /// Opens an issue on GitHub from a note. Sent only after the user has seen the
-    /// repository, the title, and the whole text, and refused if the note has an
-    /// issue or the repository is another one by now. It answers
-    /// [`Response::IssueOpened`] with the issue, which is recorded with the task.
+    /// Opens an issue on GitHub from a note. Sent only after the user has seen the repository, the
+    /// title, and the whole text, and refused if the note has an issue or the repository is another
+    /// one by now. It answers [`Response::IssueOpened`].
     OpenIssue {
         project: ProjectName,
         task: TaskId,
-        /// The [`IssueDraft`] as the user confirmed it. Its title and text are sent
-        /// as they are.
+        /// As the user confirmed it. Its title and text are sent as they are.
         #[serde(flatten)]
         confirmed: IssueDraft,
     },
-    /// Follows the events of a project and takes over the connection, on which only this and
-    /// [`Request::Unsubscribe`] can come from then on. The daemon sends the messages described in
-    /// the documentation of [`crate::protocol`], each in a [`Response::Followed`].
+    /// Follows the events of a project and takes over the connection, see [`crate::protocol`]. Each
+    /// message comes in a [`Response::Followed`].
     Subscribe {
         project: ProjectName,
-        /// The sequence number of the last event the client has. The first
-        /// message is then the next event, and there is no snapshot. Without
-        /// it, the first message is the snapshot.
+        /// The sequence number of the last event the client has. The first message is then the next
+        /// event, and otherwise the snapshot.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<u64>,
     },
@@ -535,17 +438,15 @@ pub enum Request {
     RefreshUsage,
     /// Lists the accounts of the agents. It answers [`Response::Accounts`].
     ListAccounts,
-    /// Makes a new account and lets a person sign in to it. It takes over the connection, and
-    /// answers with the messages described in the documentation of [`crate::protocol`], or with
-    /// an error if it is refused.
+    /// Makes a new account and lets a person sign in to it. It takes over the connection, see
+    /// [`crate::protocol`].
     AddAccount {
         kind: Kind,
         name: AccountName,
-        /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
     },
-    /// Lets every agent of a kind that starts from now on use this account. It answers
+    /// Every agent of the kind that starts from now on uses this account. It answers
     /// [`Response::Accounts`].
     UseAccount(AccountKey),
     /// Gives an account another name. It answers [`Response::Accounts`].
@@ -554,8 +455,8 @@ pub enum Request {
         account: AccountKey,
         name: AccountName,
     },
-    /// Signs out of an account and deletes its home. Sent only after the user agreed, and
-    /// refused if an agent works with it. It answers [`Response::Accounts`] when that is over.
+    /// Signs out of an account and deletes its home. Sent only after the user agreed, and refused
+    /// if an agent works with it. It answers [`Response::Accounts`].
     RemoveAccount {
         #[serde(flatten)]
         account: AccountKey,
@@ -563,34 +464,31 @@ pub enum Request {
         #[serde(default)]
         without_sign_out: bool,
     },
-    /// Deletes the logs of one closed task, or of all of them. It answers
-    /// [`Response::LogsDeleted`].
+    /// Deletes the logs of closed tasks. It answers [`Response::LogsDeleted`].
     DeleteLogs {
         project: ProjectName,
-        /// The ID of the task, or every closed task of the project if missing.
+        /// Every closed task of the project if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         task: Option<TaskId>,
     },
     /// Lists the registered projects. It answers [`Response::Projects`].
     ListProjects {
-        /// A directory of which the client wants to know what it is to nook.
+        /// The client wants to know what this directory is to nook.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         dir: Option<PathBuf>,
     },
-    /// Looks for one registered project. It answers [`Response::Project`], or with why there is
-    /// none.
+    /// Looks for one project. It answers [`Response::Project`], or with why there is none.
     FindProject {
         #[serde(flatten)]
         key: ProjectKey,
     },
-    /// Changes the name that is shown for a project. It answers [`Response::Project`] with the
-    /// project as it is then.
+    /// Changes the name that is shown. It answers [`Response::Project`].
     RenameProject {
         project: ProjectName,
         name: DisplayName,
     },
-    /// Changes the name of a project, its group, or both in one step. What is missing stays as
-    /// it is. It answers [`Response::ProjectArranged`].
+    /// Changes the name, the group, or both in one step. What is missing stays as it is. It answers
+    /// [`Response::ProjectArranged`].
     ArrangeProject {
         project: ProjectName,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -598,8 +496,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         group: Option<ToGroup>,
     },
-    /// Makes a group of projects, which leave the groups that they were in. It answers
-    /// [`Response::GroupChanged`].
+    /// The projects leave the groups that they were in. It answers [`Response::GroupChanged`].
     AddGroup {
         name: GroupName,
         /// At least one.
@@ -613,101 +510,91 @@ pub enum Request {
     RemoveGroup {
         group: GroupKey,
     },
-    /// Follows the projects and their groups. The daemon sends [`Response::Projects`] now and
-    /// each time that a client changed them, and reads no further request.
+    /// The daemon sends [`Response::Projects`] now and each time that a client changed them, and
+    /// reads no further request.
     WatchProjects,
-    /// Says that a command has changed the registry itself, so that the clients that follow
-    /// the projects get them again. It answers [`Response::RefreshRequested`]. It is the one
-    /// request that needs no handshake, because a handshake would stop an older daemon that
-    /// is idle.
+    /// A command has changed the registry itself, so the clients that follow the projects get them
+    /// again. It answers [`Response::RefreshRequested`]. It needs no handshake, because that would
+    /// stop an older daemon that is idle.
     RefreshProjects,
     /// Lists the agents that the settings of a project have. It answers [`Response::Agents`].
     ListAgents {
         project: ProjectName,
     },
-    /// Looks for repositories that can be added as projects. It answers
-    /// [`Response::Repositories`].
+    /// Looks for repositories to add. It answers [`Response::Repositories`].
     FindRepositories {
         /// A folder that comes first, unless its repository is registered.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         first: Option<PathBuf>,
     },
-    /// Asks which `nook.toml` a repository would get, so that a person can look at it before
-    /// [`Request::AddProject`]. It answers [`Response::ProjectProposed`].
+    /// Asks which `nook.toml` a repository would get, before [`Request::AddProject`]. It answers
+    /// [`Response::ProjectProposed`].
     ProposeProject {
         /// A directory of the repository.
         dir: PathBuf,
-        /// The names of the kinds of project that the file is for, or those that Nook finds
-        /// if missing.
+        /// The kinds of project that the file is for, or those that Nook finds if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         presets: Option<Vec<String>>,
     },
     /// Registers a repository as a project. It answers [`Response::ProjectAdded`].
     AddProject {
-        /// A directory of the repository.
         dir: PathBuf,
         /// The file that the user agreed to. An existing one is never changed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         nook_toml: Option<Draft>,
     },
-    /// Makes nook forget a project, whose repository and data stay. It leaves its group. It is
-    /// refused while a task is waiting, queued, or active. It answers
-    /// [`Response::ProjectRemoved`].
+    /// Makes nook forget a project, whose repository and data stay. It is refused while a task is
+    /// waiting, queued, or active. It answers [`Response::ProjectRemoved`].
     RemoveProject {
         project: ProjectName,
     },
-    /// Stops a project: no agent and no gate starts in it until [`Request::StartProject`], also
-    /// after a restart of the daemon. It answers [`Response::ProjectStop`] with the stop that
-    /// the project has then, which is an earlier one if that was by Nook.
+    /// No agent and no gate starts in the project until [`Request::StartProject`], also after a
+    /// restart of the daemon. It answers [`Response::ProjectStop`], with an earlier stop if that
+    /// was by Nook.
     StopProject {
         project: ProjectName,
-        /// Why, if the user said so.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
-        /// Whether to interrupt the tasks that run too. The answer comes when they have ended.
+        /// Whether to interrupt the running tasks too. The answer comes when they have ended.
         #[serde(default)]
         now: bool,
     },
-    /// Starts a stopped project again, and with it the tasks that wait. It answers
-    /// [`Response::ProjectStop`] without a stop, also if the project was not stopped.
+    /// It answers [`Response::ProjectStop`] without a stop, also if the project was not stopped.
     StartProject {
         project: ProjectName,
     },
-    /// Starts the program of the lead of a project, unless it runs. It goes on in the last conversation
-    /// if it can. It answers [`Response::LeadStarted`] once a client can attach.
+    /// Starts the program of the lead unless it runs, in the last conversation if it can. It
+    /// answers [`Response::LeadStarted`] once a client can attach.
     StartLead {
         project: ProjectName,
     },
     /// Like [`Request::Attach`], for the lead of a project. It is refused if the program does not run.
     AttachLead {
         project: ProjectName,
-        /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
     },
-    /// Ends the conversation with the lead of a project, also if it works, so that the next talk begins
-    /// a new one. It answers [`Response::LeadCleared`].
+    /// Ends the conversation with the lead, also if it works. The next talk begins a new one. It
+    /// answers [`Response::LeadCleared`].
     ClearLead {
         project: ProjectName,
     },
-    /// Tells what an agent says about itself or its operations. It answers
-    /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
-    /// An operation that the agent asks about must not happen then, nor after any other
-    /// answer. A message that asks nothing is answered with [`Answer::Allow`].
+    /// What an agent says about itself or its operations. It answers
+    /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
+    /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
+    /// gets too.
     HearAgent {
-        /// The secret of the run of the agent, see [`crate::operation`].
+        /// The secret of the run, see [`crate::operation`].
         secret: String,
         message: Message,
     },
-    /// Starts the daemon again, with the program that is now where its own was, as soon as no
-    /// task is active. Until then it goes on as before. It answers
-    /// [`Response::RestartPlanned`].
+    /// Starts the daemon again, with the program that is now where its own was, as soon as no task
+    /// is active. It answers [`Response::RestartPlanned`].
     RestartDaemon,
 }
 
 impl Request {
-    /// The `type` of every request, so an unknown `type` can be told apart
-    /// from a known one with the wrong fields.
+    /// Tells an unknown `type` apart from a known one with the wrong fields.
     #[must_use]
     pub fn types() -> &'static [&'static str] {
         names_of_variants::<Self>("type")
@@ -715,19 +602,15 @@ impl Request {
 
     /// Which processes of agents may send this. A person may send everything.
     ///
-    /// The agent of a task may read, and say what it does. Everything that changes something is refused,
-    /// and so is a plan of a change, which is refused at once instead of after GitHub was asked.
-    /// `Attach` is too, because a client that is attached can type. `FindRepositories` only reads, but it
-    /// reads up to thousands of folders of the home directory, and what it finds is only good for
-    /// `AddProject`.
+    /// The agent of a task may read, and say what it does. A plan of a change is refused at once
+    /// instead of after GitHub was asked. `Attach` is refused because a client that is attached can
+    /// type, and `FindRepositories` because it reads up to thousands of folders of the home
+    /// directory. A lead may do what the person may who talks with it. What decides about the work
+    /// of an agent, or lets a text of a stranger reach one, needs their yes.
     ///
-    /// A lead may do what the person may who talks with it. What decides about the work of
-    /// an agent, or lets a text of a stranger reach one, needs their yes.
-    ///
-    /// Every request has a line here, so nobody can forget a new one. One that only reads
-    /// is for every agent, also if none has a use for it. The board can be opened from a process of an
-    /// agent. And before the daemon refuses anything, it lists all processes of the machine, which is too
-    /// much for what a client asks for several times a second.
+    /// One that only reads is for every agent, also if none has a use for it: before a refusal the
+    /// daemon lists all processes of the machine, which is too much for what a client asks for
+    /// several times a second.
     #[must_use]
     pub fn allowed(&self) -> Allowed {
         match self {
@@ -817,19 +700,15 @@ impl Request {
     }
 }
 
-/// Which processes of agents may send a [`Request`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Allowed {
-    /// Those of every agent.
     ToAgents,
-    /// Those of a lead.
     ToLeads,
-    /// Those of a lead whose program asks the person before it runs the command, which is this one.
+    /// Those of a lead whose program asks the person before it runs this command.
     WithYes(String),
 }
 
-/// The names that the enum `T` has for its variants in the field `tag`. Serde gives them to
-/// the error about a name that is none of them, so nobody has to write them down again.
+/// Serde gives the names to the error about an unknown one, so nobody has to write them down again.
 #[must_use]
 pub fn names_of_variants<T: DeserializeOwned>(tag: &str) -> &'static [&'static str] {
     let unknown = MapDeserializer::<_, Names>::new(std::iter::once((tag, "")));
@@ -857,7 +736,6 @@ impl serde::de::Error for Names {
     }
 }
 
-/// Stores bytes as Base64 text.
 #[allow(clippy::missing_errors_doc, reason = "serde calls these")]
 pub mod base64_text {
     use base64::Engine as _;
@@ -878,77 +756,61 @@ pub mod base64_text {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Response {
-    /// The answer to a successful handshake.
     Welcome {
         protocol: u32,
         version: String,
     },
-    /// The answer to [`Request::Ping`].
     Pong,
-    /// The task that a request created, waited for, or changed, as it is then. Several
-    /// features answer with it.
+    /// The task as it is after the request.
     Task(TaskReport),
     InterruptRequested,
     FinishRequested,
-    /// The answer to [`Request::ShowChanges`].
     Changes {
         /// How often the daemon has computed the changes in this session.
         computation: u64,
-        /// The changes, or `None` if they are still those that the client knows.
+        /// `None` if they are still those that the client knows.
         changes: Option<ChangesSoFar>,
     },
-    /// The answer to [`Request::ListTasks`].
     Tasks {
-        /// Every task of the project, ordered by ID.
+        /// Ordered by ID.
         tasks: Vec<TaskReport>,
-        /// The first task in the order in which they start, or `None` if none starts by
-        /// itself.
+        /// The task that starts next, or `None` if none starts by itself.
         next: Option<Next>,
-        /// How far Nook has read the issues of the project, or `None` if it does not.
+        /// `None` if Nook does not read the issues of the project.
         issues: Option<Box<IssueSync>>,
-        /// Why the project is stopped, or `None` if it is not.
         stop: Option<Box<Stop>>,
-        /// What to add to the settings, see
-        /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
-        /// cannot be read.
+        /// See [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if the
+        /// settings cannot be read.
         hints: Vec<String>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskText(TextPiece),
-    /// The answer to [`Request::CountOperations`].
     OperationsCounted {
         total: usize,
         /// Whether there were more than the list holds.
         is_cut: bool,
     },
-    /// The answer to [`Request::ListCommits`].
     Commits {
-        /// The oldest first. It is empty if the task has no commit to check yet.
+        /// The oldest first. Empty if the task has no commit to check yet.
         commits: Vec<TaskCommit>,
     },
-    /// The answer to [`Request::ShowHistory`].
     TaskHistory(Timeline),
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),
-    /// The answer to [`Request::SyncIssues`].
     IssuesSynced {
         issues: IssueSync,
-        /// The tasks that were made, changed, or dropped, as they are then.
+        /// Those that were made, changed, or dropped, as they are then.
         tasks: Vec<TaskReport>,
     },
-    /// How far the issues are read. A message of a subscription.
+    /// A message of a subscription.
     IssueSync {
         /// `None` if Nook does not read them.
         issues: Option<IssueSync>,
     },
-    /// The answer to [`Request::PlanAgreement`].
     AgreementPlan(Box<AgreementPlan>),
-    /// The answer to [`Request::AgreeToIssue`].
     AgreementRecorded,
-    /// The answer to [`Request::DecideTask`].
     TaskDecided {
-        /// The task as it is then.
         task: Box<TaskReport>,
         /// Whether Nook now pushes the task to a pull request without being asked.
         is_pushed: bool,
@@ -956,7 +818,6 @@ pub enum Response {
     TaskDropped(Ended<DropOutcome>),
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),
-    /// The answer to [`Request::OpenPullRequest`].
     PullRequest {
         task: Box<TaskReport>,
         pull_request: Box<PullRequest>,
@@ -964,60 +825,44 @@ pub enum Response {
     MergePlan(Box<MergePlan>),
     IssueDraft(Box<IssueDraft>),
     IssueOpened(IssueOpened),
-    /// The answer to [`Request::DeleteLogs`].
     LogsDeleted {
-        /// The tasks whose logs were deleted, ordered by ID. A task that had no
-        /// logs is not among them.
+        /// Ordered by ID. A task that had no logs is not among them.
         tasks: Vec<TaskId>,
     },
     Projects(ProjectList),
-    /// The answer to [`Request::FindProject`] and [`Request::RenameProject`].
     Project(ListedProject),
-    /// The answer to [`Request::ListAgents`].
     Agents {
-        /// The names. The first one is the default.
+        /// The first one is the default.
         agents: Vec<String>,
     },
-    /// The answer to [`Request::FindRepositories`].
     Repositories {
         folders: Vec<PathBuf>,
     },
-    /// The answer to [`Request::ProposeProject`].
     ProjectProposed {
         /// `None` if the repository needs no file.
         file: Option<ProposedFile>,
     },
     ProjectAdded(AddedProject),
     ProjectRemoved {
-        /// The group that is gone too, because this was its last project.
+        /// It is gone too, because this was its last project.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         removed_group: Option<GroupName>,
     },
-    /// The answer to [`Request::ArrangeProject`].
     ProjectArranged(ArrangedProject),
-    /// The answer to [`Request::AddGroup`], [`Request::RenameGroup`], and
-    /// [`Request::RemoveGroup`].
     GroupChanged(ChangedGroup),
-    /// The answer to [`Request::StopProject`] and [`Request::StartProject`], and a message of a
-    /// subscription.
+    /// Also a message of a subscription.
     ProjectStop {
-        /// Why the project is stopped, or `None` if it is not.
         stop: Option<Stop>,
     },
-    /// The answer to [`Request::StartLead`].
     LeadStarted,
-    /// The answer to [`Request::ClearLead`].
     LeadCleared {
-        /// Whether there was a conversation.
         was_there: bool,
     },
     OperationAnswered(Answer),
-    /// The answer to [`Request::RestartDaemon`].
     RestartPlanned {
-        /// How many tasks are active and how many leads work, whose end the daemon waits for.
+        /// The active tasks and the leads that work, whose end the daemon waits for.
         active_tasks: u32,
     },
-    /// Something new in a project that the client follows.
     Followed {
         project: ProjectName,
         /// One of the messages of a subscription, or the error that ends this one.
@@ -1032,14 +877,13 @@ pub enum Response {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
     },
-    /// The merged tasks that Nook could not close, in a subscription. It tries again.
+    /// The merged tasks that Nook could not close. It tries again.
     TasksNotClosed {
-        /// One for each of them, ordered by ID.
+        /// Ordered by ID.
         tasks: Vec<TaskNotClosed>,
     },
     Usage {
-        /// One for each account of each kind of agent that can tell its usage, always in the
-        /// same order.
+        /// One for each account that can tell its usage, always in the same order.
         usages: Vec<Usage>,
         accounts: AccountList,
     },
@@ -1049,12 +893,12 @@ pub enum Response {
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     SessionEnded,
-    /// The request failed. The connection stays open.
+    /// The connection stays open.
     Error {
-        /// What went wrong. Clients match on this and never on `message`.
+        /// Clients match on this and never on `message`.
         #[serde(flatten)]
         code: ErrorCode,
-        /// A sentence for a person. Its wording may change.
+        /// For a person. Its wording may change.
         message: String,
     },
 }
@@ -1074,11 +918,9 @@ impl Response {
         }
     }
 
-    /// Whether the daemon stops after it sends this response.
-    ///
-    /// A daemon with no active task stops after it answers a client of a newer
-    /// version, so that the client can start its own. An older client, such as a
-    /// screen that was open during an update of nook, does not stop it.
+    /// A daemon with no active task stops after it answers a client of a newer version, so that the
+    /// client can start its own. An older client, such as a screen that was open during an update
+    /// of nook, does not stop it.
     #[must_use]
     pub fn stops_the_daemon(&self) -> bool {
         matches!(
@@ -1094,7 +936,6 @@ impl Response {
         )
     }
 
-    /// The answer to a line longer than [`MAX_LINE_BYTES`].
     #[must_use]
     pub fn line_too_long() -> Self {
         Self::error(
@@ -1104,35 +945,26 @@ impl Response {
     }
 }
 
-/// Why a request failed. The codes are part of the wire format and never
-/// change. On the wire the variant is the `code` field, and its data sits
-/// next to it.
+/// The codes are part of the wire format and never change. The variant is the `code` field, and its
+/// data sits next to it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum ErrorCode {
-    /// The line is not valid JSON.
     InvalidJson,
-    /// The line is JSON, but not a valid request: it has no `type`, or a
-    /// field is missing or has the wrong type.
+    /// The line is JSON, but has no `type`, or a field is missing or has the wrong type.
     InvalidRequest,
-    /// The `type` names no command.
     UnknownCommand,
-    /// A command other than `hello` came before the handshake.
     HandshakeRequired,
-    /// The line is longer than [`MAX_LINE_BYTES`].
     LineTooLong,
-    /// The request is valid, but the daemon could not do what it asks.
+    /// The request is valid, but the daemon could not do it.
     RequestFailed,
     /// The agent ended a sign-in by itself without a login, and its terminal says why.
     SignInFailed,
-    /// The client speaks another protocol version than the daemon.
     VersionMismatch {
-        /// The version the daemon speaks.
         daemon_protocol: u32,
-        /// The version the client sent.
         client_protocol: u32,
-        /// The number of active tasks (Preparing, Running, or Verifying) and of leads that work.
-        /// With none, the daemon stops after it sends this error to a newer client.
+        /// The active tasks and the leads that work. With none, the daemon stops after it sends
+        /// this error to a newer client.
         active_tasks: u32,
     },
 }

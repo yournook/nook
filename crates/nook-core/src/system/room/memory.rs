@@ -1,15 +1,13 @@
-//! Whether the memory of a machine with Linux is short. For macOS, see [`super::macos`].
-//!
-//! It is short if less than 1 GB is available, or less than a tenth where there is less than 10 GB
-//! in all. That is looked at for the whole machine and for each group (cgroup) that nook is in,
-//! because a group can have a limit of its own, and so can each one around it.
+//! Whether the memory of a machine with Linux is short: less than 1 GB is available, or less than a
+//! tenth where there is less than 10 GB in all. Each group (cgroup) that nook is in counts too,
+//! because it can have a limit of its own, and so can each one around it.
 
 use std::path::Path;
 use std::{fs, io};
 
 use crate::Error;
 
-/// That of the machine, or of a group.
+/// Of the machine, or of a group.
 struct Memory {
     total: u64,
     available: u64,
@@ -21,15 +19,13 @@ impl Memory {
     }
 }
 
-/// The names of the files of a group in one version of cgroup.
 struct Files {
-    /// Where the groups are.
     root: &'static str,
     limit: &'static str,
     used: &'static str,
-    /// The lines of `memory.stat` with the memory of files that are only cached, which the system
-    /// takes back when it needs it. The files that were read more than once are the active ones. It
-    /// takes those back too, only later, and a build reads most of its files again and again.
+    /// The lines of `memory.stat` with the memory of files that are only cached. The system also
+    /// takes back the active ones when it needs to, only later, and a build reads most of its files
+    /// again and again.
     cached: [&'static str; 2],
 }
 
@@ -47,7 +43,6 @@ const V1: Files = Files {
     cached: ["total_inactive_file", "total_active_file"],
 };
 
-/// Reads the files of the system below `root`. It must be called where it may block.
 pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     let info = root.join("proc/meminfo");
     let info = read(&info)?.unwrap_or_default();
@@ -77,8 +72,8 @@ pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
             _ => continue,
         };
         let top = root.join(files.root);
-        // In a container, the path can be that of the machine, which is not there. The limit of the
-        // container is then at the top.
+        // In a container, the path can be that of the machine, which is not there. The limit is
+        // then at the top.
         let group = top.join(path.trim_start_matches('/'));
         for dir in group.ancestors().take_while(|dir| dir.starts_with(&top)) {
             if group_memory(dir, &files)?.is_some_and(|memory| memory.is_short()) {
@@ -89,11 +84,10 @@ pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     Ok(false)
 }
 
-/// `None` if the group at `dir` has no limit.
 fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
     let number =
         |name| Ok::<_, Error>(read(&dir.join(name))?.and_then(|it| it.trim().parse().ok()));
-    // Version 2 says `max` if there is no limit. Version 1 says a number that no machine has.
+    // Without a limit, version 2 says `max`, and version 1 a number that no machine has.
     let (Some(total), Some(used)) = (number(files.limit)?, number(files.used)?) else {
         return Ok(None);
     };
@@ -106,7 +100,6 @@ fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
     }))
 }
 
-/// The number after `name` in a file with one name and its value on each line.
 fn value_of(text: &str, name: &str) -> Option<u64> {
     let mut lines = text.lines().map(str::split_whitespace);
     let mut line = lines.find_map(|mut line| (line.next() == Some(name)).then_some(line))?;

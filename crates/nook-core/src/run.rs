@@ -1,6 +1,3 @@
-//! The run of a task: its worktree, the agent, the checks, the judgment, and the commit, also
-//! after a crash of the daemon.
-
 pub mod account;
 pub mod agent;
 pub mod by_hand;

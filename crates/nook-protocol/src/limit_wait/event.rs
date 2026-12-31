@@ -1,20 +1,18 @@
-//! What is recorded about the wait for the end of a limit. That a task waits and that it is resumed
-//! are changes of its state.
+//! That a task waits for the end of a limit and that it is resumed are changes of its state.
 
 use serde::{Deserialize, Serialize};
 
 use crate::next_start::StartReason;
 use crate::task::Task;
 
-/// The data of [`Event::ResumeDeclined`](crate::event::Event::ResumeDeclined). A person does not
-/// want Nook to resume the task by itself after the limit at which its agent stopped. That holds
-/// until the task runs again.
+/// The data of [`Event::ResumeDeclined`](crate::event::Event::ResumeDeclined). It holds until the
+/// task runs again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResumeDeclined {}
 
 impl Task {
-    /// Whether a person can say that Nook does not resume the task by itself: it waits for the end
-    /// of a limit, or that is over and the start failed or new commits put it off.
+    /// The task waits for the end of a limit, or that is over and the start failed or new commits
+    /// put it off.
     #[must_use]
     pub fn can_decline_resume(&self) -> bool {
         self.start_without_commits()

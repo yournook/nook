@@ -4,7 +4,6 @@ use nook_test_support::TempHome;
 
 use super::*;
 
-/// A temporary folder with a home in it, and a folder next to the home.
 struct Fixture {
     temp: TempHome,
     home: PathBuf,
@@ -18,7 +17,6 @@ impl Fixture {
         Self { temp, home }
     }
 
-    /// A folder below the home with a `.git` directory.
     fn repository(&self, path: &str) -> PathBuf {
         let folder = self.home.join(path);
         fs::create_dir_all(folder.join(".git")).unwrap();
@@ -178,12 +176,10 @@ fn a_registered_repository_is_recognised_through_a_link_to_the_home() {
     let fixture = Fixture::new();
     fixture.repository("app");
     let kept = fixture.repository("other");
-    // The registry holds the path with its links resolved.
     let registered = fixture.home.join("app/.git");
     let linked_home = fixture.temp.path().join("linked-home");
     symlink(&fixture.home, &linked_home).unwrap();
 
-    // Found once, through the neighbours of the registered repository.
     assert_eq!(find(&linked_home, &[registered]), [kept]);
 }
 
@@ -196,7 +192,6 @@ fn a_folder_that_cannot_be_read_is_skipped() {
     fixture.repository("locked/hidden-from-us");
     let shown = fixture.repository("open");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
-    // The super-user reads it anyway.
     let readable = fs::read_dir(&locked).is_ok();
 
     let found = fixture.found();
@@ -214,7 +209,6 @@ fn only_as_many_folders_as_the_limit_are_read() {
         fixture.repository(&format!("{name}/app"));
     }
 
-    // The home, then the first two of its folders, in the order of their names.
     let found = find_with(&fixture.home, &[], 3);
 
     assert_eq!(

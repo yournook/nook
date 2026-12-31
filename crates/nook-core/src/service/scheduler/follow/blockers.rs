@@ -1,10 +1,8 @@
 //! What the issues that block others are to the tasks of those.
 //!
-//! A blocker with a task is done when its task is. Of any other one GitHub says what became
-//! of it. So it is asked for by its number, unless it is certainly open.
-//!
-//! Issues that block each other in a circle would make tasks wait forever. Nook leaves what
-//! their tasks wait for as it was, and tells the user which issues they are.
+//! A blocker with a task is done when its task is. Any other one is asked for by its number, unless
+//! it is certainly open. Issues that block each other in a circle would make tasks wait forever, so
+//! Nook leaves what their tasks wait for as it was, and tells the user which issues they are.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -19,11 +17,9 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::github::GitHub;
 use crate::service::scheduler::request::last_task_of;
 
-/// What is known of the issues that block others.
 pub(super) struct Blockers<'a> {
     known: &'a KnownIssues,
     label: &'a str,
-    /// What GitHub said about those that it was asked for.
     asked: HashMap<IssueRef, BlockerStatus>,
 }
 
@@ -36,8 +32,7 @@ impl<'a> Blockers<'a> {
         }
     }
 
-    /// The issues that block `issue`, whose task had those in `before`. It is `None` if
-    /// GitHub has to be asked for one of them.
+    /// The task of `issue` had those in `before`. `None` if GitHub has to be asked for one of them.
     pub(super) fn of(
         &self,
         issue: &KnownIssue,
@@ -84,8 +79,7 @@ impl<'a> Blockers<'a> {
         })
     }
 
-    /// Asks GitHub for the blockers of `issues` that are not known, each with what its task
-    /// had before. `base` is the base branch of the project, in the repository of `github`.
+    /// Each of `issues` comes with what its task had before.
     pub(super) fn ask(
         &mut self,
         github: &GitHub<'_>,
@@ -102,8 +96,7 @@ impl<'a> Blockers<'a> {
     }
 }
 
-/// Asks GitHub what became of `issues`, which have no task. `base` is the base branch of the
-/// repository of `github`, if its commit is wanted for those that are done.
+/// `base` is the base branch, if its commit is wanted for those that are done.
 fn ask_for<'a>(
     github: &GitHub<'_>,
     base: Option<&str>,
@@ -132,8 +125,8 @@ fn ask_for<'a>(
     asked
 }
 
-/// What became of the issues `numbers` in the repository of `github`, which have no task. The
-/// change of one that is done is in the `base` branch, if they are in that repository.
+/// The change of an issue that is done is in the `base` branch, if the issues are in that
+/// repository.
 fn statuses_of(
     github: &GitHub<'_>,
     base: Option<&str>,
@@ -171,8 +164,7 @@ fn statuses_of(
         .collect()
 }
 
-/// The open issues with `label` that block each other in a circle, by their numbers, and the
-/// circle that each one is in.
+/// Each issue in a circle, by its number, with the circle that it is in.
 pub(super) fn circles(known: &KnownIssues, label: &str) -> BTreeMap<u64, String> {
     let open: BTreeMap<u64, Vec<u64>> = { known.settled() }
         .filter(|issue| issue.belongs_to(label))
@@ -201,9 +193,8 @@ impl Round<'_> {
         Ok(loaded.base_branch().to_owned())
     }
 
-    /// Lets the tasks that have not started wait for what blocks their issues now, but not
-    /// for those that `skips` names. Returns those that changed, and the circles in which
-    /// tasks would wait for each other, whose tasks stay as they are.
+    /// Leaves out the issues that `skips` names. Returns the tasks that changed, and the circles in
+    /// which tasks would wait for each other, whose tasks stay as they are.
     pub(super) fn follow_blockers(
         &mut self,
         blockers: &Blockers<'_>,
@@ -240,7 +231,6 @@ impl Round<'_> {
     }
 }
 
-/// The issues whose last task still follows what blocks them, with that task.
 pub(super) fn followed<'a>(
     known: &'a KnownIssues,
     tasks: &'a [Task],

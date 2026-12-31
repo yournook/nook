@@ -1,5 +1,3 @@
-//! What the asking thread answers.
-
 use std::path::PathBuf;
 
 use nook_protocol::fix::FixPlan;
@@ -22,7 +20,6 @@ fn answer(then: Then, got: Answered<Got>) -> Answer {
     Answer { then, got }
 }
 
-/// What the dialog `form` had sent to the daemon for `purpose`.
 pub(crate) fn done(
     form: u64,
     project: ProjectKey,
@@ -37,7 +34,6 @@ pub(crate) fn done(
     answer(then, result.map(|response| Got::Response(*response)))
 }
 
-/// The daemon answers what was sent last with the task as it is now.
 #[track_caller]
 pub(crate) fn now_is(app: &mut App, now: Task) {
     let (form, asked) = asked(app.asks.pop().unwrap());
@@ -98,7 +94,6 @@ pub(crate) fn repositories(form: u64, found: Answered<Vec<PathBuf>>) -> Answer {
     answer(Then::Repositories { form }, found.map(Got::Repositories))
 }
 
-/// The `nook.toml` that the user can have for the repository that `form` adds.
 pub(crate) fn offered(form: u64, offer: Offer) -> Answer {
     let change = Change::Add(MachineId::FIRST);
     answer(Then::Project { form, change }, Ok(Got::Offer(offer)))
@@ -108,19 +103,17 @@ pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Change
     answer(Then::Project { form, change }, result.map(Got::Projects))
 }
 
-/// Whether a conversation about `task` began.
 pub(crate) fn started(project: ProjectKey, task: TaskId, result: Answered<()>) -> Answer {
     started_for(project, task, result.map(|()| "why"))
 }
 
-/// The same, with the reason why it began.
 pub(crate) fn started_for(project: ProjectKey, task: TaskId, reason: Answered<&str>) -> Answer {
     let report = |reason| super::task(task.get(), TaskState::Running, reason, 1).into();
     let got = reason.map(|reason| Got::Response(Response::Task(report(reason))));
     answer(Then::Started { project, task }, got)
 }
 
-/// Of something that shows by itself that it worked: what went wrong.
+/// For something that shows by itself that it worked.
 pub(crate) fn tried(result: Answered<()>) -> Answer {
     answer(Then::Tried, result.map(|()| Got::Nothing))
 }
@@ -128,39 +121,28 @@ pub(crate) fn tried(result: Answered<()>) -> Answer {
 /// What a dialog asks for, whatever way it is asked.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Asked {
-    /// The names of the agents.
     Agents,
-    /// What a pull request of the task would be.
     PullRequest(ProjectKey, TaskId),
     Merge(ProjectKey, TaskId),
     Fix(ProjectKey, TaskId),
-    /// Whether the task can be resumed.
     Resume(ProjectKey, TaskId),
-    /// What an issue from the note of a run would say.
     Issue(ProjectKey, TaskId, Option<u32>),
-    /// The open issues.
     Issues,
     Repositories,
-    /// That the daemon does it.
     Do(ProjectKey, Purpose, Box<Request>),
-    /// That the projects are changed.
     Project(Work),
     Open(String),
-    /// What no dialog asks for.
     Other,
 }
 
-/// What each of `asks` asks for, and the number of the dialog that asks.
 pub(crate) fn all(asks: &[Ask]) -> Vec<(u64, Asked)> {
     asks.iter().map(|ask| asked(ask.clone())).collect()
 }
 
-/// What `ask` asks for, and the number of the dialog that asks.
 pub(crate) fn of(ask: &Ask) -> (u64, Asked) {
     asked(ask.clone())
 }
 
-/// What `ask` asks for, and the number of the dialog that asks.
 pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     match (then, want) {
         (Then::Agents { form }, _) => (form, Asked::Agents),
@@ -192,7 +174,6 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     }
 }
 
-/// That what the dialog `form` asked for is not there or was not done.
 #[track_caller]
 pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
     let why = why.to_owned();
@@ -211,7 +192,6 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
     }
 }
 
-/// That what the dialog `form` asked for is there, or was done, as in the pictures.
 pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
     let agents = ["claude", "codex", "tests"].map(str::to_owned);
     match asked {
@@ -252,7 +232,6 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
     }
 }
 
-/// Answers what was asked last with an error.
 #[track_caller]
 pub(crate) fn refuse_last(app: &mut App, why: &str) {
     let (form, asked) = asked(app.asks.pop().expect("nothing was asked"));

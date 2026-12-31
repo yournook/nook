@@ -1,5 +1,4 @@
-//! That a project is stopped, so that no agent and no gate starts in it until a person starts
-//! it again.
+//! No agent and no gate starts in a stopped project until a person starts it again.
 
 use std::fmt;
 use std::time::SystemTime;
@@ -9,10 +8,10 @@ use serde::{Deserialize, Serialize};
 use crate::event::{Event, unix_millis};
 use crate::task::TaskState;
 
-/// How to start a stopped project again, as the end of a sentence about the stop.
+/// It is the end of a sentence about the stop.
 pub const HOW_TO_START: &str = "`nook project start` starts it again";
 
-/// That a project is stopped, and why. As text, it is one sentence without its end.
+/// As text, it is one sentence without its end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stop {
     pub by: StoppedBy,
@@ -42,9 +41,8 @@ impl fmt::Display for Stop {
     }
 }
 
-/// Whether an agent or a gate runs because of `event`. An agent that ended leaves its changes
-/// to be committed, so its task still gets to Verifying, where each gate waits. There the gates
-/// that a restarted daemon is to run again wait too.
+/// An agent that ended leaves its changes to be committed, so its task still gets to Verifying,
+/// where each gate waits. The gates that a restarted daemon is to run again wait there too.
 #[must_use]
 pub fn lets_start(event: &Event) -> bool {
     match event {

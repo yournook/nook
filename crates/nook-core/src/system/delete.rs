@@ -1,9 +1,8 @@
 //! Deleting a directory that a program of a task has filled.
 //!
-//! Such a program can leave directories that it made read-only, as Go does with its modules, and
-//! links to anywhere. So each directory is opened from the one that has it, without following a
-//! link, and gets the permission to be emptied first. They can be as deep as the program liked, see
-//! [`Descent`].
+//! Such a program can leave read-only directories, as Go does with its modules, links to anywhere,
+//! and directories of any depth, see [`Descent`]. So each directory is opened from the one that has
+//! it, without following a link, and gets the permission to be emptied first.
 
 #[cfg(not(target_os = "linux"))]
 mod macos;
@@ -23,7 +22,7 @@ use rustix::path::Arg;
 pub(crate) use self::macos::make_writable;
 use crate::system::descent::Descent;
 
-/// How a directory is opened, so that a link in its place is an error.
+/// Opening a directory fails if a link is in its place.
 pub(crate) const NO_LINK: OFlags = OFlags::DIRECTORY
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
@@ -40,10 +39,8 @@ pub(crate) struct Deletion {
     number_left: usize,
 }
 
-/// Deletes `path`, if it is there, with everything in it. A link is deleted itself, also if it
-/// takes the place of a directory meanwhile.
-///
-/// Fails if something is left, with the reason of the first file.
+/// A link is deleted itself, also if it takes the place of a directory meanwhile. Fails if
+/// something is left, with the reason of the first file.
 pub(crate) fn remove_all(path: &Path) -> io::Result<()> {
     let mut deletion = Deletion::default();
     deletion.delete(path);
@@ -74,8 +71,8 @@ impl Deletion {
         }
     }
 
-    /// The first files that could not be deleted, each with the reason, and how many others there
-    /// are. `None` if everything is gone.
+    /// The first files that are left, each with the reason, and the number of the others. `None` if
+    /// everything is gone.
     pub(crate) fn left(&self) -> Option<String> {
         let mut parts: Vec<String> = { self.left.iter() }
             .map(|(path, error)| {
@@ -99,7 +96,6 @@ impl Deletion {
         self.is_gone(path, removed);
     }
 
-    /// Also true if somebody else has deleted it.
     fn is_gone(&mut self, path: &Path, removed: Result<(), Errno>) -> bool {
         match removed {
             Ok(()) | Err(Errno::NOENT) => true,
@@ -110,8 +106,6 @@ impl Deletion {
         }
     }
 
-    /// Deletes the entry `name` of `parent`, unless it is a directory. Then this opens it. Also
-    /// returns how many bytes come free with it.
     fn unlink(
         &mut self,
         parent: impl AsFd,
@@ -140,7 +134,6 @@ impl Deletion {
         Ok(())
     }
 
-    /// Returns whether `dir` is gone.
     fn empty(&mut self, dir: &OwnedFd, path: &Path, kept: &[&CStr]) -> Result<bool, Errno> {
         let mut names = names_in(dir)?;
         names.retain(|name| !kept.contains(&&**name));
@@ -176,8 +169,6 @@ impl Deletion {
         }
     }
 
-    /// If `name` is a directory, this goes on into it instead of deleting, and returns what is to
-    /// be deleted there.
     fn go_into(&mut self, way: &mut Descent<'_>, name: &CStr) -> Result<Option<Level>, Errno> {
         let Some((dir, freed)) = self.unlink(way.here()?, name)? else {
             return Ok(None);
@@ -204,7 +195,6 @@ impl Level {
     }
 }
 
-/// Read before anything in `dir` changes.
 pub(crate) fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
     let names = Dir::read_from(dir)?.map(|entry| Ok(entry?.file_name().to_owned()));
     let mut names: Vec<_> = names.collect::<Result<_, Errno>>()?;
@@ -212,14 +202,13 @@ pub(crate) fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
     Ok(names)
 }
 
-/// Lets the user list and change the directory `name` in `parent`. It never does that to what a
-/// link leads to, and fails for anything else than a directory.
+/// Never changes what a link leads to. Fails for anything else than a directory.
 #[cfg(target_os = "linux")]
 pub(crate) fn make_writable(parent: impl AsFd, name: impl Arg) -> Result<(), Errno> {
     use std::os::fd::AsRawFd as _;
 
     // Linux cannot change the mode of a path without following a link. This opens the directory
-    // also without a permission for it, but only its name in `/proc` can be used then.
+    // also without a permission, but then only its name in `/proc` can be used.
     let dir = openat(parent, name, NO_LINK.union(OFlags::PATH), Mode::empty())?;
     let name = format!("/proc/self/fd/{}", dir.as_raw_fd());
     rustix::fs::chmod(name, Mode::RWXU)

@@ -1,5 +1,3 @@
-//! Cleaning and dropping a task.
-
 use std::sync::atomic::AtomicBool;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -13,21 +11,16 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
 use crate::run::worktree::{self, DropOutcome, Ended, Outcome, Teardown, is_on_another_branch};
 
-/// How long the user waits for the end of a push before the answer is that it goes on. A
-/// push that fails at once, for example because there is no remote, does not refuse anything.
+/// How long the user waits for the end of a push. A push that fails at once, for example because
+/// there is no remote, does not refuse anything.
 const PUSH_PATIENCE: Duration = Duration::from_secs(3);
 
-/// How often is looked whether the push is over.
 const PUSH_POLL: Duration = Duration::from_millis(20);
 
 impl Scheduler {
-    /// Closes a task as Merged if its pull request was merged with all that it has, as Nook does by
-    /// itself. If that fails, Nook tries it again soon. Otherwise it
-    /// cleans the task as [`worktree::clean`] does: removes the worktree of a
-    /// finished one, and its branch if that is merged into the base branch of
-    /// the project, and cancels a queued one. One that is queued for a retry is
-    /// cancelled and loses its worktree too. No queued task of the project starts
-    /// until this is over.
+    /// Closes a task as Merged if its pull request was merged with all that it has. If that fails,
+    /// Nook tries it again soon. Otherwise it cleans the task as [`worktree::clean()`] does. No
+    /// queued task of the project starts until this is over.
     pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         self.blocking(move |this| {
             let cleaned = this.clean_now(&project, id);
@@ -58,9 +51,9 @@ impl Scheduler {
                 // the clean fails with it, because the task would be Cleaned for good.
                 Err(error @ Error::MergedWithMore { .. })
                     if self.why_not_closed(project, &task) == Some((&error).into()) => {}
-                // Somebody switched the worktree. Then a clean closes the task and leaves it alone.
-                // After any other error, also of an earlier try that removed the worktree, the task
-                // would be Cleaned for good because of something that may pass.
+                // If somebody switched the worktree, a clean closes the task and leaves it alone.
+                // After any other error, the task would be Cleaned for good because of something
+                // that may pass.
                 Err(error) => {
                     if !is_on_another_branch(&registered.git_dir, &task).unwrap_or(false) {
                         return Err(error);
@@ -79,8 +72,7 @@ impl Scheduler {
         cleaned
     }
 
-    /// Does `close`, which closes task `id` with the teardown that it gets, for which the settings
-    /// are `loaded`, or refuses to. No queued task of the project starts meanwhile.
+    /// No queued task of the project starts while `close` runs.
     pub(super) fn closing<T>(
         &self,
         project: &ProjectName,
@@ -100,10 +92,8 @@ impl Scheduler {
         })
     }
 
-    /// Gives up a task that is queued or has ended, with a `note` of the user on
-    /// why. Its worktree is removed, and its branch and logs are kept. What is not
-    /// committed in the worktree is committed to the branch first, except for
-    /// ignored files. No queued task of the project starts until this is over.
+    /// What is not committed in the worktree is committed to the branch first, except for ignored
+    /// files. No queued task of the project starts until this is over.
     pub async fn drop_task(
         &self,
         project: ProjectName,
@@ -141,9 +131,9 @@ impl Scheduler {
         dropped
     }
 
-    /// Keeps task `id` from being pushed, or else Nook would open a pull request for a
-    /// closed task and never follow it. Refuses too if the task has another pull request
-    /// than `seen` once a push is over, because the user has not seen that.
+    /// Without this, Nook would open a pull request for a closed task and never follow it. Refuses
+    /// too if the task has another pull request than `seen` once a push is over, because the user
+    /// has not seen that.
     pub(super) fn keep_from_pushing(
         &self,
         store: &EventStore,

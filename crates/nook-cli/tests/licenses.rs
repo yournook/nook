@@ -1,5 +1,5 @@
-//! Tests of `scripts/licenses.py`, which writes the licenses of the libraries for a release,
-//! with a fake `cargo` and a fake `rustc`. Only the workflow runs the real cargo-about.
+//! Tests of `scripts/licenses.py` with a fake `cargo` and a fake `rustc`. Only the workflow runs
+//! the real cargo-about.
 
 use std::fs;
 use std::path::PathBuf;
@@ -12,8 +12,8 @@ const SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/license
 const LINE: &str =
     "================================================================================";
 
-/// It prints `metadata-<target>.json` if there is one, or `metadata.json`. If there is a file
-/// `<command>-fails`, that command prints the same and fails.
+/// Prints `metadata-<target>.json` if there is one, or `metadata.json`. If there is a file
+/// `<command>-fails`, that command fails.
 const CARGO: &str = "#!/bin/sh\n\
     echo \"$*\" >> \"$HOME/asked\"\n\
     for last; do :; done\n\
@@ -22,17 +22,16 @@ const CARGO: &str = "#!/bin/sh\n\
     cat \"$file\"\n\
     [ ! -e \"$HOME/$1-fails\" ]\n";
 
-/// A dependency of a package, and its kind, which is null for a normal one.
+/// The kind is null for a normal dependency.
 type Dependency = (&'static str, Option<&'static str>);
 
-/// A home with what the script reads. The output goes to `out/licenses.txt`.
+/// The output goes to `out/licenses.txt`.
 struct Release {
     home: TempHome,
 }
 
 impl Release {
-    /// `nook-cli` contains SQLite, tree-sitter, and two libraries without C code. The crates
-    /// `c-for-tests` and `c-for-builds` compile C code too, but are not in the program.
+    /// The crates `c-for-tests` and `c-for-builds` compile C code too, but are not in the program.
     fn new() -> Self {
         let release = Self {
             home: TempHome::new(),
@@ -83,7 +82,6 @@ impl Release {
         fs::write(path, text).expect("the file should be written");
     }
 
-    /// What `cargo metadata` prints, with more dependencies of `nook-core`.
     fn metadata(&self, more: &[Dependency]) -> Value {
         let mut core = vec![
             ("libsqlite3-sys", None),
@@ -110,7 +108,7 @@ impl Release {
             ("c-for-tests", vec![("cc", Some("build"))]),
             ("c-for-builds", vec![("cc", Some("build"))]),
             ("cc", vec![]),
-            // Another workspace member, which is not in the program.
+            // This workspace member is not in the program.
             ("nook-other", vec![("new-c-code", None)]),
         ];
         let package = |name: &str| {
@@ -153,7 +151,6 @@ impl Release {
     }
 }
 
-/// A library as cargo-about describes it.
 fn library(name: &str) -> Value {
     json!({ "crate": {
         "name": name,
@@ -163,7 +160,6 @@ fn library(name: &str) -> Value {
     } })
 }
 
-/// What cargo-about prints.
 fn about() -> Value {
     let mut without_repository = library("lonely");
     without_repository["crate"]["repository"] = Value::Null;
@@ -317,7 +313,6 @@ fn what_is_not_agreed_or_not_known_stops_it() {
         (
             |release| {
                 let metadata = release.metadata(&[("new-c-code", None)]);
-                // In the program for one target only.
                 let file = "metadata-x86_64-unknown-linux-musl.json";
                 release.write(file, &metadata.to_string());
                 let mut about = about();

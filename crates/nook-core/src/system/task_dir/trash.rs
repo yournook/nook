@@ -1,10 +1,9 @@
 //! What nook has moved out of a worktree, until it is deleted.
 //!
 //! nook decides whether something can be deleted when nobody can change it in the worktree any
-//! more, so after it was moved. It can be killed before that, or find that it is needed and not be
-//! able to move it back. So the name of each thing in a [`Trash`] says whether it is cleared, and
-//! nothing else is ever deleted. It moves to a [place](kept_beside) that nook does not touch again,
-//! and the person is told of it.
+//! more, and it can be killed before that. So the name of each thing in a [`Trash`] says whether it
+//! is cleared, and nothing else is ever deleted. The rest moves to a [place](kept_beside) that nook
+//! does not touch again, and the person is told of it.
 
 use std::ffi::{CStr, CString, OsStr, OsString};
 use std::fs;
@@ -21,32 +20,30 @@ use crate::Error;
 use crate::system::delete::{Deletion, NO_LINK, make_writable, names_in};
 use crate::system::private;
 
-/// How the name of each [`Trash`] begins.
 const TRASH: &str = ".nook-reclaimed";
 
-/// How the name of something in a [`Trash`] ends that can be deleted.
+/// What has this ending can be deleted.
 const CLEARED: &str = ".cleared";
 
-/// How the name of something in a [`Trash`] ends that has to stay and could not be moved away, so
-/// that the details of the task can name it. Without this, somebody may still decide about it.
+/// The ending of what has to stay and could not be moved away, so that the details of the task can
+/// name it. Without it, somebody may still decide.
 const STUCK: &str = ".stuck";
 
-/// Where output is moved to, so that it is out of the worktree at once and deleted later.
+/// Takes output out of the worktree at once, to delete it later.
 #[derive(Debug)]
 pub(crate) struct Trash {
     parent: OwnedFd,
     name: CString,
     path: PathBuf,
     handle: OwnedFd,
-    /// Where goes what has to stay.
+    /// For what has to stay.
     kept: PathBuf,
     moved: usize,
 }
 
 impl Trash {
-    /// Makes an empty one in `parent`, the directory for the temporary files of the task, so that
-    /// it goes with the task if nook is killed. What is cleared in an earlier one is deleted. That
-    /// one may still be doing so itself, so each has a name of its own.
+    /// In `parent`, the directory for the temporary files of the task, so that the trash goes with
+    /// the task if nook is killed. What is cleared in an earlier one is deleted.
     ///
     /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock) from here until it
     /// has decided about the last thing that it [takes](Self::take), so nobody else decides about
@@ -59,7 +56,6 @@ impl Trash {
             Error::failed(what, io::Error::from(error))
         };
         let mut deletion = Deletion::default();
-        // What is stuck there does not matter to a new one.
         settle_all(parent, &mut deletion).map_err(failed)?;
         fail_if_left(&deletion)?;
         let opened = open(parent, NO_LINK, Mode::empty()).map_err(failed)?;
@@ -81,8 +77,7 @@ impl Trash {
         })
     }
 
-    /// Whether `parent` has something from an earlier one, because nook was killed or could not
-    /// delete or move it.
+    /// True if nook was killed, or could not delete or move something.
     pub(crate) fn is_left(parent: &Path) -> bool {
         let opened = open(parent, NO_LINK, Mode::empty());
         opened
@@ -90,8 +85,8 @@ impl Trash {
             .is_ok_and(|left| !left.is_empty())
     }
 
-    /// Moves `name` out of the directory `from`, and returns its place here. Until it is
-    /// [cleared](Self::clear), it counts as needed.
+    /// Returns the place in the trash. Until that is [cleared](Self::clear), what is there counts
+    /// as needed.
     pub(crate) fn take(&mut self, from: &OwnedFd, name: &OsStr) -> Result<String, Errno> {
         let place = self.moved.to_string();
         let out = || renameat(from, name, &self.handle, &*place);
@@ -105,14 +100,13 @@ impl Trash {
         openat(&self.handle, place, NO_LINK, Mode::empty())
     }
 
-    /// Says that nobody needs what is at `place`.
     pub(crate) fn clear(&self, place: &str) -> Result<(), Errno> {
         let cleared = format!("{place}{CLEARED}");
         renameat(&self.handle, place, &self.handle, &*cleared)
     }
 
-    /// Moves what is at `place` back to `name` in the directory `to`. If something has made a new
-    /// one there meanwhile, both stay, under different names. Returns the name that it has now.
+    /// If something has made a new `name` in `to` meanwhile, both stay, under different names.
+    /// Returns the name of what came from `place`.
     pub(crate) fn give_back(
         &self,
         place: &str,
@@ -128,7 +122,7 @@ impl Trash {
     }
 
     /// Moves what is at `place` to where nook never deletes it, and returns where it is now. If
-    /// that fails, it is still here, and is tried again as long as this is there.
+    /// that fails, it stays in the trash and is tried again.
     pub(crate) fn keep(&self, place: &str) -> PathBuf {
         let name = CString::new(place).expect("it is a number");
         keep(&self.handle, &name, &self.kept).unwrap_or_else(|error| {
@@ -139,8 +133,8 @@ impl Trash {
         })
     }
 
-    /// Deletes what is cleared, and never anything else. This can take some seconds, so it needs no
-    /// lock: whoever has the lock meanwhile is the only one to move what is not cleared.
+    /// Deletes only what is cleared, which can take some seconds. This needs no lock, because
+    /// whoever has it is the only one to move the rest.
     pub(crate) fn delete(self) -> Result<(), Error> {
         let mut deletion = Deletion::default();
         let failed = |error: Errno| {
@@ -167,15 +161,15 @@ fn warn_of_stuck(path: &Path, error: Errno) {
     );
 }
 
-/// Where goes what nook does not delete, each under a number. `own` is the directory for the
-/// temporary files of the task. This one is next to it, so that it is on the same disk and nothing
-/// deletes it with the task.
+/// What nook does not delete goes here, each under a number. This is next to `own`, the directory
+/// for the temporary files of the task, so it is on the same disk and nothing deletes it with the
+/// task.
 fn kept_beside(own: &Path) -> PathBuf {
     own.with_added_extension("kept")
 }
 
-/// What is [kept beside](kept_beside) `own` and what a person has not moved away or deleted yet. If
-/// nobody can tell, it is the whole directory.
+/// What is [kept beside](kept_beside) `own` and still there. If nobody can tell, it is the whole
+/// directory.
 pub(super) fn all_kept(own: &Path) -> Vec<PathBuf> {
     let kept = kept_beside(own);
     let entries = match fs::read_dir(&kept) {
@@ -200,7 +194,7 @@ pub(super) fn all_kept(own: &Path) -> Vec<PathBuf> {
 }
 
 /// Deletes what is cleared in every [`Trash`] in `parent`, and moves the rest to where it stays.
-/// Returns the names of those that still have something that cannot be deleted, with the reasons.
+/// Returns the names of those with something that cannot be deleted, with the reasons.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock), so nobody still decides
 /// about something.
@@ -227,9 +221,9 @@ pub(super) fn settle_all(
     Ok(stuck)
 }
 
-/// Deletes what is cleared in the [`Trash`] at `path`, which is `name` in `parent`, and calls
-/// `move_away` for the rest, which says whether it did. The trash goes too if nothing stays in it.
-/// Fails with the first error, after it has tried everything.
+/// Deletes what is cleared in the [`Trash`] at `path`, which is `name` in `parent`, and the trash
+/// itself if nothing stays in it. `move_away` says whether it moved something of the rest. Fails
+/// with the first error, after everything was tried.
 fn empty(
     parent: &OwnedFd,
     name: &CStr,
@@ -261,11 +255,11 @@ fn empty(
     Ok(())
 }
 
-/// Moves `name` to a free number in `kept`. Returns where it is.
+/// Returns where it is now, under a free number in `kept`.
 fn keep(from: &OwnedFd, name: &CStr, kept: &Path) -> Result<PathBuf, Errno> {
     private::create_dir(kept).map_err(|error| Errno::from_io_error(&error).unwrap_or(Errno::IO))?;
     let opened = open(kept, NO_LINK, Mode::empty())?;
-    // A read-only directory cannot get into another one. Anything else can as it is.
+    // A read-only directory cannot get into another one.
     let _ = make_writable(from, name);
     let is_free = |number: &String| statat(&opened, &**number, AtFlags::SYMLINK_NOFOLLOW).is_err();
     let mut numbers = (1_u64..).map(|number| number.to_string());
@@ -280,8 +274,8 @@ fn keep(from: &OwnedFd, name: &CStr, kept: &Path) -> Result<PathBuf, Errno> {
     Ok(place)
 }
 
-/// Marks `name` as [`STUCK`], and returns its new name. A full disk does not prevent this. If
-/// something else does, the closing of the task still names the trash.
+/// Returns the new name. A full disk does not prevent this. If something else does, the closing of
+/// the task still names the trash.
 fn mark_stuck(trash: &OwnedFd, name: &CStr) -> Option<String> {
     let name = name.to_str().ok()?;
     if name.ends_with(STUCK) {
@@ -292,8 +286,8 @@ fn mark_stuck(trash: &OwnedFd, name: &CStr) -> Option<String> {
     Some(marked)
 }
 
-/// What is [marked](mark_stuck) in every [`Trash`] in `parent`. nook opens each of them again when
-/// the task closes, and says then what it cannot read.
+/// What is [marked](mark_stuck) in every [`Trash`] in `parent`. When the task closes, nook says
+/// what it cannot read.
 pub(super) fn all_stuck(parent: &Path) -> Vec<PathBuf> {
     let opened = open(parent, NO_LINK, Mode::empty());
     let Ok((opened, left)) = opened.and_then(|it| left_in(&it).map(|left| (it, left))) else {
@@ -312,8 +306,8 @@ pub(super) fn all_stuck(parent: &Path) -> Vec<PathBuf> {
     stuck
 }
 
-/// A program of the task can have made something else with such a name, such as a link to a
-/// directory of the user, which is none.
+/// Leaves out what a program of the task has made with such a name, such as a link to a directory
+/// of the user.
 fn left_in(parent: &OwnedFd) -> Result<Vec<CString>, Errno> {
     let mut names = names_in(parent)?;
     names.retain(|name| {

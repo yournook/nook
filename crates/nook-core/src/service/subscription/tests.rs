@@ -22,8 +22,7 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::service::protocol::{Response, TaskActivity};
 use crate::system::paths::NookDir;
 
-/// What the store is asked to do. A task is named by its position among
-/// the tasks, so that every operation makes sense after the ones before.
+/// A task is named by its position, so that every operation makes sense after the ones before.
 #[derive(Debug, Clone)]
 enum Operation {
     Create(Option<String>),
@@ -33,11 +32,9 @@ enum Operation {
         to: TaskState,
         interactive: Option<bool>,
     },
-    /// Moves the task as a person does who decides about it.
     Decide {
         task: usize,
     },
-    /// Moves the task as the end of a conversation in which nothing happened does.
     GoBack {
         task: usize,
     },
@@ -70,12 +67,10 @@ enum Operation {
     FailToPush {
         task: usize,
     },
-    /// With whether GitHub answers.
     AskAboutPullRequest {
         task: usize,
         answers: bool,
     },
-    /// Adds the dependency on another task or takes it away.
     Change {
         task: usize,
         priority: Priority,
@@ -125,7 +120,6 @@ fn opened(number: u64) -> PullRequest {
     }
 }
 
-/// Records what GitHub says about the pull request of `task`, or that it does not answer.
 fn ask(store: &mut EventStore, task: &Task, answers: bool) {
     let Some(open) = &task.pull_request else {
         return;
@@ -184,11 +178,10 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         limit_step: None,
         stopped_by: None,
     };
-    // Moving a closed task back may find its branch taken.
+    // The branch of a closed task may be taken.
     let _ = store.change_state(id, change);
 }
 
-/// Brings the task back to Failed, where it came to from Verifying.
 fn go_back(store: &mut EventStore, id: TaskId) {
     let change = StateChanged {
         from: store.task(id).unwrap().state,
@@ -210,7 +203,6 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         limit_step: None,
         stopped_by: None,
     };
-    // As for any other move.
     let _ = store.change_state(id, change);
 }
 
@@ -248,7 +240,6 @@ fn decide(store: &mut EventStore, id: TaskId) {
         limit_step: None,
         stopped_by: None,
     };
-    // As for any other move.
     let _ = store.change_state(id, change);
 }
 
@@ -296,7 +287,6 @@ fn end_check(store: &mut EventStore, id: TaskId, passes: bool) {
     store.record_check(id, result).unwrap();
 }
 
-/// Creates a task that needs the first one, if there is one.
 fn create(store: &mut EventStore, prompt: Option<String>) {
     let first = store.tasks().unwrap().first().map(|task| task.id);
     let created = store.create_task(|id| TaskCreated {
@@ -330,7 +320,6 @@ fn reschedule(store: &mut EventStore, id: TaskId, priority: Priority, on: TaskId
         not_after,
         agent: None,
     };
-    // It is refused if the task has started, or would wait for itself.
     let _ = store.reschedule(id, &change);
 }
 
@@ -442,7 +431,6 @@ fn run(store: &mut EventStore, operation: &Operation) {
     }
 }
 
-/// A client that follows the store, over the wire.
 struct Client {
     live: LiveTasks,
     after: u64,
@@ -460,7 +448,6 @@ impl Client {
         client
     }
 
-    /// Gets what was recorded since it last did, as after a connection that was lost.
     fn catch_up(&mut self, store: &EventStore) {
         for recorded in store.events_after(self.after, usize::MAX >> 1).unwrap() {
             self.after = recorded.seq;
@@ -510,7 +497,6 @@ proptest! {
         let mut connects_late = connects_late.expect("it connects after one of them");
         connects_late.catch_up(&store);
 
-        // Another store reads every event again.
         let tasks = EventStore::open(&nook, &project).unwrap().tasks().unwrap();
         prop_assert_eq!(&store.tasks().unwrap(), &tasks);
         prop_assert_eq!(&always.tasks(), &tasks);
@@ -571,11 +557,9 @@ fn an_event_that_starts_a_run_counts_also_if_nothing_happens_in_it() {
     assert_eq!(runs_after(Operation::Create(None)), 1);
     assert_eq!(runs_after(to(TaskState::Verifying)), 1);
     assert_eq!(runs_after(to(TaskState::Failed)), 1);
-    // A retry that waits is a run already, and still the same one when it starts.
     assert_eq!(runs_after(to(TaskState::Queued)), 2);
     assert_eq!(runs_after(to(TaskState::Preparing)), 2);
     assert_eq!(runs_after(to(TaskState::Failed)), 2);
-    // A conversation in which nothing happened.
     assert_eq!(runs_after(to(TaskState::Running)), 3);
     assert_eq!(runs_after(Operation::GoBack { task: 0 }), 3);
     assert_eq!(runs_after(to(TaskState::Dropped)), 3);
@@ -604,7 +588,6 @@ fn a_check_that_did_not_pass_counts_until_the_checks_begin_again() {
     assert_eq!(passed_after(end(true)), Some(false));
     assert_eq!(passed_after(to(TaskState::NeedsReview)), Some(false));
     assert_eq!(passed_after(Operation::Decide { task: 0 }), Some(false));
-    // A conversation in which nothing happened has no checks of its own.
     assert_eq!(passed_after(to(TaskState::Running)), Some(false));
     assert_eq!(passed_after(Operation::GoBack { task: 0 }), Some(false));
     assert_eq!(passed_after(to(TaskState::Verifying)), None);
@@ -656,7 +639,6 @@ fn an_activity_holds_until_the_task_or_its_check_goes_on() {
     let mut live = LiveTasks::default();
     let id = TaskId::new(1).unwrap();
     let mut seq = 0;
-    // Whether there is an activity before and after the client is told one.
     let mut after = |operation| {
         run(&mut store, &operation);
         for recorded in store.events_after(seq, usize::MAX >> 1).unwrap() {

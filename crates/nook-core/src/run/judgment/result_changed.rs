@@ -1,24 +1,16 @@
-//! A check had another outcome in an earlier run of the same code.
+//! Running checks again until they pass would hide a flaky test. An earlier result counts if it ran
+//! on the same commit, with the same command and the same environment. The name of the gate and the
+//! commit of `nook.toml` do not count, so that neither hides a flaky check.
 //!
-//! Running checks again until they pass would hide a flaky test, so a result that changes on the
-//! same commit needs a person. An earlier result counts if it ran on the same commit, with the same
-//! command and the same environment. The name of the gate does not count, so that renaming a gate
-//! does not hide a check that changes its result. The commit that `nook.toml` was read from does
-//! not count either: a moving base branch does not make a flaky check reliable.
-//!
-//! If the daemon stops during the checks and the next one runs them again, the results from before
-//! count here too, although they say nothing else about the task. Only the last one that ended
-//! before does not if a signal killed it: whatever took the daemon down can have sent that.
+//! The results from before a stop of the daemon count here too. Only the last one that ended before
+//! does not if a signal killed it: whatever took the daemon down can have sent that.
 //!
 //! That a check ran out of time is another outcome only if the same check also finished on the same
 //! code within the same limit, from scratch: it did not go on from the files of a stopped one.
-//! Otherwise it may just need longer, so giving a slow check more time does not make it flaky, and
-//! neither does letting it do the rest of its work. Whichever run finished so shows it. If the
-//! first one did, the second ran out of time, and the third went on from there and passed, a person
-//! has to look at the second.
+//! Otherwise it may just need longer. Whichever run finished so shows it.
 //!
-//! A result that a run took over from the run before is compared like one that ran, so that going
-//! on does not hide a change that the run before found.
+//! A result that a run took over is compared like one that ran, so that going on does not hide a
+//! change that the run before found.
 
 use nook_protocol::event::{CheckOutcome, CheckResult, Signal, SignalKind, Subject};
 
@@ -47,8 +39,8 @@ fn signal(facts: &Facts<'_>, check: &EndedCheck) -> Option<Signal> {
             && earlier.result.commit == result.commit
             && earlier.result.env_hash == result.env_hash
     };
-    // Whether `it` says something about the code. One that ran out of time does only if the limit
-    // was enough for all of the work in another run.
+    // A check that ran out of time says something about the code only if the limit was enough for
+    // all of the work in another run.
     let counts = |it: &CheckResult| {
         let is_enough = |other: &CheckResult| {
             other.outcome != CheckOutcome::TimedOut && !other.went_on && other.timeout == it.timeout

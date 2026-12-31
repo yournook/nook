@@ -4,14 +4,11 @@ use crate::records::task::{TaskId, TaskState};
 use crate::service::scheduler::fixture::{App, DO_NOTHING};
 use crate::service::scheduler::{NewTask, QueuePause};
 
-/// The active tasks of the project are only recorded, so nothing runs and no slot gets
-/// free by itself.
 struct Fixture {
     app: App,
 }
 
 impl Fixture {
-    /// All of the `slots` are in use, by the tasks from 1 on.
     fn new(slots: u64) -> Self {
         let app = App::new(&format!("max_parallel = {slots}\n{DO_NOTHING}"));
         let mut store = app.open_store();
@@ -22,7 +19,6 @@ impl Fixture {
         Self { app }
     }
 
-    /// Asks for a task that needs the tasks in `after`.
     async fn request(&self, priority: Priority, after: &[TaskId]) {
         let new = NewTask {
             priority,
@@ -32,14 +28,12 @@ impl Fixture {
         self.app.scheduler.request(new).await.unwrap();
     }
 
-    /// Ends task 1, without the scheduler, which would start the next one.
     fn free_a_slot(&self) {
         let failed = change(TaskState::Preparing, TaskState::Failed, "test");
         let mut store = self.app.open_store();
         store.change_state(first(), failed).unwrap();
     }
 
-    /// The task that starts next, and why it has not started yet.
     async fn next(&self) -> Option<String> {
         let App {
             scheduler, project, ..

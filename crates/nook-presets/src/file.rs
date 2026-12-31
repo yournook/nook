@@ -1,5 +1,3 @@
-//! The text of a new `nook.toml`.
-
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -40,10 +38,9 @@ const ENV: &str = r#"# [env]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
     pub text: String,
-    /// Whether it has a gate. Without one, a person has to look at every task.
+    /// Without a gate, a person has to look at every task.
     pub has_gate: bool,
-    /// The files that each worktree gets a copy of. They often have secrets, which the agent
-    /// can then read.
+    /// These files often have secrets, which the agent can then read.
     pub copied: Vec<String>,
 }
 
@@ -63,17 +60,14 @@ impl Draft {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {
     pub commands: Vec<&'static str>,
-    /// The directories outside of the worktree that they write to.
+    /// These directories are outside of the worktree.
     pub write: Vec<&'static str>,
     /// Whether they need a server on this machine.
     pub localhost: bool,
 }
 
-/// The `nook.toml` for the project with the top directory `dir`, which is of all the kinds
-/// `presets`. It has only what applies to that project.
-///
-/// `is_tracked` tells whether Git has a file. `agent` gives the text of an `[[agent]]` that has
-/// what it needs.
+/// The file has only what applies to the project in `dir`. `is_tracked` tells whether Git has a
+/// file. `agent` gives the text of an `[[agent]]` that has what it needs.
 #[must_use]
 pub fn draft(
     dir: &Path,
@@ -199,7 +193,6 @@ fn assignments(pairs: &[(&str, &str)]) -> impl Iterator<Item = String> {
     pairs.map(|(name, value)| format!("{name} = {value:?}"))
 }
 
-/// The gates that apply, each with a name that no other one has.
 fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)> {
     let gates = presets.iter().flat_map(|preset| {
         let gates = preset.gates.iter().filter(|gate| (gate.applies)(dir));
@@ -226,7 +219,6 @@ fn gate((name, gate): &(String, &Gate)) -> String {
     )
 }
 
-/// The value for `command`. One of several lines is written as it is, so that it can be read.
 fn command(command: &str) -> String {
     if command.contains('\n') {
         format!("'''\n{command}'''")
@@ -254,7 +246,6 @@ fn commented(text: &str) -> String {
     lines.join("\n")
 }
 
-/// `items` in their order, each only once.
 fn distinct<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
     let mut distinct = Vec::new();
     for item in items {

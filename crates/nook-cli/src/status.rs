@@ -1,5 +1,3 @@
-//! `nook status`: show the tasks of a project, as text or as JSON.
-
 mod asked;
 mod by_hand;
 mod needs_you;
@@ -592,7 +590,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("commit", commit.clone()),
         ("new commits", by_hand::fact(task).map(named)),
-        // The pull request, what GitHub says about it, and why it says nothing newer.
         (
             "pull request",
             pull_request.as_ref().map(|open| open.url.clone()),

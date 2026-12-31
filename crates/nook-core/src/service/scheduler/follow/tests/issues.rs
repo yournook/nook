@@ -1,5 +1,3 @@
-//! Tests of reading the issues with a label, by what the database has of them after a round.
-
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::process::Command;
 
@@ -13,7 +11,6 @@ use crate::service::scheduler::fixture::leaves_alone;
 pub(super) const SYNC: &str = "[github.issues]\nsync = true\n";
 
 impl Fixture {
-    /// With `settings` for every project.
     pub(super) fn with_settings(settings: &str) -> Self {
         let fixture = Self::new();
         fixture.set(settings);
@@ -24,7 +21,7 @@ impl Fixture {
         fs::write(self.home.nook_dir().join("nook.toml"), settings).unwrap();
     }
 
-    /// The issues of the database, as `#7 open Fix it` and what else there is to say.
+    /// Each issue is shown as `#7 open Fix it`, with what else there is to say.
     fn issues(&self) -> Vec<String> {
         self.store().issues().unwrap().iter().map(shown).collect()
     }
@@ -149,12 +146,10 @@ async fn the_issues_are_kept_with_their_blockers_and_follow_what_changes() {
         .set_labeled_issues(&[changed, of_a_stranger(8)]);
     fixture.round().await;
     let logout = r#"#7 open Fix the logout ["nook", "bug"] blocked by #4, yournook/other#9"#;
-    // The old text is all that is known until the next round.
     assert_eq!(fixture.issues()[0], format!("{logout} {depends}"));
     fixture.round().await;
     assert_eq!(fixture.issues()[0], format!("{logout} depends on #8"));
 
-    // A text is asked for once for each change.
     for _ in 0..3 {
         fixture.round().await;
     }
@@ -183,7 +178,6 @@ async fn without_the_setting_nothing_is_asked_and_what_was_read_is_forgotten() {
     assert_eq!(fixture.store().issue_sync().unwrap(), None);
 }
 
-/// The issues are a reason to make a database, but only if there is none for certain.
 #[tokio::test]
 async fn no_issue_is_read_for_a_project_whose_disk_is_away() {
     let fixture = Fixture::with_settings(SYNC);
@@ -196,7 +190,6 @@ async fn no_issue_is_read_for_a_project_whose_disk_is_away() {
         });
     };
     fixture.scheduler.blocking(look).await;
-    // Only the round after the disk was back has asked.
     assert_eq!(fixture.issues().len(), 1);
 }
 
@@ -255,7 +248,6 @@ async fn a_failed_answer_loses_nothing_also_over_a_restart() {
     };
     assert_eq!((fixture.issues(), fixture.sync()), (issues.clone(), failed));
 
-    // Another daemon begins without a memory.
     fixture.memory = Some(Memory::default());
     fixture.github.fail(None);
     fixture.github.set_labeled_issues(&[LOGIN]);
@@ -264,7 +256,6 @@ async fn a_failed_answer_loses_nothing_also_over_a_restart() {
     assert_eq!(fixture.github.named_issues(), [7]);
 }
 
-/// The rounds are called one after the other, so no time passes.
 #[tokio::test]
 async fn github_is_asked_less_often_while_it_does_not_answer_all() {
     let fails: fn(&FakeGitHub, bool) =
@@ -280,7 +271,6 @@ async fn github_is_asked_less_often_while_it_does_not_answer_all() {
         // After 1, 3, 7, and then 9 rounds without a question.
         assert_eq!(fixture.questions(), 5, "{case}");
 
-        // It is one more when it is asked next, and then one in each round.
         set(&fixture.github, false);
         for _ in 0..10 {
             fixture.round().await;
@@ -295,7 +285,6 @@ async fn more_issues_than_fit_into_one_answer_are_all_read() {
     let all: Vec<LabeledIssue> = (1..=201).map(of_a_stranger).collect();
     fixture.github.set_labeled_issues(&all);
 
-    // The pages before the one that failed stay, and nothing is known of the others.
     fixture.github.break_issue_page(Some(3));
     fixture.round().await;
     assert_eq!(fixture.issues().len(), 200);
@@ -312,7 +301,6 @@ async fn more_issues_than_fit_into_one_answer_are_all_read() {
     assert!(fixture.sync().last_read.is_some());
     assert_eq!(fixture.github.named_issues(), (1..=201).collect::<Vec<_>>());
 
-    // A part of a list says nothing about the issues that it lacks.
     let issues = fixture.issues();
     for page in 1..=3 {
         fixture.memory = Some(Memory::default());
@@ -353,7 +341,6 @@ async fn an_issue_that_the_list_lacks_is_asked_for_by_its_number() {
     fixture.round().await;
     let mut known = [
         "#1 open Fix it",
-        // The list still lacks it, but it was open a moment ago.
         "#2 open Fix it",
         "#3 closed Fix it",
         r#"#4 open Fix it ["bug"]"#,
@@ -361,13 +348,11 @@ async fn an_issue_that_the_list_lacks_is_asked_for_by_its_number() {
         "#6 gone Fix it",
     ];
     assert_eq!(fixture.issues(), known);
-    // Nothing more is asked about those that do not belong to the list any more.
     let asked = fixture.github.named_issues().len();
     fixture.round().await;
     fixture.round().await;
     assert_eq!(fixture.github.named_issues()[asked..], [2]);
 
-    // An issue that was opened again is in the list again.
     fixture.github.set_labeled_issues(&all);
     fixture.round().await;
     (known[2], known[3]) = ("#3 open Fix it", "#4 open Fix it");
@@ -389,7 +374,6 @@ async fn an_issue_that_github_cannot_read_is_not_gone() {
     assert_eq!(fixture.issues(), ["#7 open Fix it (missing)"]);
     assert_eq!(fixture.sync().problem.as_deref(), Some("No access"));
 
-    // Now GitHub says that it does not have it.
     fixture.github.break_issue(None);
     fixture.memory = Some(Memory::default());
     fixture.round().await;
@@ -408,7 +392,6 @@ async fn issues_are_not_read_from_the_repository_of_an_older_pull_request() {
     fixture.repo.git(&[&set_url[..], &[other]].concat());
 
     fixture.round().await;
-    // The pull request is still followed where it was opened.
     assert_eq!(fixture.problems(), ["CI failed: test"]);
     assert_eq!(fixture.issues(), Vec::<String>::new());
     let sync = fixture.sync();
@@ -437,7 +420,6 @@ async fn pull_requests_and_issues_need_one_request_and_fail_on_their_own() {
     assert_eq!(fixture.issues().len(), 1);
     assert_eq!(fixture.sync().repository.as_deref(), Some("yournook/app"));
 
-    // GitHub cannot read a part of the issues.
     fixture.github.break_issue_page(Some(1));
     fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
     fixture.round().await;
@@ -446,7 +428,6 @@ async fn pull_requests_and_issues_need_one_request_and_fail_on_their_own() {
     assert_eq!(fixture.sync().problem.as_deref(), Some("No access"));
     assert_eq!(fixture.issues().len(), 1);
 
-    // It answers about neither.
     fixture.github.break_issue_page(None);
     fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
     fixture.memory = Some(Memory::default());
@@ -456,7 +437,6 @@ async fn pull_requests_and_issues_need_one_request_and_fail_on_their_own() {
     assert_eq!(unreachable.detail, detail);
     assert_eq!(fixture.sync().problem.as_deref(), Some(detail));
 
-    // The merged one is not asked about any more, and the issues still are.
     fixture.github.fail(None);
     fixture.github.merge(1, Merge::Squash);
     fixture.memory = Some(Memory::default());
@@ -483,7 +463,6 @@ async fn another_label_or_repository_has_other_issues() {
     assert_eq!(fixture.issues(), [r#"#3 open Fix it ["ready"] (no text)"#]);
     assert_eq!(fixture.sync().label, "ready");
 
-    // The same repository in another spelling.
     let url = ["remote", "set-url", "origin"];
     let spelled = "https://github.com/YourNook/App.git";
     fixture.repo.git(&[&url[..], &[spelled]].concat());

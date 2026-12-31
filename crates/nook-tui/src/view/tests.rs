@@ -167,7 +167,6 @@ fn the_columns_take_the_shares_of_the_design_and_ready_33_cells_where_there_is_r
         (101, [20, 20, 28, 33], [11, 26, 31, 33]),
         (103, [20, 22, 28, 33], [11, 26, 33, 33]),
         (117, [23, 30, 31, 33], [11, 30, 43, 33]),
-        // The shares alone are enough.
         (178, [35, 46, 56, 41], [11, 48, 75, 44]),
     ] {
         assert_eq!(column_widths(total, false), with_a_queue, "{total}");
@@ -227,7 +226,6 @@ fn a_card_of_every_column_has_room_for_14_cells_of_its_title_in_every_width() {
     };
     let all: Vec<Task> = (1..).zip(states).map(titled).collect();
     for width in 100..=160 {
-        // With a queue, and with that column folded.
         for tasks in [&all[..], &all[1..]] {
             let mut app = app(Scheme::Plain, tasks.to_vec());
             let screen = lines(&mut app, width, 14).join("\n");
@@ -383,8 +381,7 @@ fn an_empty_queue_folds_to_its_heading_and_the_others_get_its_room() {
 /// The length of a text that is slow to go through more than once.
 const MEGABYTE: usize = 1 << 20;
 
-/// Text that tries to change the screen, and text that is hard to measure, of which one has
-/// `length` characters.
+/// One of the texts has `length` characters.
 fn hostile(length: usize) -> Vec<Task> {
     let escapes =
         "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{7f}\u{85}\u{9b}31m";
@@ -426,7 +423,6 @@ fn hostile(length: usize) -> Vec<Task> {
             overview
         })
         .collect();
-    // A pull request with every kind of text that GitHub brings.
     let said = with_check(github(), escapes, PullRequestCheckOutcome::Failed);
     let said = with_review(said, escapes, ReviewVerdict::ChangesRequested, false);
     let mut said = conflicting(said, Some(&[escapes]));
@@ -559,11 +555,9 @@ fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
         let found = rows.iter().find(|row| row.contains(number));
         found.unwrap_or_else(|| panic!("{rows:#?}")).clone()
     };
-    // The reasons and the ages stay in their columns, and the other title too.
     let wide = |start: &str| format!("{start:<42}{:<35}3m", "The agent works");
     assert_eq!(row(80, "⠋ 12"), wide(" ▌⠋ 12  Task number 12"));
     assert_eq!(row(80, "⠋  4"), wide("  ⠋  4 ─ #52 Task number 4"));
-    // 8 cells for the title, and one fewer.
     assert_eq!(row(24, "⠋  4"), "  ⠋  4 ─ #52 Task nu…3m");
     assert_eq!(row(23, "⠋  4"), "  ⠋  4  Task number…3m");
 }

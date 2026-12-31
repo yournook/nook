@@ -1,5 +1,5 @@
-//! Tests of what `worktree.setup` makes and Git does not ignore, through the binary and the
-//! daemon. They protect `docs/task-model.md#what-the-setup-made`.
+//! Tests of what `worktree.setup` makes and Git does not ignore. They protect
+//! `docs/task-model.md#what-the-setup-made`.
 
 mod common;
 
@@ -15,16 +15,15 @@ const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 const EGG: &str = "mkdir -p shelf.egg-info; echo meta > shelf.egg-info/PKG-INFO; \
                    echo one > shelf.egg-info/edited; echo made > src/made";
 
-/// Makes a directory with more files than Nook records.
+/// These are more files than Nook records.
 const MANY: &str = "mkdir node_modules; cd node_modules; touch $(seq 501)";
 
-/// What is in `nook.toml`.
 fn with_setup(setup: &str, gates: &str) -> String {
     format!("{FAKE}[worktree]\nsetup = '''{setup}'''\n{gates}")
 }
 
 impl Project {
-    /// `agent` is a script, in which `$n` is the number of the run over all tasks.
+    /// In the script `agent`, `$n` is the number of the run over all tasks.
     fn new(setup: &str, agent: &str, gates: &str) -> Self {
         let home = TempHome::new();
         let script = format!(
@@ -41,27 +40,23 @@ impl Project {
         self.repo.write_nook_toml(&settings);
     }
 
-    /// Runs task 1 to its end.
     #[track_caller]
     fn run(&self, code: i32) {
         self.nook(&["run", "a prompt", "--wait"], code);
     }
 
-    /// Retries task 1 and waits until it has ended again.
     #[track_caller]
     fn retry(&self) {
         self.nook(&["task", "retry", "1"], 0);
         self.wait_until_ended(1);
     }
 
-    /// The files on the branch of task 1 that the base branch does not have.
     fn added(&self) -> Vec<String> {
         let args = ["diff", "--name-only", "--diff-filter=A", "main", "nook/1"];
         let names = self.repo.git(&args);
         names.lines().map(str::to_owned).collect()
     }
 
-    /// Cleans task 1, which must remove its worktree.
     #[track_caller]
     fn clean(&self) {
         self.nook(&["task", "clean", "1"], 0);

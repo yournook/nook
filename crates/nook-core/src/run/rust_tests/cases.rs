@@ -1,10 +1,8 @@
-//! The cases of a parameterized test, which each run as a test of their own.
-//!
 //! - rstest: each `#[case(...)]`, and each value in the `#[values(...)]` of a parameter.
 //! - test-case: each `#[test_case(...)]`. A `#[test_matrix(...)]` is one case.
 //!
-//! The values of several parameters run in every combination. Each value is still only one
-//! case here, because the combinations of a short line could fill the memory.
+//! The values of several parameters run in every combination, but each value is only one case here,
+//! because the combinations of a short line could fill the memory.
 
 use proc_macro2::{Delimiter, TokenTree};
 
@@ -13,14 +11,13 @@ use super::{
     read_attribute,
 };
 
-/// Takes the attributes that belong to only one case out of `attributes`.
 pub(super) fn take_cases(
     attributes: &mut Vec<Attribute>,
     signature: &[TokenTree],
 ) -> Vec<RustTest> {
-    // rstest gives a case the attributes between the case before it and its own. Those after
-    // the last case belong to all. With test-case, every attribute belongs to all. A `cfg`
-    // does so with both, because the compiler reads it before either of them runs.
+    // rstest gives a case the attributes between the case before it and its own. Those after the
+    // last case belong to all, as every attribute of test-case and every `cfg`, which the compiler
+    // reads before either of them runs.
     let is_rstest = attributes.iter().any(|a| a.name == "rstest");
     let mut cases = Vec::new();
     let mut of_next = Vec::new();
@@ -44,7 +41,6 @@ pub(super) fn take_cases(
     cases
 }
 
-/// The attributes `own` belong to the case.
 fn case(attribute: &Attribute, own: &[Attribute]) -> RustTest {
     // Such as `1, 2 => 3; "adds"` of test-case, and `1, 2` of rstest.
     let arguments: Vec<TokenTree> = attribute.arguments.clone().into_iter().collect();
@@ -67,7 +63,6 @@ fn case(attribute: &Attribute, own: &[Attribute]) -> RustTest {
     let mut conditions = ignored_under(own);
     let condition = attribute.condition.as_ref();
     conditions.extend(condition.map(|condition| format!("cfg_attr({condition}, case)")));
-    // What the function returns is compared with the result.
     let compares = usize::from(result.is_some() && !panics);
     RustTest {
         name: name.unwrap_or_default(),

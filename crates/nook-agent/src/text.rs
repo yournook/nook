@@ -1,12 +1,8 @@
-//! Cleaning text that nook did not write.
-
-/// The most characters of a [`short_line`].
 pub const SHORT: usize = 200;
 
-/// `raw` without what could control a terminal, for text that is pasted or comes from
-/// GitHub. Whole escape sequences go, such as the colors of a copied log, and so do the
-/// other control characters. Line breaks of every kind become `\n`, because many
-/// terminals paste them as `\r`. Tabs stay.
+/// For text that is pasted or comes from GitHub. Whole escape sequences go, such as the colors of a
+/// copied log, and so do the other control characters. Line breaks of every kind become `\n`,
+/// because many terminals paste them as `\r`. Tabs stay.
 #[must_use]
 pub fn plain(raw: &str) -> String {
     let mut plain = String::with_capacity(raw.len());
@@ -32,7 +28,6 @@ pub fn plain(raw: &str) -> String {
     plain
 }
 
-/// `raw` as [`plain`] gives it, on one line.
 #[must_use]
 pub fn plain_line(raw: &str) -> String {
     plain(raw).replace(['\n', '\t'], " ")
@@ -45,7 +40,7 @@ pub fn short_line(raw: &str) -> String {
     line.chars().take(SHORT).collect()
 }
 
-/// Cuts off what `text` has after `most` characters, and puts `…` there.
+/// What `text` has after `most` characters becomes `…`.
 pub fn cut(text: &mut String, most: usize) {
     if let Some((end, _)) = text.char_indices().nth(most) {
         text.truncate(end);
@@ -53,7 +48,7 @@ pub fn cut(text: &mut String, most: usize) {
     }
 }
 
-/// The end of `text` of at most `limit` bytes, and whether it has more before that.
+/// `limit` is in bytes. Also returns whether `text` has more before that.
 #[must_use]
 pub fn last_bytes(text: &str, limit: usize) -> (&str, bool) {
     let mut from = text.len().saturating_sub(limit);
@@ -67,7 +62,7 @@ pub(crate) fn shell_word(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
-/// What follows the escape sequence whose escape character came before `rest`.
+/// The escape character came before `rest`.
 fn after_escape(rest: &str) -> &str {
     if let Some(rest) = rest.strip_prefix('[') {
         return after_control_sequence(rest);
@@ -80,18 +75,16 @@ fn after_escape(rest: &str) -> &str {
         .unwrap_or(rest)
 }
 
-/// What follows the parameters and the final character of a control sequence.
-/// If it has no end, only its start was dropped.
+/// If the sequence has no end, only its start was dropped.
 fn after_control_sequence(rest: &str) -> &str {
     rest.trim_start_matches(|char| matches!(char, ' '..='?'))
         .strip_prefix(|char| matches!(char, '@'..='~'))
         .unwrap_or(rest)
 }
 
-/// What follows a string for the terminal, such as a title. If it has no end
-/// on its line, only its start was dropped, so that no text is lost. It ends at the latest
-/// where the next one can start. Otherwise, a long line of starts without an end would be
-/// searched to its end for each of them.
+/// If the string has no end on its line, only its start was dropped, so that no text is lost. It
+/// ends at the latest where the next one can start, because a long line of starts without an end
+/// would otherwise be searched to its end for each of them.
 fn after_control_string(rest: &str) -> &str {
     let ends = |char| matches!(char, '\u{7}' | '\u{1b}' | '\r' | '\n' | '\u{80}'..='\u{9f}');
     let Some(at) = rest.find(ends) else {

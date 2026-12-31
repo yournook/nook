@@ -9,7 +9,6 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::KeyCode;
 
-/// The details of [`did_not_finish`] after `keys`.
 fn more_time_after(keys: &str) -> App {
     let (overview, results) = did_not_finish();
     let mut app = app(Scheme::Plain, vec![overview]);

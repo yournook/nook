@@ -1,6 +1,3 @@
-//! What a task looks like: its mark, its age, its title, its reason and how
-//! far it is, and the card that draws them.
-
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
@@ -44,9 +41,8 @@ pub(crate) fn mark(sign: Sign) -> Mark {
     })
 }
 
-/// The mark of a task as a whole, and its color. The three states of a task that works share one
-/// mark, and its card says which of them it is. A conversation in which it is not the user's turn
-/// has a color of its own.
+/// The three states of a task that works share one mark, and its card says which of them it is. A
+/// conversation in which it is not the user's turn has a color of its own.
 pub(crate) fn standing(overview: &Task) -> (Mark, Hue) {
     let sign = overview.progress().task;
     let hue = match overview.state {
@@ -62,7 +58,6 @@ pub(crate) fn standing(overview: &Task) -> (Mark, Hue) {
     (mark(sign), hue)
 }
 
-/// The styles of the title and the reason of a task, on a card and in the list.
 pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
     let needs_you = overview.needs_person();
     let title = theme.marked(Hue::Text, chosen || needs_you);
@@ -79,8 +74,8 @@ pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
     text + &end
 }
 
-/// `said`, which begins with the [`reason`] or with something before it, as a text of its own.
-/// The name of a gate stays as it is, and so does what the user wrote.
+/// `said` begins with the [`reason`] or with something before it. The name of a gate stays as it
+/// is, and so does what the user wrote.
 pub(crate) fn on_its_own(overview: &Task, said: &str) -> String {
     let is_from_the_user = match overview.state {
         TaskState::Passed => overview.previous_state == Some(TaskState::NeedsReview),
@@ -99,13 +94,10 @@ pub(crate) fn on_its_own(overview: &Task, said: &str) -> String {
     }
 }
 
-/// What goes before a note of the agent.
 const NOTE: &str = "note: ";
 
-/// The [`reason`] in two parts, with the number of the pull request in it only if
-/// `names_pull_request`. A card leaves it out where its steps show it. The second part is
-/// what says the most in little room: how long the task has been quiet, such as
-/// ` · quiet 4m`, the task that a gate waits for, or when Nook starts the task again.
+/// A card leaves out the number of the pull request where its steps show it. The second part is
+/// what says the most in little room, such as ` · quiet 4m`.
 fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
     let (text, end) = reason_of_state(overview, now, names_pull_request);
     // First, because everything else is about the commit from before.
@@ -181,13 +173,11 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
     (text, String::new())
 }
 
-/// How many cells of a reason that is cut are worth to be shown before how long it has
-/// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
+/// In cells. Less than `gate 2 of 4…` before how long it has been quiet says nothing, so it goes.
 const SHORTEST_BEFORE_QUIET: usize = 12;
 
-/// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
-/// a task waits for is said in fewer words.
+/// The name of a gate is cut first, and what is at the end last. What a task waits for is said in
+/// fewer words.
 pub(crate) fn fit_reason(
     overview: &Task,
     now: Now<'_>,
@@ -224,8 +214,8 @@ pub(crate) fn fit_reason(
     }
 }
 
-/// The first cause why a task needs review, and how many others there are, such as ` +2`. A note
-/// goes before it, wherever it is among the causes.
+/// How many others there are is said as ` +2`. A note goes before the first cause, wherever it is
+/// among them.
 fn first_and_others(overview: &Task) -> (String, String) {
     let (first, mut others) = first_cause(&overview.reason);
     let text = match &overview.note {
@@ -245,7 +235,6 @@ fn same_files(overview: &Task) -> Option<String> {
     hold.map(|hold| hold.to_string())
 }
 
-/// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
     if let Some(about) = overview.about_earlier() {
         return about;
@@ -268,7 +257,6 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
         Readiness::NeedsYou(problems) => format!("{name} {}", problems[0]),
         Readiness::Open(how) if names_pull_request => format!("{name} {how}"),
         Readiness::Open(how) => how.to_string(),
-        // It lacks the last commit.
         Readiness::NotPushed | Readiness::Merged => {
             let why = overview.push_failed.as_ref();
             let status = overview.pull_request_status.as_ref();
@@ -288,15 +276,14 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
     text
 }
 
-/// How old what is known about the pull request is, if GitHub cannot be asked now.
+/// `None` unless GitHub cannot be asked now.
 pub(crate) fn as_of(overview: &Task, now: SystemTime) -> Option<String> {
     let unreachable = overview.pull_request_unreachable.as_ref()?;
     let ago = age(unreachable.last_answer, now);
     Some(format!("as of {ago} ago"))
 }
 
-/// Whether nothing is wrong with the pull request of the task, but it has commits that Nook
-/// did not push and does not merge.
+/// It has commits that Nook did not push and does not merge, and nothing else is wrong.
 pub(crate) fn has_other_commits(overview: &Task) -> bool {
     matches!(
         overview.pull_request_readiness(),
@@ -304,13 +291,10 @@ pub(crate) fn has_other_commits(overview: &Task) -> bool {
     )
 }
 
-/// Whether the agent was to fix the Passed task and changed nothing.
 fn changed_nothing(overview: &Task) -> bool {
     overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
-/// How far the agent, the gates, the user, and the pull request of a task are, as it is
-/// drawn, with `between` after the mark of each.
 pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Style); 4] {
     let theme = look.theme;
     let step = |mark: Mark, name: &str| {
@@ -343,12 +327,9 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
     ]
 }
 
-/// The issue of the task and how often it ran, as the top line of its card shows them after
-/// the number of the task. `has_room` says whether they fit, with the age at their right or
-/// without it. The user looks for a task by its issue, so its number goes last. The word
-/// `issue` goes before the run does, and the age after it. Without the run, the line is that
-/// of a task that ran once. If Nook made the task because of the label of the issue, the word
-/// is `sync`.
+/// The parts of the top line of a card that fit. The user looks for a task by its issue, so its
+/// number goes last. The word `issue` goes before the run does, and the age after it. If Nook made
+/// the task because of the label of the issue, the word is `sync`.
 fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
     let word = if overview.by_label { "Sync" } else { "Issue" };
@@ -366,12 +347,11 @@ fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<St
         .unwrap_or_default()
 }
 
-/// How many columns of a card are for the name of its project at most, so that the issue has
-/// room beside it, and the least that are worth to be shown of a name that is cut.
+/// In columns: the most for the name of a project, so that the issue has room beside it, and the
+/// least that are worth to be shown of a name that is cut.
 pub(crate) const PROJECT_NAME: usize = 16;
 const SHORTEST_PROJECT_NAME: usize = 5;
 
-/// `number` with the name of the project after it, if that has `room` columns.
 fn with_project(number: String, project: &str, room: usize) -> String {
     let room = room.saturating_sub(width(&number) + 3).min(PROJECT_NAME);
     let name = fit(project, room);
@@ -382,8 +362,7 @@ fn with_project(number: String, project: &str, room: usize) -> String {
     }
 }
 
-/// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`]. It names the `project` if the board has several.
+/// `area` is as tall as [`CARD_HEIGHT`]. The card names the `project` if the board has several.
 pub(crate) fn draw(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -407,8 +386,8 @@ pub(crate) fn draw(
     ui.canvas.frame(area, border, line);
     let inside = area.inset().inset();
 
-    // The top: the mark, the number, the issue, the run, and the age on the right. A task
-    // before or after the selected one says that there, and the labels make room for it.
+    // A task before or after the selected one says that in the top line, and the labels make room
+    // for it.
     let number = overview.id.to_string();
     let number = fit(&number, usize::from(inside.width).saturating_sub(4));
     let side = relations.side;
@@ -452,8 +431,7 @@ pub(crate) fn draw(
     }
 
     let is_wide = area.width >= WIDTH_FOR_STEPS;
-    // The number of the pull request is in the steps if they have room for it, and then
-    // only there.
+    // The number of the pull request is only in the steps if they have room for it.
     let number = overview.pull_request.as_ref();
     let number = number.map(|open| format!(" #{}", open.number));
     let room = area.width.saturating_sub(WIDTH_FOR_STEPS);

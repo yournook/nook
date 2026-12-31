@@ -16,13 +16,13 @@ pub mod event;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Earlier {
     pub task: TaskId,
-    /// Its commit that the branch has. Once a person approves the task, it is the one that
-    /// the earlier task had then, because they decided that the task is right with it.
+    /// Once a person approves the task, this is the commit that the earlier task had then, because
+    /// they decided that the task is right with it.
     pub had: Option<String>,
-    /// Its commit now, or `None` if it has changed nothing.
+    /// This is `None` if it has changed nothing.
     pub now: Option<String>,
-    /// The state that it was closed in, if it was. It is Merged only once GitHub has named the
-    /// commit of the base branch that has the changes.
+    /// The state is Merged only once GitHub has named the commit of the base branch that has the
+    /// changes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closed: Option<TaskState>,
 }
@@ -65,24 +65,22 @@ impl From<Taken> for Earlier {
 }
 
 impl Task {
-    /// The earlier tasks that have another commit than the one that this task has.
     pub(crate) fn changed_earlier(&self) -> impl Iterator<Item = &Earlier> {
         self.earlier.iter().filter(|it| it.has_changed())
     }
 
-    /// Whether an earlier task has changed since, so that a person has to look at the task. Not if
-    /// only the base branch conflicts, because an update brings nothing of that in.
+    /// A conflict with only the base branch does not count, because an update brings nothing of
+    /// that in.
     #[must_use]
     pub fn is_behind(&self) -> bool {
         self.changed_earlier().next().is_some() || self.conflicts_with_earlier()
     }
 
-    /// Whether an update with the newer changes of the earlier tasks conflicted.
     pub(crate) fn conflicts_with_earlier(&self) -> bool {
         { self.update_conflict.as_ref() }.is_some_and(|conflict| !conflict.is_before_gates())
     }
 
-    /// The conflict with the base branch that Nook found before the last gates, if there was one.
+    /// Nook found this conflict before the last gates.
     #[must_use]
     pub fn base_conflict(&self) -> Option<&UpdateConflict> {
         { self.update_conflict.as_deref() }.filter(|conflict| conflict.is_before_gates())
@@ -96,16 +94,16 @@ impl Task {
         self.base_conflict().filter(|_| is_asked)
     }
 
-    /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
-    /// Nook could not update the task after the merge and does not try that again.
+    /// An earlier task has changed since, or Nook could not update the task after the merge and
+    /// does not try that again.
     #[must_use]
     pub fn needs_update(&self) -> bool {
         self.is_behind() || { self.push_failed.as_ref() }.is_some_and(|failed| failed.in_update)
     }
 
-    /// Whether an update can bring something in. After a squash only git can tell, so the
-    /// merge of an earlier task is enough as long as there is no pull request, or if Nook could not
-    /// bring it in. A conflict from before the gates comes first.
+    /// After a squash only git can tell, so the merge of an earlier task is enough as long as there
+    /// is no pull request, or if Nook could not bring it in. A conflict from before the gates comes
+    /// first.
     #[must_use]
     pub fn may_need_update(&self) -> bool {
         let is_merged = self.earlier.iter().any(Earlier::is_merged);
@@ -114,8 +112,7 @@ impl Task {
         has_news && self.base_conflict().is_none()
     }
 
-    /// Why it is too early for a pull request of the task, if it is. One that is open
-    /// already does not wait for a merge.
+    /// A pull request that is open already does not wait for a merge.
     #[must_use]
     pub fn too_early(&self) -> Option<String> {
         if let Some(changed) = self.changed_earlier().next() {
@@ -143,10 +140,7 @@ impl Task {
             .then(|| format!("it waits for the merge of {}", waits_for.join(" and ")))
     }
 
-    /// What the user has to know about the earlier tasks, if the task has ended but is not
-    /// closed: that one has changed since, or that the pull request waits for them. Also that the
-    /// base branch conflicts. `None` if the reason of the state says it already, because the last run
-    /// found it.
+    /// This is `None` if the reason of the state says it already, because the last run found it.
     #[must_use]
     pub fn about_earlier(&self) -> Option<String> {
         let is_open = self.state.is_finished() && !self.state.is_closed();
@@ -169,8 +163,8 @@ impl Task {
         }
     }
 
-    /// Forgets a conflict with another commit of an earlier task than it has now. One from before the
-    /// gates stays: the agent may be solving it, and the branch may have it unsolved.
+    /// A conflict from before the gates stays: the agent may be solving it, and the branch may have
+    /// it unsolved.
     fn leave_old_conflict(&mut self) {
         let earlier = &self.earlier;
         let is_now =
@@ -181,8 +175,8 @@ impl Task {
     }
 }
 
-/// Which tasks [`look`] has to look at after an event, so that it does not go through all of them for
-/// each one. It belongs to one map of tasks and has to be [told](Self::note) of each that changes.
+/// With these, [`look`] does not go through all tasks for each event. They belong to one map of
+/// tasks and have to be [told](Self::note) of each that changes.
 #[derive(Debug, Clone, Default)]
 pub struct Links {
     later: BTreeMap<TaskId, BTreeSet<TaskId>>,
@@ -190,7 +184,7 @@ pub struct Links {
 }
 
 impl Links {
-    /// Those of `tasks`, about which nobody knows whether they changed since the last look.
+    /// Nobody knows whether `tasks` changed since the last look.
     #[must_use]
     pub fn of(tasks: &BTreeMap<TaskId, Task>) -> Self {
         let mut links = Self::default();
@@ -202,7 +196,6 @@ impl Links {
         links
     }
 
-    /// Takes in that `task` is new or has changed.
     pub(crate) fn note(&mut self, task: &Task) {
         self.changed.insert(task.id);
         for earlier in &task.earlier {
@@ -211,8 +204,8 @@ impl Links {
     }
 }
 
-/// Finds out what the earlier tasks are now, for each of `tasks` that has changed since the last
-/// look or has the changes of one that did. For any other task, that is what it was.
+/// Only for those of `tasks` that have changed since the last look or have the changes of one that
+/// did.
 pub fn look(tasks: &mut BTreeMap<TaskId, Task>, links: &mut Links) {
     for id in mem::take(&mut links.changed) {
         let later = links.later.get(&id).into_iter().flatten();

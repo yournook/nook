@@ -12,8 +12,7 @@ use crate::Error;
 
 const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
 
-/// The task 1 in a pull request, whose agent has filled in the submodule `sub` and has named a
-/// program in its settings.
+/// The agent of the task has filled in the submodule `sub` and has named a program in its settings.
 struct WithSubmodule {
     fixture: Fixture,
     worktree: PathBuf,
@@ -25,7 +24,7 @@ impl WithSubmodule {
         Self::with("").await
     }
 
-    /// One whose teardown also does `more`, for which `~` is the directory of the test.
+    /// The teardown also does `more`, for which `~` is the directory of the test.
     async fn with(more: &'static str) -> Self {
         let begin = async move || Self::begin(more).await;
         Self::in_fixture(Fixture::copied(&["with_submodule", more], begin).await)
@@ -55,7 +54,7 @@ impl WithSubmodule {
         task
     }
 
-    /// The same, before the submodule names the program.
+    /// The submodule does not name the program yet.
     async fn begin(more: &str) -> Fixture {
         let fixture = Fixture::new();
         let library = TestRepo::init(fixture.home.path().join("library"));
@@ -87,18 +86,17 @@ impl WithSubmodule {
         git(&self.sub, &["rev-parse", "--absolute-git-dir"]).into()
     }
 
-    /// Whether the program ran since this was asked last.
     fn has_run(&self) -> bool {
         fs::remove_file(self.fixture.home.path().join("ran")).is_ok()
     }
 
-    /// Whether the teardown ran, which needs the files of the submodule.
+    /// The teardown needs the files of the submodule.
     fn was_torn_down(&self) -> bool {
         self.fixture.home.path().join("seen").exists()
     }
 
-    /// Cleans and drops the task, and returns why neither worked. The program may not run, and
-    /// neither may the teardown.
+    /// Returns why neither a clean nor a drop worked. The program may not run, and neither may the
+    /// teardown.
     async fn refused(&self) -> [String; 2] {
         self.has_run();
         let scheduler = &self.fixture.scheduler;
@@ -172,7 +170,6 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
     assert!(task.has_run(), "git alone runs it");
 }
 
-/// Makes a commit in the submodule at `sub` that only a branch there has, and returns it.
 fn commit_on_a_branch(sub: &Path) -> String {
     let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "mine"];
     let commit = git(sub, &commit);
@@ -190,21 +187,18 @@ async fn a_submodule_with_which_something_could_be_lost_keeps_a_drop_from_the_te
                 fs::write(task.git_dir().join("index"), "broken").unwrap();
             },
         ),
-        // Nothing else keeps the worktree.
         ("?? sub/new", |task| {
             fs::remove_dir_all(task.git_dir().parent().unwrap()).unwrap();
             fs::remove_dir_all(&task.sub).unwrap();
             fs::create_dir(&task.sub).unwrap();
             fs::write(task.sub.join("new"), "z\n").unwrap();
         }),
-        // The teardown could delete them.
         ("because the submodule sub needs the objects in ", |task| {
             let lent = task.git_dir().with_file_name("lent");
             fs::create_dir(&lent).unwrap();
             let borrowed = task.git_dir().join("objects/info/alternates");
             fs::write(borrowed, format!("{}\n", lent.display())).unwrap();
         }),
-        // Only the commit of the drop would have the submodule, which is a repository of its own.
         ("because the submodule sub has the commit ", |task| {
             let modules = task.git_dir().parent().unwrap().to_owned();
             git(&task.worktree, &["rm", "--quiet", "--force", "sub"]);
@@ -225,11 +219,9 @@ async fn a_submodule_with_which_something_could_be_lost_keeps_a_drop_from_the_te
     }
 }
 
-/// Lets a task `end` that has a submodule in which nothing would be lost.
 async fn goes_with_its_submodule(end: TaskState) {
     let mut task = WithSubmodule::pushed_here().await;
     let git_dir = task.git_dir();
-    // Git needs the filter to see that it is the same.
     fs::write(task.sub.join("file"), "x\n").unwrap();
     task.has_run();
 
@@ -317,7 +309,6 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
             continue;
         }
 
-        // The setup fills in the new worktree again, before the agent is in it.
         let scheduler = &fixture.scheduler;
         let retried = scheduler.retry(project(), id(number), None, None).await;
         retried.unwrap();
@@ -328,15 +319,14 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
     }
 }
 
-/// Writes a file and deletes one. The first time, it also makes the commit in the submodule that
-/// the file `late` names.
+/// The first time, this also makes the commit in the submodule that the file `late` names.
 const WORKS_LATE: &str = "; echo ran >> ~/runs; echo left > left; rm -f code; \
                           test ! -e ~/late || { \
                           git -C sub update-ref refs/heads/late $(cat ~/late); rm ~/late; }";
 
 impl WithSubmodule {
-    /// Lets the task end as `end`, a merged one in the next try of Nook. Returns why it did not, which
-    /// this does not say of a merged one.
+    /// Returns why the task did not end, but not for a merged one, which ends in the next try of
+    /// Nook.
     async fn close(&mut self, end: TaskState) -> Result<(), String> {
         let scheduler = &self.fixture.scheduler;
         let closed = match end {
@@ -355,8 +345,6 @@ impl WithSubmodule {
     }
 }
 
-/// Somebody makes a commit in the submodule while the teardown runs. The teardown does not run
-/// again before that commit is safe, and Nook changes nothing in the worktree.
 #[tokio::test]
 async fn a_late_commit_in_a_submodule_keeps_the_task_open_until_it_is_safe() {
     for end in [TaskState::Cleaned, TaskState::Dropped, TaskState::Merged] {
@@ -395,7 +383,6 @@ async fn a_late_commit_in_a_submodule_keeps_the_task_open_until_it_is_safe() {
             assert!(!error.contains(has_run_already), "{error}");
         }
         if end == TaskState::Merged {
-            // This is how a person gets to know why it is still open.
             let error = task.close(TaskState::Dropped).await.unwrap_err();
             assert!(error.contains(&says), "{error}");
             assert_eq!(runs(&task), "ran\n");
@@ -423,7 +410,6 @@ async fn a_late_commit_in_a_submodule_keeps_the_task_open_until_it_is_safe() {
     }
 }
 
-/// Nook is killed while Git deletes one file of the repositories after the other.
 #[tokio::test]
 async fn a_task_can_be_closed_after_nook_was_killed_while_git_removed_its_worktree() {
     for end in [TaskState::Cleaned, TaskState::Dropped] {
@@ -444,7 +430,6 @@ async fn a_task_can_be_closed_after_nook_was_killed_while_git_removed_its_worktr
                 .clone_into(&mut remove);
         }
 
-        // It works wherever the person is.
         let mut shell = std::process::Command::new("/bin/sh");
         shell.args(["-c", &remove]).current_dir("/");
         let output = crate::system::spawn::output(isolate_git(&mut shell)).unwrap();
@@ -468,7 +453,6 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
     assert_eq!(task.fixture.task().state, TaskState::Passed);
     assert_eq!(fs::read_to_string(&file).unwrap(), "y\n");
 
-    // Nothing else keeps it.
     fs::write(&file, "x\n").unwrap();
     task.fixture.next_try().await;
     assert!(!task.has_run());
@@ -477,7 +461,6 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
     assert!(!task.worktree.exists());
 }
 
-/// An agent can make the repository of a person look like the worktree, in which nothing changed.
 #[tokio::test]
 async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
     let fixture = Fixture::with_first().await;
@@ -504,7 +487,6 @@ async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
     assert!(!task.worktree.exists());
 }
 
-/// It is what the error of the clean says a person can do.
 #[tokio::test]
 async fn a_task_whose_worktree_a_person_deleted_can_be_cleaned() {
     let fixture = Fixture::with_first().await;
@@ -540,8 +522,6 @@ async fn a_commit_in_a_submodule_is_kept_although_a_person_deleted_the_worktree(
     assert!(!git_dir.exists());
 }
 
-/// Nook puts it there also if the submodule is not filled in. The checks then refuse the worktree,
-/// so all that a person can do is to close the task.
 #[tokio::test]
 async fn a_copy_of_nook_in_an_empty_submodule_does_not_keep_the_worktree() {
     let fixture = Fixture::new();
@@ -581,8 +561,7 @@ async fn a_copy_of_nook_in_an_empty_submodule_does_not_keep_the_worktree() {
     }
 }
 
-/// Everything that Nook does with the worktree of a task, from its first commit to its end. The
-/// agent changes the times of a file in each submodule, so Git needs the filter to compare it.
+/// The agent changes the times of a file in each submodule, so Git needs the filter to compare it.
 #[tokio::test]
 async fn no_program_of_a_submodule_runs_in_the_life_of_a_task() {
     let fixture = Fixture::new();
@@ -615,7 +594,6 @@ async fn no_program_of_a_submodule_runs_in_the_life_of_a_task() {
     );
     let silent = |step: &str| assert!(!ran.exists(), "{step}");
     let scheduler = &fixture.scheduler;
-    // Only what a person has to look at can be checked again.
     let ended = async || {
         let task = scheduler.wait(&project(), id(2)).await.unwrap();
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
@@ -623,7 +601,6 @@ async fn no_program_of_a_submodule_runs_in_the_life_of_a_task() {
 
     let first = format!("{plant}echo mine > code");
     fixture.pass_after(&[], &first).await;
-    // Only a task that did not pass can be retried.
     let second = format!("{plant}echo more > added; exit 1");
     fixture.request_after(&[1], &second).await;
     let second = scheduler.wait(&project(), id(2)).await.unwrap();

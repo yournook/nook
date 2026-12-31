@@ -1,10 +1,7 @@
-//! Reads the code of nook-core and refuses a use of a higher layer.
+//! Refuses a use of a higher layer in the code of nook-core. The layers are in `CONTRIBUTING.md`,
+//! under "The layers of nook-core" (#479).
 //!
-//! The layers and what is in them are in `CONTRIBUTING.md`, under "The layers of nook-core". Without
-//! this order, nearly every module depended on every other one, and nobody could tell what a change
-//! can break (#479).
-//!
-//! Unit tests may use higher layers. Some of them build what they need with the scheduler or an
+//! Unit tests may use higher layers, because some build what they need with the scheduler or an
 //! agent. Documentation may name everything too.
 
 use std::fs;
@@ -12,10 +9,8 @@ use std::path::Path;
 
 use crate::source::{Found, files_of, found_in};
 
-/// From the bottom up.
 const LAYERS: [&str; 5] = ["system", "repository", "records", "run", "service"];
 
-/// The uses of a higher layer in the file `path` below `src`, with what was `found` in it.
 fn uses_up(path: &str, found: &Found) -> Vec<String> {
     let modules: Vec<_> = path.trim_end_matches(".rs").split('/').collect();
     let place = |name: &str| LAYERS.iter().position(|layer| *layer == name);
@@ -51,7 +46,7 @@ fn no_layer_uses_a_higher_one() {
     );
 }
 
-/// Otherwise the test above would not look at a module beside them.
+/// The test above does not look at a module beside the layers.
 #[test]
 fn every_module_is_in_a_layer() {
     let lib = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs");
@@ -131,7 +126,6 @@ fn what_is_not_above_a_layer_or_only_for_tests_is_accepted() {
             "system/room.rs",
             "#[cfg(test)]\nuse crate::run::check;\n#[cfg(test)]\nmod tests { use crate::run::a; }",
         ),
-        // Another `run`, which is no layer.
         (
             "repository/git.rs",
             "use super::run;\nuse self::run::a;\nfn f() { a::run::b(); }",

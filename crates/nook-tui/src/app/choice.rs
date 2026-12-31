@@ -1,5 +1,3 @@
-//! Which task is chosen, and which details are open.
-
 use nook_client::clock::Now;
 use nook_protocol::board::Group;
 use nook_protocol::config::Kind;
@@ -21,8 +19,7 @@ impl App {
         }
     }
 
-    /// Opens the details of task `id` of the project that what the user does is for, unless
-    /// they are open. Another task can be the chosen one.
+    /// Another task can be the chosen one.
     pub(crate) fn open_details_of(&mut self, id: TaskId) {
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
@@ -62,9 +59,8 @@ impl App {
         }
     }
 
-    /// Makes the selection fit the tasks: the task is followed wherever it
-    /// goes, and if it leaves the board, the task at its place is chosen. The
-    /// details of a task that is gone are closed.
+    /// The selection follows its task wherever it goes. If the task leaves the board, the one at
+    /// its place is chosen.
     pub(crate) fn sync(&mut self) {
         let space = self.spaces.shown();
         if let Some(details) = &self.details
@@ -82,7 +78,6 @@ impl App {
         self.settle_details();
     }
 
-    /// Opens the conversation of a task that the user has just made.
     pub(crate) fn open_followed(&mut self, id: TaskId) {
         if self.list_has_keys() || self.lead.is_some() {
             // The conversation opens neither over the list of projects nor over one with a lead.
@@ -97,9 +92,7 @@ impl App {
         self.show_entry(&Entry::Project(project.clone()));
     }
 
-    /// Shows the board of `entry`. What is open over the board that was shown is
-    /// closed, and the glance is made again. What is chosen and how far the board is
-    /// scrolled stay with each project and each group.
+    /// What is chosen and how far the board is scrolled stay with each project and each group.
     pub(crate) fn show_entry(&mut self, entry: &Entry) {
         if self.spaces.shown_entry() == *entry || !self.spaces.has(entry) {
             return;
@@ -113,8 +106,6 @@ impl App {
         self.sync();
     }
 
-    /// Closes what is open over the board of the shown project, and forgets what was
-    /// read for it.
     pub(crate) fn leave_the_board(&mut self) {
         self.close_talk();
         self.details = None;
@@ -125,7 +116,6 @@ impl App {
         if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
-        // The dialogs are about a task of the board that is left.
         self.form = None;
         self.agree = None;
         self.glance = None;
@@ -149,8 +139,7 @@ impl App {
         }
     }
 
-    /// Selects a task in the next column to the left or the right that is not
-    /// empty, at the same place or the last one there. The list has no columns.
+    /// Selects at the same place of the next column that is not empty, or the last task there.
     /// Returns whether there was such a column.
     pub(crate) fn sideways(&mut self, to_the_right: bool) -> bool {
         if self.layout == Layout::List {
@@ -179,9 +168,8 @@ impl App {
         true
     }
 
-    /// Selects the next task that needs the user, after the selected one,
-    /// going round. If none here does, the first of the next project that has one
-    /// is chosen. Says so if there is none anywhere.
+    /// Goes round after the selected one. If no task here needs the user, the first of the next
+    /// project that has one is chosen.
     pub(crate) fn next_that_needs_you(&mut self, forward: bool) {
         let needs = self.board().column(Group::NeedsYou).to_vec();
         if let Some(&next) = around(needs, self.spaces.selected(), forward).first() {
@@ -191,10 +179,8 @@ impl App {
         }
     }
 
-    /// Selects the next task of the board, or of the list of the closed ones if that
-    /// is open, that has `text` in its number, its prompt, its reason, or its branch,
-    /// after the selected one and going round. Says so if there is none. Forms of a
-    /// text that [`fold`] makes the same match.
+    /// Begins after the selected task and goes round. Forms of a text that [`fold`] makes the same
+    /// match.
     pub(crate) fn find(&mut self, text: &str, forward: bool) {
         let needle = fold(text);
         let (order, from) = match &self.closed {
@@ -218,8 +204,8 @@ impl App {
     }
 }
 
-/// `all` in the order in which one comes to them after `from`, or before it if `forward` is
-/// false, going round. `from` itself is the last one.
+/// In the order in which one comes to them after `from`, going round. `from` itself is the last
+/// one.
 pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bool) -> Vec<T> {
     if !forward {
         all.reverse();
@@ -229,7 +215,6 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
     all
 }
 
-/// What is said about a conversation that was not opened.
 pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
     let opens = name(keys, KeyAction::TalkToTask);
     format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")

@@ -1,5 +1,3 @@
-//! The examples of the messages of `prompt`.
-
 use crate::prompt::{Expected, NewPrompt, event};
 use crate::protocol::Request;
 use crate::protocol::samples::Samples;

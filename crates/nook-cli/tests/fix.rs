@@ -1,6 +1,5 @@
-//! Tests of fixing what is wrong with a task or its pull request with one key in the
-//! terminal UI or with `nook task fix`, against a real daemon, a fake agent, and a GitHub
-//! that is a directory.
+//! Fixing what is wrong with a task or its pull request with one key in the terminal UI or with
+//! `nook task fix`. GitHub is a directory here.
 
 mod common;
 
@@ -15,8 +14,8 @@ use nook_test_support::{
     TempHome, Terminal, git, stderr_of, stdout_of, wait_until, wait_until_exists, write_executable,
 };
 
-/// What the agent runs. It writes what it was told in its run `n` to `told-n` and then
-/// does what the test wrote for that run.
+/// In its run `n`, the agent writes what it was told to `told-n` and then does what the test wrote
+/// for that run.
 const AGENT: &str = r#"
 n=$(($(ls "$home" | grep -c '^told-' || true) + 1))
 printf '%s' "$1" > "$home/part"
@@ -25,10 +24,9 @@ told="$home/told-$n"
 . "$home/run-$n"
 "#;
 
-/// The gate, which says why it does not pass.
 const GATE: &str = "if [ $(cat code) = broken ]; then echo 'error: code is broken'; exit 1; fi";
 
-/// What an agent runs that merges the commit it was told to and solves the conflict.
+/// The agent merges the commit it was told to and solves the conflict.
 const MERGE: &str = r#"base=$(sed -n 's/.*run `git merge \([0-9a-f]*\)`.*/\1/p' "$told")
 git merge -q "$base" > /dev/null 2>&1 || true
 echo both > code
@@ -65,13 +63,12 @@ impl GitHubProject {
         fixture
     }
 
-    /// Starts the daemon and lets the agent of task 1 run once.
     fn run_once(&self) {
         self.nook(&["daemon", "start"], 0);
         self.output(&["run", "--wait", "Change the code"]);
     }
 
-    /// Like [`run_once`](Self::run_once), and opens the terminal UI.
+    /// Also opens the terminal UI.
     fn run(&self) -> Terminal {
         self.run_once();
         let terminal = self.open(&[], 40, 132);
@@ -79,14 +76,14 @@ impl GitHubProject {
         terminal
     }
 
-    /// Like [`run`](Self::run), and waits until pull request 1 has what the agent did.
+    /// Also waits until pull request 1 has what the agent did.
     fn run_to_pull_request(&self) -> Terminal {
         let terminal = self.run();
         terminal.wait_for_text(LONG, "PR #1");
         terminal
     }
 
-    /// Like [`run_once`](Self::run_once), and waits until Nook knows pull request 1.
+    /// Also waits until Nook knows pull request 1.
     fn open_pull_request(&self) {
         self.run_once();
         wait_until(LONG, || match self.task(1) {
@@ -95,8 +92,7 @@ impl GitHubProject {
         });
     }
 
-    /// Runs `nook task fix 1` with `options`, which must exit with `code`, and returns
-    /// what it prints to standard output and to standard error.
+    /// Returns what it prints to standard output and to standard error.
     #[track_caller]
     fn fix(&self, options: &[&str], code: i32) -> (String, String) {
         let args = [&["task", "fix", "1"], options].concat();
@@ -104,8 +100,7 @@ impl GitHubProject {
         (stdout_of(&output), stderr_of(&output))
     }
 
-    /// Changes `code` on `main` of GitHub, so that pull request 1 conflicts with it, and
-    /// returns the commit.
+    /// Pull request 1 conflicts with that change. Returns its commit.
     fn change_main(&self) -> String {
         self.repo.write("code", "theirs\n");
         let theirs = self.repo.commit("Change the code too");
@@ -115,13 +110,12 @@ impl GitHubProject {
         theirs
     }
 
-    /// Lets the only check of pull request 1 fail with `log`.
     fn fail_check(&self, log: &str) {
         self.github.set_job_log(100, log);
         self.github.set_checks(1, &[("test", Some("FAILURE"))]);
     }
 
-    /// What the agent was told in run `run`, if there was one.
+    /// `None` if there was no such run.
     fn told(&self, run: u32) -> Option<String> {
         fs::read_to_string(self.told_file(run)).ok()
     }
@@ -130,8 +124,8 @@ impl GitHubProject {
         self.home.path().join(format!("told-{run}"))
     }
 
-    /// Waits until GitHub has a commit of branch `nook/1` in which `code` is `code`,
-    /// and returns what the agent was told for it.
+    /// Waits until the branch `nook/1` on GitHub has this `code`. Returns what the agent was told
+    /// for it.
     #[track_caller]
     fn wait_for_fix(&self, code: &str) -> String {
         wait_until(LONG, || match self.code_on_github() {
@@ -149,7 +143,6 @@ impl GitHubProject {
     }
 }
 
-/// Opens the dialog for a fix and waits until it says what is wrong, with `expected`.
 #[track_caller]
 fn offer(terminal: &Terminal, expected: &[&str]) {
     terminal.send(b"f");

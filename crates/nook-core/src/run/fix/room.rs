@@ -1,5 +1,3 @@
-//! What nook itself says in the text of a fix fits in a room of its own.
-//!
 //! What the user asked for can be as long as
 //! [`LONGEST_TEXT`](crate::records::prompt::LONGEST_TEXT), and any number of checks, files, and
 //! gates can be wrong. A fix is never refused because of them: what matters most is told in full,
@@ -8,12 +6,11 @@
 use super::{Fault, part};
 use crate::run::retry::opening::TEXT_LIMIT;
 
-/// How many bytes nook can say at least, however much the user asked for: the beginning, the
-/// headings of their texts as far as those do not count as text, and [`FAULTS`].
+/// How many bytes nook can say at least, however much the user asked for.
 pub(super) const OWN: usize = 4 * 1024 + 512;
 
-/// How many bytes it can say about the faults at least, after everything that is there already. The
-/// rest of [`OWN`] is enough for what is there, so the user can still add to a planned fix.
+/// How many bytes nook can say about the faults at least. The rest of [`OWN`] is enough for what is
+/// there already, so the user can still add to a planned fix.
 const FAULTS: usize = 3 * 1024;
 
 const NAMES: usize = 1024;
@@ -21,13 +18,12 @@ const NAMES: usize = 1024;
 /// The rest of [`NAMES`] is for what is around the names.
 const NAMES_ALONE: usize = 600;
 
-/// The files of one conflict get one part of this many of what nook can say about the faults. So
-/// how to solve both conflicts that a task can have fits beside [`NAMES`].
+/// The files of one conflict get one part of this many, so that how to solve both conflicts that a
+/// task can have fits beside [`NAMES`].
 const FILES_SHARE: usize = 8;
 
-/// How long a text can be that has `there` bytes before nook says anything about the faults, as far
-/// as it does not depend on logs and comments. What is there are the beginning, and what the user
-/// asked for and adds, with the headings.
+/// How long a text can be that has `there` bytes before nook says anything about the faults,
+/// without logs and comments.
 pub(super) fn limit(there: usize) -> usize {
     TEXT_LIMIT.max(there + FAULTS)
 }
@@ -36,7 +32,6 @@ pub(super) fn of_files(there: usize) -> usize {
     (limit(there) - there) / FILES_SHARE
 }
 
-/// And how many others there are.
 pub(super) fn listed(items: &[String], room: usize) -> Vec<String> {
     let mut left = room;
     let fitting = items.iter().take_while(|item| {
@@ -52,8 +47,8 @@ pub(super) fn listed(items: &[String], room: usize) -> Vec<String> {
     kept
 }
 
-/// Which of the faults in `parts`, each with the bytes that it takes, are told in full if all of
-/// them and [`named`] get `room` bytes.
+/// Which parts are told in full, each with the bytes that it takes. All of them and [`named`] get
+/// `room` bytes.
 pub(super) fn that_fit(parts: &[(&Fault, usize)], room: usize) -> Vec<bool> {
     if parts.iter().map(|(_, size)| size).sum::<usize>() <= room {
         return vec![true; parts.len()];
@@ -71,7 +66,6 @@ pub(super) fn that_fit(parts: &[(&Fault, usize)], room: usize) -> Vec<bool> {
     fits
 }
 
-/// At most [`NAMES`] bytes.
 pub(super) fn named(faults: &[String]) -> String {
     let body = format!(
         "There is no room here to say more about these, so find out yourself why. The pull request \
@@ -81,8 +75,8 @@ pub(super) fn named(faults: &[String]) -> String {
     part("What else is wrong", &body)
 }
 
-/// The faults with the lowest come first if there is no room for all. How to merge is only in the
-/// text, and what people want only there and on GitHub. A gate can be run.
+/// The faults with the lowest rank come first. How to merge is only in the text, and what people
+/// want only there and on GitHub. A gate can be run.
 fn rank(fault: &Fault) -> u8 {
     match fault {
         Fault::EarlierConflict { .. }

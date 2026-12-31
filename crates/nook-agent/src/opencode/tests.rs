@@ -182,7 +182,6 @@ fn the_template_can_start_and_only_what_works_alone_allows_everything() {
     let agent = &root["agent"][0];
     assert_eq!(agent["kind"].as_str(), Some(OpenCode.name()));
     assert_eq!(agent["command"].as_str(), Some(OpenCode.program()));
-    // It would be an error.
     assert!(agent.get("sandbox").is_none());
     for (key, expected) in [
         (

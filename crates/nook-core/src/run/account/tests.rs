@@ -1,5 +1,3 @@
-//! The accounts without a daemon, with a fake agent that signs in and out.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -34,11 +32,11 @@ mod opencode;
 
 const LONG: Duration = Duration::from_secs(30);
 
-/// What the agent prints when it signs in and out, and what it stores. It must be nowhere else.
+/// The secret must be nowhere but in what the agent prints and stores.
 const SECRET: &str = "s3cret";
 
-/// Signs in if it is told `yes`, and signs out unless there is a file `stays`. If there is a
-/// file `hangs`, it signs out never. It writes down how it was started.
+/// Signs in if it is told `yes`. With a file `stays` it does not sign out, and with `hangs` it
+/// never ends that.
 const AGENT: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
 echo "$*|$CLAUDE_CONFIG_DIR|$ANTHROPIC_API_KEY|$FROM_PROJECT|$PWD" >> "$dir/calls"
@@ -88,8 +86,6 @@ impl Fixture {
         Self::with(&[])
     }
 
-    /// The login shell also sets `variables`. No project is registered, so the agent is the
-    /// program that people have installed.
     fn with(variables: &[(&str, &str)]) -> Self {
         let home = TempHome::new();
         let agent = AGENT.replace("{hang}", &run_until_stopped());
@@ -108,7 +104,6 @@ impl Fixture {
         }
     }
 
-    /// The same as a later daemon finds it.
     fn again(self) -> Self {
         Self {
             accounts: Accounts::new(self.nook.clone(), self.environment.clone()),
@@ -116,12 +111,10 @@ impl Fixture {
         }
     }
 
-    /// Registers a project whose agent has this `kind` and is `command`, with this `[env]`.
     fn register(&self, project: &str, kind: &str, command: &str, env: &str) {
         self.register_all(project, &[(kind, command)], env);
     }
 
-    /// The same with several agents, each with its kind and its command.
     fn register_all(&self, project: &str, agents: &[(&str, &str)], env: &str) {
         let repo = TestRepo::init(self.home.path().join(project));
         let agents = agents.iter().enumerate().map(|(nr, (kind, command))| {
@@ -138,7 +131,6 @@ impl Fixture {
         self.home.register_project(project, repo.path());
     }
 
-    /// Adds an account of Claude Code, whose user answers `answer` to the agent.
     async fn sign_in(&self, account: &str, answer: &str) -> Result<AccountKey, Error> {
         let size = TerminalSize::DEFAULT;
         let (signing_in, sign_in) = self.accounts.sign_in(claude(), name(account), size)?;
@@ -160,8 +152,7 @@ impl Fixture {
         self.nook.account_home(key.id.unwrap())
     }
 
-    /// The names of the accounts of Claude Code that clients see. The chosen one has a `*`, and
-    /// one that is left over a `?`.
+    /// The chosen one has a `*`, and one that is left over a `?`.
     fn names(&self) -> Vec<String> {
         let list = self.accounts.watch().borrow().clone();
         let mark = |account: &AccountReport| match (account.is_chosen, account.is_left_over) {
@@ -175,13 +166,11 @@ impl Fixture {
             .collect()
     }
 
-    /// How many homes are there.
     fn homes(&self) -> usize {
         let homes = fs::read_dir(self.nook.root().join("accounts"));
         homes.map_or(0, Iterator::count)
     }
 
-    /// How the agent was started.
     fn calls(&self) -> Vec<String> {
         let calls = fs::read_to_string(self.home.path().join("calls")).unwrap_or_default();
         calls.lines().map(str::to_owned).collect()
@@ -191,7 +180,6 @@ impl Fixture {
         fs::write(self.home.path().join(file), "").unwrap();
     }
 
-    /// Begins work for a new conversation, and returns the variables and the account of it.
     async fn begin(
         &self,
         environment: &Environment,
@@ -254,7 +242,6 @@ async fn a_new_account_has_a_private_home_that_shares_only_the_settings() {
         names,
         expected.map(|(name, is_link)| (name.into(), is_link))
     );
-    // The agent signs in in the home, and the key of the user does not get in the way.
     let real = fs::canonicalize(&home).unwrap();
     let calls = fixture.calls();
     let [call] = &calls[..] else {
@@ -263,7 +250,6 @@ async fn a_new_account_has_a_private_home_that_shares_only_the_settings() {
     let start = format!("auth login|{}|||", home.display());
     assert!(call.starts_with(&start), "{call}");
     assert!(call.ends_with(&*real.to_string_lossy()), "{call}");
-    // Nothing of the login, and no name in the path.
     let written = fs::read_to_string(fixture.nook.accounts_file()).unwrap();
     assert!(!written.contains(SECRET), "{written}");
     assert!(!home.display().to_string().contains("work"));
@@ -279,13 +265,11 @@ async fn a_home_keeps_what_it_has_and_gets_settings_that_come_later() {
     fs::write(home.join("CLAUDE.md"), "own").unwrap();
     fs::write(default.join("CLAUDE.md"), "of the user").unwrap();
     fs::write(default.join("settings.json"), "{}").unwrap();
-    // The agent says what is wrong with settings that nobody can look up.
     symlink("skills", default.join("skills")).unwrap();
 
     fixture.begin(&fixture.environment).await;
     let skills = fs::read_link(home.join("skills")).unwrap();
     assert_eq!(skills, default.join("skills"));
-    // The link is there already.
     fixture.begin(&fixture.environment).await;
 
     assert_eq!(fs::read_to_string(home.join("CLAUDE.md")).unwrap(), "own");
@@ -303,12 +287,10 @@ async fn a_sign_in_that_fails_leaves_nothing_and_does_not_say_what_was_printed()
     assert_eq!(error, expected);
     assert_eq!(fixture.names(), ["default*"]);
     assert_eq!(fixture.homes(), 0);
-    // The name is free again.
     fixture.add("work").await;
     assert_eq!(fixture.names(), ["default*", "work"]);
 }
 
-/// What the terminal shows until it has `expected`.
 async fn until_shown(signing_in: &mut SigningIn, expected: &str) {
     let (mut recording, mut shown) = (Vec::new(), String::new());
     while !shown.contains(expected) {
@@ -329,7 +311,6 @@ async fn a_client_that_leaves_cancels_the_sign_in() {
     let size = TerminalSize::DEFAULT;
     let begun = fixture.accounts.sign_in(claude(), name("work"), size);
     let (mut signing_in, sign_in) = begun.unwrap();
-    // It is no account before somebody has signed in, but the name is taken.
     assert_eq!(fixture.names(), ["default*"]);
     let twice = fixture.accounts.sign_in(claude(), name("work"), size);
     let twice = text(&twice.unwrap_err());
@@ -392,7 +373,6 @@ async fn a_daemon_that_stops_leaves_the_sign_in_to_the_next_one() {
     let next = fixture.again();
     let unfinished = next.accounts.unfinished();
     assert_eq!(unfinished.len(), 1);
-    // What a client begins meanwhile is not touched, and not taken over.
     let size = TerminalSize::DEFAULT;
     let _other = next
         .accounts
@@ -405,8 +385,6 @@ async fn a_daemon_that_stops_leaves_the_sign_in_to_the_next_one() {
     assert_eq!(next.names(), ["default*"]);
 }
 
-/// Writes the fake agent also to `command` in a directory `dir` of its own, where it writes down
-/// how it was started, and returns its path.
 fn another_agent(fixture: &Fixture, dir: &str, command: &str) -> String {
     let dir = fixture.home.path().join(dir);
     fs::create_dir_all(&dir).unwrap();
@@ -414,7 +392,6 @@ fn another_agent(fixture: &Fixture, dir: &str, command: &str) -> String {
     dir.join(command).display().to_string()
 }
 
-/// How the agents in the directory `dir` were started.
 fn calls_in(fixture: &Fixture, dir: &str) -> Vec<String> {
     let calls = fs::read_to_string(fixture.home.path().join(dir).join("calls"));
     let calls = calls.unwrap_or_default();
@@ -427,7 +404,6 @@ async fn a_script_of_the_user_never_signs_in_or_out() {
     let script = another_agent(&fixture, "own", "claude-2");
     fixture.register("app", "claude-code", &script, "FROM_PROJECT = \"yes\"");
 
-    // One sign-in works, one does not, and the account of the first one goes again.
     let key = fixture.add("work").await;
     fixture.sign_in("other", "no").await.unwrap_err();
     fixture.accounts.remove(key, false).await.unwrap();
@@ -448,7 +424,6 @@ async fn the_first_agent_with_the_name_of_the_program_signs_in_with_its_environm
     let script = another_agent(&fixture, "own", "claude-2");
     let agent = another_agent(&fixture, "bin", "claude");
     fixture.register("script", "claude-code", &script, "");
-    // This one is in the worktree of a task, so it is nowhere else.
     fixture.register("worktree", "claude-code", "bin/claude", "");
     let env = "FROM_PROJECT = \"yes\"\nANTHROPIC_API_KEY = \"key\"";
     fixture.register("app", "claude-code", &agent, env);
@@ -515,13 +490,11 @@ async fn new_agents_use_the_chosen_account_and_default_names_no_home() {
     let variables = BTreeMap::from([("CLAUDE_CONFIG_DIR".to_owned(), home)]);
     let work = (variables, Some(used(key, "work")));
     assert_eq!(fixture.begin(&fixture.environment).await, work);
-    // The other kind has a choice of its own.
     let other = fixture
         .accounts
         .begin(codex(), Wanted::Chosen, &fixture.environment);
     assert_eq!(other.await.unwrap().used, None);
 
-    // Another daemon reads the same.
     let next = fixture.again();
     assert_eq!(next.begin(&next.environment).await, work);
     next.accounts.choose(claude().into()).unwrap();
@@ -559,7 +532,6 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
     assert_eq!(fixture.accounts.check(Some(&of_default), &none), Ok(()));
     assert_eq!(fixture.accounts.check(None, &none), Ok(()));
 
-    // Something else would decide about its login. The name is the one that it has now.
     fixture.accounts.rename(key, name("company")).unwrap();
     let env = BTreeMap::from([("ANTHROPIC_API_KEY".to_owned(), "key".to_owned())]);
     let why = "it needs the account \"company\", but ANTHROPIC_API_KEY in its environment decides \
@@ -583,13 +555,11 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
 #[tokio::test]
 async fn a_login_that_the_user_has_set_wins_and_the_list_says_so() {
     let fixture = Fixture::with(&[("ANTHROPIC_AUTH_TOKEN", SECRET), ("CODEX_API_KEY", "")]);
-    // No agent of this one is asked for its usage, but it gets the account all the same.
     let env = "CLAUDE_CONFIG_DIR = \"/own\"";
     fixture.register("app", "claude-code", "bin/claude", env);
     fixture.register("web", "claude-code", "claude", "OTHER = \"1\"");
     assert_eq!(fixture.accounts.watch().borrow().overrides, []);
 
-    // Clients know it as soon as there is a choice.
     let key = fixture.add("work").await;
     let list = fixture.accounts.watch().borrow().clone();
     fixture.accounts.choose(key).unwrap();
@@ -638,12 +608,10 @@ fn the_login_shell_is_named_only_for_the_projects_where_it_counts() {
         (vec![&neither, &nothing], vec![shell(Some("p1"), key)]),
         (vec![&nothing, &neither], vec![shell(Some("p0"), key)]),
         (vec![&neither], vec![]),
-        // The value of the project takes the place of that of the login shell.
         (
             vec![&other_key, &nothing],
             vec![shell(Some("p1"), key), own("p0", "its")],
         ),
-        // One sentence has all projects for which the same is true.
         (
             vec![&no_key, &nothing, &other_key, &nothing, &no_key, &other_key],
             vec![
@@ -779,7 +747,6 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
         .accounts
         .begin(claude(), Wanted::Chosen, &fixture.environment);
     assert!(text(&begun.await.unwrap_err()).contains("accounts.toml"));
-    // Nobody says that a conversation is lost.
     let of_work = conversation(Some(used(key, "work")));
     let checked = fixture.accounts.check(Some(&of_work), &BTreeMap::new());
     let Err(Obstacle::Now(why)) = checked else {
@@ -801,7 +768,6 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
 
     fs::write(&file, good).unwrap();
     assert_eq!(fixture.accounts.look_again().unwrap().problem, None);
-    // A choice of an account that is gone is no choice of the default one.
     let text_of = fs::read_to_string(&file).unwrap();
     let (chosen, _) = text_of.split_once("[[account]]").unwrap();
     fs::write(&file, chosen).unwrap();
@@ -820,7 +786,6 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
 fn only_a_file_that_is_not_there_means_that_there_are_no_accounts() {
     let fixture = Fixture::new();
     assert_eq!(fixture.accounts.look_again().unwrap().problem, None);
-    // It is there and cannot be read, which root could with a file without permissions.
     fs::create_dir_all(fixture.nook.accounts_file()).unwrap();
     let error = text(&fixture.accounts.look_again().unwrap_err());
     assert!(error.contains("could not read"), "{error}");
@@ -835,14 +800,12 @@ async fn an_account_can_get_another_name_but_not_that_of_another_one() {
     let home = fixture.home_of(work);
 
     fixture.accounts.rename(work, name("company")).unwrap();
-    // A name that stays is no conflict with itself.
     fixture.accounts.rename(work, name("company")).unwrap();
 
     assert_eq!(fixture.names(), ["default*", "company", "own"]);
     assert!(home.is_dir());
     let taken = fixture.accounts.rename(work, name("own")).unwrap_err();
     assert!(text(&taken).contains("already"));
-    // The same name for the other kind is no conflict.
     let of_codex = fixture
         .accounts
         .sign_in(codex(), name("own"), TerminalSize::DEFAULT);
@@ -1039,7 +1002,6 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
     assert_eq!(fixture.homes(), 0);
 }
 
-/// Waits until clients do not see the account `key` anymore, because it is being removed.
 async fn until_removing(fixture: &Fixture, key: AccountKey) {
     let mut list = fixture.accounts.watch();
     let gone = list.wait_for(|list| list.find(key).is_none()).await;
@@ -1059,7 +1021,6 @@ async fn a_start_waits_for_the_end_of_a_removal_and_then_does_what_is_true() {
         let work = Some(used(key, "work"));
         let of_work = conversation(work.clone());
         let begin = |wanted| accounts.begin(claude(), wanted, &fixture.environment);
-        // The removal waits for it, so that does not end before the test is ready.
         let question = accounts.begin_question(claude(), key.id, &fixture.environment);
         let starts = async {
             until_removing(&fixture, key).await;
@@ -1071,10 +1032,8 @@ async fn a_start_waits_for_the_end_of_a_removal_and_then_does_what_is_true() {
                 _ = &mut old => panic!("it did not wait"),
                 () = std::future::ready(()) => {}
             }
-            // Nobody says meanwhile that the conversation is lost.
             assert_eq!(accounts.check(Some(&of_work), &BTreeMap::new()), Ok(()));
             assert_eq!(accounts.lasting(&of_work, &fixture.environment), None);
-            // Nor that it will be there once a variable is removed.
             let key = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
             let in_the_way = Obstacle::Overridden {
                 variable: "ANTHROPIC_API_KEY",
@@ -1120,7 +1079,6 @@ async fn a_conversation_is_lost_only_once_nothing_brings_its_account_back() {
         let key = fixture.add("work").await;
         fixture.accounts.choose(key).unwrap();
         fixture.accounts.mark(key, Some(unfinished)).unwrap();
-        // Nobody works on it after a restart.
         let fixture = fixture.again();
         let accounts = &fixture.accounts;
         let of_work = conversation(Some(used(key, "work")));
@@ -1131,11 +1089,9 @@ async fn a_conversation_is_lost_only_once_nothing_brings_its_account_back() {
         assert_eq!(check(), Err(obstacle(why.to_owned())));
         let removed = accounts.lasting(&of_work, &fixture.environment);
         assert_eq!(removed, is_lost.then(|| Obstacle::Lasting(why.to_owned())));
-        // The person has agreed that new agents use the default one.
         assert_eq!(fixture.begin(&fixture.environment).await.1, None);
         assert_eq!(accounts.needed(claude(), Wanted::Chosen), None);
 
-        // Once the daemon goes on with the removal, a start waits for the end of that.
         let _taken = accounts.unfinished();
         assert_eq!(check().is_err(), is_lost);
     }
@@ -1158,7 +1114,6 @@ async fn the_next_daemon_finishes_a_removal() {
 
         let next = fixture.again();
         let left = next.accounts.unfinished();
-        // It is not left over as long as somebody is at it.
         assert_eq!(next.names(), ["default*"]);
         let refused = next.accounts.remove(key, false).await.unwrap_err();
         assert_eq!(text(&refused), "the account is being added or removed");
@@ -1176,7 +1131,6 @@ async fn what_is_left_over_can_only_be_removed_and_goes_although_nobody_can_sign
         (Unfinished::Adding, false, 2),
         (Unfinished::Removing, false, 2),
         (Unfinished::Removing, true, 1),
-        // Somebody has signed out already, or did not want that.
         (Unfinished::Deleting, false, 1),
     ] {
         let fixture = Fixture::new();
@@ -1208,7 +1162,6 @@ async fn a_removal_without_signing_out_stays_one_until_the_home_is_gone() {
     let fixture = Fixture::new();
     let key = fixture.add("work").await;
     fixture.accounts.choose(key).unwrap();
-    // As a daemon that was killed leaves it.
     drop(fixture.accounts.begin_removal(key, true).unwrap());
     assert_eq!(fixture.names(), ["default*", "work?"]);
 
@@ -1228,7 +1181,6 @@ async fn an_account_is_forgotten_without_its_home_and_stays_if_that_cannot_be_de
     let home = fixture.home_of(key);
     fs::remove_dir_all(&home).unwrap();
 
-    // Something that is no directory is not what Nook made.
     fs::write(&home, "").unwrap();
     let error = text(&fixture.accounts.delete(key).unwrap_err());
     assert!(error.contains("could not delete"), "{error}");
@@ -1277,8 +1229,6 @@ fn asker(fixture: &Fixture) -> Asker {
     }
 }
 
-/// How the agent was started after the first `begun` calls: the variable that names its home, a
-/// key, and what the project says.
 fn asked(fixture: &Fixture, begun: usize) -> Vec<String> {
     let calls = fixture.calls().into_iter().skip(begun);
     let parts = |call: String| {
@@ -1300,7 +1250,6 @@ async fn an_account_is_asked_for_its_usage_where_nothing_else_decides_about_the_
     let env = "ANTHROPIC_API_KEY = \"key\"\nFROM_PROJECT = \"app\"";
     fixture.register("app", "claude-code", "claude", env);
 
-    // Something else decides in every project, so the numbers would be those of another login.
     let finding = asker.ask(key, || panic!("nothing is asked")).await;
     let Finding::Unavailable { reason, .. } = finding else {
         panic!("{finding:?}");
@@ -1308,8 +1257,6 @@ async fn an_account_is_asked_for_its_usage_where_nothing_else_decides_about_the_
     assert!(reason.contains("ANTHROPIC_API_KEY"), "{reason}");
     assert_eq!(asked(&fixture, 1), [""; 0]);
 
-    // A script may choose the login itself, but there is nothing better than these two. They were
-    // added at the same time, so the names say which is first.
     let script = another_agent(&fixture, ".", "claude-2");
     for project in ["blog", "shop"] {
         let env = format!("FROM_PROJECT = \"{project}\"");
@@ -1338,7 +1285,6 @@ async fn the_usage_follows_the_accounts_that_there_are() {
     let meter = Arc::new(Meter::new([claude()]));
     let mut watcher = meter.watch(&fixture.accounts);
     let client = async {
-        // Waits until exactly these accounts of Claude Code are there, each with an answer or not.
         let mut until = async |expected: &[(AccountKey, bool)]| {
             loop {
                 let (usages, list) = watcher.next().await;

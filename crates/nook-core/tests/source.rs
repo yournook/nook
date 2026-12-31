@@ -1,38 +1,32 @@
-//! Reads the code of Nook and refuses `Path::exists`, which says no also if nobody can tell.
+//! Refuses `Path::exists` in the code of Nook, which says no also if nobody can tell.
 //!
-//! Clippy could refuse it by its type. But it would do so in the unit tests too, where it is right,
-//! and they cannot allow it without allowing everything else in `clippy.toml`.
+//! Clippy could refuse it by its type, but also in the unit tests, where it is right. They cannot
+//! allow it without allowing everything else in `clippy.toml`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-/// They only help tests.
 const NOT_PART_OF_NOOK: [&str; 2] = ["nook-test-support", "nook-fakes"];
 
-/// What is in the code of one file, without what is only for tests.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
-    /// The modules that are in files of their own, as paths below the directory for them.
+    /// Those in files of their own, as paths below the directory for them.
     pub(crate) modules: Vec<PathBuf>,
-    /// The paths that begin above their module, for `layers.rs`.
+    /// The paths that begin above their module.
     pub(crate) uses: Vec<Use>,
-    /// The lines that ask with `Path::exists`.
     lines: Vec<usize>,
 }
 
-/// A path that begins with `crate` or `super`.
 #[derive(Debug)]
 pub(crate) struct Use {
-    /// How many modules it goes up from that of the file, or `None` up to the root of the crate.
     pub(crate) up: Option<usize>,
-    /// The first name below that.
     pub(crate) name: String,
     pub(crate) line: usize,
 }
 
-/// Whether the attribute with this content leaves out what follows, except in tests.
+/// Whether the attribute leaves out what follows, except in tests.
 fn is_only_for_tests(attribute: &TokenStream) -> bool {
     let text: String = attribute.to_string().split_whitespace().collect();
     text == "cfg(test)" || text.starts_with("cfg(all(test,")
@@ -46,8 +40,6 @@ fn is(tree: Option<&TokenTree>, text: &str) -> bool {
     }
 }
 
-/// The place after the item, the statement, the field, or the arm of a `match` that begins at
-/// `start`.
 fn end_of(trees: &[TokenTree], start: usize) -> usize {
     let is = |index: usize, texts: &[&str]| texts.iter().any(|text| is(trees.get(index), text));
     let is_group = |index: usize, delimiter| match trees.get(index) {
@@ -55,7 +47,6 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
         _ => false,
     };
     let is_block = |index: usize| is_group(index, Delimiter::Brace);
-    // Such as `pub(crate) unsafe extern "C" fn`.
     let is_word = |index: &usize| {
         let tree = trees.get(*index);
         matches!(tree, Some(TokenTree::Ident(_) | TokenTree::Literal(_)))
@@ -83,7 +74,6 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
             continue;
         }
         if has_body {
-            // Not one between the arguments of a type, as in `A<{ 1 }>`.
             if is_block(index) && !is(index + 1, &[">", ","]) {
                 return index + 1;
             }
@@ -113,7 +103,6 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
     trees.len()
 }
 
-/// The first name of each path that `trees` begins with, which are several in braces.
 fn first_names(trees: &[TokenTree]) -> Vec<(String, usize)> {
     match trees.first() {
         Some(TokenTree::Ident(name)) => vec![(name.to_string(), name.span().start().line)],
@@ -126,8 +115,8 @@ fn first_names(trees: &[TokenTree]) -> Vec<(String, usize)> {
     }
 }
 
-/// What the path at the start of `trees` uses, if it begins with `crate` or `super`. It is in the
-/// module `inside` of its file.
+/// Only a path that begins with `crate` or `super` counts. It is in the module `inside` of its
+/// file.
 fn uses_at(trees: &[TokenTree], inside: &Path) -> Vec<Use> {
     let goes_on = |index: usize| is(trees.get(index), ":") && is(trees.get(index + 1), ":");
     let supers = (0..trees.len()).step_by(3);
@@ -135,7 +124,6 @@ fn uses_at(trees: &[TokenTree], inside: &Path) -> Vec<Use> {
     let supers = supers.count();
     let (up, rest) = if supers > 0 {
         let up = supers.checked_sub(inside.components().count());
-        // It stays in the file.
         let Some(up) = up else { return Vec::new() };
         (Some(up), &trees[3 * supers..])
     } else if is(trees.first(), "crate") && goes_on(1) {
@@ -147,7 +135,6 @@ fn uses_at(trees: &[TokenTree], inside: &Path) -> Vec<Use> {
     names.map(|(name, line)| Use { up, name, line }).collect()
 }
 
-/// Adds what is in `code`, which is in the module `inside` of its file.
 fn look(code: TokenStream, inside: &Path, found: &mut Found) {
     let trees: Vec<_> = code.into_iter().collect();
     let is = |index: usize, text: &str| is(trees.get(index), text);
@@ -192,7 +179,6 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
                 found.lines.push(trees[index].span().start().line);
             }
         }
-        // Not in the middle of a path.
         if index == 0 || !is(index - 1, ":") {
             found.uses.extend(uses_at(&trees[index..], inside));
         }
@@ -210,7 +196,6 @@ pub(crate) fn found_in(code: &str) -> Found {
     found
 }
 
-/// The files of the program or library in `root`, each with what is in it.
 pub(crate) fn files_of(root: &Path) -> Vec<(PathBuf, Found)> {
     let mut files = Vec::new();
     let source = root.parent().expect("it is in a directory").to_owned();
@@ -252,7 +237,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         }
         assert_ne!(files.len(), before, "no code in {}", package.display());
     }
-    // Otherwise a mistake in how this follows the modules could switch it off.
+    // A mistake in how this follows the modules could switch it off.
     for part in [
         "nook-core/src/service/scheduler/run_again.rs",
         "nook-cli/src/update.rs",
@@ -277,7 +262,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
 #[test]
 fn a_use_is_found_wherever_the_program_has_it() {
     for (code, line) in [
-        // The one that dropped a task whose worktree was on a disk that was away.
+        // This line dropped a task whose worktree was on a disk that was away.
         ("fn f() {\n    Ok(is_ours && task.worktree.exists())\n}", 2),
         ("fn f() { paths.find(|path| path.exists()) }", 1),
         ("fn f() { paths.any(Path::exists) }", 1),
@@ -332,7 +317,6 @@ fn a_use_is_found_wherever_the_program_has_it() {
             "fn f() { #[cfg(test)] if let A = b {} else {}\n path.exists() }",
             2,
         ),
-        // A Mac does not compile it, but it is read there too.
         ("#[cfg(target_os = \"linux\")]\nfn f() { path.exists() }", 2),
         ("#[cfg(not(test))]\nfn f() { path.exists() }", 2),
         ("#[cfg(any(test, unix))]\nfn f() { path.exists() }", 2),

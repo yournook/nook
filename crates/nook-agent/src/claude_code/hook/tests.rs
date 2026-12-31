@@ -27,7 +27,6 @@ fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
     })
 }
 
-/// The arguments of the user that are left, and the settings that Claude Code gets.
 #[track_caller]
 fn settings(args: &[&str], worktree: &Path) -> (Vec<String>, Value) {
     let start = started(args, worktree).unwrap();
@@ -48,7 +47,7 @@ fn settings(args: &[&str], worktree: &Path) -> (Vec<String>, Value) {
     (others.collect(), serde_json::from_str(text).unwrap())
 }
 
-/// The hook of Nook. It has to block if it fails, and to name nook by its path.
+/// It has to block if it fails, and to name nook by its path.
 fn hook() -> Value {
     json!({ "matcher": "*", "hooks": [{
         "type": "command",
@@ -58,7 +57,7 @@ fn hook() -> Value {
     }] })
 }
 
-/// `hooks` with those that only tell Nook something. They must not block the agent.
+/// Those that only tell Nook something must not block the agent.
 fn with_reports(mut hooks: Value) -> Value {
     let mut report = hook();
     report.as_object_mut().unwrap().remove("matcher");

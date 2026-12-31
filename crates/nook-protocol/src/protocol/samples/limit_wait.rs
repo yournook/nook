@@ -1,5 +1,3 @@
-//! The examples of the messages of `limit_wait`.
-
 use crate::limit_wait::event;
 use crate::protocol::Request;
 use crate::protocol::samples::Samples;

@@ -1,5 +1,3 @@
-//! Files and directories that only their owner can access.
-
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -23,7 +21,7 @@ pub(crate) fn file() -> OpenOptions {
 }
 
 /// Writes through another file and a rename, so whoever reads `path`, also after a crash, finds all
-/// of the old contents or all of the new ones.
+/// of the old or all of the new contents.
 pub(crate) fn replace(path: &Path, contents: &[u8]) -> io::Result<()> {
     static WRITES: AtomicU64 = AtomicU64::new(0);
 
@@ -34,7 +32,7 @@ pub(crate) fn replace(path: &Path, contents: &[u8]) -> io::Result<()> {
         .and_then(|()| file.sync_all())
         .and_then(|()| fs::rename(&partial, path));
     if let Err(error) = written {
-        // For example on a full disk, where each attempt would leave another one.
+        // On a full disk, each attempt would leave another file.
         let _ = fs::remove_file(&partial);
         return Err(error);
     }

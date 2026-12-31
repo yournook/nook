@@ -152,14 +152,12 @@ fn a_task_says_whether_it_waits_for_what_nobody_does() {
         )
     );
 
-    // No task was given up.
     let task = waiting(&[], vec![blocker(5, BlockerStatus::NotPlanned)]);
     assert_eq!(
         waits_for_tasks(&task).as_deref(),
         Some("waits for #5 (closed as not planned) · needs you")
     );
 
-    // Somebody will close it.
     let task = waiting(&[], vec![blocker(6, BlockerStatus::Open)]);
     assert_eq!(
         waits_for_tasks(&task).as_deref(),

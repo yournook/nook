@@ -1,9 +1,5 @@
-//! The commits of a task and the patches of its files, for a client that shows
-//! them to a person.
-//!
-//! Everything is read from the objects of the repository, by the hashes that were
-//! recorded, so it is what was checked, also after the worktree is gone. For the
-//! patch that the gates get, see [`commit::run`](crate::run::commit::run).
+//! The commits and patches of a task, for a person. Everything is read by the hashes that were
+//! recorded, so it is what was checked, also after the worktree is gone.
 
 use std::path::Path;
 
@@ -12,14 +8,12 @@ use crate::repository::git::{PATCH_OPTIONS, PATCH_SETTINGS, Printed, git};
 
 pub use nook_protocol::commits::*;
 
-/// The most bytes that are read of a patch, or of the messages of all commits of a task, 64 MiB. A
-/// longer patch ends with [`CUT`].
+/// 64 MiB, the limit for a patch and for the messages of all commits of a task.
 const LIMIT: usize = 67_108_864;
 
 const CUT: &str = "\n[nook: the rest of this patch is not shown]\n";
 
-/// The commits that lead from `base_commit` to `commit`, the oldest first. A merge counts as one
-/// commit, without those that it brought in. `repo` is any path inside the repository.
+/// The oldest commit is first. A merge counts as one, without those that it brought in.
 pub(crate) fn list(repo: &Path, base_commit: &str, commit: &str) -> Result<Vec<TaskCommit>, Error> {
     list_up_to(LIMIT, repo, base_commit, commit)
 }
@@ -60,10 +54,9 @@ fn list_up_to(
         .collect())
 }
 
-/// What `commit` changed against its first parent: a line `<added>\t<deleted>\t<path>` for each
-/// file, an empty line, and the patch. A binary file has `-` for both counts and no lines in the
-/// patch. The attributes come from `base_commit`, so that the agent cannot hide the lines of a
-/// file.
+/// A line `<added>\t<deleted>\t<path>` for each file, an empty line, and the patch. A binary file
+/// has `-` for both counts. The attributes come from `base_commit`, so that the agent cannot hide
+/// the lines of a file.
 pub(crate) fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Result<Printed, Error> {
     let options = [
         "--root",
@@ -75,8 +68,6 @@ pub(crate) fn commit_patch(repo: &Path, base_commit: &str, commit: &str) -> Resu
     patch(repo, base_commit, &options)
 }
 
-/// Like [`commit_patch`], but only for the file `path` between `base_commit` and `commit`, without
-/// the counts.
 pub(crate) fn file_patch(
     repo: &Path,
     base_commit: &str,

@@ -28,7 +28,6 @@ fn logs() -> Vec<StepLog> {
     ]
 }
 
-/// The ID of the step whose log is chosen, or the error.
 fn chosen(logs: &[StepLog], step: &str, run: Option<u32>) -> Result<String, String> {
     let id = TaskId::new(7).expect("the ID is valid");
     choose(id, 3, logs, step, run)

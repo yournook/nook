@@ -1,9 +1,6 @@
-//! An issue on GitHub that the user opens from the note of an agent.
-//!
-//! The agent wrote the note, and the repository can be public. So Nook only drafts the
-//! issue. The user sees the repository, the title, and the whole text, can change both,
-//! and confirms. Exactly that is sent, and only then. One note gets one issue, whose
-//! number is recorded with the task.
+//! The agent wrote the note, and the repository can be public. So Nook only drafts the issue. The
+//! user sees the repository, the title, and the whole text, and confirms. Exactly that is sent, and
+//! only then. One note gets one issue.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -33,8 +30,8 @@ struct Opened {
     html_url: String,
 }
 
-/// Drafts an issue from the note of `run` of the task of `details`, or from its last note
-/// without an issue. The repository is the one that `repo` pushes to. Asks nobody.
+/// Takes the note of `run`, or the last one without an issue. The repository is the one that `repo`
+/// pushes to. Asks nobody.
 pub(crate) fn draft(
     repo: &Path,
     details: &TaskDetails,
@@ -70,8 +67,6 @@ pub(crate) fn draft(
     })
 }
 
-/// Opens the issue that the user confirmed, and records it with the task `id`, whose
-/// details are `details`.
 pub(crate) fn open(
     store: &mut EventStore,
     repo: &Path,
@@ -118,8 +113,8 @@ fn no_note(id: TaskId, run: Option<u32>) -> Error {
     Error::other(format!("the agent of task {id} left no note{run}"))
 }
 
-/// The run with the note of `run`, or the last one with a note that has no issue yet. A
-/// note with an issue gets no second one, and one that the agent can still replace gets none yet.
+/// If `run` is `None`, this is the last note without an issue. A note with an issue gets no second
+/// one, and one that the agent can still replace gets none yet.
 fn note_of(details: &TaskDetails, run: Option<u32>) -> Result<&AgentReport, Error> {
     let id = details.task.id;
     let mut with_note = details

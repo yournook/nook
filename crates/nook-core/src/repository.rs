@@ -1,6 +1,3 @@
-//! The repositories of the user: Git, GitHub, which projects are registered, and what differs in a
-//! worktree.
-
 pub(crate) mod bases;
 pub mod branch;
 pub mod changes;

@@ -13,9 +13,9 @@ use crate::system::error::describe;
 use crate::system::spawn;
 use crate::system::supervisor::{Spawned, Supervisor};
 
-/// Writes down what a process can see of how it was started, in the file that it gets first. The shell
-/// begins, because a program in Rust ignores SIGPIPE and opens each of the first three files if it is
-/// missing, and `look` of `nook-fakes` does the rest.
+/// Writes down what a process can see of how it was started, in the file that it gets first. The
+/// shell begins, because a program in Rust ignores SIGPIPE and opens each of the first three files
+/// if it is missing.
 const LOOKS: &str = r#"
 open=
 for file in 0 1 2; do
@@ -42,7 +42,6 @@ fn null() -> Output {
     Output::To([Stdio::null(), Stdio::null()])
 }
 
-/// `program` with the environment and the directory of a step.
 fn command(program: &str, args: &[&str], dir: &Path) -> Command {
     let mut command = Command::new(program);
     command.args(args).current_dir(dir).env_clear();
@@ -55,8 +54,7 @@ fn launch(command: &Command, output: Output) -> (Spawned, Launch) {
     launched.unwrap()
 }
 
-/// What [`LOOKS`] sees in `home`, once with the wait and once without. `start` starts it, and gets
-/// whether it waits.
+/// What [`LOOKS`] sees, once with the wait and once without. `start` gets whether it waits.
 async fn both(
     home: &TempHome,
     mut start: impl AsyncFnMut(Command, bool) -> (Spawned, Option<Launch>, Option<Pty>),
@@ -73,8 +71,8 @@ async fn both(
             assert!(matches!(launch.let_go().await.unwrap(), Launched::Runs));
         }
         let reads = async {
-            // On macOS, a program that a shell has become ends only once somebody has read what is on
-            // its terminal, such as the keys.
+            // On macOS, a program that a shell has become ends only once somebody has read what is
+            // on its terminal.
             if let Some(terminal) = &mut terminal {
                 let _ = tokio::io::copy(terminal, &mut tokio::io::sink()).await;
             }
@@ -112,7 +110,6 @@ async fn a_command_sees_nothing_of_the_wait() {
     assert!(waited.contains("\nterminal 0 0 0\n"), "{waited}");
 }
 
-/// Also gets the size and the input that came while it waited.
 #[tokio::test]
 async fn a_command_on_a_terminal_sees_nothing_of_the_wait() {
     let home = TempHome::new();
@@ -142,8 +139,6 @@ async fn a_command_on_a_terminal_sees_nothing_of_the_wait() {
     }
 }
 
-/// What `env` prints in `home` with `variables`, in the lines of each run: once with the wait in the
-/// program `nook` and once without.
 async fn environments(home: &TempHome, nook: PathBuf, variables: &[(&str, &str)]) -> [String; 2] {
     let mut printed = [const { String::new() }; 2];
     for (waits, printed) in [true, false].into_iter().zip(&mut printed) {
@@ -167,8 +162,8 @@ async fn environments(home: &TempHome, nook: PathBuf, variables: &[(&str, &str)]
     printed
 }
 
-/// Some variables let the system load a library into each program that starts. It can be one that
-/// the setup has yet to build, and it is code of the project.
+/// Some variables let the system load a library into each program that starts, which is code of the
+/// project.
 #[tokio::test]
 async fn the_variables_of_the_command_reach_the_command_and_not_nook() {
     let home = TempHome::new();
@@ -218,7 +213,6 @@ async fn a_process_that_gets_only_a_part_of_the_environment_never_runs_its_comma
     let whole = message(touch.as_std()).unwrap();
     for len in 0..whole.len() {
         let (process, launch) = launch(&touch, null());
-        // It is so little that there is room.
         rustix::io::write(&launch.socket, &whole[..len]).unwrap();
         drop(launch);
         assert_eq!(process.wait().await.unwrap().code(), Some(1), "{len}");
@@ -234,7 +228,6 @@ async fn a_process_that_is_not_let_go_ends_and_never_runs_its_command() {
     let (second, launch_second) = launch(&touch("second"), null());
     let second_id = second.pgid;
 
-    // The second process does not hold the socket of the first one.
     drop(launch_first);
     assert_eq!(first.wait().await.unwrap().code(), Some(1));
     assert!(!home.path().join("first").exists());
@@ -302,7 +295,6 @@ async fn a_command_does_not_start_without_the_program_that_waits() {
     );
 }
 
-/// As if `nook` was replaced by one that does not know how to wait, or by something else.
 #[tokio::test]
 async fn a_program_that_does_not_wait_does_not_pass_for_the_command() {
     let home = TempHome::new();
@@ -313,7 +305,6 @@ async fn a_program_that_does_not_wait_does_not_pass_for_the_command() {
     for (script, ended, asks) in [
         ("exit 0", "exited with code 0", replaced),
         ("exit 2", "exited with code 2", replaced),
-        // This says nothing about the program, because anybody can have sent the signal.
         ("kill -TERM $$", "was killed by signal 15", ""),
     ] {
         write_executable(&nook, &format!("#!/bin/sh\n{script}\n"));

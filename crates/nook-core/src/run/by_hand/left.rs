@@ -1,6 +1,4 @@
-//! Recording where a step of a run left the branch of its task.
-//!
-//! That is read as soon as the step and what it started are over, and before the end of the run is
+//! Recording where a step of a run left the branch of its task, before the end of the run is
 //! recorded. A person who sees that the task has ended can commit at once, and nobody could tell
 //! later that this commit is not from the run.
 
@@ -20,28 +18,25 @@ use crate::run::recovery::ensure_over;
 use crate::system::error::describe;
 use crate::system::supervisor::ProcessGroup;
 
-/// How long the end of a run waits for this. The disk of the repository can be away.
+/// The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// Records where the branch of the task `id` of the repository `repo` is, unless that is known
-/// since the last step. If this fails, it is only logged: nobody can tell then who made a commit.
+/// If this fails, it is only logged: nobody can tell then who made a commit on the branch.
 pub(crate) async fn note(store: &mut EventStore, repo: &Path, id: TaskId) {
     look_within(PATIENCE, store, repo, id, true)
         .record(store)
         .await;
 }
 
-/// Begins to read where the branch of the task `id` of the repository `repo` is, unless that is
-/// known since the last step. Whatever a person commits after that is not from the step, also if
-/// the end of the step has to be settled or kept before this is [recorded](Looking::record).
+/// Whatever a person commits after this began is not from the step, also if the end of the step has
+/// to be settled or kept before this is [recorded](Looking::record).
 ///
-/// This is for the end of a step that had no terminal.
+/// Only for the end of a step that had no terminal.
 pub(crate) fn look(store: &EventStore, repo: &Path, id: TaskId) -> Looking {
     look_within(PATIENCE, store, repo, id, false)
 }
 
-/// Like [`look`], but [records](Looking::record) nothing after `limit`. `had_terminal` is whether
-/// the last step can have been on a terminal.
+/// Like [`look`], but [records](Looking::record) nothing after `limit`.
 pub(crate) fn look_within(
     limit: Duration,
     store: &EventStore,
@@ -66,7 +61,6 @@ pub(crate) struct Looking {
 
 #[derive(Debug)]
 struct Looked {
-    /// The last change of the state of the task before the look.
     state_event: u64,
     left: JoinHandle<Result<Option<BranchLeft>, Error>>,
 }
@@ -103,14 +97,13 @@ fn begin(
     }
     let (task, repo) = (store.task(id)?, repo.to_owned());
     let state_event = task.state_event;
-    // Those of earlier runs too, which can have ended since.
+    // What earlier runs left can have ended since.
     let left_runs = RecordedLeft::of_task(store, id)?;
     let left = tokio::spawn(async move {
         let left_runs = left_runs.may_still_run(&task).await?;
         let looked = spawn_blocking(move || {
             let started = history.process_group.clone();
-            // Without a terminal, a step has no session with other groups, for which all processes
-            // would have to be listed.
+            // Without a terminal, a step has no session with other groups.
             let is_gone = |started: &ProcessGroupStarted| {
                 ProcessGroup::orphan(started.pgid).is_none_or(|group| group.is_gone())
             };
@@ -123,7 +116,7 @@ fn begin(
     Ok(Some(Looked { state_event, left }))
 }
 
-/// `None` if the run of `task` did not get as far as making its branch.
+/// `None` if the run made no branch.
 pub(crate) fn now(repo: &Path, task: &Task, is_quiet: bool) -> Result<Option<BranchLeft>, Error> {
     match resolve_branch(repo, &task.branch) {
         Err(Error::BranchNotFound { .. }) => Ok(None),
@@ -131,8 +124,7 @@ pub(crate) fn now(repo: &Path, task: &Task, is_quiet: bool) -> Result<Option<Bra
     }
 }
 
-/// Records where a run `left` the branch of the task `id`, unless its state has changed since
-/// `state_event`.
+/// Records nothing if the state of the task has changed since `state_event`.
 pub(crate) fn record(
     store: &mut EventStore,
     id: TaskId,

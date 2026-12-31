@@ -1,5 +1,3 @@
-//! Exclusive checks of the tasks of two projects, which wait for each other.
-
 use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,21 +18,17 @@ use crate::system::exclusive::Place;
 use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
 
-/// A task, as its project and its ID.
 type Key = (&'static str, u64);
 
-/// The projects `app` and `web`. Each has the check `quick` and then the exclusive
-/// check `heavy`, which runs until the test lets it exit, and fails with code 9 if
-/// another one runs.
+/// `heavy` runs until the test lets it exit, and fails with code 9 if another one runs.
 ///
-/// `heavy` leaves nothing behind wherever a signal stops it. It sets its traps before
-/// anything else. The shell itself creates `runs` (no child process that a signal could
-/// end halfway) and writes its own PID into it, and the trap removes `runs` only if that
-/// PID is in it.
+/// It leaves nothing behind wherever a signal stops it. It sets its traps before anything else. The
+/// shell itself creates `runs`, because a signal could end a child process halfway, and the trap
+/// removes `runs` only if the PID of the shell is in it.
 ///
 /// SIGTERM can also come after the shell has forked and before the child has become another
-/// program. The child then loses it and goes on, and the shell waits for it until both get
-/// SIGKILL. So a `runs` whose owner is gone does not count.
+/// program. The child then loses it and goes on, and the shell waits for it until both get SIGKILL.
+/// So a `runs` whose owner is gone does not count.
 struct Fixture {
     home: TempHome,
     nook: NookDir,
@@ -90,13 +84,11 @@ impl Fixture {
         }
     }
 
-    /// Takes a place in the line, as a check of the task `key` does.
     fn join(&self, (project, id): Key) -> Place {
         let line = &self.scheduler.0.line;
         line.join(named((project, id)))
     }
 
-    /// Starts the next task of the project of `key`, which gets the ID of `key`.
     async fn start(&self, key: Key) {
         let (project, id) = named(key);
         let prompt = "a prompt".to_owned();
@@ -106,7 +98,6 @@ impl Fixture {
         assert_eq!(request.await.unwrap().id, id);
     }
 
-    /// Lets `heavy` of the task `key` exit with `code`.
     fn release(&self, (project, id): Key, code: u8) {
         let file = self.home.path().join(format!("{project}-{id}"));
         fs::write(file, code.to_string()).unwrap();
@@ -118,7 +109,6 @@ impl Fixture {
         store.task(id).unwrap()
     }
 
-    /// What was recorded about the checks of the task `key`.
     fn checks(&self, key: Key) -> Vec<String> {
         let (project, id) = named(key);
         let store = EventStore::open(&self.nook, &project).unwrap();
@@ -137,7 +127,6 @@ impl Fixture {
             .collect()
     }
 
-    /// The checks of the task `key` that have no result.
     fn unfinished(&self, key: Key) -> Vec<(String, UnfinishedState)> {
         let (project, id) = named(key);
         let store = EventStore::open(&self.nook, &project).unwrap();
@@ -147,14 +136,12 @@ impl Fixture {
         checks.map(|check| (check.name, check.state)).collect()
     }
 
-    /// Whether the details of the task `key` tell what runs, as `nook status` shows it.
     async fn has_activity(&self, key: Key) -> bool {
         let (project, id) = named(key);
         let details = self.scheduler.task_details(&project, id).await.unwrap();
         details.task.activity.is_some()
     }
 
-    /// Waits until `last` is the last thing that was recorded about the checks of `key`.
     async fn until(&self, key: Key, last: &str) {
         let mut recorded = self.scheduler.0.stores.subscribe(&named(key).0);
         let reached = async {
@@ -166,7 +153,6 @@ impl Fixture {
         assert!(in_time, "{key:?}, not {last:?}: {:?}", self.checks(key));
     }
 
-    /// The state in which the task `key` ends.
     async fn end(&self, key: Key) -> TaskState {
         let (project, id) = named(key);
         let end = self.scheduler.wait(&project, id);
@@ -186,7 +172,6 @@ fn named((project, id): Key) -> (ProjectName, TaskId) {
     (project.parse().unwrap(), TaskId::new(id).unwrap())
 }
 
-/// What every task here records before `heavy`.
 const QUICK: [&str; 2] = ["quick starts", "quick passed"];
 
 #[tokio::test]
@@ -200,11 +185,9 @@ async fn exclusive_checks_of_all_projects_run_one_at_a_time_in_the_order_they_ca
     fixture.start(third).await;
     fixture.until(third, "heavy waits for task 1").await;
 
-    // A check that waits does nothing yet.
     assert!(fixture.has_activity(first).await);
     assert!(!fixture.has_activity(second).await);
 
-    // The other check did not wait, and the task is still Verifying.
     for (key, waits) in [
         (second, "heavy waits for task 1 of app"),
         (third, "heavy waits for task 1"),
@@ -227,8 +210,8 @@ async fn exclusive_checks_of_all_projects_run_one_at_a_time_in_the_order_they_ca
 const FIRST: Key = ("app", 1);
 const SECOND: Key = ("web", 1);
 
-/// Two tasks whose `heavy` waits until the returned place is dropped, the first of them
-/// in front. `limit` is the timeout of the first one.
+/// The `heavy` of both waits until the returned place is dropped. `limit` is the timeout of the
+/// first one.
 async fn two_that_wait(limit: &str) -> (Fixture, Place) {
     let fixture = Fixture::new(limit);
     let place = fixture.join(("app", 9));
@@ -239,8 +222,6 @@ async fn two_that_wait(limit: &str) -> (Fixture, Place) {
     (fixture, place)
 }
 
-/// Checks that the first of the two ends in `state`, with `last` as the last thing
-/// recorded about its checks, and that `heavy` of the second one then runs.
 async fn the_next_one_runs(fixture: &Fixture, last: &str, state: TaskState) {
     assert_eq!(fixture.end(FIRST).await, state);
     assert_eq!(fixture.checks(FIRST).last().unwrap(), last);
@@ -277,7 +258,6 @@ async fn the_next_exclusive_check_runs_after_one_that_was_stopped() {
 #[tokio::test]
 async fn the_next_exclusive_check_runs_after_one_that_could_not_start() {
     let (fixture, place) = two_that_wait("60s").await;
-    // No check starts in a worktree that does not match the commit.
     fs::write(fixture.task(FIRST).worktree.join("new"), "").unwrap();
     drop(place);
     the_next_one_runs(&fixture, "heavy waits for task 9", TaskState::Error).await;
@@ -320,7 +300,6 @@ async fn a_task_that_is_stopped_while_it_waits_never_starts_its_check() {
     assert_eq!(stopped.state, TaskState::Error);
     assert_eq!(stopped.waiting_check, None);
 
-    // The check that runs goes on, and so does the wait of the other task.
     assert_eq!(fixture.task(first).state, TaskState::Verifying);
     let waits = [&QUICK[..], &["heavy waits for task 1"]].concat();
     assert_eq!(fixture.checks(third), waits);
@@ -361,7 +340,6 @@ async fn the_names_of_the_gates_stay_those_of_the_run_when_nook_toml_changes() {
         ]
     );
 
-    // A task that starts now has the new gates.
     fixture.start(second).await;
     assert_eq!(fixture.end(second).await, TaskState::NeedsReview);
     assert_eq!(fixture.checks(second), ["other starts", "other passed"]);

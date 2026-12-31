@@ -1,6 +1,4 @@
-//! The lines of the file with the operations of one run of an agent.
-//!
-//! Each line is JSON.
+//! The lines of the file with the operations of one run of an agent, each in JSON.
 
 use std::collections::HashMap;
 use std::io::{self, BufRead as _, BufReader, Read};
@@ -15,7 +13,6 @@ use crate::event::unix_millis;
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Line {
     Operation(LoggedOperation),
-    /// How the operation with this `call` ended.
     Ended {
         run: u32,
         #[serde(rename = "at_ms", with = "unix_millis")]
@@ -30,7 +27,7 @@ pub enum Line {
 }
 
 impl Line {
-    /// Reads a line, or `None` if it is not whole, which a full disk can leave.
+    /// This is `None` if the line is not whole, which a full disk can leave.
     #[must_use]
     pub fn read(line: &[u8]) -> Option<Self> {
         serde_json::from_slice(line).ok()
@@ -40,11 +37,11 @@ impl Line {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoggedOperation {
     pub run: u32,
-    /// Its place among the operations of the run, counted from 1.
+    /// In the run, counted from 1.
     pub number: usize,
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// The ID that the agent gives the operation.
+    /// The agent chooses it.
     pub call: Option<String>,
     /// What Nook [keeps](Operation::to_keep) of it.
     pub operation: Operation,
@@ -59,11 +56,10 @@ pub struct LoggedOperation {
 pub struct LoggedOperations {
     /// In the order in which the agent asked.
     pub operations: Vec<LoggedOperation>,
-    /// Whether there were more than fit.
     pub is_cut: bool,
 }
 
-/// Reads the operations in `file`. A line that is not whole is left out.
+/// A line that is not whole is left out.
 pub fn read(file: impl Read) -> io::Result<LoggedOperations> {
     let mut logged = LoggedOperations::default();
     let mut calls = HashMap::new();

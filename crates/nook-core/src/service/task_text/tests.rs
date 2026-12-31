@@ -5,7 +5,7 @@ use nook_test_support::TempHome;
 use super::{PIECE, Text};
 use crate::service::protocol::Response;
 
-/// The pieces that are left of `text`: whether it restarts, and how long it is.
+/// Each piece is whether it restarts, and how long it is.
 fn pieces(mut text: Text) -> Vec<(bool, usize)> {
     let mut pieces = Vec::new();
     loop {
@@ -36,7 +36,6 @@ fn a_long_text_comes_in_pieces_and_the_last_one_is_shorter() {
     assert_eq!(of(2 * whole, 2 * whole + 3), [(false, 3)]);
     assert_eq!(of(2 * whole, whole), [(false, 0)], "it is over the limit");
     assert_eq!(of(2 * whole + 10, u64::MAX), [(false, 0)]);
-    // The client has more than there is.
     assert_eq!(of(2 * whole + 11, whole + 1), [(true, PIECE), (false, 1)]);
 }
 

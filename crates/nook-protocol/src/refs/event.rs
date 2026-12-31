@@ -1,65 +1,54 @@
-//! What is recorded about changed refs.
-
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::RefsChanged`](crate::event::Event::RefsChanged). Refs other than the task
-/// branch, or shared Git settings, changed while the agent or the checks ran.
+/// Refs other than the task branch, or shared Git settings, changed while the agent or the checks
+/// ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefsChanged {
-    /// Every changed ref that a person has to look at, ordered by name.
+    /// Those that a person has to look at, ordered by name.
     pub changes: Vec<RefChange>,
-    /// The branches that only moved forward to what the remote has, ordered by name. They are
-    /// no signal. In an event, this or `changes` has something.
+    /// Those that only moved forward to what the remote has, ordered by name. They are no signal.
+    /// In an event, this or `changes` has something.
     pub pulled: Vec<RefChange>,
-    /// What Nook heard of the agent of the run.
     pub heard: HeardOfRefs,
 }
 
-/// Whether an agent told Nook of an operation that can change a branch or a tag. What a script
-/// or a program does when it runs is not heard.
+/// What a script or a program does when it runs is not heard.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HeardOfRefs {
     Change,
     NoChange,
-    /// Nook does not know what it did, because it has no kind or said nothing.
+    /// Nook does not know, because the agent has no kind or said nothing.
     #[default]
     Nothing,
 }
 
-/// What the refs and the Git settings were before the agent or the checks of a run started,
-/// for a daemon that starts after the one that ran it stopped, so that it can compare them as
-/// that one would have. It is no event: the store keeps it
-/// until the run ends.
+/// What the refs and the Git settings were before the agent or the checks of a run started, so that
+/// a daemon that starts later can compare them. It is no event: the store keeps it until the run
+/// ends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RefsRead {
-    /// The last event that was recorded when the tasks were read, which tells the states
-    /// they had then.
+    /// The last event when the tasks were read, which tells the states they had then.
     pub as_of: u64,
-    /// What each ref held, by its full name, and the default branch, as in [`RefChange`].
+    /// By the full name, also the default branch, as in [`RefChange`].
     pub refs: BTreeMap<String, String>,
-    /// Each setting, by a name without logins, with a hash of its value.
+    /// By a name without logins, with a hash of its value.
     pub settings: BTreeMap<String, String>,
 }
 
-/// One branch or tag in [`RefsChanged`], or one Git setting that every task of
-/// the repository shares or that only the worktree of the task has.
-///
-/// A ref holds the hash of a commit, or of the tag object for an annotated tag.
-/// A symbolic ref holds `ref: ` and the name of the ref it points to. A setting
-/// holds a hash of its value, because the value can be a secret.
+/// A ref holds the hash of a commit, or of the tag object for an annotated tag. A symbolic ref
+/// holds `ref: ` and the name of the ref it points to. A setting holds a hash of its value, because
+/// the value can be a secret.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RefChange {
-    /// The full name, such as `refs/heads/main`. The name of a setting does not
-    /// start with `refs/`.
+    /// The full name, such as `refs/heads/main`. That of a setting does not start with `refs/`.
     pub name: String,
-    /// What the ref held before the agent started, or `None` if it did not
-    /// exist.
+    /// Before the agent started, or `None` if the ref did not exist.
     pub old: Option<String>,
-    /// What the ref held after the agent ended, or `None` if it was deleted.
+    /// After the agent ended, or `None` if the ref was deleted.
     pub new: Option<String>,
 }
 

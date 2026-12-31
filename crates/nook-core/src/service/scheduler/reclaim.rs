@@ -1,7 +1,5 @@
-//! Removing build output that no task needs any more, before the worktrees go.
-//!
-//! Which directories count is `worktree.reclaim` of the `nook.toml`. The next run makes them
-//! again. The branch, the commits, and everything that Git does not ignore stay.
+//! The directories are those in `worktree.reclaim` of the `nook.toml`. The next run makes them
+//! again. What Git does not ignore stays.
 
 #[cfg(test)]
 mod tests;
@@ -34,19 +32,17 @@ const AFTER_PASSED: Duration = Duration::from_hours(1);
 /// The same for a task that waits for a decision or failed. A person often goes on with it.
 const AFTER_OTHERS: Duration = Duration::from_hours(24);
 
-/// A task whose output nobody uses now.
 #[derive(Debug)]
 struct Idle {
-    /// Whose output goes first if the disk is full. The lowest is the first.
+    /// The lowest group goes first if the disk is full.
     group: u8,
-    /// When its last step ended.
     since: SystemTime,
     project: ProjectName,
     id: TaskId,
 }
 
 impl Idle {
-    /// Whether the output counts as unused at `now`, also with enough room on the disk.
+    /// Output can be unused also with enough room on the disk.
     fn is_unused(&self, now: SystemTime) -> bool {
         let limit = if self.group == 0 {
             AFTER_PASSED
@@ -59,8 +55,8 @@ impl Idle {
     }
 }
 
-/// The group of a task in `state` in [`Idle::group`], or `None` if its output has to stay. A
-/// task that is in a conversation, or whose pull request is being fixed, is queued or active.
+/// The groups are those of [`Idle::group`]. `None` if the output has to stay. A task that is in a
+/// conversation, or whose pull request is being fixed, is queued or active.
 fn group(state: TaskState) -> Option<u8> {
     match state {
         TaskState::Passed => Some(0),
@@ -77,8 +73,7 @@ fn group(state: TaskState) -> Option<u8> {
     }
 }
 
-/// When the last step of `task` ended. A decision of the user is no step, so approving a task
-/// does not count.
+/// A decision of the user is no step.
 fn idle_since(store: &EventStore, task: &Task) -> Result<SystemTime, Error> {
     let events = store.events(task.id)?;
     let ended = events.iter().rev().find(|recorded| {
@@ -89,12 +84,10 @@ fn idle_since(store: &EventStore, task: &Task) -> Result<SystemTime, Error> {
 }
 
 impl Scheduler {
-    /// Removes output that counts as unused by the `clock`, now and then again each time
-    /// `interval` has passed.
+    /// Looks now and each time `interval` has passed.
     pub(crate) async fn reclaim_unused(self, interval: Duration, clock: fn() -> SystemTime) {
         loop {
             let this = self.clone();
-            // A panic is already reported by the panic hook.
             let _ = spawn_blocking(move || this.reclaim_unused_at(clock())).await;
             sleep(interval).await;
         }
@@ -108,12 +101,9 @@ impl Scheduler {
         }
     }
 
-    /// Removes the output of tasks that nobody uses now, however long ago their last step
-    /// ended, until `is_enough` says so. The tasks that passed come first, then those that
-    /// failed, and then those that wait for a decision, and the oldest first in each group.
-    ///
-    /// This is for a disk that is almost full while a task waits for room. It must be called
-    /// where it may block.
+    /// It does not matter how long ago the last step of a task ended: this is for a disk that is
+    /// almost full while a task waits for room. The order is that of the groups, and the oldest
+    /// first in each. It must be called where it may block.
     pub fn reclaim_until(&self, mut is_enough: impl FnMut() -> bool) {
         for idle in self.idle_tasks() {
             // Output that somebody can still use must not go for space that is about to be free.
@@ -138,8 +128,6 @@ impl Scheduler {
         }
     }
 
-    /// The tasks of every project that nobody uses now, in the order of
-    /// [`reclaim_until`](Self::reclaim_until).
     fn idle_tasks(&self) -> Vec<Idle> {
         let registry = Registry::load(&self.0.nook).unwrap_or_else(|error| {
             tracing::error!(error = describe(&error), "could not read the projects");
@@ -183,8 +171,8 @@ impl Scheduler {
         idle.collect()
     }
 
-    /// Removes the output of task `id` that the next run makes again, unless somebody has gone
-    /// on with the task meanwhile. Returns the directories that are gone.
+    /// Does nothing if somebody has gone on with the task meanwhile. Returns the directories that
+    /// are gone.
     pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
@@ -197,8 +185,8 @@ impl Scheduler {
         }
         let history = store.history(id)?;
         let (settings, kept) = settings_and_kept(&history, &loaded.config);
-        // Until the worktree is made, somebody else can have a directory with its path. Then the
-        // task ends before it has one. A person can also have removed it.
+        // Until the worktree is made, somebody else can have a directory with its path. A person
+        // can also have removed it.
         let has_worktree = history.has_recorded_worktree() && task.worktree.is_dir();
         // An agent can have changed which repository the worktree says it is of.
         let index = nook.task_index(project, id);
@@ -255,8 +243,8 @@ impl Scheduler {
     }
 }
 
-/// The settings with which the worktree was prepared, which are those of the first run, and the
-/// paths that Nook put there and that nothing makes again.
+/// The settings are those of the first run, which prepared the worktree. The paths are those that
+/// Nook put there and that nothing makes again.
 fn settings_and_kept<'a>(history: &'a History, config: &'a Config) -> (&'a Worktree, Vec<PathBuf>) {
     let settings = history.worktree().unwrap_or(&config.worktree);
     let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
@@ -267,8 +255,8 @@ fn settings_and_kept<'a>(history: &'a History, config: &'a Config) -> (&'a Workt
     (settings, kept)
 }
 
-/// Writes to the file `note` that the setup has to run again, because `dir` goes. Nook cannot
-/// know what the setup has made, so this is written for every directory.
+/// The note says that the setup has to run again. Nook cannot know what it has made, so this is
+/// written for every directory.
 fn note_setup(note: &Path, dir: &Path) -> Result<(), Error> {
     let why = format!("nook removes {}\n", dir.display());
     private::replace(note, why.as_bytes())

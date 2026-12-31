@@ -35,7 +35,6 @@ fn the_agent_of_a_task_is_that_of_its_last_run_that_has_one() {
         (fails(), "second"),
         (Event::StateChanged(retry), "third"),
         (fails(), "third"),
-        // The checks alone have no agent.
         (
             Event::StateChanged(step(TaskState::Error, Trigger::Recheck)),
             "third",
@@ -48,7 +47,6 @@ fn the_agent_of_a_task_is_that_of_its_last_run_that_has_one() {
         let recorded = recorded(so_far.clone());
         task = Task::after(task, recorded.last().unwrap());
         assert_eq!(task.as_ref().unwrap().agent.as_deref(), Some(agent));
-        // The history says the same.
         assert_eq!(History::read(recorded).agent(), Some(agent));
     }
 }

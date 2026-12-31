@@ -1,5 +1,3 @@
-//! The rules hold for the queue of the event store.
-
 use std::num::NonZeroUsize;
 
 use nook_protocol::event::{CheckStarted, Event, Retry, StateChanged, TaskCreated};
@@ -18,14 +16,11 @@ use crate::records::task::TaskState::{
 };
 use crate::records::transition::Trigger;
 
-/// What starts and what waits as the event store decides it for the scheduler, with the agents
-/// and the gates played by the test.
+/// The event store decides, and the test plays the agents and the gates.
 struct Queue {
     store: EventStore,
     limits: Limits,
-    /// The last event that was read.
     seq: u64,
-    /// Whether each task was created as a conversation, and whether its last run is one.
     talks: Vec<(bool, bool)>,
     fixture: Fixture,
 }
@@ -50,7 +45,6 @@ impl Queue {
         };
         let store = &mut self.store;
         let made = store.request_task(&self.limits, conversation, &after, &[], created);
-        // It cannot need itself or a task that does not exist yet.
         let is_possible = after.iter().all(|&on| on < id_of(self.talks.len()));
         // A conversation waits for nothing but the tasks that it needs, so it would start.
         let is_met = |&on: &TaskId| self.store.task(on).is_ok_and(|task| task.state.is_done());
@@ -65,8 +59,6 @@ impl Queue {
         self.store.stop().unwrap().is_some()
     }
 
-    /// Starts the gates of the tasks that are Verifying, as the runs of them try to. One run
-    /// has one gate.
     fn start_gates(&mut self) {
         for task in 0..self.talks.len() {
             let id = id_of(task);
@@ -83,7 +75,6 @@ impl Queue {
         }
     }
 
-    /// Makes the first of the changes that is possible, and returns whether one is.
     fn change(&mut self, task: usize, triggers: &[Trigger]) -> bool {
         let id = id_of(task);
         let Ok(task) = self.store.task(id) else {
@@ -111,7 +102,6 @@ impl Queue {
         };
         let (id, store) = (id_of(task), &mut self.store);
         let asked = store.request_retry(id, Vec::new(), &self.limits, talks, change);
-        // Another task is queued in a stopped project, unless it waits for others.
         let is_refused = asked.is_err() && talks && self.is_stopped();
         let can_retry = matches!(state, Failed | Error | Dropped) && !is_refused;
         assert_eq!(asked.is_ok(), can_retry, "{asked:?}");
@@ -153,13 +143,12 @@ impl Queue {
         }
     }
 
-    /// Starts only the gates again, with `trigger`: a recheck or an update.
+    /// The checks run again with a recheck or an update.
     fn check_again(&mut self, task: usize, trigger: Trigger) {
         let Ok(state) = self.store.task(id_of(task)).map(|task| task.state) else {
             return;
         };
         if let Ok(change) = StateChanged::new(state, trigger, "again".to_owned()) {
-            // It is refused if every slot is in use.
             let store = &mut self.store;
             let asked = store.change_state_in_slot(id_of(task), Vec::new(), change, &self.limits);
             if asked.is_ok() {
@@ -168,7 +157,7 @@ impl Queue {
         }
     }
 
-    /// Returns `fact` if the change was made, which it is only while the task waits to start.
+    /// Only a task that waits to start is changed.
     fn reschedule(&mut self, task: usize, change: &Reschedule, fact: Fact) -> Option<Fact> {
         let before = self.store.task(id_of(task)).ok()?;
         let after = self.store.reschedule(before.id, change).ok()?;
@@ -176,7 +165,6 @@ impl Queue {
         (before.after != after.after).then_some(fact)
     }
 
-    /// Ends what ran in the daemon that crashed, as the next one does.
     fn restart(&mut self) {
         self.store = self.fixture.open();
         for task in 0..self.talks.len() {
@@ -215,7 +203,6 @@ fn index_of(id: TaskId) -> usize {
     usize::try_from(id.get()).unwrap() - 1
 }
 
-/// What the agent runs with again, in a conversation or not.
 fn again(talks: bool) -> Retry {
     Retry {
         prompt: None,
@@ -227,7 +214,6 @@ fn again(talks: bool) -> Retry {
 
 impl Subject for Queue {
     fn act(&mut self, action: &Action) -> Vec<Fact> {
-        // What no event of a task says to the rules. It happens before the rest.
         let mut changed = None;
         match *action {
             Action::Create {
@@ -311,8 +297,6 @@ proptest! {
     }
 }
 
-/// Neither its agent nor its gates take the slot that another task needs, but a recheck or
-/// an update of it does, because nobody talks in those.
 #[test]
 fn a_conversation_neither_waits_for_a_slot_nor_takes_one() {
     let mut queue = Queue::new(1);
@@ -330,7 +314,6 @@ fn a_conversation_neither_waits_for_a_slot_nor_takes_one() {
     assert_eq!(states(create(false)), [Preparing, Preparing, Queued]);
     states(Action::GoOn(1));
     assert_eq!(states(Action::GoOn(1)), [Preparing, Verifying, Queued]);
-    // The gates of the conversation go on while another task gets the slot.
     assert_eq!(states(Action::Fail(0)), [Error, Verifying, Preparing]);
     assert_eq!(states(Action::Fail(1)), [Error, Failed, Preparing]);
     assert_eq!(states(Action::Update(1)), [Error, Failed, Preparing]);

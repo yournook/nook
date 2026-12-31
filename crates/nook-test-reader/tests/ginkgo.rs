@@ -1,8 +1,5 @@
-//! What is found in the test files of Go that use Ginkgo and Gomega.
-
 use nook_test_reader::{Test, Tests, language_of};
 
-/// What is in a file of the package `a` with `code` on its second line.
 #[track_caller]
 fn read(code: &str) -> Tests {
     let language = language_of("a_test.go").expect("Go is known");
@@ -11,14 +8,12 @@ fn read(code: &str) -> Tests {
         .expect(code)
 }
 
-/// The names of the tests in a file with `code`.
 #[track_caller]
 fn names(code: &str) -> Vec<String> {
     let tests = read(code).all.into_iter();
     tests.map(|test| test.name).collect()
 }
 
-/// The first test in a file with only `spec`.
 #[track_caller]
 fn spec(spec: &str) -> Test {
     let mut tests = read(&format!("var _ = {spec}")).all;
@@ -26,7 +21,6 @@ fn spec(spec: &str) -> Test {
     tests.remove(0)
 }
 
-/// The names of what is focused in a file with only `spec`.
 #[track_caller]
 fn focused(spec: &str) -> Vec<String> {
     let focused = read(&format!("var _ = {spec}")).focused.into_iter();
@@ -221,7 +215,6 @@ fn the_assertions_of_gomega_and_ginkgo_are_counted() {
         ("By(\"b\", func() { Expect(a).To(b) })", 1),
         ("Fail(\"a\"); ginkgo.Fail(\"a\")", 2),
         ("assert.Equal(GinkgoT(), a, b)", 1),
-        // These check nothing.
         ("Expect(a); Ω(a); Eventually(f)", 0),
         ("mail.New(a).To(b); a.To(b); To(b); f(a).Should(b)", 0),
         ("// Expect(a).To(b)", 0),

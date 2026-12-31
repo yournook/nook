@@ -7,7 +7,6 @@ use crate::records::config;
 use crate::records::config::{ConfigFile, Settings};
 use crate::run::retry::rule::{Failure, RetryRule};
 
-/// The rule for these lines of the `[retry]` of `~/.nook/nook.toml` and of the project.
 fn rule(home: &str, project: &str) -> RetryRule {
     let read = |file, lines: &str| Settings::parse(file, &format!("[retry]\n{lines}")).unwrap();
     let home = read(ConfigFile::Home, home);

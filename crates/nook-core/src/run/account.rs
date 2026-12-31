@@ -1,21 +1,12 @@
-//! The accounts with which the agents of one kind work.
-//!
-//! An agent keeps its login in a directory, its home ([`Login`]). nook gives each further account a
-//! home below `~/.nook/accounts` and names it to the agent when it starts one. It never opens a
-//! login: only the agent signs in and out. The home that the agent finds by itself is the account
-//! `default`. nook then names no home, because on macOS the agent looks for the login of a named
-//! home in another place, also if it is the same directory.
+//! An agent keeps its login in a directory, its home ([`Login`]). nook never opens a login: only
+//! the agent signs in and out. For the account `default` nook names no home, because on macOS the
+//! agent looks for the login of a named home in another place, also if it is the same directory.
 //!
 //! Not every version of an agent and not all of its arguments keep to the home that is named, so
 //! whoever starts one with a further account asks [`InUse::check`] first.
 //!
-//! `~/.nook/accounts.toml` has the names and which account new agents use. The daemon alone changes
-//! it, and reads it again each time. An account that is being added or removed is marked there
-//! until that is over, so that the next daemon can finish what a killed one began.
-//!
-//! Everything that starts an agent asks [`Accounts::begin`] first. What it returns also keeps the
-//! account from being removed until the agent has ended. While the account is being removed, the
-//! start waits, because the account stays if its agent cannot sign out.
+//! Everything that starts an agent asks [`Accounts::begin`] first, which also keeps the account
+//! from being removed until the agent has ended.
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -51,12 +42,10 @@ pub mod list;
 mod program;
 pub(crate) mod sign_in;
 
-/// How long a client waits while nook reads the settings of every project.
 const LOOK_LIMIT: Duration = Duration::from_secs(2);
 
 const QUESTION_POLL: Duration = Duration::from_millis(10);
 
-/// Clones share them.
 #[derive(Debug, Clone)]
 pub struct Accounts(Arc<Inner>);
 
@@ -64,16 +53,14 @@ pub struct Accounts(Arc<Inner>);
 struct Inner {
     nook: NookDir,
     environment: Environment,
-    /// One entry for each agent that runs, and for each question about the usage. Locked also while
-    /// the file is read and changed, so that no agent starts with an account that is just being
-    /// removed.
+    /// Locked also while the file is read and changed, so that no agent starts with an account that
+    /// is just being removed.
     uses: Mutex<Uses>,
     list: watch::Sender<AccountList>,
     /// How often somebody wanted nook to [look again](Accounts::look_again_in_time).
     wanted: AtomicU64,
-    /// Held by the only thread that looks.
     looking: Mutex<()>,
-    /// Up to which of `wanted` the last look counts, and why it failed, if it did.
+    /// Up to which of `wanted` the last look counts, and why it failed.
     looked: watch::Sender<(u64, Option<String>)>,
 }
 
@@ -90,26 +77,21 @@ enum Purpose {
 pub(crate) struct InUse {
     accounts: Accounts,
     own: (AccountKey, Purpose),
-    /// What to record about the run. `None` for [`DEFAULT`].
     pub(crate) used: Option<AccountUsed>,
-    /// `None` for [`DEFAULT`].
     pub(crate) home: Option<Home>,
-    /// Empty for [`DEFAULT`].
     pub(crate) variables: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Home {
     pub(crate) own: PathBuf,
-    /// That of the account [`DEFAULT`], which is closed to the agent apart from what is shared.
+    /// The home of [`DEFAULT`], closed to the agent apart from what is shared.
     pub(crate) default: PathBuf,
-    /// The names of what both homes have.
     pub(crate) shared: &'static [&'static str],
 }
 
 impl InUse {
-    /// The variables of the user, before the `[env]` of a project, unless this is [`DEFAULT`],
-    /// which is their own account.
+    /// The variables of the user, without the `[env]` of a project. `None` for [`DEFAULT`].
     pub(crate) fn of_user(&self) -> Option<&BTreeMap<OsString, OsString>> {
         let added = self.used.as_ref();
         added.map(|_| self.accounts.0.environment.variables())
@@ -124,8 +106,7 @@ impl Drop for InUse {
     }
 }
 
-/// An account that is being added or removed until this is dropped. Clients see it then only if it
-/// can be used, and otherwise as one that is left over.
+/// An account that is being added or removed until this is dropped.
 #[derive(Debug)]
 pub(crate) struct Changing {
     accounts: Accounts,
@@ -140,7 +121,6 @@ impl Drop for Changing {
     }
 }
 
-/// Takes one entry `own` out of `uses`.
 fn forget(uses: &mut Uses, own: (AccountKey, Purpose)) {
     if let Some(index) = uses.iter().position(|it| *it == own) {
         uses.swap_remove(index);
@@ -149,26 +129,21 @@ fn forget(uses: &mut Uses, own: (AccountKey, Purpose)) {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Wanted<'a> {
-    /// For a new conversation.
     Chosen,
-    /// The one in which this conversation began.
     Of(&'a Conversation),
 }
 
-/// What is true of an account that a person has added.
 #[derive(Debug)]
 enum Standing<'a> {
     Ready(&'a Entry),
-    /// Somebody is removing it now. It stays if its agent cannot sign out, so nobody knows yet.
+    /// The account stays if its agent cannot sign out, so nobody knows yet.
     BeingRemoved(&'a Entry),
-    /// Its removal did not come to its end, and nobody is at it anymore.
     LeftOver,
-    /// It is not in the file, or nothing brings it back.
+    /// Not in the file, or nothing brings it back.
     Gone,
 }
 
 impl<'a> Standing<'a> {
-    /// That of the account `id` of `kind` in `file`, while it has these `uses`.
     fn of(file: &'a File, uses: &Uses, kind: Kind, id: AccountId) -> Self {
         let Some(entry) = file.there(kind, id) else {
             return Self::Gone;
@@ -182,24 +157,19 @@ impl<'a> Standing<'a> {
     }
 }
 
-/// Why an agent cannot go on in a conversation because of its account, for people.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Obstacle {
-    /// The account was removed, so it never can.
     Lasting(String),
-    /// This variable decides about the login, and not the account with this name. It goes on once a
-    /// person removes the variable, if it is still there and the account stays.
+    /// This variable decides about the login, and not this account.
     Overridden {
         variable: &'static str,
         name: AccountName,
         is_being_removed: bool,
     },
-    /// Nobody knows now whether it can, so the conversation is not lost.
     Now(String),
 }
 
 impl Accounts {
-    /// `environment` is the one that the `[env]` of each project is applied to.
     #[must_use]
     pub fn new(nook: NookDir, environment: Environment) -> Self {
         let accounts = Self(Arc::new(Inner {
@@ -241,7 +211,6 @@ impl Accounts {
         Ok(())
     }
 
-    /// Tells the clients what is in the file.
     fn show(&self, uses: &Uses) {
         let is_changing = |key| uses.contains(&(key, Purpose::Change));
         let read = self.load();
@@ -253,7 +222,6 @@ impl Accounts {
         self.show_uses(uses);
     }
 
-    /// Tells the clients how many agents use each account.
     fn show_uses(&self, uses: &Uses) {
         self.0.list.send_if_modified(|list| {
             let mut is_changed = false;
@@ -268,14 +236,13 @@ impl Accounts {
         });
     }
 
-    /// The accounts now, after looking again for the variables that decide in place of the choice,
-    /// and for the kinds that cannot tell their usage. This reads the settings of every project, so
-    /// it blocks, for ever if one is on a disk that does not answer.
+    /// This reads the settings of every project, so it blocks, for ever if one is on a disk that
+    /// does not answer.
     fn look_again(&self) -> Result<AccountList, Error> {
         let all: Vec<_> = self.settings()?.collect();
         let (mut overrides, mut scripts, mut without_usage) = (Vec::new(), Vec::new(), Vec::new());
         for kind in Kind::all().filter(|kind| kind.login().is_some()) {
-            // Every agent that would get the chosen account counts, also one that is not asked.
+            // An agent that is not asked for its usage counts, too.
             let with_kind = all.iter().filter(|it| it.agents_of(kind).next().is_some());
             let with_kind: Vec<_> = with_kind.collect();
             overrides.extend(self.overrides(kind, &with_kind));
@@ -296,8 +263,7 @@ impl Accounts {
         }
     }
 
-    /// The accounts after another look at the settings of the projects, or as they are known if
-    /// that takes too long. Clients that watch the accounts see later what comes of it then.
+    /// If the look takes too long, this returns the accounts as they are known.
     pub(crate) async fn look_again_in_time(&self) -> Result<AccountList, Error> {
         let mut looked = self.0.looked.subscribe();
         let wanted = self.0.wanted.fetch_add(1, Ordering::SeqCst) + 1;
@@ -305,7 +271,6 @@ impl Accounts {
         spawn_blocking(move || this.look_while_wanted());
         let look = looked.wait_for(|(last, _)| *last >= wanted);
         let failed = if let Ok(looked) = timeout(LOOK_LIMIT, look).await {
-            // It fails only if the sender is gone, which `self` has.
             looked.ok().and_then(|looked| looked.1.clone())
         } else {
             tracing::warn!(
@@ -321,14 +286,12 @@ impl Accounts {
         }
     }
 
-    /// Looks until nobody has wanted another look since the last one began. While a thread does
-    /// that, others return at once, so a disk that does not answer blocks only one.
+    /// While a thread looks, others return at once, so a disk that does not answer blocks only one.
     fn look_while_wanted(&self) {
         loop {
             let looking = match self.0.looking.try_lock() {
                 Ok(looking) => looking,
                 Err(TryLockError::Poisoned(left)) => left.into_inner(),
-                // That one asks for `wanted` again after it has let go of the lock.
                 Err(TryLockError::WouldBlock) => return,
             };
             let wanted = self.0.wanted.load(Ordering::SeqCst);
@@ -341,8 +304,8 @@ impl Accounts {
         }
     }
 
-    /// What decides in place of the choice for the agents of `kind`. Each variable is there once
-    /// for the login shell, which comes first, and once for the `[env]` of the projects.
+    /// Each variable is there once for the login shell, which comes first, and once for the `[env]`
+    /// of the projects.
     fn overrides(&self, kind: Kind, settings: &[&Settings]) -> Vec<Override> {
         let shell = &self.0.environment;
         let made = |variable, projects, is_from_shell| Override {
@@ -371,8 +334,8 @@ impl Accounts {
         overrides
     }
 
-    /// The accounts after something has changed. That was done, so it is no failure if nobody can
-    /// say now what decides in place of the choice.
+    /// The change was done, so it is no failure if nobody can say now what decides in place of the
+    /// choice.
     pub(crate) async fn after_change(&self) -> AccountList {
         self.look_again_in_time().await.unwrap_or_else(|error| {
             let error = describe(&error);
@@ -384,15 +347,11 @@ impl Accounts {
         })
     }
 
-    /// Gives an agent of `kind`, which is about to start in `environment`, the account that is
-    /// `wanted`. It is in use until the returned value is dropped. If that account is just being
-    /// removed, this waits until that is over, which is limited in time, and then does what is
-    /// right by then.
+    /// The account is in use until the returned value is dropped. If it is just being removed, this
+    /// waits until that is over.
     ///
     /// A variable of the user that decides about the login wins. A new conversation then has the
-    /// account [`DEFAULT`], whose home nook does not name.
-    ///
-    /// No other account takes its place.
+    /// account [`DEFAULT`]. Otherwise no other account takes the place of the `wanted` one.
     pub(crate) async fn begin(
         &self,
         kind: Kind,
@@ -405,13 +364,10 @@ impl Accounts {
             if let Some(in_use) = self.begin_now(kind, wanted, environment)? {
                 return Ok(in_use);
             }
-            // Whoever is at it tells the clients at the end. It fails only if the sender is gone,
-            // which `self` has.
             let _ = changes.changed().await;
         }
     }
 
-    /// Like [`Accounts::begin`], but returns `None` where that waits.
     fn begin_now(
         &self,
         kind: Kind,
@@ -427,7 +383,7 @@ impl Accounts {
                 match named.map(|id| Standing::of(&file, &in_use, kind, id)) {
                     Some(Standing::Ready(entry)) => Some(entry.into()),
                     Some(Standing::BeingRemoved(_)) => return Ok(None),
-                    // The person wanted it gone, and sees that new agents use the default one.
+                    // The person wanted it gone.
                     Some(Standing::LeftOver | Standing::Gone) | None => None,
                 }
             }
@@ -448,19 +404,17 @@ impl Accounts {
         taken.map(Some)
     }
 
-    /// Whoever waits for an account that is being removed follows the accounts.
     #[cfg(test)]
     pub(crate) fn followers(&self) -> usize {
         self.0.list.receiver_count()
     }
 
-    /// Also those that are about to start with one.
     #[cfg(test)]
     pub(crate) fn users(&self) -> usize {
         self.uses().len()
     }
 
-    /// Like [`Accounts::begin`], for an agent that is only asked something. It does not wait.
+    /// Unlike [`Accounts::begin`], it does not wait.
     pub(crate) fn begin_question(
         &self,
         kind: Kind,
@@ -476,7 +430,6 @@ impl Accounts {
         self.take(in_use, kind, used, Purpose::Question, environment)
     }
 
-    /// Opens the home of the account `used`, and notes in `in_use` that it is used now.
     fn take(
         &self,
         mut in_use: MutexGuard<'_, Uses>,
@@ -509,8 +462,8 @@ impl Accounts {
         })
     }
 
-    /// The home of the account `key` for an agent in `environment`, and the variable that names it,
-    /// or a file in it, to the agent. The home then shares the settings that the user has by now.
+    /// Returns also the variable that names the home, or a file in it. The home then shares the
+    /// settings that the user has by now.
     fn open_home(
         &self,
         key: AccountKey,
@@ -543,8 +496,7 @@ impl Accounts {
         Ok((home, (login.home.to_owned(), path)))
     }
 
-    /// The account that an agent of `kind` needs which gets the one that is `wanted`, as far as
-    /// that is known, also if it cannot be used, or not yet.
+    /// Returns the account also if it cannot be used, or not yet.
     pub(crate) fn needed(&self, kind: Kind, wanted: Wanted<'_>) -> Option<AccountUsed> {
         if let Wanted::Of(conversation) = wanted {
             return conversation.account.clone();
@@ -558,9 +510,8 @@ impl Accounts {
         }
     }
 
-    /// Why an agent that starts in `environment` cannot go on in `conversation` because of its
-    /// account, unless a person changes the settings: it was removed, or a variable decides about
-    /// the login. An [`Obstacle::Now`] is none, because the start itself fails with that.
+    /// Why the account keeps the agent from going on, unless a person changes the settings. An
+    /// [`Obstacle::Now`] is none, because the start itself fails with that.
     pub(crate) fn lasting(
         &self,
         conversation: &Conversation,
@@ -570,9 +521,8 @@ impl Accounts {
         obstacle.filter(|obstacle| !matches!(obstacle, Obstacle::Now(_)))
     }
 
-    /// Fails, with the reason, if an agent of a project with this `[env]` cannot go on in
-    /// `conversation` because of its account. That it is just being removed is no reason, because
-    /// the start waits for the end of that.
+    /// An account that is just being removed is no failure, because the start waits for the end of
+    /// that.
     pub(crate) fn check(
         &self,
         conversation: Option<&Conversation>,
@@ -581,8 +531,7 @@ impl Accounts {
         self.check_in(conversation, &self.0.environment.with_overrides(env))
     }
 
-    /// Like [`Accounts::check`], for an agent in `environment`. The account of a kind that nook
-    /// cannot resume is never the reason, and nothing has to wait for it.
+    /// The account of a kind that nook cannot resume is never the reason.
     fn check_in(
         &self,
         conversation: Option<&Conversation>,
@@ -621,7 +570,6 @@ impl Accounts {
         self.change(&self.uses(), |file| file.rename(key.kind, id, name))
     }
 
-    /// Nobody has signed in to it yet.
     fn begin_adding(&self, kind: Kind, name: AccountName) -> Result<Changing, Error> {
         if kind.login().is_none() {
             let title = kind.title();
@@ -633,7 +581,6 @@ impl Accounts {
             .map_err(|error| Error::failed("could not make an ID for the account", error))?;
         let id = AccountId::from(u32::from_ne_bytes(id));
         let home = self.0.nook.account_home(id);
-        // Nothing that is there already becomes the home of an account.
         if home.symlink_metadata().is_ok() {
             return Err(Error::other("the ID of the account is taken; try again"));
         }
@@ -658,14 +605,12 @@ impl Accounts {
         }
         uses.push((key, Purpose::Change));
         let changed = self.change(&uses, |file| change(&uses, file));
-        // Dropping it locks them.
         drop(uses);
         let accounts = self.clone();
         let changing = Changing { accounts, key };
         changed.map(|()| changing)
     }
 
-    /// Notes what is not over yet for the account `key`, or that it is there.
     fn mark(&self, key: AccountKey, unfinished: Option<Unfinished>) -> Result<(), Error> {
         let id = own(key, "changed")?;
         self.change(&self.uses(), |file| {
@@ -674,8 +619,6 @@ impl Accounts {
         })
     }
 
-    /// Keeps new agents from the account `key`, which is about to be removed. Returns also what was
-    /// not over yet for it. Nobody signs out if `without_sign_out`, also not after a restart.
     fn begin_removal(
         &self,
         key: AccountKey,
@@ -727,21 +670,16 @@ impl Accounts {
         }
     }
 
-    /// How the first agent of `kind` of each project is started, in the order in which the projects
-    /// were added. A project whose settings cannot be read has none. Each is read only when it is
-    /// its turn.
     pub(crate) fn programs(&self, kind: Kind) -> Result<impl Iterator<Item = Program>, Error> {
         self.first_agents(kind, move |agent| {
-            // Until the first release, an agent without a kind counts too, but only if it
-            // probably is of the one that was asked before there were kinds.
+            // Until the first release, an agent without a kind counts too.
             let says_so = agent.kind.is_some() || kind == Kind::of_template();
             says_so && !is_in_worktree(&agent.command)
         })
     }
 
-    /// How the program of `kind` itself is started, which signs in and out: as the first agent that
-    /// runs it, and otherwise as the user has it. A command with another name can be a script that
-    /// chooses the login itself, so that it would sign out of another one.
+    /// A command with another name can be a script that chooses the login itself, so that it would
+    /// sign out of another one.
     fn own_program(&self, kind: Kind) -> Result<(String, Environment), Error> {
         let mut agents = self.first_agents(kind, move |agent| {
             is_program_of(kind, &agent.command) && !is_in_worktree(&agent.command)
@@ -766,7 +704,6 @@ impl Accounts {
         }))
     }
 
-    /// In the order in which the projects were added, without those that cannot be read.
     fn settings(&self) -> Result<impl Iterator<Item = Settings>, Error> {
         let registry = Registry::load(&self.0.nook)?;
         let projects = registry.in_order_added().into_iter();
@@ -784,7 +721,6 @@ impl Accounts {
 #[derive(Debug)]
 pub(crate) struct Program {
     pub(crate) command: String,
-    /// The environment of the project.
     pub(crate) environment: Environment,
 }
 
@@ -802,15 +738,12 @@ impl Settings {
         agents.filter(move |agent| agent.probable_kind() == Some(kind))
     }
 
-    /// The first variable of the login `shell` that says with which login the agents of `kind`
-    /// work. One that the `[env]` sets or empties does not count.
     fn shell_decides(&self, kind: Kind, shell: &Environment) -> Option<&'static str> {
         let mut variables = kind.login()?.variables();
         variables.find(|name| !self.env.contains_key(*name) && is_set(shell, name))
     }
 }
 
-/// Each reason once, with every project that has it.
 fn by_reason<'a, R: Iterator<Item = &'a str>>(
     settings: &[&'a Settings],
     of: impl Fn(&'a Settings) -> R,
@@ -820,7 +753,6 @@ fn by_reason<'a, R: Iterator<Item = &'a str>>(
         for reason in of(project) {
             let name = &project.project;
             match found.iter_mut().find(|(known, _)| known == reason) {
-                // Several agents of a project can have the same.
                 Some((_, projects)) if projects.last() == Some(name) => {}
                 Some((_, projects)) => projects.push(name.clone()),
                 None => found.push((reason.to_owned(), vec![name.clone()])),
@@ -830,7 +762,6 @@ fn by_reason<'a, R: Iterator<Item = &'a str>>(
     found
 }
 
-/// Those that may choose the login themselves.
 fn scripts_of(kind: Kind, settings: &[&Settings]) -> impl Iterator<Item = Script> {
     let commands = by_reason(settings, |it| {
         let commands = it.agents_of(kind).map(|agent| agent.command.as_str());
@@ -843,7 +774,6 @@ fn scripts_of(kind: Kind, settings: &[&Settings]) -> impl Iterator<Item = Script
     })
 }
 
-/// If `command` does not have the name of the program of `kind`, nobody knows what it does.
 pub(crate) fn is_program_of(kind: Kind, command: &str) -> bool {
     Path::new(command).file_name() == Some(OsStr::new(kind.program()))
 }
@@ -857,7 +787,7 @@ fn gone() -> Error {
     Error::other("the account is not there anymore")
 }
 
-/// Fails for [`DEFAULT`], which cannot be `changed`.
+/// Fails for [`DEFAULT`].
 fn own(key: AccountKey, changed: &str) -> Result<AccountId, Error> {
     key.id.ok_or_else(|| {
         Error::other(format!(
@@ -873,7 +803,6 @@ fn lost(account: &AccountUsed) -> String {
     format!("its last conversation began in the account {name:?}, which was removed")
 }
 
-/// For a conversation of `account`, whose removal was cut short.
 fn left_over(account: &AccountUsed) -> String {
     format!(
         "its last conversation began in the account {:?}, whose removal did not come to its end; \
@@ -889,8 +818,7 @@ pub(crate) fn not_this(variable: &str, name: &AccountName) -> String {
     )
 }
 
-/// The first variable of `environment` that says with which login an agent of `kind` works, so that
-/// nook cannot choose one.
+/// If there is one, nook cannot choose the login.
 pub(crate) fn decided_by(kind: Kind, environment: &Environment) -> Option<&'static str> {
     let mut variables = kind.login()?.variables();
     variables.find(|name| is_set(environment, name))
@@ -902,8 +830,7 @@ fn is_set(environment: &Environment, name: &str) -> bool {
     value.is_some_and(|value| !value.is_empty())
 }
 
-/// Lets `home` share the settings of the user that are in `default` by now, with links. What `home`
-/// has itself stays.
+/// What is in `home` already stays.
 fn share(login: &Login, default: &Path, home: &Path) -> Result<(), Error> {
     if !home.is_dir() {
         return Err(Error::other(format!(

@@ -31,7 +31,6 @@ fn plain(field: &mut Field, code: KeyCode) {
     press(field, code, KeyModifiers::NONE);
 }
 
-/// Draws the field, and returns the screen and where the cursor is.
 fn draw(field: &mut Field, width: u16, height: u16) -> (String, Option<(u16, u16)>) {
     let area = Rect::new(0, 0, width, height);
     let mut buffer = Buffer::empty(area);
@@ -43,7 +42,6 @@ fn draw(field: &mut Field, width: u16, height: u16) -> (String, Option<(u16, u16
     (text(&buffer), cursor)
 }
 
-/// What is before the cursor and after it, which typing a mark shows.
 fn around(field: &Field) -> (String, String) {
     let mut marked = field.clone();
     marked.insert("|");
@@ -214,7 +212,6 @@ fn up_and_down_go_by_the_rows_that_are_shown() {
 fn the_arrows_and_the_deletions_go_over_a_break_between_words() {
     let shown = "fix the\nlogin\nnow";
     let mut field = lines("fix the login now");
-    // Rows of 8 columns.
     assert_eq!(draw(&mut field, 9, 3), (shown.to_owned(), Some((3, 2))));
     for expected in [(2, 2), (1, 2), (0, 2), (5, 1), (4, 1)] {
         plain(&mut field, KeyCode::Left);
@@ -255,12 +252,10 @@ fn the_next_character_goes_into_the_cell_of_the_cursor() {
         ("abcd |", 'x', (0, 1)),
         ("abcd  |", 'x', (0, 1)),
         ("a\t|", 'x', (0, 1)),
-        // Before what is on the next row already, and before a space that hangs.
         ("abcd |ef", 'x', (0, 1)),
         ("abcd | ef", 'x', (0, 1)),
         ("abcd| ef", 'x', (0, 1)),
         ("検索|結果", '順', (0, 1)),
-        // At the end of a full row, with another line below.
         ("abcd|\nef", 'x', (0, 1)),
         ("abcd |\nef", 'x', (0, 1)),
         ("ab\nabcd|", 'x', (0, 2)),
@@ -394,10 +389,8 @@ fn a_shortcut_that_the_field_does_not_know_types_nothing() {
     assert_eq!(field.text(), "X");
 }
 
-/// Set in the environment of the child of the test below.
 const CHILD: &str = "NOOK_TUI_FIELD_CHILD";
 
-/// Shows a field on the terminal until it sends, and prints what it sent.
 #[test]
 fn child_sends_a_field() {
     if std::env::var_os(CHILD).is_none() {
@@ -459,7 +452,6 @@ fn the_keys_for_a_new_line_and_pasted_line_breaks_do_not_send_and_enter_does() {
         expected.push_str("pasted\nend\n");
         terminal.send(b"last");
         expected.push_str("last");
-        // The field is still open, with every line on a row of its own.
         terminal.wait_for(LONG, |screen| {
             let rows: Vec<String> = screen.rows(0, 200).collect();
             let shown: Vec<&str> = expected.lines().collect();
@@ -478,7 +470,6 @@ fn the_keys_for_a_new_line_and_pasted_line_breaks_do_not_send_and_enter_does() {
     }
 }
 
-/// Keys that edit, and text that joins and splits clusters.
 fn edits() -> impl Strategy<Value = Vec<(KeyCode, KeyModifiers, String)>> {
     let code = prop_oneof![
         Just(KeyCode::Left),

@@ -1,5 +1,3 @@
-//! Opening the pull request of a task when the user asks for it.
-
 use nook_protocol::event::PullRequest;
 
 use super::Scheduler;
@@ -15,8 +13,8 @@ use crate::repository::project::ProjectName;
 pub(super) struct Pushing<'a> {
     scheduler: &'a Scheduler,
     key: (ProjectName, TaskId),
-    /// Whether the tasks to push are looked for again once it is dropped. If something else
-    /// has to happen first, the same task would be found again at once, and without end.
+    /// Whether the tasks to push are looked for again once it is dropped. If something else has to
+    /// happen first, the same task would be found again without end.
     pub(super) looks_again: bool,
 }
 
@@ -53,9 +51,8 @@ impl Drop for Pushing<'_> {
 }
 
 impl Scheduler {
-    /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks
-    /// GitHub and changes nothing there. If a person had the commit merged already, Nook follows
-    /// that pull request from then on.
+    /// Asks GitHub and changes nothing there. If a person had the commit merged already, Nook
+    /// follows that pull request from then on.
     pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
         self.blocking(move |this| {
             this.follow_if_merged(this.with_push(&project, id, |push, store, details| {
@@ -65,9 +62,8 @@ impl Scheduler {
         .await
     }
 
-    /// Pushes the commit of a Passed task that the gates ran on, and opens a pull
-    /// request with `title` unless the branch has an open one. Returns the task and
-    /// the pull request, which is recorded. The user has confirmed `target`.
+    /// Pushes the commit that the gates ran on, and opens a pull request unless the branch has an
+    /// open one. The user has confirmed `target`.
     ///
     /// After an error it can be asked for again: nothing is pushed or opened twice.
     pub async fn open_pull_request(
@@ -111,8 +107,8 @@ impl Scheduler {
         work(&push, &mut store, &details)
     }
 
-    /// Lets GitHub be asked at once if that is why nothing was `pushed` for a person. Whoever hears of
-    /// the merge closes the task. Until then, a clean by the person would not count as a merge.
+    /// Whoever hears of the merge closes the task. Until then, a clean by the person would not
+    /// count as a merge, so GitHub is asked at once.
     fn follow_if_merged<T>(&self, pushed: Result<T, Error>) -> Result<T, Error> {
         if matches!(pushed, Err(Error::MergedAlready { .. })) {
             self.0.pushed.notify_one();

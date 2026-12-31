@@ -1,5 +1,5 @@
-//! Tests of the accounts of an agent, with a fake Claude Code that signs in, and that goes on in a
-//! conversation only with the account in which it began.
+//! With a fake Claude Code that signs in, and that goes on in a conversation only with the account
+//! in which it began.
 
 mod common;
 
@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 /// test moves its end.
 const LIMIT: &str = include_str!("../../nook-core/tests/fixtures/claude-limit.jsonl");
 
-/// The reason of a task whose agent did not go on because of a variable.
 const VARIABLE_ASKS: &str = "it needs the account \"work\", but ANTHROPIC_API_KEY in its \
      environment decides about the login; the conversation is still there: remove the variable and \
      resume the task again, or retry it in a new conversation";
@@ -39,7 +38,7 @@ impl CliProject {
         fixture
     }
 
-    /// Begins to add the account `name`, up to the question of the agent.
+    /// Up to the question of the agent.
     #[track_caller]
     fn begin_adding(&self, name: &str) -> Terminal {
         let terminal = self.open(&["account", "add", "claude", name], 40, 140);
@@ -47,7 +46,7 @@ impl CliProject {
         terminal
     }
 
-    /// Adds the account `name`, and returns its home.
+    /// Returns the home of the account.
     #[track_caller]
     fn add(&self, name: &str) -> PathBuf {
         let before = self.homes();
@@ -60,7 +59,6 @@ impl CliProject {
         homes.remove(0)
     }
 
-    /// The homes that Nook has made and not deleted.
     fn homes(&self) -> Vec<PathBuf> {
         let entries = fs::read_dir(self.home.nook_dir().join("accounts"));
         let entries = entries.into_iter().flatten();
@@ -69,7 +67,7 @@ impl CliProject {
             .collect()
     }
 
-    /// The accounts of Claude Code as `(name, is_chosen, running)`.
+    /// As `(name, is_chosen, running)`.
     #[track_caller]
     fn accounts(&self) -> Vec<(String, bool, u64)> {
         let accounts = self.json(&LIST)["accounts"].take();
@@ -85,8 +83,8 @@ impl CliProject {
             .collect()
     }
 
-    /// Starts a task whose agent works until there is the returned file. Its gate does not let
-    /// it pass, so that it can be resumed and retried.
+    /// Its agent works until there is the returned file. Its gate does not let it pass, so that it
+    /// can be resumed and retried.
     #[track_caller]
     fn start_one_that_waits(&self) -> PathBuf {
         let [started, go] = ["started", "go"].map(|name| self.path(name));
@@ -99,8 +97,8 @@ impl CliProject {
         go
     }
 
-    /// Lets task 1 fail, which was asked for the word quince, and whose conversation is in the
-    /// account `work`. New agents use `default` again.
+    /// Task 1 was asked for the word quince, and its conversation is in the account `work`. New
+    /// agents use `default` again.
     #[track_caller]
     fn run_one_that_fails_in_work(&self) {
         self.add("work");
@@ -112,7 +110,7 @@ impl CliProject {
         self.agent.will_call(&[bash("echo x >> added")]);
     }
 
-    /// Lets the tasks 2 and 3 have the two slots until there is the returned file.
+    /// The tasks 2 and 3 have them until there is the returned file.
     #[track_caller]
     fn take_the_slots(&self) -> PathBuf {
         let go = self.path("go");
@@ -128,7 +126,6 @@ impl CliProject {
         go
     }
 
-    /// Waits until the second run of task 1 has failed.
     #[track_caller]
     fn wait_for_second_run(&self) -> Value {
         self.wait_for(1, |details| {
@@ -137,7 +134,7 @@ impl CliProject {
     }
 }
 
-/// Every file below `dir` that has `text` in it, without following links.
+/// Without following links.
 fn files_with(dir: &Path, text: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(dir).expect("the directory can be read") {
@@ -154,8 +151,8 @@ fn files_with(dir: &Path, text: &str) -> Vec<PathBuf> {
     found
 }
 
-/// Every file of Nook in `home` that has the secret of the sign-in in it. The program that the daemon
-/// keeps there on macOS is no data, and has each word of its own texts in it.
+/// The program that the daemon keeps there on macOS is no data, and has each word of its own texts
+/// in it.
 fn files_with_secret(home: &TempHome) -> Vec<PathBuf> {
     let nook = home.nook_dir();
     let mut found = files_with(&nook, "secret");
@@ -163,7 +160,7 @@ fn files_with_secret(home: &TempHome) -> Vec<PathBuf> {
     found
 }
 
-/// The names of the accounts of the runs of a task, or `None` for `default`.
+/// `None` for `default`.
 fn accounts_of_runs(details: &Value) -> Vec<Option<&str>> {
     let runs = details["agent_runs"].as_array().expect("it is an array");
     let account = |run: &Value| run["account"].is_object();
@@ -189,7 +186,6 @@ fn an_account_is_added_by_a_sign_in_in_a_home_of_its_own_and_nook_keeps_nothing_
     let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
     let says = "`nook account use claude-code 'work'` lets new agents use it";
     assert!(printed.contains(says), "{printed}");
-    // It is there, but nobody has chosen it.
     let expected = [("default", true), ("work", false)].map(|(name, is)| (name.to_owned(), is, 0));
     assert_eq!(fixture.accounts(), expected);
     let homes = fixture.homes();
@@ -206,7 +202,6 @@ fn an_account_is_added_by_a_sign_in_in_a_home_of_its_own_and_nook_keeps_nothing_
     assert_eq!(link.expect("it is a link"), settings.join("settings.json"));
 
     fixture.nook(&["daemon", "stop"], 0);
-    // Only the agent has written it, into its own home.
     let login = home.join(".credentials.json");
     assert_eq!(files_with_secret(&fixture.home), [login]);
 }
@@ -291,7 +286,6 @@ fn a_choice_counts_for_new_agents_a_resume_keeps_its_account_and_a_retry_takes_t
         ("work".to_owned(), true, 0),
     ];
     assert_eq!(fixture.accounts(), both);
-    // The new one works while the first one still does.
     fixture.nook(&["run", "do it", "--wait"], 0);
     assert_eq!(fixture.details(1)["state"], "running");
     assert_eq!(fixture.agent.homes(), ["default", &work]);
@@ -301,7 +295,6 @@ fn a_choice_counts_for_new_agents_a_resume_keeps_its_account_and_a_retry_takes_t
     assert_eq!(accounts_of_runs(&second), [Some("work")]);
     let status = fixture.prints(&["status", "2"]);
     assert!(status.contains("fake  account work\n"), "{status}");
-    // Nothing says so of a task that never had another one.
     let status = fixture.prints(&["status", "1"]);
     assert!(!status.contains("account"), "{status}");
 
@@ -322,7 +315,6 @@ fn a_choice_counts_for_new_agents_a_resume_keeps_its_account_and_a_retry_takes_t
         assert_eq!(accounts_of_runs(&details), accounts);
         let homes = fixture.agent.homes();
         assert_eq!(homes.last().map(String::as_str), Some(home), "{command}");
-        // The choice of the person is that of before.
         assert!(fixture.accounts()[1].1);
     }
 }
@@ -337,7 +329,6 @@ fn a_resume_or_retry_after_an_account_was_removed_tells_a_new_agent_what_was_add
         let resume = ["task", "resume", "1", "Keep the name.", "--or-retry"];
 
         if is_queued {
-            // Others have the two slots, so the resume waits.
             let go = fixture.take_the_slots();
             let said = fixture.prints(&resume);
             assert_eq!(said, "queued task 1, which then goes on\n");
@@ -363,8 +354,7 @@ fn a_resume_or_retry_after_an_account_was_removed_tells_a_new_agent_what_was_add
     }
 }
 
-/// Fails unless the second run in `details` was in a new conversation of `default`. Only such a
-/// one is told the first text again.
+/// Only a new conversation is told the first text again.
 #[track_caller]
 fn began_anew_with_both_texts(details: &Value) {
     assert_eq!(accounts_of_runs(details), [Some("work"), None]);
@@ -374,7 +364,6 @@ fn began_anew_with_both_texts(details: &Value) {
     assert!(at[0].is_some() && at[0] < at[1], "{told}");
 }
 
-/// It ends as if the variable had been there when the user resumed the task.
 #[test]
 fn a_variable_that_comes_while_a_resume_waits_leads_to_a_new_conversation_if_the_user_said_so() {
     for or_retry in [true, false] {
@@ -399,7 +388,6 @@ fn a_variable_that_comes_while_a_resume_waits_leads_to_a_new_conversation_if_the
     }
 }
 
-/// Nothing is lost for the user: the rejection, the conversation, and what they wrote.
 #[test]
 fn a_rejected_task_stays_so_while_a_variable_is_in_the_way_and_then_goes_on_as_if_it_never_was() {
     for has_submodule in [false, true] {
@@ -461,7 +449,6 @@ fn a_rejected_task_stays_so_while_a_variable_is_in_the_way_and_then_goes_on_as_i
         };
         assert!(first.contains("quince"), "{first}");
         assert!(last.contains("Keep the name."), "{last}");
-        // The agent learns what the user said about its work, and nothing that is for the user.
         let stands = "\n## Where the task stands\n\nfailed: Too long.\n";
         assert!(last.contains(stands), "{last}");
         let rejected = "\n## Why the user rejected it\n\nToo long.\n";
@@ -486,7 +473,6 @@ fn a_limit_is_that_of_one_account_and_the_dialog_of_t_offers_the_other() {
 
     let terminal = fixture.open(&[], 40, 140);
     terminal.wait_for_text(LONG, "claude default  ! limit until Jan 1");
-    // The clients see a choice that somebody makes elsewhere.
     fixture.nook(&["account", "use", "claude-code", "work"], 0);
     terminal.wait_for_text(LONG, "claude work  -");
     terminal.send(b"t");
@@ -512,7 +498,6 @@ fn removing_signs_out_and_deletes_the_home_but_not_while_an_agent_works_with_it(
     fixture.wait_for_state(1, "failed");
     assert_eq!(fixture.agent.signed_out(), [""; 0]);
 
-    // Without a yes, it stays.
     let said = fixture.prints(&remove[..4]);
     assert!(said.contains("[y/N]") && said.contains("stays"), "{said}");
     assert!(home.exists());
@@ -522,7 +507,6 @@ fn removing_signs_out_and_deletes_the_home_but_not_while_an_agent_works_with_it(
     assert_eq!(fixture.agent.signed_out(), [home.display().to_string()]);
     assert!(!home.exists());
     assert_eq!(fixture.accounts(), [("default".to_owned(), true, 0)]);
-    // Its conversation cannot go on, also not in another account.
     let error = fixture.refused(&["task", "resume", "1"]);
     let why = "its last conversation began in the account \"work\", which was removed";
     assert!(error.contains(why), "{error}");
@@ -580,7 +564,6 @@ fn an_account_gets_another_name_and_stays_the_same() {
     let why = "there is no account \"work\" of Claude Code, only: default, shop";
     assert!(error.contains(why), "{error}");
     let remove = ["account", "remove", "claude", "default", "--yes"];
-    // Nobody is asked about what is refused anyway.
     for args in [&remove[..], &remove[..4]] {
         let error = fixture.refused(args);
         assert!(error.contains("cannot be removed"), "{error}");
@@ -736,7 +719,6 @@ fn a_queued_resume_waits_for_a_removal_that_the_next_daemon_finishes() {
     fixture.nook(&["run", "do it"], 0);
     fixture.wait_for_state(1, "failed");
     fixture.nook(&["account", "use", "claude", "default"], 0);
-    // Two others have the slots, so the resume waits until the next daemon starts.
     let never = wait_until_exists("never");
     fixture.agent.will_call(&[bash(&never)]);
     for id in 2..=3 {
@@ -790,7 +772,6 @@ fn an_account_is_added_and_chosen_in_the_terminal_ui() {
     fixture.nook(&["run", "do it", "--wait"], 0);
     let homes = fixture.homes();
     assert_eq!(fixture.agent.homes(), [homes[0].display().to_string()]);
-    // Each account is asked for its usage with its own login.
     let asked = fixture.agent.asked_homes();
     assert!(asked.contains(&homes[0].display().to_string()), "{asked:?}");
 }

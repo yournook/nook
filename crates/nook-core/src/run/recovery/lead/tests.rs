@@ -11,7 +11,6 @@ use crate::system::boot::boot_id;
 use crate::system::left::group;
 use crate::system::paths::NookDir;
 
-/// A process that leads its own group, until the end of the test.
 struct Runs(Child);
 
 impl Runs {
@@ -44,7 +43,6 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
     let ids = [0, 1, 2, 3].map(|number: usize| processes[number].0.id());
     let started = group::started(ids[0]).await;
     assert!(started.is_some());
-    // The second one got the ID of a program that is gone.
     let earlier = Some("earlier".to_owned());
     for (name, pgid, started, boot) in [
         ("own", ids[0], started, boot.as_str()),
@@ -71,10 +69,8 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
 
     recover(&nook).await.unwrap();
 
-    // This process is its parent, so it has to ask for the end.
     processes[0].0.wait().unwrap();
     assert!(processes[1..].iter_mut().all(Runs::is_there));
-    // The next talk goes on in the conversation.
     let own = Record::read(&nook.lead_record(&"own".parse().unwrap()));
     assert!(own.unwrap().unwrap().conversation().is_some());
 }

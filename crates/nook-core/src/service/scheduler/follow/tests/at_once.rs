@@ -1,5 +1,4 @@
-//! Tests of what GitHub is asked by a command and by a round at once. The fake GitHub holds
-//! its answers back, so each test decides which one arrives first.
+//! The fake GitHub holds its answers back, so each test decides which one arrives first.
 
 use tokio::task::JoinHandle;
 
@@ -13,7 +12,7 @@ const CI_FAILED: &str = "CI failed: test";
 const NONE: [&str; 0] = [];
 
 impl Fixture {
-    /// Starts `asking`, and returns once GitHub has its answer, which waits as `name`.
+    /// Returns once GitHub has its answer, which waits as `name`.
     async fn hold<T: Send + 'static>(
         &self,
         name: &str,
@@ -26,14 +25,12 @@ impl Fixture {
         asking
     }
 
-    /// Hands the answer `name` out, and returns what came of `asking` for it.
     async fn hand_out<T>(&self, name: &str, asking: JoinHandle<T>) -> T {
         self.github.hand_out(name);
         asking.await.unwrap()
     }
 
-    /// A round beside whatever else the test does. Only one goes on at a time, so what is
-    /// asked beside it has to be a command.
+    /// Only one round goes on at a time, so what is asked beside it has to be a command.
     fn another_round(&self) -> impl Future<Output = ()> + Send + 'static {
         let scheduler = self.scheduler.clone();
         async move {
@@ -109,8 +106,6 @@ async fn a_merge_goes_by_its_own_answer_if_an_older_one_arrives_while_it_waits()
     assert_eq!(fixture.problems(), [CI_FAILED]);
 }
 
-/// Getting the log of a job takes a while too, after the answer about the pull request is
-/// recorded.
 #[tokio::test]
 async fn an_older_answer_that_arrives_while_the_log_is_read_changes_nothing() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -135,7 +130,6 @@ async fn an_older_answer_that_arrives_while_the_log_is_read_changes_nothing() {
     assert_eq!(fixture.problems(), [CI_FAILED]);
 }
 
-/// The log of the first task is on its way then, and that of the second one would be next.
 #[tokio::test]
 async fn tasks_that_are_dropped_while_a_log_is_read_stay_as_they_are_and_need_no_other_log() {
     let fixture = Fixture::with_two().await;
@@ -166,7 +160,6 @@ async fn tasks_that_are_dropped_while_a_log_is_read_stay_as_they_are_and_need_no
 
 #[tokio::test]
 async fn an_older_answer_that_arrives_last_does_not_replace_the_newer_one() {
-    // The newer answer says what was known before, or something else.
     for has_news in [false, true] {
         let mut fixture = Fixture::with_pull_request("echo mine > code").await;
         fixture.github.set_checks(1, PASSED);
@@ -185,7 +178,6 @@ async fn an_older_answer_that_arrives_last_does_not_replace_the_newer_one() {
 
         assert_eq!(fixture.problems(), NONE, "{has_news}");
         assert_eq!(fixture.events(), events, "{has_news}");
-        // The next question is newer again.
         fixture.github.set_checks(1, FAILED);
         fixture.round().await;
         assert_eq!(fixture.problems(), [CI_FAILED], "{has_news}");
@@ -230,7 +222,6 @@ async fn an_answer_from_before_a_merge_does_not_open_the_pull_request_again() {
     fixture.github.set_checks(1, PASSED);
     let round = fixture.hold("older", fixture.another_round()).await;
     fixture.github.merge(1, Merge::Commit);
-    // It finds that there is nothing left to merge.
     let plan = fixture.scheduler.plan_merge(project(), id(1)).await;
     plan.unwrap_err();
     let merged = fixture.task();

@@ -18,8 +18,6 @@ use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::fixture::Fixture;
 use crate::system::files::canonical;
 
-/// Nook does not commit in a submodule. So a change in there is for a person, but only if it is
-/// certain that it is one.
 #[test]
 fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
     let fixture = Fixture::new();
@@ -54,7 +52,6 @@ fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
     assert!(matches!(error, Error::Refused { .. }), "{error:?}");
 }
 
-/// Somebody can change a file right after the commit of Nook. The next commit has it.
 #[test]
 fn a_change_that_nook_can_commit_is_not_for_a_person() {
     let fixture = Fixture::new();
@@ -99,7 +96,6 @@ fn a_link_above_directories_that_are_gone_is_resolved() {
     }
 }
 
-/// Git is forced only if nothing else would be lost.
 #[test]
 fn a_prepared_file_in_a_read_only_directory_goes_with_the_worktree_but_not_with_a_change() {
     let home = TempHome::new();
@@ -203,7 +199,6 @@ fn a_task_has_its_worktree_only_on_its_branch_and_nobody_can_tell_if_git_cannot_
     assert!(error.to_string().contains("gitdir"), "{error}");
 }
 
-/// In the middle of a rebase, Git has no branch for it, but it is still that of the task.
 #[test]
 fn a_worktree_is_on_another_branch_or_on_none_only_if_it_is_there() {
     let home = TempHome::new();
@@ -216,7 +211,6 @@ fn a_worktree_is_on_another_branch_or_on_none_only_if_it_is_there() {
         (is_on_another, is_detached(repo.path(), &task).unwrap())
     };
     let (on_another, detached, neither) = ((true, false), (false, true), (false, false));
-    // The repository itself is on another one.
     assert_eq!(found(), neither);
     let worktree = task.worktree.to_str().unwrap();
     repo.git(&["worktree", "add", "-q", "-b", &task.branch, worktree]);

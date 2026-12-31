@@ -25,7 +25,6 @@ fn find(budget: Budget, repo: &TestRepo, others: &[&str]) -> MadeBySetup {
     find_within(budget, repo.path(), &others).unwrap()
 }
 
-/// The line for the `.gitignore` of each entry, with `+` if it is left out as a whole.
 fn entries(made: &MadeBySetup) -> Vec<String> {
     let entries = made.entries.iter();
     entries
@@ -57,14 +56,12 @@ fn every_file_is_recorded_as_long_as_there_is_room() {
     assert_eq!(entries(&made), ["/a/", "/src/new", "/z/"]);
     assert_eq!(dirs(&made), Vec::<&str>::new());
 
-    // What does not fit leaves the room to what comes after it.
     for tight in [Budget { files: 1, ..ROOM }, Budget { bytes: 10, ..ROOM }] {
         let made = find(tight, &repo, &[]);
         assert_eq!(files(&made), ["src/new", "z/3"], "{tight:?}");
         assert_eq!(dirs(&made), ["a"], "{tight:?}");
         assert_eq!(entries(&made), ["/a/+", "/src/new", "/z/"], "{tight:?}");
     }
-    // What fitted took its room.
     for tight in [Budget { files: 2, ..ROOM }, Budget { bytes: 29, ..ROOM }] {
         let made = find(tight, &repo, &[]);
         assert_eq!(files(&made), ["a/1", "a/b/2", "src/new"], "{tight:?}");

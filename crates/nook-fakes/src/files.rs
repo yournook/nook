@@ -41,7 +41,7 @@ pub(crate) fn open(path: impl AsRef<Path>) -> Stdio {
         .into()
 }
 
-/// The code with which the shell command ended, or `None` if a signal ended it.
+/// This is `None` if a signal ended the command.
 pub(crate) fn shell(command: &str) -> Option<i32> {
     let status = Command::new("/bin/sh").args(["-c", command]).status();
     code(status)
@@ -53,8 +53,7 @@ pub(crate) fn code(status: io::Result<std::process::ExitStatus>) -> Option<i32> 
         .code()
 }
 
-/// What the user said in the record of a conversation, of which each line is JSON. `text` finds it in
-/// a message.
+/// Each line of `record` is JSON. `text` finds what was said in a message.
 pub(crate) fn said_in(record: &str, text: impl Fn(&Value) -> &Value) -> Value {
     let lines = record.split('\n').map(serde_json::from_str::<Value>);
     let lines = lines.filter_map(Result::ok);
@@ -62,9 +61,9 @@ pub(crate) fn said_in(record: &str, text: impl Fn(&Value) -> &Value) -> Value {
     said.map(|line| text(&line).clone()).collect()
 }
 
-/// Whether `matcher`, in which a hook names its tools, matches `tool`. If it does not say so itself, as
-/// `^Bash$` does, a part of the name is enough unless it `is_whole`. For the real agents, it is a regular
-/// expression. This knows only names with `|` between them, and fails for everything else.
+/// If `matcher` does not say so itself, as `^Bash$` does, a part of the name is enough unless it
+/// `is_whole`. For the real agents, it is a regular expression. This knows only names with `|`
+/// between them, and fails for everything else.
 pub(crate) fn matches(matcher: &str, tool: &str, is_whole: bool) -> bool {
     let whole = matcher
         .strip_prefix('^')

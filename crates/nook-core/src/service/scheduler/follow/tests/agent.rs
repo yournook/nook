@@ -1,12 +1,10 @@
-//! Tests of changing the agent of a task that has not started. Those of the agent that
-//! `[github.issues]` names are in `crates/nook-cli/tests/issues.rs`.
+//! The tests of the agent that `[github.issues]` names are in `crates/nook-cli/tests/issues.rs`.
 
 use super::label::HOLD;
 use super::*;
 use crate::Error;
 use crate::records::queue::Reschedule;
 
-/// An `[[agent]]` that writes its name into the file `ran`, and changes something.
 fn agent(name: &str) -> String {
     format!(
         "[[agent]]\nname = \"{name}\"\ncommand = \"/bin/sh\"\n\
@@ -15,7 +13,6 @@ fn agent(name: &str) -> String {
 }
 
 impl Fixture {
-    /// The agent of each run of task `number`.
     async fn agents_of(&self, number: u64) -> Vec<String> {
         let details = self.scheduler.task_details(&project(), id(number)).await;
         let runs = details.unwrap().agent_runs.into_iter();
@@ -47,7 +44,6 @@ async fn only_a_task_that_has_not_started_gets_another_agent_and_only_one_that_t
                 ~/.nook/nook.toml";
     assert_eq!(refused.to_string(), says);
 
-    // What stays the same is not recorded.
     let events = || fixture.store().events(id(2)).unwrap().len();
     let before = events();
     fixture.set_agent(2, "fake").await.unwrap();
@@ -104,7 +100,6 @@ async fn a_conversation_gets_only_an_agent_that_can_have_it() {
     let refused = fixture.set_agent(2, "silent").await.unwrap_err();
     let says = "the agent \"silent\" does not get a prompt when it runs interactively";
     assert!(refused.to_string().starts_with(says), "{refused}");
-    // Without a prompt, there is nothing that it would miss.
     fixture.set_agent(3, "silent").await.unwrap();
     assert_eq!(fixture.agents_of(3).await, ["silent"]);
     fixture.set_agent(2, "talks").await.unwrap();

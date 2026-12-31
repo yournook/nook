@@ -12,16 +12,15 @@ use serde_json::{Map, Value, json};
 use crate::Temporary;
 use crate::sandbox::{Sandbox, real};
 
-/// The programs that the sandbox needs on Linux, each with its package. Without one, Claude Code
-/// would not start either, but does not say what to install.
+/// Each with its package. Without one, Claude Code would not start either, but does not say what to
+/// install.
 pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat", "socat")];
 
-/// Where PostgreSQL and MySQL listen on macOS unless they are told otherwise. Many programs
-/// connect there and not to a port. `/tmp` is a link to `/private/tmp` there, and one of the two
-/// paths opens a socket for both.
+/// Where PostgreSQL and MySQL listen on macOS by default. Many programs connect there and not to a
+/// port. `/tmp` is a link to `/private/tmp`, and one of the two paths opens a socket for both.
 const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
 
-/// The variable with the file of Nook that keeps the Git of the agent from pushing.
+/// It names the file of Nook that keeps the Git of the agent from pushing.
 const GIT_CONFIG: &str = "GIT_CONFIG_SYSTEM";
 
 pub(super) fn turn_on(
@@ -90,9 +89,8 @@ pub(super) fn turn_on(
     Ok(())
 }
 
-/// Lets commands also write to the directory `temporary` of the task, but not to its mark. Claude
-/// Code gives commands another `TMPDIR`, but its own tools and the checks use this one, so a
-/// command can be told to change a file in it.
+/// Claude Code gives commands another `TMPDIR`, but its own tools and the checks use `temporary`,
+/// so a command can be told to change a file in it. Commands must not change its mark.
 pub(super) fn open_temporary(
     settings: &mut Map<String, Value>,
     temporary: &Temporary<'_>,
@@ -112,8 +110,8 @@ fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Resu
     Ok(())
 }
 
-/// The directory for temporary files that Claude Code gives to commands in the sandbox, for an
-/// agent with the variables `environment`. All agents of the user share it.
+/// The directory that Claude Code gives to commands in the sandbox. All agents of the user share
+/// it.
 fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {
     let parent = environment.get(OsStr::new("CLAUDE_CODE_TMPDIR"));
     let parent = parent.and_then(|dir| dir.to_str());
@@ -122,8 +120,8 @@ fn temporary(environment: &BTreeMap<OsString, OsString>) -> String {
     format!("{}/claude-{user}", parent.trim_end_matches('/'))
 }
 
-/// Adds `key` to `table`. Fails with `taken` if the user has it there, because the `[[agent]]`
-/// has a key for it, which Nook checks and shows.
+/// Fails with `taken` if the user has `key` there, because the `[[agent]]` has a key for it, which
+/// Nook checks and shows.
 fn set(table: &mut Map<String, Value>, key: &str, value: Value, taken: &str) -> Result<(), String> {
     match table.insert(key.to_owned(), value) {
         None => Ok(()),

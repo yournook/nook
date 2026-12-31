@@ -1,5 +1,4 @@
-//! The keys that go to the projects from the board and from their list: `ctrl+p`, and `ctrl`
-//! with a number.
+//! The keys that go to the projects from the board and from their list.
 
 use nook_protocol::task::TaskState;
 
@@ -17,7 +16,6 @@ const WIDE: (u16, u16) = (132, 40);
 
 const WITH_NUMBER: &str = "ctrl+1-9";
 
-/// What names `ctrl` with a number, in a terminal that reports it.
 fn project_key_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| {
         let mut app = grouped(scheme);
@@ -91,7 +89,6 @@ fn shop_and_docs() -> App {
     app
 }
 
-/// Presses each of `digits` with ctrl.
 fn ctrl(app: &mut App, digits: &str) {
     for digit in digits.chars() {
         press(app, control(digit));
@@ -213,7 +210,7 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_it() {
     }
 }
 
-/// The board of `docs` is shown, and both projects of `shop` have a mark in the list.
+/// The board of `docs` is shown, and both projects of `shop` have a mark.
 fn shop_is_marked() -> App {
     let mut app = shop_and_docs();
     app.show_entry(&project("docs"));
@@ -245,7 +242,6 @@ fn on_the_way_to_a_project_the_other_ones_of_its_group_keep_their_marks() {
 
 #[test]
 fn a_group_that_stays_on_the_board_loses_its_marks_once_its_number_cannot_go_on() {
-    // Without a key, after the 2 seconds.
     let mut app = shop_is_marked();
     ctrl(&mut app, "1");
     let start = app.clock;
@@ -254,7 +250,6 @@ fn a_group_that_stays_on_the_board_loses_its_marks_once_its_number_cannot_go_on(
     app.set_clock(start + Duration::from_secs(2));
     assert_eq!(marks(&app), [false, false, false]);
     assert!(app.is_open(&name("api")));
-    // Its own number again does not leave it.
     ctrl(&mut app, "1");
     assert!(app.is_open(&name("api")));
 
@@ -271,7 +266,6 @@ fn a_group_that_stays_on_the_board_loses_its_marks_once_its_number_cannot_go_on(
         assert_eq!(marks(&app), [false, false, false], "{key:?}");
     }
 
-    // With a click, here on the heading of the list.
     let mut app = shop_is_marked();
     ctrl(&mut app, "1");
     click(&mut app, (3, 2));
@@ -304,7 +298,6 @@ fn a_number_in_the_list_does_not_close_the_board_that_the_list_was_opened_from()
     assert!(app.is_open(&name("api")));
 }
 
-/// Tells the app that `project` has another task now, the running task 6.
 fn add_task_6(app: &mut App, project: &str) {
     let space = app.spaces.by_project(&name(project)).unwrap();
     let mut tasks: Vec<Task> = space.live.tasks().cloned().collect();
@@ -366,7 +359,7 @@ fn a_digit_alone_right_after_one_with_ctrl_begins_the_number_of_a_task() {
     type_keys(&mut app, "2");
     assert_eq!(chosen_card(&app), "api 12", "the task goes on");
 
-    // It ended the number of the project, which does not go on after it.
+    // The other key ended the number of the project.
     let mut app = shop_and_docs();
     ctrl(&mut app, "1");
     type_keys(&mut app, "2");
@@ -377,7 +370,6 @@ fn a_digit_alone_right_after_one_with_ctrl_begins_the_number_of_a_task() {
     ctrl(&mut app, "2");
     assert_eq!(shown(&app), project("docs"));
 
-    // The same after a number that nothing has.
     let mut app = shop_and_docs();
     ctrl(&mut app, "3");
     type_keys(&mut app, "2");
@@ -394,7 +386,6 @@ fn ctrl_with_a_digit_ends_the_number_of_a_task_that_was_begun() {
     type_keys(&mut app, "2");
     assert_eq!(chosen_card(&app), "docs 2", "12 is no task here");
 
-    // The same after a number that no task has.
     let mut app = shop_and_docs();
     type_keys(&mut app, "9");
     ctrl(&mut app, "2");
@@ -464,7 +455,6 @@ fn a_card_that_is_chosen_on_the_board_of_a_group_is_not_chosen_in_its_project() 
     ctrl(&mut app, "1");
     type_keys(&mut app, "3");
     assert_eq!(chosen_card(&app), "api 3");
-    // The same board again, which is not left with that.
     ctrl(&mut app, "1");
     assert_eq!(
         (shown(&app), chosen_card(&app)),
@@ -489,7 +479,6 @@ fn a_card_that_is_chosen_on_the_board_of_a_group_is_not_chosen_in_its_project() 
 #[test]
 fn if_the_chosen_task_ends_while_the_group_is_shown_the_one_at_its_place_is_chosen() {
     let mut app = shop_and_docs();
-    // Tasks 1 and 4 need the user, and task 3 is queued.
     type_keys(&mut app, "1");
     ctrl(&mut app, "1");
     type_keys(&mut app, "3");
@@ -512,7 +501,6 @@ fn from_one_group_to_another_the_projects_of_the_first_keep_their_cards() {
     type_keys(&mut app, "3");
     ctrl(&mut app, "2");
     assert_eq!(shown(&app), group("text"));
-    // The list goes from there to `web`, and to `api`, without the board of the first group.
     ctrl(&mut app, "kk");
     assert_eq!(shown(&app), project("api"));
     assert_eq!(chosen_card(&app), "api 2");
@@ -542,7 +530,6 @@ fn if_a_project_leaves_the_shown_group_an_open_task_stays_and_else_its_own_card_
 
 #[test]
 fn the_task_behind_a_dialog_stays_chosen_if_a_project_left_the_group_meanwhile() {
-    // The project of that task leaves, or the one that the dialog is for.
     for stays in ["web", "api"] {
         let mut app = shop_and_docs();
         type_keys(&mut app, "2");
@@ -572,7 +559,6 @@ fn if_the_shown_group_is_removed_only_the_project_of_the_chosen_card_has_that_ca
     app.show_entry(&project("api"));
     assert_eq!(chosen_card(&app), "api 2");
 
-    // Its card is the chosen one, and stays so.
     tell_groups(&mut app, &[("shop", "shop", &["api", "web"])]);
     app.show_entry(&group("shop"));
     app.choose(card_in(&app, "api", 3));
@@ -679,7 +665,7 @@ fn in_the_list_of_keys_ctrl_p_and_ctrl_with_a_number_close_it_and_work() {
     assert!(!app.list_has_keys() && app.menu.is_none());
 }
 
-/// Presses `ctrl+p` and `ctrl` with every digit, which changes nothing on the screen.
+/// None of these keys changes anything on the screen.
 #[track_caller]
 fn does_nothing(app: &mut App, what: &str) {
     let before = (screen(app, WIDE), shown(app), app.list_has_keys());

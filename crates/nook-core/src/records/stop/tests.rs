@@ -10,7 +10,6 @@ async fn a_step_waits_until_the_start_unless_its_task_or_the_daemon_is_stopped()
     let fixture = Fixture::new();
     let mut store = fixture.open();
     let supervisor = Supervisor::new();
-    // Nothing holds it, also if the task was interrupted, which the step then notices.
     wait_until_started(&supervisor, &mut store, "the agent", pin!(ready(())))
         .await
         .unwrap();

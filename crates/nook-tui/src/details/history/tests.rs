@@ -1,5 +1,5 @@
-//! The history of a task in its details. They protect `docs/terminal-ui/history.md`. How it looks is
-//! in the golden files of `fixtures/history.rs`.
+//! They protect `docs/terminal-ui/history.md`. How the history looks is in the golden files of
+//! `fixtures/history.rs`.
 
 use std::time::Duration;
 
@@ -14,7 +14,6 @@ use crate::theme::Scheme;
 
 const SIZE: (u16, u16) = (80, 24);
 
-/// The rows of the text on a screen where it is below the list.
 fn rows(app: &mut App, size: (u16, u16)) -> Vec<String> {
     let screen = screen(app, size);
     let below = screen
@@ -25,7 +24,6 @@ fn rows(app: &mut App, size: (u16, u16)) -> Vec<String> {
         .collect()
 }
 
-/// The details with a long history that was read.
 fn with_many() -> App {
     let mut app = history_chosen(Scheme::Plain, SIZE, 30);
     give_history(&mut app, Ok(many_stops(30)));
@@ -109,7 +107,6 @@ fn an_answer_that_comes_after_another_item_or_task_was_chosen_is_not_shown() {
     assert!(before.contains("Reading…"), "{before}");
     late(&mut app, first);
     assert_eq!(screen(&mut app, SIZE), before);
-    // The same item is read anew.
     press_keys(&mut app, "k");
     let second = app.wanted().unwrap().reading;
     late(&mut app, first);
@@ -136,7 +133,6 @@ fn an_answer_that_comes_after_another_item_or_task_was_chosen_is_not_shown() {
 
 #[test]
 fn who_reads_an_entry_stays_at_it_and_who_is_at_the_end_sees_a_new_one() {
-    // One more entry, for which the oldest one is not shown anymore.
     let mut longer = many_stops(30);
     longer.entries.remove(0);
     longer.left_out = 1;
@@ -162,7 +158,6 @@ fn who_reads_an_entry_stays_at_it_and_who_is_at_the_end_sees_a_new_one() {
 #[test]
 fn a_terminal_of_another_width_shows_the_same_entry_with_its_reason_beside_or_below() {
     let mut app = with_many();
-    // Up to a line that begins an entry.
     press_keys(&mut app, "l");
     while !rows(&mut app, SIZE)[0].contains("↻ rechecked   by you") {
         press_keys(&mut app, "k");
@@ -171,7 +166,6 @@ fn a_terminal_of_another_width_shows_the_same_entry_with_its_reason_beside_or_be
     let narrow = rows(&mut app, (60, 24));
     assert_eq!(narrow[0], format!("{time}  ↻ rechecked"));
     assert_eq!(narrow[1], "        by you");
-    // One column more is enough to have it beside.
     let wide = rows(&mut app, (61, 24));
     assert_eq!(wide[0], format!("{time}  ↻ rechecked   by you"));
 
@@ -206,7 +200,6 @@ fn a_line_is_found_again_by_its_entry() {
     let place = |after: &[usize]| [0, 1, 2, 3, 4].map(|line| moved(&before, after, line));
     assert_eq!(place(&before), [0, 1, 2, 3, 4]);
     assert_eq!(place(&[4, 4, 4, 5, 6]), [0, 0, 1, 2, 3]);
-    // The reason of an entry needs fewer lines, and more.
     assert_eq!(place(&[3, 4, 4, 5]), [0, 1, 2, 2, 3]);
     assert_eq!(place(&[3, 3, 4, 4, 4, 4, 5]), [0, 2, 3, 4, 6]);
 }

@@ -64,7 +64,6 @@ fn only_a_setup_that_failed_by_itself_or_took_too_long_lets_another_one_start() 
     assert_eq!(judged(shutdown), Err("setup exited with code 1".to_owned()));
 }
 
-/// A task whose worktree is a repository of its own, in a project with nothing else.
 struct Fixture {
     supervisor: Supervisor,
     stores: Stores,
@@ -101,8 +100,7 @@ impl Fixture {
         }
     }
 
-    /// Runs `first` as the setup of the worktree, and the setup of now after it, which succeeds
-    /// if there is a file `started` beside the worktree.
+    /// The setup of now succeeds if there is a file `started` beside the worktree.
     async fn set_up_again(
         &mut self,
         first: &str,
@@ -136,13 +134,12 @@ impl Fixture {
         ended.map_err(|error| describe(&error))
     }
 
-    /// The log says so right before it starts, also if it is stopped before it does anything.
+    /// The log says it also if the setup is stopped before it does anything.
     fn second_started(&self) -> bool {
         let log = fs::read_to_string(self.logs.join("setup.stdout")).unwrap();
         log.contains("what follows is the setup that a new task gets now")
     }
 
-    /// Says whether it is recorded what the first setup made, which is so once it has ended.
     fn first_ended(&self) -> impl Fn() -> bool + use<> {
         let store = self.stores.open(&self.project).unwrap();
         let id = self.task.id;
@@ -150,7 +147,6 @@ impl Fixture {
     }
 }
 
-/// Leaves a file that is recorded as made by the setup.
 const FAILS: &str = "echo > made; exit 1";
 
 #[tokio::test]
@@ -174,7 +170,6 @@ async fn no_other_setup_starts_if_what_the_first_one_made_cannot_be_found_or_rec
     assert!(!fixture.second_started());
 }
 
-/// Whoever changed the file, nothing is lost.
 #[tokio::test]
 async fn no_other_setup_starts_if_a_tracked_file_changed_meanwhile_and_it_stays_as_it_is() {
     let mut fixture = Fixture::new();

@@ -1,13 +1,5 @@
-//! Loading and validation of `nook.toml`.
-//!
-//! Two files of the same format can configure a task: `~/.nook/nook.toml`
-//! holds what applies to every project, and the `nook.toml` of a repository
-//! what applies to that project. Both are optional. The file of the repository
-//! is always read from a commit, never from a working tree, so an agent cannot
-//! weaken the checks by editing it in its own worktree.
-//!
-//! Each text is parsed once, here, into [`Settings`], and [`merge`]
-//! makes one [`Config`] of them. Everything downstream trusts that type.
+//! The `nook.toml` of a repository is always read from a commit, never from a working tree, so an
+//! agent cannot weaken the checks by editing it in its own worktree.
 
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
@@ -31,15 +23,11 @@ mod settings;
 
 pub(crate) const CONFIG_FILE: &str = "nook.toml";
 
-/// Reads and validates both files and merges them: `~/.nook/nook.toml` as it is
-/// now, and the `nook.toml` of `repo` as committed on the local branch `branch`.
 /// A file that does not exist has no settings.
 ///
-/// Only `refs/heads/<branch>` is consulted, so a tag or another ref with the
-/// same name cannot stand in for the branch. The branch is resolved to a
-/// commit first and the file is read from that commit, so a branch that moves
-/// meanwhile cannot cause a mismatch. The working tree is never consulted.
-/// `repo` is any path inside the repository.
+/// Only `refs/heads/<branch>` is consulted, so a tag with the same name cannot stand in for the
+/// branch. The file is read from the commit, so a branch that moves meanwhile cannot cause a
+/// mismatch.
 pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
     load_at(nook, repo, branch, resolve_branch(repo, branch)?)
 }
@@ -60,8 +48,6 @@ fn load_at(
     })
 }
 
-/// The project `name` and its configuration, from the default branch of its
-/// repository and from `~/.nook/nook.toml`.
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
     let (branch, commit) = default_branch_at(&project.git_dir)?;
@@ -69,8 +55,7 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
     Ok((project, loaded))
 }
 
-/// Reads and validates `~/.nook/nook.toml`. Without that file, there are no
-/// settings for every project.
+/// Without `~/.nook/nook.toml`, there are no settings.
 pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     let path = nook.config_file();
     let bytes = match fs::read(&path) {
@@ -88,10 +73,8 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     parse_bytes(ConfigFile::Home, bytes)
 }
 
-/// The settings in the `nook.toml` at the root of `commit`, if it has one.
-///
-/// The daemon asks again and again, and what a commit has never changes. So the settings
-/// of the last commit of each repository are kept, which takes no git to read again.
+/// The daemon asks again and again, so the settings of the last commit of each repository are kept,
+/// which takes no git to read again.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
     static LAST: Mutex<BTreeMap<PathBuf, (String, Settings)>> = Mutex::new(BTreeMap::new());
     let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
@@ -134,22 +117,18 @@ fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {
     Settings::parse(file, &text)
 }
 
-/// The [`Config::kind_hints`] of a project with the settings `home` for every project and the
-/// `nook.toml` in `root`, the root of a working tree, which the user is about to commit. If
-/// that file cannot be read, only `home` counts.
+/// The `nook.toml` is that of a working tree, which the user is about to commit. If it cannot be
+/// read, only `home` counts.
 pub(crate) fn kind_hints_in(home: Settings, root: &Path) -> Vec<String> {
     let bytes = fs::read(root.join(CONFIG_FILE)).ok();
     let project = bytes.and_then(|bytes| parse_bytes(ConfigFile::Project, bytes).ok());
     merge(home, project.unwrap_or_default()).kind_hints()
 }
 
-/// Creates a `nook.toml` with the content `text` in `root`, the root of a working tree.
-///
-/// Returns `false`, and changes nothing, if something of that name exists.
+/// Returns `false`, and changes nothing, if a `nook.toml` exists.
 pub(crate) fn create(root: &Path, text: &str) -> Result<bool, Error> {
     let path = root.join(CONFIG_FILE);
-    // `create_new` never opens an existing file, not even one that appears
-    // at the same moment.
+    // `create_new` never opens an existing file, not even one that appears right now.
     let created = OpenOptions::new()
         .write(true)
         .create_new(true)

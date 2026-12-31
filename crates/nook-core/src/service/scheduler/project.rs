@@ -1,5 +1,3 @@
-//! Removing a project.
-
 use std::sync::Arc;
 
 use super::Scheduler;
@@ -10,10 +8,9 @@ use crate::run::lead::Seat;
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Removes `project` from nook, as [`project::unregister`] does, unless one
-    /// of its tasks is waiting, queued, or active, or is being pushed, or its lead works.
-    /// The conversation with a lead that waits for the person ends. Returns
-    /// the name of the group if that is gone too.
+    /// Refused while one of its tasks is waiting, queued, active, or being pushed, or its lead
+    /// works. The conversation with a lead that waits for the person ends. Returns the name of the
+    /// group if that is gone too.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
         let seat = self.seat_of(&project).await?;
         self.lead_goes_on(async move |this| {
@@ -21,7 +18,7 @@ impl Scheduler {
             let (name, of_seat) = (project.clone(), Arc::clone(&seat));
             let group = this.blocking(move |this| this.remove_project_now(&name, &of_seat));
             let group = group.await?;
-            // The project is gone, and a lead that cannot be stopped keeps nothing of it.
+            // A lead that cannot be stopped keeps nothing of the project.
             if let Err(error) = this.end_lead(&project, &seat).await {
                 let error = describe(&error);
                 tracing::warn!(%project, error, "something of a lead is left");
@@ -46,8 +43,8 @@ impl Scheduler {
             .filter(|task| !task.state.is_finished())
             .map(|task| (task.id, task.state))
             .collect();
-        // A push goes on in a task that has ended, and after the project is gone
-        // it would have nothing to record its pull request in.
+        // A push goes on in a task that has ended, and would have nothing to record its pull
+        // request in.
         let mut pushing: Vec<_> = running
             .iter()
             .flat_map(|running| &running.pushing)

@@ -1,5 +1,3 @@
-//! The keys and the mouse in an open dialog.
-
 use super::{Form, Purpose, Row};
 use crate::action::Action;
 use crate::app::App;
@@ -8,8 +6,7 @@ use crate::ui::Does;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-/// What a dialog says when a click beside it would close it and lose what the user
-/// wrote.
+/// For a click beside a dialog that would lose what the user wrote.
 const KEPT: &str = "Still open, to keep what you wrote. esc closes it.";
 
 impl Form {
@@ -155,8 +152,7 @@ impl App {
         }
     }
 
-    /// Does what a click on a part of the open dialog does. Nothing changes while the
-    /// daemon has not answered.
+    /// Nothing changes while the daemon has not answered.
     pub(crate) fn click_in_form(&mut self, does: Does) {
         self.change_form(|app, form| {
             if form.sending {
@@ -196,8 +192,8 @@ impl App {
         });
     }
 
-    /// A click beside the open dialog closes it, unless it has something that the user
-    /// wrote. From the list of tasks, it only goes back to the dialog.
+    /// A dialog with something that the user wrote stays open. From the list of tasks, a click
+    /// beside it only goes back to the dialog.
     pub(crate) fn leave_dialog(&mut self) {
         if let Some(form) = self.form.as_mut().filter(|it| it.schedule.list.is_some()) {
             form.leave_list();

@@ -1,5 +1,5 @@
-//! What `nook-protocol` says about why a task needs a person, with what only the daemon can
-//! add: where to look, from the runs of the task, and the [`Action`]s that help.
+//! Why a task needs a person, with what only the daemon can add: where to look, and the [`Action`]s
+//! that help.
 
 use nook_protocol::event::CheckOutcome;
 
@@ -13,8 +13,7 @@ pub use nook_protocol::cause::*;
 pub mod action;
 pub mod place;
 
-/// Why `task` needs a person and what helps, or `None` if it needs nobody. `accepted` says what the
-/// rules allow now, and `details` are of the same moment, with whether the task can be resumed.
+/// `None` if the task needs nobody. `accepted` and `details` are of the same moment.
 pub(crate) fn needs_you(
     task: &Task,
     accepted: &Accepted,
@@ -38,7 +37,6 @@ pub(crate) fn needs_you(
     })
 }
 
-/// Whether more time can be enough for each gate that did not pass.
 fn only_ran_out_of_time(details: &TaskDetails) -> bool {
     let mut outcomes = fix::failed_gates(details).map(|gate| gate.result.outcome);
     let first = outcomes.next();

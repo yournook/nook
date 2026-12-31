@@ -1,6 +1,5 @@
 use super::*;
 
-/// Each share of `time` in milliseconds from now on.
 fn shares(time: StartTime) -> [u128; 3] {
     let ToStop { ask, kill, end } = time.to_stop();
     [ask, kill, end].map(|it| (it - Instant::now()).as_millis())

@@ -1,11 +1,8 @@
-//! The examples of the messages of `changes`.
-
 use crate::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 use crate::task::TaskId;
 
-/// One file of every kind.
 fn sample_changes() -> ChangesSoFar {
     let file = |path: &str, change, content| FileSoFar {
         path: path.to_owned(),

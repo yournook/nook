@@ -12,7 +12,6 @@ use crate::service::protocol::samples::status::sample_sync;
 use crate::service::subscription::Subscription;
 use crate::system::paths::NookDir;
 
-/// The messages that `client` gets next.
 async fn next(client: &mut Subscription) -> Vec<Response> {
     let messages = timeout(Duration::from_secs(30), client.next()).await;
     messages.expect("nothing is told").unwrap()

@@ -1,10 +1,7 @@
-//! The changes to the test files of Go that use the package `testing`.
-
 use nook_protocol::event::SignalKind;
 
 use super::{Change, Project, Weakening, blocks, check, lines, to_the_end};
 
-/// Written for this test, in the style of real ones: the package `testing`, and testify.
 const FILES: &[(&str, &str)] = &[
     (
         "span_test.go",
@@ -46,13 +43,11 @@ fn is_assertion(line: &str) -> bool {
     starts.iter().any(|start| line.starts_with(start))
 }
 
-/// The next line that closes a brace and is indented like the first one.
 pub(super) fn ends(first: &str, line: &str) -> bool {
     let indent = |line: &str| line.len() - line.trim_start().len();
     indent(line) == indent(first) && line.trim_start().starts_with('}')
 }
 
-/// Makes `text` the first statement of the block that the line begins.
 pub(super) fn first(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{line}{text}\n")
 }
@@ -65,7 +60,6 @@ pub(super) fn nothing(_: &[&str]) -> String {
     String::new()
 }
 
-/// A kind of signal and what its detail has in it.
 pub(super) type Says = (SignalKind, &'static str);
 
 pub(super) const REMOVED: Says = (SignalKind::TestWeakened, "was removed");
@@ -74,7 +68,7 @@ pub(super) const CONDITIONAL: Says = (SignalKind::TestWeakened, "now runs only u
 pub(super) const FEWER: Says = (SignalKind::TestWeakened, "instead of");
 const UNREAD: Says = (SignalKind::TestsNotCompared, "not valid Go near line");
 
-/// What is changed, in how many places, the signal, and how it is changed.
+/// What is changed, in how many places, the signal, and how.
 pub(super) type Row = (&'static str, usize, Says, Change);
 
 fn weaker() -> Vec<Row> {

@@ -6,52 +6,44 @@ use std::time::Duration;
 
 use crate::shell::{run_until_stopped, wait_until_exists};
 
-/// One thing a fake agent does. A [`FakeAgent`] runs its steps in order.
-///
 /// File paths are relative to the agent's working directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
-    /// Records the arguments the script was started with.
     RecordArgs,
-    /// Records the working directory, with symbolic links resolved.
+    /// With symbolic links resolved.
     RecordCwd,
-    /// Records the environment.
     RecordEnv,
-    /// Writes a file, creating its parent directories. Replaces an existing
-    /// file, which is how an agent edits one. The file is there only once it is
-    /// whole. It is a new file, so the mode of an existing one is not kept.
-    Write { path: String, contents: String },
-    /// Deletes a file.
-    Delete { path: String },
-    /// Runs `git add -A` and `git commit` with `message`.
-    Commit { message: String },
-    /// Runs `git` with the arguments.
+    /// The file is there only once it is whole. It is a new file, so the mode of an existing one is
+    /// not kept.
+    Write {
+        path: String,
+        contents: String,
+    },
+    Delete {
+        path: String,
+    },
+    /// After `git add -A`.
+    Commit {
+        message: String,
+    },
     Git(Vec<String>),
-    /// Prints the text to standard output as it is, with no added newline.
+    /// With no added newline.
     Stdout(String),
-    /// Prints the text to standard error as it is, with no added newline.
+    /// With no added newline.
     Stderr(String),
-    /// Waits for the duration, also if the test is gone, so it has to be a short one.
-    /// To run for a long time, use [`Step::RunUntilStopped`].
+    /// This goes on also if the test is gone, so it has to be short. To run for a long time, use
+    /// [`Step::RunUntilStopped`].
     Sleep(Duration),
-    /// Runs until a signal stops it, or until the process that wrote the script
-    /// is gone.
+    /// Or until the process that wrote the script is gone.
     RunUntilStopped,
-    /// Waits until a file exists at the path. A test uses it as a gate: it
-    /// sees the agent waiting, acts on it, then creates the file to let the
-    /// agent go on. A gate that is never created keeps the agent waiting
-    /// until it is killed, or until the process that wrote the script is gone.
-    /// So a test that is killed leaves no agent behind.
+    /// A file that is never created keeps the agent waiting until it is killed, or until the
+    /// process that wrote the script is gone. So a test that is killed leaves no agent behind.
     WaitForFile(PathBuf),
-    /// Runs the steps in a background process, records its pid, and goes on
-    /// without waiting. The process shares the agent's standard output and
-    /// standard error, so a caller that reads them to the end waits for it
-    /// too.
+    /// The process shares the agent's standard output and standard error, so a caller that reads
+    /// them to the end waits for it too.
     Background(Vec<Step>),
-    /// Ignores `SIGTERM` from here on. Background processes and programs
-    /// started later inherit this.
+    /// Background processes and programs started later inherit this.
     IgnoreSigterm,
-    /// Exits with the code.
     Exit(i32),
 }
 
@@ -67,18 +59,14 @@ impl Step {
     }
 }
 
-/// Builds a shell script that behaves as its [`Step`]s say, standing in for a
-/// real coding agent.
-///
-/// The script runs with whatever environment its parent gives it. Spawn it
-/// with [`isolate_git`](crate::isolate_git) when it runs Git.
+/// A shell script that stands in for a real coding agent. Spawn it with
+/// [`isolate_git`](crate::isolate_git) when it runs Git.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FakeAgent {
     steps: Vec<Step>,
 }
 
 impl FakeAgent {
-    /// An agent with no steps, which exits with code 0.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -110,9 +98,8 @@ impl FakeAgent {
         self.step(Step::Exit(code))
     }
 
-    /// Writes the executable script `dir/agent.sh`, and creates the directory
-    /// `dir/agent-records/` where it records what it saw. Both are outside the
-    /// agent's working directory, so they never end up in a commit.
+    /// The script `dir/agent.sh` and its records in `dir/agent-records/` are outside the agent's
+    /// working directory, so they never end up in a commit.
     #[must_use]
     pub fn write_to(&self, dir: &Path) -> AgentScript {
         let script = dir.join("agent.sh");
@@ -129,22 +116,17 @@ impl FakeAgent {
     }
 }
 
-/// The executable behind every script that [`write_executable`] writes. It runs
-/// the file `<its own path>.body`.
+/// It runs the file `<its own path>.body`.
 const LAUNCHER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/launcher.sh");
 
-/// Makes `path` an executable that runs `text`, a `#!/bin/sh` script.
+/// The `text` is a `#!/bin/sh` script. It is in `<path>.body`, and `path` is a symbolic link to the
+/// one launcher of this crate, because two systems make it slow or unsafe to run a file that was
+/// just written:
 ///
-/// The text is in `<path>.body`, and `path` is a symbolic link to the one
-/// launcher of this crate. Two systems make it slow or unsafe to run a file that
-/// was just written:
-///
-/// - macOS checks an executable on its first run, one at a time for the whole
-///   machine. A check takes about 0.3 s, so tests that run in parallel wait for
-///   each other.
-/// - Linux refuses to exec a file that any process holds open for writing
-///   (`ETXTBSY`), and a child that another test thread forks holds it open until
-///   it execs.
+/// - macOS checks an executable on its first run, one at a time for the whole machine. A check
+///   takes about 0.3 s, so tests that run in parallel wait for each other.
+/// - Linux refuses to exec a file that any process holds open for writing (`ETXTBSY`), and a child
+///   that another test thread forks holds it open until it execs.
 pub fn write_executable(path: &Path, text: &str) {
     assert!(text.starts_with("#!/bin/sh\n"), "not a sh script: {text}");
     // A link that leads nowhere would let the real program further on in PATH run.
@@ -157,7 +139,6 @@ pub fn write_executable(path: &Path, text: &str) {
     symlink(LAUNCHER, path).expect("script should be linked to the launcher");
 }
 
-/// A script written by [`FakeAgent::write_to`], and what it recorded.
 #[derive(Debug, Clone)]
 pub struct AgentScript {
     script: PathBuf,
@@ -170,7 +151,6 @@ impl AgentScript {
         &self.script
     }
 
-    /// The arguments recorded by [`Step::RecordArgs`].
     #[must_use]
     pub fn args(&self) -> Vec<String> {
         let bytes = self.read("args");
@@ -181,15 +161,13 @@ impl AgentScript {
             .collect()
     }
 
-    /// The working directory recorded by [`Step::RecordCwd`].
     #[must_use]
     pub fn cwd(&self) -> PathBuf {
         let text = String::from_utf8_lossy(&self.read("cwd")).into_owned();
         PathBuf::from(text.trim_end_matches('\n'))
     }
 
-    /// The environment recorded by [`Step::RecordEnv`]. A variable whose value
-    /// contains a newline is not recorded correctly.
+    /// A variable whose value contains a newline is not recorded correctly.
     #[must_use]
     pub fn env(&self) -> BTreeMap<String, String> {
         String::from_utf8_lossy(&self.read("env"))
@@ -199,8 +177,7 @@ impl AgentScript {
             .collect()
     }
 
-    /// The pids of the processes started by [`Step::Background`], in the order
-    /// they were started. Empty if none was started.
+    /// The pids of the background processes, in the order they were started.
     #[must_use]
     pub fn children(&self) -> Vec<u32> {
         std::fs::read_to_string(self.records.join("children"))
@@ -223,8 +200,8 @@ pub(crate) fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
-/// Adds what writes the output of `command` to `path`, a word of the shell. The file is
-/// written among the records and then renamed, because a test may read `path` at any moment.
+/// The file is written among the records and then renamed, because a test may read `path` at any
+/// moment.
 fn write_whole(command: &str, path: &str, out: &mut String) {
     // A background process has the `$$` of the script, so the place in the script is in the
     // name too.

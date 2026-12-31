@@ -1,9 +1,6 @@
-//! How a run hears that the user stops it, and whoever stopped it what came of that.
-//!
-//! A stop ends the whole run, with one exception. After a conversation in which nothing happened,
-//! the checks can have to run all the same, for example because another repository changed that the
-//! agent could read. The stop was for the conversation then, and
-//! [ends with it](Interruption::ends_with_conversation). The next one stops the checks.
+//! A stop ends the whole run, but if the checks have to run after a conversation in which nothing
+//! happened, it was for the conversation and [ends with it](Interruption::ends_with_conversation).
+//! The next one stops the checks.
 
 use std::future::{pending, poll_fn};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,7 +11,7 @@ use tokio::sync::watch;
 use crate::records::store::EventStore;
 use crate::records::task::Task;
 
-/// `cancel`, which can be awaited again once it has completed, and then completes at once.
+/// The returned future can be awaited again after it has completed.
 pub(crate) fn lasting(cancel: impl Future<Output = ()>) -> impl Future<Output = ()> {
     let mut left = Some(Box::pin(cancel));
     poll_fn(move |context| {
@@ -26,13 +23,11 @@ pub(crate) fn lasting(cancel: impl Future<Output = ()>) -> impl Future<Output = 
     })
 }
 
-/// Each clone is about the same run.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Interruption {
     stop: watch::Sender<Stop>,
-    /// Held by whoever changes `stop`, from before the store keeps or forgets that until the run is
-    /// told. Otherwise a stop could be told and forgotten, and the next daemon would go on with
-    /// what the user stopped.
+    /// Held from before the store keeps or forgets a stop until the run is told. Otherwise a stop
+    /// could be told and forgotten, and the next daemon would go on with what the user stopped.
     keeping: Arc<Mutex<()>>,
 }
 
@@ -40,10 +35,10 @@ pub(crate) struct Interruption {
 enum Stop {
     #[default]
     Nothing,
-    /// The conversation of the run, which is over. The task was so then, and its checks run.
+    /// The conversation is over, with the task as it was then, and its checks run.
     Conversation(Box<Task>),
     Task,
-    /// Everything that runs in the project, in which no check starts anymore.
+    /// The whole project, in which no check starts anymore.
     Project,
 }
 
@@ -54,9 +49,8 @@ impl Stop {
 }
 
 impl Interruption {
-    /// Stops the task after `keep` has [kept](EventStore::keep_stop) that, because the step can
-    /// take a while to end, and the daemon can be killed then. Returns what `keep` does: if that is
-    /// `false`, the task had ended, and this stops nothing.
+    /// First `keep` has to [keep](EventStore::keep_stop) the stop, because the daemon can be killed
+    /// while the step ends. If it returns `false`, the task had ended, and this stops nothing.
     pub(crate) fn stop_task(&self, keep: impl FnOnce() -> bool) -> bool {
         let _keeping = self.keeping();
         let is_kept = keep();
@@ -72,8 +66,8 @@ impl Interruption {
         is_kept
     }
 
-    /// Stops all of `runs` together with their project, after `keep` has
-    /// [kept](EventStore::keep_stop) that, as in [`stop_task`](Self::stop_task).
+    /// First `keep` has to [keep](EventStore::keep_stop) the stop, as in
+    /// [`stop_task`](Self::stop_task).
     pub(crate) fn stop_with_project(runs: &[&Self], keep: impl FnOnce()) {
         let _keeping: Vec<_> = runs.iter().map(|run| run.keeping()).collect();
         keep();
@@ -82,25 +76,21 @@ impl Interruption {
         }
     }
 
-    /// Also completes if that was said before.
     pub(crate) fn requested(&self) -> impl Future<Output = ()> + use<> {
         let mut stop = self.stop.subscribe();
         async move {
             if stop.wait_for(Stop::ends_the_run).await.is_err() {
-                // The scheduler closed, so no interruption can come anymore.
+                // The scheduler closed, so no interruption comes.
                 pending::<()>().await;
             }
         }
     }
 
-    /// Says that a stop of the task was only for its conversation, after which `task` is Verifying,
-    /// and forgets what the `store` keeps of it. A stop of the whole project stays, because whoever
-    /// asked for that waits until nothing runs anymore.
+    /// A stop of the task was only for its conversation, after which `task` is Verifying. A stop of
+    /// the whole project stays, because whoever asked for that waits until nothing runs anymore.
     ///
-    /// One that comes at the same time is either for the conversation too, or it is told to the run
-    /// after this and stops the checks. If the daemon stops meanwhile, no check starts, and the
-    /// task is an Error. If it is gone before that is recorded, the next one records it, because
-    /// that the daemon stops is not forgotten. After a crash, the next one runs the checks.
+    /// A stop that comes at the same time is either for the conversation too, or it is told to the
+    /// run after this and stops the checks. That the daemon stops is not forgotten.
     pub(crate) fn ends_with_conversation(&self, store: &mut EventStore, task: &Task) {
         let _keeping = self.keeping();
         let is_of_task = matches!(*self.stop.borrow(), Stop::Task);
@@ -111,8 +101,7 @@ impl Interruption {
         }
     }
 
-    /// Completes once a stop ended only the conversation of the run, and returns the task as it was
-    /// then.
+    /// Returns the task as it was when only its conversation ended.
     pub(crate) async fn conversation_stopped(&self) -> Task {
         let mut stop = self.stop.subscribe();
         loop {
@@ -128,7 +117,7 @@ impl Interruption {
     }
 
     fn keeping(&self) -> MutexGuard<'_, ()> {
-        // There is nothing in it that a panic could leave half done.
+        // A panic leaves nothing half done under this lock.
         self.keeping.lock().unwrap_or_else(PoisonError::into_inner)
     }
 

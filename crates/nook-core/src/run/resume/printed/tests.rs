@@ -19,7 +19,6 @@ fn printed(records: &Path) -> Printed {
     }
 }
 
-/// What Nook finds with `output` as the output, after it found `before`.
 fn look(home: &TempHome, before: Found, output: &str) -> Found {
     let file = home.path().join("output");
     fs::write(&file, output).unwrap();

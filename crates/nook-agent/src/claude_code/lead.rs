@@ -1,6 +1,5 @@
-//! What Claude Code gets when a person talks with it as the lead of a project: the permissions of the
-//! person, and rules that always ask before a decision that is theirs, see section 1.12 of
-//! `docs/agent-behavior.md`.
+//! Claude Code as the lead of a project: the permissions of the person, and rules that always ask
+//! before a decision that is theirs, see section 1.12 of `docs/agent-behavior.md`.
 
 use serde_json::Value;
 

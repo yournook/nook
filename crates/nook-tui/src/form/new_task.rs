@@ -1,5 +1,3 @@
-//! The dialog for a new task.
-
 use nook_protocol::pattern::PathPattern;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
@@ -38,7 +36,6 @@ pub(crate) fn says(form: &Form, theme: Theme, room: usize) -> Says {
     };
     let text = theme.fg(Hue::Text);
     let mut says = Says::new(title, room);
-    // The tabs are in the first row.
     says.lines(&["", "", &ask], text);
     says
 }

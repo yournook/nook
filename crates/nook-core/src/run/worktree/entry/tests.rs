@@ -29,7 +29,6 @@ fn a_worktree_is_unknown_only_if_every_entry_can_be_read() {
     is_at(&second, "b");
     assert_eq!(find(&none).unwrap(), None);
 
-    // A link to itself cannot be read, also by root. Git leaves the entry out.
     let pointer = entries.join("b/gitdir");
     fs::remove_file(&pointer).unwrap();
     assert_eq!(find(&second).unwrap(), None);

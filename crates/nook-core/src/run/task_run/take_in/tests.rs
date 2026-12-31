@@ -1,6 +1,5 @@
-//! Tests of what is merged. Whole runs are in `service/scheduler/follow/tests/take_in.rs` and
-//! `service/scheduler/take_in_tests.rs`. They protect
-//! `docs/task-model.md#the-base-branch-before-the-gates`.
+//! Whole runs are in `service/scheduler/follow/tests/take_in.rs` and
+//! `service/scheduler/take_in_tests.rs`. See `docs/task-model.md#the-base-branch-before-the-gates`.
 
 use nook_protocol::event::FileChange;
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, write_executable};
@@ -38,8 +37,7 @@ fn a_run_takes_the_base_branch_in_if_it_changed_something_that_goes_there() {
     }
 }
 
-/// A repository from GitHub whose `main` has the file `code`, and the commit of task 1, which adds
-/// `added` on top of that.
+/// `main` has the file `code`, and the commit of task 1 adds `added` on top of that.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -64,14 +62,12 @@ impl Fixture {
         fixture
     }
 
-    /// The same with what stands for GitHub.
     fn on_github() -> (Self, FakeGitHub) {
         let fixture = Self::new();
         let github = FakeGitHub::at(fixture.home.path());
         (fixture, github)
     }
 
-    /// What to look for once GitHub has the `main` that is here.
     fn pushed(&self) -> Look {
         let remote = self.home.path().join("github/app.git");
         let push = ["push", "-q", "--force", remote.to_str().unwrap(), "main"];
@@ -79,7 +75,6 @@ impl Fixture {
         self.look()
     }
 
-    /// Writes `file` on top of `from`, and returns the commit, to which `branch` points then.
     fn on(&self, branch: &str, from: &str, file: &str, text: &str) -> String {
         self.repo.git(&["checkout", "-q", "-B", branch, from]);
         let commit = self.repo.write(file, text).commit(file);
@@ -87,7 +82,6 @@ impl Fixture {
         commit
     }
 
-    /// Commits to `main` on GitHub. The repository here does not have the commit.
     fn on_main_of(&self, github: &FakeGitHub, file: &str, text: &str) -> String {
         let remote = github.repository();
         let remote = remote.to_str().unwrap();
@@ -127,14 +121,13 @@ impl Fixture {
     }
 }
 
-/// What `look` finds. It waits for GitHub in a runtime that another thread drives.
 fn found(look: &Look) -> Result<Option<Merged>, Error> {
     let mut runtime = tokio::runtime::Builder::new_current_thread();
     let runtime = runtime.enable_all().build().unwrap();
     let (over, is_over) = tokio::sync::oneshot::channel::<()>();
     std::thread::scope(|scope| {
         scope.spawn(|| runtime.block_on(is_over));
-        // Dropping it ends the thread, also after a panic.
+        // Ends the thread, also after a panic.
         let _over = over;
         let _runtime = runtime.enter();
         let dir = TempHome::new();
@@ -143,7 +136,6 @@ fn found(look: &Look) -> Result<Option<Merged>, Error> {
     })
 }
 
-/// The update that `look` makes. `None` if it takes nothing in.
 #[track_caller]
 fn merged(look: &Look) -> Option<Update> {
     match found(look).unwrap() {
@@ -153,13 +145,11 @@ fn merged(look: &Look) -> Option<Update> {
     }
 }
 
-/// What [`merged`] returns for a `look` that asks GitHub, and what Nook logs about it.
 async fn asked(look: Look) -> (Option<Update>, String) {
     let asks = spawn_blocking(move || logged(|| merged(&look)));
     asks.await.unwrap()
 }
 
-/// Lets nothing answer for GitHub.
 fn cut_off(fixture: &Fixture) {
     let ssh = fixture.home.path().join("github/bin/ssh");
     write_executable(&ssh, "#!/bin/sh\necho 'no route to host' >&2\nexit 255\n");
@@ -181,7 +171,6 @@ fn the_merge_is_on_top_of_the_commit_of_the_task_and_nothing_has_it_yet() {
     assert_eq!(fixture.git(&["rev-parse", "nook/1"]), fixture.commit);
 }
 
-/// Nobody knows there which commits are from the agent.
 #[test]
 fn nothing_is_taken_in_if_the_repository_is_not_from_github() {
     let fixture = Fixture::new();
@@ -192,18 +181,15 @@ fn nothing_is_taken_in_if_the_repository_is_not_from_github() {
     for change in [&elsewhere[..], &["remote", "remove", "origin"]] {
         assert!(merged(&look).is_some());
         fixture.git(change);
-        // That is no answer, so it also ends no conflict.
         assert_eq!(found(&look).unwrap(), None, "{change:?}");
         let _ = fixture.git(&["config", "remote.origin.url", FakeGitHub::URL]);
     }
 
-    // It is said that Git could not tell.
     fixture.repo.write(".git/config", "[broken\n");
     let error = found(&look).unwrap_err().to_string();
     assert!(error.contains("remote get-url origin failed"), "{error}");
 }
 
-/// An agent can move everything here.
 #[tokio::test]
 async fn what_github_has_counts_and_not_the_branch_here() {
     let (fixture, github) = Fixture::on_github();
@@ -235,7 +221,6 @@ async fn if_github_does_not_answer_the_newest_commit_that_it_named_counts() {
     for (named, expected) in [
         (vec![], None),
         (vec![&gone], None),
-        // It is no news.
         (vec![&fixture.start], None),
         (vec![&two, &fixture.start, &one, &gone], Some(&two)),
         (vec![&one, &other], None),
@@ -255,7 +240,6 @@ async fn if_github_does_not_answer_the_newest_commit_that_it_named_counts() {
         assert!(log.contains("no route to host"), "{log}");
     }
 
-    // One that the task has says nothing about newer ones, so it ends no conflict.
     let mut look = fixture.look();
     look.named = BTreeSet::from([fixture.start.clone()]);
     let found = spawn_blocking(move || found(&look)).await.unwrap();
@@ -275,7 +259,7 @@ async fn a_branch_that_github_does_not_have_is_no_answer() {
     assert!(log.contains("origin has no branch"), "{log}");
 }
 
-/// The merge would have the files of the base branch alone, so the commit would be lost.
+/// The merge would have the files of the base branch alone, without these commits.
 #[tokio::test]
 async fn commits_that_nobody_has_pushed_stay_in_the_task() {
     let (mut fixture, github) = Fixture::on_github();
@@ -285,7 +269,6 @@ async fn commits_that_nobody_has_pushed_stay_in_the_task() {
     fixture.start = unpushed;
     assert_eq!(asked(fixture.look()).await.0, None);
 
-    // Somebody pushes it with a squash.
     let squashed = fixture.on_main_of(&github, "local", "only here\n");
     let update = asked(fixture.look()).await.0.unwrap();
     assert_ne!(main, squashed);
@@ -311,7 +294,6 @@ fn a_conflict_names_the_base_branch_and_the_files() {
         commit: fixture.commit.clone(),
         built_on: BuiltOn {
             start: main.clone(),
-            // What the task has of earlier ones stays recorded.
             of,
             from_github: Some(main),
         },
@@ -325,8 +307,7 @@ fn a_conflict_names_the_base_branch_and_the_files() {
     assert_eq!(found, Some(Merged::Conflict(conflict)));
 }
 
-/// `plain/tests.rs` has the cases. The reason is logged, and what the task has done to the same file
-/// counts as well.
+/// The cases are in `plain/tests.rs`.
 #[test]
 fn a_merge_that_needs_more_than_writing_files_is_left_out() {
     let mut fixture = Fixture::new();
@@ -334,7 +315,6 @@ fn a_merge_that_needs_more_than_writing_files_is_left_out() {
     let error = found(&fixture.pushed()).unwrap_err().to_string();
     assert_eq!(error, "the merge changes a .gitattributes");
 
-    // The task has it now, and does not change the file.
     fixture.start = fixture.repo.head();
     fixture.commit = fixture.on("nook/1", "main", "other", "mine\n");
     fixture.on("main", "main", "added", "theirs\n");
@@ -382,8 +362,8 @@ fn a_partial_clone_has_the_files_of_the_merge_before_the_branch_moves() {
     assert!(!is_missing(&update.merged));
 }
 
-/// Nook merges in the Git directory, where an agent can write. The configuration there is compared
-/// with the one before the run, but attributes are not.
+/// An agent can write in the Git directory. The configuration there is compared with the one before
+/// the run, but attributes are not.
 #[test]
 fn only_the_base_branch_can_say_how_to_merge() {
     for is_selected in [false, true] {
@@ -396,7 +376,6 @@ fn only_the_base_branch_can_say_how_to_merge() {
         if is_selected {
             fixture.on("main", "main", ".gitattributes", attributes);
         }
-        // So that it is also asked whether the base branch has the changes of the start.
         fixture.start = fixture.on("local", "main", "added", "unpushed\n");
         fixture.commit = fixture.on("nook/1", "local", "code", "mine\n");
         fixture.on("main", "main", "added", "theirs\n");
@@ -404,7 +383,7 @@ fn only_the_base_branch_can_say_how_to_merge() {
         let found = found(&fixture.pushed()).unwrap();
 
         assert_eq!(ran.exists(), is_selected);
-        // The start is in no way in the base branch, or the driver has said so.
+        // Only the driver can say that the base branch has the start.
         assert_eq!(found.is_some(), is_selected, "{found:?}");
     }
 }

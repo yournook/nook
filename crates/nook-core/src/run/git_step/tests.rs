@@ -10,10 +10,8 @@ use super::*;
 use crate::records::store::fixture::{Fixture, created};
 use crate::system::error::describe;
 
-/// Longer than any test takes.
 const LIMIT: Duration = Duration::from_mins(5);
 
-/// A task for which Nook works with Git.
 struct Working {
     fixture: Fixture,
     home: TempHome,
@@ -60,7 +58,6 @@ impl Working {
         worked.await.unwrap()
     }
 
-    /// Runs `script` as a command of git.
     fn git(&self, script: &str) -> impl FnOnce() -> Result<(), Error> + Send + use<> {
         let mut git =
             crate::repository::git::git(self.repo.path(), ["-c", &format!("alias.do=!{script}")]);
@@ -78,13 +75,11 @@ impl Working {
         }
     }
 
-    /// Whether the process runs whose ID is in the file `name`.
     fn runs(&self, name: &str) -> bool {
         let pid = std::fs::read_to_string(self.file(name)).unwrap();
         is_live_process(pid.trim().parse().unwrap())
     }
 
-    /// The last process group that is recorded.
     fn group(&self) -> u32 {
         let events = self.fixture.open().events(self.id).unwrap();
         let mut groups = events.into_iter().rev().filter_map(|it| match it.event {
@@ -95,7 +90,6 @@ impl Working {
     }
 }
 
-/// Ends it also if the test panics.
 struct Leader(Child);
 
 impl Drop for Leader {
@@ -110,7 +104,6 @@ impl Leader {
         self.0.try_wait().unwrap().is_some()
     }
 
-    /// Whether it has become the program that only stays.
     fn stays(&self) -> bool {
         let mut ps = std::process::Command::new("ps");
         ps.args(["-o", "args=", "-p", &self.0.id().to_string()]);
@@ -120,8 +113,7 @@ impl Leader {
     }
 }
 
-/// Git can go on without the daemon, and only the leader proves to the next one that the group is
-/// that of git.
+/// Only the leader proves to the next daemon that the group is that of git.
 #[tokio::test]
 async fn the_leader_ends_with_the_work_and_stays_if_the_daemon_is_gone() {
     for is_done in [true, false] {
@@ -144,7 +136,6 @@ async fn the_leader_ends_with_the_work_and_stays_if_the_daemon_is_gone() {
         timeout(Duration::from_mins(1), settled).await.unwrap();
         assert_eq!(leader.has_ended(), is_done);
         if !is_done {
-            // The next daemon does not have to kill it.
             let id = rustix::process::Pid::from_child(&leader.0);
             rustix::process::kill_process(id, rustix::process::Signal::TERM).unwrap();
             let ended = async {
@@ -171,8 +162,7 @@ async fn work_with_git_that_is_over_before_it_starts_is_not_done() {
     assert!(!working.file("begins").exists());
 }
 
-/// The leader of the group outlives the signal, so a git that joined it afterwards would run until
-/// the group is killed, or until it has done all of its work.
+/// The leader outlives the signal, so a git that joined the group afterwards would run on.
 #[tokio::test]
 async fn no_git_starts_once_the_work_is_over() {
     for is_shutdown in [false, true] {
@@ -187,7 +177,6 @@ async fn no_git_starts_once_the_work_is_over() {
         let (over, is_over) = oneshot::channel::<()>();
         let is_over = async { is_over.await.expect("it is told") };
         let worked = working.run(is_over, move || {
-            // Only the signal ends the first one, so the second one comes after that.
             first().unwrap_err();
             second()
         });
@@ -210,7 +199,6 @@ async fn no_git_starts_once_the_work_is_over() {
     }
 }
 
-/// Such as a filter of git that starts a helper.
 #[tokio::test]
 async fn what_git_leaves_does_not_hold_up_the_task_for_as_long_as_a_stop() {
     let working = Working::new();
@@ -230,8 +218,7 @@ async fn what_git_leaves_does_not_hold_up_the_task_for_as_long_as_a_stop() {
     assert!(!working.runs("helper"));
 }
 
-/// The shutdown stops the filter some seconds after git. If the daemon is killed in between, the
-/// next one has to find it.
+/// If the daemon is killed before the filter is stopped, the next one has to find it.
 #[tokio::test]
 async fn a_filter_that_ignores_the_end_of_the_daemon_is_waited_for() {
     let working = Working::new();
@@ -262,9 +249,8 @@ async fn git_that_cannot_be_stopped_is_given_up() {
         working.wait_for("works").await;
         let mut command = std::process::Command::new("true");
         command.process_group(working.group().cast_signed());
-        // Nobody waits for it, so it never leaves the group.
         let stays = spawn::spawn_blocking(&mut command).unwrap();
-        // Neither has anybody to wait for the time that a group gets to end.
+        // Nobody waits for the time that a group gets to end.
         tokio::time::pause();
         tokio::time::advance(LIMIT).await;
         stays

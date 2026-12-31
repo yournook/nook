@@ -1,6 +1,3 @@
-//! Tests of `nook project remove` and `nook project relocate`, through the
-//! binary and the daemon.
-
 mod common;
 
 use std::path::Path;
@@ -25,13 +22,11 @@ auto = false
         Self::create(home, &[], &settings)
     }
 
-    /// Runs `nook`, which must succeed, in `dir`.
     #[track_caller]
     fn succeed(&self, dir: &Path, args: &[&str]) -> String {
         stdout_of(&self.nook_in(dir, args, 0))
     }
 
-    /// Runs `nook`, which must fail, in `dir`, and returns why.
     #[track_caller]
     fn fail(&self, dir: &Path, args: &[&str]) -> String {
         stderr_of(&self.nook_in(dir, args, 1))
@@ -86,7 +81,6 @@ fn a_project_is_removed_by_name_from_anywhere() {
     assert!(stderr.contains("\"No Such\""), "{stderr}");
     assert_eq!(fixture.registry(), before);
 
-    // Also when the repository is gone.
     std::fs::remove_dir_all(fixture.repo.path()).expect("the repository should be deleted");
     fixture.succeed(fixture.home.path(), &["project", "remove", "app"]);
     let stderr = fixture.fail(fixture.home.path(), &["project", "remove", "app"]);

@@ -15,7 +15,6 @@ fn begin(file: &str) -> InUse {
     InUse::begin(&text(file)).0
 }
 
-/// The settings that are off.
 fn off(settings: &InUse) -> Vec<Setting> {
     let all = Setting::ALL.into_iter();
     all.filter(|&setting| !settings.is_on(setting)).collect()
@@ -41,7 +40,6 @@ fn each_setting_is_on_until_its_own_line_turns_it_off() {
         ("[clipboard]\ncopy = false", Copy),
         ("[screen]\nmotion = false", Motion),
         ("[screen]\nhints = false", Hints),
-        // The other ways of TOML to write a table.
         ("notify.sound = false", Sound),
         ("screen = { hints = false }", Hints),
     ] {
@@ -93,7 +91,6 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",
     ];
     assert_eq!(problems(file), expected);
-    // What is wrong is as if it was not there, so the default counts for it.
     let (settings, wrong) = InUse::begin(&text(file));
     assert_eq!(wrong, expected);
     assert_eq!(off(&settings), [Desktop, Hints]);
@@ -125,7 +122,6 @@ fn a_change_says_only_what_has_another_value_now() {
         }
     );
     assert_eq!(off(&settings), [Motion, Hints]);
-    // Another place for the same value is nothing to tell.
     let said = settings.change(&text(
         "# a comment\n[screen]\nhints = false\nmotion = false\n",
     ));
@@ -170,7 +166,6 @@ fn a_file_without_anything_to_use_changes_nothing() {
         assert!(wrong.ends_with(". The settings in use stay"), "{wrong}");
         assert_eq!(off(&settings), [Sound]);
 
-        // The same file again has nothing new, but it says that all is well.
         let said = settings.change(&text("[notify]\nsound = false\n"));
         let is_right_again = true;
         assert_eq!(
@@ -207,16 +202,13 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
         assert_eq!(said.took, [(Copy, false), (Motion, true)], "{sound}");
         assert_eq!(said.wrong.len(), 1, "{sound}");
         assert_eq!(off(&settings), [Sound, Copy], "{sound}");
-        // Once it is right, what the file does not have is not off anymore.
         let said = settings.change(&text("[clipboard]\ncopy = false\n"));
         assert_eq!(said.took, [(Sound, true)], "{sound}");
     }
-    // A mistake in the keys is not about a setting, which can still go.
     let mut settings = begin("[notify]\nsound = false\n");
     let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"));
     assert_eq!(said.took, [(Sound, true)]);
 
-    // It stays also if one mistake follows another.
     let mut settings = begin("[notify]\nsound = false\n");
     for name in ["suond", "sonud"] {
         let said = settings.change(&text(&format!("[notify]\n{name} = false\n")));
@@ -235,12 +227,10 @@ fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() 
                copy = false\n";
     let gui = "[gui.notify]\nsound = true\n[gui.clipboard]\ncopy = true\n[gui.screen]\n\
                motion = false\n";
-    // Which table comes first in the file says nothing about who wins.
     for file in [[common, own, gui].concat(), [gui, own, common].concat()] {
         assert_eq!(problems(&file), [""; 0]);
         assert_eq!(off(&begin(&file)), [Desktop, Copy, Hints], "{file}");
     }
-    // Where it comes from is its own line.
     let sources = sources(&begin(&[common, own].concat()));
     let line = |setting, line| format!("{setting}: ~/.nook/ui.toml, line {line}");
     assert_eq!(sources[Sound as usize], line("notify.sound = true", 7));
@@ -278,7 +268,6 @@ fn the_examples_of_the_documentation_can_be_used() {
             off(&begin(example)).len()
         })
         .collect();
-    // All defaults, and a bell that only the terminal UI rings.
     assert_eq!(used, [0, 0]);
     let example = page.rsplit("```toml\n").next().unwrap();
     let common = example.split("[tui.").next().unwrap();
@@ -301,23 +290,18 @@ fn a_mistake_in_the_line_for_the_terminal_ui_alone_leaves_what_it_had() {
             assert_eq!((said.took, said.wrong.len()), (vec![], 1), "{mistake}");
             assert_eq!(off(&settings), [Sound], "{mistake}");
         }
-        // At the start, nobody knows what it had.
         assert_eq!(off(&begin(&[common, mistake].concat())), [], "{mistake}");
-        // Without the line and without a mistake, the one for both counts.
         let said = settings.change(&text(common));
         assert_eq!(said.took, [(Sound, true)], "{mistake}");
-        // It is that line now, which a mistake elsewhere does not hold.
         let other = "[notify]\nsound = false\nvolume = 1\n";
         let said = settings.change(&text(other));
         assert_eq!(said.took, [(Sound, false)], "{mistake}");
     }
-    // A mistake in a table for both is about no line for the terminal UI alone.
     for mistake in ["[screen]\nmotoin = false\n", "[clipboard]\ncopy = 0\n"] {
         let mut settings = begin(own);
         let said = settings.change(&text(&[common, mistake].concat()));
         assert_eq!(said.took, [(Sound, true)], "{mistake}");
     }
-    // One for the GUI holds nothing here.
     let mut settings = begin(own);
     let said = settings.change(&text("[gui.notify]\nsuond = false\n"));
     assert_eq!(said.took, [(Sound, true)]);

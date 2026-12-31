@@ -1,5 +1,3 @@
-//! Creating the branch and worktree of a task, against real repositories.
-
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,7 +34,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A repository whose `main` has a valid `nook.toml` plus `extra_config`.
     fn new(extra_config: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("work/repo"));
@@ -85,7 +82,6 @@ impl Fixture {
         self.nook.worktrees(&self.project).join(dir_name)
     }
 
-    /// The branches and the worktrees, as git lists them.
     fn refs_and_worktrees(&self) -> (String, String) {
         (
             self.repo.git(&["for-each-ref", "refs/heads"]),
@@ -94,10 +90,8 @@ impl Fixture {
     }
 }
 
-/// Set in the environment of the child of the test below.
 const CHILD: &str = "NOOK_USER_OPTIONS_CHILD";
 
-/// Only the unit tests of `nook-core` leave these options out.
 #[test]
 fn options_that_the_user_gives_to_git_in_variables_count() {
     if std::env::var_os(CHILD).is_some() {
@@ -204,7 +198,7 @@ fn a_directory_shared_by_two_branches_fails_in_create_and_leaves_git_alone() {
     let base = fixture.base();
     let first = fixture.task(&fixture.branch("feature-login")).unwrap();
     worktree::create(&fixture.lock(), fixture.repo.path(), &first, &base).unwrap();
-    // A cleaned task frees its name in the store while its directory may remain.
+    // A cleaned task frees its name, while its directory may remain.
     for (from, trigger) in [
         (TaskState::Preparing, Trigger::PreparationFailed),
         (TaskState::Error, Trigger::Clean),
@@ -343,7 +337,7 @@ fn a_missing_base_branch_creates_nothing() {
     assert!(!task.worktree.exists());
 }
 
-/// The lock of the project is nook's own file, so it is not kept there.
+/// The lock of the project is nook's own file.
 #[test]
 fn nook_adds_no_file_of_its_own_to_the_git_directory() {
     let mut fixture = Fixture::new("");
@@ -363,7 +357,6 @@ fn nook_adds_no_file_of_its_own_to_the_git_directory() {
     assert!(fixture.lock().exists());
 }
 
-/// Nook lets Git do in several steps what it does in one by hand.
 #[test]
 fn a_hook_is_told_the_same_as_by_a_worktree_that_a_person_makes() {
     let mut fixture = Fixture::new("");

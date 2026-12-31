@@ -12,9 +12,8 @@ use crate::records::transition::Trigger;
 use crate::run::resume::{IfResumed, if_resumed};
 use crate::service::scheduler::fixture::App;
 
-/// Resumes a task that was created interactive with each of `prompts`, with
-/// `interactive_args` of its agent. No agent got what the user wrote in `left`. Returns the
-/// prompt of each run, or why there is none.
+/// Resumes a task that was created interactive with each of `prompts`. No agent got what the user
+/// wrote in `left`. Returns the prompt of each run, or why there is none.
 fn resume_to_talk(
     interactive_args: &str,
     left: Option<&str>,
@@ -71,7 +70,6 @@ fn resume_to_talk(
         );
         let run = run.unwrap();
         if prompt.is_none() {
-            // Before the user resumes the task, they are told the same.
             let does = run.as_ref().ok().map(|run| IfResumed {
                 agent: run.agent.clone(),
                 talks: run.interactive,
@@ -133,11 +131,9 @@ fn an_interactive_task_is_resumed_as_its_agent_can_talk() {
     let expected = ["left", "a"].map(|prompt| Ok(Some(prompt.to_owned())));
     assert_eq!(resumed, expected);
 
-    // The user says it on the terminal.
     let [without, blank] = resume_to_talk(with, None, [None, Some(" ")]);
     assert!(without.is_ok() && blank.is_ok(), "{blank:?}");
 
-    // Nobody asked for a prompt, so what is left is no reason to refuse it.
     for left in [None, Some("left")] {
         let [silent, told] = resume_to_talk("interactive_args = []", left, prompts);
         assert_eq!(silent, Ok(None));

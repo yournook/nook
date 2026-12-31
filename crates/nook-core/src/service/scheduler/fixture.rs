@@ -1,5 +1,3 @@
-//! What the tests of the scheduler with one project share.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::sync::Arc;
@@ -33,16 +31,14 @@ use crate::system::supervisor::Supervisor;
 
 mod copied;
 
-/// How long something may take on a slow computer.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 
-/// A `nook.toml` whose agent and gate do nothing and succeed.
 pub(super) const DO_NOTHING: &str = "[[agent]]\nname = \"fake\"\ncommand = \"true\"\n\
                                      args = [\"{prompt}\"]\n\
                                      [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
-/// What an agent runs in its worktree to wait until [`App::let_go`], with the script that
-/// [`App::write_hold`] writes. It names neither the home nor the test.
+/// Waits until [`App::let_go`], with the script that [`App::write_hold`] writes. It names neither
+/// the home nor the test.
 pub(super) const HOLD: &str = ". ../../../../hold";
 
 pub(super) struct App {
@@ -59,7 +55,7 @@ impl App {
         Self::in_home(TempHome::new(), nook_toml)
     }
 
-    /// Like [`new`](Self::new), in a `home` that already has what `nook_toml` names.
+    /// `home` already has what `nook_toml` names.
     pub(super) fn in_home(home: TempHome, nook_toml: &str) -> Self {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
@@ -69,7 +65,6 @@ impl App {
         Self::at(home)
     }
 
-    /// The project that is in `home` already.
     pub(super) fn at(home: TempHome) -> Self {
         let repo = TestRepo::at(home.path().join("repo"));
         let nook = NookDir::new(home.nook_dir());
@@ -83,14 +78,12 @@ impl App {
         }
     }
 
-    /// Writes the script for [`HOLD`]. It has the process of this test in it, so a copy needs a new
-    /// one.
+    /// The script has the process of this test in it, so a copy needs a new one.
     pub(super) fn write_hold(&self) {
         let go = format!("'{}'", self.home.path().join("go").display());
         fs::write(self.home.path().join("hold"), wait_until_exists(&go)).unwrap();
     }
 
-    /// Lets everything go on that waits with [`HOLD`].
     pub(super) fn let_go(&self) {
         fs::write(self.home.path().join("go"), "").unwrap();
     }
@@ -99,8 +92,7 @@ impl App {
         EventStore::create(&self.nook, &self.project).unwrap()
     }
 
-    /// Checks that `ask`, which creates the first task, has opened the store before it waits for
-    /// `running`. All projects share that, so a disk that does not answer would hold up the others.
+    /// All projects share `running`, so a disk that does not answer would hold up the others.
     pub(super) fn opens_the_store_before_it_locks(&self, ask: impl FnOnce(&Scheduler) + Send) {
         let runtime = tokio::runtime::Handle::current();
         std::thread::scope(|threads| {
@@ -147,10 +139,9 @@ impl App {
         until("the run is over", is_over).await;
     }
 
-    /// The run of the task `id`, which has ended, does not let go. The controls of a run are
-    /// removed a moment after its end is recorded, so putting them back stands for that moment, or
-    /// for a run that hangs there. Returns what tells whether the run is stopped. It takes no slot,
-    /// so that another task can start.
+    /// The controls of a run are removed a moment after its end is recorded, so putting them back
+    /// stands for that moment, or for a run that hangs there. It takes no slot, so that another
+    /// task can start.
     pub(super) fn hang(&self, id: TaskId) -> Interruption {
         let interruption = Interruption::default();
         let controls = Controls {
@@ -168,7 +159,6 @@ impl App {
         interruption
     }
 
-    /// The run of the task `id` hangs no longer, and says so as [`Scheduler::run`] does at its end.
     pub(super) fn end_hang(&self, id: TaskId) {
         let mut running = self.scheduler.running();
         let running = running.as_mut().unwrap();
@@ -177,7 +167,6 @@ impl App {
         self.scheduler.0.to_start.notify_one();
     }
 
-    /// Stops the task `id`, and fails if that takes too long.
     pub(super) async fn stop(&self, id: TaskId) -> Task {
         let stop = self.scheduler.stop(&self.project, id);
         timeout(DEADLINE, stop).await.expect("it stops").unwrap()
@@ -200,8 +189,7 @@ name = "test"
 command = "true"
 "#;
 
-/// Runs a task that leaves something, whose process does these `steps` first, as in [`stay_after`].
-/// Returns the task and the process.
+/// The process does these `steps` first, as in [`stay_after`].
 pub(super) async fn that_leaves(steps: &str) -> (App, Task, Pid) {
     let leaves = LEAVES
         .replace(
@@ -219,7 +207,6 @@ pub(super) async fn that_leaves(steps: &str) -> (App, Task, Pid) {
     (app, task, pid)
 }
 
-/// Records that the first task of `project` is queued for the agent `fake`, and starts nothing.
 pub(super) fn queue_task(nook: &NookDir, project: &ProjectName) -> TaskId {
     let mut store = EventStore::create(nook, project).unwrap();
     let queued = store.create_task(|id| {
@@ -234,9 +221,9 @@ pub(super) fn queue_task(nook: &NookDir, project: &ProjectName) -> TaskId {
     queued.unwrap().id
 }
 
-/// Does `rounds` while the disk is away to which a link leads that is the directory of `project`:
-/// first its place is left as an empty directory, then that is gone too. Fails if one of them made
-/// something there. The disk is back afterwards.
+/// The disk is that to which a link leads that is the directory of `project`: first its place is
+/// left as an empty directory, then that is gone too. Fails if one of the `rounds` made something
+/// there.
 pub(super) fn while_disk_is_away(nook: &NookDir, project: &ProjectName, mut rounds: impl FnMut()) {
     let link = nook.project_dir(project);
     let [aside, place] = ["aside", "place"].map(|name| nook.root().join(name));
@@ -251,8 +238,6 @@ pub(super) fn while_disk_is_away(nook: &NookDir, project: &ProjectName, mut roun
     fs::rename(&aside, &link).unwrap();
 }
 
-/// Checks that a `round` in the background leaves `project` alone while its disk is away, and that
-/// the log says why once for all rounds.
 pub(super) fn leaves_alone(nook: &NookDir, project: &ProjectName, round: impl Fn()) {
     while_disk_is_away(nook, project, || {
         let ((), log) = logged(|| (0..3).for_each(|_| round()));
@@ -264,7 +249,6 @@ pub(super) fn leaves_alone(nook: &NookDir, project: &ProjectName, round: impl Fn
     assert!(!log.contains("WARN"), "the disk is back: {log}");
 }
 
-/// Whether the one that looks for what was left behind was woken since this was asked last.
 pub(super) async fn was_woken(scheduler: &Scheduler) -> bool {
     tokio::select! {
         biased;
@@ -278,7 +262,6 @@ pub(super) async fn until_ended(pid: Pid) {
     until("the process ends", || test_kill_process(pid).is_err()).await;
 }
 
-/// Waits until `is_so`, which is `what`.
 pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
     let waited = async {
         while !is_so() {
@@ -288,8 +271,8 @@ pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
     timeout(DEADLINE, waited).await.expect(what);
 }
 
-/// Does `start`, after which a gate of an automatic retry fails. Nook waits a [`MOMENT`] before it
-/// records that, and the clock goes on by so much at once.
+/// Nook waits a [`MOMENT`] before it records that a gate failed, and the clock goes on by so much
+/// at once.
 pub(super) async fn until_retry_fails(scheduler: &Scheduler, start: impl Future) {
     let mut waits = scheduler.supervisor().waited_for.subscribe();
     start.await;
@@ -309,7 +292,6 @@ pub(super) async fn asked(scheduler: &Scheduler, request: Request) -> Response {
     }
 }
 
-/// The tasks of `project` and the next one, as a client hears of them.
 pub(super) async fn listed(
     scheduler: &Scheduler,
     project: &ProjectName,

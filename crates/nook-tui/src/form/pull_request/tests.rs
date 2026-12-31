@@ -12,7 +12,6 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 
-/// Answers what a pull request would be, and draws it.
 #[track_caller]
 fn give_plan(app: &mut App, plan: Result<Box<Plan>, &str>) -> String {
     let Some((form, Asked::PullRequest(_, task))) = app.asks.pop().map(answers::asked) else {

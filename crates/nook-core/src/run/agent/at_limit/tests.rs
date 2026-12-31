@@ -13,11 +13,9 @@ fn an_agent_has_nothing_to_do_once_two_looks_in_a_row_find_the_same_limit() {
         ..limit
     };
     for (looks, expected) in [
-        // It works, or its record cannot be read.
         (vec![None, None, None], None),
         (vec![Some(limit)], None),
         (vec![Some(limit), Some(limit)], Some(limit)),
-        // It went on after the first look.
         (vec![Some(limit), None, Some(limit)], None),
         (
             vec![Some(limit), None, Some(limit), Some(limit)],

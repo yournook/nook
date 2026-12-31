@@ -1,9 +1,6 @@
-//! Which program Nook starts as its own Git.
-//!
-//! On a Mac, `/usr/bin/git` only looks for the Git of the developer tools and starts that, which
-//! takes three times as long as Git itself. So Nook starts that one if it would get the other. It
-//! looks each time, which is only a few system calls, because the tools can be updated, removed, or
-//! switched, and another Git can be installed.
+//! On a Mac, `/usr/bin/git` only starts the Git of the developer tools, which takes three times as
+//! long as Git itself. Nook looks for that one each time, because the tools can be updated,
+//! removed, or switched.
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -18,13 +15,13 @@ pub(super) const GIT: &str = "git";
 /// What `xcode-select --switch` writes. There is none before.
 const CHOSEN: &str = "/var/db/xcode_select_link";
 
-/// Where the tools are if nobody has chosen any. The first one that is there counts.
+/// Where the tools are if nobody has chosen any, the first one that is there.
 const USUAL: [&str; 2] = [
     "/Applications/Xcode.app/Contents/Developer",
     "/Library/Developer/CommandLineTools",
 ];
 
-/// The Git that nook runs for itself, or only its name to look for it in the `PATH`.
+/// Only the name `git` if it is to be looked for in the `PATH`.
 pub(super) fn of_nook() -> PathBuf {
     env::var_os("PATH")
         .filter(|_| cfg!(target_os = "macos"))
@@ -47,8 +44,7 @@ fn behind_apples(path: &OsStr) -> Option<PathBuf> {
 }
 
 /// `None` if it is not certain that the tools have a Git. Then `/usr/bin/git` finds it or says what
-/// is wrong. The tools are those in `chosen`, or else where `link` leads, or else the first of the
-/// `usual` ones.
+/// is wrong.
 fn of_tools(chosen: Option<OsString>, link: &Path, usual: &[&Path]) -> Option<PathBuf> {
     let tools = match (chosen, fs::read_link(link)) {
         (Some(chosen), _) => chosen.into(),

@@ -1,8 +1,5 @@
-//! What happened to one task in its runs.
-//!
-//! A [`Task`](crate::records::task::Task) is what a list of tasks shows. The rest of what the
-//! events of a task say is here: its details, what another run starts from, and what a change is
-//! compared with. This is the only place that takes it out of the events.
+//! This is the only place that takes out of the events what a [`Task`](crate::records::task::Task)
+//! does not have.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -34,109 +31,96 @@ use crate::repository::task_git::sparse::staged::Expected;
 use nook_protocol::by_hand::{ByHand, CommitBy, NewCommit};
 use nook_protocol::fix::Fault;
 
-/// What was recorded about the runs of a task, up to the one that its events end in.
 #[derive(Debug, Default)]
 pub(crate) struct History {
-    /// The last event of the task that is in it.
+    /// The last event that is in here.
     pub(crate) as_of: u64,
     pub(crate) runs: Vec<Run>,
-    /// How many times the task stopped, as its [timeline](crate::records::timeline) counts it.
+    /// Counts the stops like the [timeline](crate::records::timeline).
     pub(crate) stops: u32,
     /// Every run of the agent, in order, without its last message. A recheck has none.
     pub(crate) agent_runs: Vec<AgentReport>,
-    /// Everything that the task was asked, in order.
     pub(crate) asked: Vec<AskedPart>,
     /// The last text of the user, which is not the last one of `asked` if it was there before.
     last_asked: Option<String>,
-    /// The checks that ended in every run, in the order they ran, without the `interrupted`
-    /// ones.
+    /// The checks of every run, in the order they ran, without the `interrupted` ones.
     pub(crate) checks: Vec<CheckReport>,
-    /// The checks that ended in a run before its checks began again, in the order they ran.
-    /// They say nothing about the task, but a later check is compared with them.
+    /// The checks that ended in a run before its checks began again. They say nothing about the
+    /// task, but a later check is compared with them.
     interrupted: Vec<CheckReport>,
-    /// The files that the user expects the task to change.
     pub(crate) scope: Vec<PathPattern>,
-    /// What the task has its state from.
     pub(crate) found: Found,
-    /// What it was before the last run of the agent. It holds again if that changes nothing.
+    /// This holds again if the last run of the agent changes nothing.
     pub(crate) before: Found,
-    /// The changes of the task when they were last compared, whatever ran after that. An agent that
-    /// failed has none recorded, and those from before are still there.
+    /// The changes when they were last compared, whatever ran after that. An agent that failed has
+    /// none recorded.
     pub(crate) last_diff: Option<DiffSummary>,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened.
     pub(crate) back_in_run: Option<u32>,
     /// What ended the task last, without the runs in which nothing happened.
     pub(crate) stopped: Option<Stopped>,
-    /// What happens to the task if the last run changes nothing, if that is not for the
-    /// gates to say: it is as it was before the run.
+    /// What happens if the last run changes nothing, and that is not for the gates to say.
     pub(crate) if_unchanged: Option<Trigger>,
-    /// The run that the state was from before the last one, if the user gave the checks
-    /// that did not finish there more time, so that those that finished keep their results.
+    /// The run that the state was from, if the user gave the checks that did not finish there more
+    /// time. Those that finished keep their results.
     pub(crate) goes_on_from: Option<u32>,
     /// The limits that the user gave gates that did not finish, the last one for each.
     pub(crate) limits: Vec<GateLimit>,
-    /// The settings of the last run that recorded them.
     config: Option<ConfigRecorded>,
     /// The state of the task, once it has changed.
     state: Option<TaskState>,
-    /// Where Nook was about to make the task branch, each time that it was, in order.
+    /// Where Nook was about to make the task branch each time, in order.
     pub(crate) starts: Vec<BuiltOn>,
-    /// The commit that the task branch started at. `None` if nook has not
-    /// created the branch, or was killed before it recorded that.
+    /// Where the task branch started. `None` if nook has not created it, or was killed before it
+    /// recorded that.
     pub(crate) base_commit: Option<String>,
-    /// The tasks whose changes that commit has, because this one needs them.
+    /// The tasks whose changes `base_commit` has.
     pub(crate) contains: Vec<TaskId>,
-    /// The commits of the base branch that the task started with or may have merged since.
+    /// The commits that the task started with or may have merged since.
     pub(crate) bases: Bases,
-    /// The update with newer changes of earlier tasks, or of the base branch, that the run brings in,
-    /// until the branch has it or the run has ended.
+    /// The update that the run brings in, until the branch has it or the run has ended.
     pub(crate) update: Option<Update>,
-    /// The merges with the base branch that Nook made since `base_commit` was recorded. The branch
-    /// can have one that is not the recorded commit, and nobody else made it.
+    /// The merges that Nook made since `base_commit` was recorded. The branch can have one that is
+    /// not the recorded commit.
     pub(crate) base_merges: Vec<String>,
-    /// What the branch was to be built on after each update since `base_commit` was recorded, in
-    /// order, also if the update conflicted. The branch can have any of them: the daemon can have
-    /// been killed right after it moved the branch, and an agent can solve a conflict in any
-    /// later run.
+    /// What each update since `base_commit` was recorded was built on, in order, also if it
+    /// conflicted. The branch can have any of them: the daemon can have been killed right after it
+    /// moved the branch, and an agent can solve a conflict in any later run.
     pub(crate) offered: Vec<BuiltOn>,
-    /// The commit that was recorded last, in any run.
     last_commit: Option<String>,
-    /// Where the branch was when the last step of a run was over, if that is known. `None` from the
-    /// moment when a step begins, because that can commit too.
+    /// Where the branch was after the last step, if that is known. `None` from the moment when a
+    /// step begins, because that can commit too.
     pub(crate) left: Option<BranchLeft>,
-    /// Where the last agent left the branch, until a commit is recorded: from then on, the branch
-    /// has nothing new of that agent.
+    /// Where the last agent left the branch. Once a commit is recorded, the branch has nothing new
+    /// of that agent.
     pub(crate) agent_left: Option<AgentLeft>,
-    /// What it was before the last run. It holds again if that brings the task back to where it was.
+    /// The `agent_left` before the last run. It holds again if that brings the task back.
     agent_left_before: Option<AgentLeft>,
-    /// What the branch has besides the recorded commit, as it was found last. It is forgotten
-    /// whenever [`Task::by_hand`](crate::records::task::Task::by_hand) is, so while the task has
-    /// ended, both say the same.
+    /// What the branch has besides the recorded commit. It is forgotten whenever
+    /// [`Task::by_hand`](crate::records::task::Task::by_hand) is, so while the task has ended, both
+    /// say the same.
     pub(crate) by_hand: Option<ByHand>,
     /// The commits that the run takes over, until they are recorded or the run has ended.
     pub(crate) taken: Option<ByHand>,
     /// What was said first about who made a commit, by its hash.
     pub(crate) made_by: HashMap<String, CommitBy>,
     /// The commits with which a run went on and that a person made, or of which Nook cannot tell
-    /// who did, in the order in which they were found. Only those that the branch or the recorded
-    /// commit had when Git [was asked](crate::run::by_hand::kept) last.
+    /// who did. Only those that were there when Git [was asked](crate::run::by_hand::kept) last.
     pub(crate) commits_by_hand: Vec<NewCommit>,
     /// Whether a run went on with newer commits of the base branch that came without a merge commit.
     pub(crate) has_base_commits: bool,
-    /// How far the worktree is.
     pub(crate) readiness: Readiness,
-    /// What nook and the setup put in the worktree.
     pub(crate) placed: Option<WorktreePrepared>,
-    /// Whether an agent has started in the worktree, so that its work can be there.
+    /// The work of an agent can be in the worktree then.
     pub(crate) has_run_here: bool,
-    /// The process group that the last run started last, unless it is known to have ended. A step that
-    /// nobody could stop ends its task with an Error, so it is still known then. The ID of one of an
+    /// The process group of the last run, unless it is known to have ended. A step that nobody
+    /// could stop ends its task with an Error, so it is still known then. The ID of one of an
     /// earlier run can be that of another program by now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
-    /// That of the run before. It holds again if the last one goes back to where the task was.
+    /// This holds again if the last run goes back to where the task was.
     group_before: Option<ProcessGroupStarted>,
-    /// What the steps of every run left running, in the order in which they ended.
+    /// What the steps of every run left, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
     /// The notes that no person has decided about yet, each with its run, oldest first. A
     /// recheck or a retry does not read them.
@@ -144,75 +128,64 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
-    /// Whether the user let the agent do the task again after its last pull request, which
-    /// was closed. The result may then go to another one without asking again.
+    /// Whether the user let the agent do the task again after its pull request was closed. The
+    /// result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
     conversations: Conversations,
-    /// What the user wrote that no agent got yet. The next one gets it, whatever starts it.
+    /// The next agent gets this, whatever starts it.
     pub(crate) undelivered: Undelivered,
 }
 
-/// Where an agent left the branch of its task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct AgentLeft {
     pub(crate) commit: String,
-    /// Whether that was read as soon as the agent was over and nothing of it ran anymore. If not,
-    /// others can have committed before.
+    /// Whether the branch was read as soon as nothing of the agent ran anymore. If not, others can
+    /// have committed before.
     pub(crate) is_certain: bool,
 }
 
-/// What was recorded in one run of a task, apart from the agent and the checks that ended.
+/// What was recorded in one run, without the agent and the checks that ended.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each one is a fact of its own about the run"
 )]
 #[derive(Debug, Default)]
 pub(crate) struct Run {
-    /// Whether the user talks to the agent on a terminal.
+    /// The user talks to the agent on a terminal.
     pub(crate) talks: bool,
-    /// Whether the agent goes on in its last conversation.
+    /// The agent goes on in its last conversation.
     resumes: bool,
-    /// Whether the agent of a new one gets everything that the user asked for, because they said
-    /// so if the last one is gone, before the run or by the time it starts.
+    /// Whether the agent of a new conversation gets everything that the user asked for, because
+    /// they said so if the last one is gone.
     or_anew: bool,
-    /// Whether its agent is told everything that the user asked for: in a conversation about the
-    /// task, and in a run that Nook began by itself.
+    /// True in a conversation about the task, and in a run that Nook began by itself.
     tells_all: bool,
-    /// Why Nook began it by itself, if it did.
     retried: Option<String>,
-    /// Why its agent started in a new conversation, if it was to go on in one.
+    /// Why a new conversation began, if the agent was to go on in one.
     anew_because: Option<String>,
-    /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
-    /// Why they did the last time.
     restarted: Option<String>,
-    /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
+    /// Whether its checks have begun, also if they were interrupted since.
     pub(crate) is_set_up: bool,
-    /// Whether Nook asked its agent to solve a conflict with the base branch before the gates.
+    /// A conflict with the base branch, before the gates.
     solves: bool,
-    /// Whether Nook does not ask that anymore: this run is the one for it, or it goes on by itself with
-    /// one that had it. That follows from the events alone, so another daemon does not ask again.
+    /// Whether Nook does not ask the agent to solve it anymore. That follows from the events alone,
+    /// so another daemon does not ask again.
     was_asked_to_solve: bool,
-    /// Whether the last changes of the base branch or of earlier tasks were taken in since then. What
-    /// conflicts after that is another conflict.
+    /// Whether the last changes were taken in since it was asked. What conflicts after that is
+    /// another conflict.
     has_solved: bool,
-    /// Whether the command of an agent ran in it.
     agent_started: bool,
-    /// Every check that the run is to have. Empty until the first one is about to start.
+    /// This is empty until the first check is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
-    /// The name of the check that was started and has no result, if there is
-    /// one. It stays when the run was cut short, so that the log still has its
-    /// name.
+    /// The check that was started and has no result. It stays when the run was cut short, so that
+    /// the log still has its name.
     pub(crate) running: Option<String>,
-    /// The refs that changed, as they were recorded one after the other.
     pub(crate) ref_changes: Vec<RefsChanged>,
 }
 
 impl Run {
-    /// The branches that were pulled while its agent and its checks went on.
-    ///
-    /// Each comparison is with the last start of the run, and it can have several: when the
-    /// conversation of its agent was gone, and when its checks began again. What a later comparison
+    /// Each comparison is with the last start of the run, and it can have several. What a later one
     /// says about the same commit of a branch replaces what an earlier one said.
     pub(crate) fn pulled(&self) -> Vec<RefChange> {
         let mut pulled: Vec<RefChange> = Vec::new();
@@ -234,15 +207,14 @@ impl Run {
         task_log::pass_step(self.pass(), &task_log::check_step(number))
     }
 
-    /// Where the logs of the checks of the last pass are, in the directory `run` of the run.
     pub(crate) fn check_logs(&self, run: &Path) -> PathBuf {
         task_log::pass_dir(run, self.pass())
     }
 
-    /// What a step of this run, the `number`th, left running, with the names of the step.
+    /// `number` is that of this run.
     fn name_left(&self, number: u32, left: ProcessesLeft) -> LeftRunning {
-        // Only a check has a name of its own, and logs for each pass. One that was interrupted
-        // is still the running one when the teardown ends.
+        // Only a check has a name of its own. One that was interrupted is still the running one
+        // when the teardown ends.
         let (step, name) = if left.step.starts_with("check-") {
             let step = task_log::pass_step(self.pass(), &left.step);
             (step, self.running.clone())
@@ -257,8 +229,7 @@ impl Run {
         }
     }
 
-    /// Begins the checks again because of `reason`, so that nothing of those that were interrupted
-    /// counts.
+    /// The results of the interrupted checks do not count.
     fn restart_checks(&mut self, reason: String) {
         self.restarts += 1;
         self.restarted = Some(reason);
@@ -269,14 +240,14 @@ impl Run {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Stopped {
-    /// The run that the state is from since. A decision is about the run before it, and so is the
-    /// end of one that changed nothing. But a conversation that was gone stopped its own run.
+    /// The run that the state is from. A decision is about the run before it, and so is the end of
+    /// one that changed nothing. But a conversation that was gone stopped its own run.
     pub(crate) run: u32,
     pub(crate) change: StateChanged,
 }
 
-/// What the checks and a person found about the changes of a task. A retry and a
-/// conversation start without any of it, because the agent may change them.
+/// What the checks and a person found. A retry and a conversation start without any of it, because
+/// the agent may change the task.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     /// The run that found it: the last one, but not one in which the agent changed nothing.
@@ -292,7 +263,6 @@ pub(crate) struct Found {
 }
 
 impl Found {
-    /// Before anything is found about what the agent of the run `run` did.
     fn in_run(run: u32) -> Self {
         Self {
             run,
@@ -304,17 +274,15 @@ impl Found {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Readiness {
-    /// No preparation has succeeded, and the worktree may not exist.
+    /// The worktree may not exist.
     #[default]
     Unprepared,
     Ready,
-    /// Dropping the task removed the worktree, and no run has made a new one from
-    /// the branch since.
+    /// Dropping the task removed the worktree, and no run has made a new one since.
     Removed,
 }
 
 impl EventStore {
-    /// What happened to the task `id` so far.
     pub(crate) fn history(&self, id: TaskId) -> Result<History, Error> {
         Ok(History::read(self.events(id)?))
     }
@@ -377,7 +345,7 @@ impl History {
             }
             Event::ConversationLeft(_) => {
                 self.undelivered.begin();
-                // The agent has ended, and the next one can wait for days, such as for its project.
+                // The next agent can wait for days, such as for its project.
                 self.process_group = None;
             }
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
@@ -427,14 +395,14 @@ impl History {
         }
     }
 
-    /// The commit with which the branch is compared: the one that was recorded last, or else the one
-    /// at which the branch started.
+    /// The branch is compared with this commit: the last one, or else the one at which the branch
+    /// started.
     pub(crate) fn recorded_commit(&self) -> Option<&str> {
         { self.last_commit.as_deref() }.or(self.base_commit.as_deref())
     }
 
-    /// Takes in where the branch was `left`. While the task is Running, its agent has just ended.
-    /// Later, nobody read it in time: Nook lost sight of the step.
+    /// While the task is Running, its agent has just ended. Later, nobody read it in time: Nook
+    /// lost sight of the step.
     pub(crate) fn leave_branch(&mut self, left: BranchLeft) {
         let is_running = self.state == Some(TaskState::Running);
         if self.agent_started() && (is_running || self.found.commit.is_none()) {
@@ -455,7 +423,6 @@ impl History {
     }
 
     fn take_commits(&mut self, taken: ByHand) {
-        // It was about other changes.
         self.found.decision = None;
         self.taken = Some(taken.clone());
         self.note_makers(&taken);
@@ -470,7 +437,7 @@ impl History {
         self.by_hand = found.by_hand.map(|it| *it);
     }
 
-    /// Takes in who made the commits that were `found`. What was said first stays.
+    /// What was said first about a commit stays.
     fn note_makers(&mut self, found: &ByHand) {
         for commit in &found.commits {
             let hash = commit.line.hash.clone();
@@ -478,15 +445,15 @@ impl History {
         }
     }
 
-    /// Forgets what the branch has, because that has to be found anew. A run whose agent or gates
-    /// begin or go on has those commits from now on.
+    /// What the branch has must be found anew. A run whose agent or gates begin or go on has those
+    /// commits from now on.
     fn go_on_with_commits(&mut self) {
         let found = self.by_hand.take();
         let Some(found) = found.filter(|_| self.state.is_some_and(works)) else {
             return;
         };
         self.has_base_commits |= found.from_base;
-        // From now on, whoever is not known now can also have been the agent.
+        // From now on, the maker can also have been the agent.
         self.note_makers(&found);
         for commit in found.commits {
             let is_same = |known: &NewCommit| known.line.hash == commit.line.hash;
@@ -515,14 +482,13 @@ impl History {
     }
 
     fn start_process(&mut self, started: ProcessGroupStarted) {
-        // The teardown of a task that has ended is not a step of a run.
+        // The teardown of a task that has ended is no step of a run.
         if self.state.is_none_or(TaskState::is_active) {
             self.left = None;
         }
         self.process_group = Some(started);
     }
 
-    /// What the index of the worktree can have without a commit because of Nook.
     pub(crate) fn expected(&self) -> Expected {
         let offered = self.offered.iter().map(|built_on| &built_on.start);
         let merges = offered.chain(self.bases.named());
@@ -531,7 +497,7 @@ impl History {
         }
     }
 
-    /// Takes in the `note` that the agent of the run `number` left. The last one of a run counts.
+    /// The last note of a run counts.
     fn take_note(&mut self, number: u32, note: AgentNote) {
         self.unread_notes.retain(|(run, _)| *run != number);
         self.unread_notes.push((number, note.clone()));
@@ -540,7 +506,6 @@ impl History {
         }
     }
 
-    /// Takes in what a step of the run `number` left.
     fn add_left(&mut self, number: u32, left: ProcessesLeft) {
         let run = self.runs.last().expect("there is a run");
         run.name_left(number, left).add_to(&mut self.left_running);
@@ -564,7 +529,7 @@ impl History {
         }
         let built_on = conflict.built_on;
         // After a squash, the start is a commit of Nook on top of that of the base branch. A person
-        // merges the latter, which has the same files.
+        // merges the latter.
         let on_github = { built_on.from_github.clone() }.filter(|_| conflict.base.is_some());
         if let Some(start) = on_github.filter(|start| *start != built_on.start) {
             let of = built_on.clone();
@@ -597,8 +562,7 @@ impl History {
         self.ask_first(created.prompt, by);
     }
 
-    /// The task is asked `prompt` when it starts, instead of anything before. It has not started,
-    /// so there is only the first run.
+    /// Replaces what the task was asked before. It has not started.
     fn ask_first(&mut self, prompt: Option<String>, by: AskedBy) {
         self.undelivered = Undelivered::default();
         self.asked.clear();
@@ -616,9 +580,9 @@ impl History {
         }
     }
 
-    /// The task is asked `prompt` too, by the run `number` if that has not started yet, or else by
-    /// the next one. An agent that goes on is told it in any case. It is no other part if it is only
-    /// the last one again, so that one that begins anew is not told the same twice.
+    /// The run `number` asks for it if that has not started yet, or else the next one. It is no
+    /// other part if it is only the last one again, so that an agent that begins anew is not told
+    /// the same twice.
     fn ask_more(&mut self, number: u32, prompt: String) {
         self.undelivered.add(&prompt, self.as_of);
         self.last_asked = Some(prompt.clone());
@@ -648,7 +612,7 @@ impl History {
         }
         self.go_on_with_commits();
         if change.to != TaskState::Error {
-            // What ran before this has ended. The steps from here on record their own groups.
+            // The steps from here on record their own groups.
             self.process_group = None;
         }
         if change.to == TaskState::Running {
@@ -671,11 +635,11 @@ impl History {
         }
         let run = self.run();
         if change.back_from.is_some() {
-            // Its agent did nothing that a person has to look at.
+            // The agent of this run did nothing.
             self.unheard.retain(|(unheard, _)| *unheard != run);
             self.back_in_run = Some(self.stopped_in());
         }
-        // Its checks can run all the same, because something else needs a look.
+        // The checks can run all the same.
         let is_checked_anyway = change.unused.is_some() && change.to == TaskState::Verifying;
         // Before Running, the run had begun none.
         if change.from == TaskState::Running && (change.back_from.is_some() || is_checked_anyway) {
@@ -713,7 +677,7 @@ impl History {
             self.limits.push(limit.clone());
         }
         self.has_run_here |= change.to == TaskState::Running;
-        // A worktree that was ready stays so if its setup fails when it runs again.
+        // A worktree stays ready if its setup fails when it runs again.
         if change.from == TaskState::Preparing && change.to == TaskState::Running {
             self.readiness = Readiness::Ready;
         }
@@ -739,17 +703,16 @@ impl History {
         self.stopped.as_ref().map_or(1, |stopped| stopped.run)
     }
 
-    /// The decision with which a person rejected the task, if that ended it last.
     pub(crate) fn rejection(&self) -> Option<&Decision> {
         let decision = self.stopped.as_ref()?.change.decision.as_ref();
         decision.filter(|decision| matches!(decision.verdict, Verdict::Rejected { .. }))
     }
 
-    /// Lets the checks of the run begin again on the same commit because of `reason`. What the
-    /// interrupted ones found does not count, but the new ones are compared with them.
+    /// The checks run on the same commit. What the interrupted ones found does not count, but the
+    /// new ones are compared with them.
     ///
     /// Only the last one that ended is left out if a signal killed it. What stopped the daemon,
-    /// such as the shutdown of the machine, can have sent that signal and reached the check first.
+    /// such as the shutdown of the machine, can have sent that signal.
     fn restart_checks(&mut self, reason: String) {
         let number = self.run();
         let mut ended: Vec<_> =
@@ -769,43 +732,37 @@ impl History {
         run.restart_checks(reason);
     }
 
-    /// Whether an agent of the last run has started, also if its conversation was gone.
     pub(crate) fn agent_started(&self) -> bool {
         self.runs.last().is_some_and(|run| run.agent_started)
     }
 
-    /// Whether the last run is the one in which Nook asked the agent to solve a conflict with the base
-    /// branch before the gates.
+    /// A conflict with the base branch, before the gates.
     pub(crate) fn solves(&self) -> bool {
         self.runs.last().is_some_and(|run| run.solves)
     }
 
-    /// Whether Nook does not ask the agent of the last run to solve a conflict with the base branch,
-    /// because it did so already: in this run, or in the one with which it goes on by itself, if that
-    /// did not solve the conflict.
+    /// Whether it did so already in the last run, or in the one with which that goes on by itself,
+    /// if that did not solve the conflict.
     pub(crate) fn was_asked_to_solve(&self) -> bool {
         self.runs.last().is_some_and(|run| run.was_asked_to_solve)
     }
 
-    /// Whether the agent of the run that the task stopped in was asked for that, and did not do it.
+    /// The run is the one that the task stopped in.
     fn has_asked_in_vain(&self) -> bool {
         let stopped = usize::try_from(self.stopped_in()).ok();
         let run = stopped.and_then(|run| self.runs.get(run.checked_sub(1)?));
         run.is_some_and(|run| run.was_asked_to_solve && !run.has_solved)
     }
 
-    /// Whether Nook began the last run by itself.
     fn is_by_nook(&self) -> bool {
         self.runs.last().is_some_and(|run| run.retried.is_some())
     }
 
-    /// How often the checks of the last run began again because the daemon had stopped.
     pub(crate) fn restarts(&self) -> u32 {
         self.runs.last().map_or(0, |run| run.restarts)
     }
 
-    /// Why Nook began the last run, its conversation, and then its checks again, by itself, as far
-    /// as it did.
+    /// Why Nook began the run, its conversation, and then its checks again by itself.
     pub(crate) fn began_again(&self) -> Vec<String> {
         let Some(run) = self.runs.last() else {
             return Vec::new();
@@ -825,8 +782,7 @@ impl History {
         }
     }
 
-    /// Where the logs of the checks that run now or ran last are, in the log directory `logs`
-    /// of the task.
+    /// `logs` is the log directory of the task.
     pub(crate) fn check_logs(&self, logs: &Path) -> PathBuf {
         let run = self.runs.last().expect("there is a run");
         run.check_logs(&task_log::run_dir(logs, self.run()))
@@ -866,7 +822,7 @@ impl History {
             ..Run::default()
         });
         let run = self.run();
-        // Every run but one of the checks alone has an agent, which can change everything.
+        // The agent of every other run can change everything.
         if change.to != TaskState::Verifying {
             self.before = std::mem::replace(&mut self.found, Found::in_run(run));
         }
@@ -877,7 +833,7 @@ impl History {
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
             };
-            // A conversation has the last prompt again, and a retry without a text the first.
+            // A conversation has the last prompt again.
             if !change.starts_conversation()
                 && let Some(asked) = report.asked()
             {
@@ -897,7 +853,7 @@ impl History {
                 }
             }
             self.agent_runs.push(report);
-            // What was added for the next run is for this one, unless its agent is not told.
+            // What was added is for this run, unless its agent is not told.
             if self.has_all() {
                 for part in &mut self.asked {
                     part.run.get_or_insert(run);
@@ -912,14 +868,14 @@ impl History {
     fn take_config(&mut self, config: ConfigRecorded) {
         self.config = Some(config);
         // A conversation starts before its settings are recorded. Those of checks that begin again
-        // in the same run say nothing about the agent that ended before.
+        // say nothing about the agent before.
         if self.state == Some(TaskState::Running) {
             self.find_source();
         }
     }
 
-    /// Notes whether the agent of this run, which starts now, tells Nook what it does, and whether
-    /// it has an account. A recheck has no agent.
+    /// Whether the agent that starts now tells Nook what it does, and whether it has an account. A
+    /// recheck has no agent.
     fn find_source(&mut self) {
         let run = self.run();
         let Some(last) = self.agent_runs.last_mut().filter(|last| last.run == run) else {
@@ -936,9 +892,8 @@ impl History {
         };
     }
 
-    /// Whether the agent of this run is told every prompt that no agent got yet: those that
-    /// [`Self::prompt`], the opening of its conversation, or the text of a fix has. The last has
-    /// everything that the user asked for.
+    /// Whether the agent is told every prompt that no agent got yet, by [`Self::prompt`], the
+    /// opening of its conversation, or the text of a fix.
     fn has_all(&self) -> bool {
         let (Some(run), Some(last)) = (self.runs.last(), self.agent_runs.last()) else {
             return false;
@@ -952,7 +907,7 @@ impl History {
         { self.agent_runs.last() }.is_some_and(|last| !last.fix.is_empty())
     }
 
-    /// Notes which of the prompts that no agent got yet the agent of this run is told now.
+    /// Notes which of the prompts that no agent got yet are told now.
     fn tell(&mut self) {
         let has_all = self.has_all();
         let asked = self.agent_runs.last().and_then(AgentReport::asked);
@@ -960,9 +915,9 @@ impl History {
             .tell(|prompt| has_all || asked == Some(prompt));
     }
 
-    /// Whether the agent of the last run, which left Running for `to`, probably never began: it
-    /// was not heard, its kind knows no usual reason for that, and it did not do its work. The gates
-    /// run after one that was to solve a conflict in any case, so they say nothing about that.
+    /// Whether the agent of the last run, which left Running for `to`, probably never began. The
+    /// gates run after one that was to solve a conflict in any case, so they say nothing about
+    /// that.
     fn was_deaf(&self, to: TaskState) -> bool {
         let run = self.run();
         let last = { self.unheard.last() }.filter(|(unheard, _)| *unheard == run);
@@ -970,7 +925,7 @@ impl History {
             && last.is_some_and(|(_, unheard)| unheard.advice.is_none())
     }
 
-    /// Whether the agent of the last run can work without a word to Nook, for a usual reason.
+    /// Whether the agent can work without a word to Nook, for a usual reason.
     fn is_often_silent(&self) -> bool {
         let agent = { self.agent() }.and_then(|name| agent_in(self.config.as_ref(), name));
         let hook = agent.and_then(|agent| agent.kind?.hook());
@@ -988,30 +943,27 @@ impl History {
         }
     }
 
-    /// The account that the agent of the last run uses, as far as it was recorded.
     pub(crate) fn account(&self) -> Option<&AccountUsed> {
         self.agent_runs.last()?.account.as_ref()
     }
 
-    /// The conversation in which the agent of the last run that started was, if its ID is
-    /// known. It is an earlier one if nothing happened in the last.
+    /// The conversation of the last run whose agent started, if its ID is known. It is an earlier
+    /// one if nothing happened in the last.
     pub(crate) fn conversation(&self) -> Option<&Conversation> {
         self.conversations.last()
     }
 
-    /// The conversation in which the agent of the last run goes on, if it does.
+    /// `None` if the last run does not go on in a conversation.
     pub(crate) fn goes_on_in(&self) -> Option<&Conversation> {
         self.conversation().filter(|_| self.resumes())
     }
 
-    /// Whether the agent of the last run goes on in the conversation before.
     pub(crate) fn resumes(&self) -> bool {
         self.runs.last().is_some_and(|run| run.resumes)
     }
 
-    /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
-    /// last one of an agent, because no recheck waits. Another agent than that of the conversation
-    /// does not know it, so it begins a new one.
+    /// The run that waits is the last one of an agent, because no recheck waits. Another agent does
+    /// not know the conversation, so it begins a new one.
     fn change_agent(&mut self, agent: Option<String>) {
         let Some(agent) = agent else {
             return;
@@ -1035,7 +987,7 @@ impl History {
         let mut gates = self.config.iter().flat_map(|config| &config.gates);
         let command = gates.find(|gate| gate.name == result.name);
         let command = command.map(|gate| gate.command.clone());
-        // The log of a check that kept its result is in the run in which it ran.
+        // The log is in the run in which the check ran.
         let ran = result.taken_from.and_then(|from| {
             let mut of_the_run = self.checks.iter().filter(|check| check.run == from);
             of_the_run.rfind(|check| check.command == command)
@@ -1064,16 +1016,15 @@ impl History {
         self.runs.last().is_some_and(|run| run.talks)
     }
 
-    /// The change that the task goes back to if nothing happens in the conversation of the last
-    /// run. `None` in the first run, and if the user resumed a Passed task: that one is Passed
-    /// again only after its gates or by a person.
+    /// The state that the task goes back to if nothing happens in the conversation. `None` in the
+    /// first run, and if the user resumed a Passed task: that one is Passed again only after its
+    /// gates or by a person.
     pub(crate) fn if_untouched(&self) -> Option<StateChanged> {
         let stopped = self.stopped.clone()?.change;
         (!self.resumes() || stopped.to != TaskState::Passed).then_some(stopped)
     }
 
-    /// Whether the task was created for that. A retry runs as the task was created,
-    /// also after a conversation.
+    /// A retry runs as the task was created, also after a conversation.
     pub(crate) fn was_created_to_talk(&self) -> bool {
         self.runs[0].talks
     }
@@ -1082,13 +1033,12 @@ impl History {
         self.agent_runs.first()?.prompt.as_deref()
     }
 
-    /// The last thing that the user asked for. It can be the first prompt again.
+    /// This can be the first prompt again.
     pub(crate) fn last_asked(&self) -> Option<&str> {
         self.last_asked.as_deref()
     }
 
-    /// What the agent of the last run is asked if the conversation in which it was to go on is
-    /// gone, or `None` if the user is to be asked. They are there if they talk to it.
+    /// `None` if the user is to be asked, who is there if they talk to the agent.
     pub(crate) fn prompt_if_gone(&self) -> Option<String> {
         { self.runs.last() }.filter(|run| run.or_anew && !run.talks)?;
         let now = self.agent_runs.last()?.prompt.as_deref();
@@ -1096,8 +1046,8 @@ impl History {
         Some(Requests::of(&self.asked).whole(now))
     }
 
-    /// What the agent of the last run is asked: what the user confirmed for a fix, or else
-    /// what they wrote for the run, after what they had asked for before.
+    /// What the user confirmed for a fix, or else what they wrote for the run, after what they had
+    /// asked for before.
     pub(crate) fn prompt(&self) -> Option<String> {
         let last = self.agent_runs.last()?;
         let prompt = last.prompt.as_deref()?;
@@ -1125,7 +1075,7 @@ impl History {
         self.config.as_ref().map(|config| &config.worktree)
     }
 
-    /// The commands that are forbidden in the last run, as they were recorded when it started.
+    /// The rules are as they were recorded when the last run started.
     pub(crate) fn forbidden(&self) -> Rules {
         let config = self.config.as_ref();
         config.map_or_default(|config| config.forbid.clone())
@@ -1140,7 +1090,6 @@ fn agent_in<'a>(config: Option<&'a ConfigRecorded>, name: &str) -> Option<&'a Ag
     config?.agents.iter().find(|agent| agent.name == name)
 }
 
-/// Whether the agent or the gates of a task work in `state`.
 fn works(state: TaskState) -> bool {
     matches!(state, TaskState::Running | TaskState::Verifying)
 }

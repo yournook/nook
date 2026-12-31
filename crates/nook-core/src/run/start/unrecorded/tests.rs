@@ -3,8 +3,8 @@ use nook_test_support::{TempHome, TestRepo};
 use super::*;
 use crate::records::store::fixture::{Fixture, created};
 
-/// The start that is recorded for a branch at the second of three commits, after Nook was
-/// about to make it at each of `starts`: a number of a commit, or 9 for one that is gone.
+/// The branch is at the second of three commits. `starts` are numbers of commits, or 9 for one that
+/// is gone.
 fn recorded(starts: &[usize]) -> Option<usize> {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -37,7 +37,6 @@ fn recorded(starts: &[usize]) -> Option<usize> {
 
     let history = complete(&mut store, repo.path(), &task, None).unwrap();
 
-    // Once it is recorded, that stays.
     let events = store.events(task.id).unwrap();
     let again = complete(&mut store, repo.path(), &task, None).unwrap();
     assert_eq!(again.base_commit, history.base_commit);

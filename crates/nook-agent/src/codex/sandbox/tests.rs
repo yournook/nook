@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use crate::codex::Codex;
 use crate::{Adapter as _, Arg, Conversation, Sandbox, StartContext};
 
-/// A home and a worktree. On Linux, `bwrap` is there.
+/// On Linux, `bwrap` is there.
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -19,8 +19,6 @@ impl Fixture {
         Self(root)
     }
 
-    /// The arguments for an agent with `args` whose sandbox reaches `hosts`, without the
-    /// hooks.
     fn started(&self, args: &[&str], hosts: &[&str]) -> Result<Vec<String>, String> {
         let sandbox = Sandbox {
             hosts: hosts.iter().map(|&host| host.to_owned()).collect(),
@@ -29,7 +27,6 @@ impl Fixture {
         self.started_in(&sandbox, args)
     }
 
-    /// The same for any sandbox.
     fn started_in(&self, sandbox: &Sandbox, args: &[&str]) -> Result<Vec<String>, String> {
         let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
         let environment: BTreeMap<OsString, OsString> = BTreeMap::from([

@@ -9,7 +9,7 @@ const SCRIPT: &str = concat!(
     "/../../scripts/test-with-unwritable-home.sh"
 );
 
-/// Whether the script runs the unit tests of nook-core for a task with a diff of the files `changed`.
+/// The files in the diff of the task are `changed`.
 fn runs_the_core(changed: &[&str], args: &[&str]) -> bool {
     let home = TempHome::new();
     let cargo = home.path().join("cargo");

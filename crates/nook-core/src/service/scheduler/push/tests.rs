@@ -35,7 +35,7 @@ fn a_task_is_pushed_if_the_settings_of_its_last_run_say_so() {
     assert!(!ran_with_auto(&[true, false]));
 }
 
-/// The events of `recorded` are all of one time, which the last one is of here.
+/// All events of `recorded` are of one time.
 #[test]
 fn pushes_without_a_connection_get_rarer() {
     let failed = || {

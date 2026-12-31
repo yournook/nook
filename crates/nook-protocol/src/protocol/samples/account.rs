@@ -1,5 +1,3 @@
-//! The examples of the messages about the accounts.
-
 use std::num::NonZeroU16;
 
 use nook_agent::Kind;

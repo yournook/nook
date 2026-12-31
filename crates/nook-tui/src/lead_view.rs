@@ -1,6 +1,3 @@
-//! Drawing the conversation with a lead: one frame, with the terminal of the lead between the rows
-//! of Nook.
-
 use nook_client::text::one_line;
 
 use crate::app::App;
@@ -18,8 +15,7 @@ use crate::ui_settings::{KeyAction, Keys, Window};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-/// Draws the conversation with a lead over the faded `screen`. Draws nothing if there is no room or
-/// none is open.
+/// Draws nothing if there is no room or no conversation is open.
 pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let link = app.spaces.shown().link.clone();
     let lead = app.lead.as_deref()?;
@@ -49,8 +45,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     Some(Drawn { last, cursor })
 }
 
-/// Draws the terminal of the lead. Returns where its cursor is, if the user types, and how much
-/// is below what is shown.
+/// Returns where the cursor is, if the user types, and how much is below what is shown.
 fn draw_terminal(
     ui: &mut Ui<'_>,
     area: Rect,

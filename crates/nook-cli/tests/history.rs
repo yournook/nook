@@ -1,5 +1,4 @@
-//! Tests of `nook task history`, through the binary and the daemon. They protect
-//! `docs/task-history.md#what-the-command-shows` and `docs/status-json/history.md`.
+//! These protect `docs/task-history.md#what-the-command-shows` and `docs/status-json/history.md`.
 
 mod common;
 
@@ -22,8 +21,7 @@ impl Project {
     }
 }
 
-/// `text` without the times of day, and without the lines that name a day, of which there are some
-/// if the test runs over midnight.
+/// Also without the lines that name a day, of which there are some if the test runs over midnight.
 fn without_times(text: &str) -> Vec<&str> {
     let is_day = |line: &&str| !line.starts_with(' ') && line.as_bytes().get(2) != Some(&b':');
     let lines = text.lines().filter(|line| !is_day(line));

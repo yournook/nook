@@ -1,5 +1,3 @@
-//! The examples of the messages of `task_log`.
-
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 use crate::task::TaskId;

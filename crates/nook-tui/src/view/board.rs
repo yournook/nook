@@ -1,5 +1,3 @@
-//! The board: a column for each group of tasks.
-
 use nook_protocol::board::{Board, Group};
 use nook_protocol::task::Task;
 
@@ -16,25 +14,23 @@ use ratatui::layout::Rect;
 
 const FOLDED_WIDTH: u16 = 11;
 
-/// How much of the width each column takes, in percent. The last one takes the
-/// rest.
+/// In percent. The last one takes the rest.
 const SHARES: [u16; 3] = [20, 26, 32];
 
-/// The same for the columns beside the folded one.
 const SHARES_BESIDE_FOLDED: [u16; 2] = [29, 45];
 
-/// How wide Ready is at least, if the others can give it the room: then its cards show
-/// the steps with a pull request of three digits, and above them whether it can be merged.
+/// If the others can give it the room: then its cards show the steps with a pull request of three
+/// digits, and above them whether it can be merged.
 const READY_WIDTH: u16 = 33;
 
-/// What Needs you keeps when it gives room to Ready: its cards still show their steps.
+/// When it gives room to Ready: its cards still show their steps.
 const NEEDS_YOU_KEEPS: u16 = 28;
 
-/// What Working keeps, which gives room only after Needs you: `the agent works` still fits.
+/// It gives room only after Needs you: `the agent works` still fits.
 const WORKING_KEEPS: u16 = 20;
 
-/// The widths of the four columns. An empty column of queued tasks folds. Nothing else
-/// that is in the columns counts, so that they do not jump when a task moves.
+/// An empty column of queued tasks folds. Nothing else that is in the columns counts, so that they
+/// do not jump when a task moves.
 pub(super) fn column_widths(total: u16, folded: bool) -> [u16; 4] {
     let share = |of: u16, percent: u16| {
         let share = u32::from(of) * u32::from(percent) / 100;
@@ -144,8 +140,7 @@ fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, col
     }
 }
 
-/// How a task of `space` belongs to the `selected` one. The tasks of two projects do not
-/// belong together.
+/// The tasks of two projects do not belong together.
 pub(super) fn related(space: &Space, overview: &Task, selected: Option<Card>) -> Relations {
     let selected = selected.filter(|card| card.space == space.number);
     let selected = selected.and_then(|card| space.live.task(card.task));

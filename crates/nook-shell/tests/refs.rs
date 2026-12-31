@@ -1,10 +1,8 @@
-//! Which command lines may create, move, or delete a branch or a tag.
-
 use std::collections::BTreeMap;
 
 use nook_shell::may_change_refs;
 
-/// Those that may. One that is found later is a new line here.
+/// One that is found later is a new line here.
 const CHANGE: &[&str] = &[
     "git pull",
     "git -C ../repo pull",
@@ -28,14 +26,12 @@ const CHANGE: &[&str] = &[
     // Harmless only where the command runs.
     "git -C ../repo commit -m x",
     "git --git-dir=../repo/.git commit -m x",
-    // Behind an alias.
     "git up",
     "git UP",
     "git twice",
     "git script",
     "git circle",
     "git -c alias.x=pull x",
-    // Without the program `git`.
     "echo c0ffee > .git/refs/heads/main",
     "rm ../repo/.git/packed-refs",
     "cp a \"$DIR/refs/heads/main\"",
@@ -53,7 +49,6 @@ const CHANGE: &[&str] = &[
     "BASH -c \"$X\"",
     "python -c 'run([\"GIT\", \"pull\"])'",
     "python3 - <<'E'\nrun([\"GIT\", \"pull\"])\nE",
-    // Not clear.
     "$X pull",
     "eval \"$X\"",
     "/bin/sh -c \"$X\"",
@@ -68,7 +63,6 @@ const CHANGE: &[&str] = &[
     "cp a \"$DIR\"/refs/h*/main",
     "cp a other/refs/tags/v1",
     "cp src/refs/a.rs other/refs/heads/main",
-    // In a here-document.
     "bash <<'E'\ncd ../repo\ngit pull\nE",
     "bash <<E\n$X pull\nE",
     "python3 - <<'E'\nrun([\"git\", \"pull\"])\nE",
@@ -124,7 +118,6 @@ const DO_NOT: &[&str] = &[
     "git var GIT_EDITOR",
     "git whatchanged",
     "cat src/refs/pulled.rs other/refs/remotes/a",
-    // In a here-document.
     "bash <<'E'\nset -e\ncargo test\ngit status\nE",
     "python3 - <<'E'\ntext = open(\"src/refs/a.rs\").read() # 3 digits, GitHub, git_dir\nE",
     "python3 - a.rs 2>&1 <<'E' | tail -3\nprint(1)\nE",

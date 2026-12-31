@@ -1,5 +1,4 @@
-//! Telling the status of a task from its events and its files. The types are in
-//! `nook-protocol`.
+//! The types of a status are in `nook-protocol`.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -17,13 +16,11 @@ use crate::records::task_log::{self, LogFiles, Step, operations};
 
 pub use nook_protocol::status::*;
 
-/// Reads the details of task `id`, whose log directory is `logs`.
 pub(crate) fn details(store: &EventStore, logs: &Path, id: TaskId) -> Result<TaskDetails, Error> {
     Ok(details_and(store, logs, id, |_, _| ())?.0)
 }
 
-/// Like [`details`], with what `also` finds out from the task and its history as they were read
-/// for that.
+/// `also` gets the task and its history as they were read for that.
 pub(crate) fn details_and<T>(
     store: &EventStore,
     logs: &Path,
@@ -43,12 +40,11 @@ pub(crate) fn details_and<T>(
     Ok((details, also))
 }
 
-/// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
-/// [`details`] says whether its issue could be written to, and only the
-/// [scheduler](crate::service::scheduler::Scheduler::task_details) whether it can be resumed, and
-/// what keeps a rule from dropping it.
+/// `history` ends with the state of `task`. Only [`details`] says whether its issue could be
+/// written to, and only the [scheduler](crate::service::scheduler::Scheduler::task_details) whether
+/// it can be resumed.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
-    // The log of a run in which the user talked to the agent holds what its terminal showed.
+    // The log of a conversation holds what its terminal showed.
     let talks: Vec<u32> = { (1..).zip(&history.runs) }
         .filter_map(|(number, run)| run.talks.then_some(number))
         .collect();
@@ -62,7 +58,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     details
 }
 
-/// Like [`describe`], without what the agents said and did, which is only in large files.
+/// Leaves out what the agents said and did, which is only in large files.
 pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let began_again = history.began_again();
@@ -125,15 +121,13 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
     }
 }
 
-/// When the last gate of `logs` began, if it has not ended. Its log is created right before it
-/// starts.
+/// The log of a gate is created right before it starts.
 fn gate_runs_since(logs: &[StepLog]) -> Option<SystemTime> {
     let log = logs.iter().rfind(|log| !log.ended && log.is_gate())?;
     let file = fs::metadata(&log.stdout).ok()?;
     file.created().ok()
 }
 
-/// The last message of the agent of run `run`, if it has ended and its log is in `logs`.
 fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
     let step = task_log::step_id(run, &Step::Agent.id());
     let log = logs.iter().find(|log| log.step == step && log.ended)?;
@@ -143,7 +137,7 @@ fn last_message(run: u32, logs: &[StepLog]) -> Option<LastMessage> {
     })
 }
 
-/// The operations in `logs`, the directory of one run, if the file with them is there.
+/// `logs` is the directory of one run. `None` if that has no file with operations.
 fn operations(logs: &Path) -> Option<OperationsLog> {
     let file = operations::path(logs);
     match operations::count(&file) {
@@ -160,14 +154,11 @@ fn operations(logs: &Path) -> Option<OperationsLog> {
     }
 }
 
-/// The checks without a result and the logs of every run of `task`, whose log directory is
-/// `logs`.
 fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>, Vec<StepLog>) {
     let (mut all_unfinished, mut all_logs) = (Vec::new(), Vec::new());
     for (number, run) in (1..).zip(&history.runs) {
         let ended = history.checks.iter().filter(|check| check.run == number);
         let ended: Vec<_> = ended.map(|check| &check.result).collect();
-        // Only the last run can still be going on.
         let current = (number == history.run()).then_some(task);
         let dir = task_log::run_dir(logs, number);
         let checks = run.check_logs(&dir);
@@ -190,9 +181,7 @@ fn by_run(history: &History, logs: &Path, task: &Task) -> (Vec<UnfinishedCheck>,
     (all_unfinished, all_logs)
 }
 
-/// The planned checks of `run`, the `number`th, that have no result. `ended` are those of
-/// the others, `files` its logs, and `current` is the task if the run is the last one, and
-/// `None` if it is over.
+/// `ended` are the results of the other checks, and `current` is `None` if the run is over.
 fn unfinished_checks(
     number: u32,
     run: &Run,
@@ -231,9 +220,8 @@ fn unfinished_checks(
         .collect()
 }
 
-/// Describes the log `files` of a step of `run`, the `number`th. `ended` are the results of
-/// its checks, `is_set_up` says whether something came after its setup, and `state` is the
-/// state of the task if the run is the last one, and `None` if it is over.
+/// `is_set_up` says whether something came after the setup of the run, and `state` is `None` if the
+/// run is over.
 fn step_log(
     files: LogFiles,
     number: u32,
@@ -249,8 +237,7 @@ fn step_log(
         stdout,
         stderr,
     } = files;
-    // A log can be newer than `state`, so a step has ended only if the task is
-    // past it, not merely somewhere else.
+    // A log can be newer than `state`, so a step has ended only if the task is past it.
     let past = |active: &[TaskState]| {
         state.is_none_or(|state| !state.is_pending() && !active.contains(&state))
     };

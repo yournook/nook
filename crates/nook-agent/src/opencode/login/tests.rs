@@ -39,12 +39,9 @@ fn a_home_has_the_database_and_only_a_sign_in_gets_other_directories() {
     );
     let own = [("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state")];
     assert_eq!(LOGIN.signing, own);
-    // Without the option, it would start a server and leave it.
     assert_eq!(LOGIN.sign_in, ["auth", "login", "--standalone"]);
-    // An agent at work would pass it on to its commands.
     let mut variables = LOGIN.variables();
     assert!(variables.all(|name| !name.starts_with("XDG_")));
-    // Nobody signs out, so nobody may say so.
     assert_eq!(LOGIN.sign_out, None);
 }
 

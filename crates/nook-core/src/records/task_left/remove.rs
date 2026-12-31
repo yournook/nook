@@ -1,5 +1,3 @@
-//! Removing what a task left outside of its worktree, once nothing needs it any more.
-
 use nook_protocol::event::LeftProcess;
 use tokio::runtime::Handle;
 
@@ -14,20 +12,16 @@ use crate::system::paths::NookDir;
 use crate::system::room::size;
 use crate::system::task_dir;
 
-/// What can still need the temporary files of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NeededBy {
     Nothing,
-    /// A process that was started for it goes on, or may do so.
+    /// A process of the task goes on, or may do so.
     Process,
-    /// Something that nobody can name, see [`RecordedLeft`]. It has ended when the computer starts
-    /// again.
+    /// Something that nobody can name, see [`RecordedLeft`]. A start of the computer ends it.
     Unknown,
 }
 
 impl NeededBy {
-    /// What needs the files while these processes are `going_on`, and with `is_unknown`, maybe
-    /// others.
     pub(crate) fn from(going_on: &[LeftProcess], is_unknown: bool) -> Self {
         if is_unknown {
             Self::Unknown
@@ -39,10 +33,8 @@ impl NeededBy {
     }
 }
 
-/// Stops the processes that `task` left, and returns what can still need its temporary files. If
-/// that fails, the log says so.
-///
-/// Must be called where it may block, with a Tokio runtime.
+/// Returns what can still need the temporary files of `task`. Must be called where it may block,
+/// with a Tokio runtime.
 pub(crate) fn stop_left(
     nook: &NookDir,
     project: &ProjectName,
@@ -66,12 +58,10 @@ pub(crate) fn stop_left(
     })
 }
 
-/// Removes the directory for the temporary files of the task `id`, unless it is `needed_by`
-/// something. A server that everything of the user shares, such as that of sccache, has the
-/// directory as its `TMPDIR`, and without it, every later build through that server would fail.
-/// The mark stays with the files, so that they can be removed later.
-///
-/// The log says what was removed, and how much space came free.
+/// Removes nothing if the directory is `needed_by` something. A server that everything of the user
+/// shares, such as that of sccache, has it as its `TMPDIR`, and without it, every later build
+/// through that server would fail. The mark stays with the files, so that they can be removed
+/// later.
 pub(crate) fn remove_temporary(
     nook: &NookDir,
     project: &ProjectName,

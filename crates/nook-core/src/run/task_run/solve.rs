@@ -1,21 +1,13 @@
-//! Asking the agent of a task to solve a conflict before the gates.
+//! The agent goes on in its conversation, in a run of its own. The task goes from Verifying back to
+//! Running for that and keeps its slot. While the agent works, nook holds no lock of the project
+//! and no turn of an exclusive gate.
 //!
-//! The agent has just ended, and nook found the conflict when it [took the base branch
-//! in](super::take_in). So the agent goes on in its conversation, in a run of its own, with what
-//! `nook task fix` tells it ([`fix::to_solve`]). The task goes from Verifying back to Running for
-//! that and keeps its slot, so it never queues for one again. While the agent works, nook holds no
-//! lock of the project and no turn of an exclusive gate: each step takes the lock for itself
-//! ([`with_store`](super::with_store)) and gives it back, and only
-//! [`check::run`](crate::run::check::run) waits for a turn, which begins after this has ended.
-//!
-//! The agent is asked at most once for each run that something else began. The change to Running is
-//! what says that it was asked, together with the conflict in one transaction. So another daemon
-//! does not ask again, and neither does a retry that nook begins by itself after the agent failed
+//! The agent is asked at most once for each run that something else began. The change to Running
+//! says that it was asked, together with the conflict in one transaction. So another daemon does
+//! not ask again, and neither does an automatic retry
 //! ([`History::was_asked_to_solve`](crate::records::task::history::History::was_asked_to_solve)).
 //!
-//! What the agent says about the conflict counts for nothing. Whether it is solved is read from the
-//! commits when nook commits what the agent left. If it is not, or if the agent could not be asked,
-//! the gates run all the same, and the task needs a person.
+//! What the agent says about the conflict counts for nothing, only the commits do.
 
 use std::sync::Arc;
 
@@ -41,25 +33,22 @@ use crate::run::refs;
 use crate::run::resume;
 use crate::system::error::describe;
 
-/// What there is to know before nook asks the agent of a task.
 #[derive(Debug)]
 struct Now {
-    /// Whether it was asked already, see [`History::was_asked_to_solve`].
+    /// See [`History::was_asked_to_solve`].
     was_asked: bool,
-    /// Whether the run ends because the daemon stops. If a person stops the task, the agent that
-    /// was asked ends at once.
+    /// Whether the daemon stops. If a person stops the task, the agent that was asked ends at once.
     ends: bool,
     talks: bool,
-    /// Whether the branch still has the commit that conflicts.
+    /// The branch still has the commit that conflicts.
     is_there: Result<bool, String>,
-    /// Why it cannot go on in its conversation, if so.
     cannot_go_on: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 enum Ask {
     Yes,
-    /// It does not, and that says something new to a person if there is a reason.
+    /// The agent is not asked, with the reason if that is news to a person.
     No(Option<String>),
 }
 
@@ -82,9 +71,7 @@ impl Ask {
 }
 
 impl TaskRun<'_> {
-    /// Records the `conflict` of the Verifying `task` with the base branch, and moves the task to
-    /// Running if its agent is to solve that. Returns the task then, and `None` if the gates run
-    /// now.
+    /// Returns the task if its agent is to solve the `conflict`, and `None` if the gates run now.
     pub(super) async fn ask_to_solve(
         &self,
         store: &mut EventStore,
@@ -148,10 +135,8 @@ impl TaskRun<'_> {
         Some(without_question(&gone).to_owned())
     }
 
-    /// Lets the agent of the Running `task`, which is asked for that, solve the conflict with the
-    /// base branch, and commits what it leaves. `around` is that of the run before. Returns the
-    /// commit, its changes, and what the repository was before the agent, or `None` if the task has
-    /// ended.
+    /// `around` is that of the run before. Returns also what the repository was before the agent,
+    /// or `None` if the task has ended.
     pub(super) async fn solve(
         &self,
         store: &mut EventStore,
@@ -161,8 +146,8 @@ impl TaskRun<'_> {
     ) -> Result<Option<Solved>, Error> {
         let history = Arc::new(store.history(task.id)?);
         around.history = &history;
-        // The agent of the run before can have merged something newer itself. The commit finds that
-        // in any case, but what this agent changes would be shown with it.
+        // The agent of the run before can have merged something newer itself, which would be shown
+        // with what this one changes.
         if let Some(start) = &history.base_commit {
             around.base_commit = start;
         }
@@ -177,7 +162,7 @@ impl TaskRun<'_> {
             agent: loaded.config.agent(history.agent())?,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
-            // A new one would not know what the task is about.
+            // A new conversation would not know the task.
             if_gone: None,
             anew_because: None,
             environment: &self.environment.of_task(task.id, self.project),
@@ -210,7 +195,7 @@ impl TaskRun<'_> {
     }
 }
 
-/// What the gates check after the agent was asked, also if it did not solve the conflict.
+/// What the gates check, also if the agent did not solve the conflict.
 pub(super) struct Solved {
     pub(super) task: Task,
     pub(super) commit: (CommitRecorded, DiffSummary),

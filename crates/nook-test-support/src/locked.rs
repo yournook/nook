@@ -11,7 +11,7 @@ pub struct Locked {
 }
 
 impl Locked {
-    /// Locks `file`, which stays somewhere in `dir`, also if a directory above it is moved.
+    /// The `file` stays somewhere in `dir`, also if a directory above it is moved.
     pub fn new(dir: &Path, file: &Path) -> Self {
         assert!(chflags(&["uchg"], file), "{}", file.display());
         Self {

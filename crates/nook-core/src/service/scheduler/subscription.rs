@@ -1,7 +1,5 @@
-//! A client can also follow the events of a project. Every event store that the
-//! scheduler opens signals the channel of its project after each commit, and a
-//! [`Subscription`] reads what is new from the store when that happens. The
-//! scheduler keeps nothing for it.
+//! Every event store that the scheduler opens signals the channel of its project after each commit,
+//! and a [`Subscription`] then reads what is new from the store.
 
 use std::num::NonZeroUsize;
 
@@ -14,18 +12,15 @@ use crate::service::subscription::Subscription;
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Follows the events of `project`: the returned [`Subscription`] gives
-    /// the current tasks first, or with `after` only the events recorded after
-    /// the event with that sequence number, and then every later event in
-    /// order, without a gap or a duplicate.
+    /// The [`Subscription`] gives the current tasks first, or with `after` only the events after
+    /// that sequence number, and then every later event in order, without a gap or a duplicate.
     pub async fn subscribe(
         &self,
         project: ProjectName,
         after: Option<u64>,
     ) -> Result<Subscription, Error> {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
-        // Taken before anything is read, so that no event is missed between
-        // what the subscription reads and the signal that wakes it.
+        // This is before anything is read, so that no event is missed between that and the signal.
         let recorded = self.0.stores.subscribe(&project);
         if let Some(seq) = after {
             let last = self.with_store(&project, EventStore::last_seq).await?;
@@ -39,12 +34,10 @@ impl Scheduler {
         Ok(Subscription::new(self.clone(), project, recorded, after))
     }
 
-    /// The limit of active tasks of `project`, as configured now, or `None` if it cannot be read.
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
         { self.config_of(project).await }.map(|config| config.max_parallel)
     }
 
-    /// The settings of `project` as they are now, or `None` if they cannot be read.
     pub(super) async fn config_of(&self, project: &ProjectName) -> Option<Config> {
         let name = project.clone();
         let loaded = { self.blocking(move |this| load_project(&this.0.nook, &name)) }.await;

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod event;
 
-/// An issue as Nook drafts it from a note, or as the user confirmed it. The answer to
+/// As Nook drafts it from a note, or as the user confirmed it. The answer to
 /// [`Request::DraftIssue`](crate::protocol::Request::DraftIssue).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueDraft {
@@ -16,8 +16,8 @@ pub struct IssueDraft {
     pub body: String,
 }
 
-/// The words of `text` with a path in the folder `home`, which tells others the name of
-/// the user and how their machine is set up. Each comes once, in the order of `text`.
+/// Such a path tells others the name of the user and how their machine is set up. Each comes once,
+/// in the order of `text`.
 #[must_use]
 pub fn home_paths(text: &str, home: &Path) -> Vec<String> {
     let Some(home) = home.to_str().map(|home| home.trim_end_matches('/')) else {

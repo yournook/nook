@@ -14,7 +14,6 @@ use ratatui::crossterm::event::{Event, KeyCode};
 use ratatui::layout::Rect;
 use ratatui::{Terminal, TerminalOptions, Viewport};
 
-/// Keeps each write on its own.
 struct Writes<'a>(&'a RefCell<Vec<Vec<u8>>>);
 
 impl Write for Writes<'_> {
@@ -48,7 +47,6 @@ fn a_frame_is_one_write_and_leaves_the_cursor_where_the_user_types() {
     app.event(Event::Key(KeyCode::Char('/').into()));
     app.event(Event::Paste("検索".to_owned()));
 
-    // The ages of the tasks change above the field while the user types.
     for seconds in 0..3 {
         let later = now() + std::time::Duration::from_secs(seconds);
         terminal.draw(|frame| draw(&mut app, later, frame)).unwrap();

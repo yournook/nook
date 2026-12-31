@@ -1,9 +1,6 @@
-//! Finding out that an agent stopped at a limit of its plan, also if its process does not end.
-//!
 //! Claude Code says that the limit is reached and then waits for the commands that it had started
-//! in the background. That can take hours, in which it cannot do anything with what they print. So
-//! the task would neither end nor wait for the end of the limit. An agent whose conversation ends
-//! with the limit for a while has nothing more to do, and its run is over.
+//! in the background, which can take hours. The task would neither end nor wait for the end of the
+//! limit. So the run of an agent whose conversation ends with the limit for a while is over.
 
 use std::io;
 use std::time::Duration;
@@ -15,17 +12,13 @@ use tokio::time::sleep;
 use super::AgentRun;
 use crate::run::operation::Asking;
 
-/// The most bytes of the end of a conversation that an adapter gets. One line of it can have the
-/// whole output of a command.
+/// In bytes. One line of a conversation can have the whole output of a command.
 const CONVERSATION_LIMIT: u64 = 1024 * 1024;
 
-/// How often nook looks whether an agent that runs has stopped at a limit. One that ends by itself
-/// after the limit does so long before the second look.
+/// An agent that ends by itself after the limit does so long before the second look.
 pub const LOOK: Duration = Duration::from_secs(10);
 
-/// The limit with which the conversation of the agent of `run` ends. An agent that goes on in a
-/// conversation can have the limit of an earlier run in its record, so only what this run added
-/// counts.
+/// The record can have the limit of an earlier run, so only what this run added counts.
 pub(super) async fn in_record(
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
@@ -41,7 +34,6 @@ pub(super) async fn in_record(
     read.await.expect("an adapter does not panic")
 }
 
-/// Waits until the agent, which still runs, has nothing more to do because of a limit.
 pub(super) async fn has_nothing_to_do(
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
@@ -49,7 +41,7 @@ pub(super) async fn has_nothing_to_do(
     let mut last = None;
     loop {
         sleep(run.look).await;
-        // The agent may not have made its record yet. Once it is over, an error is logged.
+        // The agent may not have made its record yet.
         let found = in_record(run, asking).await.unwrap_or_default();
         if let Some(limit) = stays(&mut last, found) {
             return limit;
@@ -57,8 +49,7 @@ pub(super) async fn has_nothing_to_do(
     }
 }
 
-/// The limit that a look `found`, if the `last` look found the same. Keeps `found` for the next
-/// one.
+/// Returns the limit that was `found`, if the `last` look found the same.
 fn stays(last: &mut Option<ReachedLimit>, found: Option<ReachedLimit>) -> Option<ReachedLimit> {
     let before = std::mem::replace(last, found);
     found.filter(|_| found == before)

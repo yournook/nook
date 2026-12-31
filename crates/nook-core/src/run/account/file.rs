@@ -15,8 +15,7 @@ use crate::system::private;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(super) struct File {
-    /// By the name of the kind. A kind that is not here uses the login that its agent finds by
-    /// itself.
+    /// By the name of the kind. A kind that is not here uses the login that its agent finds.
     #[serde(default)]
     chosen: BTreeMap<String, AccountId>,
     #[serde(default, rename = "account")]
@@ -36,9 +35,7 @@ pub(super) struct Entry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Unfinished {
-    /// Nobody has signed in yet.
     Adding,
-    /// The agent is to sign out.
     Removing,
     /// Nobody is signed in anymore, and the home is to be deleted.
     Deleting,
@@ -54,7 +51,6 @@ impl From<&Entry> for AccountUsed {
 }
 
 impl File {
-    /// Without the file, there are no accounts.
     pub(super) fn load(path: &Path) -> Result<Self, Error> {
         match fs::read_to_string(path) {
             Ok(text) => toml::from_str(&text)
@@ -73,20 +69,18 @@ impl File {
         private::replace(path, text.as_bytes()).map_err(|error| Error::failed(what(), error))
     }
 
-    /// Also those that are unfinished.
     pub(super) fn of(&self, kind: Kind) -> impl Iterator<Item = &Entry> {
         let accounts = self.accounts.iter();
         accounts.filter(move |it| it.kind == kind)
     }
 
-    /// The account `id`, unless it is gone. One that is being removed is not, because it stays if
-    /// its agent cannot sign out. Once its home is to be deleted, nothing brings it back.
+    /// An account that is being removed is there, because it stays if its agent cannot sign out,
+    /// but not once its home is to be deleted.
     pub(super) fn there(&self, kind: Kind, id: AccountId) -> Option<&Entry> {
         let mut accounts = self.of(kind);
         accounts.find(|it| it.id == id && it.unfinished != Some(Unfinished::Deleting))
     }
 
-    /// `None` if the account is unfinished.
     pub(super) fn ready(&self, kind: Kind, id: AccountId) -> Option<&Entry> {
         let mut ready = self.of(kind).filter(|it| it.unfinished.is_none());
         ready.find(|it| it.id == id)
@@ -110,14 +104,12 @@ impl File {
         })
     }
 
-    /// `None` is the login that the agent finds by itself. That also takes the place of an account
-    /// that is being removed.
+    /// `None` is the login that the agent finds by itself.
     pub(super) fn chosen(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
         let named = self.named(kind)?;
         Ok(named.filter(|it| it.unfinished.is_none()))
     }
 
-    /// Also if it is unfinished.
     pub(super) fn named(&self, kind: Kind) -> Result<Option<&Entry>, Error> {
         let Some(&id) = self.chosen.get(kind.name()) else {
             return Ok(None);
@@ -145,7 +137,6 @@ impl File {
         Ok(())
     }
 
-    /// Nobody has signed in to it yet.
     pub(super) fn add(
         &mut self,
         kind: Kind,
@@ -185,8 +176,8 @@ impl File {
         entry.ok_or_else(gone)
     }
 
-    /// Fails if another account of `kind` than `id` has this `name`. One that is being removed
-    /// still has it, because it stays if the agent cannot sign out.
+    /// An account that is being removed still has its name, because it stays if the agent cannot
+    /// sign out.
     fn ensure_free(&self, kind: Kind, id: AccountId, name: &AccountName) -> Result<(), Error> {
         let mut others = self.of(kind).filter(|it| it.id != id);
         let Some(other) = others.find(|it| it.name == *name) else {

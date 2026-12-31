@@ -26,7 +26,6 @@ use crate::task::samples::task;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
-/// A task in `state` of which everything is known that an event can take away.
 fn known(state: TaskState) -> Task {
     Task {
         running_check: Some(started("lint")),
@@ -149,7 +148,6 @@ fn a_task_that_stays_in_its_state_has_been_there_as_long_as_before() {
             reason: "why".to_owned(),
             state_event: 9,
             push_failed: None,
-            // The checks begin anew, and what the earlier ones said does not count.
             checks_passed: before.checks_passed.filter(|_| state.is_pending()),
             ..at_rest(before.clone())
         };
@@ -178,7 +176,6 @@ fn a_limit_is_known_until_an_agent_of_the_task_ends_in_another_way() {
         at: UNIX_EPOCH,
         is_last_end: true,
     });
-    // The task ended in another way since.
     let before_that = earlier.map(|stop| LimitStop {
         is_last_end: false,
         ..stop
@@ -201,7 +198,6 @@ fn a_limit_is_known_until_an_agent_of_the_task_ends_in_another_way() {
         (TaskState::Error, Trigger::Drop),
         (TaskState::Preparing, Trigger::PreparationFailed),
         (TaskState::Verifying, Trigger::DaemonCrashed),
-        // No agent ran.
         (TaskState::Preparing, Trigger::ConversationGone),
         (TaskState::Running, Trigger::ConversationGone),
     ] {
@@ -402,8 +398,7 @@ fn built_on() -> impl Strategy<Value = BuiltOn> {
     })
 }
 
-/// The events that say something about the changes of a task or of an earlier one, or how it was
-/// closed, and `None` for a change of the state that cannot be read.
+/// `None` is a change of the state that cannot be read.
 fn events() -> impl Strategy<Value = Option<Event>> {
     use TaskState::{Cleaned, Dropped, Merged, NeedsReview, Passed, Running};
     let states = select(vec![Running, Passed, Merged, Dropped, Cleaned]);
@@ -450,7 +445,6 @@ fn events() -> impl Strategy<Value = Option<Event>> {
     ]
 }
 
-/// What the earlier tasks of each of `tasks` are now, found out by going through all of them.
 fn look_at_all(tasks: &mut BTreeMap<TaskId, Task>) {
     let before = tasks.clone();
     for task in tasks.values_mut() {
@@ -501,7 +495,6 @@ proptest! {
                 };
                 let after = Task::after(expected.remove(&task), &recorded);
                 expected.extend(after.map(|task| (task.id, task)));
-                // Nobody looks after the others.
                 if !matches!(
                     recorded.event,
                     Event::TaskCreated(_) | Event::PullRequestRecorded(_) | Event::UpdateConflicted(_)

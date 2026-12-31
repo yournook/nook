@@ -1,5 +1,3 @@
-//! `nook task log`: print what a step of a task printed, or what its agent did.
-
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 

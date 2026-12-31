@@ -4,8 +4,8 @@ use nook_test_support::{TempHome, TestRepo, write_executable};
 
 use super::*;
 
-/// A repository with the submodule `sub`, which has the submodule `inner`. In each, the file
-/// `edited` differs from the commit already.
+/// The submodule `sub` has the submodule `inner`. In each repository, the file `edited` differs
+/// from the commit already.
 fn repo(home: &TempHome) -> TestRepo {
     let add = |repo: &TestRepo, submodule: &TestRepo, name: &str| {
         let submodule = submodule.path().to_str().unwrap();
@@ -85,7 +85,6 @@ fn every_change_of_a_tracked_file_is_found() {
     }
 }
 
-/// Git says the same about such a file before and after it.
 #[test]
 fn another_change_of_a_file_that_differed_before_is_found() {
     let set_mode = |path: &'static str, mode| {
@@ -97,7 +96,6 @@ fn another_change_of_a_file_that_differed_before_is_found() {
     for path in ["edited", "sub/edited", "sub/inner/edited"] {
         assert_eq!(changed_by(writes(path, "of the setup\n")), [path]);
         assert_eq!(changed_by(set_mode(path, 0o744)), [path]);
-        // Git does not know this permission.
         assert_eq!(changed_by(set_mode(path, 0o600)), Vec::<String>::new());
     }
     let adds = |repo: &TestRepo| {
@@ -128,7 +126,6 @@ fn a_commit_is_found_also_one_in_a_submodule() {
     assert_eq!(changed_by(in_submodule), ["sub"]);
 }
 
-/// Git says only that such a submodule differs, before and after it.
 #[test]
 fn another_commit_in_a_submodule_that_differed_before_is_found() {
     let home = TempHome::new();
@@ -145,8 +142,6 @@ fn another_commit_in_a_submodule_that_differed_before_is_found() {
     }
 }
 
-/// Git fetches a commit that is missing in a repository that says so, with a program that
-/// its settings name.
 #[test]
 fn no_program_runs_if_the_commit_that_is_checked_out_in_a_submodule_is_missing() {
     let home = TempHome::new();
@@ -174,8 +169,6 @@ fn no_program_runs_if_the_commit_that_is_checked_out_in_a_submodule_is_missing()
     assert!(ran.exists(), "to look for the commit runs it");
 }
 
-/// The agent can write the settings of a submodule, and those of another repository that it
-/// puts in place of the one of the worktree.
 #[test]
 fn no_program_runs_that_the_settings_of_another_repository_name() {
     let home = TempHome::new();
@@ -227,7 +220,6 @@ fn no_program_runs_that_the_settings_of_another_repository_name() {
     assert!(has_run(), "git alone runs it");
 }
 
-/// The setup may be what fetches it.
 #[test]
 fn a_submodule_without_its_commit_is_left_out() {
     let home = TempHome::new();
@@ -240,7 +232,6 @@ fn a_submodule_without_its_commit_is_left_out() {
     assert_eq!(before.changed_until(&read()), [PathBuf::from("clean")]);
 }
 
-/// Or else what the agent changed in there would count as a change of the setup.
 #[test]
 fn a_submodule_that_can_be_compared_only_once_is_left_out() {
     let home = TempHome::new();
@@ -253,7 +244,6 @@ fn a_submodule_that_can_be_compared_only_once_is_left_out() {
         changed.collect::<Vec<_>>()
     };
 
-    // The commit of the submodule itself is still compared.
     let commit = repo.git(&["rev-parse", ":sub"]);
     let use_commit = |commit: &str| {
         let entry = format!("160000,{commit},sub");
@@ -311,7 +301,6 @@ fn a_submodule_whose_git_is_no_repository_is_left_out_and_the_rest_is_compared()
     }
 }
 
-/// Nothing of the agent can be in an empty one.
 #[test]
 fn changes_in_a_submodule_that_the_setup_fills_in_or_empties_are_found() {
     let home = TempHome::new();
@@ -333,7 +322,6 @@ fn untracked_files_are_no_change_also_in_a_submodule() {
         for path in ["new", "ignored", "src/new", "sub/new"] {
             repo.write(path, "y\n");
         }
-        // The same content, written again.
         repo.write("clean", "x\n").write("edited", "of the agent\n");
     };
     assert_eq!(changed_by(builds), Vec::<String>::new());

@@ -1,12 +1,12 @@
-//! Making tasks of the issues with the label of a project, and dropping or changing those
-//! that have not started when their issue does.
+//! Making tasks of the issues with the label of a project, and dropping or changing those that have
+//! not started when their issue does.
 //!
-//! What to do comes only from what GitHub said last and from the tasks, so a step that a
-//! crash cut short is done in the next round. A task that a person made from an issue is
-//! never dropped or changed here, but the issue gets no other one.
+//! What to do comes only from what GitHub said last and from the tasks, so a step that a crash cut
+//! short is done in the next round. A task that a person made from an issue is never dropped or
+//! changed here.
 //!
-//! Anyone can write an issue in a public repository, and the agent does what it says. So
-//! the issue of anybody but a member of the repository is left out until a person has
+//! Anyone can write an issue in a public repository, and the agent does what it says. So the issue
+//! of anybody but a member of the repository is left out until a person has
 //! [agreed](crate::records::issue::agreement) to its text, and only that text reaches an agent.
 
 use std::cmp::Reverse;
@@ -35,9 +35,8 @@ use crate::service::scheduler::{NewTask, Scheduler, Work};
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Reads the issues with the label of `project` now, also if its settings do not turn
-    /// that on, and does with its tasks what follows from it. Returns how far the issues
-    /// are read, and the tasks that were made or changed.
+    /// Reads the issues also if the settings of the project do not turn that on. Returns how far
+    /// they are read, and the tasks that were made or changed.
     pub async fn sync_issues(&self, project: ProjectName) -> Result<(IssueSync, Vec<Task>), Error> {
         self.blocking(move |this| {
             let (registered, loaded) = load_project(&this.0.nook, &project)?;
@@ -65,9 +64,8 @@ impl Scheduler {
         .await
     }
 
-    /// Makes the task that `nook run --issue` makes of `issue`, but it waits for what blocks
-    /// the issue, has the `priority` that the labels of the issue mean, and runs with the agent
-    /// that `[github.issues]` names.
+    /// The task is that of `nook run --issue`, but it waits for what blocks the issue, has the
+    /// `priority` that the labels mean, and runs with the agent that `[github.issues]` names.
     fn request_from(
         &self,
         project: &ProjectName,
@@ -86,9 +84,8 @@ impl Scheduler {
 }
 
 impl Round<'_> {
-    /// Does what follows from `reading`, whose list is read. The texts of new issues come one
-    /// round later, but if there are more than fit into its first request, all of them come then.
-    /// Returns the tasks that were made or changed.
+    /// The texts of new issues come one round later, but if there are more than fit into its first
+    /// request, all of them come then. Returns the tasks that were made or changed.
     pub(super) fn finish(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
         let has_many_new = reading.has_many_new();
         let mut touched = self.follow_and_save(reading)?;
@@ -98,10 +95,9 @@ impl Round<'_> {
         Ok(touched)
     }
 
-    /// Reads all texts that are missing, and does what follows after each request, so that a
-    /// failure or a crash loses only the last one. It ends also if issues change all the time,
-    /// because an issue comes with its text and is not asked for again. A later change is for the
-    /// next list.
+    /// Does what follows after each request, so that a failure or a crash loses only the last one.
+    /// It ends also if issues change all the time, because an issue comes with its text and is not
+    /// asked for again.
     fn read_texts(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
         let mut touched = Vec::new();
         while reading.read_more(&self.scheduler.0.environment) {
@@ -110,7 +106,6 @@ impl Round<'_> {
         Ok(touched)
     }
 
-    /// Does what follows from `reading` if it lacks nothing, and keeps it.
     fn follow_and_save(&mut self, reading: &mut Reading) -> Result<Vec<TaskId>, Error> {
         let touched = if reading.has_failed() {
             Ok(Vec::new())
@@ -227,9 +222,7 @@ impl Round<'_> {
         Ok(touched)
     }
 
-    /// Empties `ready`, the issues that get a task, if Git is too old for one, and returns why.
-    /// So it is said once and not for each issue. Settings that cannot be read are said for each
-    /// one.
+    /// Empties `ready` and returns why, so that the reason is said once and not for each issue.
     fn leave_all_if_git_is_too_old(&self, ready: &mut Vec<&KnownIssue>) -> Option<String> {
         if ready.is_empty() {
             return None;
@@ -240,9 +233,8 @@ impl Round<'_> {
         Some(describe(&too_old))
     }
 
-    /// Takes over into `task`, the last one of `issue`, what GitHub says about the issue. The
-    /// `agreement` is that about its present text, once that is read. Returns the task as it
-    /// is then.
+    /// `task` is the last one of `issue`. The `agreement` is that about its present text, once that
+    /// is read.
     fn follow_issue(
         &mut self,
         task: &Task,
@@ -329,9 +321,8 @@ impl Round<'_> {
         self.store.task(task.id)
     }
 
-    /// Drops `task` because of `reason`, which tells the `change` of its issue, unless it is in
-    /// another state by now or a person has written what it is asked, which the next round looks
-    /// at. It has nothing in git yet.
+    /// Does nothing if the task is in another state by now or a person has written what it is
+    /// asked, which the next round looks at. The task has nothing in git yet.
     pub(super) fn drop_unstarted(
         &mut self,
         task: &Task,
@@ -349,8 +340,8 @@ impl Round<'_> {
     }
 }
 
-/// The issues that block `issue` only since `task` started, and those that did then and do
-/// not any more.
+/// The issues that block `issue` only since `task` started, and those that did then and do not
+/// anymore.
 fn other_blockers(task: &Task, issue: &KnownIssue) -> (Vec<IssueRef>, Vec<IssueRef>) {
     let before = || task.blocked_by.iter().map(|blocker| &blocker.issue);
     let new = { issue.blockers() }.filter(|now| !before().any(|before| before == *now));
@@ -358,12 +349,10 @@ fn other_blockers(task: &Task, issue: &KnownIssue) -> (Vec<IssueRef>, Vec<IssueR
     (new.cloned().collect(), lost.cloned().collect())
 }
 
-/// Whether an issue whose last task is `last` gets a new one.
 fn wants_task_after(last: Option<&Task>) -> bool {
     last.is_none_or(|last| last.issue_change.lost_label || last.issue_change.needs_agreement)
 }
 
-/// Says that `issue` has no task until a person agrees to its text.
 fn waits_for_agreement(issue: &KnownIssue, agreement: Agreement) -> LeftOut {
     let KnownIssue { number, author, .. } = issue;
     let why = if agreement == Agreement::Outdated {

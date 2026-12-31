@@ -1,5 +1,4 @@
-//! The dialog about the `nook.toml` of a project that is added without one: which file it
-//! gets, and then how the user commits it.
+//! The dialog about the `nook.toml` of a project that is added without one.
 //!
 //! It takes the place of the dialog that finds the repository, and has its number.
 
@@ -15,7 +14,6 @@ use crate::project_form::{Change, shown_path};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-/// How far the keys for a page move the text.
 const PAGE_ROWS: isize = 10;
 
 #[derive(Debug)]
@@ -34,28 +32,27 @@ pub(crate) struct NewProject {
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Step {
-    /// The user chooses the file. Nothing is registered or written yet.
+    /// Nothing is registered or written yet.
     File(Choice),
-    /// The project was added, which `said` says, and the file was written.
+    /// The project was added, which `said` says.
     Written { said: String, has_gate: bool },
 }
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Choice {
-    /// The kinds of project that Nook found. Empty if it knows none of them.
+    /// Empty if Nook knows no kind of the project.
     pub(crate) found: Vec<&'static Preset>,
-    /// Those that the file is to be for, in the order of [`PRESETS`].
+    /// In the order of [`PRESETS`].
     pub(crate) marked: Vec<&'static Preset>,
     pub(crate) at: usize,
     pub(crate) draft: Draft,
     /// Whether `draft` is for the marked kinds. It can be written only then.
     is_current: bool,
-    /// Whether the thread that adds the project was asked and has not answered.
     pub(crate) sending: bool,
 }
 
-/// `presets` without the one that stands for no known kind.
+/// Leaves out the preset that stands for no known kind.
 fn known(presets: Vec<&'static Preset>) -> Vec<&'static Preset> {
     let known = presets
         .into_iter()
@@ -95,8 +92,7 @@ impl NewProject {
         }
     }
 
-    /// Takes in the file for the kinds that the user has marked. One for those that were
-    /// marked before is late.
+    /// A file for the kinds that were marked before is late, and is left out.
     fn take_offer(&mut self, offer: Offer) {
         if let Step::File(choice) = &mut self.step
             && choice.marked == known(offer.presets)
@@ -108,7 +104,7 @@ impl NewProject {
         }
     }
 
-    /// Notes why the project was not added, or why there is no other file.
+    /// Also for why there is no other file.
     pub(crate) fn refused(&mut self, error: String) {
         if let Step::File(choice) = &mut self.step {
             choice.sending = false;
@@ -116,7 +112,7 @@ impl NewProject {
         self.error = Some(error);
     }
 
-    /// The project was added, which `said` says, and the file was written.
+    /// `said` says that the project was added.
     pub(crate) fn written(&mut self, said: String) {
         if let Step::File(Choice { draft, .. }) = &self.step {
             let has_gate = draft.has_gate;
@@ -130,7 +126,7 @@ impl NewProject {
 }
 
 impl App {
-    /// Shows the file that the project of the dialog `form` can get, if that is still open.
+    /// Only if the dialog `form` is still open.
     pub(crate) fn offered(&mut self, form: u64, offer: Offer) {
         if let Some(open) = self.new_project.as_mut().filter(|it| it.number == form) {
             open.take_offer(offer);
@@ -151,7 +147,6 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the dialog. Returns whether it closes.
     fn key_closes(&mut self, open: &mut NewProject, code: KeyCode) -> bool {
         match code {
             KeyCode::Char('j') | KeyCode::Down => open.scroll(1),
@@ -194,8 +189,7 @@ impl App {
         false
     }
 
-    /// Marks the kind at the place `at`, or takes its mark away, and asks for the file that
-    /// fits.
+    /// Also asks for the file that fits.
     fn mark_kind(&mut self, open: &mut NewProject, at: usize) {
         if let Step::File(choice) = &mut open.step
             && !choice.sending
@@ -219,7 +213,7 @@ impl App {
         }
     }
 
-    /// A click beside the dialog does what `esc` does.
+    /// For a click beside the dialog.
     pub(crate) fn leave_new_project(&mut self) {
         self.new_project_key(KeyCode::Esc.into());
     }

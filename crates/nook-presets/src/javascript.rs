@@ -1,7 +1,5 @@
-//! JavaScript and TypeScript projects, which have a `package.json`.
-//!
-//! The command of a gate is fixed text, so each package manager has gates of its own. A project
-//! has only one manager, so at most one gate of each name applies.
+//! The command of a gate is fixed text, so each package manager has gates of its own. A project has
+//! only one manager, so at most one gate of each name applies.
 
 use std::path::Path;
 
@@ -12,8 +10,8 @@ use crate::{Gate, Parallel, Preset, Rule, Setup};
 
 use Manager::{Bun, Npm, Pnpm, Yarn};
 
-/// A gate in place of the script `$name` if that never ends. It fails at once and says why,
-/// because without it, a task would pass although nothing ran the script.
+/// A gate in place of the script `$name` if that never ends. Without it, a task would pass although
+/// nothing ran the script.
 macro_rules! endless {
     ($name:literal) => {
         Gate {
@@ -304,7 +302,6 @@ fn is_run_by(dir: &Path, manager: Manager) -> bool {
     locked_by(dir).unwrap_or(Npm) == manager
 }
 
-/// The `package.json`, or null if it is missing or no JSON.
 fn package(dir: &Path) -> Value {
     let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
     serde_json::from_str(&text).unwrap_or_default()

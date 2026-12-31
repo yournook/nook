@@ -16,7 +16,6 @@ fn incomplete(text: &str) -> AgentNote {
     }
 }
 
-/// A log with `printed`.
 fn log(printed: impl AsRef<[u8]>) -> (TempHome, PathBuf) {
     let home = TempHome::new();
     let path = home.path().join("agent.stdout");
@@ -51,7 +50,6 @@ fn a_note_in_json_is_found_if_the_kind_of_the_agent_can_read_that() {
     assert_eq!(read_as(&printed, "claude-code"), None);
     assert_eq!(left(&printed, "do it"), None);
     assert_eq!(read_as(form, "codex"), Some(note("a\n    b")));
-    // Only the last message counts, and only as much of it as of any other.
     assert_eq!(read_as(&(printed + &said("Done.")), "codex"), None);
     let long = said(&format!("{form}\n{}", "\n".repeat(MESSAGE_LIMIT)));
     assert_eq!(read_as(&long, "codex"), None);
@@ -118,12 +116,11 @@ fn a_long_note_is_cut_between_characters_and_says_so() {
         is_cut: true,
         ..note(text)
     };
-    // A number and not the constant, so that a wrong constant is noticed.
+    // This is not the constant, so that a wrong one is noticed.
     let fits = "x".repeat(4096);
     assert_eq!(find(&in_form(&fits)), Some(note(&fits)));
     assert_eq!(find(&in_form(&format!("{fits}x"))), Some(cut(&fits)));
 
-    // Its last character starts at the last byte that fits.
     let short = "x".repeat(4095);
     assert_eq!(find(&in_form(&format!("{short}変"))), Some(cut(&short)));
 }
@@ -136,13 +133,11 @@ fn a_note_whose_beginning_is_too_far_from_the_end_is_not_complete() {
     assert!(found.is_cut);
 }
 
-/// The agent can leave another one after it has solved a conflict.
 #[test]
 fn the_last_note_of_a_run_counts() {
     let created = Event::TaskCreated(fixture::created("nook/1"));
     let left = ["a", "b"].map(|text| Event::NoteLeft(note(text)));
     let events = recorded([created].into_iter().chain(left));
-    // The board shows its first line.
     let task = { events.iter() }.fold(None, Task::after);
     assert_eq!(task.unwrap().note.as_deref(), Some("b"));
     assert_eq!(History::read(events).unread_notes, [(1, note("b"))]);
@@ -151,7 +146,6 @@ fn the_last_note_of_a_run_counts() {
 #[test]
 fn the_form_in_the_prompt_is_no_note() {
     assert_eq!(find(FORM), None);
-    // The user can ask for something with a note in it.
     assert_eq!(with_form(" a\n"), format!(" a\n\n\n{FORM}"));
     let asked = "Explain this:\n<nook-note>\nhello\n</nook-note>";
     let prompt = with_form(asked);
@@ -159,10 +153,8 @@ fn the_form_in_the_prompt_is_no_note() {
     let after = |answer: &str| left(format!("> start\n{prompt}\n{answer}"), &prompt);
     assert_eq!(after("Done."), None);
     assert_eq!(after("<nook-note>\na\n</nook-note>"), Some(note("a")));
-    // Far longer than a message, so that only its end would be searched.
     let long = format!("{}\n{asked}", "and more\n".repeat(MESSAGE_LIMIT));
     assert_eq!(left(&long, &long), None);
-    // What follows the prompt is as long as a message can be.
     let answer = format!("{}\n", "x".repeat(MESSAGE_LIMIT - 1));
     assert_eq!(left(format!("{asked}{answer}"), asked), None);
 }
@@ -192,12 +184,11 @@ fn the_last_message_is_the_end_of_the_output() {
             is_cut: true,
         })
     };
-    // A number and not the constant, so that a wrong constant is noticed.
+    // This is not the constant, so that a wrong one is noticed.
     let fits = "x".repeat(16384);
     assert_eq!(said(&fits), whole(&fits));
     assert_eq!(said(format!("x{fits}")), cut(&fits));
 
-    // The first of the bytes that fit is in the middle of a character.
     for (character, rest) in [("変", 1), ("🦀", 3)] {
         let end = "x".repeat(16384 - rest);
         assert_eq!(said(format!("{character}{end}")), cut(&end));

@@ -1,5 +1,3 @@
-//! Recording the configuration of a task in the event store.
-
 use nook_protocol::event::Event;
 
 use crate::Error;

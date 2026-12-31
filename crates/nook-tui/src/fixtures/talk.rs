@@ -1,5 +1,3 @@
-//! Conversations with an agent, and what it has changed so far.
-
 use std::time::Duration;
 
 use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar};
@@ -15,8 +13,7 @@ use crate::theme::Scheme;
 use ratatui::crossterm::event::MouseEventKind;
 use vt100::{Callbacks, Parser};
 
-/// Opens the conversation of task `id`, whose agent runs, and has the agent print
-/// `output` on its screen. Forgets what was sent to the session.
+/// Forgets what was sent to the session.
 pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
     app.spaces.shown_mut().select(TaskId::new(id).unwrap());
     app.talk_to_current();
@@ -30,7 +27,6 @@ pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
     print(app, output);
 }
 
-/// Has the agent of the open conversation print `output` on its screen.
 pub(crate) fn print(app: &mut App, output: &(impl AsRef<[u8]> + ?Sized)) {
     let bytes = output.as_ref().to_vec();
     tell(
@@ -39,14 +35,13 @@ pub(crate) fn print(app: &mut App, output: &(impl AsRef<[u8]> + ?Sized)) {
     );
 }
 
-/// Tells the app what comes from the session of the open conversation.
 pub(crate) fn tell(app: &mut App, what: What) {
     let number = app.talk.as_ref().expect("a conversation is open").number;
     app.session(crate::session::Update { number, what });
 }
 
-/// A terminal of its own with all that `parser` has: its screen, the rows above it, how far it
-/// is scrolled, and its modes. Only the begin of a sequence whose end has not come is not in it.
+/// Has all that `parser` has: its screen, the rows above it, how far it is scrolled, and its modes.
+/// Only the begin of a sequence whose end has not come is not in it.
 pub(crate) fn copy_of<C: Callbacks + Clone>(parser: &Parser<C>) -> Parser<C> {
     let (rows, cols) = parser.screen().size();
     let mut copy = Parser::new_with_callbacks(rows, cols, 0, parser.callbacks().clone());
@@ -79,7 +74,7 @@ fn a_copy_of_the_app_goes_its_own_way() {
     assert_eq!(screen(&mut app), above);
 }
 
-/// The board of [`like_the_design`] with task 18 in a conversation.
+/// Task 18 is in a conversation.
 pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     let (mut tasks, mut results) = like_the_design();
     let chosen = tasks.iter_mut().find(|task| task.id.get() == 18);
@@ -107,7 +102,6 @@ pub(crate) fn talking_like_the_design(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// What the agent of [`talking_like_the_design`] has changed.
 fn changes_like_the_design() -> ChangesSoFar {
     let limit = "@@ -12,7 +12,7 @@ impl RateLimit {\n     /// How often one address can try to log in.\n     \
                  pub fn attempts(&self) -> u32 {\n-        10\n+        5\n     }\n \n     \
@@ -127,13 +121,11 @@ fn changes_like_the_design() -> ChangesSoFar {
     }
 }
 
-/// This many lines that begin with `name` and have a number each.
 pub(crate) fn numbered(name: &str, lines: u64) -> String {
     let lines: Vec<String> = (1..=lines).map(|line| format!("{name} {line}\n")).collect();
     lines.concat()
 }
 
-/// A file with the patch `lines`, which adds and deletes this many lines.
 pub(crate) fn so_far(
     path: &str,
     change: Change,

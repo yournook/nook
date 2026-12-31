@@ -16,8 +16,8 @@ use serde_json::Value;
 const LIMIT: &str = include_str!("../../nook-core/tests/fixtures/claude-limit.jsonl");
 
 impl CliProject {
-    /// It has one slot. The gate fails as long as there is a file `bad` in the worktree. The agent
-    /// `plain` is the same program without its kind.
+    /// The gate fails as long as there is a file `bad` in the worktree. The agent `plain` is the
+    /// same program without its kind.
     fn new() -> Self {
         let program = "command = \"{home}/agent/agent.sh\"\n\
                        args = [\"--print\", \"--\", \"{prompt}\"]\n\
@@ -33,19 +33,16 @@ impl CliProject {
         Self::create(Cli::ClaudeCode, &settings)
     }
 
-    /// What the daemon says that a resume of task 1 without a text does.
     fn if_resumed(&self) -> Option<IfResumed> {
         let details = self.connection().task_details(project(), task_id(1));
         details.expect("the daemon should answer").if_resumed
     }
 
-    /// Runs task 1, whose agent makes a change that its gate does not let pass.
     fn run_one_that_fails(&self) {
         self.agent.will_call(&[bash("echo x >> bad")]);
         self.nook(&["run", "The word is quince.", "--wait"], 4);
     }
 
-    /// The IDs of the conversations of the runs of task 1.
     fn sessions(&self) -> Vec<String> {
         let details = self.details(1);
         let runs = details["agent_runs"].as_array().expect("it is an array");
@@ -55,7 +52,6 @@ impl CliProject {
             .expect("each run has an ID")
     }
 
-    /// The file in which the agent keeps the last conversation of task 1.
     fn record(&self) -> PathBuf {
         let mut events = self.events(1).into_iter().rev();
         let record = events.find_map(|event| match event {
@@ -65,7 +61,7 @@ impl CliProject {
         record.expect("the agent named a file")
     }
 
-    /// Runs a task that keeps the only slot, and returns the file that ends it.
+    /// Returns the file that ends the task.
     fn take_the_slot(&self) -> PathBuf {
         let [taken, go] = ["taken", "go"].map(|name| self.path(name));
         let gate = wait_until_exists(&format!("'{}'", go.display()));
@@ -119,7 +115,6 @@ fn a_resumed_agent_remembers_the_conversation_and_a_retried_one_does_not() {
     fixture.wait_for_state(1, "failed");
     let retried = fixture.agent.remembered();
     assert_eq!(retried.len(), 1);
-    // It is told what was asked before, also in the resume.
     for asked in ["quince", "Which word?", "Another way."] {
         assert!(retried[0].contains(asked), "{retried:?}");
     }
@@ -258,7 +253,6 @@ fn a_task_whose_conversation_is_lost_asks_and_the_retry_gets_what_no_agent_heard
         reason.ends_with("; retry the task in a new conversation?")
     });
     assert_eq!(lost["state"], "failed");
-    // The first prompt again does not hide what was written before it.
     fixture.nook(&["task", "resume", "1", "The word is quince."], 0);
     fixture.wait_for_state(1, "failed");
 
@@ -308,7 +302,6 @@ fn a_resumed_agent_did_not_stop_at_the_limit_of_the_run_before() {
 
     fixture.nook(&["task", "resume", "1"], 0);
     assert_eq!(reason(), "usage limit");
-    // The agent before had not read it.
     let said = fixture.agent.remembered().pop();
     let said = said.expect("something was said");
     assert!(said.contains("Keep the old name."), "{said}");

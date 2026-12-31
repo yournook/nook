@@ -1,15 +1,11 @@
-//! Which task starts next.
+//! Which task starts next: of those that wait for nothing but a slot, the one with the highest
+//! priority, and of these the one whose run was asked for first. A task takes over the highest
+//! priority among those that wait for it, directly or through others, so that an urgent task does
+//! not wait behind a low one.
 //!
-//! Of the tasks that wait for nothing but a slot, it is the one with the highest priority,
-//! and of these the one whose run was asked for first. A task takes over the highest
-//! priority among those that wait for it, directly or through others, so that an urgent
-//! task does not wait behind a low one. A task that may change the same files as one that runs
-//! waits for more than a slot, see [`crate::hold`], so the next one that can start goes first.
-//!
-//! Only the priority that the user or the labels of its issue gave a task is recorded. The
-//! rest is in [`Turn`] and comes from the other tasks, like
-//! [what holds a task back](crate::dependency), so the event store, the daemon, and a client
-//! that follows a project all say the same. `formal/Nook/Order.lean` has the same rule.
+//! Only the priority that the user or the labels of its issue gave a task is recorded. The rest
+//! comes from the other tasks, so the event store, the daemon, and a client that follows a project
+//! all say the same. `formal/Nook/Order.lean` has the same rule.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,7 +21,7 @@ use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) mod event;
 
-/// How much the user wants a task to start before others, from the lowest to the highest.
+/// From the lowest to the highest.
 #[derive(
     Debug,
     Clone,
@@ -64,44 +60,37 @@ impl Priority {
 pub enum PrioritySource {
     /// A person, also if they left it at the default.
     Person,
-    /// The labels of its issue on GitHub. A label made the task, and no person has set its
-    /// priority since.
+    /// A label made the task, and no person has set its priority since.
     Labels,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TakenOver {
     pub priority: Priority,
-    /// The task that has this priority and waits for this one, directly or through others.
+    /// It waits for this one, directly or through others.
     pub from: TaskId,
 }
 
-/// Where a task that waits to start is among the others. Only `since` comes from an event of
-/// the task itself, and `conflict`.
+/// Only `since` and `conflict` come from an event of the task itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Turn {
-    /// When its run was asked for. It has waited since, in Waiting or in Queued.
+    /// When its run was asked for. It has waited since.
     #[serde(rename = "since_ms", with = "unix_millis")]
     pub since: SystemTime,
-    /// Its place in the order in which the tasks start, from 1, if every task passes before
-    /// the next one starts. So `same_files` does not change it. `None` if it waits for a task
-    /// that has ended and is not done, directly or through others, for an issue without a
-    /// task, until a `conflict` is solved, or for a person because
-    /// [its pull request was closed](Task::is_left_in_the_queue), and if it waits for such a task.
-    /// Nobody knows when that changes.
+    /// Its place in the order in which the tasks start, from 1, if every task passes before the
+    /// next one starts. `None` if nobody knows when it can start, for example because it waits for
+    /// a task that has ended and is not done.
     pub place: Option<u32>,
-    /// The priority that counts instead of its own, if a task that waits for it has a
-    /// higher one.
+    /// It counts instead of its own, if a task that waits for it has a higher one.
     pub taken_over: Option<TakenOver>,
-    /// The Dropped and Cleaned tasks that it waits for, directly or through others. It does
-    /// not start unless a person does something, so it needs them if there are any.
+    /// The Dropped and Cleaned tasks that it waits for, directly or through others. It does not
+    /// start unless a person does something.
     pub stuck_behind: Vec<Holder>,
-    /// Why it waits although every task that it needs is done: their changes conflict. It
-    /// starts by itself once a person has solved that.
+    /// The changes of the tasks that it needs conflict. It starts by itself once a person has
+    /// solved that.
     pub conflict: Option<Box<StartConflict>>,
-    /// The tasks that run and may change the same files, by what the user named as their
-    /// scopes. A queued task does not start before they have ended, and those behind it that
-    /// can start go first. A task in Waiting has none, and neither has a conversation.
+    /// The tasks that run and may change the same files, by their scopes. A queued task does not
+    /// start before they have ended, and those behind it that can start go first.
     pub same_files: Vec<TaskId>,
 }
 
@@ -118,33 +107,28 @@ impl Turn {
         }
     }
 
-    /// Why the task does not start although it may be its turn, if tasks run that may change
-    /// the same files.
     #[must_use]
     pub fn same_files_hold(&self) -> Option<Hold> {
         (!self.same_files.is_empty()).then(|| Hold::SameFiles(self.same_files.clone()))
     }
 
-    /// The conflict that a person has to solve now, for a task that `held_back_by` holds
-    /// back. While one of the tasks in it runs again, somebody already does.
+    /// While one of the tasks in the conflict runs again, somebody already solves it.
     #[must_use]
     pub fn open_conflict(&self, held_back_by: &[Holder]) -> Option<&StartConflict> {
         { self.conflict.as_deref() }.filter(|_| held_back_by.is_empty())
     }
 }
 
-/// What the user changes about a task that waits to start.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reschedule {
-    /// Its new priority, or `None` to keep the one that it has.
+    /// `None` keeps the one that it has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<Priority>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// The tasks that it does not wait for anymore.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_after: Vec<TaskId>,
-    /// The name of the agent that it starts with, or `None` to keep the one that it has.
+    /// `None` keeps the one that it has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
 }
@@ -179,23 +163,21 @@ impl Reschedule {
     }
 }
 
-/// The task that starts next, and why it has not started yet: the first one that no task with
-/// the same files holds back, or the first of all if they all are.
+/// The first task that no task with the same files holds back, or the first of all if they all are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Next {
     pub task: TaskId,
     pub reason: String,
 }
 
-/// What decides between two tasks that may start: the smaller one is first. The ID does not
-/// tell which one has waited longer, because a retry asks for a run of an old task.
+/// The smaller one is first. The ID does not tell which one has waited longer, because a retry asks
+/// for a run of an old task.
 #[must_use]
 pub fn rank(task: &Task) -> impl Ord + use<> {
     (Reverse(task.effective_priority()), task.run_event)
 }
 
-/// Finds out for each of `tasks` what holds it back and when it is its turn, after the state
-/// of one, its priority, or what it waits for has changed.
+/// Needed after the state of one of `tasks`, its priority, or what it waits for has changed.
 pub fn arrange(tasks: &mut BTreeMap<TaskId, Task>) {
     let states: BTreeMap<_, _> = tasks.iter().map(|(&id, task)| (id, task.state)).collect();
     let taken_over = taken_over(tasks);
@@ -235,8 +217,8 @@ pub fn arrange(tasks: &mut BTreeMap<TaskId, Task>) {
     }
 }
 
-/// The priorities that tasks take over. Those of the most urgent tasks are handed on first,
-/// so the first one that gets to a task is the highest.
+/// Those of the most urgent tasks are handed on first, so the first one that gets to a task is the
+/// highest.
 fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
     let is_waiting = |task: &&Task| task.state == TaskState::Waiting;
     let mut waiting: Vec<_> = tasks.values().filter(is_waiting).collect();
@@ -260,7 +242,6 @@ fn taken_over(tasks: &BTreeMap<TaskId, Task>) -> BTreeMap<TaskId, TakenOver> {
     taken_over
 }
 
-/// The Dropped and Cleaned tasks that `task` waits for, directly or through others that wait.
 fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
     let (mut seen, mut next) = (BTreeMap::new(), vec![task]);
     while let Some(task) = next.pop() {

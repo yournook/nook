@@ -1,11 +1,9 @@
 //! Git in the worktree of a task, without trusting what the worktree says.
 //!
-//! An agent can write to its worktree and to the Git directory, so it can make Git report something
-//! else than what is on disk: with flags in the index, with another repository in place of `.git`,
-//! or with a nested repository. [`TaskGit`] is opened before the agent starts. It keeps using the
-//! Git directory it found then, and an index of its own that it fills from the disk. The settings
-//! of the worktree and those that the repository shares with it are not covered here:
-//! [`refs`](crate::run::refs) compares them.
+//! An agent can make Git report something else than what is on disk: with flags in the index, with
+//! another repository in place of `.git`, or with a nested repository. [`TaskGit`] is opened before
+//! the agent starts, and keeps the Git directory that it found then and an index of its own.
+//! [`refs`](crate::run::refs) compares the settings.
 
 mod blobs;
 #[cfg(test)]
@@ -36,19 +34,15 @@ use crate::system::error::describe;
 use crate::system::files::{file_error, is_gone, read_if_exists, remove, remove_dir};
 use nook_protocol::task::TaskId;
 
-/// How many changed files an error names.
 const MAX_LISTED: usize = 10;
 
-/// Names more directories in which git looks for objects.
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 
-/// For [`gitlinks`].
 const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
 
 /// The mode of an entry that names a commit of another repository.
 pub(crate) const GITLINK: &str = "160000";
 
-/// The files that are not as in a commit or a tree.
 #[derive(Debug)]
 pub(crate) struct Differing {
     pub(crate) tracked: Vec<String>,
@@ -56,42 +50,31 @@ pub(crate) struct Differing {
     pub(crate) new: Vec<String>,
 }
 
-/// What counts as a change in a submodule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Compared {
-    /// Whether the files are those of a commit.
     Files,
-    /// Everything that would be lost with the worktree: also what is staged, and each file by
-    /// itself if there is no repository that could tell which are new.
+    /// Everything that would be lost with the worktree, also what is staged.
     All,
 }
 
-/// How the files of a submodule differ from a commit. The paths are relative to the submodule.
 #[derive(Debug)]
 pub(crate) struct InSubmodule {
     pub(crate) modified: Vec<PathBuf>,
-    /// Without ignored ones.
     untracked: Vec<PathBuf>,
-    /// What the commit has, for [`gitlinks`].
     pub(crate) entries: String,
 }
 
-/// The index is deleted on drop.
 #[derive(Debug)]
 pub struct TaskGit {
     worktree: PathBuf,
-    /// The Git directory of the worktree itself.
     git_dir: PathBuf,
     common_dir: PathBuf,
     index: PathBuf,
     /// Where [`keep_files`](Self::keep_files) put its objects. Deleted on drop.
     objects: Option<PathBuf>,
-    /// The submodules that [`remember_submodules`](Self::remember_submodules) found.
     filled_in: Vec<PathBuf>,
 }
 
-/// The worktree of a task that was to run again is gone, or is no longer one of the
-/// repository.
 pub(crate) fn worktree_gone(id: TaskId, worktree: &Path) -> Error {
     Error::other(format!(
         "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
@@ -101,7 +84,7 @@ pub(crate) fn worktree_gone(id: TaskId, worktree: &Path) -> Error {
 }
 
 impl TaskGit {
-    /// No agent may have changed `worktree` yet. `index` is where to keep the index, from
+    /// No agent may have changed `worktree` yet. `index` is from
     /// [`NookDir::task_index`](crate::system::paths::NookDir::task_index).
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let (git_dir, common_dir) = dirs_of(worktree)?;
@@ -129,23 +112,22 @@ impl TaskGit {
         Ok(git)
     }
 
-    /// Removes the lock that a killed Git left. Git makes it next to the index, and does not write
-    /// that while there is one. No Git may work with this index.
+    /// Removes the lock that a killed Git left next to the index, because Git does not write the
+    /// index then. No Git may work with it.
     fn unlock(&self) -> Result<(), Error> {
         let mut lock = self.index.clone().into_os_string();
         lock.push(".lock");
         remove(Path::new(&lock))
     }
 
-    /// Finds the repository of `worktree` for a later run, after an agent has had the chance to
-    /// change what `.git` of the worktree points to. `repo` is any path inside the repository of
-    /// the project, and `index` as for [`open`](Self::open).
+    /// Finds the repository of `worktree` for a later run, after an agent could change its `.git`.
+    /// `repo` is any path inside the repository of the project, and `index` as for
+    /// [`open`](Self::open).
     ///
-    /// The worktree must belong to the repository: its Git directory is one of the repository's
-    /// `worktrees`, and the `gitdir` file in there points back to the `.git` of this worktree. A
-    /// copy of the repository, or the Git directory of another worktree, does not do.
-    ///
-    /// The settings of the worktree itself are taken as they are.
+    /// The Git directory of the worktree must be one of the repository's `worktrees`, and the
+    /// `gitdir` file in there must point back to this worktree. A copy of the repository, or the
+    /// Git directory of another worktree, does not do. The settings of the worktree itself are
+    /// taken as they are.
     pub(crate) fn reopen(
         id: TaskId,
         repo: &Path,
@@ -155,8 +137,7 @@ impl TaskGit {
         Self::reopen_or(|| worktree_gone(id, worktree), repo, worktree, index)
     }
 
-    /// Like [`reopen`](Self::reopen), but fails with `gone` if it is certain that the worktree is
-    /// not one of the repository. If something only cannot be read, the error says that.
+    /// Fails with `gone` only if it is certain that the worktree is not one of the repository.
     pub(crate) fn reopen_or(
         gone: impl Fn() -> Error,
         repo: &Path,
@@ -168,8 +149,7 @@ impl TaskGit {
         Ok(git)
     }
 
-    /// Like [`reopen`](Self::reopen), but leaves the index of the worktree itself as it is, for
-    /// what does not read it.
+    /// Leaves the index of the worktree itself as it is, for what does not read it.
     pub(crate) fn reopen_as_it_is(
         id: TaskId,
         repo: &Path,
@@ -179,7 +159,7 @@ impl TaskGit {
         Self::find(|| worktree_gone(id, worktree), repo, worktree, index)
     }
 
-    /// Like [`reopen_or`](Self::reopen_or), but leaves the index of the worktree itself as it is.
+    /// Leaves the index of the worktree itself as it is.
     pub(crate) fn find(
         gone: impl Fn() -> Error,
         repo: &Path,
@@ -222,27 +202,25 @@ impl TaskGit {
         Self::with_dirs(worktree, git_dir, common_dir, index)
     }
 
-    /// Remembers which [submodules are filled in](Self::submodules) now. No agent may run.
-    /// [`ensure_matches`](Self::ensure_matches) then expects their files, and cannot tell without
-    /// this whether an empty one was ever filled in.
+    /// No agent may run. Without this, [`ensure_matches`](Self::ensure_matches) cannot tell whether
+    /// an empty submodule was ever filled in.
     pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
         self.filled_in = self.submodules()?;
         Ok(())
     }
 
-    /// Also those in other submodules.
     pub(crate) fn submodules(&self) -> Result<Vec<PathBuf>, Error> {
         self.submodules_in("HEAD")
     }
 
-    /// As if `commit`, which can also be a tree, was checked out in the worktree itself.
+    /// `commit` can also be a tree.
     pub(crate) fn submodules_in(&self, commit: &str) -> Result<Vec<PathBuf>, Error> {
         let entries = self.git(LIST_TREE).args([commit]).text()?;
         let mut found = self.submodules_among(Path::new(""), &entries);
         let mut searched = 0;
         while let Some(submodule) = found.get(searched) {
-            // One in which nothing is checked out has no submodules either. Whoever looks into one
-            // that cannot be read hears of it then.
+            // A submodule without a checkout has no submodules either. Whoever looks into one that
+            // cannot be read hears of it then.
             let entries = self.entries_in(submodule).unwrap_or_default();
             let inner = self.submodules_among(submodule, &entries);
             found.extend(inner);
@@ -284,13 +262,9 @@ impl TaskGit {
         self.git_in(&self.worktree, &self.index, args)
     }
 
-    /// What changed between `base_commit` and `commit`, as a patch that `git apply` accepts on
-    /// `base_commit`. It is empty if nothing changed. A binary file is in it as a Git binary patch,
-    /// which is text. A renamed file is a deleted and an added one.
-    ///
-    /// `diff-tree` ignores most of the user's configuration, and the options undo the rest. The
-    /// attributes, which decide what counts as binary, come from `base_commit`, so that the agent
-    /// cannot hide the lines of a file.
+    /// A patch that `git apply` accepts on `base_commit`, empty if nothing changed. A binary file
+    /// is in it as text, and a renamed file is a deleted and an added one. The attributes come from
+    /// `base_commit`, so that the agent cannot hide the lines of a file.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
         self.git(["-c", "core.quotePath=true"])
             .args(PATCH_SETTINGS)
@@ -305,8 +279,7 @@ impl TaskGit {
         Blobs::new(self)
     }
 
-    /// Entries that stay the same keep what is known about their files. A file that a sparse
-    /// checkout leaves out does not count as deleted then.
+    /// A file that a sparse checkout leaves out does not count as deleted then.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
         self.git(["read-tree", "--reset", commit]).run()?;
         self.mark_left_out(&self.index).map(drop)
@@ -339,9 +312,8 @@ impl TaskGit {
         let made = left_out.made_in(&self.worktree);
         let mut excluded = BTreeSet::new();
         if !made.is_empty() {
-            // Only what is untracked and not ignored now, because Git fails if a pathspec, even an
-            // excluding one, names an ignored file. The agent may have added it to the
-            // `.gitignore`.
+            // Git fails if a pathspec, even an excluding one, names an ignored file, and the agent
+            // may have added one to the `.gitignore`.
             let others = ["ls-files", "--others", "--exclude-standard", "-z"];
             for file in self.git(others).entries()? {
                 let mut dirs = Path::new(&file).ancestors();
@@ -349,11 +321,11 @@ impl TaskGit {
             }
         }
         let submodules = self.hide_submodules()?;
-        // First what is tracked, which counts also in a directory that is left out.
+        // What is tracked counts also in a directory that is left out.
         self.git(["add", "--update", "--", ":/"]).run()?;
         self.show_submodules(&submodules)?;
-        // Git does not read what is excluded, which can be a lot. The submodules are staged, and
-        // nothing hides them anymore.
+        // Git does not read what is excluded, which can be a lot. The submodules are staged
+        // already.
         let excluded = excluded.into_iter().map(|path| excluding(path));
         let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
         let all = self.git(["add", "--all", "--", ":/"]);
@@ -361,10 +333,8 @@ impl TaskGit {
         self.leave_out(left_out.placed())
     }
 
-    /// Takes out of the index what is at or below the `placed` paths, unless `HEAD` has it.
-    ///
-    /// This is for after `git add`, which fails if a pathspec, even an excluding one, names an
-    /// ignored file. It also covers a path that the agent has staged.
+    /// For after `git add`, which fails if a pathspec names an ignored file. This also covers a
+    /// path that the agent has staged.
     fn leave_out(&self, placed: &[PathBuf]) -> Result<(), Error> {
         for path in placed {
             let path = path.to_str().ok_or_else(|| Error::non_utf8_path(path))?;
@@ -387,20 +357,17 @@ impl TaskGit {
         Ok(())
     }
 
-    /// Keeps the files of the worktree as they are now, without ignored ones and without what is
-    /// `left_out` and `HEAD` does not have, and returns the tree that has them. Their objects go to
-    /// the new directory `objects`, not to the repository, and so does what every later command
-    /// writes.
+    /// Returns a tree with the files as they are now, without ignored ones and what is `left_out`
+    /// and not in `HEAD`. Its objects, and those of every later command, go to the new directory
+    /// `objects`, not to the repository.
     ///
-    /// If the tree is to have what a commit would, `to_commit` says what it takes over from the
-    /// index of the worktree itself, and this fails if a commit would.
+    /// With `to_commit`, the tree is what a commit would have, and this fails if a commit would.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
         left_out: &LeftOut,
         to_commit: Option<&Expected>,
     ) -> Result<String, Error> {
-        // Left by a crash.
         remove_dir(&objects)?;
         DirBuilder::new()
             .mode(0o700)
@@ -424,9 +391,8 @@ impl TaskGit {
         kept
     }
 
-    /// What changed between `start`, which the index has to hold, and the files at `paths`, as a
-    /// patch of at most `limit` bytes. Files of more than `max_file` bytes count as binary. The
-    /// attributes come from `start`.
+    /// The index has to hold `start`, from which the attributes come. The patch has at most `limit`
+    /// bytes, and files of more than `max_file` bytes count as binary.
     pub(crate) fn patch_of_tracked(
         &self,
         start: &str,
@@ -442,15 +408,14 @@ impl TaskGit {
             .args(PATCH_SETTINGS)
             .args(["-c", &threshold, "diff-files"])
             .args(PATCH_OPTIONS)
-            // The last one counts. Git would run in a submodule with its settings.
+            // The last one counts. Git would run in a submodule.
             .args(["--ignore-submodules=dirty", "--"])
             .args(paths)
             .attributes_from(start)
             .bytes_up_to(limit)
     }
 
-    /// `commit`, which the index has to hold, can also be a tree. As for [`diff`](Self::diff), the
-    /// attributes come from `commit`.
+    /// The index has to hold `commit`, which can also be a tree. The attributes come from it.
     pub(crate) fn paths_that_differ(&self, commit: &str) -> Result<Differing, Error> {
         let git = |args: &[&str]| self.git(args).attributes_from(commit);
         // Reads the files. Exits with status 1 if one of them differs.
@@ -470,8 +435,7 @@ impl TaskGit {
         })
     }
 
-    /// Gives the worktree itself the index that was committed, so that Git shows the files as
-    /// committed there too.
+    /// So that Git shows the files as committed in the worktree itself too.
     pub(crate) fn publish_index(&self) -> Result<(), Error> {
         self.publish(&self.index)
     }
@@ -485,12 +449,11 @@ impl TaskGit {
             .map_err(|error| file_error(&new, &error))
     }
 
-    /// Fails if a commit of another repository is in the index and not in `base_commit`. The task
-    /// branch would name it, but nothing would have it.
+    /// Fails if a commit of another repository is in the index and not in `base_commit`, because
+    /// nothing would have it.
     pub(crate) fn refuse_new_repositories(&self, base_commit: &str) -> Result<(), Error> {
         let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
         let mut found = gitlinks(&entries).peekable();
-        // As in most repositories, whatever the base has.
         if found.peek().is_none() {
             return Ok(());
         }
@@ -507,15 +470,12 @@ impl TaskGit {
         }
     }
 
-    /// Fails if the worktree holds something else than `commit`: another commit is checked out, or
-    /// a file differs from it or is not in it. Ignored files do not count, and neither does what is
-    /// untracked and `left_out`.
+    /// Fails if another commit is checked out, or a file differs from `commit` or is not in it.
+    /// Ignored files do not count, and neither does what is untracked and `left_out`.
     ///
-    /// Every file is read. Git takes a file for unchanged if its size and times are those in the
-    /// index, but it compares the times in whole seconds, so an index from before a check does not
-    /// do. The attributes come from `commit`: with a `.gitattributes` that is ignored, the agent
-    /// could make Git convert a file to what the commit has. Git before 2.41 reads them from the
-    /// worktree instead.
+    /// Every file is read, because Git compares times in whole seconds, so an index from before a
+    /// check does not do. The attributes come from `commit`: with a `.gitattributes` that is
+    /// ignored, the agent could make Git convert a file to what the commit has.
     pub(crate) fn ensure_matches(&self, commit: &str, left_out: &LeftOut) -> Result<(), Error> {
         remove(&self.index)?;
         self.read(commit)?;
@@ -564,8 +524,7 @@ impl TaskGit {
     }
 
     /// Git itself would ask the repository in the submodule, which the agent controls. Only its
-    /// objects are used here. A submodule that is not filled in is empty, or its directory is
-    /// missing. Git says nothing about either.
+    /// objects are used here. A submodule that is not filled in is empty or missing.
     fn compare_submodule(
         &self,
         path: &Path,
@@ -610,7 +569,6 @@ impl TaskGit {
             Compared::Files => Vec::new(),
             Compared::All => self.staged_in(path, commit).map_err(not_compared)?,
         };
-        // Those that are named already.
         staged.retain(|file| !found.modified.contains(file) && !found.untracked.contains(file));
         let kinds = [
             (" M", found.modified),
@@ -629,34 +587,31 @@ impl TaskGit {
         Ok(())
     }
 
-    /// `None` if there is none. Only the ref is read and not the commit, which Git could fetch with
-    /// a program that the settings of the submodule name.
+    /// `None` if no commit is checked out. Only the ref is read, because Git could fetch the commit
+    /// with a program that the settings of the submodule name.
     ///
-    /// The submodule has to be filled in: Git would take the repository around it if this did not
-    /// name it.
+    /// The submodule has to be filled in, or Git would take the repository around it.
     pub(crate) fn checked_out_in(&self, path: &Path) -> Result<Option<String>, Error> {
         let args = ["--git-dir=.git", "rev-parse", "--verify", "--quiet", "HEAD"];
         let head = git(&self.worktree.join(path), args);
         head.env(PROTOCOLS, "").line()
     }
 
-    /// `what` is such as its objects.
     fn place_in(&self, path: &Path, what: &str) -> Result<PathBuf, Error> {
         let args = ["--git-dir=.git", "rev-parse", "--path-format=absolute"];
         let place = git(&self.worktree.join(path), args);
         place.env(PROTOCOLS, "").args(["--git-path", what]).path()
     }
 
-    /// Of the repository in the submodule, this uses only the `objects`. It fetches none that is
-    /// missing, also if the repository around it is one that would, because nobody may ever answer.
+    /// Uses only the `objects` of the submodule. It fetches none that is missing, because nobody
+    /// may ever answer.
     fn git_in_submodule(&self, path: &Path, index: &Path, objects: &Path, args: &[&str]) -> Git {
         self.git_in(&self.worktree.join(path), index, args)
             .env(ALTERNATES, alternate(objects))
             .env(PROTOCOLS, "")
     }
 
-    /// Nothing if no commit is checked out. An agent of an earlier run can have written the
-    /// settings in there.
+    /// Empty if no commit is checked out. An agent can have written the settings in there.
     fn entries_in(&self, path: &Path) -> Result<String, Error> {
         let Some(commit) = self.checked_out_in(path)? else {
             return Ok(String::new());
@@ -666,8 +621,8 @@ impl TaskGit {
         list.args([commit]).text()
     }
 
-    /// Of the repository in there, only the objects are used, and never its settings, because they
-    /// can name programs that Git would run.
+    /// Uses only the objects of the repository in there, because its settings can name programs
+    /// that Git would run.
     pub(crate) fn look_into_submodule(
         &self,
         path: &Path,
@@ -682,9 +637,8 @@ impl TaskGit {
         remove(&index)?;
         let found = (|| {
             git(&["read-tree", commit]).run()?;
-            // Reads the files. Exits with status 1 if one of them differs.
             git(&["update-index", "-q", "--refresh"]).find()?;
-            // The nested ones are for the caller. Git would run in them with their settings.
+            // The caller looks into the nested ones. Git would run in them.
             let modified = [
                 "diff-files",
                 "--name-only",
@@ -702,14 +656,13 @@ impl TaskGit {
         found
     }
 
-    /// With the index of the worktree itself, which has what somebody has staged. Git does not
-    /// write to it, because a person can work there.
+    /// The index of the worktree itself has what somebody has staged. Git does not write to it,
+    /// because a person can work there.
     pub(crate) fn git_with_its_index(&self, args: &[&str]) -> Git {
         self.git_in(&self.worktree, &self.git_dir.join("index"), args)
             .env("GIT_OPTIONAL_LOCKS", "0")
     }
 
-    /// `worktree` is that of the task or a submodule in it.
     fn git_in(
         &self,
         worktree: &Path,
@@ -721,8 +674,8 @@ impl TaskGit {
             .env("GIT_COMMON_DIR", &self.common_dir)
             .env("GIT_WORK_TREE", worktree)
             .env("GIT_INDEX_FILE", index)
-            // The index must be one file, and the files must be read again if Git can
-            // tell that anything about them changed.
+            // The index must be one file, and Git must read a file again if anything about it
+            // changed.
             .settings(&[
                 "core.splitIndex=false",
                 "core.untrackedCache=false",
@@ -750,12 +703,11 @@ impl Drop for TaskGit {
     }
 }
 
-/// The Git directory of `dir` that `which` names, an option of `git rev-parse`.
+/// `which` is an option of `git rev-parse`.
 pub(crate) fn dir_of(dir: &Path, which: &str) -> Result<PathBuf, Error> {
     git(dir, ["rev-parse", "--path-format=absolute", which]).path()
 }
 
-/// And the one that it shares with other worktrees.
 fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
     let (own, common) = ("--git-dir", "--git-common-dir");
     let both = git(dir, ["rev-parse", "--path-format=absolute", own, common]).text();
@@ -764,8 +716,7 @@ fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
     if let [own, common] = lines[..] {
         return Ok((own.into(), common.into()));
     }
-    // Git failed, or a path has a line break in it, so that nothing tells where the first
-    // one ends.
+    // With a line break in a path, nothing tells where the first one ends.
     Ok((dir_of(dir, own)?, dir_of(dir, common)?))
 }
 
@@ -775,7 +726,6 @@ pub(crate) fn paths(listed: &[u8]) -> Vec<PathBuf> {
     paths.map(|path| OsStr::from_bytes(path).into()).collect()
 }
 
-/// From the output of `git ls-files --stage -z` or `git ls-tree -z`.
 pub(crate) fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
     entries.split_terminator('\0').filter_map(|entry| {
         let (fields, path) = entry.split_once('\t')?;
@@ -786,8 +736,7 @@ pub(crate) fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-/// Fails if Git printed something that is not UTF-8, because the submodule is then at another path,
-/// where nobody would look into it.
+/// If the path is not UTF-8, the submodule is at another one, where nobody would look into it.
 fn known_path(path: &str) -> Result<&Path, Error> {
     if path.contains(char::REPLACEMENT_CHARACTER) {
         return Err(Error::non_utf8_path(Path::new(path)));
@@ -795,15 +744,14 @@ fn known_path(path: &str) -> Result<&Path, Error> {
     Ok(Path::new(path))
 }
 
-/// The pathspec that leaves out `path`, relative to the worktree, and what is below it.
 fn excluding(path: &Path) -> OsString {
     let mut pathspec = OsString::from(":(exclude,top,literal)");
     pathspec.push(path);
     pathspec
 }
 
-/// Also if it is in an ignored directory. `git add` fails if a pathspec names something ignored,
-/// but it compares only what is before the first wildcard, so this one starts with a wildcard.
+/// `git add` fails if a pathspec names something ignored, but it compares only what is before the
+/// first wildcard, so this one starts with a wildcard.
 fn excluding_submodule(path: &Path) -> OsString {
     let mut pathspec = b":(exclude,top,glob)".to_vec();
     for (index, &byte) in path.as_os_str().as_bytes().iter().enumerate() {
@@ -822,7 +770,6 @@ fn alternate(path: &Path) -> String {
     format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// Whether the ref `head` is the one of `branch`.
 fn is_branch(head: Option<&str>, branch: &str) -> bool {
     head.and_then(|head| head.strip_prefix("refs/heads/")) == Some(branch)
 }

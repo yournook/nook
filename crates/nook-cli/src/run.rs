@@ -1,5 +1,3 @@
-//! `nook run`: hand a task to the daemon and, with `--wait`, stay until it ends.
-
 use std::future::pending;
 use std::process::ExitCode;
 

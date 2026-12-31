@@ -1,20 +1,11 @@
-//! The events recorded for a task.
+//! An event is stored as its kind and its data as JSON. Both are part of the database format, and a
+//! nook reads only databases of its own `VERSION` in the store of `nook-core`. The data of an event
+//! is in an `event.rs` next to the code of its feature.
 //!
-//! An event is stored as its kind and its data as JSON. Both are part of the
-//! database format, and a nook reads only databases of its own `VERSION` in
-//! the store of `nook-core`.
-//!
-//! The data of an event is in an `event.rs` next to the code of its feature, and
-//! [`Event`] has one line for each kind.
-//!
-//! A new kind of event is a new variant of [`Event`]. The next release then has a higher
-//! `VERSION`, so that no nook fails on an event that it cannot read. The same goes for a
-//! kind or a field that is renamed or removed, and for a new field that is not optional.
-//!
-//! Events are also part of the wire protocol, where a client that follows a
-//! project receives them as they are recorded. After a new kind of event, the next
-//! release therefore also raises [`crate::protocol::PROTOCOL_VERSION`], so that a
-//! client that does not know the kind never meets it.
+//! A new kind of event, a kind or a field that is renamed or removed, and a new field that is not
+//! optional need a higher `VERSION` in the next release, so that no nook fails on an event that it
+//! cannot read. A new kind also needs a higher [`crate::protocol::PROTOCOL_VERSION`], because a
+//! client that follows a project receives the events.
 //!
 //! A new [`TaskState`](crate::task::TaskState), a new [`SignalKind`], a new [`Subject`], and a new
 //! kind of agent ([`Agent::kind`](crate::config::Agent::kind)) need both too, because an older nook
@@ -64,7 +55,7 @@ pub mod samples;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "data", rename_all = "snake_case")]
 pub enum Event {
-    // One line for each kind. Its name in the database is the variant in snake case.
+    // The name of a kind in the database is the variant in snake case.
     TaskCreated(TaskCreated),
     StateChanged(StateChanged),
     CheckResult(CheckResult),
@@ -114,23 +105,20 @@ pub enum Event {
     CommitsTaken(Box<ByHand>),
 }
 
-/// An event as stored.
-///
 /// On the wire it reads
 /// `{"seq":5,"task":1,"recorded_at_ms":1700000000000,"kind":"state_changed","data":{...}}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecordedEvent {
     pub seq: u64,
     pub task: TaskId,
-    /// When the event was recorded, to the millisecond.
+    /// To the millisecond.
     #[serde(rename = "recorded_at_ms", with = "unix_millis")]
     pub recorded_at: SystemTime,
     #[serde(flatten)]
     pub event: Event,
 }
 
-/// The milliseconds since the epoch that stand for `time`, or 0 for a time
-/// before the epoch.
+/// This is 0 for a time before the epoch.
 #[must_use]
 pub fn to_millis(time: SystemTime) -> i64 {
     time.duration_since(UNIX_EPOCH).map_or(0, |since| {
@@ -138,13 +126,12 @@ pub fn to_millis(time: SystemTime) -> i64 {
     })
 }
 
-/// The time that `millis` milliseconds since the epoch stand for.
 #[must_use]
 pub fn from_millis(millis: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(u64::try_from(millis).unwrap_or(0))
 }
 
-/// Stores a [`SystemTime`] as a whole number of milliseconds since the epoch.
+/// As a whole number of milliseconds since the epoch.
 #[allow(clippy::missing_errors_doc, reason = "serde calls these")]
 pub mod unix_millis {
     use std::time::SystemTime;
@@ -161,7 +148,6 @@ pub mod unix_millis {
         i64::deserialize(deserializer).map(from_millis)
     }
 
-    /// The same for a time that may be missing.
     pub mod optional {
         use std::time::SystemTime;
 
@@ -189,7 +175,7 @@ pub mod unix_millis {
     }
 }
 
-/// Stores a [`Duration`] as a whole number of milliseconds.
+/// As a whole number of milliseconds.
 #[allow(clippy::missing_errors_doc, reason = "serde calls these")]
 pub mod millis {
     use std::time::Duration;

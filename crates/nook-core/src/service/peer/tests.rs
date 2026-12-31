@@ -9,9 +9,8 @@ use crate::system::supervisor::Role;
 const TASK: (i32, Role) = (10, Role::Task);
 const LEAD: (i32, Role) = (60, Role::Lead { asks: true });
 
-/// Whether the process `peer` may ask for what is for a person while these `agents` run, or why not.
-/// Everything but them leads a group and a session of its own, except 30, whose parent has ended
-/// and which is in the group of the agent of the task, and 31, which is in its session.
+/// Everything but `agents` leads a group and a session of its own, except 30, whose parent has
+/// ended and which is in the group of the agent of the task, and 31, which is in its session.
 fn ask(peer: Option<i32>, allowed: &Allowed, agents: &[(i32, Role)]) -> Result<(), String> {
     let parents = HashMap::from([
         (1, 0),
@@ -19,8 +18,7 @@ fn ask(peer: Option<i32>, allowed: &Allowed, agents: &[(i32, Role)]) -> Result<(
         (10, 5),
         (11, 10),
         (12, 11),
-        // The lead, a `nook run` of it, and a process of that. The daemon has started the agent of
-        // the task that it made, as that of each other task.
+        // The lead, a `nook run` of it, and a process of that.
         (60, 5),
         (61, 60),
         (62, 61),
@@ -77,7 +75,6 @@ fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
         let refused = ask(Some(id), &decides, &[TASK, LEAD]).unwrap_err();
         assert!(refused.starts_with("an agent cannot do this"), "{refused}");
     }
-    // Whoever is nobody's agent may do everything.
     assert_eq!(ask(Some(20), &decides, &[TASK, does_not_ask]), Ok(()));
 }
 
@@ -87,7 +84,6 @@ fn a_process_that_has_ended_or_was_never_known_is_refused() {
         let error = ask(peer, &Allowed::ToLeads, &[LEAD, TASK]).unwrap_err();
         let ended = "the program that asked for this has ended";
         assert!(error.starts_with(ended), "{peer:?}: {error}");
-        // It can only be from the lead, or from a person.
         assert_eq!(ask(peer, &Allowed::ToLeads, &[LEAD]), Ok(()), "{peer:?}");
         let decides = Allowed::WithYes("nook task merge 7 --pr 9".to_owned());
         assert_eq!(ask(peer, &decides, &[LEAD]), Ok(()), "{peer:?}");

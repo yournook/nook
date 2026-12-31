@@ -1,14 +1,11 @@
-//! What is recorded about a start that did not come about.
-
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::next_start::StartReason;
 
-/// The data of [`Event::StartFailed`](crate::event::Event::StartFailed). Nook could not start a
-/// task by itself when it was due. The user has to know why, and Nook tries again for as long as
-/// the task stays as it is.
+/// The data of [`Event::StartFailed`](crate::event::Event::StartFailed). The user has to know why,
+/// and Nook tries again for as long as the task stays as it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StartFailed {
     pub why: StartReason,

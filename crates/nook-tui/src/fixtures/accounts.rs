@@ -1,5 +1,3 @@
-//! The accounts of Claude Code and of Codex.
-
 use std::time::Duration;
 
 use nook_protocol::account::{AccountId, AccountKey, AccountList, AccountReport, Override, Script};
@@ -10,7 +8,6 @@ use nook_protocol::usage::{LimitKind, Usage};
 use super::*;
 use crate::session::{Command, Update as SessionUpdate, What};
 
-/// The account `work` of Claude Code.
 pub(crate) fn work() -> AccountKey {
     AccountKey {
         kind: Kind::of_template(),
@@ -18,7 +15,7 @@ pub(crate) fn work() -> AccountKey {
     }
 }
 
-/// The account that everybody has.
+/// Everybody has this account.
 fn default_of(kind: Kind) -> AccountReport {
     AccountReport {
         key: kind.into(),
@@ -29,7 +26,6 @@ fn default_of(kind: Kind) -> AccountReport {
     }
 }
 
-/// What a user has who added no account.
 pub(crate) fn no_added_account() -> AccountList {
     AccountList {
         accounts: [Kind::of_template(), codex()].map(default_of).to_vec(),
@@ -37,7 +33,6 @@ pub(crate) fn no_added_account() -> AccountList {
     }
 }
 
-/// The same with the account [`work`]. New agents use the account `chosen`.
 pub(crate) fn with_work(chosen: AccountKey) -> AccountList {
     let mut list = no_added_account();
     let report = AccountReport {
@@ -52,7 +47,7 @@ pub(crate) fn with_work(chosen: AccountKey) -> AccountList {
     list
 }
 
-/// The same after a removal of [`work`] that did not come to its end.
+/// A removal of [`work`] that did not come to its end.
 pub(crate) fn left_over() -> AccountList {
     let mut list = with_work(Kind::of_template().into());
     list.accounts[1].is_left_over = true;
@@ -63,7 +58,6 @@ pub(crate) fn opencode() -> Kind {
     "opencode".parse().unwrap()
 }
 
-/// What a user has whose projects also use `OpenCode`, with the account `private` of it.
 pub(crate) fn with_opencode() -> AccountList {
     let mut list = no_added_account();
     let default = default_of(opencode());
@@ -81,7 +75,7 @@ pub(crate) fn with_opencode() -> AccountList {
     list
 }
 
-/// The usage of the accounts of [`with_work`]: `default` of Claude Code is at its limit.
+/// The `default` of Claude Code is at its limit.
 pub(crate) fn usage_with_work() -> Vec<Usage> {
     let mut all = usage([100, 61]);
     all.push(usage_of_work([5, 49]));
@@ -96,7 +90,7 @@ pub(crate) fn usage_of_work(shares: [u32; 2]) -> Usage {
     }
 }
 
-/// Lets the sign-in that is open begin, and the agent print `output`. Returns its number.
+/// Returns the number of the sign-in.
 pub(crate) fn sign_in_says(app: &mut App, size: (u16, u16), output: &str) -> u64 {
     render(app, size.0, size.1);
     app.settle_sign_in();
@@ -116,8 +110,7 @@ pub(crate) fn sign_in_says(app: &mut App, size: (u16, u16), output: &str) -> u64
     number
 }
 
-/// The screens with several accounts: the dialog, its questions, the sign-in, and the places
-/// that name an account.
+/// The screens with several accounts.
 pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let default = AccountKey::from(Kind::of_template());
     let with = |accounts: AccountList, keys: &str| {

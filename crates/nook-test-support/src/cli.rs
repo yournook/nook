@@ -11,22 +11,19 @@ use serde_json::{Value, json};
 use crate::agent::{quote, write_executable};
 use crate::shell::fakes;
 
-/// An agent that runs hooks. A test that gets one says what holds for all of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cli {
-    /// It runs the hooks of its last `--settings`, unless `disableAllHooks` is in there:
-    /// `SessionStart`, and for each of its calls `PreToolUse` and, if that blocked nothing,
-    /// `PostToolUse` or `PostToolUseFailure`.
+    /// These hooks run, unless `disableAllHooks` is in its last `--settings`: `SessionStart`, and
+    /// for each of its calls `PreToolUse` and, if that blocked nothing, `PostToolUse` or
+    /// `PostToolUseFailure`.
     ClaudeCode,
-    /// It runs the hooks of its `-c` and of `config.toml` that the user trusts, and skips the
-    /// others without a word: `SessionStart`, and for each of its calls `PreToolUse` and, if
-    /// that blocked nothing, `PostToolUse`. It chooses the ID of its conversation, which it prints
-    /// with `--json`, and keeps the conversation in `~/.codex/sessions`.
+    /// It runs only the hooks that the user trusts, and skips the others without a word. It chooses
+    /// the ID of its conversation, which it prints with `--json`, and keeps the conversation in
+    /// `~/.codex/sessions`.
     Codex,
-    /// It loads the plugins in the `opencode.json` of the user and, only with `--standalone`,
-    /// those in `OPENCODE_CONFIG_CONTENT`, and says nothing about one that fails. They get each
-    /// of its calls before it happens. A command runs in a process group of its own, which ends
-    /// after the agent. The tool of a `Bash` is called `shell`.
+    /// It loads the plugins in `OPENCODE_CONFIG_CONTENT` only with `--standalone`, and says nothing
+    /// about one that fails. A command runs in a process group of its own, which ends after the
+    /// agent. The tool of a `Bash` is called `shell`.
     OpenCode,
 }
 
@@ -55,8 +52,8 @@ impl Cli {
     }
 }
 
-/// A fake [`Cli`]. Its calls are `call-1`, `call-2`, and so on. It runs the command of a `Bash`
-/// that no hook blocks, and nothing else.
+/// Its calls are `call-1`, `call-2`, and so on. It runs the command of a `Bash` that no hook
+/// blocks, and nothing else.
 #[derive(Debug)]
 pub struct FakeCli {
     cli: Cli,
@@ -64,7 +61,6 @@ pub struct FakeCli {
 }
 
 impl FakeCli {
-    /// Writes the script into `dir`, which is created.
     #[must_use]
     pub fn write_to(dir: &Path, cli: Cli) -> Self {
         fs::create_dir_all(dir).expect("the directory should be created");
@@ -96,21 +92,20 @@ impl FakeCli {
         self.dir.join("agent.sh")
     }
 
-    /// Makes the next run call these tools with these inputs, and forgets the last one.
+    /// Each is a tool with its input. The last ones are forgotten.
     pub fn will_call(&self, calls: &[(&str, Value)]) {
         let _ = fs::remove_file(self.dir.join("results.json"));
         let calls = serde_json::to_string(calls).expect("the calls are JSON");
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
-    /// Makes `said` the last message of every later run, as JSON if the agent is to print that.
-    /// Only [`Cli::Codex`] can do so.
+    /// As JSON if the agent is to print that. Only [`Cli::Codex`] can do so.
     pub fn will_say(&self, said: &str) {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }
 
-    /// Makes every later run print `said` and exit with code 1 after its calls, with
-    /// `transcript` in the file of its conversation.
+    /// Every later run prints `said` and exits with code 1 after its calls, with `transcript` in
+    /// the file of its conversation.
     pub fn will_fail(&self, said: &str, transcript: &str) {
         let files = [("transcript.jsonl", transcript), ("failure", said)];
         for (name, text) in files {
@@ -118,64 +113,59 @@ impl FakeCli {
         }
     }
 
-    /// Makes later runs end well again, after [`FakeCli::will_fail`].
     pub fn will_succeed(&self) {
         fs::remove_file(self.dir.join("failure")).expect("a run was to fail");
     }
 
-    /// Makes every later run that is to go on in a conversation say that there is none, although
-    /// its record is there. [`Cli::OpenCode`] cannot go on in one.
+    /// Every later run says that the conversation is gone, although its record is there.
+    /// [`Cli::OpenCode`] cannot go on in one.
     pub fn will_forget(&self) {
         fs::write(self.dir.join("forgets"), "").expect("the file should be written");
     }
 
-    /// Makes later runs find their conversations again, after [`FakeCli::will_forget`].
     pub fn will_remember(&self) {
         fs::remove_file(self.dir.join("forgets")).expect("a run was to forget");
     }
 
-    /// Makes only the next run exit with code 1 before it runs a hook or writes anything into the
-    /// file of its conversation. [`Cli::OpenCode`] cannot do so.
+    /// Only the next run exits with code 1, before it runs a hook or writes anything into the file
+    /// of its conversation. [`Cli::OpenCode`] cannot do so.
     pub fn will_refuse(&self) {
         self.will_refuse_after("");
     }
 
-    /// Like [`FakeCli::will_refuse`], after it has run the shell `command`, which no hook tells.
-    /// Only [`Cli::Codex`] does so.
+    /// The shell `command` runs before that, and no hook tells of it. Only [`Cli::Codex`] does so.
     pub fn will_refuse_after(&self, command: &str) {
         fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
-    /// Makes it refuse every hook of a plugin for the environment of commands. Only
-    /// [`Cli::OpenCode`] has one.
+    /// Only [`Cli::OpenCode`] has a hook for the environment of commands.
     pub fn will_take_no_shell_hook(&self) {
         fs::write(self.dir.join("has-no-shell-hook"), "").expect("the file should be written");
     }
 
-    /// Makes it print `version` when it is asked for that. Only [`Cli::OpenCode`] does so.
+    /// Only [`Cli::OpenCode`] prints it.
     pub fn will_be_version(&self, version: &str) {
         fs::write(self.dir.join("version"), version).expect("the file should be written");
     }
 
-    /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign out.
+    /// Only [`Cli::ClaudeCode`] can sign out.
     pub fn will_not_sign_out(&self) {
         fs::write(self.dir.join("cannot-sign-out"), "").expect("the file should be written");
     }
 
-    /// The home of each run that was to work, in order. It is `default` for a run that got none.
-    /// That of [`Cli::OpenCode`] is a file, and [`Cli::Codex`] does not note it.
+    /// Those of each run that was to work, in order, or `default`. That of [`Cli::OpenCode`] is a
+    /// file, and [`Cli::Codex`] does not note it.
     #[must_use]
     pub fn homes(&self) -> Vec<String> {
         self.noted("homes")
     }
 
-    /// The same for each question about the usage.
+    /// Those of each question about the usage.
     #[must_use]
     pub fn asked_homes(&self) -> Vec<String> {
         self.noted("asked-homes")
     }
 
-    /// The homes in which it was to sign out, in order.
     #[must_use]
     pub fn signed_out(&self) -> Vec<String> {
         self.noted("signed-out")
@@ -186,24 +176,24 @@ impl FakeCli {
         lines.lines().map(str::to_owned).collect()
     }
 
-    /// Everything that was said to the agent in the conversation of its last run, also in
-    /// earlier runs. [`Cli::OpenCode`] does not remember it.
+    /// What was said to the agent in the conversation of its last run, also in earlier runs.
+    /// [`Cli::OpenCode`] does not remember it.
     #[must_use]
     pub fn remembered(&self) -> Vec<String> {
         let said = fs::read(self.dir.join("remembered.json")).expect("the agent has run");
         serde_json::from_slice(&said).expect("the script writes texts")
     }
 
-    /// Each call of the last run, with what the agent was told if a hook blocked it. An error
-    /// if no run has got to its end since [`FakeCli::will_call`].
+    /// With what the agent was told if a hook blocked the call. An error if no run has got to its
+    /// end since [`FakeCli::will_call`].
     pub fn results(&self) -> std::io::Result<Vec<(String, Option<String>)>> {
         let results = fs::read(self.dir.join("results.json"))?;
         Ok(serde_json::from_slice(&results).expect("the results are JSON"))
     }
 
-    /// Gives the user, whose home directory is `home`, a hook of their own that runs `command`
-    /// before each command of the agent, and returns the options that the agent needs for it.
-    /// If `runs_hooks` is false, the agent runs no hook at all, neither this one nor another.
+    /// The user, whose home directory is `home`, gets a hook of their own that runs `command`
+    /// before each command of the agent. Returns the options that the agent needs for it. If
+    /// `runs_hooks` is false, the agent runs no hook at all.
     ///
     /// The hooks of `nook` run only if the user trusts them, where the agent asks for that.
     pub fn configure(
@@ -238,7 +228,7 @@ impl FakeCli {
             trust.env("HOME", home).env_remove("CODEX_HOME");
             let trusted = trust.arg("trust").status();
             assert!(trusted.expect("the script should run").success());
-            // As the user does, who adds the lines that Nook names.
+            // The user adds the lines that Nook names.
             let start = self.cli.kind().start(&StartContext {
                 args: &[],
                 sandbox: None,
@@ -259,7 +249,6 @@ impl FakeCli {
         ["--sandbox", "workspace-write"].map(str::to_owned).to_vec()
     }
 
-    /// The hook of the user is a plugin of their own.
     fn configure_opencode(&self, home: &Path, command: &str, runs_hooks: bool) {
         let (settings, plugin) = (home.join(".config/opencode"), home.join("own-plugin"));
         let own = OWN_PLUGIN.replace("{command}", &json!(command).to_string());
@@ -277,7 +266,6 @@ impl FakeCli {
     }
 }
 
-/// A plugin that runs a command before each command of the agent.
 const OWN_PLUGIN: &str = r#"import { spawnSync } from "node:child_process";
 export default {
   id: "own",
@@ -289,7 +277,7 @@ export default {
 };
 "#;
 
-/// The program `node`. The agent has the `PATH` of a login shell, which may not find it.
+/// The agent has the `PATH` of a login shell, which may not find `node`.
 fn node() -> PathBuf {
     let path = std::env::var_os("PATH").expect("PATH is set");
     let mut found = std::env::split_paths(&path).map(|dir| dir.join("node"));

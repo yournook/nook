@@ -13,14 +13,13 @@ use crate::service::scheduler::request::Work;
 use crate::service::scheduler::restarted_checks_tests::{kill, restart};
 use crate::system::spawn;
 
-/// The agents of the project `app`. The script notes in `run-<n>/` how it was started, and does each
-/// line that is typed as a command.
+/// The script notes in `run-<n>/` how it was started, and does each line that is typed as a
+/// command.
 struct Talks {
     app: App,
 }
 
 impl Talks {
-    /// One whose first agent has this `kind`.
     fn new(kind: &str) -> Self {
         Self::with(&format!(
             "[env]\nOF_THE_PROJECT = \"yes\"\n\
@@ -59,7 +58,6 @@ impl Talks {
         started.map_err(|error| describe(&error))
     }
 
-    /// Starts the lead, and waits until the script runs that is the `run`th one.
     async fn start(&self, run: usize) {
         self.try_start().await.unwrap();
         let started = self.of_run(run, "started");
@@ -75,7 +73,6 @@ impl Talks {
         text.lines().map(str::to_owned).collect()
     }
 
-    /// What follows the option `name` in the arguments of the script.
     fn option(&self, run: usize, name: &str) -> Option<String> {
         let mut args = self.lines(run, "args").into_iter();
         args.find(|arg| arg == name).and_then(|_| args.next())
@@ -98,7 +95,6 @@ impl Talks {
         timeout(DEADLINE, clears).await.expect("it ends").unwrap()
     }
 
-    /// Writes what an earlier program of the lead left.
     fn record(&self, record: &Record) {
         let file = self.app.nook.lead_record(&self.app.project);
         record.write(&file).unwrap();
@@ -162,7 +158,6 @@ async fn the_next_talk_goes_on_in_the_conversation_until_it_is_cleared() {
 
     talks.start(3).await;
     assert_eq!(talks.option(3, "--resume"), Some(id.clone()));
-    // The daemon is gone, and with it the program.
     kill(&talks.app).await;
     restart(&mut talks.app).await;
     talks.start(4).await;
@@ -256,7 +251,6 @@ async fn a_lead_does_not_start_beside_an_earlier_program_that_may_still_run() {
         });
     };
 
-    // Nobody can tell whether it is the program.
     record(None);
     let refused = talks.try_start().await.unwrap_err();
     assert!(refused.contains("may still run"), "{refused}");
@@ -278,7 +272,6 @@ async fn an_agent_that_nook_cannot_let_ask_is_known_as_such() {
     }
 }
 
-/// The daemon starts the agent of the task, so nothing of it is a process of the lead.
 /// Protects `docs/security-model.md#the-lead-of-a-project`.
 #[tokio::test]
 async fn a_task_that_runs_beside_a_lead_has_the_agent_of_a_task() {
@@ -291,7 +284,6 @@ async fn a_task_that_runs_beside_a_lead_has_the_agent_of_a_task() {
     talks.app.let_go();
     talks.app.end(id).await;
 
-    // The same if a person talks with it.
     let mut talk = talks.app.new_task();
     (talk.agent, talk.work) = (Some("talks".to_owned()), Work::Conversation(None));
     talks.app.scheduler.request(talk).await.unwrap();
@@ -349,7 +341,6 @@ async fn a_project_is_removed_with_its_lead_unless_that_works() {
     assert!(!talks.app.nook.lead(&talks.app.project).exists());
 }
 
-/// A daemon that is to start again waits until no lead does something.
 #[tokio::test]
 async fn a_restart_ends_only_a_lead_that_does_nothing() {
     let talks = Talks::claude();
@@ -358,7 +349,6 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     talks.types(&keep_printing("x", 1000)).await;
     let seat = leads.seat(&talks.app.project);
     until("it works", || seat.works()).await;
-    // A person who stops the daemon is told how much that would interrupt.
     assert_eq!(talks.app.scheduler.active_tasks(), 1);
     assert!(!leads.close_unless_busy());
     assert!(!seat.program().unwrap().is_ending());
@@ -370,12 +360,10 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
         *session = Session::new(now - Duration::from_mins(2), false);
     });
     assert!(leads.close_unless_busy());
-    // Nobody gets into a conversation that is about to end.
     assert!(program.attach(TerminalSize::DEFAULT).is_none());
     talks.until_over().await;
 }
 
-/// Whoever stops the daemon does not wait for the person.
 #[tokio::test]
 async fn a_lead_ends_with_the_daemon() {
     let talks = Talks::claude();

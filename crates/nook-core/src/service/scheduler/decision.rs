@@ -1,5 +1,3 @@
-//! The decision of a person about a task that needs review.
-
 use nook_protocol::event::Verdict;
 
 use super::Scheduler;
@@ -9,11 +7,8 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
-    /// Records the decision of a person about a task that needs review, as
-    /// [`decision::decide`] does, and returns the task after it, and whether Nook now
-    /// pushes it to a pull request without being asked.
-    ///
-    /// A `nook.toml` that cannot be read does not stop a decision.
+    /// Returns the task, and whether Nook now pushes it to a pull request without being asked. A
+    /// `nook.toml` that cannot be read does not stop a decision.
     pub async fn decide(
         &self,
         project: ProjectName,

@@ -1,8 +1,7 @@
-//! Choosing between resume and retry.
+//! Both resume and retry keep what the agent changed, and only a resume keeps the conversation.
 //!
-//! Both keep what the agent changed, and only a resume keeps the conversation. Whether a task
-//! can be resumed is for the daemon to say. Its dialog opens before that is known, and becomes
-//! the one of a retry if the task can only be retried.
+//! The dialog of a resume opens before the daemon has said whether it is possible, and becomes the
+//! one of a retry if the task can only be retried.
 
 use nook_client::text::one_line;
 use nook_protocol::status::{IfResumed, TaskDetails};
@@ -14,16 +13,13 @@ use crate::form::{Form, Purpose};
 use crate::preview::Preview;
 use crate::text::sentence;
 
-/// What is possible for a task that a person wants to resume.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Possible {
     Resume(IfResumed),
-    /// It can only be retried, because of this.
     Retry {
         why: String,
     },
-    /// It can be neither resumed nor retried. The refusal has `why` in it, and ends with what the
-    /// person can do instead.
+    /// The refusal has `why` in it, and ends with what the person can do instead.
     Neither {
         why: String,
         refusal: String,
@@ -48,25 +44,21 @@ impl Possible {
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForResume {
-    /// What is possible, or why that is not known, once the daemon has answered.
     pub(crate) possible: Preview<Possible>,
     /// Whether the user had written something when the daemon answered last.
     has_text: bool,
 }
 
 impl ForResume {
-    /// Whether the task can be neither resumed nor retried.
     pub(crate) fn has_no_way(&self) -> bool {
         matches!(self.possible.plan(), Some(Possible::Neither { .. }))
     }
 
-    /// Whether the dialog of a resume has a field. What the user wrote stays in it, so that
-    /// they can copy it, also if nothing is possible.
+    /// What the user wrote stays in it, so that they can copy it, also if nothing is possible.
     pub(crate) fn has_field(&self) -> bool {
         !self.has_no_way() || self.has_text
     }
 
-    /// Why the task can only be retried, if the user wanted to resume it.
     pub(crate) fn why_retry(&self) -> Option<&str> {
         match self.possible.plan() {
             Some(Possible::Retry { why }) => Some(why),
@@ -74,7 +66,6 @@ impl ForResume {
         }
     }
 
-    /// Refuses as long as the user does not have on the screen what is possible.
     pub(crate) fn ensure_seen(&self) -> Result<(), String> {
         if self.possible.plan().is_some() && self.possible.seen().is_none() {
             return Err("What is possible has just been read. Look at it first.".to_owned());
@@ -84,17 +75,16 @@ impl ForResume {
 }
 
 impl Form {
-    /// Takes in what is possible for the task. What the user wrote stays.
+    /// What the user wrote stays in the field.
     pub(crate) fn take_possible(&mut self, details: &TaskDetails) {
         self.resume.possible.take(Box::new(Possible::of(details)));
         self.resume.has_text = self.text.text() != self.first;
         if self.resume.why_retry().is_some() || self.resume.has_no_way() {
-            // It says so itself now.
             self.error = None;
         }
     }
 
-    /// Puts `text` into the field, below what the user has written.
+    /// Below what the user has written.
     fn propose(&mut self, text: &str) {
         if self.text.text() == self.first {
             self.fill(text);
@@ -105,8 +95,6 @@ impl Form {
 }
 
 impl App {
-    /// Makes the open dialog for a resume one for a retry, if the daemon said that nothing
-    /// else is possible.
     pub(crate) fn retry_instead(&mut self) {
         let Some(mut form) = self.form.take() else {
             return;

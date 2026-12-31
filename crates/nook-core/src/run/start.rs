@@ -1,17 +1,13 @@
-//! Which commit a task starts at that needs the changes of others.
-//!
 //! A change that was merged is in the default branch on GitHub. The one here can be behind, and
-//! after a squash or a rebase it never gets the commit of the task. So nook does not look for the
-//! change. It takes the commit of the base branch that GitHub named when it said that the pull
-//! request was merged. If the branch here does not have that commit, it is fetched, and the branch
-//! stays as it is.
+//! after a squash or a rebase it never gets the commit of the task. So nook takes the commit of the
+//! base branch that GitHub named when it said that the pull request was merged, and fetches it if
+//! the branch here does not have it.
 //!
 //! An issue that was closed without a task can be done in any commit of that branch. So the start
 //! has the last one that the branch had when nook saw that the issue was closed.
 //!
-//! A change that is not merged is in the commit of its task that passed. If the changes are in
-//! several commits, nook merges those. That makes objects only: no ref moves, and no file of a
-//! worktree is written, also if there is a conflict.
+//! A change that is not merged is in the commit of its task that passed. To merge several makes
+//! objects only: no ref moves, and no file of a worktree is written.
 
 use std::path::Path;
 
@@ -34,9 +30,7 @@ pub(crate) mod unrecorded;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Start {
-    /// Has the changes of every task that it needs.
     At(BuiltOn),
-    /// The changes do not go together.
     Conflict(StartConflict),
 }
 
@@ -47,11 +41,11 @@ struct Earlier {
     commit: Option<String>,
     /// A commit that passed, or else the one that the task started at.
     has: Option<String>,
-    /// The commit of the base branch on GitHub that has the changes.
+    /// The commit of the base branch on GitHub with the changes.
     merged: Option<String>,
 }
 
-/// A commit that goes into the start, with the tasks whose changes are why.
+/// A commit, with the tasks whose changes are why.
 #[derive(Debug)]
 struct Part<'a> {
     commit: String,
@@ -66,7 +60,7 @@ pub(crate) struct Starts<'a> {
     pub(crate) environment: &'a Environment,
 }
 
-/// The tasks that `task` needs and that are not done. Its start cannot be found before they are.
+/// The start cannot be found before these are done.
 pub(crate) fn not_done(store: &EventStore, task: &Task) -> Result<Vec<Holder>, Error> {
     let mut ids = task.needs();
     ids.sort_unstable();
@@ -85,8 +79,8 @@ impl Starts<'_> {
         self.find_with(store, task, None, &[])
     }
 
-    /// Like [`find`](Self::find), for a `task` that is built on `start` already, which has what the
-    /// base branch had at some time. A start without that would take back what others have merged.
+    /// [`find`](Self::find) for a `task` that is built on `start` already. A start without what the
+    /// base branch had then would take back what others have merged.
     pub(crate) fn find_newer(
         &self,
         store: &EventStore,
@@ -104,8 +98,8 @@ impl Starts<'_> {
         self.find_with(store, task, common.as_deref(), &has)
     }
 
-    /// `task` gets the base branch also if no earlier task has `here`, a commit of that branch in
-    /// this repository, or one of the `named` ones, which are on GitHub.
+    /// The start has the base branch also if no earlier task has `here`, a commit of it in this
+    /// repository, or one of the `named` ones, which are on GitHub.
     fn find_with(
         &self,
         store: &EventStore,
@@ -128,7 +122,7 @@ impl Starts<'_> {
                 on_github.push(commit);
             }
         }
-        // Not one of those, because nobody may have pushed it. The branch here has it.
+        // Nobody may have pushed the commit here.
         let needs_here = match here {
             Some(commit) => !self.is_in_one(commit, &earlier)?,
             None => false,
@@ -170,9 +164,9 @@ impl Starts<'_> {
         })
     }
 
-    /// The commits that have the changes of `earlier` and those in `named`, commits of the base
-    /// branch on GitHub. The base branch comes first, if a task or `needs_base` asks for it. With
-    /// them is the newest one that GitHub named, if the base branch here does not have it.
+    /// `named` are commits of the base branch on GitHub. The base branch comes first, if a task or
+    /// `needs_base` asks for it, with the newest one that GitHub named if the one here does not
+    /// have that.
     fn parts<'a>(
         &self,
         earlier: &'a [Earlier],
@@ -218,8 +212,6 @@ impl Starts<'_> {
         Ok((std::iter::once(base).chain(open).collect(), on_github))
     }
 
-    /// Fetches `named`, a commit of the base branch on GitHub, which becomes the `newest` one if it
-    /// has that.
     fn take_newer(&self, newest: &mut Option<String>, named: &str) -> Result<(), Error> {
         fetch(self.repo, self.environment, named)?;
         let is_newer = match newest {
@@ -232,8 +224,8 @@ impl Starts<'_> {
         Ok(())
     }
 
-    /// Those of `tasks` that no commit in `open` was made on top of. After a squash, a merge of
-    /// such a commit with the base branch would conflict with the change that it has.
+    /// After a squash, a merge of a commit that one in `open` was made on top of would conflict
+    /// with the change that it has.
     fn not_in<'a>(
         &self,
         tasks: Vec<&'a Earlier>,
@@ -256,7 +248,6 @@ impl Starts<'_> {
         Ok(left)
     }
 
-    /// For the task `id`, which needs `earlier`.
     fn join(
         &self,
         id: TaskId,
@@ -293,8 +284,8 @@ impl Starts<'_> {
         }))
     }
 
-    /// The conflict in `files` between `last` and what `before` have together: with those of them
-    /// that it also conflicts with alone, or with all if there is no such one.
+    /// Names those of `before` that `last` also conflicts with alone, or all if there is no such
+    /// one.
     fn conflict(
         &self,
         before: &[Part<'_>],
@@ -327,8 +318,7 @@ impl Starts<'_> {
     }
 }
 
-/// The commits of the base branch on GitHub that have the changes of the issues that blocked the
-/// one of `task` and were closed without a task.
+/// The commits on GitHub for the issues that blocked the one of `task`.
 fn closed_without_a_task(task: &Task) -> impl Iterator<Item = &str> {
     { task.blocked_by.iter() }.filter_map(|blocker| match &blocker.status {
         BlockerStatus::Completed { base_commit } => base_commit.as_deref(),
@@ -340,7 +330,7 @@ pub(crate) fn needed_by(id: TaskId) -> String {
     format!("Merge what task {id} needs")
 }
 
-/// No ref points to the merge commit yet.
+/// No ref points to the commit yet.
 pub(crate) fn commit_tree(
     repo: &Path,
     message: &str,

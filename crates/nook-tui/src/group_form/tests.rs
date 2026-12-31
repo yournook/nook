@@ -14,8 +14,7 @@ use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (120, 40);
 
-/// The dialog of `website`, which is in no group, with the keys on the row of its group. There
-/// are the groups `shop`, `Shoes`, and `検索`.
+/// The project `website` is in no group. There are the groups `shop`, `Shoes`, and `検索`.
 fn choosing() -> App {
     let mut app = managing(Scheme::Plain);
     tell_groups(
@@ -37,7 +36,6 @@ fn row(app: &App) -> &GroupRow {
     form.group.as_ref().expect("it has a group")
 }
 
-/// The rows of the list. The chosen one has `>` and the current one `✓`.
 fn listed(app: &App) -> Vec<String> {
     let row = row(app);
     let rows = row.rows();
@@ -50,7 +48,6 @@ fn listed(app: &App) -> Vec<String> {
     all.collect()
 }
 
-/// What enter asks for: another name, and another group.
 #[track_caller]
 fn saved(app: &mut App) -> (ProjectKey, Option<String>, Option<ToGroup>) {
     app.asks.clear();
@@ -201,7 +198,6 @@ fn a_choice_holds_while_another_client_changes_the_groups() {
         listed(&app)
     );
 
-    // It is gone, so nothing is chosen.
     tell_groups(&mut app, &[("a", "a", &["app"])]);
     assert_eq!(listed(&app), ["a", ">✓No group"]);
 }
@@ -318,7 +314,6 @@ fn with_many_groups_the_chosen_one_is_in_view_and_the_edge_says_how_many_are_not
         assert!(last.contains("group-12"), "{last}");
         assert!(!last.contains("group-1 "), "{last}");
         assert!(last.contains("↑ 5"), "{last}");
-        // The text and the keys below the list are still there.
         assert!(last.contains("projects together."), "{last}");
         assert!(last.contains("enter Save"), "{last}");
     }
@@ -339,7 +334,6 @@ fn a_name_of_a_group_cannot_control_the_terminal() {
     assert!(!screen.contains('\u{202e}'), "{screen}");
 }
 
-/// Answers for the open dialog, or for one that was closed.
 fn answer(app: &mut App, change: Change, done: Result<Changed, &str>) {
     let form = app.project_form.as_ref().map_or(0, |form| form.number);
     let done = done.map_err(str::to_owned);
@@ -365,7 +359,6 @@ fn the_answer_has_the_name_also_if_the_dialog_was_closed_and_the_group_is_gone_b
     assert!(app.asked_about.is_empty());
 }
 
-/// What the registry has after a change:the projects of the app and these groups.
 fn now(app: &App, groups_now: &[(&str, &str, &[&str])]) -> Changed {
     let spaces = app.spaces.iter();
     let projects = spaces.map(|space| (project(space.project.name.as_str()), space.label.clone()));
@@ -425,7 +418,6 @@ fn the_answer_says_that_a_group_without_a_project_is_gone() {
     assert!(said(&app).ends_with(gone), "{}", said(&app));
 }
 
-/// The dialog that `key` opens about the group `shop` with `app` and `api`.
 fn about_shop(key: &str) -> App {
     let mut app = grouped(Scheme::Plain);
     app.show_entry(&group("shop"));

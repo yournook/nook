@@ -1,9 +1,8 @@
-//! The arguments that turn on the sandbox of Codex, see section 2.8 of `docs/agent-behavior.md`.
+//! The sandbox of Codex, see section 2.8 of `docs/agent-behavior.md`. Hooks run outside of it, so
+//! `nook hook` reaches the daemon without an opening.
 //!
-//! Hooks run outside of it, so `nook hook` reaches the daemon without an opening.
-//!
-//! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by
-//! one. Nobody has tried what it does with both, so whatever else chooses one is an error.
+//! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by one.
+//! Nobody has tried what it does with both, so whatever else chooses one is an error.
 
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
@@ -11,8 +10,8 @@ use crate::StartContext;
 use crate::options::take;
 use crate::sandbox::{Sandbox, check_programs};
 
-/// The program that the sandbox needs on Linux, and its package. Without it, Codex uses one of
-/// its own, which may not start, and nobody knows what then happens to a command.
+/// On Linux, with its package. Without it, Codex uses one of its own, which may not start, and
+/// nobody knows what then happens to a command.
 const PROGRAMS: [(&str, &str); 1] = [("bwrap", "bubblewrap")];
 
 const WRITES: &str = "workspace-write";
@@ -21,13 +20,13 @@ const READS: &str = "read-only";
 /// The feature that limits the hosts. Without it, a profile with a network opens all of them.
 const PROXY: &str = "network_proxy";
 
-/// The key with the directories that commands may write to, only for [`WRITES`].
+/// The directories that commands may write to, only for [`WRITES`].
 const ROOTS: &str = "sandbox_workspace_write.writable_roots";
 
-/// The option that opens one more such directory.
+/// It opens one more directory to write to.
 const ADD_DIR: &str = "--add-dir";
 
-/// The keys that decide about the sandbox, each with everything below it.
+/// Each with everything below it.
 const DECIDING: [&str; 6] = [
     "approval_policy",
     "default_permissions",
@@ -37,8 +36,7 @@ const DECIDING: [&str; 6] = [
     "sandbox_workspace_write.network_access",
 ];
 
-/// Takes the mode out of the arguments `user`, and returns those for `sandbox`. The mode says
-/// what the agent may write, so Nook does not choose it.
+/// Takes the mode out of `user`. It says what the agent may write, so Nook does not choose it.
 pub(super) fn turn_on(
     user: &mut Vec<String>,
     sandbox: &Sandbox,

@@ -1,5 +1,3 @@
-//! The examples of the messages of `conversation`.
-
 use crate::protocol::Request;
 use crate::protocol::samples::Samples;
 use crate::task::TaskId;

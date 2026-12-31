@@ -1,7 +1,5 @@
-//! Tests of `[[protect]]` and of changes to `nook.toml`, through the binary and
-//! the daemon that it starts.
-//!
-//! They protect `docs/security-model.md#what-nook-protects`, "Protected files need a person."
+//! Tests of `[[protect]]` and of changes to `nook.toml`. They protect
+//! `docs/security-model.md#what-nook-protects`, "Protected files need a person."
 
 mod common;
 
@@ -13,9 +11,8 @@ use serde_json::{Value, json};
 
 const SPECS: &str = "[[protect]]\npaths = [\"docs/spec/**\"]\nreason = \"people approve specs\"\n";
 
-/// The state and the signals of a task whose agent is `agent`, in a repository
-/// with a spec in `docs/spec` and `src/a.rs`. `project` is added to the
-/// `nook.toml` of the repository.
+/// The state and the signals of a task in a repository with a spec in `docs/spec` and `src/a.rs`.
+/// `project` is added to its `nook.toml`.
 fn run(agent: &FakeAgent, project: &str) -> (Value, Value) {
     let dir = TempHome::new();
     let agent = agent.write_to(dir.path());
@@ -49,7 +46,6 @@ fn run(agent: &FakeAgent, project: &str) -> (Value, Value) {
     (task["state"].take(), task["signals"].take())
 }
 
-/// The signal for the file `path`, which rules with `reason` protect.
 fn signal(path: &str, reason: &str) -> Value {
     json!({
         "kind": "protected_file_changed",

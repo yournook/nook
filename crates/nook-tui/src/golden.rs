@@ -1,5 +1,5 @@
-//! The screens at two sizes in the dark colors, as text and as a letter for the look of
-//! each cell. Run with `UPDATE_GOLDEN=1` to write the files again.
+//! The screens in the dark colors, as text and as a letter for the look of each cell. Run with
+//! `UPDATE_GOLDEN=1` to write the files again.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
@@ -39,11 +39,10 @@ use unicode_segmentation::UnicodeSegmentation;
 
 const SIZES: [(u16, u16); 2] = [(80, 24), (120, 34)];
 
-/// The sizes of the screens with the list of projects: too narrow to have it
-/// beside the board, the narrowest that has it, and a wide one.
+/// Too narrow to have the list of projects beside the board, the narrowest that has it, and a wide
+/// one.
 const PROJECT_SIZES: [(u16, u16); 3] = [(80, 24), (118, 34), (160, 40)];
 
-/// One task in each state.
 fn each_state() -> Vec<Task> {
     vec![
         task(1, TaskState::Queued, "waits for a slot", 40),
@@ -66,7 +65,6 @@ fn each_state() -> Vec<Task> {
     ]
 }
 
-/// More tasks than rows, in every group.
 fn many() -> Vec<Task> {
     let states = [
         TaskState::Failed,
@@ -83,7 +81,7 @@ fn many() -> Vec<Task> {
         .collect()
 }
 
-/// A way in which a terminal can show the colors, with its name in the files.
+/// Has its name in the files.
 type Shown = (&'static str, Scheme, Depth);
 
 const DARK: Shown = ("dark", Scheme::Dark, Depth::Exact);
@@ -91,7 +89,7 @@ const LIGHT: Shown = ("light", Scheme::Light, Depth::Exact);
 const FIXED: Shown = ("256", Scheme::Dark, Depth::Fixed);
 const PLAIN: Shown = ("plain", Scheme::Plain, Depth::Exact);
 
-/// What `cell` looks like, with the names of its colors. It is empty for text on the ground.
+/// It is empty for text on the ground.
 fn look_of(cell: &Cell, usual: &Cell, theme: Theme) -> String {
     let mut look = Vec::new();
     // The color of a blank cell cannot be seen.
@@ -112,7 +110,6 @@ fn look_of(cell: &Cell, usual: &Cell, theme: Theme) -> String {
     look.join(" ")
 }
 
-/// The look of each cell in `area`, row by row.
 fn looks_in(buffer: &Buffer, area: Rect, theme: Theme) -> Vec<Vec<String>> {
     let mut usual = [Cell::EMPTY];
     usual[0].set_style(theme.ground(Hue::Ground));
@@ -145,7 +142,7 @@ fn describe(buffer: &Buffer, theme: Theme) -> String {
     out
 }
 
-/// The frame of the window or the dialog that is above the others, if it has one.
+/// `None` if what is on top has no frame.
 fn frame_on_top(app: &App, buffer: &Buffer) -> Option<Rect> {
     let mut from_above = app.hits.places.iter().rev();
     let (frame, _) = from_above.find(|(_, does)| *does == Does::Nothing)?;
@@ -153,9 +150,8 @@ fn frame_on_top(app: &App, buffer: &Buffer) -> Option<Rect> {
     is_framed.then_some(*frame)
 }
 
-/// What the dialog that is above the others says, with its looks but without its blank cells
-/// and its lines. So it is the same if only the width of its rows is another one. The windows
-/// with a thick frame and what is as wide as the screen are no dialogs.
+/// Leaves out the blank cells and the lines, so that it is the same if only the width of the rows
+/// is another one. The windows with a thick frame and what is as wide as the screen are no dialogs.
 fn said_in_dialog(app: &App, buffer: &Buffer) -> Option<Vec<(String, String)>> {
     let frame = frame_on_top(app, buffer)?;
     if buffer[frame].symbol() != "╭" || frame.width == buffer.area.width {
@@ -168,8 +164,7 @@ fn said_in_dialog(app: &App, buffer: &Buffer) -> Option<Vec<(String, String)>> {
     Some(said.filter(|(symbol, _)| !is_line(symbol)).collect())
 }
 
-/// Checks that `app` says without colors what `dark` says, and that the frame on top stands
-/// out: with colors, nobody sees whether it would.
+/// Also checks that the frame on top stands out: with colors, nobody sees whether it would.
 fn assert_plain_says_the_same(name: &str, mut app: App, dark: &Buffer) {
     app.theme = Theme::new(PLAIN.1, PLAIN.2);
     let plain = render(&mut app, dark.area.width, dark.area.height);
@@ -183,7 +178,7 @@ fn assert_plain_says_the_same(name: &str, mut app: App, dark: &Buffer) {
     }
 }
 
-/// The screen of `app` in one theme.
+/// In one theme.
 fn golden_in(name: &str, (theme, scheme, depth): Shown, (width, height): (u16, u16), mut app: App) {
     app.theme = Theme::new(scheme, depth);
     let buffer = render(&mut app, width, height);
@@ -197,12 +192,11 @@ fn assert_screen(name: &str, shown: &str, buffer: &Buffer, theme: Theme) {
     assert_golden(&file, &describe(buffer, theme));
 }
 
-/// The screens that `screens` gives by name at each of `sizes`, in the dark colors. Those of
-/// the other themes follow from them, which the tests of the theme and
-/// [`three_screens_are_shown_in_every_theme`] check.
+/// Only in the dark colors. Those of the other themes follow from them, which the tests of the
+/// theme and [`three_screens_are_shown_in_every_theme`] check.
 ///
-/// A dialog that says at a further size what it said at one before has no file for it. If it
-/// begins to differ there, the file is missing, and the test fails.
+/// A dialog that says at a further size what it said at one before has no file for it. If it begins
+/// to differ there, the file is missing, and the test fails.
 pub(crate) fn golden_screens_at<'a>(
     sizes: &[(u16, u16)],
     screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'a str, App)>,
@@ -222,18 +216,15 @@ pub(crate) fn golden_screens_at<'a>(
     }
 }
 
-/// The screens that a feature gives by name, for these files. The test
-/// that calls this can be next to the screens.
+/// The test that calls this can be next to the screens.
 pub(crate) fn golden_screens(screens: impl Fn(Scheme, (u16, u16)) -> Vec<(&'static str, App)>) {
     golden_screens_at(&SIZES, screens);
 }
 
-/// The one screen that `make` gives, as in [`golden_screens_at`].
 pub(crate) fn golden_of(name: &str, sizes: &[(u16, u16)], make: impl Fn((u16, u16)) -> App) {
     golden_screens_at(sizes, |_, size| vec![(name, make(size))]);
 }
 
-/// The board with `tasks` after so many `moves` down.
 fn board_of(tasks: &[Task], moves: usize, size: (u16, u16)) -> App {
     let mut app = app(Scheme::Dark, tasks.to_vec());
     // The first drawing tells the app how it is laid out.
@@ -246,7 +237,7 @@ fn golden(name: &str, sizes: &[(u16, u16)], tasks: &[Task], moves: usize) {
     golden_of(name, sizes, |size| board_of(tasks, moves, size));
 }
 
-/// The board, the details, and a dialog whose choice is only a color or a reversed text.
+/// The dialog is one whose choice is only a color or a reversed text.
 #[test]
 fn three_screens_are_shown_in_every_theme() {
     let (wide, small) = (SIZES[1], SIZES[0]);
@@ -299,7 +290,6 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one_and_count_the_rest() {
     golden("many-tasks", &SIZES, &many(), 7);
 }
 
-/// The board that most of the files show, with the results of the chosen task.
 fn like_the_pictures(size: (u16, u16)) -> App {
     let (tasks, results) = like_the_design();
     let mut app = app(Scheme::Dark, tasks);
@@ -333,7 +323,6 @@ fn the_details_of_the_pictures_point_at_the_line_that_matters() {
     golden_of("details-like-the-design", &SIZES, details_like_the_pictures);
 }
 
-/// The screen of `make` after `keys`, with the agents of a `nook.toml`.
 fn after_keys(name: &str, make: impl Fn((u16, u16)) -> App, keys: &str) {
     golden_of(name, &SIZES, |size| {
         let mut app = make(size);
@@ -342,7 +331,7 @@ fn after_keys(name: &str, make: impl Fn((u16, u16)) -> App, keys: &str) {
     });
 }
 
-/// The dialogs that [`every_dialog_has_its_place_on_a_small_screen`] does not have.
+/// Those that [`every_dialog_has_its_place_on_a_small_screen`] does not have.
 #[test]
 fn a_long_prompt_what_an_issue_asked_and_the_pull_request_of_a_retry_are_shown() {
     let long = format!("n{LONG_PROMPT}");
@@ -633,7 +622,6 @@ fn a_log_shows_failures_and_what_was_found() {
     });
 }
 
-/// One task for each language, with its text as the prompt and the reason.
 fn languages() -> Vec<Task> {
     LANGUAGES
         .iter()
@@ -652,7 +640,7 @@ fn text_of_every_language_is_cut_on_the_board() {
     }
 }
 
-/// The details of one task at each size, over a board with other tasks.
+/// At each size, over a board with other tasks.
 fn details_golden(name: &str, overview: &Task, results: &Results) {
     golden_of(name, &SIZES, |size| {
         let mut tasks = each_state();
@@ -700,7 +688,6 @@ fn the_details_of_a_task_that_needs_review_begin_with_its_first_signal() {
     details_golden("details-needs-review", &overview, &results);
 }
 
-/// A task with a reason to look at it, and with much beside it that is seldom needed.
 fn with_much_beside_it(size: (u16, u16)) -> App {
     let overview = Task {
         previous_state: Some(TaskState::Verifying),
@@ -935,7 +922,6 @@ fn the_state_line_names_each_state_and_the_keys_that_come_next() {
     assert_golden(&file, lines.trim_end());
 }
 
-/// A field for several lines with `text` in it, in a border.
 fn field(text: &str, width: u16, height: u16) -> Buffer {
     let mut buffer = Buffer::empty(Rect::new(0, 0, width, height));
     let mut canvas = Canvas::new(&mut buffer);
@@ -1104,8 +1090,7 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found() {
     });
 }
 
-/// The narrowest screens on which a dialog has all of its columns, and one that takes
-/// some of them.
+/// The narrowest screen on which a dialog has all of its columns, and one that takes some of them.
 const DIALOG_SIZES: [(u16, u16); 2] = [(60, 24), (80, 24)];
 
 #[test]

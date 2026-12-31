@@ -1,5 +1,3 @@
-//! The examples of the messages of `decision`.
-
 use crate::event::Verdict;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::sample_task;

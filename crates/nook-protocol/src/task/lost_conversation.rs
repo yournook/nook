@@ -1,15 +1,12 @@
-//! What still holds for a task whose agent was to go on in its conversation and could not: that is
-//! gone, or a variable in the environment stands in the way, without which it goes on again.
-//!
-//! The task is Failed then, whatever it was when the user resumed it, but nothing was done to
-//! its commit. So what may be done with it is what was allowed before, and a rejection holds.
+//! A task whose agent could not go on in its conversation is Failed, whatever it was when the user
+//! resumed it, but nothing was done to its commit. So what may be done with it is what was allowed
+//! before, and a rejection holds.
 
 use serde::{Deserialize, Serialize};
 
 use crate::event::StateChanged;
 use crate::task::{Task, TaskState};
 
-/// What a task was when the user resumed it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BeforeResume {
     pub state: TaskState,
@@ -18,15 +15,15 @@ pub struct BeforeResume {
 }
 
 impl Task {
-    /// The state that says what may be done with the commit of the task. It differs from
-    /// `state` only if the conversation of a resumed task could not go on: the state is Failed
-    /// then, and this is the one that the task was resumed from.
+    /// The state that says what may be done with the commit. It differs from `state` only if the
+    /// conversation of a resumed task could not go on: it is then the one that the task was resumed
+    /// from.
     #[must_use]
     pub fn verdict_state(&self) -> TaskState {
         self.lost().map_or(self.state, |before| before.state)
     }
 
-    /// Why a person rejected the task, if they did and nothing was done to it since.
+    /// Why a person rejected the task, if nothing was done to it since.
     #[must_use]
     pub fn rejection(&self) -> Option<&str> {
         let (state, reason, previous) = match self.lost() {
@@ -53,7 +50,7 @@ impl Task {
         before.filter(|_| self.state == TaskState::Failed)
     }
 
-    /// Takes in what `change`, which has not changed the task yet, means for `before_resume`.
+    /// Takes in `change`, which has not changed the task yet.
     pub(super) fn keep_before_resume(&mut self, change: &StateChanged) {
         if change.resumes {
             // Of a task that was resumed in vain before, what it was the first time.

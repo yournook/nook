@@ -14,7 +14,7 @@ pub mod list;
 /// The name of the account whose login the agent finds by itself.
 pub const DEFAULT: &str = "default";
 
-/// The most characters of a name, which is in the last row of the board.
+/// In characters. A name is in the last row of the board.
 const NAME_LIMIT: usize = 20;
 
 /// Names the home of an account, and never changes. On macOS, Claude Code finds a login by the
@@ -52,7 +52,6 @@ impl TryFrom<String> for AccountId {
     }
 }
 
-/// An account, as requests name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountKey {
     pub kind: Kind,
@@ -67,7 +66,7 @@ impl From<Kind> for AccountKey {
     }
 }
 
-/// The name of an account: letters, digits, spaces, and `-_.@+`, at most 20 of them.
+/// Letters, digits, spaces, and `-_.@+`, at most 20 of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct AccountName(String);

@@ -1,8 +1,7 @@
 //! The dialog with what a person writes for a task that no agent works on yet.
 //!
-//! It changes what a task is asked that has not started, or adds to what a task is told when Nook
-//! starts it again by itself. It sends what the person saw, so that the daemon refuses the text if
-//! the task has gone on since. The text then stays in the dialog.
+//! It sends what the person saw, so that the daemon refuses the text if the task has gone on since.
+//! The text then stays in the dialog.
 
 use nook_client::clock::Now;
 use nook_client::text::{age, at};
@@ -24,7 +23,6 @@ use crate::ui_settings::Keys;
 
 use ratatui::style::Style;
 
-/// What the dialog for `overview` sends as what the person saw, if there is one for it.
 pub(crate) fn seen(overview: &Task) -> Option<Expected> {
     Some(match overview.prompt_edit()? {
         PromptEdit::Change => Expected::Unstarted(overview.prompt.clone()),
@@ -54,7 +52,6 @@ pub(crate) fn about(overview: &Task) -> &'static str {
     }
 }
 
-/// Why there is no dialog for `overview`, and what the person can do instead.
 pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     let (id, state) = (overview.id, overview.state);
     if state.is_pending() {
@@ -69,8 +66,7 @@ pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     }
 }
 
-/// The dialog has the text of a task that has not started, and not one for a run that Nook starts
-/// by itself.
+/// Whether it has the text of a task that has not started, not of a run that Nook starts by itself.
 fn changes(form: &Form) -> bool {
     matches!(form.expects, Some(Expected::Unstarted(_)))
 }
@@ -90,7 +86,6 @@ pub(crate) fn main_verb(form: &Form) -> &'static str {
     if changes(form) { "Change" } else { "Add" }
 }
 
-/// What will happen with the text, in rows of `room` columns.
 pub(crate) fn says(
     form: &Form,
     overview: &Task,
@@ -188,7 +183,6 @@ pub(crate) fn says(
     shown
 }
 
-/// What `form` asks the daemon for, or what is missing.
 pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let text = form.text.text().to_owned();
     if changes(form) && !form.has_text() {
@@ -199,7 +193,6 @@ pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     Ok(Request::EditPrompt { project, task, new })
 }
 
-/// What is said once `task` has the text.
 pub(crate) fn said(task: &TaskReport) -> String {
     let id = task.id;
     match (task.took_text(), task.state) {

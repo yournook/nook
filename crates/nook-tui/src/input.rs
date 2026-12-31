@@ -1,5 +1,3 @@
-//! What the keys, the mouse and pasted text do.
-
 use nook_protocol::board::Group;
 use unicode_normalization::UnicodeNormalization;
 
@@ -21,15 +19,13 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::{Position, Rect};
 
-/// What is said when `esc` is pressed on the board.
 const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";
 
 pub(crate) const WHEEL_ROWS: isize = 3;
 
-/// What is said when a key of the board is a letter of another script.
 pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
 
-/// What can get the keys. What comes first is above what comes after it.
+/// What comes first is above what comes after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Top {
     Help(Topic),
@@ -39,9 +35,9 @@ pub(crate) enum Top {
     ProjectForm,
     NewProject,
     Menu,
-    /// The first of two keys, wherever it was pressed.
+    /// The first of two keys.
     Waits,
-    /// The conversation with a lead, also over the list of projects.
+    /// Also over the list of projects.
     Lead,
     Projects,
     Field,
@@ -52,7 +48,6 @@ pub(crate) enum Top {
 }
 
 impl App {
-    /// Does what an event of the terminal asks for.
     pub(crate) fn event(&mut self, event: Event) {
         match event {
             Event::FocusGained => self.notifier.has_focus = Some(true),
@@ -205,7 +200,7 @@ impl App {
         }
     }
 
-    /// A key that does nothing. If it is a letter of another script, the user may not know why.
+    /// If it is a letter of another script, the user may not know why it does nothing.
     pub(crate) fn other_key(&mut self, code: KeyCode) {
         if matches!(code, KeyCode::Char(char) if !char.is_ascii()) {
             self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
@@ -239,7 +234,6 @@ impl App {
             // The second `g` of `g g` changes nothing.
             KeyAction::First => details.move_to_end(false),
             KeyAction::Last => details.move_to_end(true),
-            // The text moves, whichever part has the keys.
             KeyAction::HalfDown | KeyAction::HalfUp => {
                 if let Some(pager) = details.pager() {
                     pager.half_page(action == KeyAction::HalfDown);
@@ -253,14 +247,13 @@ impl App {
         true
     }
 
-    /// Offers an issue from the note that is chosen in the details, or else from the
-    /// last note of the task without one.
+    /// Without a chosen note, it is for the last one of the task that has no issue.
     pub(crate) fn offer_issue_from_chosen_note(&mut self) {
         let run = self.details.as_ref().and_then(Details::chosen_note);
         self.offer_issue(run);
     }
 
-    /// Chooses the next task that needs the user, and opens its details if some are open.
+    /// Opens its details if some are open.
     pub(crate) fn next_waiting(&mut self, forward: bool) {
         if self.details.is_none() {
             return self.next_that_needs_you(forward);
@@ -285,7 +278,7 @@ impl App {
         }
     }
 
-    /// Finds again what was looked for last, in the details or among the tasks.
+    /// Looks in the details or among the tasks.
     pub(crate) fn find_next(&mut self, forward: bool) {
         if self.details.is_some() {
             self.find_in_text(None, forward);
@@ -294,8 +287,7 @@ impl App {
         }
     }
 
-    /// Finds `text` in the text of the details, or finds again what was looked for
-    /// last. Says so if it is not there.
+    /// Without `text`, it is what was looked for last. Says so if it is not there.
     fn find_in_text(&mut self, text: Option<&str>, forward: bool) {
         let Some(details) = &mut self.details else {
             return;
@@ -335,9 +327,8 @@ impl App {
         }
     }
 
-    /// Full-width letters, which an input method for Japanese or Chinese
-    /// types, are the same command. What follows the first word is the text for
-    /// the dialog, as it was typed.
+    /// Full-width letters, which an input method for Japanese or Chinese types, are the same
+    /// command. What follows the first word is the text for the dialog.
     fn run_command(&mut self, text: &str) {
         let (name, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
         let (name, rest): (String, _) = (name.nfkc().collect(), rest.trim());
@@ -425,7 +416,6 @@ impl App {
         }
     }
 
-    /// Does what a click on `place` does.
     fn click(&mut self, place: Option<(Rect, Does)>) {
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
@@ -575,8 +565,7 @@ impl App {
         }
     }
 
-    /// The wheel over a column moves in it if the selected task is there, and else
-    /// selects its first task.
+    /// Moves in the column if the selected task is there, and else selects its first task.
     fn wheel_over_column(&mut self, group: Group, steps: isize) {
         let board = self.board();
         let selected = { self.spaces.selected() }.and_then(|card| board.position(card));
@@ -588,8 +577,7 @@ impl App {
     }
 }
 
-/// `code`, with a full-width character as the one of the keyboard that it is a
-/// form of.
+/// A full-width character becomes the one of the keyboard that it is a form of.
 fn half_width(code: KeyCode) -> KeyCode {
     let KeyCode::Char(char) = code else {
         return code;

@@ -1,20 +1,12 @@
-//! Pushing the branch of a task and opening a pull request for it on GitHub.
+//! Nook pushes only what the gates ran on: the recorded commit, named by its hash, and only while
+//! the branch still points to it. It pushes to `origin`, never forces, and never merges on its own.
 //!
-//! Nook pushes only what the gates ran on: the recorded commit, named by its hash,
-//! and only while the branch still points to it. It pushes to `origin`, never
-//! forces, and never merges on its own. The user can have Nook merge or close a pull
-//! request, see [`end`].
+//! `git` and `gh` run with the environment of the login shell and without that of the project,
+//! whose `[env]` is made for the agent.
 //!
-//! GitHub is asked through [`crate::repository::github`]. `git` and `gh` run with the environment
-//! of the login shell and without that of the project, whose `[env]` is made for the agent.
-//!
-//! Nook does both on its own when a task has passed, see `service/scheduler/push.rs`, and when the
-//! user asks for it.
-//!
-//! Nothing is recorded before GitHub has told which pull request has the commit. A
-//! push that was cut short is therefore simply done again: Git pushes only what is
-//! missing, and a pull request that is open for the branch is used and not opened
-//! twice.
+//! Nothing is recorded before GitHub has told which pull request has the commit. A push that was
+//! cut short is therefore done again: Git pushes only what is missing, and an open pull request of
+//! the branch is used.
 
 use std::fmt::Write as _;
 use std::io;
@@ -55,19 +47,17 @@ pub mod event;
 mod malformed;
 pub(crate) mod merged;
 
-/// How long a push may take. A hook of the repository can run meanwhile.
+/// A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 
-/// How long getting the base branch from GitHub may take.
 const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
-/// How many characters the text of a pull request can have. GitHub refuses a longer one.
+/// GitHub refuses a pull request whose text has more characters.
 const LONGEST_BODY: usize = 65_536;
 
-/// Whether Nook may push `task` without being asked: its pull request lacks a commit that
-/// passed, or there is none yet. One that is closed or merged is left to the user, unless
-/// they let the agent do the task again after it was closed. So is a push that was refused. One
-/// that needs other tasks waits for them, see [`Task::too_early`].
+/// A pull request that is closed or merged is left to the user, unless they let the agent do the
+/// task again after it was closed. So is a push that was refused. One that needs other tasks waits
+/// for them, see [`Task::too_early`].
 pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let status = task.pull_request_status.as_ref();
     let state = status.map(|known| known.state);
@@ -75,7 +65,7 @@ pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
         && task.too_early().is_none()
         && match state {
             None => true,
-            // It goes on once the pull request has left the queue, see [`MergeQueue`].
+            // The push waits until it has left the queue, see [`MergeQueue`].
             Some(PullRequestState::Open) => {
                 !status.is_some_and(PullRequestStatus::is_in_merge_queue)
             }
@@ -94,8 +84,7 @@ pub(crate) struct Push<'a> {
 }
 
 impl Push<'_> {
-    /// Finds out what [`Push::open`] would do. Asks GitHub and changes nothing there.
-    /// `details` are those of the task.
+    /// Asks GitHub and changes nothing there.
     pub(crate) fn plan(
         &self,
         store: &mut EventStore,
@@ -126,8 +115,7 @@ impl Push<'_> {
         })
     }
 
-    /// Pushes the task and opens a pull request, if `target` is still what would
-    /// happen. The project lock is not held meanwhile. Records the pull request.
+    /// Does so only if `target` is still what would happen. The project lock is not held meanwhile.
     pub(crate) fn open(
         &self,
         store: &mut EventStore,
@@ -137,7 +125,6 @@ impl Push<'_> {
         draft: bool,
     ) -> Result<(Task, PullRequest), Error> {
         let (task, found, open) = self.find(store)?;
-        // One that is open by now, although there was none, is from an earlier try.
         let is_same = target.pull_request.is_none() || target.pull_request == found.pull_request;
         let found = Target {
             pull_request: target.pull_request,
@@ -189,8 +176,7 @@ impl Push<'_> {
         Ok((task, pull_request))
     }
 
-    /// Pushes the task without being asked: what [`Push::plan`] finds, to the pull
-    /// request of the task if it has one. Fails with [`Error::MergedAlready`] as `p` does.
+    /// Fails with [`Error::MergedAlready`] as [`Push::plan`] does.
     pub(crate) fn open_unasked(
         &self,
         store: &mut EventStore,
@@ -225,8 +211,6 @@ impl Push<'_> {
         Ok(())
     }
 
-    /// The task, where it would be pushed, and the open pull request of its branch.
-    ///
     /// Fails with [`Error::MergedAlready`] if a person had the commit merged already: another pull
     /// request would show it again. Fails with [`Error::InMergeQueue`] if the open one is there.
     fn find(&self, store: &mut EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
@@ -238,7 +222,7 @@ impl Push<'_> {
             Some(Found::Open(open)) => Some(open),
             Some(Found::Closed(_)) | None => None,
         };
-        // Asked anew, because somebody can have queued it since the last answer.
+        // Somebody can have queued the pull request since the last answer.
         if let Some(Opened { number, .. }) = open
             && self.github(&target.repository).is_queued(number)?
         {
@@ -248,12 +232,12 @@ impl Push<'_> {
     }
 
     /// Records that the pull request `merged`, which a person had merged with `commit`, is that of
-    /// `task`, unless something new is known about the task. This can be the only time that Nook hears
-    /// of it: once Git has removed the remote branch, nothing says anymore that somebody has pushed the
-    /// commit. Whoever follows it hears of the merge next, and closes the task.
+    /// `task`, unless something new is known about the task. This can be the only time that Nook
+    /// hears of it: once Git has removed the remote branch, nothing says anymore that somebody has
+    /// pushed the commit.
     ///
-    /// Nothing is recorded if Nook follows it already: that would forget that it was merged, and which
-    /// commit it had. One that was closed is asked about again only after a record.
+    /// Nothing is recorded if Nook follows it already: that would forget that it was merged, and
+    /// which commit it had.
     ///
     /// Returns why nothing is pushed.
     fn follow_merged(store: &mut EventStore, task: &Task, merged: Opened, commit: String) -> Error {
@@ -308,8 +292,8 @@ impl Push<'_> {
         Ok((task, target, found))
     }
 
-    /// Whether the `merged` pull request brought `commit` of `task` into the base branch, or is the one
-    /// that Nook follows. Somebody can have pushed more on top before the merge, so that is fetched.
+    /// The pull request can also be the one that Nook follows. Somebody can have pushed more on top
+    /// before the merge, so that is fetched.
     ///
     /// Fails if nobody can tell: another pull request could show again what was merged already.
     fn has_merged(&self, merged: &Listed, task: &Task, commit: &str) -> Result<bool, Error> {
@@ -337,8 +321,8 @@ impl Push<'_> {
         }
     }
 
-    /// Pushes `commit` to `branch`. Git refuses it if that would lose a commit on
-    /// GitHub. Nothing else is pushed, whatever the settings say.
+    /// Git refuses a push that would lose a commit on GitHub. Nothing else is pushed, whatever the
+    /// settings say.
     fn push(&self, branch: &str, commit: &str) -> Result<(), Error> {
         let what = format!("{branch} was not pushed, and nothing was forced");
         let failed = |detail: String| Error::other(format!("{what}: {detail}"));
@@ -358,8 +342,8 @@ impl Push<'_> {
         }
         let stderr = String::from_utf8_lossy(&output.stderr);
         let detail = push_failure(&String::from_utf8_lossy(&output.stdout), &stderr);
-        // Git ends with another code if the remote or a hook refused the push. What a hook said
-        // about a connection of its own does not count then.
+        // Git ends with another code if the remote or a hook refused the push. Then a hook can have
+        // written about a connection of its own.
         Err(if output.status.code() == Some(128) && is_lost(&stderr) {
             Error::NoAnswer { what, detail }
         } else {
@@ -368,7 +352,7 @@ impl Push<'_> {
     }
 }
 
-/// Why a push failed, from what `git push --porcelain` printed.
+/// `stdout` is that of `git push --porcelain`.
 fn push_failure(stdout: &str, stderr: &str) -> String {
     // A refused ref is on a line `!`, the refs, and why, with tabs between them.
     let refused = stdout
@@ -387,19 +371,17 @@ fn push_failure(stdout: &str, stderr: &str) -> String {
     }
 }
 
-/// The repository on GitHub that `pull_request` is in.
 pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
     let (repository, _) = pull_request.url.rsplit_once("/pull/")?;
     parse_url(repository)
 }
 
-/// Gets `commit` from GitHub, unless the repository `repo` has it. No ref of the
-/// repository changes.
+/// Does nothing if `repo` has the commit. No ref of the repository changes.
 pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
     fetch_within(FETCH_TIMEOUT, repo, environment, commit)
 }
 
-/// The same with another limit than [`FETCH_TIMEOUT`].
+/// Has another limit than [`FETCH_TIMEOUT`].
 pub(crate) fn fetch_within(
     limit: Duration,
     repo: &Path,
@@ -409,7 +391,7 @@ pub(crate) fn fetch_within(
     fetch_with(limit, repo, environment, commit, std::thread::sleep)
 }
 
-/// Like [`fetch_within`], but calls `pause` before each new try. The `limit` is for all of them.
+/// Calls `pause` before each new try. The `limit` is for all of them.
 ///
 /// Git looks at every worktree at the end of a fetch, so a task that starts would otherwise let the
 /// fetch of another one [fail](until_whole).
@@ -456,7 +438,7 @@ fn fetch_with(
     if output.status.success() {
         return Ok(());
     }
-    // The remote writes some of it, and a task that cannot start tells its agent.
+    // The remote writes some of this, and an agent can be told it.
     let said = plain(&String::from_utf8_lossy(&output.stderr));
     let lines: Vec<&str> = said.lines().map(str::trim).collect();
     let detail = without_logins(lines.join(" ").trim());
@@ -470,8 +452,7 @@ fn fetch_with(
     })
 }
 
-/// What was asked, how the gates of the run ended that the state is from, and who approved
-/// it. If that is longer than GitHub takes, what was asked is cut, and the text says so.
+/// If the text is longer than GitHub takes, what was asked is cut, and the text says so.
 fn body_for(details: &TaskDetails) -> String {
     let checks = details.checks.iter();
     let gates: Vec<String> = checks
@@ -516,7 +497,6 @@ fn body_for(details: &TaskDetails) -> String {
     compose(issue, &checked, &prompts)
 }
 
-/// Says how many runs the task had, if it had more than one, and which of them were fixes.
 fn earlier_runs(details: &TaskDetails) -> String {
     let runs = details.runs;
     if runs == 1 {
@@ -532,28 +512,24 @@ fn earlier_runs(details: &TaskDetails) -> String {
 }
 
 struct Prompt {
-    /// The name of the closed block that the text is in, or `None` if it is at the top of
-    /// the pull request.
+    /// The name of the closed block with the text. `None` if that is at the top.
     heading: Option<String>,
     text: String,
 }
 
-/// What a person asked for in the last run and in the first one, the last one first. A run for
-/// which they wrote nothing, such as a resume without a text, does not count.
-///
-/// The last one only adds to the first, so both are there. The prompt of a fix is not: Nook
-/// wrote it, and it has logs and comments of others in it.
+/// The last run in which a person asked for something and the first one, in this order. The last
+/// one only adds to the first, so both are there. The prompt of a fix is not: Nook wrote it, and it
+/// has logs and comments of others in it.
 fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     let issue = details.issue.as_ref();
     let runs = details.agent_runs.iter();
     let asked: Vec<(u32, String)> = runs
         .filter_map(|run| {
-            // The user can have added several texts for a run, also for one that Nook began.
+            // There can be several texts, also for a run that Nook began.
             let parts = details.asked.iter();
             let parts = parts.filter(|part| part.run == Some(run.run));
             let mut parts: Vec<&str> = parts.map(|part| part.text.trim()).collect();
             if parts.is_empty() {
-                // It has the words of an earlier run again.
                 parts.push(run.asked()?.trim());
             }
             let prompt = parts.join("\n\n");
@@ -596,12 +572,11 @@ fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     if last == first {
         return vec![block(last, last.clone())];
     }
-    // Markdown that the last one leaves open, such as a code block, ends with the quote and
-    // does not hide the first one.
+    // Markdown that the last prompt leaves open ends with the quote and does not hide the first
+    // one.
     vec![block(last, quote(last)), block(first, quote(first))]
 }
 
-/// `runs` as a person names them, such as `runs 1, 2 and 4`.
 fn named(runs: &[u32]) -> String {
     let runs: Vec<String> = runs.iter().map(u32::to_string).collect();
     match runs.split_last() {
@@ -610,8 +585,7 @@ fn named(runs: &[u32]) -> String {
     }
 }
 
-/// The text of a pull request. A prompt is for the agent, so it is in a closed block. It
-/// comes last, because Markdown that it leaves open, such as a code block, would hide what
+/// A prompt comes last, because Markdown that it leaves open, such as a code block, would hide what
 /// follows.
 fn compose(issue: Option<&Issue>, checked: &str, prompts: &[Prompt]) -> String {
     let mut body = issue.map_or_default(|issue| format!("Closes #{}.\n\n", issue.number));
@@ -628,9 +602,8 @@ fn compose(issue: Option<&Issue>, checked: &str, prompts: &[Prompt]) -> String {
     body + checked + &blocks
 }
 
-/// What the user added to the text of `issue`, or the whole `prompt` if they changed that
-/// text. The pull request has a link to the issue, and the text of a stranger could
-/// mention people or close other issues from there.
+/// Leaves out the text of `issue`, unless they changed that. The pull request has a link to the
+/// issue, and the text of a stranger could mention people or close other issues from there.
 fn added_to<'a>(issue: &Issue, prompt: &'a str) -> &'a str {
     prompt
         .strip_prefix(&issue.text())
@@ -639,8 +612,8 @@ fn added_to<'a>(issue: &Issue, prompt: &'a str) -> &'a str {
         .trim()
 }
 
-/// Whether the task that is so `now` has neither another verdict nor another pull request than
-/// `before`, and nothing new is known about that. GitHub can have taken a while to answer.
+/// Whether nothing new is known about the verdict and the pull request. GitHub can have taken a
+/// while to answer.
 fn is_as_before(now: &Task, before: &Task) -> bool {
     now.state_event == before.state_event
         && now.pull_request == before.pull_request
@@ -668,7 +641,7 @@ impl Opened {
 #[derive(Debug)]
 enum Found {
     Open(Opened),
-    /// It was merged and has the commit that was asked for, so there is nothing to push.
+    /// The pull request has the commit, so there is nothing to push.
     Merged(Opened),
     /// The number of one that was closed with that commit. Nook does not know it if the answer was
     /// lost when it was opened.
@@ -680,7 +653,7 @@ struct Listed {
     #[serde(flatten)]
     opened: Opened,
     state: ListedState,
-    /// When it was merged. GitHub calls such a one closed too. An answer without this says nothing
+    /// GitHub calls a merged pull request closed too. An answer without this field says nothing
     /// about a merge, so it is refused.
     #[serde(deserialize_with = "Option::deserialize")]
     merged_at: Option<String>,
@@ -707,9 +680,8 @@ struct Base {
 }
 
 impl GitHub<'_> {
-    /// The open pull request of `branch`, or else the first merged one that `has_it`, which is asked
-    /// only if none is open, or else one that was closed with `commit`. One of a branch with the same
-    /// name in a fork is another one.
+    /// Returns the open pull request, or else the first merged one that `has_it`, or else one that
+    /// was closed with `commit`. One of a branch with the same name in a fork is another one.
     fn find(
         &self,
         branch: &str,

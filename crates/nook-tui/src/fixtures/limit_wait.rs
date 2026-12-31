@@ -1,5 +1,4 @@
-//! A task whose agent stopped at a usage limit, and that Nook resumes once that is over: on the
-//! board, in the details, and in the dialogs of a person who wants something else.
+//! A task whose agent stopped at a usage limit, and that Nook resumes once that is over.
 
 use nook_protocol::event::StartFailed;
 use nook_protocol::next_start::StartReason;
@@ -16,8 +15,8 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::KeyCode;
 
-/// The task 1, whose agent stopped a minute ago at a limit that ends in this long, if it said so.
-/// `plan` is what comes after that, as it is stored.
+/// `ends` is `None` if the limit did not say when it ends. `plan` is what comes after that, as it
+/// is stored.
 fn stopped(plan: &serde_json::Value, ends: Option<Duration>) -> Task {
     let mut stopped = at_limit(1, LimitKind::FiveHours, ends.unwrap_or_default());
     if let (None, Some(stop)) = (ends, &mut stopped.stopped_at_limit) {
@@ -26,7 +25,7 @@ fn stopped(plan: &serde_json::Value, ends: Option<Duration>) -> Task {
     planned(plan, stopped)
 }
 
-/// `task`, with `plan` as what comes after its limit, as it is stored.
+/// `plan` is what comes after the limit, as it is stored.
 fn planned(plan: &serde_json::Value, task: Task) -> Task {
     let wait = serde_json::json!({
         "plan": plan,
@@ -43,25 +42,23 @@ fn planned(plan: &serde_json::Value, task: Task) -> Task {
     }
 }
 
-/// The task 1, which resumes one minute after its limit, which ends in this long.
+/// It resumes one minute after its limit, which ends in this long.
 pub(crate) fn resumes_after(ends: Duration) -> Task {
     let end = (now() + ends).duration_since(UNIX_EPOCH).unwrap();
     let end = u64::try_from(end.as_millis()).unwrap();
     stopped(&serde_json::json!({ "after": end }), Some(ends))
 }
 
-/// The task 1, which Nook does not resume by itself because of `why`, as it is stored.
+/// `why` is as it is stored.
 pub(crate) fn never_resumes(why: &str) -> Task {
     let ends = (why != "time_unknown").then_some(Duration::from_hours(3));
     stopped(&serde_json::json!({ "never": why }), ends)
 }
 
-/// The task 1, which was to resume an hour ago.
 fn is_due() -> Task {
     was_due(Duration::from_mins(59))
 }
 
-/// The task 1, which was to resume this long ago.
 fn was_due(ago: Duration) -> Task {
     let over = resumes_after(Duration::ZERO);
     let clock = now() - ago - Duration::from_mins(1);
@@ -70,8 +67,7 @@ fn was_due(ago: Duration) -> Task {
     planned(&serde_json::json!({ "after": end }), over)
 }
 
-/// The task 1, whose limit is over. Its setup failed when Nook resumed it, which it tries again in
-/// five minutes.
+/// Its limit is over, but its setup failed when Nook resumed it. It tries again in five minutes.
 fn tries_again() -> Task {
     let mut failed = resumes_after(Duration::ZERO);
     failed.reason = "the setup exited with code 3".to_owned();
@@ -82,7 +78,6 @@ fn tries_again() -> Task {
     planned(&serde_json::json!({ "again": again }), failed)
 }
 
-/// The same, but its start failed.
 fn could_not_start() -> Task {
     Task {
         start_failed: Some(StartFailed {
@@ -93,9 +88,6 @@ fn could_not_start() -> Task {
     }
 }
 
-/// The board and the details of a task that waits for its limit, and of one whose agent did not say
-/// when that ends. After that, the list of the keys, and the dialogs that add to what the task
-/// is told, and that resume it now.
 pub(crate) fn limit_wait_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let shown = |overview, keys: &str| with_text(scheme, size, overview, keys);
     let waits = || resumes_after(Duration::from_hours(3));
@@ -143,7 +135,6 @@ fn assert_shows(app: &mut App, expected: &str) {
     assert!(screen.contains(expected), "{expected}\n{screen}");
 }
 
-/// Presses `enter`, and returns what the daemon is asked to do then.
 #[track_caller]
 fn confirm(app: &mut App) -> Request {
     app.asks.clear();
@@ -209,7 +200,6 @@ fn s_says_that_there_is_nothing_to_keep_the_task_from() {
     let why = "nook does not plan to resume task 1 by itself.";
     assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
 
-    // On a task that works, it is still the key that stops it.
     press_keys(&mut app, "\u{1b}");
     let mut works = start(task(1, TaskState::Running, "ready", 60), "s");
     assert!(matches!(confirm(&mut works), Request::StopTask { .. }));
@@ -276,7 +266,6 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
         let mut app = start(overview.clone(), "");
         let shown = screen(&mut app);
         assert_eq!(shown.contains("1 need you"), needs, "{says}\n{shown}");
-        // The card has room for a part of it only.
         open(&mut app, results(&overview), &named);
         assert_shows(&mut app, says);
     }
@@ -323,7 +312,6 @@ fn what_is_added_for_the_resume_says_when_the_agent_gets_it() {
         let mut app = start(due, "E");
         assert_shows(&mut app, "nook resumes the task by itself. Its agent then");
     }
-    // The limit is over, and the last start failed.
     let mut app = start(tries_again(), "E");
     assert_shows(
         &mut app,

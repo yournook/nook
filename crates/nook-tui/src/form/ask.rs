@@ -1,5 +1,3 @@
-//! What a dialog asks the daemon for: what it shows first, and what it is confirmed with.
-
 use nook_protocol::board::Group;
 use nook_protocol::event::Verdict;
 use nook_protocol::protocol::Request;
@@ -14,7 +12,7 @@ use crate::project_group::Card;
 use crate::prompt_form;
 
 impl App {
-    /// Reads which agents there are, if `form` has a row for them, or will have one.
+    /// Only if `form` has a row for them, or will have one.
     pub(crate) fn ask_for_agents(&mut self, form: &Form) {
         if form.rows().contains(&Row::Agent) || form.purpose == Purpose::New {
             self.asks.push(Ask {
@@ -24,8 +22,7 @@ impl App {
         }
     }
 
-    /// Finds out what a pull request, a merge, a fix, or an issue would
-    /// be, or whether a task can be resumed, if `form` is for one.
+    /// Only for a pull request, a merge, a fix, an issue, or a resume.
     pub(super) fn ask_for_plan(&mut self, form: &mut Form) {
         let project = form.project.name.clone();
         let request = match form.purpose {
@@ -74,8 +71,7 @@ impl App {
         Ok(())
     }
 
-    /// Asks the daemon to do what the dialog is about. Only what the user has to
-    /// fill in is checked here.
+    /// Only what the user has to fill in is checked here.
     pub(super) fn confirm(&mut self, form: &mut Form) {
         if form.sending || form.waits_for_plan() {
             return;
@@ -219,8 +215,7 @@ impl App {
         })
     }
 
-    /// Opens the dialog and confirms it at once, as `:reject <reason>` and
-    /// `:close-pr <reason>` do.
+    /// For `:reject <reason>` and `:close-pr <reason>`.
     pub(crate) fn act_at_once(&mut self, action: Action, text: &str) {
         self.act(action, text);
         if let Some(mut form) = self.form.take() {

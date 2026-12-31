@@ -1,5 +1,4 @@
-//! How `OpenCode` 2 keeps several logins apart. Section 4.10 of `docs/agent-behavior.md` says what
-//! is known about that, and what nobody has tried.
+//! How `OpenCode` 2 keeps several logins apart, see section 4.10 of `docs/agent-behavior.md`.
 
 use crate::{DataDir, Login};
 

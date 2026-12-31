@@ -1,7 +1,7 @@
 //! The program in which the steps of a daemon [wait](super::wait).
 //!
-//! It has to be the `nook` of the daemon itself. An update, a rollback, or Homebrew can put another
-//! one in its place while tasks run, or delete it, and an older one does not know how to wait.
+//! It has to be the `nook` of the daemon itself. An update, a rollback, or Homebrew can replace or
+//! delete that while tasks run, and an older one does not know how to wait.
 
 use std::fs::{self, Metadata};
 use std::io;
@@ -18,7 +18,6 @@ pub(crate) fn running() -> io::Result<PathBuf> {
         // This leads to the file of the running program, also once its path leads to another one.
         return Ok(Path::new("/proc/self/exe").to_owned());
     }
-    // The path can be a link.
     fs::canonicalize(std::env::current_exe()?)
 }
 
@@ -32,23 +31,19 @@ pub(crate) fn running() -> io::Result<PathBuf> {
 #[derive(Debug)]
 pub(crate) struct Program {
     path: PathBuf,
-    /// Where it is too once another file is at `path`.
     kept: Option<Kept>,
 }
 
 #[derive(Debug)]
 struct Kept {
     path: PathBuf,
-    /// The file that was copied, as it was then.
     file: Seen,
 }
 
-/// The device and inode numbers.
 type FileId = (u64, u64);
 
-/// What tells whether a file is still the one that was seen, with the same content. A program that
-/// writes into it keeps its [`FileId`], as `cp` does, and can also set back when it was modified.
-/// When it was changed is for the system to say.
+/// A program that writes into a file keeps its [`FileId`], as `cp` does, and can also set back when
+/// it was `modified`. Only the system says when it was `changed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Seen {
     id: FileId,
@@ -62,7 +57,6 @@ struct Seen {
 const COPIES: usize = 5;
 
 impl Seen {
-    /// The file that a link at `path` leads to counts.
     fn at(path: &Path) -> io::Result<Self> {
         let file = fs::metadata(path)?;
         Ok(Self {
@@ -73,8 +67,8 @@ impl Seen {
         })
     }
 
-    /// Whether nothing tells that `now` has other content than this. The system also sets when a
-    /// file was changed if it only gets another name or an attribute, such as by a backup.
+    /// `changed` does not count, because the system also sets it if a file only gets another name
+    /// or an attribute, such as by a backup.
     fn may_be_as_before(self, now: Self) -> bool {
         let changed = self.changed;
         self == Self { changed, ..now }
@@ -87,8 +81,7 @@ impl Program {
     }
 
     /// The copy is used only if it has to be, because macOS checks a new file for a while when it
-    /// first starts from it. It is also used while another program is still being written into the
-    /// file.
+    /// first starts from it.
     pub(crate) fn path(&self) -> &Path {
         let is_replaced = |kept: &&Kept| Seen::at(&self.path).map_or(true, |now| now != kept.file);
         let kept = self.kept.as_ref().filter(is_replaced);
@@ -100,12 +93,11 @@ fn id_of(file: &Metadata) -> FileId {
     (file.dev(), file.ino())
 }
 
-/// Like [`running`], for the daemon of `nook`, which holds the single-instance lock. What this
-/// returns leads to the program for as long as the daemon runs. The daemon has to call this as soon
-/// as it has the lock, because another `nook` can take the place of its own at any time.
+/// The daemon of `nook` has to call this as soon as it has the single-instance lock, because
+/// another `nook` can take the place of its own at any time. The result leads to the program for as
+/// long as the daemon runs.
 ///
-/// If this fails, no step could start, so the daemon must not. The next command starts one from the
-/// `nook` that is there by then.
+/// If this fails, no step could start, so the daemon must not.
 pub(crate) fn of_daemon(nook: &NookDir) -> Result<Program, Error> {
     let program = found(running())?;
     if cfg!(target_os = "linux") {
@@ -124,8 +116,8 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
     fs::copy(from, to).map(drop)
 }
 
-/// Keeps what `copy` makes of `program` as `kept`, in place of what an earlier daemon kept there.
-/// If this is not possible, the program is only where it is.
+/// Keeps what `copy` makes of `program` as `kept`. If this is not possible, the program is only
+/// where it is.
 fn keep(
     program: PathBuf,
     kept: PathBuf,
@@ -154,12 +146,11 @@ fn keep(
     })
 }
 
-/// Returns which file the program is, or `None` if it became another one meanwhile. Then the copy
-/// can have a part of each. What is at `kept` stays until the new one is complete, because it can
-/// be the last copy of nook, and the one that runs now.
+/// `None` if the program became another file meanwhile, because the copy can have a part of each.
+/// What is at `kept` stays until the new one is complete, because it can be the last copy of nook.
 ///
-/// It is no hard link. Whenever a name of a file goes, macOS can kill a program that starts from
-/// another name of it at that moment, see `docs/platform-behavior.md`, section 22.
+/// The copy is no hard link: whenever a name of a file goes, macOS can kill a program that starts
+/// from another name of it at that moment, see `docs/platform-behavior.md`, section 22.
 fn put(
     program: &Path,
     kept: &Path,
@@ -172,7 +163,7 @@ fn put(
     if is_own(kept) {
         return Ok(Some(own));
     }
-    // Only the daemon that holds the lock writes here, but an earlier one can have been killed.
+    // An earlier daemon can have been killed while it wrote this file.
     let new = kept.with_extension("new");
     if !is_own(&new) {
         match fs::remove_file(&new) {
@@ -186,7 +177,6 @@ fn put(
             let now = Seen::at(program).ok();
             let is_still_own = now == Some(own);
             if copied.is_err() || !is_still_own {
-                // A part of a copy only takes space.
                 let _ = fs::remove_file(&new);
             }
             if is_still_own {
@@ -196,7 +186,7 @@ fn put(
             let Some(now) = now.filter(|now| tries < COPIES && own.may_be_as_before(*now)) else {
                 return Ok(None);
             };
-            // Something may have been written all the same, so this copy does not count.
+            // Something may have been written, so this copy does not count.
             own = now;
             tries += 1;
         }

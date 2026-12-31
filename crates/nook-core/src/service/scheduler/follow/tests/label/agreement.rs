@@ -1,13 +1,11 @@
-//! Tests of the issues that somebody else wrote, which wait until a person agrees.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "The issue of somebody else needs your agreement, which covers one text."
+//! These tests protect `docs/security-model.md#what-nook-protects`, "The issue of somebody else
+//! needs your agreement, which covers one text."
 
 use super::*;
 use crate::records::issue::agreement::{Agreement, AgreementPlan};
 
 const THEIRS: LabeledIssue = of_a_stranger(OLD);
 
-/// [`THEIRS`] after its author changed the text.
 const CHANGED: LabeledIssue = of_a_stranger(NEW);
 
 const UNREAD: &str = "#7 mika, who wrote it, is no member of the repository; read it and agree \
@@ -20,7 +18,6 @@ impl Fixture {
         self.scheduler.plan_agreement(project(), number).await
     }
 
-    /// A person has read `issue`, and agrees.
     async fn agree_to(&self, issue: &LabeledIssue) {
         let agreed = self.scheduler.agree_to_issue(project(), read(issue));
         agreed.await.unwrap();
@@ -48,7 +45,6 @@ async fn an_issue_of_somebody_else_starts_with_the_text_that_a_person_agreed_to(
     assert_eq!(fixture.tasks(), ["2 queued"]);
     assert_eq!(fixture.left_out(), Vec::<String>::new());
 
-    // The text changes, and the task starts before Nook hears of it.
     fixture.github.set_labeled_issues(&[CHANGED]);
     let task = fixture.finish(2).await;
     assert_eq!(fixture.said(), "old\n");
@@ -83,7 +79,6 @@ async fn a_text_that_changed_after_a_person_read_it_starts_nothing() {
         assert_eq!(plan.issue, read(&changed));
     }
 
-    // The person agreed to the text, so it may come back.
     let back = LabeledIssue {
         changed: 3,
         ..THEIRS

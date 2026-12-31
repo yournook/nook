@@ -6,7 +6,6 @@ fn fails() -> Result<(), Error> {
     Err(Error::other("asked"))
 }
 
-/// What is said about `repo` when the next run would get an answer.
 fn next(repo: &Path, pause: Duration) -> Result<&'static str, String> {
     let answer = unless_silent(repo, (Duration::ZERO, pause), || Ok("an answer"));
     answer.map_err(|error| error.to_string())
@@ -24,7 +23,6 @@ fn a_remote_that_kept_one_run_waiting_is_not_asked_again_until_the_pause_is_over
     assert_eq!(next(silent, Duration::ZERO), Ok("an answer"));
 }
 
-/// That costs the next run nothing, and the reason can be over by then.
 #[test]
 fn a_remote_that_refused_at_once_is_asked_again() {
     let repo = Path::new("/refused/.git");

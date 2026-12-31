@@ -38,7 +38,6 @@ fn talking(size: (u16, u16)) -> App {
     app
 }
 
-/// A kind of screen, the topic that fits it, and how to make it.
 type Kind = (&'static str, Topic, Box<dyn Fn() -> App>);
 
 fn kinds(size: (u16, u16)) -> Vec<Kind> {
@@ -212,7 +211,6 @@ fn nothing_that_it_says_is_cut_off() {
             app.keyboard = keyboard;
             app.help = Some(topic);
             let screen = text(&render(&mut app, size.0, size.1));
-            // What is at the right of the rule, in one line.
             let right = |line: &str| {
                 let inside = line.split('│').nth(2)?;
                 Some(inside.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -238,7 +236,6 @@ fn nothing_that_it_says_is_cut_off() {
     }
 }
 
-/// The words of every term, in a terminal with `keyboard`.
 fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
     let keys = Keys::default();
     let groups = topics.iter().flat_map(|topic| topic.page().groups);
@@ -249,7 +246,6 @@ fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
     words.map(str::to_owned).collect()
 }
 
-/// Every screen that has a key list or a mark of its own.
 fn every_screen(size: (u16, u16)) -> Vec<Made> {
     let mut all = screens(size);
     all.push((
@@ -361,8 +357,8 @@ fn every_mark_that_is_drawn_is_explained() {
     }
 }
 
-/// The headings of `page` as GitHub links to them. One that is a link has no text
-/// below it, because its section has moved to another page.
+/// As GitHub links to the headings. One that is a link has no text below it, because its section
+/// has moved to another page.
 fn anchors(page: &str) -> Vec<String> {
     let headings = page.lines().filter(|line| line.starts_with("##"));
     let headings = headings.filter(|line| !line.contains('['));

@@ -1,4 +1,4 @@
-//! When the agent is asked. What comes of it is in `service/scheduler/follow/tests/solve.rs`.
+//! What comes of it is in `service/scheduler/follow/tests/solve.rs`.
 
 use super::{Ask, Now};
 
@@ -19,7 +19,6 @@ fn the_agent_is_asked_once_if_nothing_is_in_the_way_and_else_a_person_reads_why(
     let no = |why: &str| Ask::No(Some(why.to_owned()));
     for (now, expected) in [
         (now(), Ask::Yes),
-        // The signal says that it was asked, and the end of the task says why it ends.
         (
             Now {
                 was_asked: true,

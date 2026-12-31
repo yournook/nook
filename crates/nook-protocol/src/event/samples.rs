@@ -1,5 +1,3 @@
-//! Events for the tests of every module that takes them in.
-
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
@@ -51,7 +49,6 @@ pub fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
     }
 }
 
-/// These events of task 1 as the store returns them, numbered from 1 on.
 pub fn recorded(events: impl IntoIterator<Item = Event>) -> Vec<RecordedEvent> {
     let numbered = (1..).zip(events);
     numbered

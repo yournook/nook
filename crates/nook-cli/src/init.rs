@@ -1,5 +1,3 @@
-//! `nook init`: register the current repository as a project.
-
 use std::io::{self, IsTerminal, Write as _};
 
 use anyhow::Context;

@@ -1,17 +1,9 @@
 //! What a person or the daemon does next in the daemon that ran the task and pushed it.
 //!
-//! **The tests that are named here must not begin with a [copy](super::copied).** A copy has the
-//! files of a task that ran and was pushed, but a new [`Scheduler`], whose memory is empty. So a
-//! test that begins with one does not notice if the run or the push left something in the memory
-//! that is in the way of the next step:
-//!
-//! - the controls of a run that is over, for which others wait
-//! - the mark of a push that is over, which refuses or puts off what must not happen meanwhile
-//! - a question to GitHub, after which an earlier answer does not count anymore
-//! - the wake-up for the round that asks GitHub
-//!
-//! For each step that looks at one of these, one test does the run, the push, and the step with one
-//! scheduler. Whoever adds such a step adds a test for it:
+//! **The tests that are named here must not begin with a [copy](super::copied).** The [`Scheduler`]
+//! of a copy has an empty memory, so a test that begins with one does not notice if the run or the
+//! push left something in the memory that is in the way of the next step. Whoever adds a step that
+//! looks at such a thing adds a test for it:
 //!
 //! | Step | Test |
 //! |---|---|
@@ -29,18 +21,11 @@
 //! | retry | `submodules::no_program_of_a_submodule_runs_in_the_life_of_a_task`, without a push |
 //! | stop the project and what runs | [`a_project_can_be_stopped_with_all_that_runs_after_a_push`] |
 //! | start the daemon again | [`the_daemon_can_start_again_after_a_push`] |
-//!
-//! The tests of `nook-cli` have a daemon of their own, which does everything. They do this for a
-//! project that is removed after a push
-//! (`pull_request::a_project_is_not_removed_while_a_task_is_being_pushed`), and for a second push
-//! that nobody asked for
-//! (`fix::a_failed_check_is_fixed_with_enter_and_the_details_show_what_changed`).
 
 use tokio::time::timeout;
 
 use super::*;
 
-/// How often GitHub was asked about pull requests.
 fn rounds(fixture: &Fixture) -> usize {
     let requests = fixture.github.requests().into_iter();
     requests
@@ -48,7 +33,6 @@ fn rounds(fixture: &Fixture) -> usize {
         .count()
 }
 
-/// The first round is that of the loop itself. The next one would come only after a day.
 #[tokio::test]
 async fn a_push_wakes_the_loop_that_asks_github() {
     let fixture = Fixture::pushed_here("echo mine > code").await;
@@ -71,7 +55,6 @@ async fn a_push_wakes_the_loop_that_asks_github() {
 async fn a_project_can_be_stopped_with_all_that_runs_after_a_push() {
     let fixture = Fixture::pushed_here("echo mine > code").await;
 
-    // It waits for the end of each run.
     let stopped = fixture.scheduler.stop_project(project(), None, true);
     stopped.await.unwrap();
 

@@ -7,12 +7,11 @@ use nook_protocol::protocol::Response;
 use crate::Message;
 use crate::app::Update;
 
-/// The shortest time from one drawing of the output of an agent to the next. Most screens show
-/// no more than 60 pictures in a second.
+/// Most screens show no more than 60 pictures in a second.
 const OUTPUT_PAUSE: Duration = Duration::from_millis(16);
 
-/// When the output of an agent may be drawn next. Everything else is drawn at once, except that
-/// the daemon tells of each output, too, which is as often.
+/// Only the output of an agent has to wait. Everything else is drawn at once, except that the
+/// daemon tells of each output, too, which is as often.
 #[derive(Debug)]
 pub(crate) struct Pace {
     next: Instant,
@@ -28,8 +27,8 @@ impl Pace {
         }
     }
 
-    /// How long the drawing of what `messages` changed waits for more output. No message means
-    /// that this time is over, or that it is time to draw for another reason.
+    /// No message means that the time to wait is over, or that it is time to draw for another
+    /// reason.
     pub(crate) fn hold(&mut self, messages: &[Message], now: Instant) -> Duration {
         let is_output = |message: &Message| {
             matches!(
@@ -44,8 +43,8 @@ impl Pace {
         self.next.saturating_duration_since(now)
     }
 
-    /// Notes a drawing. After that of a key the next output is drawn at once, because it may be
-    /// what the agent shows for the key.
+    /// After the drawing of a key the next output is drawn at once, because it may be what the
+    /// agent shows for the key.
     pub(crate) fn drawn(&mut self, now: Instant) {
         self.next = if self.only_output {
             now + OUTPUT_PAUSE

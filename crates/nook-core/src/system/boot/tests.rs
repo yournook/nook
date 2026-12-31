@@ -1,7 +1,7 @@
 use super::boot_id;
 
-/// With the same text on every boot, nook would take the process that has the ID of one from an
-/// earlier boot for its own, and stop it.
+/// With the same text on every boot, nook would take a process of another program for its own, and
+/// stop it.
 #[test]
 fn the_boot_id_is_the_uuid_that_the_system_makes_on_every_boot() {
     let id = boot_id().unwrap();

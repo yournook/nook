@@ -28,9 +28,7 @@ async fn only_the_tasks_that_were_closed_last_keep_their_logs_and_diffs() {
         fs::create_dir_all(diff.parent().unwrap()).unwrap();
         fs::write(diff, "a diff").unwrap();
     }
-    // One without a diff, such as a task that never ran, does not keep the others from going.
     fs::remove_file(files(ids[3]).1).unwrap();
-    // The first one stays open, and the second one is closed last.
     let (open, late) = (ids[0], ids[1]);
     for &id in ids[2..].iter().chain([&late]) {
         let cancelled = StateChanged::new(TaskState::Queued, Trigger::Cancel, "cancelled".into());
@@ -53,7 +51,6 @@ async fn only_the_tasks_that_were_closed_last_keep_their_logs_and_diffs() {
     assert_eq!(gone, ids[2..4]);
     assert!(![open, late].iter().any(|id| gone.contains(id)));
 
-    // What cannot be deleted is an error, which the daemon writes into its log.
     fs::create_dir_all(files(ids[3]).1).unwrap();
     assert!(app.scheduler.delete_old_logs(project).is_err());
 }

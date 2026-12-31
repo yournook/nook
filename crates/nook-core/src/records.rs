@@ -1,5 +1,4 @@
-//! What Nook knows: the settings, and the event store with all that is read from it about tasks,
-//! issues, and pull requests.
+//! What Nook knows: the settings, and what is read from the event store.
 
 pub mod activity;
 pub mod config;

@@ -1,5 +1,4 @@
-//! What a client asks about the projects and changes in their list. A client may be on another
-//! machine, so it cannot read the list, or look at a repository, itself.
+//! A client may be on another machine, so it cannot read the list, or look at a repository, itself.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,8 +64,7 @@ impl Scheduler {
         .await
     }
 
-    /// The repositories that can be added as projects: the one in the folder `first` unless
-    /// it is registered, and then those that [`repositories::find`] finds.
+    /// The repository in the folder `first` comes first, unless it is registered.
     pub(crate) async fn repositories(&self, first: Option<PathBuf>) -> Result<Vec<PathBuf>, Error> {
         self.blocking(move |this| {
             let home = home(&this.0.nook);
@@ -91,11 +89,10 @@ impl Scheduler {
         .await
     }
 
-    /// The `nook.toml` that the repository with the directory `dir` can get, or `None` if it
-    /// needs none. It is for the kinds of project with the names `presets`, or else for those
-    /// that Nook finds. Changes nothing.
+    /// `None` if the repository needs no `nook.toml`. Without `presets`, it is for the kinds of
+    /// project that Nook finds. Changes nothing.
     ///
-    /// Also if `presets` are given and no file is needed, because the user has not agreed to go
+    /// Fails if `presets` are given and no file is needed, because the user has not agreed to go
     /// without one.
     pub(crate) async fn propose_project(
         &self,
@@ -128,8 +125,7 @@ impl Scheduler {
         .await
     }
 
-    /// Registers the repository with the directory `dir`, and writes `nook_toml` if it has
-    /// none and needs one.
+    /// Writes `nook_toml` only if the repository has none and needs one.
     pub(crate) async fn add_project(
         &self,
         dir: PathBuf,
@@ -165,7 +161,7 @@ pub(super) fn listed(registry: &Registry, project: Project) -> ListedProject {
     }
 }
 
-/// What `dir` is. One that git cannot read is like one without a repository.
+/// A repository that git cannot read is like a directory without one.
 fn place(registry: &Registry, dir: &Path) -> Place {
     match registry.resolve(dir) {
         Ok(project) => Place::Project(project.name),

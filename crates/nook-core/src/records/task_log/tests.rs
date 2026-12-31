@@ -5,7 +5,7 @@ use nook_test_support::TempHome;
 use super::*;
 use crate::system::error::describe;
 
-/// Somebody who follows the log has printed its beginning, and goes on after it.
+/// Somebody who follows the log goes on after its beginning.
 #[tokio::test]
 async fn what_follows_in_a_log_has_room_and_the_settled_beginning_stays() {
     let home = TempHome::new();
@@ -13,7 +13,7 @@ async fn what_follows_in_a_log_has_room_and_the_settled_beginning_stays() {
     let line = "\n[nook: next]\n";
     let limit = usize::try_from(EARLIER_LIMIT).unwrap();
     let settled = usize::try_from(SETTLED).unwrap();
-    // The error output of the earlier command just fits.
+    // The earlier error output just fits.
     for (stream, size) in [("stdout", 64 * 1024 * 1024), ("stderr", limit)] {
         let earlier: Vec<u8> = b"0123456".iter().copied().cycle().take(size).collect();
         fs::write(logs.join(format!("setup.{stream}")), earlier).unwrap();

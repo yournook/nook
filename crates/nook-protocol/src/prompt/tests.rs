@@ -17,7 +17,6 @@ fn new(text: &str, expects: Option<Expected>) -> NewPrompt {
     }
 }
 
-/// A queued task that is asked `prompt`.
 fn queued(prompt: Option<&str>) -> Task {
     Task {
         prompt: prompt.map(str::to_owned),
@@ -25,12 +24,10 @@ fn queued(prompt: Option<&str>) -> Task {
     }
 }
 
-/// A task that ended in an error and runs again because of `trigger`.
 fn again(trigger: Trigger) -> Task {
     again_and_then(trigger, &[])
 }
 
-/// The same task after the `steps` that follow.
 fn again_and_then(trigger: Trigger, steps: &[(TaskState, Trigger)]) -> Task {
     let first = [
         (TaskState::Preparing, Trigger::PreparationFailed),
@@ -102,7 +99,6 @@ fn the_answer_says_which_of_the_two_it_was() {
     let took = |task: Task| TaskReport::from(task).took_text();
     assert_eq!(took(queued(Some("a"))), PromptEdit::Change);
     assert_eq!(took(task(TaskState::Waiting)), PromptEdit::Change);
-    // The run waits for a slot, or is still to come.
     assert_eq!(took(again(Trigger::AutoRetryAtLimit)), PromptEdit::Add);
     let resumed = begins_again(Trigger::ConditionMetAtLimit);
     assert_eq!(took(resumed), PromptEdit::Add);
@@ -135,7 +131,6 @@ fn a_report_says_why_nook_starts_the_task_by_itself() {
     for (task, by) in [
         (will_be_retried(), Some(AutoRetry)),
         (waits_for_limit(UNIX_EPOCH), Some(LimitOver)),
-        // It is tried again.
         (failed_start, Some(sample_start_failed().why)),
         (again(Trigger::AutoRetryAtLimit), Some(AutoRetry)),
         (begins_again(Trigger::ConditionMetAtLimit), Some(LimitOver)),
@@ -227,7 +222,6 @@ fn an_empty_text_is_refused_unless_the_user_talks_to_the_agent() {
         };
         let without = talks(Some("a")).take_prompt(&new(empty, None)).unwrap();
         assert_eq!(prompt_of(without), Some(None));
-        // It had none before.
         let same = talks(None).take_prompt(&new(empty, None)).unwrap();
         assert_eq!(prompt_of(same), None);
     }

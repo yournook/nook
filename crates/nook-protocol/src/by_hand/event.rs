@@ -1,5 +1,3 @@
-//! What is recorded about the commits that the branch of a task got outside of its runs.
-
 use serde::{Deserialize, Serialize};
 
 use super::{ByHand, NewCommit};
@@ -11,7 +9,6 @@ use crate::event::Event;
 /// branch gets after that is not from the run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BranchLeft {
-    /// The commit of the branch at that time.
     pub commit: String,
     /// Whether nothing that a run of the task started ran anymore. If something did, or if Nook does
     /// not know it, that can have made a later commit.

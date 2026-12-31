@@ -1,5 +1,3 @@
-//! What a client sends to follow a project, and what it gets.
-
 use serde::{Deserialize, Serialize};
 
 use crate::activity::Activity;
@@ -8,39 +6,36 @@ use crate::task::{Task, TaskId};
 /// The first message of a subscription that starts without `after`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Snapshot {
-    /// The sequence number of the last event the tasks are derived from,
-    /// or 0 if there is none. The events that follow come after it.
+    /// The sequence number of the last event the tasks are derived from, or 0 if there is none.
     pub seq: u64,
-    /// Every task of the project, ordered by ID.
+    /// Ordered by ID.
     pub tasks: Vec<Task>,
 }
 
-/// What the agent or the check of a task does now, in a subscription.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskActivity {
     pub task: TaskId,
     pub activity: Activity,
 }
 
-/// What the machine lacks for the queued tasks of a project, see [`crate::room`].
+/// What the machine lacks for the queued tasks, see [`crate::room`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NoRoom {
     /// Such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`.
     pub reason: String,
-    /// The same where there is little room for text: `3.1 GB free on ~/.nook`.
+    /// The same in short, such as `3.1 GB free on ~/.nook`.
     pub short: String,
 }
 
-/// That the pull request of a task was merged and Nook could not close the task, but tries again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskNotClosed {
     pub task: TaskId,
     /// The [event](Task::state_event) of the state that it had. In another one, this is over.
     pub state_event: u64,
-    /// What is in the way. `None` after the first try, because that can pass by itself.
+    /// `None` after the first try, because that can pass by itself.
     pub why: Option<String>,
-    /// Whether that is about what was merged, see [`NotClosed::ByMerge`](crate::task::NotClosed::ByMerge).
-    /// An older daemon does not say it.
+    /// See [`NotClosed::ByMerge`](crate::task::NotClosed::ByMerge). An older daemon does not say
+    /// it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_merge: bool,
 }

@@ -1,6 +1,5 @@
-//! Tests of `[[risk.rule]]`, through the binary and the daemon that it starts.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "A change with high risk needs a person."
+//! Tests of `[[risk.rule]]`. They protect `docs/security-model.md#what-nook-protects`, "A change
+//! with high risk needs a person."
 
 mod common;
 
@@ -12,9 +11,8 @@ fn rule(path: &str, level: &str, reason: &str) -> String {
     format!("[[risk.rule]]\npaths = [\"{path}\"]\nlevel = \"{level}\"\nreason = \"{reason}\"\n")
 }
 
-/// What `nook status 1` says as text and as JSON about a task that changed
-/// `Cargo.lock` and `src/a.rs`. `gate` is the command of the only gate.
-/// `project` is added to the `nook.toml` of the repository.
+/// The task changed `Cargo.lock` and `src/a.rs`. `project` is added to the `nook.toml` of the
+/// repository.
 fn run(gate: &str, project: &str) -> (String, Value) {
     let dir = TempHome::new();
     let agent = FakeAgent::new()

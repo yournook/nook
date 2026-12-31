@@ -10,19 +10,28 @@ use crate::requests::asked_now;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Fault {
-    /// A gate that fails the task did not pass.
-    GateNotPassed { name: String },
+    /// Only a gate that fails the task.
+    GateNotPassed {
+        name: String,
+    },
     /// Newer changes of the tasks that this one needs conflict with its own.
-    EarlierConflict { tasks: String },
-    /// The base branch conflicts with the commit of the task, as Nook found before the gates.
-    BaseConflict { base: String },
-    /// The pull request conflicts with its base branch.
-    Conflict { base: String },
-    /// The review of the pull request requests changes.
-    ChangesRequested { by: Vec<String> },
-    /// A check of the pull request failed.
-    CheckFailed { name: String },
-    /// The pull request was closed without a merge.
+    EarlierConflict {
+        tasks: String,
+    },
+    /// Nook found this conflict before the gates.
+    BaseConflict {
+        base: String,
+    },
+    Conflict {
+        base: String,
+    },
+    ChangesRequested {
+        by: Vec<String>,
+    },
+    CheckFailed {
+        name: String,
+    },
+    /// Without a merge.
     Closed,
 }
 
@@ -43,30 +52,26 @@ impl fmt::Display for Fault {
     }
 }
 
-/// A fault with what the user sees about it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FaultReport {
     #[serde(flatten)]
     pub fault: Fault,
-    /// A few lines about it, such as those of the log that report a failure. They can be
-    /// from anyone who can write to the pull request.
+    /// These can be from anyone who can write to the pull request.
     pub details: Vec<String>,
 }
 
-/// What a fix of a task would do. The user confirms it. The answer to
-/// [`Request::PlanFix`](crate::protocol::Request::PlanFix).
+/// The user confirms it. The answer to [`Request::PlanFix`](crate::protocol::Request::PlanFix).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixPlan {
     pub faults: Vec<FaultReport>,
-    /// The pull request that something is wrong with, if it is not only a gate.
+    /// This is `None` if only a gate is wrong.
     pub pull_request: Option<u64>,
-    /// What the agent is told, which the user can change.
+    /// The user can change this.
     pub prompt: String,
-    /// How many comments the agent does not get, because their authors do not belong
-    /// to the repository.
+    /// The authors of these comments do not belong to the repository.
     pub ignored_comments: usize,
-    /// The last event of the task that the plan knew. [`Request::FixTask`] needs it: what the
-    /// user wrote for the task after it is added to the text, and nothing that was in the plan is.
+    /// The last event that the plan knew. [`Request::FixTask`] needs it: what the user wrote for
+    /// the task after it is added to the text, and nothing that was in the plan is.
     ///
     /// [`Request::FixTask`]: crate::protocol::Request::FixTask
     #[serde(default)]
@@ -80,7 +85,6 @@ impl FixPlan {
         faults.map(|report| report.fault.clone()).collect()
     }
 
-    /// What the agent is told if the user adds `added` and changes nothing else.
     #[must_use]
     pub fn prompt_with(&self, added: &str) -> String {
         self.prompt.clone() + &asked_now(added)

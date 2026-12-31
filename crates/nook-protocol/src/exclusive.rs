@@ -1,7 +1,5 @@
-//! Who has the turn of the exclusive checks.
-
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
-/// A task, with its project, because IDs are only unique within one.
+/// IDs are only unique within a project.
 pub type Holder = (ProjectName, TaskId);

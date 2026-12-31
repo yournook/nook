@@ -23,29 +23,23 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::KeyCode;
 
-/// What a daemon has of task 1, which a test changes.
 #[derive(Default)]
 struct Files {
-    /// Those of a task that has passed, if there are none.
+    /// `None` for those of a task that has passed.
     details: Option<TaskDetails>,
     stdout: String,
     stderr: String,
     operations: String,
-    /// How often the task has stopped, as its history says.
     stops: u32,
     /// Whether it answers nothing, and closes the connection instead.
     is_away: bool,
-    /// Whether the lists of operations were deleted.
     has_no_list: bool,
     /// Whether the rest of the changes of a file never comes.
     is_slow: bool,
-    /// The requests that it refuses for now.
     refuses: Option<fn(&Request) -> bool>,
-    /// The requests that it got.
     asked: Vec<Request>,
 }
 
-/// Waits until the reader has asked for the operations or for a text this often in all.
 fn wait_for(files: &Mutex<Files>, is_it: fn(&Request) -> bool, times: usize) {
     let begin = Instant::now();
     while files.lock().unwrap().times(is_it) < times {
@@ -74,7 +68,7 @@ fn is_details(request: &Request) -> bool {
     matches!(request, Request::ShowTask { .. })
 }
 
-/// Waits until the reader has looked twice more. The first look can have begun before.
+/// The first look can have begun before.
 fn wait_for_two_more(files: &Mutex<Files>, is_it: fn(&Request) -> bool) {
     let times = files.lock().unwrap().times(is_it);
     // Each look at a log reads its two outputs.
@@ -193,7 +187,6 @@ fn a_log_is_read_in_pieces_and_again_from_its_start_when_it_was_replaced() {
         "it goes on after the new one"
     );
 
-    // What can still be replaced is left out only while the step runs.
     let asked = &files.lock().unwrap().asked;
     let settled: Vec<_> = { asked.iter() }
         .map(|request| match request {
@@ -276,7 +269,6 @@ fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
     let has_run = |runs| files.lock().unwrap().details.as_mut().unwrap().runs = runs;
     let mut of = wanted();
 
-    // A failure does not stay.
     files.lock().unwrap().refuses = Some(is_details);
     runs(&of).unwrap_err();
     files.lock().unwrap().refuses = None;
@@ -285,7 +277,6 @@ fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
     assert_eq!(runs(&of).unwrap(), 1);
     of.revision = 2;
     assert_eq!(runs(&of).unwrap(), 2);
-    // Another task can have the same revision, also in another project.
     has_run(3);
     of.task = TaskId::new(2).unwrap();
     assert_eq!(runs(&of).unwrap(), 3);
@@ -294,8 +285,6 @@ fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
     assert_eq!(runs(&of).unwrap(), 4);
 }
 
-/// What the approval of a task shows whose commits cannot be listed, once `change`
-/// happened to the daemon and the reader has asked again. No event of the task has come.
 fn approval_after(change: fn(&mut Files)) -> String {
     let (overview, results) = several_signals();
     let (daemon, files) = daemon(Files {
@@ -333,7 +322,6 @@ fn approval_after(change: fn(&mut Files)) -> String {
 
 #[test]
 fn an_approval_shows_no_newer_reasons_before_the_task_has_an_event() {
-    // Another client had the task checked again.
     let shown = approval_after(|files| {
         files.details.as_mut().unwrap().signals.remove(0);
     });
@@ -375,7 +363,6 @@ fn a_connection_is_kept_and_a_lost_one_is_replaced_once() {
     reader.count(&of, 1).unwrap();
     assert_eq!(daemon.connections(), 3);
 
-    // What the daemon refuses, it would refuse on a new connection too.
     reader.file(&of, "b").unwrap_err();
     assert_eq!(files.lock().unwrap().times(is_text), 1);
 }
@@ -403,7 +390,7 @@ fn a_gate_runs_since_the_daemon_says_so() {
     assert_eq!(find(log("run-2/agent", "agent", false), Some(now())), None);
 }
 
-/// Long enough for every machine. A test that passes does not wait for it.
+/// A test that passes does not wait for it.
 const LONG: Duration = Duration::from_secs(60);
 
 fn next(told: &Receiver<Message>) -> Read {
@@ -413,7 +400,6 @@ fn next(told: &Receiver<Message>) -> Read {
     }
 }
 
-/// The first of the two texts.
 fn text(read: Read) -> Result<String, String> {
     match read {
         Read::Text { text, .. } => text.map(|[text, _]| String::from_utf8(text.bytes).unwrap()),
@@ -435,7 +421,6 @@ fn a_log() -> Source {
 
 type Asks = Sender<Option<Wanted>>;
 
-/// Starts the reader, which waits for `pause` after a failure.
 fn start(daemon: &FakeDaemon, pause: Duration) -> (Asks, Receiver<Message>, JoinHandle<()>) {
     let (want, asked) = mpsc::channel();
     let (updates, told) = mpsc::channel();
@@ -486,7 +471,6 @@ fn a_text_on_its_way_gives_way_to_another_one() {
     };
     want.send(Some(log)).unwrap();
 
-    // Nothing is told about the file, which was asked for once.
     assert_eq!(text(next(&told)), Ok("one\n".to_owned()));
     assert_eq!(files.lock().unwrap().times(is_text), 3);
     drop(want);
@@ -564,7 +548,6 @@ fn what_the_daemon_refuses_for_a_moment_comes_by_itself_afterwards() {
     }
     assert_eq!(text(next(&told)), Err("it is busy".to_owned()));
 
-    // Then only the commits cannot be listed.
     files.lock().unwrap().refuses = Some(is_list);
     let (mut results, mut count, mut shown) = (None::<Box<Results>>, None, None);
     while results.is_none() || count.is_none() || shown.is_none() {
@@ -586,7 +569,6 @@ fn what_the_daemon_refuses_for_a_moment_comes_by_itself_afterwards() {
     });
     assert_eq!(commits.unwrap().len(), 1);
 
-    // What is shown stays meanwhile, and nothing is said.
     files.lock().unwrap().refuses = Some(|_| true);
     wait_for_two_more(&files, is_text);
     {
@@ -596,7 +578,6 @@ fn what_the_daemon_refuses_for_a_moment_comes_by_itself_afterwards() {
     }
     assert_eq!(text(next(&told)), Ok("two\n".to_owned()));
 
-    // That goes for the end of a log too, which does not grow anymore.
     files.lock().unwrap().refuses = Some(is_text);
     want.send(Some(Wanted {
         grows: false,
@@ -642,15 +623,12 @@ fn what_was_told_is_told_again_only_if_it_may_not_be_shown_anymore() {
     assert_eq!(counted(next(&told)), (2, false));
     assert!(text(next(&told)).unwrap().contains("+new"));
 
-    // After an event of the task, the patch is still the same.
     now.revision = 2;
     want.send(Some(now.clone())).unwrap();
     assert!(matches!(next(&told), Read::Results { .. }));
     wait_for_two_more(&files, is_count);
     assert_eq!(files.lock().unwrap().times(is_text), 1);
 
-    // A choice on the board does not count, and details that are opened again have only
-    // the number from before.
     (now.counts, now.source, now.reading) = (None, Some(a_log()), 2);
     want.send(Some(now.clone())).unwrap();
     assert_eq!(text(next(&told)), Ok("one\n".to_owned()));
@@ -658,7 +636,6 @@ fn what_was_told_is_told_again_only_if_it_may_not_be_shown_anymore() {
     want.send(Some(now.clone())).unwrap();
     assert_eq!(counted(next(&told)), (2, false));
 
-    // Another task can have the same numbers.
     now.task = TaskId::new(2).unwrap();
     want.send(Some(now.clone())).unwrap();
     assert!(matches!(next(&told), Read::Results { .. }));
@@ -686,7 +663,6 @@ fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come
         ..wanted()
     };
 
-    // The list is not chosen, but the heading has the number.
     want.send(Some(now.clone())).unwrap();
     assert!(matches!(next(&told), Read::Results { .. }));
     assert_eq!(counted(next(&told)), (2, false));
@@ -697,7 +673,6 @@ fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come
     add(3);
     assert_eq!(counted(next(&told)), (3, false));
 
-    // They are counted again once the daemon is back.
     let times = files.lock().unwrap().times(is_count);
     files.lock().unwrap().is_away = true;
     wait_for(&files, is_count, times + 4);
@@ -728,7 +703,6 @@ fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come
 fn a_text_that_the_daemon_refuses_is_asked_for_again_after_a_pause_or_a_change() {
     let (daemon, files) = daemon(Files::default());
     let (want, told, thread) = start(&daemon, LONG);
-    // The count goes on, which shows that the reader looks again and again.
     let mut now = Wanted {
         source: Some(Source::Operations { run: 2 }),
         grows: true,
@@ -770,7 +744,6 @@ fn a_count_that_the_daemon_refuses_is_asked_for_again_after_a_pause_or_a_change(
         ..Files::default()
     });
     let (want, told, thread) = start(&daemon, LONG);
-    // The log goes on, which shows that the reader looks again and again.
     let mut now = Wanted {
         source: Some(a_log()),
         grows: true,
@@ -779,7 +752,6 @@ fn a_count_that_the_daemon_refuses_is_asked_for_again_after_a_pause_or_a_change(
     };
     let stays_at = |times| {
         wait_for(&files, is_count, times);
-        // Each look reads the two outputs.
         let texts = files.lock().unwrap().times(is_text);
         wait_for(&files, is_text, texts + 6);
         assert_eq!(files.lock().unwrap().times(is_count), times);
@@ -793,7 +765,6 @@ fn a_count_that_the_daemon_refuses_is_asked_for_again_after_a_pause_or_a_change(
     now.counts = Some(2);
     want.send(Some(now.clone())).unwrap();
     stays_at(3);
-    // Another task can have the same revision and the same run.
     now.task = TaskId::new(2).unwrap();
     want.send(Some(now.clone())).unwrap();
     stays_at(4);
@@ -803,7 +774,6 @@ fn a_count_that_the_daemon_refuses_is_asked_for_again_after_a_pause_or_a_change(
 
     drop(want);
     thread.join().unwrap();
-    // A list that is gone is not worth a message.
     let is_told = |read| matches!(read, Message::Read(Read::Counted(_)));
     assert!(!told.try_iter().any(is_told));
 }
@@ -836,7 +806,6 @@ fn a_text_that_is_shown_stays_while_the_daemon_is_away_and_another_one_is_tried_
         files.is_away = false;
         files.stdout += "two\n";
     }
-    // Nothing was said about the time without the daemon.
     assert_eq!(text(next(&told)), Ok("two\n".to_owned()));
 
     files.lock().unwrap().is_away = true;
@@ -850,7 +819,6 @@ fn a_text_that_is_shown_stays_while_the_daemon_is_away_and_another_one_is_tried_
     thread.join().unwrap();
 }
 
-/// How many stops the history has that was read, for which `reading`.
 fn stops(read: Read) -> (u64, Result<u32, String>) {
     match read {
         Read::History { reading, history } => (reading, history.map(|history| history.stops)),
@@ -865,7 +833,6 @@ fn the_history_is_asked_for_only_while_it_is_chosen_and_again_after_each_event()
         ..Files::default()
     });
     let (want, told, thread) = start(&daemon, LONG);
-    // The count goes on, which shows that the reader looks again and again.
     let mut now = Wanted {
         counts: Some(1),
         ..wanted()
@@ -892,7 +859,6 @@ fn the_history_is_asked_for_only_while_it_is_chosen_and_again_after_each_event()
     assert_eq!(stops(next(&told)), (2, Ok(2)));
     stays_at(2);
 
-    // It is not asked for again and again if that fails, but at once after an event.
     files.lock().unwrap().refuses = Some(is_history);
     now.revision = 3;
     want.send(Some(now.clone())).unwrap();
@@ -929,7 +895,6 @@ fn a_history_that_could_not_be_read_comes_by_itself_afterwards() {
 
 #[test]
 fn a_history_on_its_way_gives_way_to_what_was_chosen_after_it() {
-    // The daemon never answers.
     let (release, held) = mpsc::channel::<()>();
     let daemon = FakeDaemon::start(move |_| {
         let _ = held.recv();

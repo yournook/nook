@@ -1,10 +1,8 @@
-//! A teardown that ran when the earlier daemon ended.
+//! A teardown that ran when the earlier daemon ended. It goes on in the worktree, where the next
+//! teardown of the task would run beside it.
 //!
-//! Its task is over already, so unlike the other steps, it leaves no active task behind. It goes on
-//! in the worktree, where the next teardown of the task would run beside it.
-//!
-//! Its record can also be old: the teardown can have ended long ago, and the worktree stayed, for
-//! example because it was locked. So it is looked for only until what it left is recorded.
+//! Its record can also be old, for example if the worktree stayed because it was locked. So it is
+//! looked for only until what it left is recorded.
 
 #[cfg(test)]
 mod tests;
@@ -14,9 +12,8 @@ use crate::records::store::EventStore;
 use crate::records::task::Task;
 use nook_protocol::event::{Event, ProcessGroupStarted};
 
-/// For a `task` that is not active. `None` if its teardown cannot run anymore.
+/// `None` if a teardown of the task cannot run anymore.
 pub(super) fn find(store: &EventStore, task: &Task) -> Result<Option<ProcessGroupStarted>, Error> {
-    // A task is closed only after its teardown.
     if task.state.is_closed() {
         return Ok(None);
     }
@@ -24,8 +21,7 @@ pub(super) fn find(store: &EventStore, task: &Task) -> Result<Option<ProcessGrou
     Ok(last_group(events.map(|recorded| recorded.event)))
 }
 
-/// `None` if the group that was started last was that of a run that has ended since, or what it
-/// left is recorded already.
+/// `None` if the run of the last group has ended since, or what it left is recorded.
 fn last_group(events: impl Iterator<Item = Event>) -> Option<ProcessGroupStarted> {
     let mut last = None;
     for event in events {

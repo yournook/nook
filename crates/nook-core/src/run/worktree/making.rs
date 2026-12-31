@@ -1,12 +1,9 @@
 //! Making the worktree of a task without holding up the project.
 //!
-//! `git worktree add` first makes the branch and an entry in the repository, which takes moments,
-//! and then writes the files. That can take long or hang, because of a filter such as Git LFS, a
-//! hook, or a network disk. Only the first part needs the [`ProjectLock`], so Nook lets Git do the
-//! two one after the other, as one [step](crate::run::git_step) of the task.
-//!
-//! Until all files are there, the worktree is locked, as Git itself does it. So whoever finds it
-//! later knows that it is only half made.
+//! `git worktree add` writes the files last. That can take long or hang, because of a filter such
+//! as Git LFS, a hook, or a network disk. Only the part before needs the [`ProjectLock`], so Nook
+//! lets Git do the two one after the other. Until all files are there, the worktree is locked, so
+//! whoever finds it later knows that it is only half made.
 
 use std::cell::Cell;
 use std::fs;
@@ -30,42 +27,34 @@ use crate::run::interruption::Interruption;
 use crate::system::error::describe;
 use crate::system::lock::ProjectLock;
 
-/// How long Git may write the files. Only the task itself waits for that, and a download of Git LFS
-/// can take long. What it has downloaded is there for the next try.
+/// A download of Git LFS can take long. What it has downloaded is there for the next try.
 pub(super) const FILES_LIMIT: Duration = Duration::from_hours(1);
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Making<'a> {
-    /// The lock file of the project.
     pub(crate) lock: &'a Path,
-    /// Any path inside the repository.
     pub(crate) repo: &'a Path,
     pub(crate) task: &'a Task,
     pub(crate) keeper: Keeper<'a>,
-    /// A stop of the task ends Git.
     pub(crate) interruption: &'a Interruption,
 }
 
-/// The locks under which a worktree is made, until somebody lets go of them.
+/// `None` once somebody has let go of the locks.
 type Locks = Mutex<Option<(ProjectLock, ProjectLock)>>;
 
 fn held(locks: &Locks) -> MutexGuard<'_, Option<(ProjectLock, ProjectLock)>> {
     locks.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// How a step failed.
 enum Failed {
-    /// Git ended by itself, and said why.
     Ended(Error),
-    /// It was stopped, for this reason.
     CutOff(Error),
     /// It may go on, or the daemon stops. The next run looks at what is there.
     Open(Error),
 }
 
 impl Making<'_> {
-    /// Makes the worktree at `commit`, together with the branch of the task if that `is_new`, and
-    /// lets go of `locks` before the files are written. If this fails, it removes what there is,
+    /// Lets go of `locks` before the files are written. If this fails, it removes what there is,
     /// unless nobody can do that now: then the next run
     /// [does](super::super::start::unrecorded::complete).
     ///
@@ -145,8 +134,7 @@ impl Making<'_> {
         Err(Failed::Ended(error))
     }
 
-    /// The caller holds the [`ProjectLock`]. Returns why there is no worktree, and what a person
-    /// has to do if something is left.
+    /// The caller holds the [`ProjectLock`].
     fn undo_after(&self, failed: Failed, new: Option<&str>) -> Error {
         let Self { repo, task, .. } = *self;
         let error = match failed {
@@ -174,8 +162,7 @@ impl Making<'_> {
     }
 }
 
-/// Removes the half-made worktree of `task`, in which nobody has worked. The caller holds the
-/// [`ProjectLock`], and no git makes it anymore.
+/// The caller holds the [`ProjectLock`], and no git makes the worktree of `task` anymore.
 pub(crate) fn undo(repo: &Path, task: &Task, keeper: Keeper<'_>) -> Result<(), Error> {
     let left = if is_listed(repo, &task.worktree)? {
         // Twice, because it is locked.

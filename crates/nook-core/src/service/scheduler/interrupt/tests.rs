@@ -19,7 +19,6 @@ async fn a_person_who_stops_a_task_does_not_wait_for_other_work_in_the_project()
         ("", "", true, None),
         (codex, "", false, Some(Unused::DidNothing)),
         (codex, "echo x > code", false, None),
-        // Nobody could look, so the next agent gets the text again.
         (codex, "echo x > code", true, Some(Unused::DidNothing)),
     ] {
         let home = TempHome::new();
@@ -110,7 +109,6 @@ async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there(
     assert_eq!(store.events(id).unwrap(), events);
 }
 
-/// The start of a run can be a conflict, so the task waits again before that run lets go.
 #[tokio::test]
 async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
     let app = App::new(DO_NOTHING);
@@ -127,8 +125,7 @@ async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
     assert!(!interruption.is_requested());
 }
 
-/// A task whose worktree is being made, while a filter hangs, such as Git LFS that waits for a
-/// server. It hangs only once.
+/// The filter hangs once while the worktree is made, like Git LFS that waits for a server.
 async fn with_a_filter_that_hangs(app: &App) -> TaskId {
     let [hangs, hung, filter] = ["hangs", "hung", "filter"].map(|name| app.home.path().join(name));
     let stays = run_until_stopped();
@@ -169,7 +166,6 @@ async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task
     assert!(app.end(id).await.worktree.join("code").exists());
 }
 
-/// No Git can remove it then, so that is left to the next run.
 #[tokio::test]
 async fn a_worktree_that_is_being_made_when_the_daemon_stops_is_no_failure_of_git() {
     let mut app = App::new(DO_NOTHING);
@@ -186,7 +182,6 @@ async fn a_worktree_that_is_being_made_when_the_daemon_stops_is_no_failure_of_gi
     assert!(app.end(id).await.worktree.join("code").exists());
 }
 
-/// nook cannot do the rest of a worktree, but one in which only a hook failed has everything.
 #[tokio::test]
 async fn a_worktree_stays_after_a_hook_that_fails_and_not_after_a_filter_that_fails() {
     let app = App::new(DO_NOTHING);
@@ -224,12 +219,10 @@ async fn a_worktree_stays_after_a_hook_that_fails_and_not_after_a_filter_that_fa
     let code = fs::read_to_string(task.worktree.join("code")).unwrap();
     assert_eq!(code, "x\n");
 
-    // It changes nothing.
     let task = again(task.id).await;
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
 }
 
-/// Until there is a branch, no other task can change the repository.
 #[tokio::test]
 async fn a_hook_that_hangs_before_there_is_a_branch_is_stopped_after_a_minute() {
     let app = App::new(DO_NOTHING);
@@ -254,6 +247,5 @@ async fn a_hook_that_hangs_before_there_is_a_branch_is_stopped_after_a_minute() 
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
     let says = "Git did not make the worktree in 1m, so nook stopped it";
     assert!(task.reason.contains(says), "{}", task.reason);
-    // There is no branch that a person would have to delete.
     assert!(!task.reason.contains("still there"), "{}", task.reason);
 }

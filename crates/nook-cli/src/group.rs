@@ -1,5 +1,3 @@
-//! `nook group`: put projects together in groups.
-
 use clap::Subcommand;
 use nook_client::text::one_line;
 use nook_client::{self as client, Address, Connection};

@@ -1,10 +1,6 @@
-//! What the steps of a task have left according to its records, and whether they can
-//! have left something that nobody can name.
-//!
-//! A step that left something that Nook could not find has recorded an empty list. That does not
-//! say what still needs the temporary files, and nothing that is found out later says it either.
-//! Only a start of the computer ends whatever it was. Each step records the boot in which it
-//! starts, so the records say in which one it left something.
+//! A step that left something that Nook could not find has recorded an empty list. Nothing that is
+//! found out later says what still needs the temporary files then. Only a start of the computer
+//! ends whatever it was, so each step records the boot in which it starts.
 
 use nook_protocol::event::{Event, LeftProcess};
 
@@ -17,8 +13,8 @@ use crate::system::left::stop::Owner;
 #[derive(Debug, Default)]
 pub(crate) struct RecordedLeft {
     pub(crate) processes: Vec<LeftProcess>,
-    /// The boots in which a step left something that cannot be told from other processes. `None` is
-    /// one that is not recorded.
+    /// The boots in which a step left something that Nook cannot name. `None` is one that is not
+    /// recorded.
     unknown_in: Vec<Option<String>>,
 }
 
@@ -48,8 +44,7 @@ impl RecordedLeft {
         found
     }
 
-    /// Whether something can still run in the current boot that a step left and that nobody can
-    /// name.
+    /// Whether something that nobody can name may still run in this boot.
     pub(crate) fn has_unknown_in_this_boot(&self) -> Result<bool, Error> {
         if self.unknown_in.is_empty() {
             return Ok(false);
@@ -58,7 +53,6 @@ impl RecordedLeft {
         Ok(self.is_unknown_in(&this))
     }
 
-    /// Whether something of this may still run. It was left by the steps of `task`.
     pub(crate) async fn may_still_run(self, task: &Task) -> Result<bool, Error> {
         if self.processes.is_empty() && self.unknown_in.is_empty() {
             return Ok(false);
@@ -66,7 +60,7 @@ impl RecordedLeft {
         if self.has_unknown_in_this_boot()? {
             return Ok(true);
         }
-        // Where a process works does not matter here.
+        // Where a process works does not matter.
         let dir = &task.worktree;
         let runs = Owner::new(Some(task.id), dir, dir, self.processes)
             .has_any()

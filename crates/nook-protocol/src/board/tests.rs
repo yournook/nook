@@ -18,7 +18,6 @@ fn numbered(id: u64, state: TaskState) -> Task {
     }
 }
 
-/// `task` with a pull request that is in `state` and has no other problem.
 fn with_pull_request(task: Task, state: PullRequestState) -> Task {
     let status = PullRequestStatus {
         state,

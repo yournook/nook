@@ -5,14 +5,11 @@ use super::{
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
 
-/// One of every request.
 fn sample_requests() -> Vec<Request> {
     let features = features().into_iter();
     features.flat_map(|(_, samples)| samples.requests).collect()
 }
 
-/// One of every response, with every kind of event, every outcome of a cleaning, and
-/// every error code.
 fn sample_responses() -> Vec<Response> {
     let features = features().into_iter();
     features

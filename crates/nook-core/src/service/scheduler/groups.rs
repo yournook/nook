@@ -1,5 +1,3 @@
-//! What a client changes in the groups of projects, and how every client hears of it.
-
 use tokio::sync::watch;
 
 use super::Scheduler;
@@ -17,8 +15,7 @@ pub struct ProjectsWatcher {
 }
 
 impl ProjectsWatcher {
-    /// The projects as they are now, and then each time that they were changed. A registry that
-    /// cannot be read is passed over: the requests about it say so.
+    /// A registry that cannot be read is passed over: the requests about it say so.
     pub(crate) async fn next(&mut self) -> ProjectList {
         loop {
             // It fails only if the sender is gone, which `self` has.

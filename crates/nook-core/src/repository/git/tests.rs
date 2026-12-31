@@ -10,11 +10,9 @@ use super::{GIT_LOCATION_VARS, Hooks, git, git_with_remote};
 use crate::repository::github::repository_of;
 use crate::system::environment::Environment;
 
-/// Set in the environment of the child of the test below.
 const CHILD: &str = "NOOK_GIT_OPTIONS_CHILD";
 
-/// An agent that works on Nook runs these tests with options that change where its Git
-/// pushes to, see `no_push`.
+/// An agent that works on Nook runs these tests with the options of `no_push`.
 #[test]
 fn the_options_of_an_agent_do_not_reach_the_repositories_of_the_tests() {
     if std::env::var_os(CHILD).is_some() {
@@ -74,7 +72,7 @@ fn a_failure_says_only_what_went_wrong() {
     );
 }
 
-/// Git prints it although no file here may be able to have this name.
+/// Git prints it although no file here may have this name.
 #[test]
 fn a_path_keeps_every_byte() {
     let home = TempHome::new();
@@ -87,8 +85,7 @@ fn a_path_keeps_every_byte() {
     assert_eq!(path, Path::new(".git").join(name));
 }
 
-/// The agent can write the commit graph, a cache in which Git looks up the parents of
-/// a commit.
+/// The agent can write the commit graph, a cache of the parents of each commit.
 #[test]
 fn commits_are_counted_without_the_cache() {
     let home = TempHome::new();
@@ -120,7 +117,7 @@ fn commits_are_counted_without_the_cache() {
     assert_eq!(git(repo.path(), count).text().unwrap(), "2\n");
 }
 
-/// The agent can write the file, which names other parents for a commit.
+/// The agent can write the file with the grafts.
 #[test]
 fn commits_are_counted_without_grafts() {
     let home = TempHome::new();

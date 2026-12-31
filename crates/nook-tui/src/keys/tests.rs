@@ -24,11 +24,10 @@ use ratatui::layout::Position;
 mod second_key;
 
 const SIZE: (u16, u16) = (120, 34);
-/// Wide enough that no button is left out.
+/// No button is left out.
 const LARGE: (u16, u16) = (300, 50);
 
-/// The settings of a file with these lines about all windows, and maybe tables after them. None of
-/// them is wrong.
+/// The `lines` are about all windows, and maybe tables come after them. None of them is wrong.
 fn with_lines(lines: &str) -> InUse {
     let file = Look::Text(format!("[keys.board]\n{lines}\n"));
     let (settings, wrong) = InUse::begin(&file);
@@ -36,8 +35,7 @@ fn with_lines(lines: &str) -> InUse {
     settings
 }
 
-/// Lets the file say `lines` about the keys of all windows, or what a table of `lines` is for,
-/// without a word about it.
+/// The `lines` are about the keys of all windows, or are a table of their own.
 fn set(app: &mut App, lines: &str) {
     // A table can be there only once.
     let own = lines.strip_prefix("[keys.board]\n");
@@ -48,12 +46,11 @@ fn keys(lines: &str) -> Keys {
     with_lines(lines).keys().clone()
 }
 
-/// What a person has after they saved the file with this text.
 fn save(app: &mut App, text: &str) {
     app.settings_changed(&Look::Text(text.to_owned()));
 }
 
-/// Each action has a key that is not the default one of any.
+/// None of these keys is the default one of an action.
 fn all_other() -> String {
     let alt = ('a'..='z')
         .chain('0'..='9')
@@ -68,14 +65,13 @@ fn all_other() -> String {
     lines.join("\n")
 }
 
-/// Every line that takes the keys of an action away.
+/// Every action loses its keys.
 fn none() -> String {
     let lines = KeyAction::ALL.iter();
     let lines: Vec<_> = lines.map(|it| format!("{} = []", it.verb())).collect();
     lines.join("\n")
 }
 
-/// Every screen that has keys of the board, in the states in which they do something.
 fn everywhere() -> Vec<(String, App)> {
     let made = screens(SIZE).into_iter();
     let made = made.filter(|(name, _)| !name.ends_with(" l") || name == "details failed l");
@@ -134,7 +130,6 @@ fn everywhere() -> Vec<(String, App)> {
     all
 }
 
-/// The board with a task that a person decides about.
 fn board() -> App {
     let tasks = [(1, TaskState::NeedsReview), (2, TaskState::NeedsReview)];
     let tasks = tasks.map(|(id, state)| task(id, state, "why", 60));
@@ -150,7 +145,7 @@ fn board() -> App {
 fn seen(app: &App) -> String {
     let mut app = app.clone();
     set(&mut app, "");
-    // The row that waits for a second key names the first one, which is another one then.
+    // The row that waits for a second key names the first one.
     let waits = matches!(app.bottom, Bottom::Waits(_));
     if waits {
         app.bottom = Bottom::Keys;
@@ -161,7 +156,6 @@ fn seen(app: &App) -> String {
     format!("{screen}\n{chosen:?} {pane:?} {asks} {waits} {}", app.leave)
 }
 
-/// Presses the first default of `action`, which can be two keys.
 fn press_default(app: &mut App, action: KeyAction) {
     for event in events_of(Keys::default().of(action)[0]) {
         press(app, event);
@@ -171,7 +165,6 @@ fn press_default(app: &mut App, action: KeyAction) {
 /// `docs/terminal-ui/keys.md#where-they-count`
 #[test]
 fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_screen() {
-    // Each kind of screen has a thread of its own.
     let mut kinds: BTreeMap<String, Vec<(String, App)>> = BTreeMap::new();
     for (name, app) in everywhere() {
         let kind = format!("{:?}", app.screen().unwrap());
@@ -186,7 +179,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
             for &action in KeyAction::ALL.iter().filter(|it| it.works(here)) {
                 let told = format!("{name}: {}", action.verb());
                 if TalkTo::has(Some(&app.who_is_there()), action) == Some(false) {
-                    // Only a single key says that nobody is there. The row after `talk` shows it.
+                    // Only a single key says that nobody is there.
                     continue;
                 }
                 // Each window has it from its own table.
@@ -237,7 +230,6 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 }
                 press(&mut changed, f12);
                 assert_eq!(seen(&changed), expected, "{told}");
-                // The same with two keys, of which the first one does nothing yet.
                 if (here, action) != (Screen::Board, KeyAction::Talk) {
                     let mut two = app.clone();
                     line(&mut two, "\"f11 f12\"");
@@ -277,7 +269,6 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
     has_all_but_what_another_entry_does(&listed);
 }
 
-/// Each screen with each of its actions that is not in `found`.
 fn missing_in(found: &BTreeSet<String>) -> Vec<String> {
     let screens = [
         Screen::Board,
@@ -310,8 +301,8 @@ fn has_all_but_what_another_entry_does(listed: &BTreeSet<String>) {
         let verb = pair.split_once(' ').unwrap().1;
         assert!(listed.iter().any(|it| it.ends_with(&format!(" {verb}"))));
     }
-    // The list itself is not in the list. To leave is another entry then, which has a key. The
-    // rest does the same as an entry that is there: `back`, `talk`, or `open`.
+    // The list itself is not in the list, and to leave is another entry then. The rest does the
+    // same as an entry that is there: `back`, `talk`, or `open`.
     let expected = [
         "Board menu",
         "Board leave",
@@ -333,7 +324,6 @@ fn has_all_but_what_another_entry_does(listed: &BTreeSet<String>) {
     assert_eq!(others, expected);
 }
 
-/// The keys that a text names, if they are not words too.
 fn names_a_key(word: &str) -> bool {
     static NAMES: LazyLock<BTreeSet<String>> = LazyLock::new(|| {
         let keys = Keys::default();
@@ -368,7 +358,6 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                     assert!(is_own(*key), "{name}: {key:?}\n{shown}");
                 }
             }
-            // What stands at a line without a space is the rest of a word behind a window.
             // Here "A" is a word, and everywhere else it is a key.
             let articles = [
                 "A gate",
@@ -400,7 +389,7 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
     }
 }
 
-/// The literal texts in the code of this crate that is not for tests, with their files.
+/// With their files. The code for tests is left out.
 fn texts_of_the_code() -> Vec<(String, String)> {
     fn files(folder: &Path, all: &mut Vec<std::path::PathBuf>) {
         for entry in fs::read_dir(folder).unwrap() {
@@ -549,7 +538,6 @@ fn what_a_terminal_sends_is_the_key_that_the_file_names() {
         if name.contains("ctrl+up") || name.contains("cmd") {
             continue;
         }
-        // A person who writes it into the file gets what this key does.
         let mut app = board();
         save(&mut app, &format!("[keys.board]\nopen = \"{name}\"\n"));
         press(&mut app, event);
@@ -626,7 +614,7 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     assert_eq!(fill(&in_lead.on(Window::Lead), text), "x, x, j k");
 }
 
-/// In a window without a task, only the command for its agent does not help.
+/// Only the command for the agent of a task does not help there.
 #[test]
 fn a_text_names_no_command_for_the_agent_of_a_task_where_there_is_no_task() {
     let without_both = keys("help = []\ntalk = []");
@@ -662,7 +650,6 @@ fn what_a_text_names_instead_of_a_key_is_a_command() {
     assert_eq!(found, 20);
 }
 
-/// `docs/terminal-ui/keys.md#change-the-keys`
 #[test]
 fn one_line_changes_one_key_and_every_place_names_it() {
     let mut app = board();
@@ -684,7 +671,6 @@ fn one_line_changes_one_key_and_every_place_names_it() {
 
     app.help = Some(Topic::Decisions);
     let help = screen(&mut app, SIZE);
-    // It is too long to stand beside its text.
     let mut rows = help
         .lines()
         .skip_while(|row| !row.contains("ctrl+y Approve"));
@@ -739,10 +725,8 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("y         Approve"), "{shown}");
     assert!(shown.contains("f2        What it all means"), "{shown}");
-    // The key that opened it closes it.
     press(&mut app, KeyCode::F(1));
     assert!(app.menu.is_none());
-    // The same is so for the help.
     press(&mut app, KeyCode::F(2));
     assert!(app.help.is_some());
     press(&mut app, KeyCode::Char('?'));
@@ -753,7 +737,6 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
     assert!(app.form.is_some());
 }
 
-/// Each button is where its text is, so that a click gets what a person sees.
 #[test]
 fn a_click_on_a_button_does_the_same_as_its_changed_key() {
     let mut app = board();
@@ -808,7 +791,7 @@ fn a_button_is_never_cut_in_its_key() {
 fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     let to_y = "[keys.board]\napprove = \"y\"\nleave = \"x\"\n";
 
-    // A dialog stays with what was written, and the key works after it.
+    // A dialog stays with what was written.
     let mut app = board();
     type_keys(&mut app, "rtoo long");
     save(&mut app, to_y);
@@ -820,7 +803,6 @@ fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     type_keys(&mut app, "y");
     assert!(app.form.is_some());
 
-    // The list of keys keeps what is chosen.
     let mut app = board();
     app.menu = Some(Press::Do(KeyAction::Approve));
     save(&mut app, to_y);
@@ -929,7 +911,6 @@ fn the_key_to_leave_is_pressed_twice_whichever_it_is() {
     }
 }
 
-/// What the page `topic` of the help says with these lines in the file, in one line.
 fn help(topic: Topic, lines: &str) -> String {
     let mut app = blank_app(Scheme::Plain);
     app.keyboard = Keyboard::Exact;
@@ -979,7 +960,7 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
     );
 }
 
-/// From the list of projects, whose keys are others than those of the board.
+/// The keys of the list of projects are others than those of the board.
 #[test]
 fn the_help_names_the_keys_of_the_window_that_a_text_is_about() {
     let says = |topic: Topic, lines: &str| {
@@ -1004,7 +985,7 @@ fn the_help_names_the_keys_of_the_window_that_a_text_is_about() {
     assert!(!without.contains(":talk"), "{without}");
 }
 
-/// The letters that are left belong to a dialog, and the text beside them says so.
+/// The letters that are left belong to a dialog.
 #[test]
 fn the_help_names_no_default_key_that_was_changed() {
     let keys = keys(&all_other());
@@ -1026,7 +1007,6 @@ fn the_help_names_no_default_key_that_was_changed() {
     }
 }
 
-/// The names of the entries that can be chosen, with their keys.
 fn chosen_from(app: &App) -> Vec<(String, String)> {
     let entries = app.sections().into_iter().flat_map(|it| it.entries);
     let entries = entries.filter(|it| it.key.is_some());
@@ -1068,7 +1048,6 @@ fn during_a_search_a_new_task_is_in_the_list_only_with_a_key_of_its_own() {
     }
 }
 
-/// What is said after something was done tells the keys that go on from there.
 #[test]
 fn a_message_names_the_keys_in_use() {
     let lines = "talk = \"f1\"\nclosed = \"f2\"\nfind = \"f3\"\n";
@@ -1099,7 +1078,7 @@ fn a_message_names_the_keys_in_use() {
     assert!(declined.ends_with(" :resume resumes it."), "{declined}");
 }
 
-/// The list of projects can have a key of its own for the lead, and `:talk` is never about one.
+/// The list of projects can have a key of its own for the lead.
 #[test]
 fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {
     let in_list = "talk = []\n[keys.projects]\ntalk = \"x\"";
@@ -1153,7 +1132,6 @@ fn what_a_conversation_offers_can_be_clicked_and_chosen() {
     press(&mut chosen, KeyCode::Enter);
     assert_eq!(chosen.form.unwrap().purpose, closes);
 
-    // What cannot be done yet says so, also with a click.
     app.press(Press::Do(KeyAction::Reject));
     assert!(matches!(app.bottom, Bottom::Wrong(_)), "{:?}", app.bottom);
 }
@@ -1170,7 +1148,6 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
         let last = last.split_whitespace().next_back().unwrap();
         assert!(says.contains(last), "{last}: {says}");
     }
-    // Without that room, it says so.
     let mut app = blank_app(Scheme::Plain);
     set(&mut app, &all_other());
     app.help = Some(Topic::Decisions);
@@ -1201,7 +1178,6 @@ fn the_key_of_the_help_closes_it_unless_it_does_something_there() {
     assert_eq!(app.help, Some(Topic::Columns));
 }
 
-/// The conversation with the agent says how to go on typing.
 #[test]
 fn the_terminal_of_an_agent_names_the_key_that_types() {
     for (lines, says) in [
@@ -1226,7 +1202,6 @@ fn the_terminal_of_an_agent_names_the_key_that_types() {
     }
 }
 
-/// This text is open while the file changes.
 #[test]
 fn the_text_about_another_task_names_the_key_in_use_at_once() {
     let mut app = related_details(Scheme::Plain, 5);
@@ -1244,7 +1219,6 @@ fn the_text_about_another_task_names_the_key_in_use_at_once() {
     assert!(shows(&mut app, "y") && !shows(&mut app, "enter"));
 }
 
-/// The conversation with an agent, or with the lead of a project, beside which the keys are Nook's.
 fn beside(window: Window) -> App {
     let mut app = if window == Window::Lead {
         let mut app = shop_board(Scheme::Plain, SIZE);
@@ -1290,7 +1264,6 @@ fn a_key_about_the_result_says_why_nothing_can_be_decided_while_the_agent_works(
     assert!(matches!(app.bottom, Bottom::Wrong(_)), "{:?}", app.bottom);
 }
 
-/// `window` with the keys, and nothing open above it.
 fn in_window(window: Window) -> App {
     let mut app = match window {
         Window::Board | Window::Details => board(),
@@ -1376,7 +1349,6 @@ fn a_line_of_a_window_wins_there_over_one_for_all() {
         type_keys(&mut app, &key.to_string());
         assert!(app.form.is_some(), "{window:?}");
     }
-    // The same key does something else in another window.
     let mut app = in_window(Window::Closed);
     set(&mut app, lines);
     type_keys(&mut app, "w");
@@ -1457,7 +1429,7 @@ fn a_changed_key_is_typed_in_a_field_and_a_button_is_not_pressed_behind_it() {
     assert!(!hits.iter().any(|(_, does)| matches!(does, Does::Action(_))));
 }
 
-/// Its key can be pressed only if it can be read, so the wheel is for what is behind it.
+/// The key of a button can be pressed only if it can be read.
 #[test]
 fn the_wheel_over_a_button_is_for_what_is_behind_it() {
     let app = &mut board();
@@ -1469,7 +1441,7 @@ fn the_wheel_over_a_button_is_for_what_is_behind_it() {
     assert!(!matches!(found, Some((_, Does::Action(_)))), "{found:?}");
 }
 
-/// The keys of the terminal UI alone win, and those of the GUI change nothing here.
+/// Those of the GUI change nothing here.
 #[test]
 fn only_the_tables_for_the_terminal_count() {
     let mut app = board();

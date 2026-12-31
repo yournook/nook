@@ -24,7 +24,6 @@ fn history(events: Vec<Event>) -> History {
     History::read(recorded(events))
 }
 
-/// The commit that a recheck after these events is of.
 fn commit(events: &[Event]) -> Result<String, String> {
     let history = history(events.to_vec());
     let found = verified(TaskId::new(1).unwrap(), &history);
@@ -170,7 +169,6 @@ fn a_recheck_with_more_time_goes_on_from_the_run_before() {
     ]);
     assert_eq!(history(all.clone()).goes_on_from, Some(2));
 
-    // After a stop of the daemon, every gate runs.
     all.push(changed(TaskState::Verifying, Trigger::ChecksRestarted));
     assert_eq!(history(all).goes_on_from, None);
 }
@@ -214,7 +212,6 @@ fn more_time_is_only_for_a_gate_that_ran_out_of_time_in_the_last_run() {
         why(&[limit("test", 60), limit("test", 120)]),
         refused("test", "it is named twice")
     );
-    // It ran out of time in run 1, but passed in the last run.
     let finished = "it did not run out of time in the last run";
     assert_eq!(why(&[limit("lint", 60)]), refused("lint", finished));
     assert_eq!(why(&[limit("e2e", 60)]), refused("e2e", finished));
@@ -237,7 +234,6 @@ fn a_task_needs_a_commit_and_the_changes_that_were_recorded() {
     }
 }
 
-/// The start of a conversation about a task that failed.
 fn talk() -> Event {
     let change = StateChanged::new(TaskState::Failed, Trigger::Talk, "test".to_owned());
     Event::StateChanged(change.unwrap().with_retry(Retry {

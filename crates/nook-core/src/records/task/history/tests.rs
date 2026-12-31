@@ -36,7 +36,7 @@ fn changed(from: TaskState, trigger: Trigger) -> StateChanged {
     StateChanged::new(from, trigger, "test".to_owned()).unwrap()
 }
 
-/// The end of the check `name`. No exit code means that a signal killed it.
+/// No exit code means that a signal killed it.
 fn ended(name: &str, outcome: CheckOutcome, exit_code: Option<i32>) -> Event {
     Event::CheckResult(CheckResult {
         name: name.to_owned(),
@@ -56,8 +56,8 @@ fn group(pgid: u32) -> ProcessGroupStarted {
     ProcessGroupStarted::new(leader, "a boot".to_owned())
 }
 
-/// After a while, the ID of the group of an earlier run can be that of another program, which
-/// nobody may stop or wait for. A task whose step could not be stopped is an Error.
+/// The ID of an earlier group can be that of another program, which nobody may stop. A task whose
+/// step could not be stopped is an Error.
 #[test]
 fn a_process_group_is_known_until_its_step_has_ended_or_after_an_error_until_the_next_run() {
     let find = |events: &[Event]| history(events.to_vec()).process_group;
@@ -83,8 +83,7 @@ fn a_process_group_is_known_until_its_step_has_ended_or_after_an_error_until_the
     assert_eq!(find(&events), None);
 }
 
-/// Whatever the run before a conversation left can still run after that, if nothing happened in
-/// it.
+/// What the run before left can still run.
 #[test]
 fn a_process_group_is_known_again_after_a_conversation_in_which_nothing_happened() {
     let failed = changed(TaskState::Preparing, Trigger::PreparationFailed);
@@ -102,7 +101,6 @@ fn a_process_group_is_known_again_after_a_conversation_in_which_nothing_happened
         events.push(Event::StateChanged(StateChanged::back_to(failed.clone())));
 
         assert_eq!(find(&events), Some(group(7)));
-        // Something happened in this one.
         let end = changed(TaskState::Running, Trigger::AgentFailed);
         ended.push(Event::StateChanged(end));
         assert_eq!(find(&ended), Some(group(pgid)));
@@ -138,7 +136,6 @@ fn only_the_last_check_that_ended_before_a_stop_can_have_been_killed_by_it() {
     // One that did not run after it says nothing about when the signal came.
     let events = vec![killed("a"), taken("b"), restart()];
     assert_eq!(compared(events), ["b"]);
-    // Nook or the check itself ended these.
     for last in [ended("a", TimedOut, None), ended("a", Failed, Some(143))] {
         assert_eq!(compared(vec![last, restart()]), ["a"]);
     }
@@ -186,7 +183,6 @@ fn why_a_run_and_its_checks_began_by_themselves_is_known_until_the_next_run() {
     retried.push(by_itself(false));
     let why = "nook retried the task by itself after: checks failed";
     assert_eq!(state(&retried), (0, vec![why.to_owned()]));
-    // The user asked for this one.
     let recheck = changed(TaskState::Failed, Trigger::Recheck);
     events.push(Event::StateChanged(recheck));
     assert_eq!(state(&events), (0, vec![]));
@@ -209,7 +205,6 @@ fn a_run_after_a_limit_says_why_it_is_not_in_the_conversation_of_before() {
     for (resumes, gone, expected) in [
         (true, None, &[resumed][..]),
         (true, Some("it is gone"), &[resumed, lost]),
-        // The reason of the change says all of it.
         (false, None, &[anew]),
     ] {
         let stop = because(TaskState::Running, Trigger::AgentFailed, "usage limit");
@@ -222,7 +217,6 @@ fn a_run_after_a_limit_says_why_it_is_not_in_the_conversation_of_before() {
         ];
         assert_eq!(history(events.clone()).began_again(), expected);
 
-        // The checks begin again after all that.
         let restart = because(TaskState::Verifying, Trigger::ChecksRestarted, "a crash");
         events.push(Event::StateChanged(restart));
         let with_checks: Vec<_> = expected.iter().copied().chain(["a crash"]).collect();
@@ -250,8 +244,7 @@ fn only_the_first_pull_request_after_a_closed_one_needs_no_new_answer() {
     assert!(!history(events).replaces_closed);
 }
 
-/// The branch can turn out to have any of them in a later run, but only the run that
-/// prepared an update brings it in.
+/// The branch can have any of the updates in a later run.
 #[test]
 fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
     let at = |start: &str| BuiltOn {
@@ -283,7 +276,7 @@ fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
     assert!(after.update.is_none());
 }
 
-/// A person merges the commit that GitHub shows, and never the one that Nook made on top of it.
+/// A person merges the commit that GitHub shows.
 #[test]
 fn a_conflict_with_the_base_branch_is_solved_by_a_merge_of_either_commit() {
     let at = |start: &str| BuiltOn {
@@ -299,14 +292,12 @@ fn a_conflict_with_the_base_branch_is_solved_by_a_merge_of_either_commit() {
         }));
         history(vec![conflicted]).offered
     };
-    // The last one counts if the branch has both.
     assert_eq!(offered("made", Some("main")), ["c0de", "made"].map(at));
     assert_eq!(offered("c0de", Some("main")), [at("c0de")]);
-    // An earlier task can have more than that.
     assert_eq!(offered("made", None), [at("made")]);
 }
 
-/// The branch can be at any of them if a run was cut short, and only Nook made them.
+/// The branch can be at any of the merges if a run was cut short.
 #[test]
 fn the_merges_of_the_base_branch_are_known_until_what_the_branch_has_is_recorded() {
     let prepared = |merged: &str, base: Option<&str>| {
@@ -319,7 +310,6 @@ fn the_merges_of_the_base_branch_are_known_until_what_the_branch_has_is_recorded
     };
     let mut events = vec![
         prepared("one", Some("main")),
-        // Somebody asked for this one.
         prepared("two", None),
         prepared("three", Some("main")),
     ];
@@ -328,7 +318,6 @@ fn the_merges_of_the_base_branch_are_known_until_what_the_branch_has_is_recorded
     assert_eq!(history(events).base_merges, [""; 0]);
 }
 
-/// The details name the tasks next to the commit.
 #[test]
 fn the_start_and_the_tasks_that_it_has_change_together() {
     let created = Event::WorktreeCreated(WorktreeCreated {
@@ -364,8 +353,8 @@ fn the_forbidden_commands_are_those_that_were_recorded_for_the_last_run() {
     assert_eq!(history(events).forbidden(), expected);
 }
 
-/// The proofs in `formal/` take this for granted, because the transition table does not
-/// say it. `docs/task-model.md#the-rules-of-a-single-task` does.
+/// The proofs in `formal/` take this for granted, and
+/// `docs/task-model.md#the-rules-of-a-single-task` says it.
 #[test]
 fn only_a_run_that_began_from_passed_and_resumes_nothing_passes_without_a_change() {
     let mut starts = 0;
@@ -396,8 +385,8 @@ fn only_a_run_that_began_from_passed_and_resumes_nothing_passes_without_a_change
     assert_ne!(starts, 0);
 }
 
-/// The proofs take this for granted too. Protects `docs/task-model.md#tasks-that-run-again`,
-/// "A resumed Passed task gives up its verdict."
+/// The proofs take this for granted. Protects `docs/task-model.md#tasks-that-run-again`, "A resumed
+/// Passed task gives up its verdict."
 #[test]
 fn an_untouched_conversation_goes_back_but_not_to_passed_if_it_was_resumed() {
     let back = |ended: Trigger, again: Option<Trigger>| {
@@ -430,7 +419,6 @@ fn said(session: &str) -> Event {
     })
 }
 
-/// A run that begins with `trigger`, in which the user writes `prompt`.
 fn again(from: TaskState, trigger: Trigger, prompt: Option<&str>) -> Event {
     let mut change = changed(from, trigger);
     change.retry = Some(Retry {
@@ -469,7 +457,6 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
     let talk = || again(error, Trigger::Talk, None);
     for (then, session, goes_on) in [
         (vec![], Some("b"), false),
-        // The agent of the retry has not started, so the one before is still the last.
         (vec![retry()], Some("b"), false),
         (vec![retry(), ready()], None, false),
         (vec![retry(), ready(), said("c"), fails()], Some("c"), false),
@@ -485,7 +472,6 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
         (vec![talk()], None, false),
         (vec![talk(), said("c"), fails()], Some("c"), false),
         (vec![talk(), said("c"), nothing_happened], Some("b"), false),
-        // The checks run after it, because of something else or because something happened.
         (
             vec![talk(), said("c"), ends(succeeded, did_nothing)],
             Some("b"),
@@ -497,7 +483,6 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
             Some("c"),
             false,
         ),
-        // Nobody knows whether it began.
         (
             vec![talk(), said("c"), ends(Trigger::AgentFailed, did_nothing)],
             Some("c"),
@@ -656,7 +641,6 @@ fn an_agent_that_goes_on_by_itself_does_not_keep_the_commit_from_before() {
         (TaskState::Error, Trigger::ConditionMet, false),
         (TaskState::Error, Trigger::ConditionMetAtLimit, false),
         (TaskState::Failed, Trigger::AutoRetry, false),
-        // No agent runs in it.
         (TaskState::Failed, Trigger::Recheck, true),
     ] {
         let again = Event::StateChanged(changed(from, trigger));
@@ -739,7 +723,6 @@ fn a_run_has_the_last_operations_that_were_refused_in_order() {
     assert_eq!(last_refused(LAST_REFUSED + 2), last);
 }
 
-/// A kind of agent that cannot tell what it does.
 #[derive(Debug)]
 struct Mute;
 
@@ -813,13 +796,11 @@ fn each_run_says_whether_nook_hears_of_the_operations_and_if_not_why() {
         *expected.last_mut().unwrap() = source;
         assert_eq!(sources(&events), expected, "{agent}");
     }
-    // Another kind in the settings for a recheck says nothing about the agent before it.
     let recheck = changed(TaskState::Failed, Trigger::Recheck);
     events.push(Event::StateChanged(recheck));
     events.push(Event::ConfigRecorded(sample_config()));
     assert_eq!(sources(&events), expected);
 
-    // A conversation starts at once, and its settings are recorded then.
     events.push(retry(Trigger::Talk, TaskState::Running, "asks"));
     events.push(configured.clone());
     expected.push(Hook);
@@ -831,7 +812,6 @@ fn each_run_says_whether_nook_hears_of_the_operations_and_if_not_why() {
     *expected.last_mut().unwrap() = Unheard;
     assert_eq!(sources(&events), expected);
 
-    // Its checks begin again in the same run, and the settings are recorded for them.
     for (from, trigger) in [
         (TaskState::Running, Trigger::AgentSucceeded),
         (TaskState::Verifying, Trigger::ChecksRestarted),
@@ -871,7 +851,6 @@ fn a_run_has_an_account_once_its_agent_has_started_if_its_kind_has_any() {
     for (kind, command, has_one) in [
         (kind("claude-code"), "wrapper", true),
         (kind("codex"), "codex", true),
-        // It is known by its command.
         (None, "claude", true),
         (kind("opencode"), "opencode", true),
         (None, "wrapper", false),
@@ -905,7 +884,6 @@ fn step(from: TaskState, trigger: Trigger) -> Event {
     Event::StateChanged(changed(from, trigger))
 }
 
-/// A task whose agent runs.
 fn runs() -> Vec<Event> {
     let created = TaskCreated {
         agent: Some("claude".to_owned()),
@@ -922,8 +900,6 @@ fn started(pgid: u32) -> Event {
     Event::ProcessGroupStarted(group(pgid))
 }
 
-/// Whoever rejected the task did not know what came after that. A conversation without a word brings
-/// the rejection back, and is none.
 #[test]
 fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
     use TaskState::{Failed, NeedsReview, Preparing, Running, Verifying};
@@ -947,7 +923,6 @@ fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
         step(Running, Trigger::AgentSucceeded),
         step(Verifying, Trigger::SignalsFound),
         Event::StateChanged(StateChanged::decided(NeedsReview, rejected.clone()).unwrap()),
-        // The user resumes the task.
         again(Failed, Trigger::Resume, None),
         step(Preparing, Trigger::PreparationSucceeded),
         started(8),
@@ -1009,8 +984,7 @@ fn an_agent_that_was_not_heard_needs_no_look_if_nothing_happened_in_its_run() {
     assert_eq!(runs(&events), [1, 3]);
 }
 
-/// What says that Nook does not ask again is recorded. So another daemon knows it too, and a retry
-/// by Nook itself does not ask, but whatever a person begins does.
+/// That Nook has asked is recorded, so another daemon does not ask again either.
 #[test]
 fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run() {
     use TaskState::{Error, Running, Verifying};
@@ -1047,7 +1021,6 @@ fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run
         (&not_asked, vec![], false, false),
         (&not_asked, vec![fails(), retry()], false, false),
         (&asked, vec![], true, true),
-        // It is still the run in which it was asked, however that ends.
         (&asked, vec![fails()], true, true),
         (&asked, vec![taken()], true, true),
         (&asked, vec![fails(), retry()], false, true),
@@ -1064,21 +1037,18 @@ fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run
             true,
         ),
         (&asked, vec![fails(), by_person], false, false),
-        // It solved that one, so what a retry after a gate conflicts with is another one.
         (
             &asked,
             vec![succeeds(), taken(), no_gate(), retry()],
             false,
             false,
         ),
-        // It took in newer changes of an earlier task, and the base branch still conflicts.
         (
             &asked,
             vec![succeeds(), taken(), conflict(false), no_gate(), retry()],
             false,
             true,
         ),
-        // The branch has the merge, but not solved.
         (
             &asked,
             vec![succeeds(), taken(), conflict(true), no_gate(), retry()],
@@ -1140,7 +1110,6 @@ fn an_agent_that_was_to_solve_a_conflict_got_the_text_only_if_it_was_heard_or_it
     }
 }
 
-/// The start of before is no newer one.
 #[test]
 fn a_merge_that_the_branch_has_without_being_solved_is_not_offered_again() {
     let conflict = UpdateConflict {
@@ -1178,7 +1147,6 @@ fn the_work_of_an_agent_can_be_in_a_worktree_until_that_is_removed() {
         (TaskState::Preparing, Trigger::PreparationFailed, false),
         (TaskState::Preparing, Trigger::PreparationSucceeded, true),
         (TaskState::Running, Trigger::AgentFailed, true),
-        // Another preparation, which was cut short.
         (TaskState::Preparing, Trigger::PreparationFailed, true),
         (TaskState::Preparing, Trigger::PreparationSucceeded, true),
         (TaskState::Error, Trigger::Drop, false),

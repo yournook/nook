@@ -1,5 +1,3 @@
-//! Tasks whose pull request was closed without a merge.
-
 use std::time::Duration;
 
 use nook_protocol::dependency::Holder;
@@ -12,7 +10,7 @@ use super::*;
 use crate::app::App;
 use crate::theme::Scheme;
 
-/// Task 12 from the issue 47, whose pull request was closed. Nobody has decided.
+/// Nobody has decided about the closed pull request.
 fn closed_task() -> Task {
     Task {
         prompt: Some("Delete accounts never confirmed".to_owned()),
@@ -22,7 +20,6 @@ fn closed_task() -> Task {
     }
 }
 
-/// Like [`closed_task`], but Nook wanted to retry the task, which was queued for a slot.
 pub(crate) fn queued_and_closed() -> Task {
     let mut retries = serde_json::to_value(failed_with_retries(1, None).retries).unwrap();
     retries["began_last"] = true.into();
@@ -37,7 +34,6 @@ pub(crate) fn queued_and_closed() -> Task {
     }
 }
 
-/// Like [`queued_and_closed`], but it waited for task 2, which runs.
 pub(crate) fn waiting_and_closed() -> Task {
     let queued = queued_and_closed();
     Task {
@@ -90,8 +86,7 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     ]
 }
 
-/// Tells the app which merged tasks could not be closed, and why.
-/// `state_event` is the one of the state that they had.
+/// `state_event` is the one of the state that the tasks had.
 pub(crate) fn tell_not_closed(app: &mut App, state_event: u64, tasks: &[(u64, Option<&str>)]) {
     let tasks = tasks.iter().map(|&(task, why)| TaskNotClosed {
         task: id(task),

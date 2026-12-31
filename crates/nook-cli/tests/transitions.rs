@@ -1,13 +1,9 @@
-//! Tests that cause every transition of the task state machine, through the
-//! `nook` binary and the daemon that it starts.
+//! Tests that cause every transition of the task state machine.
 //!
-//! [`CAUSED_BY`] names the test that causes each row of the transition table,
-//! and `every_transition_is_caused_by_a_test` fails if a row has none and
-//! [`CAUSED_BY_NOTHING`] does not say that nothing can cause it yet. Each
-//! test asserts the final state and reason with `nook status --json`, and
-//! [`Project::assert_caused`] compares its rows with the recorded events.
-//!
-//! The last tests make the event store refuse a transition for a while.
+//! [`CAUSED_BY`] names the test for each row of the transition table, and
+//! `every_transition_is_caused_by_a_test` fails if a row is neither there nor in
+//! [`CAUSED_BY_NOTHING`]. [`Project::assert_caused`] compares the rows of a test with the recorded
+//! events.
 
 mod common;
 
@@ -36,8 +32,7 @@ use nook_test_support::{
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
 
-/// A row of the transition table, how the recorded reason starts, and the test
-/// in this file that causes it.
+/// The last two are how the recorded reason starts, and the test in this file that causes the row.
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
@@ -125,8 +120,8 @@ const CAUSED_BY: [Row; 81] = [
     (Some(Running), Trigger::SolvingFailed, "Claude Code does not know its last conversation anymore", "the_agent_is_asked_to_solve_a_conflict_before_the_gates"),
 ];
 
-/// The rows that nothing in Nook causes yet. Whoever makes something cause one moves it to
-/// [`CAUSED_BY`], with the test.
+/// Nothing in Nook causes these rows yet. Whoever makes something cause one moves it to
+/// [`CAUSED_BY`].
 #[rustfmt::skip]
 const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 8] = [
     (Some(Failed), Trigger::AutoRetry),
@@ -139,11 +134,9 @@ const CAUSED_BY_NOTHING: [(Option<TaskState>, Trigger); 8] = [
     (Some(Queued), Trigger::ResourcesLow),
 ];
 
-/// A check that passes.
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
-/// An agent, or a setup or check command, that creates `ready` in the worktree
-/// and then waits with a background process until both are killed.
+/// Creates `ready` in the worktree and then waits with a background process until both are killed.
 fn waiting() -> FakeAgent {
     let never = || Step::WaitForFile(PathBuf::from("never"));
     FakeAgent::new()
@@ -153,15 +146,14 @@ fn waiting() -> FakeAgent {
 }
 
 impl Project {
-    /// `config` continues the `[[agent]]` entry of `nook.toml`. `{waiting}` in it
-    /// is the path of a [`waiting`] script.
+    /// In `config`, which continues the `[[agent]]` entry, `{waiting}` is the path of a [`waiting`]
+    /// script.
     fn new(agent: &FakeAgent, config: &str) -> Self {
         let home = TempHome::new();
         let agent = agent.write_to(home.path());
         Self::with_command(home, agent.path(), config)
     }
 
-    /// The agent runs `command`.
     fn with_command(home: TempHome, command: &Path, config: &str) -> Self {
         let _ = waiting().write_to(&home.path().join("waiting"));
         let config = config.replace("{waiting}", "{home}/waiting/agent.sh");
@@ -185,7 +177,6 @@ command = \"{}\"
         command
     }
 
-    /// The state and the reason that `nook status <id> --json` prints.
     #[track_caller]
     fn status(&self, id: u64) -> (String, String) {
         let output = self.nook(&["status", &id.to_string(), "--json"], 0);
@@ -203,7 +194,6 @@ command = \"{}\"
         assert_eq!(self.status(id), expected, "task {id}");
     }
 
-    /// Records that task `id` has `number` as its pull request, with the last commit.
     fn record_pull_request(&self, id: u64, number: u64) {
         let pull_request = PullRequest {
             number,
@@ -217,7 +207,6 @@ command = \"{}\"
         recorded.expect("it should be recorded");
     }
 
-    /// Confirms everything that is wrong with task `id`, and returns its state then.
     #[track_caller]
     fn fix(&self, id: u64) -> TaskState {
         let (project, task) = (project(), TaskId::new(id).expect("it is not 0"));
@@ -243,7 +232,6 @@ command = \"{}\"
         report.state
     }
 
-    /// Waits until a process of task `id` has created `ready` in its worktree.
     fn wait_until_ready(&self, id: u64) {
         let ready = self.worktree(id).join("ready");
         wait_until(LONG, || {
@@ -256,7 +244,6 @@ command = \"{}\"
         });
     }
 
-    /// Every event of every task.
     fn all_events(&self) -> Vec<Event> {
         let store = self.store();
         let tasks = store.tasks().expect("the tasks should be read");
@@ -267,7 +254,6 @@ command = \"{}\"
             .collect()
     }
 
-    /// The process groups that were started, in order.
     fn all_process_groups(&self) -> Vec<u32> {
         let started = |event| match event {
             Event::ProcessGroupStarted(started) => Some(started.pgid),
@@ -276,7 +262,6 @@ command = \"{}\"
         self.all_events().into_iter().filter_map(started).collect()
     }
 
-    /// Asserts that no process that nook started is left.
     #[track_caller]
     fn assert_none_left(&self) {
         let groups = self.all_process_groups();
@@ -286,8 +271,6 @@ command = \"{}\"
         }
     }
 
-    /// Asserts that the events hold every row of [`CAUSED_BY`] that names
-    /// `test`.
     #[track_caller]
     fn assert_caused(&self, test: &str) {
         let recorded: Vec<(Option<TaskState>, TaskState, String)> = self
@@ -452,7 +435,6 @@ fn a_task_that_changed_nothing_needs_review() {
     let expected = serde_json::json!([{ "kind": "nothing_changed", "detail": detail }]);
     assert_eq!(signals(), expected);
 
-    // The next daemon finds the task as it was.
     let daemon = pid_in_lock(&fixture.home).expect("a daemon should run");
     fixture.kill_daemon();
     fixture.assert_status(1, NeedsReview, &detail);
@@ -547,7 +529,6 @@ fn a_task_that_needs_review_is_rejected() {
         })
     );
     assert_eq!(details["signals"].as_array().map(Vec::len), Some(1));
-    // A rejected task keeps its worktree and branch.
     assert!(fixture.worktree(1).is_dir());
     fixture.repo.git(&["rev-parse", "--verify", "nook/1"]);
     fixture.assert_caused("a_task_that_needs_review_is_rejected");
@@ -728,8 +709,7 @@ fn retries_wait_for_a_slot() {
     fixture.assert_caused("retries_wait_for_a_slot");
 }
 
-/// The project with a Claude Code that changes something in each run. Task 2 fails, 3 needs
-/// review, and the setup of each task from number `waits` on keeps the slot.
+/// Task 2 fails, 3 needs review, and the setup of each task from number `waits` on keeps the slot.
 fn with_claude_code(waits: u64) -> (Project, FakeCli) {
     let home = TempHome::new();
     let claude = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
@@ -860,8 +840,7 @@ fn the_agent_is_asked_to_solve_a_conflict_before_the_gates() {
 
 #[test]
 fn tasks_are_fixed_or_wait_for_a_slot() {
-    // Task 2 fails, and 3 keeps the only slot. The agent does the same again, which
-    // changes nothing.
+    // Task 2 fails, and 3 keeps the only slot.
     let config = r#"args = ["{prompt}"]
 [worktree]
 setup = 'test $NOOK_TASK_ID != 3 || exec {waiting}'
@@ -932,7 +911,6 @@ fn every_stopped_task_is_talked_about() {
         fixture.wait_for_state(id, state.as_str());
     }
 
-    // The user writes something, and the agent changes nothing.
     let task = start(5);
     let asks = fixture.path("asks");
     wait_until(LONG, || asks.exists().then_some(()).ok_or("no agent yet"));
@@ -1171,7 +1149,6 @@ fn tasks_that_conflict_keep_another_from_starting() {
                  nook task drop 3                  gives the task up, and keeps its branch\n";
     assert!(details.contains(helps), "{details}");
 
-    // Another change does not solve it.
     let changed = shown(&["task", "change", "3", "--priority", "urgent"]);
     assert_eq!(
         changed,
@@ -1282,8 +1259,7 @@ command = "test $NOOK_TASK_ID != 3"
     fixture.assert_caused("tasks_get_the_new_changes_of_an_earlier_one");
 }
 
-/// Starts a task and returns the `nook run --wait` that waits for it, once a
-/// [`waiting`] script runs in `state`.
+/// Returns the `nook run --wait` once a [`waiting`] script runs in `state`.
 fn run_until_waiting(fixture: &Project, state: TaskState) -> Child {
     let nook = fixture
         .piped(&["run", "a prompt", "--wait"])
@@ -1307,7 +1283,6 @@ const SETUP_WAITS: &str = "[worktree]\nsetup = \"{waiting}\"\n\
                            [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 const CHECK_WAITS: &str = "[[gate]]\nname = \"test\"\ncommand = \"{waiting}\"\n";
 
-/// Interrupts `nook run --wait` while the task is in `state`.
 fn assert_interrupted(test: &str, agent: &FakeAgent, config: &str, state: TaskState, reason: &str) {
     let fixture = Project::new(agent, config);
     let nook = run_until_waiting(&fixture, state);
@@ -1357,8 +1332,7 @@ fn a_check_is_interrupted() {
     );
 }
 
-/// Kills the daemon while the task is in `state`. The next command starts a
-/// new daemon, which recovers the task.
+/// The next command starts a new daemon, which recovers the task.
 fn assert_recovered(test: &str, agent: &FakeAgent, config: &str, state: TaskState) {
     let fixture = Project::new(agent, config);
     let nook = run_until_waiting(&fixture, state);
@@ -1398,7 +1372,7 @@ fn the_daemon_crashes_while_the_agent_runs() {
     );
 }
 
-/// A project whose check passes once there is a file at the path that is returned too.
+/// The check passes once there is a file at the returned path.
 fn check_waits_for_a_file() -> (Project, PathBuf) {
     let home = TempHome::new();
     let go = home.path().join("go");
@@ -1410,7 +1384,6 @@ fn check_waits_for_a_file() -> (Project, PathBuf) {
     (Project::with_command(home, agent.path(), &config), go)
 }
 
-/// Starts task 1 and kills the daemon during its check.
 fn kill_during_the_check(fixture: &Project) {
     let nook = run_until_waiting(fixture, Verifying);
     fixture.kill_daemon();
@@ -1452,8 +1425,6 @@ fn the_daemon_crashes_during_a_check_and_the_commit_is_gone() {
     fixture.assert_caused("the_daemon_crashes_during_a_check_and_the_commit_is_gone");
 }
 
-/// Makes the event store of the project refuse every transition from a state
-/// until [`Refusal::end`].
 struct Refusal(rusqlite::Connection);
 
 impl Refusal {
@@ -1480,7 +1451,6 @@ impl Refusal {
     }
 }
 
-/// Waits until the daemon has logged `message`.
 fn wait_for_log(fixture: &Project, message: &str) {
     let path = fixture.nook_dir().daemon_log();
     wait_until(LONG, || {
@@ -1493,8 +1463,7 @@ fn wait_for_log(fixture: &Project, message: &str) {
     });
 }
 
-/// Makes the store refuse to record that task 1 leaves `state`, so neither the
-/// next state nor Error can be recorded, and then lets it work again.
+/// While the store refuses this, neither the next state nor Error can be recorded.
 fn assert_ends_once_the_store_works(state: TaskState) {
     // Every step leaves a process behind.
     let agent = FakeAgent::new().step(Step::Background(vec![Step::WaitForFile(PathBuf::from(

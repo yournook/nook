@@ -1,5 +1,4 @@
-//! What `nook status` says about the order in which tasks start, and about those that do not
-//! start without the user.
+//! The order in which tasks start, and those that do not start without the user.
 
 use std::fmt::Write as _;
 use std::time::SystemTime;
@@ -13,9 +12,8 @@ use nook_protocol::event::StartConflict;
 
 use super::section;
 
-/// The tasks in the order in which they start, each with its priority and how long it has
-/// waited, and why the next one has not started yet. So does each one that a task with the same files
-/// holds back. It is empty if none is to start.
+/// Each has its priority and how long it has waited. The next one, and each one that a task with
+/// the same files holds back, say why they have not started yet. It is empty if none is to start.
 pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) -> String {
     let mut rows: Vec<_> = { tasks.iter() }
         .filter_map(|task| {
@@ -38,7 +36,7 @@ pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) 
     section("start in this order", &rows)
 }
 
-/// What keeps this one from starting when it is its turn, so that others start before it.
+/// If something holds this task back, others start before it.
 fn held_by(task: &TaskReport) -> Option<String> {
     Some(task.turn.as_ref()?.same_files_hold()?.to_string())
 }
@@ -56,8 +54,7 @@ fn priority(task: &TaskReport) -> String {
     )
 }
 
-/// The tasks that this one waits for, or that conflict, and whether it needs the user because
-/// of them. A task that [is left](TaskReport::is_left_in_the_queue) says it in its reason.
+/// A task that [is left](TaskReport::is_left_in_the_queue) says it in its reason.
 pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
     if task.is_left_in_the_queue() {
         return None;

@@ -8,7 +8,6 @@ use crate::repository::task_git::TaskGit;
 fn a_blob_that_cannot_be_read_does_not_keep_the_next_one_from_it() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
-    // More than fits into a pipe.
     let long = "a line\n".repeat(100_000);
     repo.write("long", &long).write("empty", "");
     let numbers: Vec<String> = (0..20_000).map(|number| number.to_string()).collect();
@@ -17,7 +16,6 @@ fn a_blob_that_cannot_be_read_does_not_keep_the_next_one_from_it() {
     let broken = id("broken");
     let object = repo.path().join(".git/objects").join(&broken[..2]);
     let object = object.join(&broken[2..]);
-    // Git reads how large it is, and dies in the middle of the content.
     let whole = fs::read(&object).unwrap();
     fs::remove_file(&object).unwrap();
     fs::write(&object, &whole[..whole.len() / 2]).unwrap();

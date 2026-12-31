@@ -1,9 +1,8 @@
 //! Long text that is read in part: a log, a patch, or a prompt.
 //!
-//! The text is kept as the bytes that were read, with the place where each line
-//! begins. Only the lines that are drawn are turned into text, escaped, and
-//! wrapped, so a drawing costs the same for ten lines and for 100,000. A line
-//! that is very long is kept as several ones, so that it costs no more either.
+//! Only the lines that are drawn are turned into text, escaped, and wrapped, so a drawing costs the
+//! same for ten lines and for 100,000. A line that is very long is kept as several ones, so that it
+//! costs no more either.
 
 use std::cell::Cell;
 use std::ops::Range;
@@ -17,37 +16,32 @@ use crate::text::{fit, fit_row, fold, word_rows, wrap};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use unicode_segmentation::UnicodeSegmentation;
 
-/// The most bytes of one line. What follows is shown as another line.
+/// In bytes. What follows is shown as another line.
 const MAX_LINE: usize = 4096;
 
-/// What a tab is drawn as.
 const TAB: &str = "    ";
 
-/// How the lines of a [`Doc`] are to be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Plain,
     Log,
-    /// The output of [`patch`](crate::patch::readable).
     Patch,
-    /// The rows that [`rows`](crate::details::operations::rows) gives.
+    /// What [`rows`](crate::details::operations::rows) gives.
     Operations,
-    /// Lines that were given with their kinds, as in [`Doc::add`].
+    /// With kinds of their own, as in [`Doc::add`].
     Styled,
 }
 
-/// Where the rows of a line may end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Breaks {
-    /// At any column, for a log or a patch, where each column counts.
+    /// For a log or a patch, where each column counts.
     Anywhere,
-    /// Between words, for what a person or an agent wrote in sentences.
+    /// For what a person or an agent wrote in sentences.
     BetweenWords,
-    /// Nowhere. A line is one row, and what does not fit is cut off.
+    /// A line is one row, and what does not fit is cut off.
     Never,
 }
 
-/// What a line of a patch or a log is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LineKind {
     Plain,
@@ -55,28 +49,26 @@ pub(crate) enum LineKind {
     Removed,
     Hunk,
     File,
-    /// It reports that something went wrong.
+    /// Something went wrong.
     Failure,
-    /// It says what waits for the user.
+    /// Something waits for the user.
     Waits,
     /// It names a person.
     Author,
     Quiet,
 }
 
-/// Bytes with an index of their lines.
 #[derive(Debug, Clone)]
 pub(crate) struct Doc {
     kind: Kind,
     breaks: Breaks,
     bytes: Vec<u8>,
-    /// Where each line begins. The last one may be empty and not begun yet.
+    /// The last one may be empty and not begun yet.
     starts: Vec<usize>,
-    /// How many bytes were turned into text so far. A test checks with it that a
-    /// drawing does not read more than it shows.
+    /// How many bytes were turned into text so far, for a test.
     formatted: Cell<usize>,
-    /// Where each line that was given with its kind begins, for [`Kind::Styled`], and the
-    /// columns that its rows after the first one are indented by.
+    /// For [`Kind::Styled`]: where each line begins, and by how many columns its rows after the
+    /// first one are indented.
     styles: Vec<(usize, LineKind, usize)>,
 }
 
@@ -92,7 +84,6 @@ impl Doc {
         }
     }
 
-    /// A text of these lines, each of its own kind.
     pub(crate) fn styled<'a>(lines: impl IntoIterator<Item = (LineKind, &'a str)>) -> Self {
         let mut doc = Self::new(Kind::Styled);
         for (kind, text) in lines {
@@ -101,13 +92,13 @@ impl Doc {
         doc
     }
 
-    /// The same for sentences, which are broken between words.
+    /// For sentences, which are broken between words.
     pub(crate) fn written(lines: &[(LineKind, String)]) -> Self {
         let lines = lines.iter().map(|(kind, text)| (*kind, text.as_str()));
         Self::styled(lines).broken(Breaks::BetweenWords)
     }
 
-    /// The same text, with its rows broken as `breaks` says.
+    /// The same text with other breaks.
     pub(crate) fn broken(self, breaks: Breaks) -> Self {
         Self { breaks, ..self }
     }
@@ -116,8 +107,8 @@ impl Doc {
         self.add_hanging(kind, 0, text);
     }
 
-    /// The same for a line whose rows after the first one are drawn `indent` columns further
-    /// to the right. The indent is no part of the text, so nobody finds or copies it.
+    /// The rows after the first one are drawn `indent` columns further to the right. The indent is
+    /// no part of the text, so nobody finds or copies it.
     pub(crate) fn add_hanging(&mut self, kind: LineKind, indent: usize, text: &str) {
         self.styles.push((self.bytes.len(), kind, indent));
         self.push(text.replace('\n', " ").as_bytes());
@@ -162,7 +153,7 @@ impl Doc {
         &self.bytes[self.starts[line]..end]
     }
 
-    /// Whether a line has `needle`, which is folded, in it as it is drawn.
+    /// `needle` is folded already. A line is looked at as it is drawn.
     fn has(&self, line: usize, needle: &str) -> bool {
         let bytes = self.line(line).trim_ascii_end();
         // Most lines need no folding, and there can be a lot of them.
@@ -174,8 +165,7 @@ impl Doc {
         fold(&one_line(&text)).contains(needle)
     }
 
-    /// The line that shows line `number` of the new file, from 1, in a patch of one
-    /// file.
+    /// `number` is that of a line of the new file, from 1, in a patch of one file.
     fn line_of(&self, number: u32) -> Option<usize> {
         let mut next = None;
         for line in 0..self.len() {
@@ -191,8 +181,7 @@ impl Doc {
         None
     }
 
-    /// The kind and the indent that a line of a text of [`Kind::Styled`] was given with. The
-    /// rest of a very long line has those of the whole.
+    /// For a text of [`Kind::Styled`]. The rest of a very long line has those of the whole.
     fn style(&self, line: usize) -> (LineKind, usize) {
         let start = self.starts[line];
         let next = self.styles.partition_point(|&(from, ..)| from <= start);
@@ -200,8 +189,7 @@ impl Doc {
         (kind, indent)
     }
 
-    /// How far to the right the rows of a line after the first one are drawn. At least half
-    /// of the `columns` is for the text.
+    /// At least half of the `columns` is for the text.
     fn indent(&self, line: usize, columns: usize) -> usize {
         match self.kind {
             Kind::Styled => self.style(line).1.min(columns / 2),
@@ -209,9 +197,8 @@ impl Doc {
         }
     }
 
-    /// The rows of a line, at least one, each at most `columns` wide with its
-    /// [indent](Self::indent), but for the spaces that hang after a row that is broken
-    /// between words.
+    /// At least one, each at most `columns` wide with its [indent](Self::indent), but for the
+    /// spaces that hang after a row that is broken between words.
     fn rows(&self, line: usize, columns: usize) -> Vec<String> {
         let bytes = self.line(line);
         self.formatted.set(self.formatted.get() + bytes.len());
@@ -235,9 +222,8 @@ impl Doc {
         rows
     }
 
-    /// The graphemes of a line as they are drawn, for copying them. A tab is in the first
-    /// of the spaces that it is drawn as, and the others are empty. Blanks at the end are
-    /// not drawn, but belong to the text.
+    /// For copying a line. A tab is in the first of the spaces that it is drawn as, and the others
+    /// are empty. Blanks at the end are not drawn, but belong to the text.
     pub(crate) fn cells(&self, line: usize) -> Vec<String> {
         let text = String::from_utf8_lossy(self.line(line));
         let text = text.trim_end_matches(['\r', '\n']);
@@ -263,13 +249,13 @@ impl Doc {
         cells.collect()
     }
 
-    /// Whether the next line only goes on with this one, which is very long.
+    /// Whether the next line is only the rest of this very long one.
     pub(crate) fn goes_on(&self, line: usize) -> bool {
         let next = self.starts.get(line + 1);
         next.is_some_and(|&next| next < self.bytes.len() && self.bytes[next - 1] != b'\n')
     }
 
-    /// What a line is. The rest of a very long line is what its beginning is.
+    /// The rest of a very long line is what its beginning is.
     pub(crate) fn line_kind(&self, mut line: usize) -> LineKind {
         if self.kind == Kind::Plain {
             return LineKind::Plain;
@@ -310,15 +296,13 @@ impl Doc {
     }
 }
 
-/// The line of the new file that a hunk begins with: 18 in `@@ -1,9 +18,9 @@`.
 fn new_start(header: &[u8]) -> Option<u32> {
     let header = std::str::from_utf8(header.get(..header.len().min(64))?).ok()?;
     let new = header.split(' ').find_map(|part| part.strip_prefix('+'))?;
     new.split(',').next()?.parse().ok()
 }
 
-/// The places of the graphemes in `rows`, which are one line, that are part of
-/// `needle`. A match can go over the end of a row.
+/// The places of `needle` in `rows`, which are one line: a match can go over the end of a row.
 fn found_in(rows: &[String], needle: &str) -> Vec<Vec<Range<usize>>> {
     // Where each grapheme is, and where its folded form begins in the whole.
     let mut places = Vec::new();
@@ -347,7 +331,6 @@ fn found_in(rows: &[String], needle: &str) -> Vec<Vec<Range<usize>>> {
     found
 }
 
-/// A row of a wrapped line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Place {
     line: usize,
@@ -357,34 +340,30 @@ struct Place {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Top {
     At(Place),
-    /// So far down that the end is in view, also when more text comes.
+    /// The end stays in view when more text comes.
     End,
 }
 
-/// A row to draw.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Row {
     pub(crate) line: usize,
-    /// How many graphemes of the line are in the rows before.
+    /// The graphemes of the line in the rows before.
     pub(crate) from: usize,
     pub(crate) indent: usize,
     pub(crate) text: String,
-    /// The graphemes that were looked for, by their places.
+    /// The graphemes that were looked for.
     pub(crate) found: Vec<Range<usize>>,
 }
 
-/// A [`Doc`] and the part of it that is in view.
 #[derive(Debug, Clone)]
 pub(crate) struct Pager {
     pub(crate) doc: Doc,
     top: Top,
     size: (usize, usize),
-    /// The first and the last line that were drawn the last time.
+    /// The first and the last line of the last drawing.
     shown: (usize, usize),
-    /// The line that was found last.
     found: Option<usize>,
     about: Option<usize>,
-    /// The line that has to be in view in the next drawing.
     wanted: Option<usize>,
 }
 
@@ -405,15 +384,14 @@ impl Pager {
         pager
     }
 
-    /// Shows `doc` in place of the one it has, where the user was.
+    /// The user stays where they were.
     pub(crate) fn replace(&mut self, doc: Doc) {
         self.doc = doc;
         (self.found, self.about, self.wanted) = (None, None, None);
         self.shown = (0, 0);
     }
 
-    /// Shows `doc` in place of the one it has. What was the line at the top is now the
-    /// line that `moved` gives for it.
+    /// What was the line at the top is now the line that `moved` gives for it.
     pub(crate) fn replace_and_move(&mut self, doc: Doc, moved: impl FnOnce(usize) -> usize) {
         let Place { line, row } = self.place();
         self.replace(doc);
@@ -435,8 +413,7 @@ impl Pager {
         self.top = Top::End;
     }
 
-    /// Shows the line of a patch that has line `number` of the new file, and points
-    /// at it.
+    /// `number` is that of a line of the new file of a patch.
     pub(crate) fn lead_to(&mut self, number: u32) {
         self.about = self.doc.line_of(number);
         self.wanted = self.about;
@@ -446,7 +423,7 @@ impl Pager {
         self.found.or(self.about) == Some(line)
     }
 
-    /// The place from which `line` is in view with some lines above it.
+    /// Some lines above `line` are in view too.
     fn above(&self, mut line: usize) -> Place {
         let (columns, rows) = self.size;
         let mut room = rows / 3;
@@ -464,9 +441,8 @@ impl Pager {
         self.found = None;
     }
 
-    /// Goes to the next or the previous line that has `needle`, which is folded, in
-    /// it, and round. It begins at the line that was found last, or at the top if
-    /// that is not in view. Returns whether there is one.
+    /// Begins at the line that was found last, or at the top if that is not in view, and goes
+    /// round. `needle` is folded already. Returns whether there is one.
     pub(crate) fn find(&mut self, needle: &str, forward: bool) -> bool {
         let (first, last) = self.shown;
         let count = self.doc.len();
@@ -487,8 +463,7 @@ impl Pager {
         true
     }
 
-    /// The rows that an area of `columns` and `rows` shows, with the places of
-    /// `needle`, which is folded.
+    /// `needle` is folded already.
     pub(crate) fn view(&mut self, columns: usize, rows: usize, needle: Option<&str>) -> Vec<Row> {
         self.size = (columns, rows);
         if let Some(line) = self.wanted.take() {
@@ -552,7 +527,7 @@ impl Pager {
         self.place() == self.last_place()
     }
 
-    /// Moves by `by` rows. Moving to the end stays there when more text comes.
+    /// Moving to the end stays there when more text comes.
     pub(crate) fn scroll(&mut self, by: isize) {
         let (columns, last) = (self.size.0, self.last_place());
         let mut place = self.place();
@@ -590,7 +565,7 @@ impl Pager {
         self.scroll(if down { half } else { -half });
     }
 
-    /// Does what `key` does to the text of a dialog, which is not shown beside another part.
+    /// For the text of a dialog that is not shown beside another part.
     pub(crate) fn key(&mut self, key: KeyEvent) {
         let is_control = key.modifiers == KeyModifiers::CONTROL;
         match key.code {

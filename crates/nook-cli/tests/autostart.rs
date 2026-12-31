@@ -1,5 +1,4 @@
-//! Tests that a command starts the daemon it needs, and what it does when a
-//! daemon of another protocol version is running.
+//! What a command does when no daemon runs, or one of another protocol version.
 
 mod common;
 
@@ -42,7 +41,6 @@ fn create_private_nook_dir(home: &TempHome) {
         .expect("the data directory should be created");
 }
 
-/// `nook daemon start` on `home`, with its output captured.
 fn nook_start(home: &TempHome) -> Command {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
     command
@@ -53,7 +51,6 @@ fn nook_start(home: &TempHome) -> Command {
     command
 }
 
-/// A connection to a daemon.
 struct Client(BufReader<UnixStream>);
 
 impl Client {
@@ -95,8 +92,8 @@ fn daemons_started(home: &TempHome) -> usize {
     std::fs::read_to_string(log_of(home)).map_or(0, |log| log.matches("daemon started").count())
 }
 
-/// Exactly one daemon runs: the lock file names a live process, which holds
-/// the lock, and the log shows that no other daemon ever started.
+/// The lock file names a live process, which holds the lock, and the log shows that no other daemon
+/// ever started.
 fn assert_exactly_one_daemon(home: &TempHome) {
     let pid = pid_in_lock(home).expect("the lock file should hold a pid");
     assert!(is_alive(pid), "the daemon {pid:?} should be alive");
@@ -104,12 +101,11 @@ fn assert_exactly_one_daemon(home: &TempHome) {
     assert_eq!(daemons_started(home), 1, "{}", log_of(home).display());
 }
 
-/// A daemon of another protocol version, run by the test: it holds the lock,
-/// listens on the socket, and answers every handshake with a version mismatch.
+/// It holds the lock, listens on the socket, and answers every handshake with a version mismatch.
 ///
-/// If it is older than the client and has no active task, it answers one
-/// connection, then removes the socket and releases the lock, as a daemon does.
-/// Otherwise it keeps serving until the value is dropped.
+/// If it is older than the client and has no active task, it answers one connection, then removes
+/// the socket and releases the lock, as a daemon does. Otherwise it serves until the value is
+/// dropped.
 struct StandInDaemon {
     socket: PathBuf,
     stop: Arc<AtomicBool>,
@@ -155,8 +151,7 @@ impl StandInDaemon {
     }
 }
 
-/// Answers each line of `stream` with a version mismatch of the given state
-/// until the client closes the connection. Returns whether the daemon stops.
+/// Returns whether the daemon stops.
 fn answer_with_a_mismatch(stream: UnixStream, protocol: u32, active_tasks: u32) -> bool {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -419,8 +414,8 @@ fn a_daemon_started_by_a_command_leads_a_session_of_its_own() {
 /// How long a daemon may outlive the test process that started it.
 const OUTLIVES_TEST: Duration = Duration::from_secs(10);
 
-/// The test process that gets killed. It starts a daemon, prints the pid of the
-/// daemon and its own home, and waits until its standard input ends.
+/// The test process that gets killed. It prints the pid of its daemon and its own home, and waits
+/// until its standard input ends.
 #[test]
 #[ignore = "runs only as the process that `a_daemon_stops_when_the_test_that_started_it_is_killed` kills"]
 fn killed_test_fixture() {
@@ -439,8 +434,8 @@ fn killed_test_fixture() {
     let _ = std::io::stdin().read_line(&mut String::new());
 }
 
-/// Kills the fixture, and the daemon if it is still there, and removes the home
-/// that a killed fixture leaves behind.
+/// Also kills the daemon if it is still there, and removes the home that a killed fixture leaves
+/// behind.
 struct KilledTest {
     fixture: Child,
     home: Option<PathBuf>,

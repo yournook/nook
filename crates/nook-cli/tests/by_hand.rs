@@ -1,5 +1,4 @@
-//! Tests of the commits that a person adds to the branch of a task, in `nook status` and
-//! `nook task recheck`, through the binary and the daemon.
+//! Commits that a person adds to the branch of a task.
 
 mod common;
 
@@ -17,7 +16,6 @@ impl Project {
         Self::with_agent(&FakeAgent::new().write("added", "x\n"), gate)
     }
 
-    /// Task 1 runs and fails.
     #[track_caller]
     fn fail(&self) {
         self.nook(&["run", "a prompt", "--wait"], 4);
@@ -27,7 +25,7 @@ impl Project {
         git(&self.worktree(1), args)
     }
 
-    /// Commits `file` in the worktree of the task, and returns the commit.
+    /// Returns the commit.
     fn commit(&self, file: &str, message: &str) -> String {
         fs::write(self.worktree(1).join(file), "x\n").expect("the file should be written");
         self.git(&["add", "-A"]);
@@ -35,7 +33,7 @@ impl Project {
         self.git(&["rev-parse", "HEAD"])
     }
 
-    /// What `nook task recheck 1` shows in a terminal in which `keys` answer its question.
+    /// In a terminal in which `keys` answer its question.
     #[track_caller]
     fn answers(&self, question: &str, keys: &[u8]) -> String {
         let mut terminal = self.open(&RECHECK, 40, 132);

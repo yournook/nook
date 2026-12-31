@@ -1,7 +1,4 @@
-//! Room on a machine with macOS.
-//!
-//! The mutation tests of CI run on Linux, which does not compile this file, so
-//! `scripts/mutants.py` leaves it out there. Its tests run on macOS.
+//! Linux does not compile this file, so `scripts/mutants.py` leaves it out there.
 
 use std::path::Path;
 use std::process::Command;
@@ -13,16 +10,14 @@ use crate::Error;
 use crate::system::spawn;
 
 /// Bytes that a normal user can still write. The counts of `statvfs` have only 32 bits, so a disk
-/// with a little more than 2^32 free blocks, which are 17.6 TB, would look full with it.
+/// with a little more than 17.6 TB free would look full with it.
 pub(super) fn free_of(stat: &StatFs) -> u64 {
     stat.f_bavail.saturating_mul(stat.f_bsize.into())
 }
 
-/// It must be called where it may block.
-///
-/// Only the level "critical" counts. The level "warning" was seen for minutes while normal builds
-/// went on without an error, so a machine that builds all day would stand still with it. See
-/// section 20 of `docs/platform-behavior.md`.
+/// Must be called where it may block. Only the level "critical" counts, because "warning" was seen
+/// for minutes while normal builds went on without an error, see section 20 of
+/// `docs/platform-behavior.md`.
 pub(super) fn is_short(_: &Path) -> Result<bool, Error> {
     let name = "kern.memorystatus_vm_pressure_level";
     let output = spawn::output(Command::new("/usr/sbin/sysctl").args(["-n", name]))

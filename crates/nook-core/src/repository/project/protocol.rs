@@ -1,5 +1,3 @@
-//! What a client gets about a project, from its entry in the registry.
-
 use super::{Project, Registration};
 
 pub use nook_protocol::project::protocol::*;

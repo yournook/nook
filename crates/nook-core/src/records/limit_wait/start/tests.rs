@@ -18,14 +18,11 @@ fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
     ProcessGroupStarted::new(leader, boot_id().unwrap())
 }
 
-/// How far a step got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Got {
-    /// Nothing was started.
     Nowhere,
-    /// Its group is recorded. Its command waits for that, and may never run.
+    /// The command waits for the record of its group, and may never run.
     Recorded,
-    /// It is an agent, and its command runs.
     Runs,
 }
 
@@ -36,7 +33,6 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
     let end = |from| change(from, Error, "it failed");
     let stopped = StateChanged::new(Preparing, Trigger::Interrupted, "stopped".to_owned());
     let (resumes, by_user) = (Trigger::ConditionMet, Trigger::Resume);
-    // How the run began, how far the step of each of its states got, and its end.
     for (trigger, steps, end, waits) in [
         (resumes, vec![(Preparing, Recorded)], end(Preparing), true),
         (
@@ -45,7 +41,6 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             end(Running),
             true,
         ),
-        // The command of the agent is missing, or the daemon was killed before it ran.
         (
             resumes,
             vec![(Preparing, Nowhere), (Running, Recorded)],
@@ -53,7 +48,6 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             true,
         ),
         (by_user, vec![(Preparing, Recorded)], end(Preparing), false),
-        // The agent has started, whatever was started after it.
         (
             resumes,
             vec![(Preparing, Nowhere), (Running, Runs)],
@@ -72,7 +66,7 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             end(Verifying),
             false,
         ),
-        // That it started could not be recorded, but its work is there.
+        // That the agent started could not be recorded.
         (
             resumes,
             vec![
@@ -83,8 +77,8 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             end(Verifying),
             false,
         ),
-        // Nook asked the agent to solve a conflict before the gates, and this one did not start. But
-        // the one that was resumed did its work.
+        // An agent that was to solve a conflict did not start. But the one that was resumed did its
+        // work.
         (
             resumes,
             [Preparing, Running, Verifying, Running]
@@ -93,7 +87,6 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             end(Running),
             false,
         ),
-        // It is no error.
         (
             resumes,
             vec![(Preparing, Nowhere), (Running, Nowhere)],
@@ -107,7 +100,6 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
         store
             .change_state(id, change(Preparing, Running, "ready"))
             .unwrap();
-        // The agent of the run before.
         store.record_process_group(id, group(1, None)).unwrap();
         let started = AgentStarted { pgid: 1 };
         store.record_agent_started(id, started.clone()).unwrap();
@@ -146,7 +138,7 @@ fn end_at_limit() -> StateChanged {
     { stop.with_usage_limit(Some(sample_limit())) }.waiting_for_limit(true)
 }
 
-/// That the agent started may not have been recorded, but it can have changed a Git setting.
+/// An agent whose start is not recorded can have changed a Git setting.
 #[test]
 fn an_agent_counts_as_started_if_its_kept_end_or_whoever_ends_the_run_says_so() {
     use TaskState::{Error, Preparing, Running, Verifying};
@@ -177,7 +169,6 @@ fn an_agent_counts_as_started_if_its_kept_end_or_whoever_ends_the_run_says_so() 
 
         let still_waits = found.limit_step == Some(LimitStep::StillWaits);
         assert_eq!(still_waits, waits, "{kept:?} {has_run}");
-        // An agent that never started did nothing that a retry could do better.
         assert_eq!(found.failure.is_none(), waits, "{kept:?} {has_run}");
     }
 }

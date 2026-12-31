@@ -1,5 +1,3 @@
-//! Tasks that started from the changes of an earlier one.
-
 use nook_protocol::earlier::Earlier;
 use nook_protocol::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
 use nook_protocol::task::{Task, TaskId, TaskState};
@@ -12,8 +10,8 @@ use crate::theme::Scheme;
 
 use ratatui::crossterm::event::{Event, KeyCode};
 
-/// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`, and
-/// is `closed` if there is a state.
+/// Has the commit `c0de0001` of task 1, which has `now` by now, and is `closed` if there is a
+/// state.
 fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
     Task {
         earlier: vec![Earlier {
@@ -26,12 +24,12 @@ fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
     }
 }
 
-/// The task 3, whose earlier task has another commit by now.
+/// Its earlier task has another commit by now.
 pub(crate) fn behind() -> Task {
     later(3, "c0de0002", None)
 }
 
-/// The task 4, whose earlier task was merged with changes that conflict with its own.
+/// Its earlier task was merged with changes that conflict with its own.
 fn conflicting() -> Task {
     let built_on = BuiltOn {
         start: "c0de0003".to_owned(),
@@ -54,7 +52,7 @@ fn conflicting() -> Task {
     }
 }
 
-/// The task 5 in `state`, which has what task 1 has now. The base branch conflicts with it.
+/// Has what task 1 has now. The base branch conflicts with it.
 pub(crate) fn conflicting_with_base(state: TaskState) -> Task {
     let mut conflict = conflicting().update_conflict.unwrap();
     conflict.base = Some("main".into());
@@ -65,7 +63,6 @@ pub(crate) fn conflicting_with_base(state: TaskState) -> Task {
     }
 }
 
-/// The details of `overview` after `key`.
 fn details_after(scheme: Scheme, size: (u16, u16), overview: Task, key: Option<char>) -> App {
     let shown = results(&overview);
     let mut app = app(scheme, vec![overview]);
@@ -77,8 +74,6 @@ fn details_after(scheme: Scheme, size: (u16, u16), overview: Task, key: Option<c
     app
 }
 
-/// A task that waits for the merge of the earlier one, one whose earlier task changed, and
-/// one whose update conflicts, and what can be done with the second.
 pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = vec![later(2, "c0de0001", None), behind(), conflicting()];
     let mut early = details_after(scheme, size, behind(), Some('p'));

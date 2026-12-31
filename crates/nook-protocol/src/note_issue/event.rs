@@ -1,9 +1,7 @@
-//! What is recorded about an issue from a note.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::IssueOpened`](crate::event::Event::IssueOpened). The user opened an issue
-/// on GitHub from the note of a run, after they had seen it.
+/// The data of [`Event::IssueOpened`](crate::event::Event::IssueOpened). The user had seen the
+/// issue before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueOpened {
     pub run: u32,

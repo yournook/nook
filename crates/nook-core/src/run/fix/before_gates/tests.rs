@@ -34,7 +34,6 @@ fn the_agent_is_told_what_to_merge_and_where_with_the_rules_of_a_fix() {
     assert!(!text.contains("What the user asks for now"), "{text}");
 }
 
-/// No agent got it yet, and this one is the last that starts before the gates.
 #[test]
 fn what_the_user_wrote_meanwhile_comes_last() {
     let text = told(&sample_base_conflict(), &["also sort them"]).unwrap();

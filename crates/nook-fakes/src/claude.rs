@@ -1,5 +1,5 @@
-//! Stands in for Claude Code, see `Cli::ClaudeCode` in `nook-test-support`. What it does with hooks is
-//! what docs/agent-behavior.md describes in 1.1 to 1.4, and with its conversations in 1.6.
+//! A fake Claude Code, see `Cli::ClaudeCode` in `nook-test-support`. What it does with hooks is in
+//! 1.1 to 1.4 of docs/agent-behavior.md, and with its conversations in 1.6.
 
 use std::env::{current_dir, var};
 use std::fs::{self, metadata};
@@ -105,8 +105,7 @@ fn sign_in_or_out(dir: &str, home: &str, is_out: bool) -> ! {
     exit(i32::from(!code.starts_with("yes")))
 }
 
-/// The ID of its conversation, which it remembers as 1.6 describes. It ends here if it cannot go on in
-/// that.
+/// Remembers its conversation as 1.6 describes. The process ends here if it cannot go on in that.
 fn begin(dir: &str, home: &str, options: &Options) -> String {
     let refuse = |why: &str| -> ! {
         eprintln!("{why}");

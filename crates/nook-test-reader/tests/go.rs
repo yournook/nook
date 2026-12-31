@@ -1,5 +1,3 @@
-//! What is found in the test files of Go that use the package `testing`.
-
 use nook_test_reader::{Test, language_of};
 
 fn tests_in(source: &str) -> Result<Vec<Test>, String> {
@@ -7,13 +5,11 @@ fn tests_in(source: &str) -> Result<Vec<Test>, String> {
     language.tests_in(source).map(|tests| tests.all)
 }
 
-/// The tests in a file of the package `a` with `code` on its second line.
 #[track_caller]
 fn found(code: &str) -> Vec<Test> {
     tests_in(&format!("package a\n{code}")).expect(code)
 }
 
-/// The only test in a file with `code`.
 #[track_caller]
 fn one(code: &str) -> Test {
     let mut tests = found(code);
@@ -21,7 +17,6 @@ fn one(code: &str) -> Test {
     tests.remove(0)
 }
 
-/// The test of the package `testing` with `body`.
 #[track_caller]
 fn test(body: &str) -> Test {
     one(&format!("func TestA(t *testing.T) {{\n{body}\n}}"))

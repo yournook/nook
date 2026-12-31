@@ -1,13 +1,7 @@
 //! What a person writes for a task that no agent works on yet.
 //!
-//! As long as a task has not started, they can change what it is asked. Once it waits for a retry
-//! or a resume that Nook starts by itself, they can add to what that is told. Neither starts
-//! anything, and neither changes when the task starts. What a task that has started was first asked
-//! is never changed. For a task that has stopped for good, there is a resume or a retry with a text.
-//!
-//! The store decides which of the two it is, in the same step in which it records the text. So a
-//! task that starts meanwhile either gets the new text, or the person is told that they are too
-//! late.
+//! The store checks the task in the same step in which it records the text. So a task that starts
+//! meanwhile either gets the new text, or the person is told that they are too late.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,33 +13,29 @@ use crate::task::{Task, TaskState};
 
 pub(crate) mod event;
 
-/// What a person can do about the text of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptEdit {
-    /// Change what it is asked, because it has not started.
+    /// Only as long as it has not started.
     Change,
     /// Add to what the next run is told that Nook starts by itself.
     Add,
 }
 
-/// A text that a person wrote for a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewPrompt {
     pub text: String,
-    /// What they saw when they wrote it. If the task is not like that anymore, nothing changes.
-    /// Without it, the state of the task decides what happens to the text.
+    /// What they saw when they wrote it. If the task is not like that anymore, nothing changes. If
+    /// missing, the state of the task decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expects: Option<Expected>,
 }
 
-/// What a person saw before they wrote a text for a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Expected {
-    /// The task had not started and was asked this, or nothing if it is a conversation.
+    /// The task was asked this, or nothing if it is a conversation.
     Unstarted(Option<String>),
-    /// It waited for a run that Nook starts by itself: an automatic retry, or a resume after a
-    /// limit.
+    /// It waited for an automatic retry, or for a resume after a limit.
     AutoRetry,
 }
 
@@ -59,7 +49,7 @@ impl TaskReport {
         }
     }
 
-    /// Why Nook starts the task by itself, or did so while it still waits, if that is so.
+    /// Why Nook starts the task by itself, or did so while it still waits.
     #[must_use]
     pub fn started_by_nook(&self) -> Option<StartReason> {
         let next = self.starts.next_start.map(|next| next.why);
@@ -69,8 +59,7 @@ impl TaskReport {
 }
 
 impl Task {
-    /// What a person can do about the text of the task now, or `None` if a text needs a new run
-    /// or comes too late.
+    /// `None` if a text needs a new run or comes too late.
     #[must_use]
     pub fn prompt_edit(&self) -> Option<PromptEdit> {
         if self.never_ran() {
@@ -82,15 +71,13 @@ impl Task {
         }
     }
 
-    /// Whether what Nook starts next, or lets wait, is a resume after a limit.
     #[must_use]
     pub fn resumes_after_limit(&self) -> bool {
         let next = self.planned_start().map(|next| next.why);
         next.or(self.queued_by()) == Some(StartReason::LimitOver)
     }
 
-    /// What is recorded if a person writes `new` for the task as it is now, or `None` if that is
-    /// what it is asked already.
+    /// What is recorded if a person writes `new`, or `None` if the task is asked that already.
     pub fn take_prompt(&self, new: &NewPrompt) -> Result<Option<Event>, Error> {
         let id = self.id;
         let edit = self.prompt_edit();
@@ -124,7 +111,6 @@ impl Task {
         Ok(is_new.then_some(Event::PromptChanged(PromptChanged { prompt })))
     }
 
-    /// Why a text for the task comes too late, or needs a run of its own.
     #[must_use]
     pub fn refuse_prompt(&self) -> Error {
         let (id, state) = (self.id, self.state);

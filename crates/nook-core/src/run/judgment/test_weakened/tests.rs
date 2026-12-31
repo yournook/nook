@@ -5,7 +5,6 @@ use super::super::tests::facts;
 use super::detect;
 use crate::run::rust_tests::{RustFile, tests_in};
 
-/// The signals for files given as path, content before, and content after.
 fn signals(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let files: Vec<RustFile> = files
         .iter()
@@ -27,7 +26,6 @@ fn signals(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     })
 }
 
-/// The line and the detail of each signal, which are all about one test.
 fn found(files: &[(&str, &str, &str)]) -> Vec<(u32, String)> {
     signals(files)
         .into_iter()
@@ -292,7 +290,6 @@ fn a_case_that_is_gone_or_weaker_is_named_with_its_line() {
                 "the case two of the test adds at a.rs:4 is now #[should_panic]",
             )],
         ),
-        // What is true for all cases is said once, but does not hide a case.
         (
             "#[case(3)]\nfn adds(#[case] n: u8) { assert!(n); }",
             "fn adds(#[case] n: u8) {}",
@@ -332,7 +329,6 @@ fn a_case_that_only_changed_its_place_its_name_or_its_arguments_is_no_signal() {
         (CASES, "#[case(1)]", "#[case(0)]\n#[case(1)]"),
         (CASES, "fn adds", "fn sums"),
         (&ignored, "#[ignore]\n", ""),
-        // The ignored one is still the same.
         (
             &ignored,
             "#[case(1)]\n#[case::two(2)]\n#[ignore]\n#[case(3)]",
@@ -385,7 +381,6 @@ fn a_test_that_is_renamed_or_moved_keeps_its_cases() {
     );
 }
 
-/// The detail of each signal, and after that of moved tests one line for each.
 fn told(files: &[(&str, &str, &str)]) -> Vec<String> {
     let mut told = Vec::new();
     for signal in signals(files) {
@@ -471,7 +466,6 @@ fn a_test_that_moved_is_told_from_others_with_the_same_name() {
             "a from b.rs:1 to c.rs:1",
         ]
     );
-    // The one with other code does not take the place of the one that moved.
     assert_eq!(
         told(&[("a.rs", f, ""), ("b.rs", g, ""), ("c.rs", "", g)]),
         [

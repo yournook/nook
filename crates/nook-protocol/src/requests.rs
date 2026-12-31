@@ -1,11 +1,8 @@
-//! What a person asked for in the runs of a task, and how the agent of a retry gets it.
+//! What a person writes for a retry is often only a correction, such as "go on from there", so the
+//! agent also gets what was asked before.
 //!
-//! What they write for a retry is often only a correction, such as "go on from there", so
-//! the agent also gets what was asked before. Each run records only what the person wrote
-//! for it, and the text for the agent is put together when the run starts.
-//!
-//! The first request can be the text of an issue, which anyone can write. It can have
-//! headings of its own, so the agent is told that what the user asks for now is at the end.
+//! The first request can be the text of an issue, which anyone can write. It can have headings of
+//! its own, so the agent is told that what the user asks for now is at the end.
 
 use std::fmt::Write as _;
 
@@ -15,8 +12,7 @@ use serde::{Deserialize, Serialize};
 pub struct AskedPart {
     pub text: String,
     pub by: AskedBy,
-    /// The run that it was written for, counted from 1. `None` if that run is still to come,
-    /// because the text was added for the next automatic retry.
+    /// Counted from 1. `None` if the text was added for the next automatic retry.
     pub run: Option<u32>,
 }
 
@@ -24,12 +20,12 @@ pub struct AskedPart {
 #[serde(rename_all = "snake_case")]
 pub enum AskedBy {
     User,
-    /// Whoever wrote the issue on GitHub that the task was made from.
+    /// Whoever wrote the issue that the task was made from.
     Issue,
 }
 
 impl AskedPart {
-    /// Who wrote it and for which run, for a person: `the user, for run 2`.
+    /// For a person, such as `the user, for run 2`.
     #[must_use]
     pub fn origin(&self) -> String {
         let by = match self.by {
@@ -43,12 +39,11 @@ impl AskedPart {
     }
 }
 
-/// What the agent of a retry is told before the parts.
 const INTRO: &str = "The user runs this task again and adds to what they asked for. The oldest \
                      part is first, and what they ask for now is at the end. If two parts \
                      disagree, the later one counts.\n";
 
-/// What a person asked for in the runs of a task. What Nook wrote for a fix is not in it.
+/// What Nook wrote for a fix is not in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Requests {
     first: Option<String>,
@@ -77,15 +72,14 @@ impl Requests {
         }
     }
 
-    /// Adds the prompt of a later run. A retry without a text of its own has the first
-    /// request again, and a conversation the last one, so neither adds anything.
+    /// A retry without a text of its own has the first request again, and a conversation the last
+    /// one, so neither adds anything.
     pub fn add(&mut self, prompt: Option<&str>) {
         if let Some(prompt) = prompt.filter(|prompt| self.is_new(prompt)) {
             self.later.push(prompt.to_owned());
         }
     }
 
-    /// Whether the `prompt` of a later run is neither the first request nor the last one.
     #[must_use]
     pub fn is_new(&self, prompt: &str) -> bool {
         self.first.as_deref() != Some(prompt) && self.later.last().is_none_or(|last| last != prompt)
@@ -96,7 +90,7 @@ impl Requests {
         self.first.as_deref()
     }
 
-    /// Each request with its heading, the oldest first.
+    /// The oldest first, each with its heading.
     #[must_use]
     pub fn parts(&self) -> Vec<(&'static str, &str)> {
         let first = self.first().map(|first| ("What the user asked for", first));
@@ -105,8 +99,7 @@ impl Requests {
         first.into_iter().chain(later).collect()
     }
 
-    /// What the agent gets in a run with the prompt `now`, which was added: that prompt
-    /// after all earlier ones, or alone if it is the first request.
+    /// The prompt `now` after all earlier ones, or alone if it is the first request.
     #[must_use]
     pub fn text(&self, now: &str) -> String {
         if self.first() == Some(now) {

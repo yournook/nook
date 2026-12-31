@@ -1,13 +1,11 @@
-//! The names of the branches of tasks.
-
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::issue::Issue;
 use crate::task::TaskId;
 
-/// The longest name that is made from a title. With a number after it, the message
-/// that a task was created still fits into a row of 80 columns.
+/// With a number after the name, the message that a task was created still fits into a row of 80
+/// columns.
 const LONGEST_FROM_TITLE: usize = 55;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,36 +17,32 @@ impl BranchName {
         Self(format!("nook/{id}"))
     }
 
-    /// The branch name `name`, of which the caller knows that Git accepts it.
+    /// The caller knows that Git accepts `name`.
     #[must_use]
     pub fn accepted(name: &str) -> Self {
         Self(name.to_owned())
     }
 
-    /// The name for the branch of a task from `issue`: the words of its title in kebab
-    /// case, such as `fix-the-login`, or else `issue-<number>`.
+    /// Such as `fix-the-login`, or else `issue-<number>`.
     ///
-    /// Git accepts the name, whatever the title is. A title gives no name if it has a
-    /// letter or a digit that is not ASCII, also without its accents, because what is
-    /// left of it could say something else.
+    /// Git accepts the name, whatever the title is. A title gives no name if it has a letter or a
+    /// digit that is not ASCII, also without its accents, because what is left of it could say
+    /// something else.
     #[must_use]
     pub fn for_issue(issue: &Issue) -> Self {
         Self(from_title(&issue.title).unwrap_or_else(|| format!("issue-{}", issue.number)))
     }
 
-    /// This name if it is free, or else the first free one of `<name>-2`, `<name>-3`,
-    /// and so on. A name is not free if `used` has it or `is_in_the_way` says so, which must
-    /// not be so for every name.
+    /// This name if it is free, or else the first free one of `<name>-2`, `<name>-3`, and so on.
+    /// `is_in_the_way` must not be so for every name.
     ///
-    /// A name is not free either if it is a directory of a used one, as `fix` is of
-    /// `fix/login`, because Git cannot have both. If a used name is a directory of this one, as
-    /// `nook` is of `nook/12`, no number helps, so the name is `nook-12` instead, and the
-    /// numbers come after that.
+    /// A name is not free either if it is a directory of a used one, as `fix` is of `fix/login`,
+    /// because Git cannot have both. If a used name is a directory of this one, as `nook` is of
+    /// `nook/12`, no number helps, so the name is `nook-12` instead.
     #[must_use]
     pub fn first_free(self, used: &[String], is_in_the_way: impl Fn(&Self) -> bool) -> Self {
-        // A number changes only the last part of a name, so what is above this one is above all
-        // of them, and nothing is above one without a `/`. After this, each used name can take
-        // only one of them, so the loop ends.
+        // A number changes only the last part of a name, so what is above this one is above all of
+        // them. After this, each used name can take only one of them, so the loop ends.
         let first = match self.0.rsplit_once('/') {
             Some((directory, _)) if used.iter().any(|used| is_in(directory, used)) => {
                 Self(self.dir_name())
@@ -71,16 +65,13 @@ impl BranchName {
         &self.0
     }
 
-    /// The name of the worktree directory: the branch name with every `/`
-    /// replaced by `-`.
     #[must_use]
     pub fn dir_name(&self) -> String {
         self.0.replace('/', "-")
     }
 }
 
-/// Whether the branch `name` is `directory` or below it. The case does not count, because a file
-/// system may not tell `Fix` from `fix`.
+/// The case does not count, because a file system may not tell `Fix` from `fix`.
 #[must_use]
 pub fn is_in(name: &str, directory: &str) -> bool {
     let (name, directory) = (name.to_ascii_lowercase(), directory.to_ascii_lowercase());
@@ -88,8 +79,7 @@ pub fn is_in(name: &str, directory: &str) -> bool {
     rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
-/// The words of `title` in kebab case, as far as they fit, or `None` if they give no
-/// name for a branch.
+/// This is `None` if the words of `title` give no name for a branch.
 fn from_title(title: &str) -> Option<String> {
     // An apostrophe is inside a word: `don't` becomes `dont`.
     let plain = title

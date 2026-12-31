@@ -10,7 +10,6 @@ use ratatui::layout::Rect;
 
 const NAMES: [&str; 7] = ["one", "two", "three", "four", "five", "six", "seven"];
 
-/// What a row of `width` columns says with the name at `at` chosen.
 fn row(width: u16, at: Option<usize>) -> String {
     let area = Rect::new(0, 0, width, 1);
     let mut buffer = Buffer::empty(area);

@@ -17,7 +17,6 @@ fn output() -> Message {
     Message::Session(Update { number: 1, what })
 }
 
-/// What the daemon tells of a task that printed something.
 fn printed() -> Message {
     let activity = Activity {
         last_output: Some(SystemTime::UNIX_EPOCH),

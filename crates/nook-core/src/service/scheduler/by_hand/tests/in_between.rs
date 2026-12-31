@@ -1,5 +1,3 @@
-//! Tests of what a person commits between two steps of Nook.
-
 use std::cell::RefCell;
 use std::fs::{File, OpenOptions};
 use std::io::Write as _;
@@ -17,7 +15,6 @@ use crate::run::by_hand::left;
 use crate::service::scheduler::by_hand::is_same_wait;
 use crate::system::lock::ProjectLock;
 
-/// Nook retries a task once, whatever failed. Only one task runs at a time.
 fn retrying(settings: &str) -> App {
     let app = app(&format!(
         "[retry]\nmax = 1\nwait = \"1h\"\non = [\"check\", \"agent\"]\n{settings}"
@@ -33,7 +30,6 @@ impl App {
         ProjectLock::acquire(&self.nook.project_lock(&self.project)).unwrap()
     }
 
-    /// Waits until the last event of the task `id` is one that `is_so`.
     async fn until_last(&self, id: TaskId, what: &str, is_so: impl Fn(&Event) -> bool) {
         until(what, || self.events(id).last().is_some_and(&is_so)).await;
     }
@@ -43,7 +39,6 @@ impl App {
         until("the state", || store.task(id).unwrap().state == state).await;
     }
 
-    /// What the daemon does once the start `planned` is due.
     async fn start_planned_now(&self, id: TaskId, planned: NextStart) {
         let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
         let starts = move || scheduler.start_planned(&project, id, planned, planned.at);
@@ -57,8 +52,6 @@ impl App {
         id
     }
 
-    /// The task `id` is where its first run left it, whose only agent has run, and the commit of
-    /// the person is on its card. The retry comes as if nothing had been, once that is undone.
     async fn has_given_its_place_back(&self, id: TaskId, state: TaskState, undo: &str) {
         let task = self.open_store().task(id).unwrap();
         assert_eq!(task.state, state, "{}", task.reason);
@@ -79,8 +72,6 @@ fn agents_that_ran(app: &App, id: TaskId) -> usize {
         .count()
 }
 
-/// The task is shown as stopped, but its run still waits for the lock of the project to compare the
-/// refs.
 #[tokio::test]
 async fn a_commit_right_after_the_task_was_stopped_is_by_the_person() {
     let app = app("");
@@ -102,7 +93,6 @@ async fn a_commit_right_after_the_task_was_stopped_is_by_the_person() {
     app.until_state(id, TaskState::Error).await;
     commit(&task, "added");
     assert!(!app.scheduler.is_over(&app.project, id).unwrap());
-    // Whoever looks already sees it.
     let by = |found: ByHand| found.commits.iter().map(|it| it.by).collect::<Vec<_>>();
     let expected = [CommitBy::Agent, CommitBy::Person];
     assert_eq!(by(app.found(id).await), expected);
@@ -132,8 +122,6 @@ async fn a_commit_during_a_setup_that_fails_is_on_the_card_and_not_by_the_agent(
     assert_eq!(found.note().as_deref(), Some("1 newer commit"));
 }
 
-/// A retry that waits for its slot, or for its project to be started, gives its place back in the
-/// next round.
 #[tokio::test]
 async fn a_retry_of_nook_that_waits_gives_its_place_back_once_a_person_commits() {
     for is_project_stopped in [false, true] {
@@ -156,7 +144,6 @@ async fn a_retry_of_nook_that_waits_gives_its_place_back_once_a_person_commits()
         app.round().await;
         app.has_given_its_place_back(id, TaskState::Failed, "HEAD~1")
             .await;
-        // Its next gate waits for the project.
         let started = app.scheduler.start_project(app.project.clone());
         started.await.unwrap();
         app.let_go();
@@ -164,7 +151,6 @@ async fn a_retry_of_nook_that_waits_gives_its_place_back_once_a_person_commits()
     }
 }
 
-/// No round comes before the slot is free.
 #[tokio::test]
 async fn a_retry_of_nook_that_gets_its_slot_looks_at_the_branch_before_anything_else() {
     let app = retrying("");
@@ -206,7 +192,6 @@ async fn only_the_same_run_that_still_waits_gives_its_place_back() {
     app.end(holds).await;
 }
 
-/// The setup runs again, and that can take long.
 #[tokio::test]
 async fn a_retry_of_nook_looks_at_the_branch_again_right_before_its_agent_starts() {
     let setup = format!("[worktree]\nsetup = \"test ! -e ignored || {HOLD}\"\n");
@@ -230,7 +215,6 @@ async fn a_retry_of_nook_looks_at_the_branch_again_right_before_its_agent_starts
         .await;
 }
 
-/// The person stops the task after they have committed, and right before Nook looks at the branch.
 #[tokio::test]
 async fn a_retry_of_nook_that_the_user_stopped_is_not_planned_again() {
     let setup = format!("[worktree]\nsetup = \"test ! -e ignored || {HOLD}\"\n");
@@ -283,7 +267,6 @@ async fn who_waits_for_a_retry_of_nook_hears_that_it_gave_its_place_back() {
     app.end(holds).await;
 }
 
-/// If Git cannot tell right before the agent starts, it does not start either.
 #[tokio::test]
 async fn a_retry_of_nook_gives_its_place_back_if_the_branch_cannot_be_read() {
     let app = retrying("");
@@ -292,7 +275,6 @@ async fn a_retry_of_nook_gives_its_place_back_if_the_branch_cannot_be_read() {
     let holds = app.holds_the_slot().await;
     app.start_planned_now(id, task.planned_start().unwrap())
         .await;
-    // Git cannot say what is between the branch and a commit that is not there anymore.
     let other = commit(&task, "added");
     git(&task.worktree, &["reset", "--quiet", "--hard", "HEAD~2"]);
     let recorded = task.commit.clone().unwrap();
@@ -300,7 +282,6 @@ async fn a_retry_of_nook_gives_its_place_back_if_the_branch_cannot_be_read() {
     let object = app.repo.path().join(".git/objects").join(dir).join(file);
     let aside = app.home.path().join("object");
     fs::rename(&object, &aside).unwrap();
-    // A round leaves it as it is, and the start looks again.
     assert!(app.look(id).await.state.is_pending());
     app.let_go();
     app.end(holds).await;
@@ -314,12 +295,11 @@ async fn a_retry_of_nook_gives_its_place_back_if_the_branch_cannot_be_read() {
         .await;
 }
 
-/// A branch on a disk that does not answer: whoever reads it waits until somebody writes into it.
+/// Whoever reads this branch waits until somebody writes into it.
 struct Hangs {
     place: PathBuf,
     good: PathBuf,
     aside: PathBuf,
-    /// Open since somebody reads the branch.
     waits: RefCell<Option<File>>,
 }
 
@@ -346,7 +326,7 @@ impl Hangs {
         .await;
     }
 
-    /// Whoever reads from `pipe`, or `None` as long as nobody does.
+    /// `None` as long as nobody reads from `pipe`.
     fn reader(pipe: &Path) -> Option<File> {
         let no_wait = OFlags::NONBLOCK.bits().cast_signed();
         let mut options = OpenOptions::new();
@@ -354,7 +334,6 @@ impl Hangs {
         options.open(pipe).ok()
     }
 
-    /// The disk answers again, also whoever reads.
     fn answers(self) {
         assert!(self.waits.borrow().is_some(), "somebody reads");
     }
@@ -406,7 +385,6 @@ async fn a_round_in_a_repository_that_hangs_holds_up_no_other_project() {
     assert!(last.seen.contains_key(&task.id));
 }
 
-/// The daemon can be killed while it waits for the disk, and the next one has to know the end.
 #[tokio::test]
 async fn how_a_step_ended_is_kept_before_nook_waits_for_the_branch() {
     for is_gate in [false, true] {
@@ -441,7 +419,6 @@ async fn how_a_step_ended_is_kept_before_nook_waits_for_the_branch() {
         let ended = store.kept(id).unwrap().ended.unwrap();
         assert_eq!(ended.interrupted, is_gate);
         assert_eq!(ended.failure.is_some(), !is_gate, "{ended:?}");
-        // Nobody sees the end yet.
         assert_eq!(store.task(id).unwrap().state, task.state);
         hangs.answers();
         assert_eq!(app.end(id).await.reason, ended.reason);
@@ -449,7 +426,6 @@ async fn how_a_step_ended_is_kept_before_nook_waits_for_the_branch() {
     }
 }
 
-/// A step has ended, and the disk of its repository is away.
 #[tokio::test]
 async fn the_end_of_a_run_does_not_wait_for_a_repository_that_hangs() {
     let app = app("");
@@ -489,7 +465,6 @@ async fn a_person_can_reject_a_task_whose_repository_hangs() {
     drop(hangs);
 }
 
-/// Each project needs `running`, so a disk that does not answer would stop all of them.
 #[tokio::test]
 async fn a_repository_that_hangs_holds_up_no_other_project() {
     let app = app("");

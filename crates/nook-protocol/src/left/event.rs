@@ -1,27 +1,25 @@
-//! What is recorded about the processes that a step left.
-
 use serde::{Deserialize, Serialize};
 
-/// The data of [`Event::ProcessesLeft`](crate::event::Event::ProcessesLeft). The setup, the agent,
-/// a check, or the teardown of the task has ended, and something that it started still ran.
+/// The data of [`Event::ProcessesLeft`](crate::event::Event::ProcessesLeft). A step of the task has
+/// ended, and something that it started still ran.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProcessesLeft {
-    /// The step within its run: `setup`, `agent`, `check-<number>`, or `teardown`.
+    /// This is `setup`, `agent`, `check-<number>`, or `teardown`.
     pub step: String,
-    /// The processes. Empty if Nook could not find out which ones.
+    /// This is empty if Nook could not find out which ones.
     pub processes: Vec<LeftProcess>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeftProcess {
-    /// The ID of the process. Once it has ended, another one can have the same.
+    /// Once the process has ended, another one can have the same ID.
     pub pid: u32,
-    /// Its program and arguments, cut off if they are long.
+    /// With its arguments, cut off if they are long.
     pub command: String,
-    /// When it started, in the words of the system. Together with the ID, it tells the process
-    /// from a later one, so without it nothing takes the process for one of the task. `None` if it may
-    /// be another program, which happens [after a crash](crate::recovery), or if an older version of
-    /// Nook recorded it.
+    /// When it started, in the words of the system. A later process can have the same ID, so
+    /// without this nothing takes the process for one of the task. `None` if it may be another
+    /// program, which happens [after a crash](crate::recovery), or if an older version of Nook
+    /// recorded it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started: Option<String>,
 }

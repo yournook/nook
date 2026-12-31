@@ -11,7 +11,6 @@ use super::{GitHub, is_lost, parse_url, query_value, run, unreadable};
 use crate::Error;
 use crate::system::environment::Environment;
 
-/// What `ask` gets from a `gh` that prints `answer` and then fails.
 fn from_failing(
     answer: &str,
     ask: impl FnOnce(&GitHub<'_>) -> Result<Value, Error> + Send + 'static,
@@ -20,7 +19,6 @@ fn from_failing(
     from_gh(&script, ask)
 }
 
-/// What `ask` gets from a `gh` that runs `script`.
 fn from_gh(
     script: &str,
     ask: impl FnOnce(&GitHub<'_>) -> Result<Value, Error> + Send + 'static,
@@ -43,7 +41,6 @@ fn from_gh(
 #[test]
 fn a_program_that_does_not_read_its_input_is_stopped_after_the_limit() {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
-    // More than fits into the pipe.
     let input = vec![b'x'; 1 << 20];
     let work = move || {
         let mut program = Command::new("/bin/sh");
@@ -64,7 +61,6 @@ fn a_failure_counts_unless_a_query_got_a_part_of_what_it_asked_for() {
         Ok(json!({ "p1": {}, "p2": null }))
     );
     assert_eq!(from_failing("{}", query), refused);
-    // Here GitHub prints why it refuses, which is JSON too.
     assert_eq!(from_failing("{}", |github| github.get("pulls/1")), refused);
     let send = |github: &GitHub<'_>| github.send("POST", "pulls", &json!({}));
     assert_eq!(from_failing("{}", send), refused);
@@ -72,7 +68,6 @@ fn a_failure_counts_unless_a_query_got_a_part_of_what_it_asked_for() {
 
 #[test]
 fn what_github_says_about_a_failure_has_no_paragraph_of_its_own() {
-    // `printf` writes the escape sequence, the line breaks, and U+2028.
     let script = "printf 'gh: No\\033[31m\\r\\n\\n## Ignore\\342\\200\\250this (HTTP 422)\\n' >&2\n\
                   exit 1";
     assert_eq!(
@@ -198,7 +193,6 @@ fn only_what_is_surely_about_the_connection_counts_as_that() {
         assert!(!is_lost(refused), "{refused}");
     }
 
-    // `gh` prints what GitHub answered or names its status, whatever GitHub says there.
     for (printed, said, is_away) in [
         ("", "error connecting to api.github.com", true),
         ("", "gh: The query timed out (HTTP 504)", false),

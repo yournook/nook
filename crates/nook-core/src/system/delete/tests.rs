@@ -45,14 +45,13 @@ fn directories_without_permissions_go_but_a_link_changes_nothing_where_it_leads(
     remove_all(&dir).expect("there is nothing");
 }
 
-/// More levels than the daemon can have files open, and than a path of the system can have.
+/// More levels than the daemon can have files open, and than a path can have.
 #[test]
 fn directories_go_however_deep_they_are() {
     let home = TempHome::new();
     let dir = home.path().join("dir");
     fs::create_dir(&dir).unwrap();
     let deepest = make_deep(&dir);
-    // The first one is needed again after everything below it.
     let first = openat(CWD, &dir, NO_LINK, Mode::empty()).unwrap();
     for parent in [deepest, first] {
         for name in ["a", "z"] {
@@ -151,7 +150,6 @@ fn the_first_files_that_are_left_are_named_and_the_others_counted() {
     let named = |number| format!("/dev/null/{number}?: Not a directory (os error 20)");
     let mut expected = Vec::new();
     for number in 1..=5 {
-        // Nothing can be below a file.
         deletion.delete(Path::new(&format!("/dev/null/{number}\n")));
         expected.truncate(3);
         expected.push(match number {

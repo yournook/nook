@@ -1,13 +1,10 @@
 //! Files that a sparse checkout leaves out of the worktree.
 //!
-//! An index that is filled from a commit does not say that a file is left out, so Git takes each
-//! one that is not there for deleted. The bit `skip-worktree` in the index says it. Git then says
-//! nothing about the file.
-//!
-//! Only a file that is outside the patterns and not there gets the bit here. One that is there all
-//! the same is compared like any other, because it would be lost with the worktree. The bits that
-//! an index has already do not count, because an agent can set them on any file. The patterns are
-//! one of the [settings](crate::run::refs::GitSettings) that must not change while a task runs.
+//! An index that is filled from a commit does not say that a file is left out, so Git takes it for
+//! deleted. The bit `skip-worktree` says it. Only a file that is outside the patterns and not there
+//! gets the bit here, because one that is there would be lost with the worktree. The bits that an
+//! index has already do not count, because an agent can set them on any file. The patterns are one
+//! of the [settings](crate::run::refs::GitSettings) that must not change while a task runs.
 
 pub(crate) mod staged;
 
@@ -23,7 +20,6 @@ use super::TaskGit;
 use crate::Error;
 use crate::system::files::{file_error, read_if_exists, remove};
 
-/// In the Git directory of each worktree.
 pub(crate) const PATTERNS: &str = "info/sparse-checkout";
 
 /// How `git ls-files -t` begins the line of a file in conflict.
@@ -37,8 +33,8 @@ pub(super) struct Outside {
 }
 
 impl TaskGit {
-    /// Gives the bit in `index` to each file that is outside the patterns and not there, and takes
-    /// it from every other one. One in conflict cannot get it. Returns the files outside.
+    /// Returns the files outside the patterns. Those that are not there get the bit in `index`, and
+    /// no others. A file in conflict cannot get it.
     pub(super) fn mark_left_out(&self, index: &Path) -> Result<Outside, Error> {
         let mut outside = Outside::default();
         if !self.has_patterns()? {
@@ -85,9 +81,9 @@ impl TaskGit {
         Ok(outside)
     }
 
-    /// Writes the index of the worktree itself to `copy`, with the bits as
-    /// [`mark_left_out`](Self::mark_left_out) sets them, and returns what that does. Returns `None`
-    /// without a copy if there is no sparse checkout, or no such index.
+    /// Writes the index of the worktree itself to `copy`, see
+    /// [`mark_left_out`](Self::mark_left_out). `None`, without a copy, if there is no sparse
+    /// checkout or no such index.
     pub(super) fn copy_marked(&self, copy: &Path) -> Result<Option<Outside>, Error> {
         if self.has_patterns()? && self.copy_own(copy)? {
             return self.mark_left_out(copy).map(Some);
@@ -95,7 +91,6 @@ impl TaskGit {
         Ok(None)
     }
 
-    /// Returns whether there is an index to copy.
     pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
@@ -103,7 +98,7 @@ impl TaskGit {
         let Some(content) = read_if_exists(&own)? else {
             return Ok(false);
         };
-        // Left by a crash of the machine. Git would refuse to change the copy.
+        // Left by a crash. Git would refuse to change the copy.
         remove(&copy.with_extension("own.lock"))?;
         // Git reads a file again if it is as new as the index, so the copy must not look newer.
         modified
@@ -124,7 +119,7 @@ impl TaskGit {
         let patterns = self.git_dir.join(PATTERNS);
         match fs::metadata(&patterns) {
             Ok(found) if found.is_file() => Ok(true),
-            // Git would wait for somebody who writes to a FIFO.
+            // Git would wait for a writer of a FIFO.
             Ok(_) => Err(Error::other(format!(
                 "could not use {}: it is not a file",
                 patterns.display()
@@ -134,20 +129,19 @@ impl TaskGit {
         }
     }
 
-    /// What Git prints about the files in `index` that are inside the patterns: `rm '<path>'` on a
-    /// line for each. This removes nothing. It goes by the rule by which `git add` stages a file,
-    /// and every Git that has the rule has it. `git sparse-checkout check-rules` needs Git 2.41.
+    /// Git prints `rm '<path>'` on a line for each file inside the patterns, and removes nothing.
+    /// It goes by the rule by which `git add` stages a file. `git sparse-checkout check-rules`
+    /// needs Git 2.41.
     fn printed_inside(&self, index: &Path) -> Result<Vec<u8>, Error> {
         let list = ["rm", "-r", "--cached", "--dry-run", "--force", "--", ":/"];
-        // Not in the worktree, where Git refuses this if there are submodules and somebody has
-        // changed the `.gitmodules`. The directory with the patterns has none.
+        // In the worktree, Git refuses this if there are submodules and somebody has changed the
+        // `.gitmodules`.
         let elsewhere = self.git_dir.join("info");
         // It ends with 1 if everything is outside.
         let inside = self.git_in(&elsewhere, index, list).find()?;
         Ok(inside.unwrap_or_default())
     }
 
-    /// `path` is relative to the worktree.
     pub(crate) fn is_gone(&self, path: &Path) -> Result<bool, Error> {
         let path = self.worktree.join(path);
         let Err(error) = fs::symlink_metadata(&path) else {

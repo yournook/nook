@@ -1,13 +1,10 @@
-//! Finding what tasks left behind, and removing it.
+//! Something is left if a person removes the worktree by hand, if the daemon is killed, or while a
+//! server that the task started still needs its temporary files.
 //!
-//! What a task made outside of its worktree goes together with the worktree. That does not happen
-//! if a person removes the worktree by hand, if the daemon is killed before it is done, or while a
-//! server that the task started still needs its temporary files. So this looks for the rest later.
-//!
-//! It removes only what is Nook's and proved to be of a task that no longer needs anything: the
-//! directory with the mark of the task, see [`crate::system::task_dir`], and the processes that
-//! [`left::stop`](crate::system::left::stop) stops. Which tasks need nothing any more is the rule
-//! that `formal/Nook/Cleaning.lean` proves.
+//! This removes only what is proved to be of a task that no longer needs anything: the directory
+//! with the mark of the task, see [`crate::system::task_dir`], and the processes that
+//! [`left::stop`](crate::system::left::stop) stops. `formal/Nook/Cleaning.lean` proves the rule
+//! which tasks these are.
 
 #[cfg(test)]
 mod tests;
@@ -33,16 +30,14 @@ use crate::system::left::stop::Owner;
 use crate::system::lock::ProjectLock;
 use crate::system::task_dir::gone;
 
-/// A task that no longer needs what it made outside of its worktree.
 struct Done {
     project: ProjectName,
     task: Task,
     owner: Owner,
 }
 
-/// Whether `task` can never use its temporary files and its processes again as they are. A task
-/// that can be retried or rechecked keeps them as long as its worktree is there. If the person is
-/// asked how to go on, because its conversation is gone, it keeps them too.
+/// A task that can be retried or rechecked keeps its files and processes as long as its worktree is
+/// there, also if the person is asked how to go on without its conversation.
 fn no_longer_needs(task: &Task) -> bool {
     match task.state {
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => true,
@@ -58,18 +53,16 @@ fn no_longer_needs(task: &Task) -> bool {
     }
 }
 
-/// Whether the worktree is proved to be gone. If nobody can tell, it may still be there.
+/// If nobody can tell, the worktree may still be there.
 fn is_gone(task: &Task) -> bool {
     files::is_gone(&task.worktree) == Ok(true)
 }
 
 impl Scheduler {
-    /// Looks for what was left behind now, each time a task was closed, and each time `interval`
-    /// has passed since the last look.
+    /// Looks now, each time a task was closed, and each `interval`.
     pub(crate) async fn remove_leftovers(self, interval: Duration) {
         loop {
             let this = self.clone();
-            // A panic is already reported by the panic hook.
             let _ = spawn_blocking(move || this.remove_left_behind()).await;
             tokio::select! {
                 () = sleep(interval) => {}
@@ -78,12 +71,9 @@ impl Scheduler {
         }
     }
 
-    /// Removes what tasks of every project left behind and no longer need. The log says
-    /// what, and how much space came free.
-    ///
     /// Must be called where it may block, with a Tokio runtime.
     pub fn remove_left_behind(&self) {
-        // First, because it frees the most, and nothing else has to be found out for it.
+        // This is first, because it frees the most.
         self.delete_gone();
         let mut done = Vec::new();
         for project in self.projects_with_files() {
@@ -129,7 +119,6 @@ impl Scheduler {
                 }
             }
             let nook = &self.0.nook;
-            // The agent can have deleted the first one.
             let files = [
                 nook.task_tmp(project, id),
                 nook.git_config_of_agent(project, id),
@@ -156,14 +145,12 @@ impl Scheduler {
         }
     }
 
-    /// The registered projects, and those that were removed but still have temporary files.
     fn projects_with_files(&self) -> BTreeSet<ProjectName> {
         let registry = Registry::load(&self.0.nook).unwrap_or_else(|error| {
             tracing::error!(error = describe(&error), "could not read the projects");
             Registry::default()
         });
         let mut projects: BTreeSet<_> = registry.projects().map(|project| project.name).collect();
-        // There is none before the first task.
         let dirs = fs::read_dir(self.0.nook.tmp()).into_iter().flatten();
         let names = dirs.filter_map(|dir| dir.ok()?.file_name().into_string().ok());
         projects.extend(names.filter_map(|name| name.parse().ok()));
@@ -186,7 +173,6 @@ impl Scheduler {
         Ok(done.collect())
     }
 
-    /// Removes what is left of task `id`, unless somebody has gone on with it meanwhile.
     fn remove_left_by_task(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         let nook = &self.0.nook;
         let store = self.open_store(project)?;

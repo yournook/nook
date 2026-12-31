@@ -54,7 +54,6 @@ fn the_count_is_the_number_of_the_last_operation_wherever_that_is() {
         log.add(&Line::Operation(numbered)).unwrap();
         assert_eq!(counted(), (expected, false));
     }
-    // The last operation is far from the end.
     for _ in 0..TAIL / 32 {
         log.add(&ended("a")).unwrap();
     }
@@ -63,7 +62,6 @@ fn the_count_is_the_number_of_the_last_operation_wherever_that_is() {
     log.add(&ended("a")).unwrap();
     assert_eq!(counted(), (3, true));
 
-    // One operation is longer than what is looked at first.
     let mut log = OperationLog::create(&logs).unwrap();
     let edit_of_many = LoggedOperation {
         number: 4,
@@ -85,7 +83,7 @@ fn a_file_never_gets_larger_than_its_limit_and_its_end_says_what_is_missing() {
     let mut log = OperationLog::create(&logs).unwrap();
     log.add(&Line::Operation(operation("a"))).unwrap();
     log.limit = 2 * size();
-    // There is room for another one, but then not for the line about what is missing.
+    // There is room for one more, but not for the line about what is missing.
     log.add(&Line::Operation(operation("b"))).unwrap();
     log.add(&ended("a")).unwrap();
 

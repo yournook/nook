@@ -9,19 +9,16 @@ use super::*;
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 
-/// Lines of which each side of a merge can change its own.
 const LINES: &str = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
 
 impl Sparse {
-    /// With `other/both`, `other/gone`, and `other/dir/file`, and a commit on another branch that
-    /// changes, adds, and deletes files outside the patterns, and has a file in the place of a
-    /// directory. The branch of the worktree has another change of `other/both`. Returns also that
-    /// commit.
+    /// Returns also a commit on another branch that changes, adds, and deletes files outside the
+    /// patterns, and has a file in the place of a directory. The branch of the worktree has another
+    /// change of `other/both`.
     fn with_theirs(mode: &[&str]) -> (Self, String) {
         let begins = ["sparse with theirs", &mode.join(" ")];
         let (home, _) = TempHome::copy_of(&begins, || Self::fill_with_theirs(mode).home);
         let sparse = Self::in_home(home);
-        // It has the branch `theirs`.
         let theirs = sparse.repo.head();
         (sparse, theirs)
     }
@@ -44,7 +41,6 @@ impl Sparse {
         sparse
     }
 
-    /// Stages `content` for the file at `path`, which is not in the worktree then.
     fn stage(&self, path: &str, content: &str) {
         self.write(path, content);
         self.git(&["add", "--sparse", path]);
@@ -60,7 +56,6 @@ impl Sparse {
         self.git(&["commit", "--quiet", "--message", "outside"]);
     }
 
-    /// Merges `commit`, and leaves it without a commit.
     fn merge(&self, commit: &str) {
         let merge = ["merge", "--quiet", "--no-ff", "--no-commit", commit];
         // It ends with 1 if there is a conflict.
@@ -68,13 +63,11 @@ impl Sparse {
         assert!(self.path_of("MERGE_HEAD").exists());
     }
 
-    /// Where the Git directory of the worktree has `name`.
     fn path_of(&self, name: &str) -> std::path::PathBuf {
         let path = ["rev-parse", "--path-format=absolute", "--git-path", name];
         self.git(&path).into()
     }
 
-    /// Commits as Nook does, or returns why not.
     fn commit_expected(&self, expected: &Expected) -> Result<(), String> {
         let git = self.open();
         let read = git.read_to_replace(expected);
@@ -116,7 +109,6 @@ fn what_a_merge_that_nook_asked_for_staged_is_in_the_commit() {
             sparse.merge(&theirs);
             assert!(!sparse.worktree.join("other").exists());
             if is_there {
-                // As an agent does that looks at what was merged.
                 sparse.write("other/file", "theirs\n");
             }
 
@@ -136,7 +128,6 @@ fn what_a_merge_that_nook_asked_for_staged_is_in_the_commit() {
     }
 }
 
-/// The commit would have both parents, and take the changes of one of them back.
 #[test]
 fn a_merge_that_nook_did_not_ask_for_is_not_committed() {
     for mode in MODES {
@@ -155,14 +146,12 @@ fn a_merge_that_nook_did_not_ask_for_is_not_committed() {
                 assert!(error.ends_with("git merge --abort"), "{error}");
             };
             refused(&asked("c0de"));
-            // Nook asked only for one of the two.
             let another = sparse.git(&["rev-parse", &format!("{theirs}^")]);
             let merge_head = sparse.path_of("MERGE_HEAD");
             fs::write(&merge_head, format!("{theirs}\n{another}\n")).unwrap();
             refused(&asked(&theirs));
             fs::write(&merge_head, format!("{theirs}\n")).unwrap();
 
-            // As the error says.
             sparse.git(&["commit", "--quiet", "--message", "merged"]);
             assert_eq!(sparse.committed("other/file"), "theirs");
             sparse.commit_expected(&Expected::default()).unwrap();
@@ -176,7 +165,6 @@ fn something_else_that_is_staged_during_the_merge_stops_the_commit() {
     for mode in MODES {
         let (sparse, theirs) = Sparse::with_theirs(mode);
         sparse.merge(&theirs);
-        // Neither side has these, and the merge of both does not either.
         for path in ["other/both", "other/file", "other/mine"] {
             let before = sparse.git(&["ls-files", "--stage", path]);
             sparse.stage(path, "mine\n");
@@ -189,7 +177,6 @@ fn something_else_that_is_staged_during_the_merge_stops_the_commit() {
                 index_info(&sparse.worktree, &(before + "\n"));
             }
         }
-        // This is as in `HEAD` then, so nothing is lost.
         sparse.unstage_new("other/new");
         sparse.commit_expected(&asked(&theirs)).unwrap();
         assert!(!sparse.files("HEAD").contains("other/new"));
@@ -215,7 +202,7 @@ fn a_conflict_outside_the_patterns_stops_the_commit_until_somebody_solved_it() {
             assert!(error.starts_with(says), "{error}");
         }
 
-        // This is what Git makes of the file, but it is no result of the merge.
+        // Git makes this of the file, but it is no result of the merge.
         let made = ["merge-tree", "--write-tree", "--no-messages", "HEAD"];
         let made = git(&sparse.worktree, made).args([&theirs]).output();
         let made = String::from_utf8(made.unwrap().stdout).unwrap();
@@ -237,7 +224,6 @@ fn a_conflict_outside_the_patterns_stops_the_commit_until_somebody_solved_it() {
     }
 }
 
-/// To see whether a commit would work.
 #[test]
 fn the_files_that_are_kept_during_a_merge_have_what_it_staged() {
     for mode in MODES {
@@ -262,11 +248,9 @@ fn the_files_that_are_kept_during_a_merge_have_what_it_staged() {
 
         let kept = differ(&theirs, Some(&asked(&theirs)));
         assert_eq!(kept.unwrap(), "code\nother/both\n");
-        // A commit would fail for this reason too.
         let error = differ("HEAD", Some(&Expected::default())).unwrap_err();
         let says = "a change of other/both is staged but not committed";
         assert!(error.starts_with(says), "{error}");
-        // To compare the files, nothing that is staged matters.
         assert_eq!(differ("HEAD", None).unwrap(), "code\n");
         assert_eq!(state(), before);
     }
@@ -285,12 +269,10 @@ fn only_an_expected_merge_in_a_sparse_checkout_waits_for_a_commit() {
         assert!(is_new(&asked(&theirs), None));
         assert!(!is_new(&asked("c0de"), None));
 
-        // The next agent finds it.
         let before = sparse.open().merge_to_commit().unwrap();
         assert!(!is_new(&asked(&theirs), before.as_ref()));
         sparse.stage("other/same", "mine\n");
         assert!(is_new(&asked(&theirs), before.as_ref()));
-        // The same is staged for another merge.
         sparse.unstage_new("other/same");
         assert!(!is_new(&asked(&theirs), before.as_ref()));
         let another = sparse.git(&["rev-parse", "HEAD"]);
@@ -302,8 +284,8 @@ fn only_an_expected_merge_in_a_sparse_checkout_waits_for_a_commit() {
     }
 }
 
-/// Git can merge the bases of the two sides only where it finds no submodule, and where `HEAD` is
-/// none of the repository, if files are missing for that.
+/// If files are missing, Git can merge several bases only where it finds no submodule, and where
+/// `HEAD` is none of the repository.
 #[test]
 fn a_merge_with_several_bases_is_committed_in_a_partial_clone() {
     let home = TempHome::new();
@@ -330,7 +312,6 @@ fn a_merge_with_several_bases_is_committed_in_a_partial_clone() {
     let base = commit(&[], &[]);
     let first = commit(&[&base], &[one]);
     let second = commit(&[&base], &[two]);
-    // Each has something of its own that is not in what it merges.
     let third = commit(&[&first, &second], &[one, two, three]);
     let fourth = commit(&[&second, &first], &[one, two, four]);
     let all = [one, two, three, four];
@@ -357,7 +338,6 @@ fn a_merge_with_several_bases_is_committed_in_a_partial_clone() {
     assert!(entry.unwrap().contains(&blob));
 }
 
-/// Changes the file at a path outside the patterns so that `git status` shows it with `letters`.
 fn change(sparse: &Sparse, letters: &str, path: &str) {
     match letters {
         " M" => sparse.write(path, "mine\n"),
@@ -384,7 +364,6 @@ fn change(sparse: &Sparse, letters: &str, path: &str) {
     }
 }
 
-/// Does what the error says, and looks whether the change is in the commit then.
 #[test]
 fn what_an_error_advises_brings_the_change_into_a_commit() {
     for mode in MODES {
@@ -428,7 +407,6 @@ fn what_an_error_advises_brings_the_change_into_a_commit() {
     }
 }
 
-/// The other half of the advice, for a change that nobody needs.
 #[test]
 fn what_an_error_advises_gives_a_change_up() {
     for mode in MODES {
@@ -458,7 +436,7 @@ fn what_an_error_advises_gives_a_change_up() {
     }
 }
 
-/// The branch and the files are at the new commit then, and the index is from before.
+/// The branch and the files are at the new commit, but the index is not.
 #[test]
 fn a_move_that_a_daemon_did_not_finish_is_finished_for_files_outside_too() {
     for mode in MODES {
@@ -486,7 +464,6 @@ fn a_move_that_a_daemon_did_not_finish_is_finished_for_files_outside_too() {
 
             assert!(!sparse.home.path().join("index.own").exists());
             if staged == "other/file" {
-                // Nobody can tell what is to become of it.
                 opened.unwrap_err();
                 assert!(fs::read(&own).unwrap() == before);
                 continue;
@@ -504,7 +481,6 @@ fn a_move_that_a_daemon_did_not_finish_is_finished_for_files_outside_too() {
     }
 }
 
-/// The index is up to date then, so what looks like the old one is from somebody.
 #[test]
 fn what_is_staged_after_a_move_as_it_was_before_is_not_lost() {
     for mode in MODES {

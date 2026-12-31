@@ -1,11 +1,8 @@
-//! The environment that agents and checks run with (#17).
+//! The environment that agents and checks run with. These tests start both without their runners,
+//! but with [`Environment::apply`] as those do.
 //!
-//! These tests need no task, so they start a check without the check runner
-//! (`nook_core::run::check`), but give it its environment as that runner does, with
-//! [`Environment::apply`]. They start an agent the same way. Both runners have
-//! tests of their own, in `check.rs` and `agent.rs`. The first two tests run
-//! this very test binary again as the daemon, as `daemon_shutdown.rs` does, so
-//! that the daemon starts with a `PATH` and a `SHELL` of the test's choosing.
+//! The first two tests run this test binary again as the daemon, as `daemon_shutdown.rs` does, so
+//! that it starts with a `PATH` and a `SHELL` of the test's choosing.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -32,8 +29,8 @@ const OUT_VAR: &str = "NOOK_ENV_FIXTURE_OUT";
 const TASK_VAR: &str = "NOOK_ENV_FIXTURE_TASK";
 const DEADLINE: Duration = Duration::from_secs(30);
 
-/// A stand-in login shell: started as `shell -l -c command`, it exports the
-/// profile's variables and runs the command with what it inherited.
+/// Started as `shell -l -c command`, it runs the command with the variables of the profile and what
+/// it inherited.
 const PROFILE: &str = "#!/bin/sh\n\
     echo 'Welcome from the profile'\n\
     export NOOK_TEST_PROFILE=loaded\n\
@@ -46,11 +43,8 @@ fn stand_in_shell(dir: &Path, script: &str) -> PathBuf {
     path
 }
 
-/// The daemon side. It does nothing unless a test starts it with
-/// `NOOK_ENV_FIXTURE_OUT`, which is why it is ignored. It starts a daemon in
-/// `$HOME/.nook`, runs `env | sort` as a check of task `NOOK_ENV_FIXTURE_TASK`
-/// in `$HOME/worktree`, and writes the output, or the error of starting the
-/// daemon, to the file `NOOK_ENV_FIXTURE_OUT`.
+/// Does nothing unless a test starts it with `NOOK_ENV_FIXTURE_OUT`, the file for the output of
+/// `env | sort` in a check, or for the error of starting the daemon.
 #[test]
 #[ignore = "runs only as the daemon process of the tests in this file"]
 fn daemon_fixture() {
@@ -102,8 +96,6 @@ fn daemon_fixture() {
     });
 }
 
-/// Runs the fixture as a daemon started with `path` and `shell`, and returns
-/// what it wrote.
 fn run_daemon(home: &TempHome, path: &str, shell: &Path, task: u64) -> String {
     let out = home.path().join(format!("out-{task}"));
     let status = StdCommand::new(std::env::current_exe().expect("the test binary has a path"))
@@ -322,8 +314,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     assert_eq!(task_variables(goes_on), expected);
 }
 
-/// The clock stands still until the script runs, so the time that the script
-/// takes to start does not count.
+/// The clock stands still until the script runs, so its start does not count.
 #[tokio::test(start_paused = true)]
 async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let home = TempHome::new();

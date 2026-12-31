@@ -1,5 +1,4 @@
-//! Which processes end with a task and which go on, see
-//! `docs/security-model.md#what-nook-protects`, "What a task made goes with its worktree."
+//! See `docs/security-model.md#what-nook-protects`, "What a task made goes with its worktree."
 
 use std::process::{Child, Command, Stdio};
 
@@ -9,7 +8,6 @@ use super::*;
 
 const DEADLINE: Duration = Duration::from_secs(60);
 
-/// No process has time to end by itself, but a slow computer has time to end them.
 const AT_ONCE: Limits = Limits {
     grace: Duration::ZERO,
     kill: DEADLINE,
@@ -25,7 +23,6 @@ async fn until_there(file: &Path) {
     waited.expect("the process writes it");
 }
 
-/// Ends the process with the test.
 struct Started(Child);
 
 impl Drop for Started {
@@ -36,7 +33,6 @@ impl Drop for Started {
 }
 
 impl Started {
-    /// Runs `script` in `dir`, and returns once it has printed a line.
     fn new(script: &str, dir: &Path) -> Self {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", script]).current_dir(dir);
@@ -44,7 +40,6 @@ impl Started {
         Self::with_output(command)
     }
 
-    /// Runs `command`, and returns once it has printed a line.
     fn with_output(mut command: Command) -> Self {
         use std::io::{BufRead, BufReader};
 
@@ -60,8 +55,8 @@ impl Started {
     }
 }
 
-/// Prints a line and runs until a signal stops it. The line comes once the last program has
-/// started, because the system says less about a process that is just starting one.
+/// The line comes once the last program has started, because the system says less about a process
+/// that is just starting one.
 fn goes_on() -> String {
     format!("exec {}", stay_after("say"))
 }
@@ -79,7 +74,6 @@ fn owner(named: Vec<LeftProcess>) -> Owner {
     }
 }
 
-/// The owner of a worktree and a directory for temporary files in `home`.
 fn owner_in(home: &TempHome, named: Vec<LeftProcess>) -> Owner {
     let home = home.path().canonicalize().unwrap();
     let places = ["worktree", "tmp"].map(|name| home.join(name));
@@ -135,7 +129,6 @@ fn a_process_is_of_the_task_if_its_id_and_start_or_its_environment_say_so() {
     }
 }
 
-/// The process `child` as a step would have named it.
 async fn named(child: &Child) -> LeftProcess {
     let mut running = running().await.unwrap().into_iter();
     let found = running.find(|running| running.process.pid == child.id());
@@ -164,7 +157,6 @@ async fn what_a_step_named_is_stopped_where_the_task_worked_and_also_if_it_ignor
     assert!(!other.has_ended());
 }
 
-/// Such as the server of sccache, which the next task and the user use too.
 #[tokio::test]
 async fn what_a_step_named_goes_on_if_it_works_elsewhere_and_is_told() {
     let home = TempHome::new();
@@ -181,8 +173,8 @@ async fn what_a_step_named_goes_on_if_it_works_elsewhere_and_is_told() {
     assert!(left.has_ended());
 }
 
-/// Another process can have files on a network drive that does not answer, and then `lsof`
-/// hangs if it is asked about that one too.
+/// Another process can have files on a network drive that does not answer, and `lsof` hangs if it
+/// is asked about that one.
 #[tokio::test]
 async fn only_the_processes_of_the_task_are_asked_about_at_first_and_before_a_kill() {
     let home = TempHome::new();
@@ -221,7 +213,6 @@ async fn a_process_goes_on_if_it_works_elsewhere_by_the_time_it_would_be_killed(
         let mut dirs = working_dirs(ids).await?;
         if was_asked.replace(true) {
             dirs.insert(moved, PathBuf::from("/"));
-            // The first answer about this one still counts.
             dirs.remove(&silent);
         }
         Ok(dirs)
@@ -291,7 +282,6 @@ async fn a_process_that_is_first_seen_when_others_are_killed_is_asked_to_end_fir
     };
     let asks = async |ids| {
         asked.set(asked.get() + 1);
-        // The fourth time is before the later ones are killed.
         if asked.get() == 4 {
             until_there(&worktree.join("asked")).await;
         }
@@ -305,7 +295,7 @@ async fn a_process_that_is_first_seen_when_others_are_killed_is_asked_to_end_fir
     assert_eq!(ended, [true, true, true]);
 }
 
-/// Such as a server that another one starts again when it ends.
+/// Such as a server that is started again when it ends.
 #[tokio::test]
 async fn a_process_that_starts_while_others_have_time_to_end_is_asked_to_end_first() {
     let home = TempHome::new();
@@ -324,7 +314,6 @@ async fn a_process_that_starts_while_others_have_time_to_end_is_asked_to_end_fir
     let [first, later] = started.each_ref().map(|started| started.0.id());
     let looks = std::cell::Cell::new(0);
 
-    // The first two looks are before the first signal.
     let runs = async || {
         looks.set(looks.get() + 1);
         let mut runs = running().await?;
@@ -334,7 +323,6 @@ async fn a_process_that_starts_while_others_have_time_to_end_is_asked_to_end_fir
     let asked = std::cell::Cell::new(0);
     let asks = async |ids: Vec<u32>| {
         asked.set(asked.get() + usize::from(ids.contains(&later)));
-        // The second time is before it is killed.
         if asked.get() == 2 {
             until_there(&worktree.join("asked")).await;
         }
@@ -347,7 +335,6 @@ async fn a_process_that_starts_while_others_have_time_to_end_is_asked_to_end_fir
     assert_eq!(started.each_mut().map(Started::has_ended), [true, true]);
 }
 
-/// However late it is seen, it is not only asked to end.
 #[tokio::test]
 async fn a_process_that_starts_once_another_one_was_killed_is_killed_too() {
     let home = TempHome::new();
@@ -361,7 +348,6 @@ async fn a_process_that_starts_once_another_one_was_killed_is_killed_too() {
     let ids: Vec<u32> = processes.iter().map(|process| process.pid).collect();
     let owner = owner_in(&home, processes);
 
-    // Each one is there once the one before it is gone.
     let runs = async || {
         let mut runs = running().await?;
         let is_there = |id: &&u32| runs.iter().any(|running| running.process.pid == **id);
@@ -392,7 +378,6 @@ async fn a_process_has_time_to_end_by_itself() {
     };
     let looks = std::cell::Cell::new(0);
 
-    // It ends only after Nook has seen several times that it still runs.
     let runs = async || {
         looks.set(looks.get() + usize::from(file("asked").exists()));
         if looks.get() == 4 {
@@ -411,7 +396,7 @@ async fn a_process_has_time_to_end_by_itself() {
     assert!(file("done").exists());
 }
 
-/// Nothing has the IDs of these, so the signals reach nobody, and they never end.
+/// No process has these IDs, so they never end.
 #[tokio::test(start_paused = true)]
 async fn stopping_ends_by_time_but_first_kills_what_was_asked_to_end() {
     let process = |pid| LeftProcess {
@@ -445,7 +430,7 @@ async fn stopping_ends_by_time_but_first_kills_what_was_asked_to_end() {
 
     let error = stopped.expect("it gives up").unwrap_err();
     assert_eq!(error.to_string(), "a process did not end");
-    // Each is asked about when it is first seen, and then 5 s later, before it is killed.
+    // Asked when a process is first seen, and 5 s later, before it is killed.
     let expected = [
         (0, vec![first.pid]),
         (5, vec![first.pid]),
@@ -458,7 +443,7 @@ async fn stopping_ends_by_time_but_first_kills_what_was_asked_to_end() {
     assert_eq!(start.elapsed(), Duration::from_secs(19));
 }
 
-/// Such as on a computer that is busy. Nothing has the ID of this one, as above.
+/// On a busy computer, it can take long to find a process.
 #[tokio::test(start_paused = true)]
 async fn a_process_has_all_its_time_also_if_it_took_long_to_find_it() {
     let process = LeftProcess {
@@ -490,13 +475,12 @@ async fn a_process_has_all_its_time_also_if_it_took_long_to_find_it() {
 
     let error = stopped.expect("it gives up").unwrap_err();
     assert_eq!(error.to_string(), "a process did not end");
-    // It was asked to end after 10 s. The second time is before it is killed.
     assert_eq!(asked.into_inner(), [0, 15]);
     assert_eq!(start.elapsed(), Duration::from_secs(20));
 }
 
-/// Such as those of a loop. Each is there in one look and gone in the next, so none gets a
-/// signal. Every look takes a second here, and only the pauses count.
+/// As in a loop, each process is there in one look and gone in the next. Every look takes a second
+/// here, and only the pauses count.
 #[tokio::test(start_paused = true)]
 async fn stopping_ends_also_if_each_process_has_ended_before_it_gets_a_signal() {
     let owner = owner(Vec::new());
@@ -525,8 +509,7 @@ async fn stopping_ends_also_if_each_process_has_ended_before_it_gets_a_signal() 
     assert_eq!(start.elapsed(), looking + LIMITS.grace + LIMITS.kill);
 }
 
-/// The same for a while, and then one that goes on. Nothing has the ID of that one, so its
-/// signals reach nobody, but it has all its time.
+/// Short processes come for a while, and then one that goes on, which has all its time.
 #[tokio::test(start_paused = true)]
 async fn the_time_before_the_first_signal_does_not_count_for_a_later_process() {
     let owner = owner(Vec::new());
@@ -554,7 +537,6 @@ async fn the_time_before_the_first_signal_does_not_count_for_a_later_process() {
     assert_eq!(start.elapsed(), Duration::from_secs(19));
 }
 
-/// Such as while too many files are open.
 #[tokio::test]
 async fn a_process_that_was_asked_to_end_is_killed_also_if_a_listing_fails() {
     let home = TempHome::new();
@@ -563,8 +545,6 @@ async fn a_process_that_was_asked_to_end_is_killed_also_if_a_listing_fails() {
     let owner = owner_in(&home, vec![named(&left.0).await]);
     let looks = std::cell::Cell::new(0);
 
-    // The first two looks are before SIGTERM. The third is the next one, and the fifth is
-    // right before SIGKILL.
     let runs = async || {
         looks.set(looks.get() + 1);
         if [3, 5].contains(&looks.get()) {
@@ -578,7 +558,7 @@ async fn a_process_that_was_asked_to_end_is_killed_also_if_a_listing_fails() {
     assert!(left.has_ended());
 }
 
-/// Nothing has the ID of this one, so the signal reaches nobody.
+/// No process has this ID, so the signal reaches nobody.
 #[tokio::test(start_paused = true)]
 async fn stopping_gives_up_if_the_processes_cannot_be_listed_any_more() {
     let process = LeftProcess {
@@ -630,7 +610,6 @@ async fn a_process_goes_on_and_is_told_if_the_system_does_not_say_where_it_works
     let elsewhere = owner.stop(AT_ONCE, running, fails).await.unwrap();
     assert_eq!(elsewhere, both[..1]);
 
-    // What it says about another process still counts.
     let says_nothing_about_one = async |ids| {
         let mut dirs = working_dirs(ids).await?;
         dirs.remove(&both[0].pid);
@@ -644,8 +623,8 @@ async fn a_process_goes_on_and_is_told_if_the_system_does_not_say_where_it_works
     assert!(left.has_ended());
 }
 
-/// `running`, but `ids` have the environment of the task the first time, and later one that
-/// cannot be read, as while a process starts another program or is ending.
+/// `ids` have the environment of the task the first time, and later one that cannot be read, as
+/// while a process starts another program.
 fn with_environment_once(
     ids: &[u32],
     environment: &str,
@@ -706,7 +685,7 @@ async fn a_process_is_stopped_also_if_the_system_says_only_later_where_it_works(
     assert!(left.has_ended());
 }
 
-/// Nobody but the superuser can read the environment of the first process.
+/// Only the superuser can read the environment of the first process.
 #[tokio::test]
 async fn a_process_of_another_user_is_listed_and_never_of_the_task() {
     let mut running = running().await.unwrap().into_iter();
@@ -716,7 +695,6 @@ async fn a_process_of_another_user_is_listed_and_never_of_the_task() {
     assert!(!owner(Vec::new()).owns(&first));
 }
 
-/// The worktree is gone before its last processes are looked for.
 #[tokio::test]
 async fn a_process_whose_directory_is_gone_still_works_there() {
     let home = TempHome::new();
@@ -733,7 +711,7 @@ async fn a_process_whose_directory_is_gone_still_works_there() {
 
 #[tokio::test]
 async fn the_environment_of_a_process_is_told_from_its_arguments() {
-    // The programs of macOS hide their environment, and this one does not.
+    // The programs of macOS hide their environment.
     let mut command = Command::new(std::env::current_exe().unwrap());
     command.args(["--exact", "system::left::stop::tests::waits_for_its_input"]);
     command.args(["--ignored", "--skip", "ARGUMENT=1"]);

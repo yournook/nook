@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
 
-/// How long there is no sign before a task says so. A build or an answer often takes some
-/// seconds without a line.
+/// A build or an answer often takes some seconds without a line.
 const QUIET_AFTER: Duration = Duration::from_mins(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,9 +26,8 @@ pub struct Activity {
 }
 
 impl Activity {
-    /// How long ago the last sign was, which is output or an operation, once that is long
-    /// enough to say so. An agent that has given no sign at all may print only at its end,
-    /// as some do, so its silence says nothing.
+    /// This is `None` until it is long enough to say so. An agent that has given no sign at all may
+    /// print only at its end, as some do, so its silence says nothing.
     #[must_use]
     pub fn quiet_for(&self, now: SystemTime) -> Option<Duration> {
         let last_sign = self.last_output.max(self.last_operation)?;

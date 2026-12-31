@@ -83,7 +83,6 @@ fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
     assert!(waits.contains("Waits for you  Quiet 4m"), "{waits}");
     let next = "i shows the agent, so that you can answer it";
     assert!(waits.contains(next), "{waits}");
-    // Another task that waits is none of its business.
     let before = app.wanted().unwrap().revision;
     act(&mut app, 2, 240, false);
     assert_eq!(app.wanted().unwrap().revision, before);
@@ -199,7 +198,6 @@ fn the_log_of_a_step_has_its_name_as_heading_and_a_mark_until_the_step_ended() {
     assert!(first.contains(" Log of agent, "), "{first}");
 }
 
-/// The marks and the names of the gates in the list, from the top to the bottom.
 fn listed<'a>(shown: &str, gates: &[&'a str]) -> Vec<&'a str> {
     let mut found: Vec<_> = { gates.iter() }
         .filter(|gate| shown.contains(**gate))
@@ -223,7 +221,6 @@ fn a_gate_that_has_not_run_yet_is_listed_and_keeps_the_choice_when_it_starts() {
     assert!(shown.contains("▸ · mutants"), "{shown}");
     assert!(shown.contains("It has not run yet."), "{shown}");
 
-    // Now it runs, and its log is shown.
     put(&mut app, verifying(19, (4, 4, "mutants"), 1));
     let mut results = checked(results, "test", 0, OnFail::Fail);
     results.details.logs.retain(|log| log.step != "check-3");

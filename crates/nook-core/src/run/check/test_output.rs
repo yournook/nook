@@ -1,10 +1,8 @@
-//! Whether a gate that passed ran no test, from what it printed.
+//! Whether a gate that passed ran no test, from the exact words of a known runner. In doubt, it is
+//! not said: to be wrong about every task is worse than to miss one.
 //!
-//! Only the exact words of a known runner say so, and only if none in the same output ran one. In
-//! doubt, it is not said: to be wrong about every task is worse than to miss one.
-//!
-//! It knows no words of a runner that fails by itself if it finds no test, such as nextest. Of
-//! pytest, Jest, and Vitest, it knows those of a run that skipped every test, which passes.
+//! A runner such as nextest fails by itself if it finds no test. Of pytest, Jest, and Vitest, a run
+//! that skipped every test passes.
 
 use std::fs;
 use std::io;
@@ -13,10 +11,9 @@ use nook_protocol::text::plain;
 
 use crate::records::task_log::LogFiles;
 
-/// Nothing is said about a longer output. That of a gate that ran no test is short.
+/// The output of a gate that ran no test is short.
 const LONGEST: u64 = 1024 * 1024;
 
-/// What comes after the number of tests that ran, or that ran with this result.
 const RAN: [&str; 8] = [
     "passed", "pass", "passing", "failed", "failing", "measured", "xfailed", "xpassed",
 ];
@@ -34,15 +31,10 @@ pub(super) fn ran_no_test(log: &LogFiles) -> io::Result<bool> {
 
 #[derive(Debug, Default)]
 struct TestOutput {
-    /// A runner ran a test.
     has_run: bool,
-    /// A runner other than `cargo test` ran none.
     ran_none: bool,
-    /// The test binaries that `cargo test` started.
     binaries: usize,
-    /// The crates whose doctests it ran.
     doctests: usize,
-    /// How many of them said that they ran no test.
     empty: usize,
 }
 
@@ -64,8 +56,7 @@ impl TestOutput {
     }
 
     /// A test binary with a harness of its own can say something else than the others, so each has
-    /// to say that it ran none. Doctests alone do not count: most crates have none, and a gate for
-    /// them is there for the first one.
+    /// to say that it ran none. Doctests alone do not count: most crates have none.
     fn ran_no_test(&self) -> bool {
         !self.has_run
             && (self.ran_none || self.binaries > 0)
@@ -73,7 +64,7 @@ impl TestOutput {
     }
 }
 
-/// `None` if `line`, which has these `words`, says neither that a test ran nor that none did.
+/// `None` if `line` says neither that a test ran nor that none did.
 fn ran_tests(line: &str, words: &[&str]) -> Option<bool> {
     let number = |word: &str| word.parse::<u64>().ok();
     match *words {
@@ -114,7 +105,7 @@ fn ran_tests(line: &str, words: &[&str]) -> Option<bool> {
         return all_skipped(tests);
     }
     match counts(line)?[..] {
-        // RSpec. An example that is pending can have run.
+        // RSpec. A pending example can have run.
         [
             (all, "example" | "examples"),
             (_, "failure" | "failures"),
@@ -130,7 +121,7 @@ fn ran_tests(line: &str, words: &[&str]) -> Option<bool> {
     }
 }
 
-/// `Some(false)` if `tests`, such as `2 skipped, 2 total`, has skipped tests and no other ones.
+/// `tests` is a text such as `2 skipped, 2 total`.
 fn all_skipped(tests: &str) -> Option<bool> {
     let counts = counts(tests)?;
     let is_skipped = |kind| matches!(kind, "skipped" | "todo");
@@ -140,7 +131,7 @@ fn all_skipped(tests: &str) -> Option<bool> {
     none_ran.then_some(false)
 }
 
-/// The numbers in `text` and what they count, if it has nothing else, such as `2 runs, 0 skips`.
+/// `None` if `text` has anything else than counts, as in `2 runs, 0 skips`.
 fn counts(text: &str) -> Option<Vec<(u64, &str)>> {
     let counts = text.trim().split(", ").map(|part| {
         let (count, kind) = part.split_once(' ')?;

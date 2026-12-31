@@ -8,8 +8,8 @@ use std::str;
 use anyhow::{Context, bail};
 use nook_client::text::lines;
 
-/// Prints `text`, which must already be safe for a terminal. It is no error if
-/// the reader of the output, such as `head`, has seen enough.
+/// `text` must already be safe for a terminal. It is no error if the reader of the output, such as
+/// `head`, has seen enough.
 pub fn print(text: &str) -> anyhow::Result<()> {
     write(&mut io::stdout().lock(), text.as_bytes()).map(drop)
 }
@@ -22,8 +22,7 @@ fn write(out: &mut impl Write, bytes: &[u8]) -> anyhow::Result<ControlFlow<()>> 
     }
 }
 
-/// Asks whether to do what `says`, until there is an answer that Nook understands. An empty
-/// one means no.
+/// An empty answer means no.
 pub fn confirm(says: &str) -> anyhow::Result<bool> {
     if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
         bail!("changed nothing: this {says}, so without a terminal it needs `--yes`");
@@ -43,8 +42,8 @@ pub fn confirm(says: &str) -> anyhow::Result<bool> {
     }
 }
 
-/// Copies files that nook did not write to the standard output: escaped if that
-/// is a terminal, and byte for byte if not.
+/// Copies files that nook did not write: escaped if the output is a terminal, and byte for byte if
+/// not.
 pub struct Copier {
     out: StdoutLock<'static>,
     /// `None` if the output is not a terminal.
@@ -77,23 +76,22 @@ impl Copier {
         }
     }
 
-    /// Writes what the last copy may have held back. Call it after that copy.
+    /// Call it after the last copy, which may have held something back.
     pub fn finish(mut self) -> anyhow::Result<()> {
         let rest = self.escaper.map_or("", Escaper::finish);
         write(&mut self.out, rest.as_bytes()).map(drop)
     }
 }
 
-/// Escapes bytes that arrive in pieces, which can split a character.
+/// The bytes arrive in pieces, which can split a character.
 #[derive(Default)]
 struct Escaper {
-    /// The beginning of a character whose other bytes have not arrived.
+    /// Of a character whose other bytes have not arrived.
     incomplete: Vec<u8>,
 }
 
 impl Escaper {
-    /// The text of `bytes` with its line breaks and tabs. Bytes that are not
-    /// UTF-8 become U+FFFD.
+    /// Keeps line breaks and tabs. Bytes that are not UTF-8 become U+FFFD.
     fn escape(&mut self, bytes: &[u8]) -> String {
         let mut input = mem::take(&mut self.incomplete);
         input.extend_from_slice(bytes);

@@ -1,13 +1,11 @@
 use super::super::{RustTest, tests_in};
 
-/// The only test in `source`.
 fn one(source: &str) -> RustTest {
     let mut tests = tests_in(source).unwrap();
     assert_eq!(tests.len(), 1, "{tests:?}");
     tests.remove(0)
 }
 
-/// The name, the line, and the code of each case.
 fn cases(test: &RustTest) -> Vec<(&str, u32, &str)> {
     let cases = test.cases.iter();
     cases.map(|c| (&*c.name, c.line, &*c.code)).collect()

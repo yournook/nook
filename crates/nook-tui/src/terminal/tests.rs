@@ -1,6 +1,5 @@
-//! The tests that need a real terminal run this test binary again on a
-//! pseudo-terminal, with the name of one of the `child_*` tests, which do
-//! nothing in a normal run.
+//! The tests that need a real terminal run this test binary again on a pseudo-terminal, with one of
+//! the `child_*` tests, which do nothing in a normal run.
 
 use std::process::Command;
 use std::time::Duration;
@@ -11,7 +10,6 @@ use super::with_terminal;
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// What `with_terminal` is made to do in the child.
 const CASE: &str = "NOOK_TUI_TERMINAL_CASE";
 
 fn case() -> Option<String> {
@@ -36,8 +34,7 @@ fn child_runs_with_terminal() {
     }
 }
 
-/// Runs the case in a terminal and returns what it showed, with the
-/// settings before and after.
+/// Returns what it showed, with the settings before and after.
 fn run(case: &str) -> (Terminal, SettingsRecord, TempHome) {
     run_on(case, &TerminalOptions::default())
 }
@@ -62,7 +59,6 @@ fn the_terminal_is_given_back_when_the_work_returns() {
     assert_eq!(record.exit_code(), 0);
     assert_eq!(record.before(), record.after());
     assert_eq!(terminal.modes(), Modes::PLAIN);
-    // What was drawn on the alternate screen is gone.
     assert!(!terminal.screen_text().contains("inside"));
 }
 
@@ -88,7 +84,6 @@ fn the_terminal_is_given_back_before_the_message_of_a_panic_is_printed() {
     assert!(!screen.contains("inside"), "{screen}");
 }
 
-/// How often `sequence` is in what the program printed.
 fn times(terminal: &Terminal, sequence: &str) -> usize {
     let output = String::from_utf8_lossy(&terminal.output()).into_owned();
     output.matches(sequence).count()
@@ -99,8 +94,6 @@ fn the_terminal_is_given_back_once_whatever_the_way_out() {
     for case in ["return", "error", "panic"] {
         let (terminal, _record, _home) = run(case);
 
-        // Leaving the alternate screen twice would move the cursor to where
-        // it was saved, over the message that follows.
         assert_eq!(times(&terminal, "\x1b[?1049h"), 1, "{case}: entered");
         assert_eq!(times(&terminal, "\x1b[?1049l"), 1, "{case}: left");
         assert_eq!(times(&terminal, "\x1b[?25h"), 1, "{case}: cursor shown");

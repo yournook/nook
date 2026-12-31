@@ -99,7 +99,6 @@ fn hooks_in_the_args_that_would_replace_those_of_nook_are_an_error() {
         assert!(error.contains("would replace the hooks of nook"), "{error}");
         assert!(error.contains("~/.codex/config.toml"), "{error}");
     }
-    // The user can trust the hooks there too.
     assert!(started(&["exec", "-c", "hooks.state={}"], None).is_ok());
     assert!(started(&["exec", "-c", "model=\"x\""], None).is_ok());
 }
@@ -187,7 +186,6 @@ fn every_tool_gets_the_common_form() {
     }
 }
 
-/// The paths of a patch with these lines, which a command applied if `workspace` is given.
 fn patched(lines: &str, workspace: Option<&str>) -> Result<Vec<String>, String> {
     let patch = format!("*** Begin Patch\n{lines}\n*** End Patch");
     let change = json!({

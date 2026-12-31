@@ -1,19 +1,13 @@
-//! How far a task is, for a client that shows it with a mark.
-
 use super::{Task, TaskState};
 
 /// How the whole task stands, or one part of its way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sign {
-    /// It has not begun.
     Open,
-    /// Nook runs it now.
     Runs,
-    /// It ended well.
     Good,
     /// It did not pass, or a person did not accept it.
     Bad,
-    /// It broke off.
     Broken,
     /// A person has to look at it.
     Asks,
@@ -21,7 +15,6 @@ pub enum Sign {
     Without,
 }
 
-/// How far a task is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Progress {
     pub task: Sign,
@@ -31,7 +24,7 @@ pub struct Progress {
 }
 
 impl Task {
-    /// How far the task is. What Nook goes on with by itself asks nobody.
+    /// What Nook goes on with by itself asks nobody.
     #[must_use]
     pub fn progress(&self) -> Progress {
         use Sign::{Asks, Bad, Broken, Good, Open, Runs, Without};
@@ -89,7 +82,6 @@ impl Task {
     }
 }
 
-/// The parts of the way of a task that ended in an error in the state `before`.
 fn in_error(before: Option<TaskState>) -> [Sign; 3] {
     if before == Some(TaskState::Verifying) {
         [Sign::Good, Sign::Broken, Sign::Asks]

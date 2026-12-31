@@ -4,8 +4,6 @@ use nook_test_support::TempHome;
 
 use super::{Mark, TOLD_BY};
 
-/// What counts as added if the record was `before` at the mark and is `after` now, in
-/// another file with the same name.
 fn added(before: &str, after: &str, limit: u64) -> Option<String> {
     let home = TempHome::new();
     let [record, new] = ["record.jsonl", "new"].map(|name| home.path().join(name));
@@ -19,7 +17,6 @@ fn added(before: &str, after: &str, limit: u64) -> Option<String> {
 
 #[test]
 fn only_what_comes_after_the_mark_was_added() {
-    // The mark keeps only the end of a long one.
     let long = "x".repeat(usize::try_from(TOLD_BY).unwrap()) + "old\n";
     for before in ["", "old\n", "cut off", &long] {
         let is = |more: &str, limit| added(before, &format!("{before}{more}"), limit);

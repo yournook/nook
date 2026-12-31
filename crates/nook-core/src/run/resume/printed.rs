@@ -1,9 +1,6 @@
-//! Finding the conversation of an agent that chooses the ID itself, in what it prints.
-//!
-//! An agent tells its ID through its hook. Where that does not run, for example because the user
-//! has not trusted it, the first line of the output can have the ID too, and the file with the
-//! conversation is found by it. nook looks while the agent runs, so that the ID is known also if
-//! the daemon is killed then.
+//! Where the hook of an agent does not run, for example because the user has not trusted it, the
+//! first line of the output can have the ID too. nook looks while the agent runs, so that the ID is
+//! known also if the daemon is killed then.
 
 use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::path::{Path, PathBuf};
@@ -19,10 +16,10 @@ use super::record;
 use crate::records::task_log;
 use crate::run::operation::Asking;
 
-/// The longest first line that can have an ID. The next ones can have whole files.
+/// Only the first line can have an ID. The next ones can have whole files.
 const LINE_LIMIT: u64 = 1 << 14;
 
-/// How long nook waits before it looks again: at first, and at most. The wait doubles each time.
+/// How long nook waits before the next look: at first, and at most. The wait doubles each time.
 const PAUSES: (Duration, Duration) = (Duration::from_millis(100), Duration::from_secs(5));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,7 +31,6 @@ enum Found {
 }
 
 impl Found {
-    /// What an agent whose output is at `output` shows now. This blocks.
     fn look(self, printed: &Printed, output: &Path) -> Self {
         let session = match self {
             Self::Nothing => match first_line(output) {
@@ -44,8 +40,7 @@ impl Found {
                     Some(session) => session,
                     None => return Self::All(None),
                 },
-                // It is not there yet, or there are too many open files, which says nothing about
-                // the output.
+                // The output is not there yet, or there are too many open files.
                 Err(error) => {
                     tracing::debug!(path = %output.display(), %error, "could not look for an ID");
                     return Self::Nothing;
@@ -74,7 +69,7 @@ impl Found {
         }
     }
 
-    /// `record` returns whether it recorded the news. If not, they are news again the next time.
+    /// If `record` returns `false`, the same is news again the next time.
     fn recorded(self, before: Self, record: impl FnOnce(SessionReported) -> bool) -> Self {
         if self == before {
             return before;
@@ -88,11 +83,9 @@ impl Found {
 }
 
 enum Line {
-    /// Or not all of it.
     Incomplete,
     /// One that is too long is cut.
     Complete(Vec<u8>),
-    /// The output is no file, and never will be.
     NoFile,
 }
 
@@ -140,8 +133,7 @@ impl Search<'_> {
     }
 }
 
-/// Lets the agent `work`, which can talk through `asking`, and records meanwhile which conversation
-/// it has, if it prints that. `logs` is the directory of its run.
+/// Records meanwhile which conversation the agent has. `logs` is the directory of its run.
 pub(crate) async fn follow<T>(
     asking: Option<&Asking<'_>>,
     logs: &Path,
@@ -165,7 +157,6 @@ pub(crate) async fn follow<T>(
     let Some(ended) = ended else {
         return work.await;
     };
-    // It can have ended before the first look.
     search.look().await;
     ended
 }

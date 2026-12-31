@@ -1,7 +1,5 @@
-//! What a click on each cell of the screens does, and what the wheel does over it, as
-//! maps next to the golden files of the screens. A map has one symbol for each cell,
-//! and below it what each symbol stands for. The golden files of the screens cannot
-//! show which of two places that cover each other gets the click.
+//! What a click and the wheel do on each cell of the screens, as maps next to the golden files of
+//! the screens. Those cannot show which of two places that cover each other gets the click.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -26,14 +24,13 @@ use ratatui::style::Modifier;
 /// A narrow list, the list, and the columns with the list of projects beside them.
 const SIZES: [(u16, u16); 3] = [(60, 24), (80, 24), (120, 34)];
 
-/// For what is the same in every width.
 const NARROW: [(u16, u16); 1] = [SIZES[0]];
 
-/// For what is the same with and without the list of projects over the board.
+/// With and without the list of projects over the board.
 const NARROW_AND_WIDE: [(u16, u16); 2] = [SIZES[0], SIZES[2]];
 
-/// One symbol for each different thing that the mouse does, or for each look in the golden
-/// files of the screens. `.` is for nothing.
+/// One for each different thing that the mouse does, or for each look in the golden files. `.` is
+/// for nothing.
 pub(crate) const SYMBOLS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\
                        !#$%&*+=?@^~<>()[]{}/|αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΦΨΩ";
 
@@ -65,8 +62,7 @@ fn name_of(ask: &Ask) -> &'static str {
     }
 }
 
-/// The same of an app with a dialog about a task or a project, and what the dialog shows,
-/// because what is chosen in it is seen nowhere else.
+/// Has what the dialog shows too, because what is chosen in it is seen nowhere else.
 fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
     let mut all = state_of(app, size);
     if app.has_dialog() {
@@ -85,7 +81,6 @@ fn state_with_dialog(app: &mut App, size: (u16, u16)) -> Vec<String> {
     all
 }
 
-/// What the dialog about the issues that wait for a person shows.
 fn reads_issues(app: &mut App) -> String {
     let Some(dialog) = &mut app.agree else {
         return "closed".to_owned();
@@ -97,7 +92,7 @@ fn reads_issues(app: &mut App) -> String {
     format!("#{} from {row:?}", open.issue)
 }
 
-/// `said` without the machines of its projects and groups, because all are on the only one.
+/// All projects and groups are on the only machine.
 fn without_machine(said: &str) -> String {
     let mut said = said.to_owned();
     for begins in [
@@ -111,7 +106,6 @@ fn without_machine(said: &str) -> String {
     said
 }
 
-/// What the user can see or notice of the state of `app`, one line for each part.
 fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     let mut all = vec![
         without_machine(&format!("bottom {:?}", app.bottom)),
@@ -169,7 +163,7 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     all
 }
 
-/// What is new in the state `after`. Of the rows of a dialog the first two are enough.
+/// Of the rows of a dialog the first two are enough.
 fn change(before: &[String], after: Vec<String>) -> String {
     let mut rows = 0;
     let new = after.into_iter().filter(|it| {
@@ -190,20 +184,17 @@ fn areas(app: &App) -> Vec<Rect> {
     areas.collect()
 }
 
-/// Which of the `areas` the cell at (`x`, `y`) is in, and which it is beside, because a
-/// text can be selected from there.
+/// Also says which areas the cell is beside, because a text can be selected from there.
 fn places(areas: &[Rect], x: u16, y: u16) -> Vec<bool> {
     let columns = [x.saturating_sub(1), x, x + 1];
     let is_in = |area: &Rect| columns.map(|x| area.contains(Position::new(x, y)));
     areas.iter().flat_map(is_in).collect()
 }
 
-/// Compares the map of the screen that `make` gives with the golden file `name`.
 fn map(name: &str, make: impl Fn((u16, u16)) -> App) {
     map_of(name, &SIZES, state_of, make);
 }
 
-/// The same for these `sizes`, with the `state` that a click can change.
 fn map_of(
     name: &str,
     sizes: &[(u16, u16)],
@@ -267,7 +258,6 @@ fn board(size: (u16, u16)) -> App {
     app
 }
 
-/// The details of a task that needs review, with a text that is longer than the screen.
 fn details(size: (u16, u16)) -> App {
     let mut app = board(size);
     let text = |_: &_| [numbered("line", 90), String::new()];
@@ -275,12 +265,10 @@ fn details(size: (u16, u16)) -> App {
     app
 }
 
-/// The conversation of the pictures while the user types.
 fn talk(size: (u16, u16)) -> App {
     talking_like_the_design(Scheme::Plain, size)
 }
 
-/// The same after `ctrl+g`, with the keys on the changes.
 fn changes(size: (u16, u16)) -> App {
     let mut app = talk(size);
     app.event(Event::Key(control('g')));
@@ -290,8 +278,6 @@ fn changes(size: (u16, u16)) -> App {
     app
 }
 
-/// More tasks than rows in every group and in the list of the closed ones, each with a
-/// pull request that its row names, where there is one.
 fn many(size: (u16, u16)) -> App {
     let states = [
         TaskState::Failed,
@@ -313,7 +299,6 @@ fn many(size: (u16, u16)) -> App {
     app
 }
 
-/// `make`, and then `keys`.
 fn after(make: impl Fn((u16, u16)) -> App, keys: &str) -> impl Fn((u16, u16)) -> App {
     move |size| {
         let mut app = make(size);
@@ -324,7 +309,6 @@ fn after(make: impl Fn((u16, u16)) -> App, keys: &str) -> impl Fn((u16, u16)) ->
     }
 }
 
-/// The connection to the daemon is lost, which is said in the second row.
 fn lost(make: impl Fn((u16, u16)) -> App) -> impl Fn((u16, u16)) -> App {
     move |size| {
         let mut app = make(size);

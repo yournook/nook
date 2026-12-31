@@ -1,8 +1,7 @@
-//! How Codex tells how much of its plan is used, and that a limit is reached, see section 2.7
-//! of `docs/agent-behavior.md`.
+//! How much of the plan of Codex is used, and whether a limit is reached, see section 2.7 of
+//! `docs/agent-behavior.md`.
 //!
-//! `codex app-server` is asked over its standard input, one JSON value in each line. It gets
-//! no conversation to work on, so it changes none.
+//! `codex app-server` gets no conversation to work on, so asking it changes none.
 
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -44,8 +43,7 @@ pub(super) const QUERY: UsageQuery = UsageQuery {
     read,
 };
 
-/// What Codex says to a request of Nook. It also sends requests and news of its own, which
-/// have a `method`.
+/// Codex also sends requests and news of its own, which have a `method`.
 #[derive(Debug, Deserialize)]
 struct Answer {
     id: u32,
@@ -157,7 +155,7 @@ impl Limits {
 }
 
 impl Window {
-    /// The limit that Codex calls `role`, for everything or only for what is called `of`.
+    /// It holds for everything or only for what is called `of`.
     fn limit(self, role: &str, of: Option<&str>) -> Option<Limit> {
         let percent = whole_percent(self.used_percent)?;
         let (kind, name) = match self.minutes {
@@ -195,8 +193,8 @@ fn length(minutes: u32) -> String {
     }
 }
 
-/// The limit at which the last turn in `transcript` stopped, if it did. The turn ends with an
-/// error that has no time. The numbers that came before it say which limit is used up.
+/// The turn ends with an error that has no time. The numbers that came before it say which limit is
+/// used up.
 pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
     let lines = transcript.rsplit(|&byte| byte == b'\n');
     let mut has_stopped = false;
@@ -222,8 +220,8 @@ pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
     None
 }
 
-/// The limit that is used up. If there are several, no agent can work before the last ends, and that
-/// can be one whose end nobody knows.
+/// If there are several, no agent can work before the last ends, and that can be one whose end
+/// nobody knows.
 fn used_up(limits: Limits) -> Option<ReachedLimit> {
     let limits = limits.report()?.limits.into_iter();
     let ends = limits

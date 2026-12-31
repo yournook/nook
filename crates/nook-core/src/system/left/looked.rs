@@ -1,5 +1,3 @@
-//! What the system says of one process, and whether that is all that was asked.
-
 use std::io;
 use std::time::Duration;
 
@@ -10,20 +8,18 @@ use super::macos::with_environment;
 use super::stop::Running;
 use nook_protocol::event::LeftProcess;
 
-/// How often it is asked for an environment that the system does not say for a moment.
+/// The system can fail to say an environment for a moment.
 const ASK_LIMIT: usize = 3;
 
 const PAUSE: Duration = Duration::from_millis(100);
 
 pub(super) struct Looked {
     pub(super) running: Running,
-    /// Whether the system said all that was asked of it. If not, nobody knows what the rest would
-    /// have proved.
+    /// If false, nobody knows what the rest would have proved.
     pub(super) is_whole: bool,
 }
 
 impl Looked {
-    /// The system says of it only that it is there.
     pub(super) fn silent(id: u32) -> Self {
         let process = LeftProcess {
             pid: id,
@@ -41,17 +37,16 @@ impl Looked {
     }
 }
 
-/// `None` if the process has exited or the system does not say it. With its environment if it
-/// `shows` that.
+/// `None` if the process has exited or the system does not say it. `shows` asks for its
+/// environment.
 pub(super) async fn look(id: u32, shows: bool) -> Option<Looked> {
     // Linux shows an empty one while the process starts another program.
     let can_lack = cfg!(target_os = "linux");
     look_whole(shows, can_lack, || with_environment(id, shows)).await
 }
 
-/// If it `shows` the environment and there is none, the process is looked at again, because that
-/// can be so for a moment. An empty one is only such a case if the system `can_lack` it. The system
-/// refuses that of another user for good, so nothing more is to be known of it.
+/// An environment can be missing for a moment, so the process is looked at again. An empty one is
+/// only such a case if the system `can_lack` it. The system refuses that of another user for good.
 async fn look_whole<F: Future<Output = Option<(LeftProcess, io::Result<String>)>>>(
     shows: bool,
     can_lack: bool,
@@ -76,7 +71,6 @@ async fn look_whole<F: Future<Output = Option<(LeftProcess, io::Result<String>)>
     }
 }
 
-/// And will the next time too.
 pub(super) fn is_refusal(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::PermissionDenied
 }
@@ -84,7 +78,7 @@ pub(super) fn is_refusal(error: &io::Error) -> bool {
 #[cfg(target_os = "linux")]
 async fn with_environment(id: u32, _shows: bool) -> Option<(LeftProcess, io::Result<String>)> {
     let look = move || super::stop::with_environment(id.cast_signed());
-    // On a thread of its own, because a read can hang, and whoever waits has to be able to give up.
+    // A read can hang, and whoever waits has to be able to give up.
     let looked = tokio::task::spawn_blocking(look).await;
     looked.expect("looking at a process does not panic")
 }

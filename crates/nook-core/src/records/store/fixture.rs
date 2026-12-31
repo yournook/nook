@@ -1,5 +1,3 @@
-//! What the tests of the store share with those of the features that record in it.
-
 use std::path::Path;
 
 use nook_test_support::{Original, TempHome};
@@ -48,7 +46,7 @@ impl EventStore {
 /// The boot in which the processes of a copied home ran.
 pub(crate) const EARLIER_BOOT: &str = "an earlier start";
 
-/// Changes the events in `database` as `set` says, which is what follows `SET` in SQL.
+/// `set` is what follows `SET` in SQL.
 pub(crate) fn update_events(database: &Path, set: &str) {
     let database = Connection::open(database).unwrap();
     // The events are append-only, so the trigger that says so steps aside meanwhile.
@@ -65,12 +63,11 @@ pub(crate) fn update_events(database: &Path, set: &str) {
     changed.unwrap();
 }
 
-/// Lets the events in the `database` of a [copied](TempHome::copy_of) `home` be about that home,
-/// and as old as they were when the original was filled. Each of `others` is a text there and what
-/// it is here.
+/// This is for a [copied](TempHome::copy_of) `home`. The events get as old as they were when the
+/// original was filled. Each of `others` is a text there and what it is here.
 ///
-/// The process groups are of an [`EARLIER_BOOT`], so that Nook does not look for them: the original
-/// can be so old that another program has the ID of one by now.
+/// The process groups are of an [`EARLIER_BOOT`], so that Nook does not look for them: another
+/// program can have the ID of one by now.
 pub(crate) fn move_events(
     database: &Path,
     original: &Original,
@@ -93,7 +90,7 @@ pub(crate) fn move_events(
     );
 }
 
-/// Fails if something still has `database` open, which a copy of its home must not begin with.
+/// A copy of a home must not begin with an open database.
 pub(crate) fn assert_closed(database: &Path) {
     // SQLite removes it with the last connection.
     let log = database.with_extension("db-wal");

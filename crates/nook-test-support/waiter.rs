@@ -1,5 +1,4 @@
-//! The program that waits as `nook` does until the group of a step is recorded. `build.rs` builds
-//! it.
+//! Waits as `nook` does until the group of a step is recorded. `build.rs` builds it.
 
 #[path = "../nook-core/src/system/launch/wait.rs"]
 mod wait;

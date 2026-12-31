@@ -1,5 +1,5 @@
-//! What Nook wrote to the issue of each task, so that it finds its comment again. It is no
-//! event: it says nothing about the task, and only the last text counts.
+//! What Nook wrote is kept so that it finds its comment again. It is no event: it says nothing
+//! about the task, and only the last text counts.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -24,7 +24,7 @@ impl EventStore {
         saved.map(drop).in_db(&self.path)
     }
 
-    /// What was written to the issue of the task `id`, or `None` if Nook never tried.
+    /// `None` if Nook never tried.
     pub(crate) fn issue_report(&self, id: TaskId) -> Result<Option<IssueReport>, Error> {
         let sql = "SELECT data FROM issue_reports WHERE task_id = ?1";
         let row = self
@@ -34,7 +34,6 @@ impl EventStore {
         data.map(|data| decode(&data, &self.path)).transpose()
     }
 
-    /// What was written to the issue of each task for which Nook tried.
     pub(crate) fn issue_reports(&self) -> Result<BTreeMap<TaskId, IssueReport>, Error> {
         let mut statement = self
             .conn

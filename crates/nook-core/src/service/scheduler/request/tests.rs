@@ -8,7 +8,6 @@ use crate::records::task::{Task, TaskState};
 use crate::service::scheduler::fixture::{App, DO_NOTHING};
 
 impl App {
-    /// Starts a task from an issue with `title`, and waits for its end.
     async fn start(&self, branch: Option<&str>, title: &str) -> Result<Task, Error> {
         let new = NewTask {
             branch: branch.map(str::to_owned),
@@ -24,7 +23,6 @@ impl App {
         self.scheduler.wait(&self.project, task.id).await
     }
 
-    /// The branch of a task whose name the user did not touch. It has started.
     #[track_caller]
     fn branch_of(&self, task: Result<Task, Error>) -> String {
         let task = task.unwrap();
@@ -93,12 +91,11 @@ async fn a_task_from_an_issue_gets_a_free_name_whatever_has_the_one_from_the_tit
         assert_eq!(fixture.branch_of(task), branch, "{title:?}");
     }
 
-    // The worktree of this one is `a-b`.
     fixture.start(Some("a/b"), "Other").await.unwrap();
     let task = fixture.start(None, "A b").await;
     assert_eq!(fixture.branch_of(task), "a-b-2");
 
-    // Only the record of this one is left, but its branch may be on GitHub.
+    // The branch of this task may still be on GitHub.
     let task = fixture.start(None, "Fix it").await.unwrap();
     let worktree = task.worktree.to_str().unwrap();
     fixture
@@ -110,7 +107,6 @@ async fn a_task_from_an_issue_gets_a_free_name_whatever_has_the_one_from_the_tit
 }
 
 impl App {
-    /// The branch of a new task without an issue. It has started.
     async fn branch_without_issue(&self) -> String {
         let task = self.scheduler.request(self.new_task()).await.unwrap();
         self.branch_of(self.scheduler.wait(&self.project, task.id).await)
@@ -123,7 +119,6 @@ async fn a_task_without_an_issue_gets_a_branch_also_next_to_a_branch_nook() {
         ("refs/heads/nook", ["nook-1", "nook-2-2"]),
         ("refs/heads/Nook", ["nook-1", "nook-2-2"]),
         ("refs/remotes/origin/nook", ["nook-1", "nook-2-2"]),
-        // This one is in the way of nothing.
         ("refs/heads/nook-x", ["nook/1", "nook/2"]),
     ] {
         let app = App::new(DO_NOTHING);
@@ -139,7 +134,7 @@ async fn a_task_without_an_issue_gets_a_branch_also_next_to_a_branch_nook() {
 async fn a_task_without_an_issue_gets_no_branch_below_one_that_another_task_had() {
     let app = App::new(DO_NOTHING);
     let task = app.start(Some("nook"), "Fix it").await.unwrap();
-    // Only the record of it is left, but its branch may be on GitHub.
+    // The branch of this task may still be on GitHub.
     let worktree = task.worktree.to_str().unwrap();
     app.repo.git(&["worktree", "remove", "--force", worktree]);
     app.repo.git(&["branch", "-D", "nook"]);

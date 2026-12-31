@@ -1,7 +1,4 @@
 //! Running the checks of a task again that an earlier daemon left Verifying.
-//!
-//! [`recover_within`](crate::run::recovery::recover_within) decides that, and has recorded it. The
-//! task has had its slot all along, so nothing holds it back now.
 
 use super::Scheduler;
 use crate::Error;
@@ -11,10 +8,7 @@ use crate::repository::project::ProjectName;
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Runs the checks of these `tasks`, which are Verifying although nothing runs them. One whose
-    /// checks cannot start becomes an Error.
-    ///
-    /// Has to come before anything else starts, so that they keep their slots.
+    /// Has to come before anything else starts, so that `tasks` keep their slots.
     pub(crate) async fn check_again(&self, tasks: Vec<(ProjectName, TaskId)>) {
         self.blocking(move |this| {
             for (project, id) in tasks {
@@ -41,8 +35,8 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Records that the checks of the task did not start because of `why`. That can take until
-    /// the store works again, and the daemon serves its clients meanwhile.
+    /// The record can take until the store works again, and the daemon serves its clients
+    /// meanwhile.
     fn end_unchecked(&self, project: ProjectName, id: TaskId, why: Error) {
         let this = self.clone();
         let end = async move {

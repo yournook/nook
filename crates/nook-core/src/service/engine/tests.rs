@@ -39,8 +39,6 @@ fn everything_is_answered_once_no_request_is_left() {
     assert!(all_answered.as_mut().poll(&mut context).is_ready());
 }
 
-/// Who has only one account of each kind reads "no agent can work" otherwise, although nobody knows
-/// that of `OpenCode`.
 #[tokio::test]
 async fn who_watches_the_usage_learns_which_agents_cannot_tell_theirs() {
     let home = TempHome::new();
@@ -65,7 +63,6 @@ async fn who_watches_the_usage_learns_which_agents_cannot_tell_theirs() {
     assert_eq!(without_usage, ["opencode".parse().unwrap()]);
 }
 
-/// The project `app`, whose agent cannot tell its usage.
 fn add_project_with_opencode(home: &TempHome) {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write_nook_toml(
@@ -82,7 +79,6 @@ fn engine_of(home: &TempHome) -> Engine {
     Engine::new(Scheduler::new(nook, Arc::default(), environment))
 }
 
-/// The settings are a pipe, so that reading them waits as on a disk that does not answer.
 #[tokio::test]
 async fn settings_that_cannot_be_read_for_long_keep_the_usage_from_nobody() {
     let home = TempHome::new();
@@ -115,7 +111,6 @@ async fn settings_that_cannot_be_read_for_long_keep_the_usage_from_nobody() {
     resume();
     let reply = timeout(LONG, asked).await;
 
-    // The look goes on, and the client hears of it.
     fs::remove_file(&settings).unwrap();
     drop(pipe);
     let (Reply::Usage(mut watcher), Reply::One(Response::Accounts(known))) =
@@ -148,7 +143,6 @@ async fn a_project_that_comes_later_counts_without_anybody_asking() {
     }
 }
 
-/// Whether `engine` refuses `request` from `peer` because an agent asks.
 async fn refuses(engine: &Engine, request: &Request, peer: Peer) -> bool {
     match engine.handle(request.clone(), peer).await {
         // There is no project, so what is not refused fails for another reason.

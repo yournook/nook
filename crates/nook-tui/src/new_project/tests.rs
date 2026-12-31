@@ -11,14 +11,12 @@ use crate::ui::Does;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
-/// How the sentence begins that is said about a file without a gate.
 const HAS_NO_GATE: &str = "It has no gate, so a person";
 
 fn screen(app: &mut App) -> String {
     text(&render(app, 120, 34))
 }
 
-/// The number of the dialog that has asked last, and what is to happen to the file.
 fn asked(app: &mut App) -> (u64, File) {
     let (form, asked) = answers::asked(app.asks.pop().expect("nothing was asked"));
     assert!(app.asks.is_empty(), "more was asked: {:?}", app.asks);
@@ -29,7 +27,6 @@ fn asked(app: &mut App) -> (u64, File) {
     (form, file)
 }
 
-/// The names of the kinds whose file was asked for, which then comes.
 fn shows_other_kinds(app: &mut App) -> Vec<&'static str> {
     let (form, File::Show(Some(presets))) = asked(app) else {
         panic!("no other file was asked for");
@@ -285,7 +282,7 @@ fn the_file_for_other_kinds_is_shown_from_its_beginning() {
     assert!(begins(&mut app));
 }
 
-/// How many rows of the file are above and below those that are shown.
+/// The rows of the file above and below those that are shown.
 fn hidden(app: &mut App) -> (usize, usize) {
     let screen = text(&render(app, 80, 24));
     let (_, rest) = screen.split_once("↑ ").expect(&screen);

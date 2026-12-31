@@ -1,9 +1,8 @@
-//! The gate for mutation testing that `nook init` writes as a comment for a Rust
-//! project, and the script that runs the mutation tests of this repository, with the real
-//! `cargo mutants`.
+//! Tests of the gate for mutation testing that `nook init` writes, and of `scripts/mutants.py`,
+//! with the real `cargo mutants`.
 //!
-//! The tests are ignored unless they are asked for, because they need `cargo-mutants`. CI installs a
-//! pinned version of it.
+//! The tests are ignored unless they are asked for, because they need `cargo-mutants`. CI installs
+//! a pinned version of it.
 
 #[path = "common/cargo.rs"]
 mod cargo;
@@ -21,7 +20,6 @@ use nook_core::service::init::Preset;
 use nook_test_support::{FakeAgent, TempHome, TestRepo, stderr_of, stdout_of};
 use serde_json::Value;
 
-/// What the agent adds, without and with a test.
 const FUNCTION: &str = "pub fn triple(x: i32) -> i32 {\n    x * 3\n}\n";
 const TEST: &str = "\n#[test]\nfn triples() {\n    assert_eq!(triple(2), 6);\n}\n";
 
@@ -83,7 +81,6 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
         let clean = nook(&["task", "clean", "1"]);
         assert!(clean.status.success(), "{}", stderr_of(&clean));
         assert!(!home.nook_dir().join("worktrees/app/nook-1").exists());
-        // The files stay with the logs and go with them.
         assert!(fs::exists(&files).expect("the path should be checked"));
         let deleted = nook(&["task", "delete-logs", "1"]);
         assert!(deleted.status.success(), "{}", stderr_of(&deleted));
@@ -91,7 +88,7 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
     }
 }
 
-/// What a change adds to nook-core. `forgotten` is what no test notices.
+/// No test notices `forgotten`.
 const CORE: &str = "\
 pub mod other;
 
@@ -151,8 +148,8 @@ fn knows_one() {
 }
 ";
 
-/// A program that only runs `triple`, and its test, which starts it as nook starts its daemon: with
-/// no environment and in a group of its own.
+/// The test starts the program as nook starts its daemon: with no environment and in a group of its
+/// own.
 const CLI: &str = "fn main() {\n    println!(\"{}\", nook_core::triple(2));\n}\n";
 const CLI_TEST: &str = "\
 use std::os::unix::process::CommandExt as _;
@@ -165,8 +162,8 @@ fn triples() {
 }
 ";
 
-/// A workspace with two small packages that have the names of those in this repository. The branch
-/// `change` is checked out and adds the code above to `main`.
+/// The packages have the names of those in this repository. The branch `change` adds the code above
+/// to `main`.
 fn small_workspace(home: &TempHome) -> TestRepo {
     let repo = TestRepo::init(home.path().join("repo"));
     let workspace = "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n\
@@ -204,7 +201,7 @@ fn small_workspace(home: &TempHome) -> TestRepo {
     repo
 }
 
-/// Runs `scripts/mutants.py` in `repo`, with the Cargo of this machine.
+/// The script uses the Cargo of this machine.
 fn try_mutants(home: &TempHome, repo: &TestRepo) -> Output {
     let real_home = env::home_dir().expect("there is a home directory");
     let directory = |name: &str, default: &str| {
@@ -265,7 +262,6 @@ fn one_build_tells_which_mutants_the_tests_notice() {
     assert_eq!(left_out, others.len().to_string(), "{shown}");
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
 
-    // The next run builds only what has changed since.
     repo.write(
         "crates/nook-cli/tests/forgotten.rs",
         "#[test]\nfn is_above_7() {\n    \
@@ -328,7 +324,7 @@ fn a_mutant_is_tried_only_with_the_tests_that_get_to_its_place() {
     let output = try_mutants(&home, &repo);
 
     let shown = format!("{}{}", stdout_of(&output), stderr_of(&output));
-    // A number of tests for each mutant, such as in "caught NAME: TEST (2 of 5 tests, 0.1 s)".
+    // A line is such as "caught NAME: TEST (2 of 5 tests, 0.1 s)".
     let tests_of = |mutant: &str| -> Vec<&str> {
         let lines = shown.lines().filter(|line| line.contains(mutant));
         let ends = lines.filter_map(|line| line.rsplit_once(" of ")?.1.split_once(" tests, "));

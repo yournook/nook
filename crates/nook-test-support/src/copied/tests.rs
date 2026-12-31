@@ -9,7 +9,7 @@ use std::time::Duration;
 use super::DATABASE;
 use crate::{TempHome, TestRepo, git};
 
-/// A name that no earlier run of the same binary has used, because homes are kept.
+/// No earlier run of the same binary has used it, because homes are kept.
 fn anew() -> String {
     TempHome::new().path().display().to_string()
 }
@@ -207,7 +207,6 @@ fn a_copy_knows_how_old_its_original_is_and_its_files_are_new() {
         home
     };
     let (_, original) = TempHome::copy_of(&begins, fill);
-    // As if that had been a day ago.
     let kept = super::once(&name_of(&begins), |_| unreachable!("it is there"));
     let filled = kept.join("filled");
     let at: u64 = fs::read_to_string(&filled).unwrap().parse().unwrap();
@@ -225,7 +224,6 @@ fn a_copy_knows_how_old_its_original_is_and_its_files_are_new() {
     let copied = fs::metadata(home.path().join("file")).unwrap();
     assert!(copied.modified().unwrap() >= modified);
 
-    // The clock was set back.
     fs::write(&filled, (at + day).to_string()).unwrap();
     let (_, future) = TempHome::copy_of(&begins, fill);
     assert_eq!(future.age, Duration::ZERO);

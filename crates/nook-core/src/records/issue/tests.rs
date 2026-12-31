@@ -18,7 +18,6 @@ fn issue(title: &str, body: &str) -> Issue {
     }
 }
 
-/// What nook finds under `number`, or why it finds nothing.
 fn named(
     number: u64,
     path: Option<&str>,
@@ -42,8 +41,8 @@ fn named(
     found.unwrap().map_err(|error| error.to_string())
 }
 
-/// What nook lists if GitHub has these numbers on its pages, and `gh` runs `before` with the
-/// number of the page in `$page` before it answers. A page that is not there is an error.
+/// `gh` runs `before` with the number of the page in `$page` before it answers. A page that is not
+/// there is an error.
 fn listed(pages: &[Vec<u64>], before: &str) -> Result<OpenIssues, String> {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -101,7 +100,6 @@ fn the_pages_after_a_full_one_are_asked_for_at_once_and_listed_in_order() {
 #[test]
 fn pages_after_the_last_one_are_neither_waited_for_nor_an_error() {
     let pages = [(51..=150).rev().collect(), (1..=50).rev().collect()];
-    // Page 3 has no answer before the list is there, and the later ones fail.
     let before = format!(
         "if [ \"$page\" = 3 ]; then {}; fi",
         wait_until_exists("listed")

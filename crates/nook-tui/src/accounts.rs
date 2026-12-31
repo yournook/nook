@@ -1,7 +1,6 @@
-//! The accounts in the dialog of the usage: which one new agents use, and adding, renaming, and
-//! removing one.
+//! The accounts in the dialog of the usage.
 //!
-//! The daemon keeps the accounts, and its next message shows what became of a request.
+//! The daemon keeps them, and its next message shows what became of a request.
 
 use std::time::Duration;
 
@@ -25,22 +24,20 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// The most rows of one sentence below the accounts.
 const ROWS: usize = 3;
 
-/// The most rows of all sentences together about why the choice has no effect. If the accounts
-/// need the room, there are fewer, but never less than the other number.
+/// Of all sentences together about why the choice has no effect. If the accounts need the room,
+/// there are fewer, but never less than `LEAST_DOUBT_ROWS`.
 const DOUBT_ROWS: usize = 6;
 const LEAST_DOUBT_ROWS: usize = 2;
 
-/// What is said in place of the sentences for which there is no room.
 const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
 
-/// For how long the numbers of the accounts that new agents do not use are recent enough, so
-/// that opening the dialog again does not start their agents again.
+/// For how long the numbers of the accounts that new agents do not use are recent enough. To ask
+/// again starts their agents.
 const RECENT: Duration = Duration::from_mins(5);
 
-/// What the question about removing an account says if its agent [cannot sign out](signs_out).
+/// For an agent that [cannot sign out](signs_out).
 const ONLY_DELETES: &str = "nook deletes its logins and conversations, but cannot sign out, so the \
                             logins may stay valid at the providers.";
 
@@ -51,7 +48,6 @@ fn signs_out(kind: Kind) -> bool {
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct AccountsDialog {
-    /// The row with the keys, once the user has moved to one.
     at: Option<Choice>,
     pub(crate) question: Option<Question>,
 }
@@ -71,7 +67,6 @@ impl Choice {
     }
 }
 
-/// What the user is asked before something is done.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum Question {
@@ -81,8 +76,7 @@ pub(crate) enum Question {
 }
 
 impl App {
-    /// The machine that the usage and the accounts are of: that of the open dialog about them, or
-    /// else that of the shown project.
+    /// That of the open dialog, or else that of the shown project.
     pub(crate) fn usage_on(&self) -> MachineId {
         { self.shows_usage }.unwrap_or(self.spaces.shown().project.machine)
     }
@@ -95,8 +89,8 @@ impl App {
         self.machines[self.usage_on()].usage.as_ref()
     }
 
-    /// What decides in place of the choice about the login of a new agent of `kind` in the project
-    /// that is shown.
+    /// What decides in place of the choice about the login of a new agent of `kind` in the shown
+    /// project.
     pub(crate) fn decider(&self, kind: Kind) -> Option<&Override> {
         let shown = &self.spaces.shown().label;
         let mut overrides = self.accounts().overrides.iter();
@@ -106,7 +100,6 @@ impl App {
         })
     }
 
-    /// The account that Nook gives a new agent of `kind` in the project that is shown.
     pub(crate) fn account_of_new(&self, kind: Kind) -> AccountKey {
         match self.decider(kind) {
             Some(_) => kind.into(),
@@ -114,9 +107,8 @@ impl App {
         }
     }
 
-    /// Opens the dialog. The accounts that new agents do not use are asked only now, and the
-    /// daemon looks again for what decides in place of a choice, and for the kinds that the projects
-    /// use and that cannot tell their usage.
+    /// The accounts that new agents do not use are asked only now. The daemon also looks again for
+    /// what decides in place of a choice, and for the kinds that cannot tell their usage.
     pub(crate) fn open_usage(&mut self) {
         self.shows_usage = Some(self.spaces.shown().project.machine);
         self.account_dialog = AccountsDialog::default();
@@ -133,7 +125,6 @@ impl App {
         self.asks_about_accounts(request);
     }
 
-    /// Whether the accounts of `kind` are in the dialog: a project uses it, or the user added one.
     pub(crate) fn shows_accounts_of(&self, kind: Kind) -> bool {
         let mut usages = self.usages().into_iter().flatten();
         usages.any(|usage| usage.kind == kind && usage.is_used())
@@ -151,7 +142,6 @@ impl App {
         kinds.flat_map(of).collect()
     }
 
-    /// The row with the keys. At first that is the account that new agents use.
     pub(crate) fn account_choice(&self) -> Option<Choice> {
         let all = self.account_choices();
         let at = self.account_dialog.at.filter(|at| all.contains(at));
@@ -172,7 +162,7 @@ impl App {
         }
     }
 
-    /// A click chooses a row, and another one does the same as `enter`.
+    /// A second click does the same as `enter`.
     pub(crate) fn pick_account(&mut self, at: usize) {
         let Some(&picked) = self.account_choices().get(at) else {
             return;
@@ -201,7 +191,7 @@ impl App {
         }
     }
 
-    /// Whether the account `key` is complete. If not, the user is told what can be done with it.
+    /// If the account is not complete, the user is told what can be done with it.
     fn is_usable(&mut self, key: AccountKey) -> bool {
         let account = self.accounts().find(key);
         let left = account
@@ -258,7 +248,7 @@ impl App {
         }
     }
 
-    /// The account `key`, or `None` after saying why it cannot be `changed`.
+    /// `None` after saying why the account cannot be `changed`.
     fn own_account(&mut self, key: AccountKey, changed: &str) -> Option<AccountReport> {
         let account = self.accounts().find(key).cloned();
         if key.id.is_none() {
@@ -269,7 +259,6 @@ impl App {
         account
     }
 
-    /// Does what `key` does in `question`. Returns it if it stays open.
     fn answer_question(&mut self, mut question: Question, key: KeyEvent) -> Option<Question> {
         let typed = match (&mut question, key.code) {
             (Question::Add(_, field) | Question::Rename(_, field), _) => field.key(key),
@@ -324,8 +313,8 @@ impl App {
         }
     }
 
-    /// What is said below the accounts while the row `choice` has the keys: what changes and
-    /// what does not. The accounts leave `rows` for it.
+    /// Said below the accounts while the row `choice` has the keys. The accounts leave `rows` for
+    /// it.
     pub(crate) fn about_choice(
         &self,
         choice: Choice,
@@ -366,7 +355,6 @@ impl App {
         if !self.accounts().has_several(key.kind) {
             return said;
         }
-        // The dialog says it of the one that new agents use anyway.
         let answer = usage_of(self, key).and_then(|usage| usage.answer.as_ref());
         let why = match answer.map(|it| &it.finding) {
             Some(Finding::Unavailable { reason, .. }) if !is_chosen => {
@@ -390,7 +378,6 @@ impl App {
         said
     }
 
-    /// What the question says above its field, if it has one.
     pub(crate) fn about_question(&self, question: &Question, look: Look, room: usize) -> Vec<Said> {
         let name = |key| self.accounts().find(key).map_or("", |it| &it.name);
         let says = match question {
@@ -427,7 +414,6 @@ impl App {
         self.accounts().find(key).is_some_and(|it| it.is_left_over)
     }
 
-    /// What can be done with the row `choice`.
     pub(crate) fn buttons_of_choice(&self, choice: Option<Choice>) -> Vec<Button> {
         let mut all = Vec::new();
         match choice {
@@ -467,7 +453,6 @@ impl Question {
         [enter, Button::new(KeyCode::Esc, "esc", "Back")]
     }
 
-    /// Draws the field in the first row of `area`. Returns where its cursor is.
     pub(crate) fn draw_field(&mut self, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
         let theme = ui.theme();
         match self {
@@ -481,7 +466,6 @@ impl Question {
     }
 }
 
-/// What can be done with an `account` that is left over.
 fn about_left(account: &AccountReport) -> String {
     format!(
         "Adding or removing {} did not come to its end, so no agent uses it. D deletes what is \
@@ -497,17 +481,15 @@ fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {
     rows.map(|row| (row, style)).collect()
 }
 
-/// The sentences `doubts` in at most `rows` rows. If they need more, the end says with `more` where
-/// the rest is.
+/// If the `doubts` need more than `rows` rows, the end says with `more` where the rest is.
 fn in_rows(doubts: &[String], more: &str, room: usize, rows: usize) -> Vec<String> {
     let all = doubts.iter();
-    // One row more than there can be, to see that they need it.
+    // One row more than there can be shows that they need it.
     let all = all.flat_map(|doubt| wrap_words(doubt, room, rows + 1));
     let all: Vec<_> = all.collect();
     if all.len() <= rows {
         return all;
     }
-    // The name of a host can be long.
     let more = wrap_words(more, room, rows);
     let mut said = Vec::new();
     for doubt in doubts {

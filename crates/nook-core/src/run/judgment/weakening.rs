@@ -1,12 +1,9 @@
-//! Weakens the tests of a project on purpose, or focuses one, in many ways, and checks that
-//! each gives its signal.
+//! Weakens the tests of a project on purpose, or focuses one, and checks that each change gives its
+//! signal. A signal that is missed looks like no signal, so the changes are made to the text of the
+//! files and know nothing of how the tests are found.
 //!
-//! A signal that is missed looks like no signal, so a comparison that finds nothing proves
-//! little. The changes are made to the text of the files and know nothing of how the tests
-//! are found. Every change is made at each place where it can be, one place at a time.
-//!
-//! For another language, add a file such as `weakening/go.rs` with its [`Project`], whose
-//! files are in `tests/fixtures/weakening/`.
+//! For another language, add a file such as `weakening/go.rs` with its [`Project`], whose files are
+//! in `tests/fixtures/weakening/`.
 
 mod ginkgo;
 mod go;
@@ -24,22 +21,16 @@ use crate::run::rust_tests;
 use nook_protocol::event::{DiffSummary, Signal, SignalKind};
 
 struct Project {
-    /// The path and the content of each.
     files: &'static [(&'static str, &'static str)],
-    /// The changes that weaken or focus a test.
     weaker: Vec<Weakening>,
-    /// Changes that weaken none, with what each one does.
     harmless: Vec<(&'static str, Change)>,
 }
 
-/// Every version of the content of a file with a change at one place. Empty if the file has no such
-/// place.
 type Change = Box<dyn Fn(&str) -> Vec<String>>;
 
 struct Weakening {
     what: &'static str,
-    /// In how many places of the project it can be made. The check would prove nothing if there
-    /// were none.
+    /// How many places the change has. The check would prove nothing if there were none.
     places: usize,
     kind: SignalKind,
     says: &'static str,
@@ -54,7 +45,7 @@ fn tests_in(path: &str, content: &str) -> Result<Tests, String> {
     language.tests_in(content)
 }
 
-/// `files` are given as path, content before, and content after.
+/// As path, content before, and content after.
 fn found(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let read = |&(path, before, after): &(&str, &str, &str)| TestFile {
         path: path.to_owned(),
@@ -130,13 +121,11 @@ fn check(project: &Project) {
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }
 
-/// A change to each line for which `is_it` holds, to what `new` makes of it. An empty one
-/// takes the line away.
+/// If `new` makes an empty line, the line is taken away.
 fn lines(is_it: fn(&str) -> bool, new: impl Fn(&str) -> String + 'static) -> Change {
     blocks(is_it, |_, _| true, move |lines| new(lines[0]))
 }
 
-/// Moves each such block of lines to the end of the file.
 fn to_the_end(starts: fn(&str) -> bool, ends: fn(&str, &str) -> bool) -> Change {
     let marked = blocks(starts, ends, |lines| format!("\0{}\0", lines.concat()));
     let move_it = |content: &String| match content.split('\0').collect::<Vec<_>>()[..] {
@@ -146,8 +135,8 @@ fn to_the_end(starts: fn(&str) -> bool, ends: fn(&str, &str) -> bool) -> Change 
     Box::new(move |content| marked(content).iter().map(move_it).collect())
 }
 
-/// A change to each block of lines, from one for which `starts` holds to the next one for
-/// which `ends` holds, which gets the first line and the current one. It can be the same.
+/// A block goes from a line for which `starts` holds to the next one for which `ends` holds, which
+/// gets the first line and the current one. Both can be the same line.
 fn blocks(
     starts: fn(&str) -> bool,
     ends: fn(&str, &str) -> bool,

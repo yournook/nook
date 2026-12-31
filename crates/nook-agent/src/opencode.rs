@@ -19,7 +19,7 @@ const PLUGIN: &str = include_str!("opencode/plugin.js");
 /// `OpenCode` loads a plugin only from a directory, in which it looks for this name.
 const PLUGIN_FILE: &str = "index.js";
 
-/// Settings as JSON, which `OpenCode` adds to those in the files of the user and the project.
+/// `OpenCode` adds them to those in the files of the user and the project.
 const SETTINGS: &str = "OPENCODE_CONFIG_CONTENT";
 
 /// Without it, an agent without a provider sends its prompt to a hosted model.
@@ -102,8 +102,8 @@ fn database(context: &StartContext<'_>) -> Result<String, String> {
     }
 }
 
-/// The settings that the user has in [`SETTINGS`], with the plugin of Nook after theirs. Those
-/// in files stay as they are, because `OpenCode` adds the lists together.
+/// The plugin of Nook goes after those of the user. Files stay as they are, because `OpenCode` adds
+/// the lists together.
 fn settings(context: &StartContext<'_>) -> Result<String, String> {
     let mut settings = match context.environment.get(OsStr::new(SETTINGS)) {
         None => Map::new(),

@@ -1,5 +1,4 @@
-//! Tests of what a pull request says about the runs of its task. The agent runs its
-//! prompt, so a prompt is a shell script.
+//! The agent runs its prompt, so a prompt is a shell script.
 
 use serde_json::Value;
 
@@ -9,7 +8,6 @@ use crate::records::note::FORM;
 use crate::service::scheduler::{NewTask, Work};
 
 impl Fixture {
-    /// Lets the agent of task 1 run `script`, or else its first prompt, until it passes.
     async fn retry(&self, script: Option<&str>) {
         let script = script.map(str::to_owned);
         let retried = self.scheduler.retry(project(), id(1), script, None);
@@ -18,8 +16,6 @@ impl Fixture {
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     }
 
-    /// Opens the pull request of task 1, and returns the text that GitHub got. It is the
-    /// one that the dialog shows.
     async fn opened(&self) -> String {
         let plan = self.scheduler.plan_pull_request(project(), id(1));
         let shown = plan.await.unwrap().body;
@@ -32,7 +28,6 @@ impl Fixture {
     }
 }
 
-/// The text of a pull request with `runs` after what Nook checked.
 fn with(runs: &str) -> String {
     format!("Checked by nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n{runs}")
 }
@@ -108,7 +103,6 @@ async fn after_a_fix_the_prompt_of_the_person_is_there_and_not_that_of_the_fix()
     assert_eq!(fixture.opened().await, with(&format!("{says}{prompt}")));
 }
 
-/// A task from the issue `true`, with a script after its text that fails.
 async fn failed_from_an_issue() -> Fixture {
     let fixture = Fixture::new();
     let issue = Issue {
@@ -157,9 +151,7 @@ async fn the_agent_of_a_retry_gets_the_issue_and_every_text_that_was_added() {
         "{before}## What the user asked for after that\n\nexit 4\n\n\
          ## What the user asks for now\n\necho mine > code"
     );
-    // Without a text, the agent gets the same as the first one.
     assert_eq!(got, ["true\nexit 3", &second, "true\nexit 3", &last]);
-    // What the user wrote for each run is still known apart from that.
     let wrote: Vec<_> = runs
         .iter()
         .filter_map(|run| run.prompt.as_deref())

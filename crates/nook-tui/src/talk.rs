@@ -1,11 +1,8 @@
-//! The conversation with an interactive agent: its screen, and who the keys are for.
+//! The conversation with an interactive agent, which runs already or which the daemon is asked to
+//! start.
 //!
-//! The state is that of this UI. The daemon knows the agent and its terminal, and it
-//! decides when the session is over. That a conversation is decided is a note of the
+//! The daemon decides when the session is over. That a conversation is decided is a note of the
 //! user, which no rule looks at.
-//!
-//! The conversation is with an agent that runs, or it is a new one about a task that
-//! has stopped, which the daemon is asked to start.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
@@ -39,24 +36,20 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use vt100::{MouseProtocolMode, Parser, Screen};
 
-/// How many rows can be scrolled back to.
 const SCROLLBACK: usize = 5000;
 
-/// How far the wheel moves the screen.
 const WHEEL_ROWS: usize = 3;
 
 /// What the agent writes to the clipboard this soon after the button of the mouse was
 /// released in its screen is what the user has selected there.
 pub(crate) const COPIES_WITHIN: Duration = Duration::from_secs(1);
 
-/// What `f` does: what ends, and what follows. The same happens when the agent exits.
+/// The same happens when the agent exits.
 pub(crate) const END: &str = "End talk, run gates";
 
-/// The conversations that the user marked as decided, each with the task and the
-/// time at which its agent started.
+/// Each with the task and the time at which its agent started.
 pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
 
-/// How long to wait before a lost way to the agent is tried again.
 pub(crate) const AGAIN_AFTER: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,7 +61,6 @@ pub(crate) enum Phase {
     Ended,
 }
 
-/// An open conversation.
 pub(crate) struct Talk {
     pub(crate) number: u64,
     project: ProjectKey,
@@ -78,23 +70,21 @@ pub(crate) struct Talk {
     /// so that what the user types is not taken for keys of the UI.
     pub(crate) lost: Option<Lost>,
     pub(crate) parser: Parser<FromAgent>,
-    /// The size that the agent was given last, once there was one to give.
+    /// The size that the agent was given last.
     size: Option<TerminalSize>,
     turn: Turn,
-    /// When the agent was told that the button of the mouse was released, as long as it
-    /// may write the clipboard for that.
+    /// When the button of the mouse was released, as long as the agent may write the clipboard for
+    /// that.
     released_at: Option<SystemTime>,
     pub(crate) changes: TalkChanges,
-    /// The part that the user chose with `d`. `None` is the usual one, see
-    /// [`part`](Self::part).
+    /// `None` is the usual part, see [`part`](Self::part).
     chosen: Option<Part>,
 }
 
-/// A way to the agent that is lost.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Lost {
-    /// When it was lost, or `None` while it is tried again.
+    /// `None` while it is tried again.
     since: Option<SystemTime>,
 }
 
@@ -141,8 +131,7 @@ pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     is_possible(overview).then(|| Button::of(keys, KeyAction::Talk, name))
 }
 
-/// The small button on the board, where the key asks who to talk to. So it is there for each task, and
-/// without one.
+/// The key asks who to talk to, so the button is there for each task, and without one.
 pub(crate) fn on_the_board(keys: &Keys) -> Button {
     Button::of(keys, KeyAction::Talk, "Talk…")
 }
@@ -156,8 +145,7 @@ pub(crate) fn as_on_the_board(button: Button, keys: &Keys) -> Button {
     }
 }
 
-/// The place of the conversation among `actions`: after the decisions, a fix, and the
-/// pull request.
+/// After the decisions, a fix, and the pull request.
 pub(crate) fn place_among(actions: &[Action]) -> usize {
     let decides = |action: &&Action| {
         matches!(
@@ -168,7 +156,6 @@ pub(crate) fn place_among(actions: &[Action]) -> usize {
     actions.iter().take_while(decides).count()
 }
 
-/// Small buttons for `actions` of the task `overview`, with `talk` among them.
 pub(crate) fn buttons_with(
     talk: Option<Button>,
     overview: &Task,
@@ -225,15 +212,13 @@ impl Talk {
         self.is_open() && mode != MouseProtocolMode::None
     }
 
-    /// Whether the agent seems to work. It says nothing about that itself, so this
-    /// only looks at when it printed something.
+    /// An agent says nothing about that itself, so this only looks at when it printed something.
     pub(crate) fn works(&self, now: SystemTime) -> bool {
         self.is_open() && self.turn.works(now)
     }
 
-    /// The part that is shown if there is room for one, and that the keys of the UI
-    /// scroll. The changes are beside the terminal on a wide screen, where the wheel
-    /// is enough for the terminal.
+    /// The changes are beside the terminal on a wide screen, where the wheel is enough for the
+    /// terminal.
     pub(crate) fn part(&self, layout: Layout) -> Part {
         self.chosen.unwrap_or(match layout {
             Layout::Columns => Part::Changes,
@@ -241,14 +226,12 @@ impl Talk {
         })
     }
 
-    /// Why the changes are not known. After the end, the daemon has no answer, and what
-    /// it said last is right.
+    /// After the end, the daemon has no answer, and what it said last is right.
     pub(crate) fn changes_failure(&self) -> Option<&str> {
         let failure = self.changes.failure();
         failure.filter(|_| self.phase != Phase::Ended)
     }
 
-    /// The number of changed files, if it is known.
     pub(crate) fn changed(&self) -> Option<u64> {
         let total = self.changes.total();
         total.filter(|_| self.changes_failure().is_none())
@@ -258,7 +241,6 @@ impl Talk {
         (self.phase, self.chosen) = (Phase::Typing, None);
     }
 
-    /// Shows `rows` more rows of what scrolled away from the terminal, or fewer.
     pub(crate) fn scroll_terminal(&mut self, rows: isize) {
         scroll_back(self.parser.screen_mut(), rows);
     }
@@ -289,7 +271,6 @@ pub(crate) fn empty_terminal() -> Parser<FromAgent> {
     Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default())
 }
 
-/// What an event is for an agent that has the keys.
 pub(crate) enum Typed {
     /// `ctrl+g`, the only key that is not for the agent.
     Stop,
@@ -306,7 +287,6 @@ pub(crate) enum Typed {
 }
 
 impl Typed {
-    /// What is said about it, if `who` has the keys.
     pub(crate) fn says(&self, who: &str) -> Bottom {
         match self {
             Self::OtherScript => Bottom::Wrong(LETTER_HINT.to_owned()),
@@ -318,7 +298,6 @@ impl Typed {
     }
 }
 
-/// What `event` is for an agent with this `screen`.
 pub(crate) fn typed(event: &Event, screen: &Screen) -> Typed {
     match event {
         Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -349,14 +328,13 @@ pub(crate) fn typed(event: &Event, screen: &Screen) -> Typed {
     }
 }
 
-/// Shows `rows` more rows of what scrolled away from a terminal, or fewer.
+/// Shows `rows` more of what scrolled away, or fewer.
 pub(crate) fn scroll_back(screen: &mut Screen, rows: isize) {
     let at = screen.scrollback().saturating_add_signed(rows);
     screen.set_scrollback(at);
 }
 
-/// Moves the screen of an agent. One that has the whole screen gets arrows, as from other
-/// terminals.
+/// An agent that has the whole screen gets arrows, as from other terminals.
 pub(crate) fn wheel(screen: &mut Screen, up: bool) -> Option<Vec<u8>> {
     if screen.alternate_screen() {
         let code = if up { KeyCode::Up } else { KeyCode::Down };
@@ -367,8 +345,7 @@ pub(crate) fn wheel(screen: &mut Screen, up: bool) -> Option<Vec<u8>> {
     None
 }
 
-/// What `mouse` does over the terminal of an agent, drawn in `area`: the bytes for the agent, or
-/// `None` once the screen was moved.
+/// The bytes for the agent, or `None` once the screen was moved.
 pub(crate) fn moused(
     screen: &mut Screen,
     mouse: MouseEvent,
@@ -391,7 +368,6 @@ pub(crate) fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTi
 }
 
 impl App {
-    /// Whether the keys go to the agent now.
     pub(crate) fn types_to_the_agent(&self) -> bool {
         self.talk
             .as_ref()
@@ -400,8 +376,6 @@ impl App {
             && !self.bottom.asks()
     }
 
-    /// Opens the conversation of the current task, or asks the daemon to start one, or
-    /// says why there is none.
     pub(crate) fn talk_to_current(&mut self) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
@@ -434,8 +408,6 @@ impl App {
         }
     }
 
-    /// Asks the daemon to start a conversation about task `id`, unless it was asked
-    /// and has not answered.
     fn start_talk(&mut self, id: TaskId) {
         if let Err(why) = self.ensure_same_version(&self.spaces.shown().project) {
             self.bottom = Bottom::Wrong(why);
@@ -459,9 +431,7 @@ impl App {
         self.asks.push(Ask::daemon(machine, request, then));
     }
 
-    /// Takes in whether the daemon started a conversation about task `id` of
-    /// `project`, and what to say after that. It opens unless the user went on to something
-    /// else, or to another project.
+    /// It opens unless the user went on to something else, or to another project.
     pub(crate) fn talk_started(
         &mut self,
         project: &ProjectKey,
@@ -510,7 +480,7 @@ impl App {
         self.talk = Some(Talk::new(self.next_number(), project, id, self.clock));
     }
 
-    /// Closes the conversation. An agent that runs goes on.
+    /// An agent that runs goes on.
     pub(crate) fn close_talk(&mut self) -> Option<Talk> {
         let talk = self.talk.take()?;
         self.to_session.push(Command::Close);
@@ -528,7 +498,6 @@ impl App {
         }
     }
 
-    /// Whether the user marked the open conversation as decided.
     pub(crate) fn is_decided(&self, overview: &Task) -> bool {
         let session = (overview.id, overview.state_since);
         overview.is_talking() && self.spaces.shown().decided.contains(&session)
@@ -568,8 +537,7 @@ impl App {
         self.to_session.push(Command::Type(bytes));
     }
 
-    /// Passes `event` to the agent if the user types to it. Returns whether that was
-    /// all.
+    /// Returns whether that was all.
     pub(crate) fn talk_event(&mut self, event: &Event) -> bool {
         if self.is_typed_to_nobody(event) {
             return true;
@@ -617,8 +585,8 @@ impl App {
         }
     }
 
-    /// Whether the open conversation takes `action`, which is to talk or to fix the task. It opens
-    /// by itself, and ends by itself too, so until it is over it takes these also to do nothing.
+    /// The conversation opens by itself, and ends by itself too, so until it is over it takes these
+    /// actions also to do nothing.
     pub(crate) fn talk_takes(&mut self, action: KeyAction) -> bool {
         let Some(talk) = &mut self.talk else {
             return false;
@@ -752,9 +720,7 @@ impl App {
         }
     }
 
-    /// Gives the agent the size of the area where its screen is drawn, and asks for its
-    /// changes from time to time, until the gates have run. Tries a lost way to the agent again
-    /// once the board has its daemon back.
+    /// Tries a lost way to the agent again only once the board has its daemon back.
     pub(crate) fn settle_talk(&mut self) {
         if self.lead.is_some() {
             return self.settle_lead();
@@ -793,7 +759,7 @@ impl App {
             });
             talk.size = Some(size);
         } else if talk.is_open() && talk.lost.is_none() && talk.size != Some(size) {
-            // Before there is a way to the agent, it would not get the size. So this waits.
+            // Before there is a way to the agent, it would not get the size.
             talk.turn.stirred(now);
             self.to_session.push(Command::Resize(size));
             talk.size = Some(size);
@@ -815,7 +781,7 @@ impl App {
         }
     }
 
-    /// The wheel over the changes moves them, also while the user types.
+    /// Also while the user types.
     pub(crate) fn scroll_changes(&mut self, rows: isize) {
         if let Some(talk) = &mut self.talk {
             talk.scroll(Part::Changes, rows);
@@ -831,7 +797,6 @@ impl App {
         }
     }
 
-    /// Does what `mouse` does over the terminal of the agent, which is drawn in `area`.
     pub(crate) fn terminal_mouse(&mut self, mouse: MouseEvent, area: Rect) {
         if self.lead.is_some() {
             return self.lead_mouse(mouse, area);

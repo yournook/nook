@@ -1,8 +1,5 @@
-//! Signing in and out, which the agent does itself.
-//!
-//! The sign-in runs on a terminal of the daemon, so that it also works for a client on another
-//! machine. A client sees what it prints. nook keeps none of it, and an error names only the
-//! command and how it ended, because the output can have a part of the login.
+//! nook keeps nothing of what the agent prints, and an error names only the command and how it
+//! ended, because the output can have a part of the login.
 //!
 //! Only the program of the kind itself does it, never a command with another name. Such a script
 //! can name another home, and a sign-out would then end a login that is not of the account.
@@ -26,11 +23,9 @@ use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
 use crate::system::supervisor::Supervisor;
 
-/// How long nothing may happen on the terminal of a sign-in. The user can be in a browser
-/// meanwhile.
+/// The user can be in a browser during a sign-in.
 const SIGN_IN_LIMIT: Duration = Duration::from_mins(15);
 
-/// Dropping it cancels the sign-in.
 #[derive(Debug)]
 pub struct SigningIn {
     pub(crate) attachment: Attachment,
@@ -47,8 +42,8 @@ pub(crate) struct Outcome {
 #[derive(Debug)]
 pub(crate) struct NotAdded {
     pub(crate) error: Error,
-    /// Whether the agent ended by itself, so that its terminal says why. If something else ended
-    /// it, a code that is still there may be valid.
+    /// Whether the agent ended by itself. If something else ended it, a code on its terminal may
+    /// still be valid.
     pub(crate) says_why: bool,
 }
 
@@ -74,8 +69,6 @@ pub(crate) struct SignIn {
 }
 
 impl Accounts {
-    /// Makes a new account, and the two sides of the sign-in in it. A client with a screen of
-    /// `size` gets the first one.
     pub(crate) fn sign_in(
         &self,
         kind: Kind,
@@ -104,9 +97,8 @@ impl Accounts {
         Ok((signing_in, sign_in))
     }
 
-    /// The program of the account `key` with each of `args`, in an environment in which it finds
-    /// the home of the account and no other login, and what people read about it. The settings are
-    /// read once, so it is the same program each time.
+    /// The program runs in an environment in which it finds the home of the account and no other
+    /// login. The settings are read once, so it is the same program each time.
     async fn signing<const N: usize>(
         &self,
         key: AccountKey,
@@ -137,7 +129,6 @@ impl Accounts {
         made.await.expect("reading the settings does not panic")
     }
 
-    /// If it can. No process of it is left then.
     async fn sign_out(&self, key: AccountKey) -> Result<(), Error> {
         let Some(args) = key.kind.login().and_then(|login| login.sign_out) else {
             return Ok(());
@@ -148,11 +139,8 @@ impl Accounts {
         done.map(drop)
     }
 
-    /// Removes the account `key`: its agent signs out, unless `without_sign_out`, and then its home
-    /// is deleted. If new agents used it, they use the login that they find by themselves.
-    ///
-    /// If this fails, the account is as it was. One that is left over goes also if the agent cannot
-    /// sign out, because it can have done that before.
+    /// If this fails, the account is as it was. An account that is left over goes also if the agent
+    /// cannot sign out, because it can have done that before.
     pub(crate) async fn remove(
         &self,
         key: AccountKey,
@@ -185,8 +173,7 @@ impl Accounts {
         }
     }
 
-    /// What an earlier daemon has not finished. Without the file there is nothing, and the clients
-    /// are told why.
+    /// What an earlier daemon has not finished.
     pub(crate) fn unfinished(&self) -> Vec<(Changing, Unfinished)> {
         let mut uses = self.uses();
         let file = self.load();
@@ -202,8 +189,8 @@ impl Accounts {
         unfinished.map(|(key, it)| (changing(key), it)).collect()
     }
 
-    /// Goes on with what is `unfinished`. An account in which nobody has signed in goes. One that
-    /// was being removed is left over if signing out fails, for a person to decide.
+    /// An account in which nobody has signed in goes. An account that was being removed is left
+    /// over if signing out fails, for a person to decide.
     pub(crate) async fn finish(self, unfinished: Vec<(Changing, Unfinished)>) {
         for (changing, unfinished) in unfinished {
             let key = changing.key;
@@ -222,8 +209,8 @@ impl Accounts {
         }
     }
 
-    /// Leaves nothing of the account `key`, in which perhaps nobody is signed in. The agent can
-    /// have stored something all the same, so it signs out, which fails if there is nothing.
+    /// The agent can have stored something although nobody signed in, so it signs out, which fails
+    /// if there is nothing.
     async fn give_up(&self, key: AccountKey) -> Result<(), Error> {
         if let Err(error) = self.sign_out(key).await {
             let error = describe(&error);
@@ -239,8 +226,7 @@ pub(super) fn not_started(kind: Kind, title: &str) -> String {
 }
 
 impl SignIn {
-    /// Runs the sign-in to its end, and then tells the client. The account is there only if the
-    /// agent says that it worked. If the daemon stops, the next one tidies up.
+    /// If the daemon stops, the next one tidies up.
     pub(crate) async fn run(mut self, supervisor: &Supervisor) {
         let signed_in = self.sign_in(supervisor).await;
         let (accounts, key) = (self.changing.accounts.clone(), self.changing.key);
@@ -257,15 +243,12 @@ impl SignIn {
                 }
             }),
         };
-        // From now on, clients see what is left of it.
         drop(self.changing);
         let added = match signed_in {
-            // Now there is a choice, so what decides in its place matters.
             Ok(()) => { accounts.after_change().await.find(key).cloned() }.ok_or_else(gone),
             Err(error) => Err(error),
         };
         let says_why = self.says_why;
-        // It fails if the client is gone.
         let _ = { self.added }.send(added.map_err(|error| NotAdded { error, says_why }));
     }
 
@@ -296,7 +279,7 @@ impl SignIn {
         })?;
         let pgid = spawned.pgid;
         let end = tokio::select! {
-            // One that has ended well counts, also if the client leaves at the same moment.
+            // A sign-in that has ended well counts, also if the client leaves then.
             biased;
             exit = spawned.wait() => exit.map(End::Exited),
             _ = &mut self.cancelled => Ok(End::Interrupted),
@@ -310,7 +293,7 @@ impl SignIn {
         let shown = screen.finish();
         let why = match end? {
             End::Exited(status) if status.success() => {
-                // The person is signed in, so an error of Nook after that must not undo it.
+                // The person is signed in, so an error after that must not undo it.
                 if let Err(error) = stopped.and(shown) {
                     let error = describe(&error);
                     tracing::warn!(error, "could not tidy up after a sign-in");

@@ -5,14 +5,13 @@ use nook_test_support::TempHome;
 
 use super::*;
 
-/// Keeps `program` as `kept`. Returns where the program is before another one takes its place.
 fn keep(program: &Path, kept: &Path) -> PathBuf {
     let program = super::keep(program.to_owned(), kept.to_owned(), copy);
     program.unwrap().path().to_owned()
 }
 
-/// As `cp new-nook ~/bin/nook` does it: the file keeps its number. A tool can set back when it was
-/// modified, and the other program can have the same size.
+/// `cp new-nook ~/bin/nook` keeps the inode number. A tool can set back when the file was modified,
+/// and the other program can have the same size.
 #[test]
 fn the_copy_is_used_once_something_is_written_into_the_program() {
     let of_the_same_size = |program: &Path| {
@@ -29,7 +28,6 @@ fn the_copy_is_used_once_something_is_written_into_the_program() {
             file.set_modified(modified).unwrap();
         }
     };
-    // It is empty at first, and grows until it is complete.
     let half_written = |program: &Path| drop(fs::File::create(program).unwrap());
     for write in [&of_the_same_size as &dyn Fn(&Path), &half_written] {
         let home = TempHome::new();
@@ -48,8 +46,8 @@ fn the_copy_is_used_once_something_is_written_into_the_program() {
     }
 }
 
-/// The copy can have a part of each then, and the steps would start in a program that is not that
-/// of the daemon. What an earlier daemon kept stays.
+/// The copy can have a part of each program, and the steps would start in one that is not that of
+/// the daemon.
 #[test]
 fn a_daemon_whose_program_changes_while_it_is_copied_does_not_start() {
     for (is_copied, is_gone) in [(true, false), (false, false), (true, true)] {
@@ -93,10 +91,8 @@ fn a_program_that_only_gets_a_name_or_an_attribute_while_it_is_copied_is_copied_
             if copies.get() > times {
                 return copy(from, to);
             }
-            // As if the copy had a part of something else.
             fs::write(to, "part")?;
             let before = Seen::at(from)?;
-            // The clock of Linux for this ticks only every few milliseconds.
             while Seen::at(from)? == before {
                 fs::set_permissions(from, Permissions::from_mode(0o700))?;
             }
@@ -121,16 +117,13 @@ fn a_program_that_only_gets_a_name_or_an_attribute_while_it_is_copied_is_copied_
 fn the_program_of_the_daemon_stays_when_another_one_takes_its_place() {
     let home = TempHome::new();
     let [program, new, kept] = ["nook", "new", "kept"].map(|name| home.path().join(name));
-    // An earlier daemon was of another version.
     fs::write(&kept, "earlier").unwrap();
     fs::write(&program, "own").unwrap();
 
     let own = super::keep(program.clone(), kept.clone(), copy).unwrap();
 
     let inode = |path| fs::metadata(path).unwrap().ino();
-    // macOS can kill what starts from a file that has another name, once that goes.
     assert_ne!(inode(&kept), inode(&program), "it is a copy");
-    // Nothing starts from the copy before that is necessary.
     assert_eq!(own.path(), program);
     fs::write(&new, "new").unwrap();
     fs::rename(&new, &program).unwrap();
@@ -141,7 +134,6 @@ fn the_program_of_the_daemon_stays_when_another_one_takes_its_place() {
     assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
 }
 
-/// Such as when nook was uninstalled, and a person runs the copy that is left.
 #[test]
 fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {
     for name in ["kept", "a link", "another name", "kept.new"] {
@@ -149,7 +141,6 @@ fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {
         let [kept, program] = ["kept", name].map(|name| home.path().join(name));
         match name {
             "kept" => fs::write(&kept, "own").unwrap(),
-            // An earlier daemon was killed before it gave this one its name.
             "kept.new" => {
                 fs::write(&program, "own").unwrap();
                 fs::write(&kept, "earlier").unwrap();
@@ -166,7 +157,6 @@ fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {
         let inode = |path| fs::metadata(path).unwrap().ino();
         let own = inode(&program);
 
-        // Only `kept.new` gets another name.
         let expected = if name == "kept.new" { &kept } else { &program };
         assert_eq!(&keep(&program, &kept), expected, "{name}");
 
@@ -175,7 +165,6 @@ fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {
     }
 }
 
-/// The program that the link leads to can go, and what is kept must stay then.
 #[test]
 fn a_link_in_place_of_the_kept_program_is_replaced_and_not_what_it_leads_to() {
     for of_the_program in [true, false] {
@@ -209,7 +198,7 @@ fn what_a_daemon_left_that_was_killed_meanwhile_is_not_used() {
     assert!(!new.exists());
 }
 
-/// As on a full disk. A directory cannot be copied like a file.
+/// A directory cannot be copied like a file.
 #[test]
 fn what_is_kept_stays_if_the_new_one_cannot_be_made() {
     let home = TempHome::new();
@@ -223,8 +212,7 @@ fn what_is_kept_stays_if_the_new_one_cannot_be_made() {
     assert!(!home.path().join("kept.new").exists());
 }
 
-/// What is there can be the file of another program. Root can remove every file, but no directory
-/// like one.
+/// Root can remove every file, but no directory like one.
 #[test]
 fn nothing_is_copied_into_what_cannot_be_removed() {
     let home = TempHome::new();
@@ -249,7 +237,6 @@ fn a_program_that_cannot_be_copied_is_used_where_it_is() {
 
     let no_directory = home.path().join("gone/kept");
     assert_eq!(keep(&program, &no_directory), program);
-    // What is there cannot be removed, and nothing is written into it.
     let locked = home.path().join("locked");
     fs::create_dir(&locked).unwrap();
     fs::write(locked.join("kept"), "earlier").unwrap();
@@ -265,7 +252,6 @@ fn a_program_that_cannot_be_copied_is_used_where_it_is() {
 fn the_copy_of_a_program_can_run_also_from_another_disk() {
     let home = TempHome::new();
     let kept = home.path().join("kept");
-    // It is on the disk of the system.
     let program = Path::new("/bin/ls");
 
     assert_eq!(keep(program, &kept), program);

@@ -1,6 +1,3 @@
-//! Drawing how far the issues of GitHub are read, and the dialog with those that wait for a
-//! person.
-
 use nook_client::text::one_line;
 
 use crate::agree::{AgreeDialog, Opened, State, Waiting, waiting};
@@ -17,16 +14,12 @@ use crate::ui_settings::KeyAction;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
-/// The rows on the screen that the dialog leaves free: the first one, the one for a
-/// message, and the last one.
+/// The first one, the one for a message, and the last one.
 const FREE_ROWS: u16 = 3;
 
-/// The rows of the dialog that are not for the list or the text: the border, two about what
-/// is shown, the keys, and an empty row above each of these two.
+/// The border, two about what is shown, the keys, and an empty row above each of these two.
 const OTHER_ROWS: u16 = 7;
 
-/// Whether there is something to say about the issues: some wait for a person, or something is
-/// wrong with reading them.
 pub(crate) fn has_news(app: &App) -> bool {
     let issues = app.space_with_issues().live.issues();
     issues.is_some_and(|sync| {
@@ -34,8 +27,6 @@ pub(crate) fn has_news(app: &App) -> bool {
     })
 }
 
-/// Says in the second `row` of the board how many issues wait for a person, and why the issues
-/// could not be read or none gets a task.
 pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     let space = app.space_with_issues();
     let Some(sync) = space.live.issues() else {

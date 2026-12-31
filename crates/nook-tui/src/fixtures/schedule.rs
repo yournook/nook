@@ -1,5 +1,3 @@
-//! The priority of a task and the tasks that it waits for, in the dialogs.
-
 use nook_protocol::protocol::Request;
 use nook_protocol::queue::{Priority, Reschedule};
 use nook_protocol::scheduler::Work;
@@ -12,7 +10,7 @@ use crate::ui::Does;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
-/// The task `number` with a title, which waits for the tasks in `after`.
+/// It waits for the tasks in `after`.
 fn named_task(number: u64, title: &str, state: TaskState, after: &[u64]) -> Task {
     Task {
         prompt: Some(title.to_owned()),
@@ -39,7 +37,7 @@ fn tasks() -> Vec<Task> {
     ]
 }
 
-/// The board with task `chosen`, after each of the `steps`, each of which is drawn.
+/// After each of the `steps`, the board is drawn.
 pub(crate) fn after_keys(scheme: Scheme, size: (u16, u16), chosen: u64, steps: &[&str]) -> App {
     let mut app = app(scheme, tasks());
     render(&mut app, size.0, size.1);
@@ -53,10 +51,9 @@ pub(crate) fn after_keys(scheme: Scheme, size: (u16, u16), chosen: u64, steps: &
     app
 }
 
-/// The keys that lead from the prompt of a new task to its earlier tasks, and open the list.
+/// From the prompt of a new task to its earlier tasks.
 const TO_THE_LIST: &str = "\t\t\t\t\t\t ";
 
-/// Both dialogs with the priority and the earlier tasks, and the list of the tasks.
 pub(crate) fn schedule_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |chosen, steps: &[&str]| after_keys(scheme, size, chosen, steps);
     let two = [
@@ -97,7 +94,6 @@ fn assert_shows(app: &mut App, expected: &str) {
     assert!(screen.contains(expected), "{expected}\n{screen}");
 }
 
-/// Presses `enter`, and returns what the daemon is asked to do then.
 #[track_caller]
 fn confirm(app: &mut App) -> Request {
     app.asks.clear();
@@ -109,7 +105,6 @@ fn confirm(app: &mut App) -> Request {
     }
 }
 
-/// The change of task `task` that `enter` sends.
 #[track_caller]
 fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     match confirm(app) {
@@ -125,7 +120,6 @@ fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     }
 }
 
-/// What a new task has that `enter` sends: its text, its earlier tasks, and its priority.
 #[track_caller]
 fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
     match confirm(app) {
@@ -139,7 +133,6 @@ fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
     }
 }
 
-/// Clicks on the place on the screen that does `does`.
 #[track_caller]
 fn click(app: &mut App, does: &Does) {
     render(app, SIZE.0, SIZE.1);
@@ -158,7 +151,6 @@ fn a_new_task_with_a_prompt_alone_needs_no_other_key() {
 #[test]
 fn a_new_task_waits_for_the_two_tasks_that_were_chosen() {
     let mut app = start(2, &["n", "Release", TO_THE_LIST]);
-    // The newest is first, and the closed one is not there.
     let list = screen(&mut app);
     let at = |title: &str| list.find(title);
     assert!(at("Translate the docs") < at("Add a login page"), "{list}");
@@ -206,7 +198,6 @@ fn a_circle_is_named_in_the_list_which_stays_until_it_is_solved() {
     assert_shows(&mut app, "Task 5 starts after");
     assert_eq!(app.asks.len(), 0);
 
-    // Another choice solves it.
     press_keys(&mut app, " \u{19}\u{19}\u{19} ");
     assert!(!screen(&mut app).contains("circle"));
     press(&mut app, KeyCode::Enter);
@@ -219,7 +210,6 @@ fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
     let mut app = start(4, &["C"]);
     assert_shows(&mut app, "Task 2  Add a login page");
     press(&mut app, KeyCode::Left);
-    // The mark goes from task 7 to task 3 and then to task 2.
     press_keys(&mut app, "\t \u{19}\u{19}\u{19} \u{19} ");
     press(&mut app, KeyCode::Enter);
     assert_shows(&mut app, "Task 3  Log requests");
@@ -481,7 +471,6 @@ fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
     let keys = ["n", "x", TO_THE_LIST, "zebra"];
     let mut app = after_keys(Scheme::Plain, (120, 34), 2, &keys);
     let screen = text(&render(&mut app, 120, 34));
-    // The row and the column.
     let place = |text: &str| {
         let mut lines = screen.lines().enumerate();
         lines.find_map(|(row, line)| Some((row, line.split_once(text)?.0.chars().count())))

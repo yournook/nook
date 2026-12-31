@@ -11,7 +11,6 @@ fn change(name: &str, new: &str) -> RefChange {
     }
 }
 
-/// The subject and the detail of each signal about what `changed`.
 fn found(changed: &[RefsChanged]) -> Vec<(Subject, String)> {
     let diff = DiffSummary {
         base_commit: "ba5e".to_owned(),
@@ -41,7 +40,6 @@ fn all_refs_of_a_run_are_one_signal_and_a_setting_is_its_own() {
         heard: HeardOfRefs::NoChange,
     };
 
-    // Compared after the agent and again after the checks.
     let found = found(&[run(&[&setting, &a]), run(&[&setting, &a, &b])]);
 
     let [(of_setting, about_setting), (of_refs, about_refs)] = &found[..] else {

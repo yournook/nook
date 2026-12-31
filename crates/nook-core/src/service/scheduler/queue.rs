@@ -1,5 +1,3 @@
-//! Changing a task that waits to start, and saying why the next one does not start yet.
-
 use std::collections::BTreeSet;
 
 use nook_protocol::dependency;
@@ -15,9 +13,7 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
-    /// Changes the priority of a task that waits to start, what it waits for, or its agent, and
-    /// starts what may start then. Returns the task as it is after that. A task that runs goes
-    /// on, whatever the others are now.
+    /// Also starts what may start then. A task that runs goes on, whatever the others are now.
     pub async fn change_task(
         &self,
         project: ProjectName,
@@ -48,8 +44,7 @@ impl Scheduler {
         .await
     }
 
-    /// Fails unless the run for which a task of `project` waits, whose history that is, can have the agent
-    /// `name`. Whether it knows the conversation in which the run is to go on is not looked at.
+    /// Does not look at whether the agent knows the conversation in which the run is to go on.
     pub(super) fn ensure_can_have(
         &self,
         project: &ProjectName,
@@ -65,8 +60,7 @@ impl Scheduler {
         }
     }
 
-    /// The one of `tasks`, which are those of `project`, that starts [next](Next), and why it
-    /// has not started yet.
+    /// The task that starts [next](Next), and why it has not started yet.
     pub(crate) async fn next_of(
         &self,
         project: &ProjectName,
@@ -90,7 +84,7 @@ impl Scheduler {
         Ok(Some(Next { task, reason }))
     }
 
-    /// Why the queued task `id` of `project` does not start, or `None` if nothing keeps it.
+    /// `None` if nothing keeps the task.
     async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<Option<String>, Error> {
         let name = project.clone();
         let read = self.blocking(move |this| this.limits_now(&name));
@@ -110,8 +104,7 @@ impl Scheduler {
         })
     }
 
-    /// What holds back the tasks of `project` now, or `None` if its settings cannot be read. It
-    /// must be called where it may block.
+    /// `None` if the settings cannot be read. It must be called where it may block.
     fn limits_now(&self, project: &ProjectName) -> Option<Limits> {
         let (registered, loaded) = load_project(&self.0.nook, project).ok()?;
         let short = self.measure(&registered, &loaded.config);
@@ -120,11 +113,10 @@ impl Scheduler {
         Some(running.limits(&loaded.config, &short))
     }
 
-    /// Corrects the recorded reason of each of `tasks` of `project` that [is left](Task::is_left_in_the_queue) because its
-    /// pull request was closed, or that names something that the machine lacked when the task was
-    /// queued: it says why the task waits now. So whoever is told of the task never hears of a lack
-    /// that is over. It must be called where it may block, and measures nothing if there is no such
-    /// reason.
+    /// Corrects the recorded reason of each task that [is left](Task::is_left_in_the_queue) because
+    /// its pull request was closed, or that names a lack of the machine, so nobody is told of a
+    /// lack that is over. It must be called where it may block, and measures nothing if there is no
+    /// such reason.
     pub(crate) fn tell_why_now<'a>(
         &self,
         project: &ProjectName,

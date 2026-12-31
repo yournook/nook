@@ -1,5 +1,3 @@
-//! What each dialog says above its field.
-
 use nook_protocol::task::Task;
 
 use crate::action::Action;
@@ -15,7 +13,7 @@ use crate::{no_resume, prompt_form, schedule_view};
 
 use ratatui::style::Style;
 
-/// How many rows there are for what a pull request lacks.
+/// For what a pull request lacks.
 pub(crate) const MISSING_ROWS: usize = 6;
 
 #[derive(Default)]
@@ -23,7 +21,7 @@ pub(crate) struct Says {
     pub(crate) title: String,
     pub(crate) room: usize,
     pub(crate) before: Vec<(String, Style)>,
-    /// The reasons, which scroll if there is no room for all of them.
+    /// They scroll if there is no room for all of them.
     pub(crate) reasons: Vec<(String, Style)>,
     pub(crate) after: Vec<(String, Style)>,
 }
@@ -51,14 +49,14 @@ impl Says {
         self.after.push((fit(line, self.room), style));
     }
 
-    /// Says `text` in at most `rows` rows that are broken between words.
+    /// The rows are broken between words.
     pub(crate) fn wrapped(&mut self, text: &str, rows: usize, style: Style) {
         let rows = wrap_words(text, self.room, rows).into_iter();
         self.before.extend(rows.map(|row| (row, style)));
     }
 
-    /// What would be done, if the daemon said that. Before that it says what it `waits` for, and
-    /// after a refusal why nothing can be done, and then the `rest`.
+    /// Before the daemon said what would be done, says what the dialog `waits` for, and after a
+    /// refusal why nothing can be done, and then the `rest`.
     pub(crate) fn plan<'a, T>(
         &mut self,
         preview: &'a Preview<T>,
@@ -78,7 +76,7 @@ impl Says {
     }
 }
 
-/// What each dialog says above its field. Each line fits into the widest dialog.
+/// Each line fits into the widest dialog.
 pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let mut says = Says::new(String::new(), room);

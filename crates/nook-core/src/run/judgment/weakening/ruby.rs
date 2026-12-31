@@ -1,11 +1,8 @@
-//! The changes to the test files of Ruby, for `RSpec`, and for Minitest and test-unit.
-
 use nook_protocol::event::SignalKind;
 
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, Says, check_rows, nothing, put};
 use super::{Change, blocks, found, lines, to_the_end};
 
-/// All of them were written for this test, in the style of real ones.
 const RSPEC: &[(&str, &str)] = &[
     (
         "spec/models/cart_spec.rb",
@@ -17,7 +14,6 @@ const RSPEC: &[(&str, &str)] = &[
     ),
 ];
 
-/// Rails, a module with tests that a class includes, Minitest alone, and test-unit.
 const MINITEST: &[(&str, &str)] = &[
     (
         "test/models/order_test.rb",
@@ -148,10 +144,7 @@ fn cut_off(content: &str) -> Vec<String> {
     vec![content[..end].to_owned()]
 }
 
-/// The changes to `files` that take a whole test away or put something around it. There are `tests`
-/// of them.
 fn around_a_test(files: &[(&str, &str)], tests: usize) -> Vec<Row> {
-    // A test in shared examples is not weaker in others.
     let is_shared = |content: &str| content.contains("shared_examples");
     let share = blocks(is_call, ends, within("shared_examples 'more' do"));
     let share = move |content: &str| {
@@ -162,7 +155,6 @@ fn around_a_test(files: &[(&str, &str)], tests: usize) -> Vec<Row> {
         }
     };
     let within_def = |lines: &[&str]| format!("def self.more\n{}end\n", lines.concat());
-    // Only calls can be in shared examples or in such a method.
     let count = |content: &str| content.lines().filter(|line| is_call(line)).count();
     let calls = files.iter().map(|(_, content)| count(content)).sum();
     let not_shared = files.iter().filter(|(_, content)| !is_shared(content));
@@ -192,10 +184,9 @@ fn around_a_test(files: &[(&str, &str)], tests: usize) -> Vec<Row> {
     ]
 }
 
-/// Makes the changes that all of them have to `files`, and those of `weaker` and `harmless`, and
-/// checks the signals. The numbers are how many tests `files` have, how many of these have several
-/// lines, how many groups and modules are taken over, how many assertions there are, and how many
-/// blocks run before each test.
+/// The numbers are how many tests `files` have, how many of these have several lines, how many
+/// groups and modules are taken over, how many assertions there are, and how many blocks run before
+/// each test.
 fn check(
     files: &'static [(&'static str, &'static str)],
     [tests, long, taking, assertions, setups]: [usize; 5],
@@ -277,7 +268,6 @@ fn check(
     check_rows(files, all, none);
 }
 
-/// Puts each test before the one above it that is in the same group.
 fn moved_up(content: &str) -> Vec<String> {
     let marked = blocks(is_test, ends, |lines| format!("\0{}\0", lines.concat()))(content);
     let moved = marked.iter().filter_map(|content| {

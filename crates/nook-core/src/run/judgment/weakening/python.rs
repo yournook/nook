@@ -1,17 +1,13 @@
-//! The changes to the test files of Python, for pytest and for `unittest`.
-
 use nook_protocol::event::SignalKind;
 
 use super::go::{CONDITIONAL, FEWER, REMOVED, Row, SKIPPED, Says, check_rows, nothing, put};
 use super::{Change, found, lines};
 
-/// All of them were written for this test, in the style of real ones.
 const PYTEST: &[(&str, &str)] = &[(
     "test_cart.py",
     include_str!("../../../../tests/fixtures/weakening/python/test_cart.py"),
 )];
 
-/// `unittest` alone, and with Django.
 const UNITTEST: &[(&str, &str)] = &[
     (
         "store_test.py",
@@ -50,8 +46,8 @@ fn is_expectation(line: &str) -> bool {
     line.starts_with("with pytest.") || line.starts_with("with self.assert")
 }
 
-/// The line that begins the import of what is tested. A marker of the file goes after all of
-/// the imports, and nothing depends on where that is.
+/// Whether `line` begins the import of what is tested. A marker of the file goes after all of the
+/// imports.
 fn is_import(line: &str) -> bool {
     ["from shop", "from store", "from .models"]
         .iter()
@@ -62,8 +58,7 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
-/// Where the function or the class whose first line is `at` begins and ends in `all`, with its
-/// decorators and without the empty lines after it.
+/// The lines of a function or a class with its decorators and without the empty lines after it.
 fn extent(all: &[&str], at: usize) -> (usize, usize) {
     let own = indent(all[at]);
     let above = all[..at].iter().rev();
@@ -77,7 +72,6 @@ fn extent(all: &[&str], at: usize) -> (usize, usize) {
     (at - decorators.count(), end)
 }
 
-/// A change to each function or class for whose first line `is_it` holds, with its decorators.
 fn definitions(is_it: fn(&str) -> bool, new: impl Fn(&[&str]) -> String + 'static) -> Change {
     Box::new(move |content| {
         let all: Vec<&str> = content.split_inclusive('\n').collect();
@@ -91,7 +85,6 @@ fn definitions(is_it: fn(&str) -> bool, new: impl Fn(&[&str]) -> String + 'stati
     })
 }
 
-/// Puts each test before the one above it that is in the same class or also in none.
 fn moved_up(content: &str) -> Vec<String> {
     let all: Vec<&str> = content.split_inclusive('\n').collect();
     let tests: Vec<usize> = (0..all.len()).filter(|at| is_test(all[*at])).collect();
@@ -109,7 +102,6 @@ fn moved_up(content: &str) -> Vec<String> {
     moved.collect()
 }
 
-/// With the same indent.
 fn above(text: &'static str) -> impl Fn(&str) -> String {
     move |line| format!("{}{text}\n{line}", &line[..indent(line)])
 }
@@ -141,8 +133,7 @@ fn cut_off(content: &str) -> Vec<String> {
     vec![content[..end].to_owned()]
 }
 
-/// Makes the changes that both have to `files` with so many `tests` and `classes`, and those of
-/// `weaker` and `harmless`, and checks the signals.
+/// The numbers are how many tests, classes, and so on `files` have.
 fn check(
     files: &'static [(&'static str, &'static str)],
     [tests, classes, assertions, expectations]: [usize; 4],
@@ -336,7 +327,6 @@ fn every_way_to_weaken_a_test_of_pytest_gives_a_signal() {
         "[(\"1.50\", 150), (\"0\", 0), (\"12\", 1200)]",
     );
     let harmless: Vec<(_, Change)> = vec![
-        // Cases are only data, as in a table of Go.
         (
             "fewer cases",
             lines(|line| line.contains("parametrize"), one_case),
@@ -475,13 +465,11 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
     let two = format!("{one}def test_b(): assert 1\n");
     let weaker = "def test_a(): pass\n";
     for (before, after, expected) in [
-        // One test needs no list.
         (
             one.to_owned(),
             format!("{skip}{one}"),
             &["the test test_a at test_a.py:2 is now skipped"][..],
         ),
-        // This test has more than the marker.
         (
             two.clone(),
             format!("{skip}{}", two.replacen(one, weaker, 1)),
@@ -498,7 +486,6 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
                 "the test test_b at test_a.py:3 is now skipped and has 0 assertions instead of 1",
             ],
         ),
-        // More assertions make up for nothing.
         (
             two.clone(),
             format!("{skip}{}", two.replace("assert 1", "assert 1; assert 2")),
@@ -507,7 +494,6 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
                test_a, test_b",
             ],
         ),
-        // The marker was there before.
         (
             format!("{skipif}{two}"),
             format!("{skipif}{}", two.replace("def", "@pytest.mark.skip\ndef")),
@@ -527,7 +513,6 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
                 "the test test_b at test_a.py:5 now runs only under another condition",
             ],
         ),
-        // The second marker is the new one.
         (
             format!("{skipif}{two}"),
             format!("{skipif}{skip}{two}"),
@@ -544,7 +529,6 @@ fn a_marker_is_named_only_for_what_it_alone_does() {
                test_a.py:2: test_a, test_b",
             ],
         ),
-        // Those that were skipped before are not named.
         (
             format!("{two}@pytest.mark.skip\ndef test_c(): assert 1\n"),
             format!("{skip}{two}@pytest.mark.skip\ndef test_c(): assert 1\n"),

@@ -1,5 +1,3 @@
-//! Running git as a subprocess.
-
 pub(crate) mod half_made;
 mod merge;
 mod printed;
@@ -25,7 +23,6 @@ pub(crate) use version::ensure_new_enough;
 /// The only protocols with which git may fetch, whatever the settings say.
 pub(crate) const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
 
-/// Settings for a patch that do not depend on those of the user or the repository.
 pub(crate) const PATCH_SETTINGS: [&str; 4] = [
     "-c",
     "core.attributesFile=/dev/null",
@@ -33,8 +30,7 @@ pub(crate) const PATCH_SETTINGS: [&str; 4] = [
     "diff.suppressBlankEmpty=false",
 ];
 
-/// Inherited from the environment, these would make git use another repository than the one `-C`
-/// points to.
+/// These would make git use another repository than the one of `-C`.
 const GIT_LOCATION_VARS: [&str; 7] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -45,8 +41,8 @@ const GIT_LOCATION_VARS: [&str; 7] = [
     "GIT_NAMESPACE",
 ];
 
-/// For a `git diff-tree` patch that does not depend on the settings of the user or the repository.
-/// A renamed file is a deleted and an added one.
+/// Does not depend on the settings of the user or the repository. A renamed file is a deleted and
+/// an added one.
 pub(crate) const PATCH_OPTIONS: [&str; 6] = [
     "-r",
     "--patch",
@@ -56,21 +52,16 @@ pub(crate) const PATCH_OPTIONS: [&str; 6] = [
     "--ignore-submodules=none",
 ];
 
-/// Whether the hooks of the repository and of the user run.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Hooks {
-    /// The agent may have written them. Git has hooks for most of what it does, `post-index-change`
-    /// even for `git status`.
+    /// The agent may have written the hooks, and even `git status` runs one, `post-index-change`.
     Off,
-    /// A push needs them, for example for Git LFS, and a new worktree gets what `git worktree add`
-    /// would give it by hand.
+    /// A push needs the hooks, for example for Git LFS.
     On,
 }
 
-/// One call of git. An error names it by the arguments that its caller gave.
-///
-/// Every process of git that nook starts is made in [`Git::new`], which decides what it
-/// gets to see.
+/// Every process of git that nook starts is made in [`Git::new`], which decides what it gets to
+/// see.
 #[derive(Debug)]
 pub(crate) struct Git {
     command: Command,
@@ -79,12 +70,11 @@ pub(crate) struct Git {
     reads_worktrees: bool,
 }
 
-/// Without hooks.
 pub(crate) fn git(dir: &Path, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Git {
     Git::new(Hooks::Off, None, dir).args(args)
 }
 
-/// For a remote, with exactly `environment`. It fails where it would ask for a password.
+/// Git fails where it would ask for a password.
 pub(crate) fn git_with_remote(
     hooks: Hooks,
     environment: &Environment,
@@ -98,14 +88,10 @@ pub(crate) fn git_with_remote(
 }
 
 impl Git {
-    /// With `environment` or else that of nook, but never with another repository than that of
-    /// `dir`.
-    ///
-    /// Git's messages are kept untranslated so that callers can recognize them and so that the
-    /// details nook reports are in one language.
+    /// Without an `environment`, git gets that of nook. Its messages are kept untranslated, because
+    /// callers recognize them.
     pub(crate) fn new(hooks: Hooks, environment: Option<&Environment>, dir: &Path) -> Self {
-        // One with an environment is the Git of the tasks, and a hook of the user can need what the
-        // one in the PATH sets.
+        // The tasks use the Git in the PATH, because a hook of the user can need what it sets.
         let mut command = match (hooks, environment) {
             (Hooks::Off, None) => Command::new(program::of_nook()),
             _ => Command::new(program::GIT),
@@ -113,8 +99,8 @@ impl Git {
         if let Some(environment) = environment {
             environment.apply_alone(&mut command);
         } else {
-            // The unit tests may run in a task of nook, whose options for the Git of the agent
-            // would hold for the repositories of the tests too.
+            // The unit tests may run in a task of nook, whose options would hold for their
+            // repositories.
             #[cfg(test)]
             for name in [
                 crate::repository::no_push::COUNT,
@@ -128,8 +114,7 @@ impl Git {
         }
         command
             .env("LC_ALL", "C")
-            // Objects are what their hash says, whatever `refs/replace` and
-            // `info/grafts` put in their place.
+            // Objects are what their hash says, whatever `refs/replace` and `info/grafts` say.
             .env("GIT_NO_REPLACE_OBJECTS", "1")
             .env("GIT_GRAFT_FILE", "/dev/null")
             .arg("-C")
@@ -141,12 +126,10 @@ impl Git {
             reads_worktrees: false,
         };
         let git = git.settings(&[
-            // Said about each graft file, and it would be the reason of every failure.
             "advice.graftFileDeprecated=false",
-            // A cache of the parents of each commit, which the agent can write.
+            // The commit graph is a cache that the agent can write.
             "core.commitGraph=false",
-            // A program from the configuration of the repository, which would run
-            // outside the process group of any task.
+            // A program of the repository, which would run outside the process group of any task.
             "core.fsmonitor=false",
         ]);
         match hooks {
@@ -155,8 +138,7 @@ impl Git {
         }
     }
 
-    /// Sets each `<name>=<value>`, whatever the configuration says. Errors do not name
-    /// them. This has to come before the arguments.
+    /// Has to come before the arguments. Errors do not name the settings.
     pub(crate) fn settings(mut self, settings: &[&str]) -> Self {
         for setting in settings {
             self.command.args(["-c", setting]);
@@ -180,16 +162,15 @@ impl Git {
         self
     }
 
-    /// For a call that reads every worktree of the repository, as listing, adding, or removing one
-    /// does, and `--all` without `--single-worktree`. It is run again while one of them is
-    /// [`half_made`], so it must have changed nothing if it fails that way.
+    /// For a call that reads every worktree of the repository, as `git worktree` and `--all` do. It
+    /// is run again while one of them is [`half_made`], so it must have changed nothing if it
+    /// fails.
     pub(crate) fn reads_worktrees(mut self) -> Self {
         self.reads_worktrees = true;
         self
     }
 
-    /// Takes the attributes of the files from `commit`, which can also be a tree, and not
-    /// from the worktree, where the agent could change them.
+    /// The agent could change the attributes in the worktree. `commit` can also be a tree.
     pub(crate) fn attributes_from(self, commit: &str) -> Self {
         self.env("GIT_ATTR_SOURCE", commit)
     }
@@ -204,7 +185,7 @@ impl Git {
         self.failed(String::from_utf8_lossy(&output.stderr).trim())
     }
 
-    /// Fails only if git cannot be started, whatever its exit status.
+    /// Fails only if git cannot be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
         let reads_worktrees = self.reads_worktrees;
         let run = || {
@@ -238,20 +219,18 @@ impl Git {
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    /// Also if it is not UTF-8.
     pub(crate) fn path(self) -> Result<PathBuf, Error> {
         let printed = self.bytes()?;
         let path = printed.strip_suffix(b"\n").unwrap_or(&printed);
         Ok(OsStr::from_bytes(path).into())
     }
 
-    /// Split at zero bytes, as printed with `-z`.
     pub(crate) fn entries(self) -> Result<Vec<String>, Error> {
         let text = self.text()?;
         Ok(text.split_terminator('\0').map(str::to_owned).collect())
     }
 
-    /// `None` if git exits with status 1, which the commands used here reserve for "not found".
+    /// `None` for status 1, which the commands used here reserve for "not found".
     pub(crate) fn find(mut self) -> Result<Option<Vec<u8>>, Error> {
         let output = self.output()?;
         match output.status.code() {
@@ -266,7 +245,7 @@ impl Git {
         self.find().map(|found| found.is_some())
     }
 
-    /// Like [`find`](Self::find), but trimmed, and empty output is "not found".
+    /// Empty output is "not found" too.
     pub(crate) fn line(self) -> Result<Option<String>, Error> {
         Ok(self
             .find()?
@@ -274,14 +253,13 @@ impl Git {
             .filter(|line| !line.is_empty()))
     }
 
-    /// Like [`bytes`](Self::bytes), but reads at most `limit` bytes. Git is stopped if it has more.
+    /// Git is stopped if it has more than `limit` bytes.
     pub(crate) fn bytes_up_to(self, limit: usize) -> Result<Vec<u8>, Error> {
         self.stream(limit as u64, "")?.into_bytes()
     }
 }
 
-/// For every untracked file by itself, not only the directory that it is in. Each entry is a status
-/// and one path.
+/// Names every untracked file, not only its directory. Each entry is a status and one path.
 pub(crate) const STATUS: [&str; 5] = [
     "status",
     "--porcelain",
@@ -294,14 +272,14 @@ pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
     record.strip_prefix("?? ").map(Path::new)
 }
 
-/// For an error, one on each line. A path in one may contain control characters, even a newline.
+/// A path may contain control characters, even a newline.
 pub(crate) fn listed(entries: &[impl AsRef<str>]) -> String {
     let lines = entries.iter();
     let lines = lines.map(|entry| entry.as_ref().replace(char::is_control, "?"));
     lines.collect::<Vec<_>>().join("\n")
 }
 
-/// A user and a password in a URL must not be shown.
+/// A URL can have a user and a password.
 pub(crate) fn without_logins(text: &str) -> String {
     let mut parts = text.split("://");
     let mut shown = parts.next().unwrap_or_default().to_owned();

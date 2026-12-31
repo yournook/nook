@@ -1,9 +1,8 @@
 //! What is staged for the files outside the patterns of a sparse checkout.
 //!
-//! Of such a file, often only the index of the worktree itself has a change: `git merge` stages
-//! what others changed there, and writes nothing to the worktree. nook makes a commit from the
-//! files in the worktree, and replaces that index with its own. So it takes over what a merge
-//! staged that it asked an agent for, and makes no commit if there is anything else.
+//! `git merge` stages what others changed there, and writes nothing to the worktree. nook makes a
+//! commit from the files in the worktree, and replaces that index with its own. So it takes over
+//! what a merge staged that it asked an agent for, and makes no commit if there is anything else.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -14,30 +13,26 @@ use crate::repository::git::merge_with;
 use crate::repository::task_git::{MAX_LISTED, TaskGit};
 use crate::system::files::{read_if_exists, remove};
 
-/// What nook knows about how the index of a worktree came to differ from `HEAD`.
 #[derive(Debug, Default)]
 pub(crate) struct Expected {
     /// The commits that nook asked an agent to merge, or may have.
     pub(crate) merges: Vec<String>,
 }
 
-/// A merge in a sparse checkout that is not committed.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Merging {
-    /// The content of `MERGE_HEAD`.
     commit: String,
     staged: Vec<u8>,
 }
 
 impl TaskGit {
-    /// Fills the index with `HEAD` and with what a merge staged that is `expected`, for a commit
-    /// after which the index replaces that of the worktree itself.
+    /// For a commit after which the index replaces that of the worktree itself. Takes over what an
+    /// `expected` merge staged.
     ///
-    /// Fails also if only the index of the worktree has a change of a file outside the patterns
-    /// that is not `expected`, because the change would be lost.
+    /// Fails if only the index of the worktree has another change of a file outside the patterns,
+    /// because that would be lost.
     pub(crate) fn read_to_replace(&self, expected: &Expected) -> Result<(), Error> {
         self.git(["read-tree", "--reset", "HEAD"]).run()?;
-        // Also a file that somebody staged as deleted.
         let in_head = self.mark_left_out(&self.index)?;
         let copy = self.index.with_extension("own");
         let lost = self
@@ -47,9 +42,8 @@ impl TaskGit {
         lost?.map_or(Ok(()), |lost| Err(Error::refused(lost)))
     }
 
-    /// Takes over what an `expected` merge staged in `copy`, that of the index of the worktree
-    /// itself, or returns why something in there would be lost. `in_head` and `own` are the files
-    /// outside that `HEAD` and `copy` have.
+    /// Returns why something in `copy`, from the index of the worktree itself, would be lost.
+    /// `in_head` and `own` are the files outside that `HEAD` and `copy` have.
     fn take(
         &self,
         copy: &Path,
@@ -71,8 +65,8 @@ impl TaskGit {
         let staged = lost.clone();
         if let Some(commit) = expected.asked(merging.as_deref()) {
             self.keep_differing(copy, commit, &mut lost)?;
-            // Not by its name, because Git may have to merge where `HEAD` is another one.
-            // An agent can write attributes that hide a conflict.
+            // Git may have to merge where `HEAD` is another one. An agent can write attributes that
+            // hide a conflict.
             let git = || self.git([""; 0]).attributes_from(commit);
             let merged = merge_with(git, &self.head()?, commit)?;
             // What Git writes for a file in conflict is no result of the merge.
@@ -90,7 +84,7 @@ impl TaskGit {
         Ok(None)
     }
 
-    /// `index` can also be compared with a tree as `commit`.
+    /// `commit` can also be a tree.
     fn keep_differing(
         &self,
         index: &Path,
@@ -112,7 +106,6 @@ impl TaskGit {
         Ok(())
     }
 
-    /// Also if `from` has nothing there.
     fn copy_entries(&self, from: &Path, mut paths: HashSet<Vec<u8>>) -> Result<(), Error> {
         if paths.is_empty() {
             return Ok(());
@@ -136,8 +129,7 @@ impl TaskGit {
         self.mark_left_out(&self.index).map(drop)
     }
 
-    /// `MERGE_HEAD`, which Git has until a merge is committed. It is one commit, or several on
-    /// lines of their own.
+    /// `MERGE_HEAD`, which Git has until a merge is committed, with one commit on each line.
     fn merging(&self) -> Result<Option<String>, Error> {
         let content = read_if_exists(&self.git_dir.join("MERGE_HEAD"))?;
         Ok(content.map(|it| String::from_utf8_lossy(&it).trim_end().to_owned()))
@@ -147,8 +139,7 @@ impl TaskGit {
         Ok(self.merging()?.is_some())
     }
 
-    /// The files of the merge can be those of the last commit all the same, if somebody wants
-    /// nothing of the other side.
+    /// The files can be those of the last commit, if somebody wants nothing of the other side.
     pub(crate) fn is_merging_as(&self, expected: &Expected) -> Result<bool, Error> {
         Ok(expected.asked(self.merging()?.as_deref()).is_some())
     }
@@ -166,8 +157,8 @@ impl TaskGit {
         Ok(Some(Merging { commit, staged }))
     }
 
-    /// Whether an `expected` merge in a sparse checkout is not committed, and is not as it was
-    /// `before`. The files in the worktree can be as before all the same.
+    /// Whether an `expected` merge in a sparse checkout is not committed, and not as `before`. The
+    /// files in the worktree can be as before.
     pub(crate) fn has_new_merge(
         &self,
         expected: &Expected,
@@ -178,8 +169,8 @@ impl TaskGit {
         Ok(asked.is_some() && now.as_ref() != before)
     }
 
-    /// Why nook has not committed one of `changes`, entries of `git status`, as the end of an error
-    /// that lists them. Empty if none of the first ones is a tracked file outside the patterns.
+    /// The end of an error that lists `changes`, entries of `git status`. Empty if none of the
+    /// first ones is a tracked file outside the patterns.
     pub(crate) fn why_not_committed(&self, changes: &[String]) -> String {
         let why = self.find_not_committed(changes);
         why.ok()
@@ -220,8 +211,8 @@ impl TaskGit {
         )))
     }
 
-    /// Why a change of the file at `path`, which only the index of the worktree has, stops nook.
-    /// `git add` would stage that the file is gone.
+    /// Only the index of the worktree has the change of this file, and `git add` would stage that
+    /// the file is gone.
     fn only_staged(&self, path: &[u8]) -> Result<String, Error> {
         // After a reset, the files of others would count as changes of the task.
         let undo = match self.merging()? {
@@ -238,13 +229,11 @@ impl TaskGit {
 }
 
 impl Expected {
-    /// `merging` is the content of `MERGE_HEAD`.
     fn asked<'a>(&self, merging: Option<&'a str>) -> Option<&'a str> {
         merging.filter(|merging| self.merges.iter().any(|asked| asked == merging))
     }
 }
 
-/// Why the file at `path`, which a merge left in conflict, stops nook.
 fn in_conflict(path: &[u8]) -> String {
     format!(
         "{} is in conflict and outside the patterns of the sparse checkout, so nook cannot commit \

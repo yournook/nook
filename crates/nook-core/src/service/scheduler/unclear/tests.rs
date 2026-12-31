@@ -1,5 +1,3 @@
-//! That each round leaves such a project alone is tested where the round is.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 
@@ -24,7 +22,6 @@ fn a_project_is_said_to_be_unclear_once_until_that_changes() {
     while_disk_is_away(&app.nook, &app.project, || assert_eq!(look(), None));
     assert_eq!(look(), Some(true));
 
-    // The second time it is the same reason as before, but it was over in between.
     let [link, aside] = [
         app.nook.project_dir(&app.project),
         app.nook.root().join("aside"),

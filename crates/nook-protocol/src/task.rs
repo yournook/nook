@@ -1,5 +1,3 @@
-//! Tasks: one run of a coding agent on its own branch and worktree.
-
 use std::fmt;
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -40,13 +38,13 @@ mod possible;
 mod progress;
 mod stopped_by;
 
-/// The ID of a task, a sequential number per project starting at 1.
+/// Sequential per project, starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u64", into = "u64")]
 pub struct TaskId(pub u64);
 
 impl TaskId {
-    /// The task ID `id`, or `None` for 0, which is never a task ID.
+    /// 0 is never a task ID.
     #[must_use]
     pub fn new(id: u64) -> Option<Self> {
         (id != 0).then_some(Self(id))
@@ -87,10 +85,8 @@ impl fmt::Display for TaskId {
     }
 }
 
-/// The state of a task.
-///
-/// The names returned by [`TaskState::as_str`], which are also its serde names,
-/// are stored in the database, so they must never change.
+/// The names, which are also the serde names, are stored in the database, so they must never
+/// change.
 #[derive(
     Debug,
     Clone,
@@ -107,17 +103,16 @@ impl fmt::Display for TaskId {
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum TaskState {
-    /// Waiting because a task that it needs is not done.
+    /// A task that it needs is not done.
     Waiting,
-    /// Waiting because the concurrency limit is reached.
+    /// The concurrency limit is reached.
     Queued,
     /// Creating the worktree and running setup.
     Preparing,
-    /// The agent process is running.
     Running,
     /// The agent has exited; committing changes and running checks.
     Verifying,
-    /// No check failed, but a signal was found, so a person has to decide.
+    /// No check failed, but a signal was found.
     NeedsReview,
     /// All checks passed and no signal was found, or the user approved the task.
     Passed,
@@ -125,20 +120,19 @@ pub enum TaskState {
     Failed,
     /// Something other than a check went wrong.
     Error,
-    /// The worktree was removed by the user.
+    /// The user removed the worktree.
     Cleaned,
-    /// The user gave the task up, or Nook did before it started, because its issue was
-    /// closed or lost the label. Its worktree is removed and its branch kept, so
-    /// that it can run again.
+    /// The user gave the task up, or Nook did before it started, because its issue was closed or
+    /// lost the label. Its branch is kept, so that it can run again.
     Dropped,
-    /// Its pull request was merged on GitHub. Its worktree is removed, and so is its local
-    /// branch if the pull request had all of it.
+    /// Its pull request was merged on GitHub. Its local branch is removed if the pull request had
+    /// all of it.
     Merged,
 }
 
 impl TaskState {
-    /// Whether the task has ended, so that nothing more happens to it unless
-    /// the user decides about it, runs it or its checks again, or closes it.
+    /// Nothing more happens to it unless the user decides about it, runs it or its checks again, or
+    /// closes it.
     #[must_use]
     pub fn is_finished(self) -> bool {
         match self {
@@ -155,41 +149,36 @@ impl TaskState {
         }
     }
 
-    /// Whether the task is to run and has not started: it waits for other tasks or for a
-    /// slot.
     #[must_use]
     pub fn is_pending(self) -> bool {
         matches!(self, Self::Waiting | Self::Queued)
     }
 
-    /// Whether the work of the task is done, so that a task that needs it can start.
+    /// A task that needs it can start.
     #[must_use]
     pub fn is_done(self) -> bool {
         matches!(self, Self::Passed | Self::Merged)
     }
 
-    /// Whether something runs in the task. [`Task::takes_slot`] says whether it then takes
-    /// one of the slots.
+    /// [`Task::takes_slot`] says whether it then takes one of the slots.
     #[must_use]
     pub fn is_active(self) -> bool {
         matches!(self, Self::Preparing | Self::Running | Self::Verifying)
     }
 
-    /// Whether the user is done with the task, so that it no longer holds its
-    /// branch and its worktree.
+    /// It no longer holds its branch and its worktree.
     #[must_use]
     pub fn is_closed(self) -> bool {
         matches!(self, Self::Cleaned | Self::Dropped | Self::Merged)
     }
 
-    /// Whether somebody gave the task up. Nothing that Nook does by itself makes it pass anymore, so
-    /// what waits for it needs a person.
+    /// Nothing that Nook does by itself makes such a task pass anymore, so what waits for it needs
+    /// a person.
     #[must_use]
     pub fn is_given_up(self) -> bool {
         matches!(self, Self::Cleaned | Self::Dropped)
     }
 
-    /// The name of the state in words.
     #[must_use]
     pub fn words(self) -> String {
         self.as_str().replace('_', " ")
@@ -204,9 +193,7 @@ impl TaskState {
 /// The longest title that GitHub takes, in characters.
 const LONGEST_TITLE: usize = 256;
 
-/// The title that the user gave a task, for people who read its pull request and its
-/// commits. It is one line that is not blank, without control characters, and short
-/// enough for GitHub.
+/// It is one line that is not blank, without control characters, and short enough for GitHub.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct TaskTitle(String);
@@ -256,20 +243,20 @@ impl From<TaskTitle> for String {
 pub struct LimitStop {
     #[serde(flatten)]
     pub limit: ReachedLimit,
-    /// The account whose limit it is, or `None` for the one that every agent finds by itself.
+    /// `None` for the one that every agent finds by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<AccountId>,
-    /// When the agent stopped. What it told about its usage before that is old.
+    /// What the agent told about its usage before that is old.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
-    /// Whether this is how the task ended last, so that a task in Error is there because of the
-    /// limit. A later run can end for another reason before its agent starts. A conversation in
-    /// which nothing happened does not count as an end.
+    /// Whether a task in Error is there because of the limit. A later run can end for another
+    /// reason before its agent starts. A conversation in which nothing happened does not count as
+    /// an end.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_last_end: bool,
 }
 
-/// A task as it is now, which [`fold`] derives from its events.
+/// [`fold`] derives it from the events of the task.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each one is a fact of its own about the task"
@@ -281,119 +268,100 @@ pub struct Task {
     pub worktree: PathBuf,
     pub state: TaskState,
     pub reason: String,
-    /// What stopped it, if it is in Error and that is known.
+    /// If it is in Error and that is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_by: Option<StoppedBy>,
-    /// What the agent is asked to do. `None` if the user started a conversation
-    /// without a prompt.
+    /// `None` if the user started a conversation without a prompt.
     pub prompt: Option<String>,
-    /// Whether a person changed the prompt before the task started. A later change of its issue
-    /// then leaves it alone.
+    /// A person changed the prompt before the task started, so a later change of its issue leaves
+    /// it alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub has_own_prompt: bool,
     pub interactive: bool,
-    /// Whether the last run is a conversation, also while its gates run. It takes no slot
-    /// then.
+    /// Whether the last run is a conversation, also while its gates run. It takes no slot.
     pub talks: bool,
-    /// The files that the user expects the task to change. Empty if they named none.
+    /// Empty if the user named none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
-    /// The tasks that the user wants done before this one starts. It also needs those of
-    /// `blocked_by`.
+    /// Those that the user named. The task also needs those of `blocked_by`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<TaskId>,
-    /// The issues that block that of the task on GitHub, or that did when it started. Only a
-    /// task that a label made has some.
+    /// The issues that block that of the task on GitHub, or did when it started. Only a task that a
+    /// label made has some.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked_by: Vec<Blocker>,
-    /// The tasks that it needs and that are not done, with their states as they are now, if the task is
-    /// Waiting. No event says it: it comes from the other tasks.
+    /// The tasks that a Waiting task needs and that are not done. No event says it: it comes from
+    /// the other tasks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back_by: Vec<Holder>,
-    /// The earlier tasks whose changes its branch has, with what became of them since. Empty
-    /// as long as it has no branch.
+    /// Those whose changes its branch has, with what became of them since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub earlier: Vec<Earlier>,
-    /// The conflict that keeps newer changes of those tasks out of the branch, if an update
-    /// found one and it is not solved.
+    /// It keeps newer changes of those tasks out of the branch, until it is solved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_conflict: Option<Box<UpdateConflict>>,
-    /// The priority that the user or the labels of its issue gave it.
     /// [`Task::effective_priority`] is the one that counts.
     pub priority: Priority,
     pub priority_from: PrioritySource,
-    /// Where it is among the tasks that wait to start, if it is one of them.
+    /// If the task waits to start.
     pub turn: Option<Box<Turn>>,
-    /// When the task entered its current state, in milliseconds since the epoch.
+    /// In milliseconds since the epoch.
     #[serde(rename = "state_since_ms", with = "unix_millis")]
     pub state_since: SystemTime,
-    /// The sequence number of the event with which it did.
+    /// The event with which it did.
     pub state_event: u64,
-    /// The sequence number of the event that asked for its last run: its creation, or the
-    /// change of its state with which the run began or began to wait.
+    /// The event that asked for its last run: its creation, or the change with which the run began
+    /// or began to wait.
     pub run_event: u64,
-    /// How many runs the task has had, counting the one that runs or is to run: 1, and one
-    /// more for each recheck, each retry, and each conversation, also if nothing happened
-    /// in it.
+    /// It counts the run that is to come, each recheck, each retry, and each conversation, also if
+    /// nothing happened in it.
     pub runs: u32,
-    /// The state before the current one, or `None` for a task that has only
-    /// been created. It tells where a task that ended in an error stopped.
+    /// `None` for a task that has only been created.
     pub previous_state: Option<TaskState>,
     /// What it was when the user resumed it, as long as that run goes on, and after it if the
-    /// conversation could not go on. [`Task::verdict_state`] and [`Task::rejection`] say
-    /// what that means.
+    /// conversation could not go on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_resume: Option<Box<BeforeResume>>,
-    /// The check that runs now, if one does. Only a Verifying task has one.
+    /// Only a Verifying task has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub running_check: Option<CheckStarted>,
-    /// The check that waits for that of another task, if one does. A task has never
-    /// both this and a `running_check`.
+    /// It waits for that of another task. A task has never both this and a `running_check`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting_check: Option<Box<CheckWaiting>>,
-    /// Whether every check that ended since the checks began last has passed, or `None` if
-    /// none has ended.
+    /// About the checks since they began last. `None` if none has ended.
     pub checks_passed: Option<bool>,
     /// `None` as long as there is none and if nothing changed.
     pub commit: Option<String>,
-    /// What its branch has besides what Nook recorded, if the task has ended and Nook found
-    /// something.
+    /// What its branch has besides what Nook recorded, if the task has ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub by_hand: Option<Box<ByHand>>,
     pub pull_request: Option<PullRequest>,
-    /// What GitHub said about that pull request last, if it was asked already.
     pub pull_request_status: Option<PullRequestStatus>,
-    /// Why that is old, if GitHub does not answer anymore.
+    /// If GitHub does not answer anymore.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
-    /// Why Nook did not push the commit on its own, if it tried and failed.
+    /// If Nook tried to push on its own and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
-    /// Whether its pull request was closed without a merge, and no person has decided yet what
-    /// becomes of the task.
+    /// Its pull request was closed without a merge, and no person has decided yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed_undecided: bool,
-    /// The issue that the task was made from, as the agent gets it.
+    /// As the agent gets it.
     pub issue: Option<Issue>,
-    /// Whether the label of the issue made the task.
     pub by_label: bool,
     pub issue_change: IssueChange,
-    /// The title that the user gave the task, if they did. [`Task::title`] is never
-    /// missing.
+    /// [`Task::title`] is never missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
-    /// The agent of its last run that has one.
+    /// That of its last run that has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// The first line of the last note that an agent left, until a person decides about
-    /// the task.
+    /// The first line of the last one, until a person decides about the task.
     pub note: Option<String>,
-    /// The account that its last agent used, or `None` for the one that every agent finds by
-    /// itself.
+    /// That of its last agent, or `None` for the one that every agent finds by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<AccountId>,
-    /// The limit of the plan at which its agent stopped, until an agent of the task ends in
-    /// another way.
+    /// It stays until an agent of the task ends in another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stopped_at_limit: Option<LimitStop>,
     #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
@@ -401,31 +369,28 @@ pub struct Task {
     /// [`Task::next_start`] says when nook resumes it by itself.
     #[serde(default, skip_serializing_if = "LimitWait::is_empty")]
     pub limit_wait: LimitWait,
-    /// Why Nook did not start it by itself when that was due, if it tried and failed.
+    /// If Nook tried to start it by itself and failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_failed: Option<StartFailed>,
-    /// What the agent or the check that runs is doing, or `None` if none runs. No event says
-    /// it: only the daemon that runs it knows.
+    /// No event says it: only the daemon that runs the agent or the check knows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
-    /// What the machine lacks, if the task is queued and waits for that. Only a client that
-    /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
+    /// Only a client that follows the project knows it, see
+    /// [`LiveTasks`](crate::subscription::LiveTasks).
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
-    /// What holds back every queued task now, if this is one: that the project is stopped, or that
-    /// each slot is in use. If its next start is an automatic retry, also if it is not queued yet,
-    /// it is that those of the project are stopped. Only such a client knows it too.
+    /// What holds back every queued task now, or an automatic retry, also if it is not queued yet.
+    /// Only a client that follows the project knows it.
     #[serde(skip)]
     pub queue_hold: Option<Box<Hold>>,
-    /// That its pull request was merged and Nook could not close it, but tries again. Only such a
-    /// client knows it too.
+    /// Nook tries again to close it. Only a client that follows the project knows it.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
 }
 
 impl Task {
-    /// What the task is about, in one line for people: the title that the user gave it, or
-    /// else the first line of the prompt that is not blank, or else the branch.
+    /// In one line: the title that the user gave it, or else the first line of the prompt that is
+    /// not blank, or else the branch.
     #[must_use]
     pub fn title(&self) -> String {
         if let Some(given) = &self.given_title {
@@ -437,30 +402,26 @@ impl Task {
         title.chars().take(LONGEST_TITLE).collect()
     }
 
-    /// Whether the task waits for its first run, so that it has nothing in git and nobody
-    /// has seen its prompt. One that waits to run again has a worktree.
+    /// It has nothing in git and nobody has seen its prompt. One that waits to run again has a
+    /// worktree.
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
     }
 
-    /// Whether the labels of its issue on GitHub still change its priority. That is so until
-    /// its first run, unless a person sets the priority before.
+    /// The labels change the priority until the first run, unless a person sets it before.
     #[must_use]
     pub fn follows_priority(&self) -> bool {
         self.priority_from == PrioritySource::Labels && self.never_ran()
     }
 
-    /// The priority that decides when the task starts: its own, or the one that it
-    /// [took over](crate::queue::TakenOver).
     #[must_use]
     pub fn effective_priority(&self) -> Priority {
         let taken_over = self.turn.as_ref().and_then(|turn| turn.taken_over);
         taken_over.map_or(self.priority, |taken_over| taken_over.priority)
     }
 
-    /// The Dropped and Cleaned tasks that it waits for, directly or through others. As long
-    /// as there is one, the task needs a person.
+    /// As long as there is one, the task needs a person.
     #[must_use]
     pub fn stuck_behind(&self) -> &[Holder] {
         self.turn.as_ref().map_or(&[], |turn| &turn.stuck_behind)
@@ -471,13 +432,12 @@ impl Task {
         self.turn.as_ref().map_or(&[], |turn| &turn.same_files)
     }
 
-    /// The conflict between the changes that it needs, if one was found and is not solved.
     #[must_use]
     pub fn conflict(&self) -> Option<&StartConflict> {
         self.turn.as_ref()?.conflict.as_deref()
     }
 
-    /// The conflict that a person has to solve now, see [`Turn::open_conflict`].
+    /// See [`Turn::open_conflict`].
     #[must_use]
     pub fn open_conflict(&self) -> Option<&StartConflict> {
         self.turn.as_ref()?.open_conflict(&self.held_back_by)
@@ -488,23 +448,18 @@ impl Task {
         self.state.is_active() && !self.talks
     }
 
-    /// Takes in what the agent or the check that runs is doing. A task in which nothing runs
-    /// has no activity, also if it ended after somebody looked.
+    /// A task in which nothing runs has no activity, also if it ended after somebody looked.
     pub fn tell(&mut self, activity: Option<Activity>) {
         let runs = self.state == TaskState::Running || self.running_check.is_some();
         self.activity = activity.filter(|_| runs);
     }
 
-    /// Whether the agent waits for the user, so that the task needs them although it
-    /// has not ended.
     #[must_use]
     pub fn waits_for_user(&self) -> bool {
         self.activity
             .is_some_and(|activity| activity.waits_for_user)
     }
 
-    /// What the user has to know about the commits of the pull request that Nook did not
-    /// push, if it has some.
     #[must_use]
     pub fn about_other_commits(&self) -> Option<&'static str> {
         pull_request::about_other_commits(
@@ -514,9 +469,8 @@ impl Task {
         )
     }
 
-    /// Whether something is wrong with the task that its agent can fix: a gate, unless a
-    /// person rejected the task, its pull request, or a conflict with newer changes that it
-    /// needs. [`crate::fix`] says what.
+    /// The agent can fix a gate, unless a person rejected the task, its pull request, or a conflict
+    /// with newer changes that it needs. [`crate::fix`] says what.
     #[must_use]
     pub fn can_be_fixed(&self) -> bool {
         match self.verdict_state() {
@@ -532,9 +486,8 @@ impl Task {
         }
     }
 
-    /// Why the pull request of the task needs the user, with the most important reason
-    /// first. The verdict of the task is not one of them, and stays what it is. Neither is a merge
-    /// as long as only the first try to close the task failed, see [`NotClosed::MayPass`].
+    /// The most important reason first. A merge is none as long as only the first try to close the
+    /// task failed, see [`NotClosed::MayPass`].
     #[must_use]
     pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
         let mut problems = pull_request::problems(
@@ -549,7 +502,6 @@ impl Task {
         problems
     }
 
-    /// Whether the pull request of the task can be merged now, and if not, why.
     #[must_use]
     pub fn pull_request_readiness(&self) -> Readiness<'_> {
         pull_request::readiness(

@@ -1,5 +1,4 @@
-//! What is known about the tries to close a merged task, without a task that runs. How Nook comes
-//! to a try is in `follow/tests/not_closed.rs`.
+//! These tests run no task. How Nook comes to a try is in `follow/tests/not_closed.rs`.
 
 use std::time::Duration;
 
@@ -29,7 +28,6 @@ fn fails(why: &str) -> NotClosed {
     NotClosed::Fails(why.to_owned())
 }
 
-/// The tries to close task 1 of `app`, one after the other, each when it is due.
 struct Tries {
     unclosed: Unclosed,
     task: Task,
@@ -45,8 +43,7 @@ impl Tries {
         }
     }
 
-    /// Fails because of `why`. Returns whether that goes to the log, and after how many minutes
-    /// the next try is due.
+    /// Returns whether that goes to the log, and after how many minutes the next try is due.
     fn fail(&mut self, why: &str) -> (bool, u64) {
         self.fail_with(fails(why))
     }
@@ -81,7 +78,6 @@ fn the_same_error_waits_longer_up_to_an_hour_and_is_logged_once() {
     for _ in 0..70 {
         assert_eq!(tries.fail("busy"), (false, 60));
     }
-    // Another error is logged, and what helps against it may be done soon.
     assert_eq!(tries.fail("locked"), (true, 1));
     assert_eq!(tries.fail("locked"), (false, 2));
     assert_eq!(tries.fail("busy"), (true, 1));
@@ -93,14 +89,12 @@ fn a_person_is_told_from_the_second_try_on() {
     assert_eq!(tries.told(), Vec::<Option<String>>::new());
     tries.fail("busy");
     assert_eq!(tries.told(), [None]);
-    // Also if it failed because of something else then.
     tries.fail("locked");
     assert_eq!(tries.told(), [Some("locked".to_owned())]);
     tries.fail("busy");
     assert_eq!(tries.told(), [Some("busy".to_owned())]);
 }
 
-/// Only the first keeps a person from dropping the task.
 #[test]
 fn a_client_hears_whether_the_task_or_what_was_merged_is_in_the_way() {
     let app = project("app");
@@ -129,14 +123,11 @@ fn a_client_hears_whether_the_task_or_what_was_merged_is_in_the_way() {
         let told = tries.unclosed.of(&app).remove(0);
         assert_eq!(told.why, Some(describe(&error)));
         assert_eq!(told.by_merge, by_merge, "{error}");
-        // The client has the same as the daemon.
         let here = tries.unclosed.why(&app, &tries.task);
         assert_eq!(Some(NotClosed::from(told)), here);
     }
 }
 
-/// After a restart, everybody sees already that the task is merged and open. The first try must not
-/// hide that.
 #[test]
 fn the_first_try_hides_nothing_that_was_shown_before() {
     let app = project("app");
@@ -144,7 +135,6 @@ fn the_first_try_hides_nothing_that_was_shown_before() {
     let now = Instant::now();
     unclosed.note(&app, &merged(1), false, fails("busy"), now);
     assert_eq!(unclosed.of(&app), []);
-    // What the second one finds is the same as after a merge.
     unclosed.note(&app, &merged(1), true, fails("busy"), now);
     let told = TaskNotClosed {
         task: TaskId::new(1).unwrap(),
@@ -155,13 +145,11 @@ fn the_first_try_hides_nothing_that_was_shown_before() {
     assert_eq!(unclosed.of(&app), [told]);
 }
 
-/// A person cleans or pushes the task just when Nook would close it.
 #[test]
 fn a_moment_in_which_nobody_can_try_counts_as_no_try() {
     let app = project("app");
     let mut tries = Tries::new();
     let now = tries.now;
-    // Nobody sees for a moment that the task is merged and open.
     tries.unclosed.note_busy(&app, &tries.task, true, now);
     assert_eq!(tries.told(), [None]);
     assert!(tries.unclosed.is_due(&app, &tries.task, now));
@@ -174,7 +162,6 @@ fn a_moment_in_which_nobody_can_try_counts_as_no_try() {
     tries.unclosed.note_busy(&app, &tries.task, true, now);
     assert!(!tries.unclosed.is_due(&app, &tries.task, now));
     assert_eq!(tries.told(), [Some("a lock".to_owned())]);
-    // The tries of an earlier state say nothing.
     tries.task.state_event += 1;
     tries.unclosed.note_busy(&app, &tries.task, false, now);
     assert_eq!(tries.told(), []);
@@ -239,7 +226,6 @@ async fn clients_hear_only_of_what_changes_for_a_person() {
     let app = App::new("");
     let (scheduler, project) = (&app.scheduler, &app.project);
     let mut hears = scheduler.unclosed();
-    // Whether a client hears of a try that failed because of `why`.
     let fail = |why| {
         scheduler.note_not_closed(project, &merged(1), true, &Error::other(why));
         let is_heard = hears.has_changed().unwrap();

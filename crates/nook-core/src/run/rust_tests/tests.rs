@@ -1,6 +1,5 @@
 use super::{RustTest, tests_in};
 
-/// The name, the line, and the number of assertions of each test.
 fn found(source: &str) -> Vec<(String, u32, usize)> {
     let tests = tests_in(source).unwrap();
     let summary = |test: RustTest| (test.name, test.line, test.assertions);
@@ -172,7 +171,6 @@ fn a_file_that_cannot_be_read_says_why() {
         tests_in("\nfn a() {\n").unwrap_err(),
         "it is not valid Rust near line 2"
     );
-    // Deep enough to exhaust the stack of a function that calls itself.
     let deep = format!("{}{}", "(".repeat(1_000_000), ")".repeat(1_000_000));
     assert_eq!(
         tests_in(&deep).unwrap_err(),

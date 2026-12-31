@@ -25,10 +25,9 @@ use crate::waits::Rest;
 /// Long enough for every machine. A test that passes does not wait for it.
 const LONG: Duration = Duration::from_secs(60);
 
-/// What came of a try to connect.
 type Came = Receiver<Result<(), String>>;
 
-/// A daemon that does nothing by itself, and a way to it for threads that have patience.
+/// It does nothing by itself, and the threads have patience.
 fn silent_daemon() -> (TempHome, UnixListener, Access) {
     let home = TempHome::new();
     std::fs::create_dir_all(home.nook_dir()).unwrap();
@@ -39,7 +38,6 @@ fn silent_daemon() -> (TempHome, UnixListener, Access) {
     (home, listener, access)
 }
 
-/// Connects in a thread of its own.
 fn connect(access: &Access) -> Came {
     let (sender, came) = mpsc::channel();
     let access = access.clone();
@@ -50,7 +48,6 @@ fn connect(access: &Access) -> Came {
     came
 }
 
-/// Takes the handshake of a first thread, and gives it once `others` more wait for it.
 fn hold_up(listener: &UnixListener, access: &Access, others: usize) -> (UnixStream, Vec<Came>) {
     let mut came = vec![connect(access)];
     let (stream, _) = listener.accept().unwrap();
@@ -59,7 +56,6 @@ fn hold_up(listener: &UnixListener, access: &Access, others: usize) -> (UnixStre
     (stream, came)
 }
 
-/// Until so many threads wait for the handshakes of others.
 fn until_wait(access: &Access, threads: usize) {
     let end = Instant::now() + LONG;
     while access.handshakes().waiting.len() < threads {
@@ -68,7 +64,6 @@ fn until_wait(access: &Access, threads: usize) {
     }
 }
 
-/// Connects in a thread that waits for a handshake, which the test does then.
 fn wait_for_the_test(access: &Access) -> Came {
     *access.handshakes() = Handshakes {
         next: Next::Nobody,
@@ -80,7 +75,6 @@ fn wait_for_the_test(access: &Access) -> Came {
     came
 }
 
-/// The next connection, which the thread of `came` makes before it is done.
 fn accept_from(listener: &UnixListener, came: &Came) -> UnixStream {
     listener.set_nonblocking(true).unwrap();
     loop {
@@ -190,7 +184,6 @@ fn another_machine_gets_a_rest_after_a_failure_and_none_after_a_success() {
     assert!(access.rest().unwrap().failure(Instant::now()).is_some());
 }
 
-/// The next connection. Fails if none comes.
 fn accept(listener: &UnixListener) -> UnixStream {
     listener.set_nonblocking(true).unwrap();
     let end = Instant::now() + LONG;
@@ -204,7 +197,7 @@ fn accept(listener: &UnixListener) -> UnixStream {
     }
 }
 
-/// A daemon on another machine that has answered, and does nothing by itself.
+/// It has answered, and does nothing by itself.
 fn silent_daemon_far_away() -> (TempHome, UnixListener, Access) {
     let (home, listener, local) = silent_daemon();
     let access = Access {
@@ -224,7 +217,6 @@ fn eight_threads_connect_to_another_machine_at_once_and_one_that_hangs_holds_up_
     assert_nobody_else_connected(&listener);
 
     let hangs = streams.remove(0);
-    // Each one that is done makes room for one that waits.
     for _ in 0..4 {
         greet(streams.remove(0), &welcome());
         streams.push(accept(&listener));
@@ -258,7 +250,6 @@ fn a_failure_among_several_is_not_that_of_the_others_and_one_thread_looks_again_
 
     drop(first);
     let again = accept(&listener);
-    // This one waits for what the second try finds.
     came.push(connect(&access));
     until_wait(&access, 1);
     assert_nobody_else_connected(&listener);
@@ -274,8 +265,8 @@ fn a_failure_among_several_is_not_that_of_the_others_and_one_thread_looks_again_
     assert_nobody_else_connected(&listener);
 }
 
-/// Otherwise it would go on without a pause while others connect, for example if the machine
-/// allows only so many connections.
+/// Otherwise the thread would go on without a pause, for example if the machine allows only so many
+/// connections.
 #[test]
 fn a_thread_whose_second_try_fails_too_stops_although_others_connect() {
     let (_home, listener, access) = silent_daemon_far_away();
@@ -309,7 +300,6 @@ fn nobody_connects_after_one_of_several_found_another_version() {
         assert!(Instant::now() < end, "{:?}", access.handshakes());
         thread::yield_now();
     }
-    // The daemon was replaced in between.
     greet(second, &welcome());
 
     let mut found = came.map(|came| came.recv_timeout(LONG).unwrap());
@@ -339,9 +329,7 @@ fn after_a_lost_connection_one_thread_connects_to_another_machine_before_the_oth
     until_wait(&access, 2);
     assert_nobody_else_connected(&listener);
 
-    // It stays connected.
     say(&mut one, &welcome());
-    // Both connect before one has an answer.
     let streams = [(); 2].map(|()| accept(&listener));
     for stream in streams {
         greet(stream, &welcome());
@@ -365,7 +353,6 @@ fn a_thread_waits_for_the_handshake_of_another_one_only_so_long() {
 
     assert_eq!(error.to_string(), "the daemon does not answer");
     assert!(came[0].try_recv().is_err(), "the first one still waits");
-    // The daemon answers after all.
     greet(stream, &welcome());
     assert_eq!(came[0].recv_timeout(LONG).unwrap(), Ok(()));
     assert_nobody_else_connected(&listener);
@@ -412,8 +399,7 @@ fn a_thread_shares_the_timeout_of_one_that_had_all_its_time() {
         patience: Duration::from_millis(50),
         ..access.clone()
     };
-    // On a slow machine the handshake can be over before this one waits for it. Then it
-    // waits for that of another thread.
+    // On a slow machine the handshake can be over before this one waits for it.
     let found = 'waits: loop {
         let first = connect(&brief);
         while let Err(TryRecvError::Empty) = first.try_recv() {
@@ -435,11 +421,9 @@ fn a_thread_shares_the_timeout_of_one_that_had_all_its_time() {
     }
 }
 
-/// Whether a thread that waited for the handshake that `other` does has all its time for
-/// its own one then. Only a timeout after all of it is shared with those that wait.
+/// Only a timeout after all of the time of a thread is shared with those that wait.
 fn has_all_its_time_after(other: impl Fn(&Access, &UnixListener)) -> bool {
-    // On a slow machine the thread can be done before another one waits for it. Then it
-    // is tried again.
+    // On a slow machine the thread can be done before another one waits for it.
     let (found, _daemon) = 'waits: loop {
         let (home, listener, access) = silent_daemon();
         let brief = Access {
@@ -484,7 +468,6 @@ fn only_a_daemon_that_says_nothing_uses_up_the_patience_of_a_thread() {
     assert!(!silent, "the daemon said nothing to the other thread");
 }
 
-/// What a daemon that has the projects `names` answers to a request for them.
 fn list(names: &[&str]) -> Response {
     let listed = names.iter().map(|&name| ListedProject {
         project: project(name),
@@ -502,7 +485,6 @@ fn list(names: &[&str]) -> Response {
 fn the_projects_are_passed_on_again_after_a_lost_connection_until_nobody_listens() {
     let (_home, listener, access) = silent_daemon();
     let (told, updates) = mpsc::channel();
-    // Each connection gets one list, and is closed.
     let give = move |names: &[&str]| {
         let (mut stream, _) = listener.accept().unwrap();
         let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
@@ -534,14 +516,12 @@ fn say(stream: &mut UnixStream, response: &Response) {
     writeln!(stream, "{}", serde_json::to_string(response).unwrap()).unwrap();
 }
 
-/// The side of the daemon of the connection over which the projects are followed.
 struct Daemon {
     stream: UnixStream,
     requests: Lines<BufReader<UnixStream>>,
 }
 
 impl Daemon {
-    /// Takes the next connection and its handshake.
     fn accept(listener: &UnixListener) -> Self {
         let mut stream = accept(listener);
         let mut requests = BufReader::new(stream.try_clone().unwrap()).lines();
@@ -582,7 +562,6 @@ fn event(seq: u64) -> Response {
     Response::Event(event)
 }
 
-/// Lets `spaces` have the projects `names`, as the loop does.
 fn fit(spaces: &mut Spaces, names: &[&str]) {
     let listed: Vec<_> = { names.iter() }
         .map(|name| (project(name), (*name).to_owned()))
@@ -590,7 +569,6 @@ fn fit(spaces: &mut Spaces, names: &[&str]) {
     spaces.fit(MachineId::FIRST, &listed);
 }
 
-/// Follows the projects of `spaces` in a thread of its own, which is over once nobody listens.
 fn follow(listener: &UnixListener, access: Access, spaces: &Spaces) -> Following {
     let follower = Follower::new(access.clone());
     follower.fit(spaces);
@@ -618,7 +596,6 @@ struct Following {
 }
 
 impl Following {
-    /// The next update, with the number of its space.
     #[track_caller]
     fn hears(&self) -> (u64, Update) {
         match self.updates.recv_timeout(LONG).unwrap() {

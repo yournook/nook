@@ -1,6 +1,3 @@
-//! Tests of the details of a task that the board opens, on a pseudo-terminal,
-//! against a real daemon, real repositories, and fake agents.
-
 mod common;
 
 use common::project::{FAKE, Project};
@@ -15,7 +12,7 @@ impl Project {
         Self::create(home, &[("tests/login.txt", "the old test\n")], &settings)
     }
 
-    /// Starts a task and opens its details once `card` is on the board.
+    /// Waits until `card` is on the board.
     fn open_details(&self, card: &str) -> Terminal {
         self.nook(&["run", "change it"], 0);
         let terminal = self.open(&[], 40, 132);
@@ -97,7 +94,6 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
     terminal.wait_for_text(LONG, "the first line");
     open_gate(&gates[0]);
     terminal.wait_for_text(LONG, "the second line");
-    // The choice of the user stays when the task goes on.
     terminal.send(b"kj");
     open_gate(&gates[1]);
     terminal.wait_for_text(LONG, "the last line");

@@ -1,7 +1,7 @@
-//! What the dialogs say that run the agent of a task again: a resume and a retry.
+//! What the dialogs of a resume and a retry say.
 //!
-//! The dialog of a resume opens before the daemon has said what is possible. It takes the same
-//! rows before and after that, so that nothing moves while the user types.
+//! The one of a resume takes the same rows before and after the daemon has said what is possible,
+//! so that nothing moves while the user types.
 
 use nook_protocol::account::Override;
 use nook_protocol::status::IfResumed;
@@ -21,25 +21,22 @@ use crate::usage::{account_of, still_holds};
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-/// How many rows the reason has at most why a task can only be retried.
 const REASON_ROWS: usize = 3;
 
-/// How many rows are kept for why nothing is possible and what the user can do instead, which
-/// comes last. A longer reason is cut.
+/// What the user can do instead comes last. A longer reason is cut.
 const REFUSAL_ROWS: usize = 7;
 
 /// How many rows say at most what a resume does if the field stays empty.
 const EMPTY_ROWS: usize = 2;
 
-/// The rows of the field in both dialogs, if the screen has room for them.
+/// The rows of the field, if the screen has room for them.
 pub(crate) const FIELD_ROWS: u16 = 7;
 
-/// The rows below that: an empty one, and the one of the agent.
+/// An empty one, and the one of the agent.
 pub(crate) const ROWS_BELOW: u16 = 2;
 
 type Line = (String, Style);
 
-/// What both dialogs are drawn with.
 #[derive(Clone, Copy)]
 pub(crate) struct Drawn<'a> {
     pub(crate) app: &'a App,
@@ -76,7 +73,6 @@ impl Drawn<'_> {
         lines
     }
 
-    /// Whether the agent of another run can work, after the last one stopped at a usage limit.
     fn after_limit(self, stop: &LimitStop) -> Line {
         if !still_holds(self.app, stop) {
             let over = "The usage limit is not reached anymore, so the agent can go on.";
@@ -89,7 +85,6 @@ impl Drawn<'_> {
         (says, self.theme.bold(Hue::Yellow))
     }
 
-    /// What a run does that starts before the limit at which the last one stopped is over.
     fn before_the_end(self, stop: &LimitStop) -> String {
         let until = stop.limit.ends_at.and_then(|at| self.app.now().clock(at));
         let until = until.unwrap_or_else(|| "at an unknown time".to_owned());
@@ -130,7 +125,6 @@ impl Drawn<'_> {
         }
     }
 
-    /// What a resume does, which `does` that if the field stays empty.
     fn resumes(self, does: &IfResumed) -> Vec<Line> {
         let (text, dim) = (self.theme.fg(Hue::Text), self.theme.fg(Hue::Dim));
         let empty = match &does.prompt {
@@ -152,8 +146,7 @@ impl Drawn<'_> {
         lines
     }
 
-    /// `refusal` in at most `rows` rows. If it is longer, it is `why` in it that is cut, because
-    /// the end says what the user can do.
+    /// If it is too long, `why` in it is cut, because the end says what the user can do.
     fn refused(self, why: &str, refusal: &str, rows: usize) -> Vec<Line> {
         let style = self.theme.bold(Hue::Yellow);
         // The commands in `why` are already those for the machine of the daemon.
@@ -181,8 +174,7 @@ impl Drawn<'_> {
         ])
     }
 
-    /// How many rows the longest text takes that the dialog of a resume can get to. That is never
-    /// the one of a resume.
+    /// How many rows the longest text takes that the dialog of a resume can get to.
     fn rows(self) -> usize {
         let longest = if Action::Retry.is_possible(self.overview) {
             self.retries().len() + REASON_ROWS
@@ -192,8 +184,8 @@ impl Drawn<'_> {
         self.always().len() + longest
     }
 
-    /// What the dialog of a retry says. If the user wanted to resume the task, it begins with
-    /// why that is not possible, and has as many rows as before that was known.
+    /// If the user wanted to resume the task, it has as many rows as before it was known that this
+    /// is not possible.
     pub(crate) fn retry(self, form: &Form) -> Vec<Line> {
         let does = self.always().into_iter().chain(self.retries());
         let Some(why) = form.resume.why_retry() else {
@@ -204,7 +196,6 @@ impl Drawn<'_> {
         filled(why.into_iter().chain(does).collect(), self.rows())
     }
 
-    /// What the dialog of a resume says, as far as the daemon has answered.
     pub(crate) fn resume(self, form: &Form) -> Vec<Line> {
         let theme = self.theme;
         let mut rows = self.rows();
@@ -240,7 +231,7 @@ fn filled(mut lines: Vec<Line>, rows: usize) -> Vec<Line> {
     lines
 }
 
-/// The agent of a resume, which nobody chooses, in the first row of `area`.
+/// The agent of a resume, which nobody chooses.
 pub(crate) fn agent(form: &Form, ui: &mut Ui<'_>, mut area: Rect) {
     let (name, about) = match form.resume.possible.plan() {
         Some(Possible::Resume(does)) => (does.agent.as_str(), "  has the conversation"),

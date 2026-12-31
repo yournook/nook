@@ -58,7 +58,6 @@ fn started(name: &str, number: u32, total: u32) -> CheckStarted {
 #[test]
 fn task_ids_are_sequential_and_name_their_branches() {
     let fixture = Fixture::new();
-    // Two connections, as the daemon and the CLI would have.
     let spawn = |mut store: EventStore| {
         std::thread::spawn(move || {
             for _ in 0..10 {
@@ -115,7 +114,7 @@ fn state_change_from_a_stale_state_is_rejected() {
     assert_eq!(store.events(id).unwrap().len(), 1);
 }
 
-/// The change is made before the worktree is removed, and meanwhile another task can end.
+/// Another task can end while the worktree is removed.
 #[test]
 fn a_pending_task_is_given_up_from_the_state_that_it_has_by_then() {
     use TaskState::{Cleaned, Dropped, Passed, Preparing, Queued, Waiting};
@@ -151,7 +150,6 @@ fn a_pending_task_is_given_up_from_the_state_that_it_has_by_then() {
         assert_eq!(task.previous_state, Some(is), "{was} to {to}");
     }
 
-    // Only that. Everything else was decided for the state that was read.
     let id = pending(Waiting);
     for (from, to) in [(Queued, Preparing), (Passed, Dropped)] {
         let error = given_up(id, from, to).unwrap_err().to_string();
@@ -233,7 +231,6 @@ fn cleaned_task_frees_its_branch_and_worktree() {
         "the branch \"nook/x\" is already used by task 2"
     );
 
-    // The cleaned task cannot become active while the branch is taken.
     let error = store
         .change_state(
             first.id,
@@ -272,7 +269,6 @@ fn an_event_that_cannot_be_read_refuses_only_its_own_task() {
                 "{message}"
             );
         }
-        // The state that is not known does not hold a slot, and says what is wrong.
         let snapshot = store.snapshot().unwrap();
         assert_eq!((snapshot.seq, snapshot.tasks.len()), (4, 2));
         assert_eq!(store.used_slots().unwrap(), 1);
@@ -296,13 +292,11 @@ fn stores_that_are_opened_together_know_what_the_others_recorded() {
     let ready = change(TaskState::Preparing, TaskState::Running, "ready");
     let task = one.change_state(id, ready.clone()).unwrap();
     assert_eq!(other.tasks().unwrap(), [task]);
-    // Also what the store of another process recorded.
     let exited = change(TaskState::Running, TaskState::Verifying, "exited");
     let task = fixture.open().change_state(id, exited).unwrap();
     assert_eq!(other.task(id).unwrap(), task);
     assert!(one.change_state(id, ready).is_err());
 
-    // The project was removed, and another one has its name.
     drop((one, other));
     std::fs::remove_dir_all(fixture.nook.project_dir(&fixture.project)).unwrap();
     assert_eq!(open().tasks().unwrap(), []);
@@ -607,7 +601,7 @@ fn what_holds_tasks_back_is_the_same_for_a_store_that_reads_every_event_again() 
         ..Reschedule::default()
     };
     store.reschedule(urgent, &is_urgent).unwrap();
-    // The store has read one event at a time, and the other one reads them all at once.
+    // The other store reads all events at once.
     let same = |store: &EventStore| {
         let tasks = store.tasks().unwrap();
         assert_eq!(fixture.open().tasks().unwrap(), tasks);
@@ -766,7 +760,6 @@ fn only_those_who_follow_the_project_are_signalled_whenever_its_database_was_mad
     let fixture = Fixture::new();
     let stores = Stores::new(fixture.nook.clone());
     let [app, web]: [ProjectName; 2] = ["app", "web"].map(|name| name.parse().unwrap());
-    // Many other projects come and go.
     let others = || {
         for n in 0..100 {
             stores.open(&format!("other-{n}").parse().unwrap()).unwrap();
@@ -787,7 +780,6 @@ fn only_those_who_follow_the_project_are_signalled_whenever_its_database_was_mad
     store.create_task(|_| created("nook/2")).unwrap();
     assert!(of_app.has_changed().unwrap(), "from a later store");
 
-    // Nobody follows it for a while, but the store is still open.
     drop(of_app);
     others();
     let of_app = stores.subscribe(&app);
@@ -808,7 +800,7 @@ fn a_store_without_a_database_is_empty_and_refuses_to_record() {
     assert_eq!(store.stop().unwrap(), None);
     let first = TaskId::new(1).unwrap();
     let ready = change(TaskState::Preparing, TaskState::Running, "ready");
-    // Whoever asks for a task hears that there is none, and nothing about the database.
+    // The errors say nothing about the database.
     for unknown in [store.task(first), store.change_state(first, ready)] {
         let unknown = unknown.unwrap_err();
         assert!(matches!(unknown, Error::TaskNotFound { .. }), "{unknown:?}");
@@ -821,7 +813,6 @@ fn a_store_without_a_database_is_empty_and_refuses_to_record() {
     let mut store = stores.create(project).unwrap();
     assert_eq!(store.tasks().unwrap(), []);
 
-    // From the first task on, both have the same one.
     let task = store.create_task(|_| created("nook/1")).unwrap();
     assert_eq!(stores.open(project).unwrap().tasks().unwrap(), [task]);
 }
@@ -856,7 +847,7 @@ fn a_database_that_cannot_be_made_is_named() {
     assert!(!database.exists());
 }
 
-/// A disk that is not mounted leaves its place behind, where a new database could be made.
+/// A disk that is not mounted leaves its place behind.
 #[test]
 fn no_database_is_made_where_a_link_leads_to_a_disk_that_is_away() {
     for (is_directory, leads_to_place) in [(true, true), (true, false), (false, false)] {
@@ -912,7 +903,6 @@ fn create_makes_a_private_database() {
     assert_eq!(fixture.open().tasks().unwrap().len(), 1);
 }
 
-/// The error of opening a database that `content` made, whose directory stays as it was.
 fn refused(content: &str) -> String {
     let fixture = Fixture::new();
     let path = fixture.nook.database(&fixture.project);
@@ -942,8 +932,6 @@ const START_AGAIN: &str = "; to start again without its tasks, run `nook daemon 
 
 #[test]
 fn a_database_from_another_version_of_nook_is_refused() {
-    // The one before this one, and the first one, in the mode that Nook gives a database and
-    // in another one.
     for (version, mode) in [(VERSION - 1, "wal"), (1, "delete")] {
         let old =
             format!("PRAGMA journal_mode = {mode}; {SCHEMA} PRAGMA user_version = {version};");
@@ -968,7 +956,6 @@ fn a_queued_task_waits_again_while_one_that_it_needs_runs_again() {
     let first = store.create_task(|_| created("nook/1")).unwrap().id;
     let passes = change(Preparing, Passed, "it passed");
     store.change_state(first, passes).unwrap();
-    // It has the only slot.
     store.create_task(|_| created("nook/2")).unwrap();
     let new = |id: TaskId, trigger, _| {
         let worktree = PathBuf::from(format!("/w/{id}"));

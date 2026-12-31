@@ -24,16 +24,13 @@ use crate::system::paths::NookDir;
 use crate::system::spawn;
 use crate::system::supervisor::Supervisor;
 
-/// Long enough for everything that ends by itself.
 const LONG: Duration = Duration::from_mins(1);
 
-/// A measure that says what the test wants. Clones share it.
 #[derive(Debug, Clone)]
 pub(crate) struct Fake(Arc<Mutex<Says>>);
 
 #[derive(Debug)]
 pub(crate) struct Says {
-    /// What is free on the disk with everything that `others` does not have.
     pub(crate) free: u64,
     /// While there is this file or directory, that disk has only 1 GB free.
     pub(crate) full_with: Option<PathBuf>,
@@ -41,12 +38,10 @@ pub(crate) struct Says {
     pub(crate) others: Vec<(u64, PathBuf, u64)>,
     pub(crate) is_memory_short: bool,
     pub(crate) fails: bool,
-    /// How often it was asked for a disk.
     pub(crate) asked: usize,
 }
 
 impl Fake {
-    /// A machine with room for everything.
     pub(crate) fn new() -> Self {
         Self(Arc::new(Mutex::new(Says {
             free: 100_000_000_000,
@@ -88,7 +83,6 @@ impl Measure for Fake {
     }
 }
 
-/// A data directory and the project `app` with its repository.
 struct Places {
     home: TempHome,
     nook: NookDir,
@@ -143,7 +137,6 @@ fn a_disk_with_less_than_the_least_is_short_and_named_once() {
     assert_eq!(places.short(0), []);
     let root = places.nook.root();
     assert_eq!(places.short(6), [short(root, 5, Place::Worktrees)]);
-    // Before the first task, the directories are not there. The disk is that of the next one.
     fs::remove_dir_all(root).unwrap();
     assert_eq!(places.short(6), [short(root, 5, Place::Worktrees)]);
 }
@@ -160,7 +153,6 @@ fn each_disk_has_the_name_that_a_person_knows() {
     ];
     assert_eq!(places.short(5), of_others);
 
-    // The temporary files are on the disk of Nook, and the worktrees are not.
     places.fake.says().free = 4;
     places.fake.says().others = vec![(1, worktrees.clone(), 9)];
     let root = places.nook.root().to_owned();
@@ -249,7 +241,7 @@ fn as_much_is_free_as_df_says() {
     let home = TempHome::new();
     let kilobytes = || Machine::default().disk(home.path()).unwrap().free / 1024;
     // Other programs write meanwhile, so what `df` says has to be between what is read before and
-    // after it, once at least.
+    // after it.
     wait_until(LONG, || {
         let before = kilobytes();
         let df = spawn::output(Command::new("df").arg("-kP").arg(home.path())).unwrap();
@@ -276,7 +268,6 @@ fn a_disk_with_more_free_blocks_than_32_bits_can_count_is_not_full() {
     assert_eq!(free_with(1 << 33), block << 33);
 }
 
-/// A supervisor on a machine whose memory is short.
 fn without_memory() -> (Supervisor, Fake) {
     let (supervisor, fake) = (Supervisor::new(), Fake::new());
     supervisor.room().measure_with(fake.clone());
@@ -284,7 +275,6 @@ fn without_memory() -> (Supervisor, Fake) {
     (supervisor, fake)
 }
 
-/// Waits as the gate `test` does, and returns how often it told that.
 async fn wait(
     supervisor: &Supervisor,
     cancel: impl Future<Output = ()>,
@@ -331,14 +321,13 @@ async fn a_gate_waits_for_memory_only_while_something_else_works() {
     let room = supervisor.room();
     let _itself = room.work();
     let start = Instant::now();
-    // It is alone, also if another one only waits.
+    // Another one that only waits does not count.
     let other = room.work();
     let rests = room.rest();
     assert_eq!(wait(&supervisor, pending()).await.0, 0);
     drop(rests);
     assert!(room.is_at_work(), "it works again");
 
-    // It goes on at once when the other one ends.
     let (told, waited) = {
         let waits = wait(&supervisor, pending());
         let ends = async {
@@ -350,7 +339,6 @@ async fn a_gate_waits_for_memory_only_while_something_else_works() {
     waited.unwrap();
     assert_eq!((told, start.elapsed()), (1, LOOK_AGAIN / 2));
 
-    // It looks again from time to time, and says only once that it waits.
     let _other = room.work();
     let start = Instant::now();
     let enough = async {
@@ -370,7 +358,6 @@ async fn of_two_gates_that_wait_for_each_other_one_goes_on() {
     let works = |seconds| {
         let (supervisor, work) = (&supervisor, supervisor.room().work());
         async move {
-            // Both work first, so that none is alone when it looks.
             sleep(Duration::from_secs(1)).await;
             wait(supervisor, pending()).await.1.unwrap();
             let since = start.elapsed().as_secs();

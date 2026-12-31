@@ -1,9 +1,8 @@
-//! What the daemon and every client of Nook share: the types of the protocol and the events, with
-//! the rules that come from them alone, and the words for people.
+//! The types that the daemon and every client of Nook share: the protocol, the events, and the
+//! words for people.
 //!
 //! Nothing here reads a file, starts a process, or asks Git, a database, or the clock of a timer.
-//! That is in `nook-core`, which only the daemon and the commands of `nook` use. So a change there
-//! rebuilds no client.
+//! That is in `nook-core`, so a change there rebuilds no client.
 
 // The samples fill what a test wants, and only tests have them.
 #![cfg_attr(any(test, feature = "samples"), allow(clippy::missing_panics_doc))]
@@ -72,5 +71,4 @@ pub mod worktree;
 
 pub use error::Error;
 
-/// The version of nook, taken from the workspace package version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

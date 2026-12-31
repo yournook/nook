@@ -1,5 +1,4 @@
-//! The history of a task from the database. They protect
-//! `docs/task-history.md#what-the-entries-say`.
+//! Protects `docs/task-history.md#what-the-entries-say`.
 
 use nook_protocol::event::StateChanged;
 

@@ -1,5 +1,4 @@
-//! Tests of `~/.nook/nook.toml`, the settings for every project, through the
-//! binary and the daemon that it starts.
+//! Tests of `~/.nook/nook.toml`, the settings for every project.
 
 mod common;
 
@@ -26,13 +25,12 @@ impl Project {
         Self { home, repo, env }
     }
 
-    /// Writes the settings for every project, where `{home}` is the path of the home.
+    /// `{home}` in `text` is the path of the home.
     fn write_home_config(&self, text: &str) {
         let text = text.replace("{home}", &self.home.path().display().to_string());
         self.put(".nook/nook.toml", &text);
     }
 
-    /// The configuration that was recorded for the first task.
     fn recorded_config(&self) -> ConfigRecorded {
         let mut configs = self.events(1).into_iter().filter_map(|event| match event {
             Event::ConfigRecorded(config) => Some(config),
@@ -43,7 +41,7 @@ impl Project {
         config
     }
 
-    /// Starts a task whose agent is [`waiting`], and returns once it waits.
+    /// The agent is [`waiting`]. Returns once it waits.
     fn start_waiting_task(&self) -> PathBuf {
         self.nook(&["run", "a prompt"], 0);
         self.wait_for_file(".nook/worktrees/app/nook-1/ready");
@@ -55,7 +53,7 @@ fn changing() -> FakeAgent {
     FakeAgent::new().write("added", "x\n")
 }
 
-/// An agent that writes `ready` and then waits for the file `go`.
+/// It writes `ready` and then waits for the file `go`.
 fn waiting() -> FakeAgent {
     FakeAgent::new()
         .write("ready", "")

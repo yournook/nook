@@ -1,7 +1,7 @@
-//! Tests of `scripts/mutants.py`, which runs the mutation tests of this repository, with a fake
-//! `cargo` that builds nothing, and a script in the place of the tests that it would build.
+//! Tests of `scripts/mutants.py` with a fake `cargo` that builds nothing, and a script in the place
+//! of the tests that it would build.
 //!
-//! `mutants.rs` runs it with the real `cargo` and `cargo mutants`.
+//! `mutants.rs` runs it with the real ones.
 
 use std::fs;
 use std::os::unix::process::CommandExt as _;
@@ -22,7 +22,7 @@ const LONG: Duration = Duration::from_secs(30);
 const FILE: &str = "crates/nook-core/src/run/check.rs";
 const CODE: &str = "fn one() -> bool {\n    true\n}\n\nfn two() -> bool {\n    true\n}\n";
 
-/// The mutant of the function `name` that begins in the line `line`, as `cargo mutants` lists it.
+/// The mutant as `cargo mutants` lists it.
 fn mutant(name: &str, line: u32) -> Value {
     let at = |line: u32, column: u32| json!({"line": line, "column": column});
     json!({
@@ -47,8 +47,8 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// Each test first notes its name and the mutant that is on, and then does what `tests` say in
-    /// the arms of a `case` for the two, such as `run::check::tests::near:1) exit 1 ;;`.
+    /// Each test notes its name and the mutant that is on, and then does what `tests` say in the
+    /// arms of a `case` for the two, such as `run::check::tests::near:1) exit 1 ;;`.
     fn new(tests: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -101,7 +101,6 @@ impl Fixture {
         });
         fs::write(home.path().join("list"), list.to_string()).expect("the list is written");
         fs::write(home.path().join("built"), built.to_string()).expect("it is written");
-        // The compiler warns at each switch.
         let span = json!({"is_primary": true, "file_name": FILE, "line_start": "LINE"});
         let warning = json!({
             "reason": "compiler-message",
@@ -143,13 +142,11 @@ impl Fixture {
             .expect("the script should run")
     }
 
-    /// The tests that ran, each with its mutant, in their order.
     fn runs(&self) -> Vec<String> {
         let runs = fs::read_to_string(self.home.path().join("runs")).unwrap_or_default();
         runs.lines().map(str::to_owned).collect()
     }
 
-    /// Checks that no directory of a run is left.
     fn assert_no_files_are_left(&self) {
         let entries = fs::read_dir(self.home.path()).expect("the home should be read");
         let names = entries.map(|entry| entry.expect("it should be read").file_name());
@@ -167,7 +164,6 @@ fn wait_until_gone(pid: Pid) {
     });
 }
 
-/// Every test reaches both functions but the unrelated one, and each mutant is noticed by one test.
 const EACH_IS_NOTICED: &str = "\
     far::unrelated:0) ;;\n\
     run::check::tests::near:0 | far::slow:0) reaches 0 1 ;;\n\
@@ -193,7 +189,6 @@ fn a_mutant_is_tried_with_the_tests_that_reach_it_and_first_with_those_of_its_mo
     assert!(shown.contains("| 2 | 2 | 0 | 0 | 0 | 0 |"), "{shown}");
     fixture.assert_no_files_are_left();
 
-    // The compiler got the mutants, and the code of the user stays as it is.
     let checked = fs::read_to_string(fixture.home.path().join("checked")).unwrap();
     assert!(checked.contains("1 => {\n    false\n}"), "{checked}");
     assert!(checked.contains("_ => {\n    true\n}"), "{checked}");
@@ -237,7 +232,7 @@ fn a_test_that_fails_without_a_mutant_proves_nothing() {
     assert!(shown.contains(failed), "{shown}");
 }
 
-/// Otherwise one mutant in a function that every test reaches takes longer than all others.
+/// One mutant in a function that every test reaches would take longer than all others.
 #[test]
 fn a_mutant_that_the_nearest_tests_do_not_notice_is_missed_without_the_others() {
     let tests = "far::unrelated:0) ;;\n*:0) reaches 0 1 ;;\nfar::slow:*) exit 1 ;;";
@@ -269,11 +264,10 @@ fn a_test_that_hangs_with_a_mutant_has_noticed_it() {
     assert!(output.status.success(), "{}", stdout_of(&output));
 }
 
-/// Without that, a mutant that collects something without an end stops the whole computer.
+/// A mutant that collects something without an end would stop the whole computer.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_test_that_takes_too_much_memory_is_killed() {
-    // Without the limit, this would pass.
     let tests = "run::check::tests::near:0) reaches 0 1 ;;\n\
          run::check::tests::near:*) python3 -c 'import time; it = \"x\" * (200 << 20); time.sleep(20)' ;;";
     let fixture = Fixture::new(tests);
@@ -285,7 +279,6 @@ fn a_test_that_takes_too_much_memory_is_killed() {
     assert!(output.status.success(), "{}", stdout_of(&output));
 }
 
-/// The jobs of CI do the steps one after the other, and the results of all parts count.
 #[test]
 fn the_steps_can_be_shared_and_what_no_job_tried_fails() {
     let fixture = Fixture::new(EACH_IS_NOTICED);
@@ -361,7 +354,7 @@ fn a_base_that_does_not_exist_is_an_error() {
     assert!(stderr_of(&output).contains("missing"));
 }
 
-/// A process and a directory like those of a run, but of another one.
+/// A process and a directory like those of another run.
 struct Bystander<'a> {
     home: &'a Path,
     process: Child,
@@ -394,8 +387,8 @@ impl Drop for Bystander<'_> {
     }
 }
 
-/// What a test leaves: a home that cannot be deleted at once, a daemon of nook, and a process in a
-/// session of its own that ignores every polite signal. Then it `ends`.
+/// Leaves a home that cannot be deleted at once, a daemon of nook, and a process in a session of
+/// its own that ignores every polite signal.
 fn leaves(home: &str, ends: &str) -> String {
     format!(
         "run::check::tests::near:0) reaches 0 1 ;;\n\

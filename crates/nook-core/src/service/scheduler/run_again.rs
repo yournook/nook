@@ -1,5 +1,4 @@
-//! Another run of a task that has ended: a retry, a fix, a conversation, a recheck, or an update.
-//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
+//! Each kind of run says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
 
 use std::path::{Path, PathBuf};
 
@@ -30,33 +29,26 @@ pub(super) struct Again {
     pub(super) runs: Runs,
 }
 
-/// Whether an agent goes on in the conversation that it had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum GoesOn {
     No,
-    /// It starts a new one, because the one that it had is gone, and gets everything that the
-    /// user asked for.
+    /// The conversation is gone, so the agent gets everything that the user asked for.
     Anew,
     /// It does. What happens if that is gone by then is not for this run to say.
     Yes,
-    /// It does, or it starts a new one if that is gone by then.
     OrAnew,
 }
 
-/// What runs again, and what happens if something [holds the task back](crate::records::hold).
 pub(super) enum Runs {
-    /// The agent, in the worktree of the task. It starts with the first trigger, and
-    /// waits in Queued with the second if it is held back, and from there in Waiting
-    /// if a task that it needs is not done.
+    /// The agent starts with the first trigger, or waits in Queued with the second if it is held
+    /// back.
     Agent(Retry, (Trigger, Trigger), GoesOn),
-    /// The agent of a conversation, which nothing holds back, because the user is waiting.
+    /// Nothing holds back a conversation, because the user is waiting.
     Conversation(Retry),
-    /// The checks, on the commit that was checked, with these limits of the gates that
-    /// did not finish. Refused if it is held back, because what was verified could
-    /// change while the task waited.
+    /// The gates that did not finish get these limits. Refused if the task is held back, because
+    /// what was verified could change while it waited.
     Checks(Vec<GateLimit>),
-    /// The checks, on the commit that this makes of the one that was checked. Refused like a
-    /// recheck.
+    /// Refused like a recheck.
     Update(Update),
     /// The checks, on the commit that the branch has instead of the recorded one. Refused like a
     /// recheck.
@@ -73,10 +65,9 @@ impl Runs {
 }
 
 impl Scheduler {
-    /// Starts or queues another run of a task that has ended, for which a person asked, as `ask`
-    /// says, unless it refuses, names an agent that cannot read what the task is to read, or Git is
-    /// too old. `ask` is called again if it had to wait for the earlier run, and if something was
-    /// recorded for the task before the run is: a person can add a text until then.
+    /// This is for a run that a person asked for. `ask` is called again if it had to wait for the
+    /// earlier run, and if something was recorded for the task before the run is: a person can add
+    /// a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -99,10 +90,9 @@ impl Scheduler {
         self.run_again_as_read(&read, (project, id), true, ask)
     }
 
-    /// Like [`run_again_by_itself`](Self::run_again_by_itself), for a run that nobody asked for.
-    /// It fails with [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait
-    /// for this, and also if a process of that run [may still run](ensure_over): nobody is there who
-    /// would see two agents in one worktree.
+    /// Fails with [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait
+    /// for this, and also if a process of that run [may still run](ensure_over): nobody is there
+    /// who would see two agents in one worktree.
     pub(super) fn run_again_if_over(
         &self,
         project: &ProjectName,
@@ -113,14 +103,14 @@ impl Scheduler {
         self.run_again_as_read(&read, (project, id), false, ask)
     }
 
-    /// `read` is the project and its configuration, as they were just read. `waits` is whether this
-    /// waits for the earlier run. If not, it looks at what that left.
+    /// `read` is as it was just read. `waits` is whether this waits for the earlier run. If not, it
+    /// looks at what that left.
     ///
-    /// `ask` is called while `running` is locked, so it must not wait for the runtime: the only thread
-    /// of that can wait for the lock. It must not run Git either, because a disk that hangs would
-    /// stop every project. So this [looks](Self::look_at_branch) which commits the branch has before
-    /// it is asked first, and `ask` finds them in the task. For the request of a person, that is
-    /// recorded only with the run: a request that is refused changes nothing.
+    /// `ask` is called while `running` is locked, so it must not wait for the runtime: the only
+    /// thread of that can wait for the lock. It must not run Git either, because a disk that hangs
+    /// would stop every project. So this [looks](Self::look_at_branch) which commits the branch has
+    /// first, and `ask` finds them in the task. For the request of a person, that is recorded only
+    /// with the run: a request that is refused changes nothing.
     ///
     /// If Git cannot tell which there are, only an agent for which a person asked starts.
     fn run_again_as_read(
@@ -183,7 +173,6 @@ impl Scheduler {
         if store.history(id)?.as_of != history.as_of {
             let now;
             (task, now, again) = ask_now(&store, look.as_ref())?;
-            // The system cannot be asked here, see above. What it said holds for the same group.
             if !waits && now.process_group != history.process_group {
                 return Err(Error::other("another process was started for it meanwhile"));
             }
@@ -233,8 +222,6 @@ impl Scheduler {
         Ok(self.start_requested(running, &mut store, project, read, task))
     }
 
-    /// Records the `events` and the `change` with which the gates of the task `id` begin, unless
-    /// there is no slot for them.
     fn take_slot(
         &self,
         running: &mut Running,
@@ -243,7 +230,7 @@ impl Scheduler {
         read: (&(Project, LoadedConfig), &Short),
         (events, change): (Vec<Event>, StateChanged),
     ) -> Result<Task, Error> {
-        // Queued tasks have waited longer, so they take free slots first.
+        // Queued tasks have waited longer.
         self.fill(running, store, project, read)?;
         let ((_, loaded), short) = read;
         let limits = running.limits(&loaded.config, short);
@@ -252,8 +239,8 @@ impl Scheduler {
     }
 }
 
-/// Fails unless the branch and the worktree of `task` have exactly what `runs` checks, or, for a run
-/// of the agent, unless the worktree is there.
+/// The branch and the worktree must have exactly what `runs` checks. For a run of the agent, the
+/// worktree must be there.
 fn ensure_holds(
     store: &EventStore,
     repo: &Path,
@@ -263,8 +250,6 @@ fn ensure_holds(
     index: PathBuf,
 ) -> Result<(), Error> {
     let (id, branch) = (task.id, &task.branch);
-    // What the agent may have changed in the worktree is compared here, and again when the run
-    // starts.
     let worktree = history.worktree().unwrap_or(&config.worktree);
     let left_out = LeftOut::new(worktree, history.placed.as_ref());
     let done = match runs {

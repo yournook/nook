@@ -19,7 +19,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A repository with `branches` at the same commit, in which `work` is checked out.
     fn new(branches: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -41,8 +40,7 @@ impl Fixture {
         default_branch(&self.git_dir).unwrap()
     }
 
-    /// The default branch, if Nook knows it without git, which finds no repository
-    /// while the objects are away.
+    /// Git finds no repository while the objects are away.
     fn known(&self) -> Option<String> {
         let (objects, away) = (self.git_dir.join("objects"), self.git_dir.join("away"));
         fs::rename(&objects, &away).unwrap();
@@ -51,7 +49,6 @@ impl Fixture {
         found.ok()
     }
 
-    /// Checks that the default branch is `branch` now, and that it is kept.
     #[track_caller]
     fn finds_and_keeps(&self, branch: &str, after: &str) {
         assert_eq!(self.find(), branch, "after {after}");
@@ -66,7 +63,6 @@ fn a_change_of_origin_head_is_seen() {
     let head = "refs/remotes/origin/HEAD";
     for (args, branch) in [
         (&TO_DEVELOP[..], "develop"),
-        // The local branch decides whether `origin/HEAD` counts.
         (&["branch", "-D", "develop"], "main"),
         (&["branch", "develop"], "develop"),
         (&["symbolic-ref", head, "refs/remotes/origin/gone"], "main"),
@@ -86,7 +82,6 @@ fn a_change_of_the_configuration_is_seen() {
     let name = "init.defaultBranch";
     for (args, branch) in [
         (&["config", name, "one"][..], "one"),
-        // The file keeps its size.
         (&["config", name, "two"], "two"),
         (&["config", name, "gone"], "main"),
         (&["config", name, ""], "main"),
@@ -106,7 +101,6 @@ fn a_change_of_an_included_file_is_seen() {
         fs::write(fixture.git_dir.join(file), content).unwrap();
     };
     let sets = |branch: &str| format!("[init]\ndefaultBranch = {branch}\n");
-    // Relative to the file that includes it, which does not exist yet.
     fixture
         .repo
         .git(&["config", "include.path", "later/settings"]);
@@ -167,7 +161,7 @@ fn a_new_commit_of_the_default_branch_is_seen() {
     }
 }
 
-/// The commit of such a branch changes without a change of its own file.
+/// The commit of an alias changes without a change of its own file.
 #[test]
 fn a_branch_that_is_an_alias_is_not_kept() {
     let fixture = Fixture::new(&["develop"]);
@@ -198,7 +192,6 @@ fn origin_head_that_points_to_an_alias_is_not_kept() {
     assert_eq!(fixture.known(), None);
 }
 
-/// Git finds the branch again once it has the commit, which changes no ref.
 #[test]
 fn a_branch_without_its_commit_is_looked_for_again() {
     let fixture = Fixture::new(&["main"]);

@@ -1,5 +1,5 @@
-//! Reads the test code of the workspace and refuses shell scripts that wait in a way of
-//! their own. See "How a script waits" in the `README.md` of this crate.
+//! Refuses shell scripts in test code that wait in a way of their own. See "How a script waits" in
+//! the `README.md` of this crate.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,12 +8,10 @@ const HELPERS: &str = "use `wait_until_exists`, `wait_while_exists`, `wait_until
                        `wait_while_larger`, `wait_for_window_size`, `wait_for_a_new_second`, \
                        `keep_printing`, `run_until_stopped` or `stay_after` of nook-test-support";
 
-/// The longest `sleep` in seconds that a script may run, because nothing ends it when the
-/// test is gone.
+/// In seconds, because nothing ends a `sleep` when the test is gone.
 const LONGEST_SLEEP: f64 = 5.0;
 
-/// The string literals in Rust code, each with its line. Escapes are replaced as far as a
-/// script needs it.
+/// Each with its line. Escapes are replaced as far as a script needs it.
 fn literals(code: &str) -> Vec<(usize, String)> {
     let chars: Vec<char> = code.chars().collect();
     let at = |index: usize| chars.get(index).copied().unwrap_or('\0');
@@ -92,7 +90,6 @@ fn literals(code: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// A word of a script without the quotes and commas around it.
 struct Word<'a> {
     text: &'a str,
     /// Whether a command can start here.
@@ -126,7 +123,6 @@ fn words(script: &str) -> Vec<Word<'_>> {
     words
 }
 
-/// What is wrong with how a script waits.
 fn problems(script: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut report = |from: usize, what: &str| {
@@ -198,7 +194,7 @@ fn problems(script: &str) -> Vec<String> {
     found
 }
 
-/// The files in `directory` with test code. Programs are in `bin`.
+/// Programs are in `bin`.
 fn files(directory: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).expect("the directory should be read") {
         let path = entry.expect("the entry should be read").path();
@@ -262,7 +258,6 @@ fn no_script_of_a_test_waits_in_a_way_of_its_own() {
     );
 }
 
-/// The problems in all literals of `code`.
 fn problems_in(code: &str) -> Vec<String> {
     let literals = literals(code).into_iter();
     literals.flat_map(|(_, script)| problems(&script)).collect()
@@ -271,7 +266,6 @@ fn problems_in(code: &str) -> Vec<String> {
 #[test]
 fn loops_that_wait_are_found() {
     for (code, part) in [
-        // The one of #328.
         (
             r##"r#"until [ -e "$home/go" ]; do [ -d "$home" ] || exit 1; sleep 0.02; done"#"##,
             "`sleep` in each round",

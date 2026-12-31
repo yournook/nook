@@ -1,5 +1,3 @@
-//! Preparing the worktree of a task, against real repositories and real shells.
-
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -41,13 +39,10 @@ struct Fixture {
     config: config::Worktree,
     environment: Environment,
     task: Task,
-    /// Whether an agent has run in the worktree.
     has_run: bool,
 }
 
 impl Fixture {
-    /// A repository whose `main` has a valid `nook.toml` plus `worktree_config`
-    /// as its `[worktree]` section, and a Preparing task whose worktree exists.
     fn new(worktree_config: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("work/repo"));
@@ -58,7 +53,6 @@ impl Fixture {
         let mut store = EventStore::create(&nook, &project).unwrap();
         let loaded =
             config::load(&nook, repo.path(), &default_branch(repo.path()).unwrap()).unwrap();
-        // The first task of a new store has ID 1.
         let branch = BranchName::for_task(TaskId::new(1).unwrap());
         let worktree = nook.task_worktree(&project, &branch);
         let task = store
@@ -91,7 +85,6 @@ impl Fixture {
         self.nook.task_logs(&self.project, self.task.id)
     }
 
-    /// Prepares the worktree, after the earlier preparation if there was one.
     fn prepare(&mut self) -> Result<(), Error> {
         let earlier = self.last_prepared();
         let supervisor = Supervisor::with_program(waiter());
@@ -118,12 +111,10 @@ impl Fixture {
             ))
     }
 
-    /// The task as the store has it now.
     fn stored_task(&self) -> Task {
         self.store.task(self.task.id).unwrap()
     }
 
-    /// What the last preparation recorded.
     fn last_prepared(&self) -> Option<WorktreePrepared> {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         events.rev().find_map(|recorded| match recorded.event {
@@ -142,8 +133,6 @@ impl Fixture {
             .collect()
     }
 
-    /// Asserts that setup started one process group and that no process of it
-    /// is left, and kills what is.
     fn assert_no_process_left(&self) {
         let groups = self.process_groups();
         assert_eq!(groups.len(), 1);
@@ -152,7 +141,6 @@ impl Fixture {
         assert_eq!(left, Vec::<u32>::new());
     }
 
-    /// A path outside the worktree and the repository.
     fn outside(&self, name: &str) -> PathBuf {
         self.home.path().join(name)
     }
@@ -233,7 +221,6 @@ fn a_shared_link_that_the_config_no_longer_names_is_kept() {
     let shared = fixture.last_prepared().unwrap().shared;
     let mut paths: Vec<&Path> = shared.iter().map(|link| link.path.as_path()).collect();
     paths.sort_unstable();
-    // `target` is recorded by the second preparation, so it is not kept as well.
     assert_eq!(paths, [Path::new("a/b"), Path::new("target")]);
 }
 
@@ -302,8 +289,7 @@ fn a_failing_setup_writes_its_logs_and_stops_the_task() {
     assert_eq!(mode(&logs.join("setup.stderr")), 0o600);
 }
 
-/// The environment of the test process, which stands for the daemon, has more
-/// variables than these.
+/// The test process stands for the daemon, and its environment has more variables.
 #[test]
 fn setup_has_the_environment_of_the_project_and_the_task_variables() {
     let mut fixture = Fixture::new("");
@@ -361,7 +347,6 @@ fn what_is_there_before_setup_is_recorded_as_made_only_if_nobody_can_have_worked
             continue;
         }
 
-        // Setup has ended once, so what differs from then is the work of a person.
         fs::write(fixture.task.worktree.join("half"), "edited").unwrap();
         fs::write(fixture.task.worktree.join("work"), "x").unwrap();
         fixture.prepare().unwrap();
@@ -402,7 +387,6 @@ fn only_what_a_setup_brings_into_a_new_submodule_before_any_agent_is_recorded() 
         }
         assert_eq!(brought(&fixture), [&*first], "the remote has the others");
 
-        // The next setup makes a merge of what a person has committed.
         let theirs = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs"];
         let theirs = git(&sub, &theirs);
         git(&sub, &["branch", "theirs", theirs.trim()]);

@@ -22,7 +22,6 @@ use crate::run::earlier::Earlier;
 use crate::run::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::run::retry::auto::samples::will_be_retried;
 
-/// What the issue says of `task`, without its first words, and the label.
 fn said(task: &Task, signals: &[SignalKind]) -> (String, Option<Label>) {
     let change = Change::of(task, signals);
     let text = change.text.strip_prefix("**nook, task 1:** ").unwrap();
@@ -54,7 +53,6 @@ fn only_a_task_that_runs_or_needs_a_person_has_a_label() {
         (Dropped, "given up", None),
         (Merged, "merged", None),
     ] {
-        // Signals of an earlier run say nothing about these.
         let signals = [SignalKind::NoteLeft];
         assert_eq!(said(&task(state), &signals), (text.to_owned(), label));
     }
@@ -115,11 +113,9 @@ fn why_a_task_ended_without_passing_is_told_apart() {
             at: UNIX_EPOCH,
             is_last_end,
         }),
-        // Also after a conversation in which nothing happened.
         state_since: UNIX_EPOCH + Duration::from_secs(1),
         ..error.clone()
     };
-    // Its next run ended before the agent started, such as in the setup.
     let [at_limit, after_limit] = [true, false].map(stopped);
     for (task, state, need) in [
         (
@@ -212,7 +208,6 @@ fn a_conversation_waits_for_a_person_while_its_agent_does() {
     let running = Some(Label::Running);
     assert_eq!(said(&talk(false), &[]), (state.to_owned(), running));
     let (text, _) = waits(state, "the agent waits for an answer");
-    // It still runs, and there is nothing to review.
     assert_eq!(said(&talk(true), &[]), (text, running));
 }
 
@@ -231,14 +226,13 @@ fn a_task_whose_pull_request_was_merged_while_it_stays_open_says_so() {
     ] {
         let open = Task {
             state,
-            // Not that of the pull request.
             commit: Some("0ther".to_owned()),
             ..in_pull_request(merged.clone())
         };
         let (text, label) = waits(says, needs);
         assert_eq!(said(&open, &[]), (text + link, label));
     }
-    // An issue can be read by anybody, and the reason can have a path.
+    // Anybody can read an issue, and the reason can have a path.
     let fails = Task {
         commit: Some("0ther".to_owned()),
         not_closed: Some(NotClosed::Fails("/home/me/app is busy".to_owned())),

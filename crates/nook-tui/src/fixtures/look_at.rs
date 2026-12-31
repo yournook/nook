@@ -1,5 +1,3 @@
-//! Tasks that need a person, with why they do and what helps as the core says it.
-
 use std::sync::LazyLock;
 
 use nook_protocol::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
@@ -19,7 +17,7 @@ use crate::then::By;
 pub(crate) struct Way {
     pub(crate) task: Task,
     pub(crate) details: TaskDetails,
-    /// That Nook cannot close it although it was merged, which has a message of its own.
+    /// Nook cannot close it although it was merged.
     not_closed: Option<TaskNotClosed>,
 }
 
@@ -29,7 +27,7 @@ impl Way {
     }
 }
 
-/// Every way that the core knows, from a file that a test of the core writes.
+/// From a file that a test of the core writes.
 pub(crate) fn ways() -> &'static [Way] {
     static WAYS: LazyLock<Vec<Way>> = LazyLock::new(|| {
         let file = concat!(
@@ -53,8 +51,7 @@ pub(crate) fn ways() -> &'static [Way] {
     &WAYS
 }
 
-/// Gives `details` why `overview` needs a person and what helps, as the core says it for a task
-/// with the same causes, unless they say it already.
+/// Does nothing if the details say already why the task needs a person.
 pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
     let mut causes = overview.causes();
     if causes.is_empty() || details.task.needs_you.is_some() {
@@ -75,7 +72,6 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
             let by = actions.iter().map(|it| By::of(it.kind));
             let accepted = by.filter(|by| *by != By::Hand && by.now(overview).is_some());
             let most = std::cmp::Reverse(accepted.count());
-            // The same keeps both from being closed.
             let fails = matches!(overview.not_closed, Some(NotClosed::Fails(_)));
             let other_fails = way.not_closed.as_ref().is_some_and(|it| !it.by_merge);
             let is_same = fails == other_fails && way.task.state == overview.state;
@@ -111,7 +107,6 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
     details.task.needs_you = Some(Box::new(NeedsYou { causes, actions }));
 }
 
-/// What only the details say about a cause.
 fn known(kind: CauseKind, details: &TaskDetails) -> CauseKind {
     let has = |kind| details.signals.iter().any(|signal| signal.kind == kind);
     let ran_out = |check: &CheckReport| check.result.outcome == CheckOutcome::TimedOut;
@@ -155,14 +150,12 @@ fn places(kind: CauseKind, details: &TaskDetails) -> Vec<Place> {
     }
 }
 
-/// The details of `overview` with these results, after they were read.
 pub(crate) fn details_of(scheme: Scheme, overview: Task, results: Results) -> App {
     let mut app = app(scheme, vec![overview]);
     open(&mut app, results, &named);
     app
 }
 
-/// The details of a way.
 pub(crate) fn details_of_way(way: &Way) -> App {
     let results = Results {
         details: Box::new(way.details.clone()),
@@ -179,7 +172,6 @@ pub(crate) fn details_of_way(way: &Way) -> App {
     app
 }
 
-/// The task of the design with its six reasons.
 pub(crate) fn six_reasons(scheme: Scheme) -> App {
     let (tasks, results) = like_the_design();
     let id = results.details.task.id;
@@ -189,7 +181,6 @@ pub(crate) fn six_reasons(scheme: Scheme) -> App {
     app
 }
 
-/// Goes through every reason with `enter`, and answers what is read for each.
 pub(crate) fn look_at_all(app: &mut App, size: (u16, u16)) {
     press_keys(app, "l");
     for _ in 0..6 {
@@ -248,14 +239,12 @@ fn what_to_look_at_and_what_then_is_in_the_details() {
     crate::golden::golden_of("look-at-some-seen", &sizes, |_| six_reasons(Scheme::Dark));
 }
 
-/// The board behind the open details of `app`, which has what was read for them.
 pub(crate) fn behind_the_details(mut app: App) -> App {
     press_keys(&mut app, "q");
     app.settle_details();
     app
 }
 
-/// The board with the task `overview` alone, after an answer about it.
 pub(crate) fn answered(scheme: Scheme, overview: Task, results: Results) -> App {
     let mut app = app(scheme, vec![overview]);
     app.settle_details();

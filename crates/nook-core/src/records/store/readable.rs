@@ -1,6 +1,3 @@
-//! Whether this nook can read the databases that are there, which one of another version may
-//! have changed.
-
 use rusqlite::{Connection, OpenFlags};
 
 use super::connection::alone;
@@ -10,7 +7,7 @@ use crate::repository::project::Registry;
 use crate::system::paths::NookDir;
 use crate::system::paths::has_database;
 
-/// Fails if this nook cannot read the database of a project. Changes none of them.
+/// Changes no database.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
         if !has_database(nook, &project.name)? {

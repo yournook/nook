@@ -1,13 +1,8 @@
-//! The error type of nook.
-
 use std::error::Error as _;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-/// An error that nook reports to the user.
-///
-/// Only what some code tells apart is a variant of its own. All else is
-/// [`Error::Other`].
+/// Only what some code tells apart is a variant of its own. All else is [`Error::Other`].
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("no project named \"{name}\" is registered")]
@@ -43,8 +38,7 @@ pub enum Error {
          init.defaultBranch, main or master exists as a local branch"
     )]
     DefaultBranchNotFound,
-    /// The event store could not be created or used, which can be over when it is tried
-    /// again, such as on a full disk.
+    /// This can be over when it is tried again, such as on a full disk.
     #[error("{what}")]
     EventStore {
         what: String,
@@ -62,16 +56,15 @@ pub enum Error {
     NoAnswer { what: String, detail: String },
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
-    /// The worktree of a task was not removed, because something in it would be lost or is in the
-    /// way that only a person can deal with. `text` says what. Trying again changes nothing. Also
-    /// that removing it has begun and failed, so that only a person can say what it is worth now.
+    /// Something in the worktree would be lost or is in the way that only a person can deal with,
+    /// so trying again changes nothing. Also that removing it has begun and failed, so that only a
+    /// person can say what it is worth now.
     ///
     /// Only what Nook has seen for certain is this. A Git that fails or a file that cannot be read
     /// is not, because that can be over in a moment.
     #[error("{text}")]
     Refused { text: String },
-    /// Nook could not find out whether what was merged has everything of a task, so it did not close
-    /// the task. That can be over when it is tried again.
+    /// This can be over when it is tried again.
     #[error(
         "nook cannot tell whether pull request #{number} was merged with everything of the task"
     )]
@@ -79,15 +72,14 @@ pub enum Error {
         number: u64,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    /// The merged pull request had `commit`, and the gates ran later on a branch that a person had moved
-    /// back to before it. So Nook does not close the task.
+    /// The gates ran later on a branch that a person had moved back to before `commit`. So Nook
+    /// does not close the task.
     #[error(
         "pull request #{number} was merged, and it had commit {}, which the task does not have \
          anymore; look at what was merged, and then close the task",
         commit.get(..12).unwrap_or(commit)
     )]
     MergedWithMore { number: u64, commit: String },
-    /// The pull request was merged with the last commit of the task, so nothing is pushed.
     #[error(
         "pull request #{number} was merged with the last commit of task {id} already, so there is \
          nothing to push"
@@ -102,8 +94,8 @@ pub enum Error {
          commit; wait until it has left the queue, or take it out on GitHub"
     )]
     InMergeQueue { number: u64 },
-    /// What only people read: `text` says what did not work, or why a request was refused
-    /// and what to do about it.
+    /// Only people read this: `text` says what did not work, or why a request was refused and what
+    /// to do.
     #[error("{text}")]
     Other {
         text: String,
@@ -123,7 +115,7 @@ impl Error {
         Self::Refused { text: text.into() }
     }
 
-    /// This error with another `text`. It is still for a person if this one is.
+    /// The error is still for a person if this one is.
     #[must_use]
     pub fn reworded(&self, text: impl Into<String>) -> Self {
         match self {
@@ -132,7 +124,6 @@ impl Error {
         }
     }
 
-    /// `what` did not work because of `source`.
     pub fn failed(
         what: impl Into<String>,
         source: impl Into<Box<dyn std::error::Error + Send + Sync>>,
@@ -155,7 +146,6 @@ impl Error {
         }
     }
 
-    /// `git command` could not run, or `detail` is what it said when it failed.
     pub fn git(command: &str, detail: impl fmt::Display) -> Self {
         Self::other(format!("git {command} failed: {detail}"))
     }
@@ -171,7 +161,6 @@ impl Error {
     }
 }
 
-/// The error and each of its sources, joined with ": ".
 #[must_use]
 pub fn describe(error: &Error) -> String {
     let mut text = error.to_string();

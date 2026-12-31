@@ -1,19 +1,10 @@
-//! The default branch of a repository, which is found once and kept until a file that it depends on
-//! changes.
-//!
-//! The daemon asks for it on every batch of events, and git takes three processes or more to
-//! answer. So nook remembers the answer with the content of the files that git read for it, and
-//! compares the files each time, which starts no process. These are the files:
-//! - `origin/HEAD` and the branch that it points to.
-//! - The local branches that git looked for, up to the one that it found, and `packed-refs`.
-//! - If `origin/HEAD` did not decide: every file that can set `init.defaultBranch`, also those that
-//!   do not exist yet, and `HEAD`, on which a conditional include can depend.
+//! The default branch, kept until a file that it depends on changes, because git takes three
+//! processes or more to find it, and the daemon asks on every batch of events.
 //!
 //! A wrong default branch would give a task the wrong checks. So the answer is only kept if the
-//! files explain it, and else git is asked again the next time. That happens with refs in the
-//! `reftable` format, with a ref that is an alias of another one, with a directory that is not the
-//! Git directory of a repository, and with a Git before 2.42, which cannot say where the
-//! configuration of the user is.
+//! files that git read for it explain it. They do not with refs in the `reftable` format, with a
+//! ref that is an alias, and with a Git before 2.42, which cannot say where the configuration of
+//! the user is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -29,16 +20,12 @@ use crate::system::files::{file_error, read_if_exists};
 
 const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
 
-/// Returns the name of the repository's default branch.
-///
-/// Only local refs are consulted and nothing is fetched. The candidates, in order, are the branch
-/// `origin/HEAD` points to, `init.defaultBranch`, `main` and `master`. The first one that exists as
-/// a local branch wins.
+/// The first that exists as a local branch: what `origin/HEAD` points to, `init.defaultBranch`,
+/// `main`, `master`. Nothing is fetched.
 pub fn default_branch(repo: &Path) -> Result<String, Error> {
     default_branch_at(repo).map(|(branch, _)| branch)
 }
 
-/// Like [`default_branch`], with the full hash of its commit.
 pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
     static LAST: Mutex<BTreeMap<PathBuf, Arc<Kept>>> = Mutex::new(BTreeMap::new());
     let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
@@ -91,10 +78,8 @@ fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
     Ok((found, files))
 }
 
-/// The files of the refs, if they say what git said: `origin/HEAD` points to `target`, and of the
-/// branches `tried`, only the last one exists and is at `commit`.
-///
-/// They are read after git was asked, so a change in between also gives `None`.
+/// `None` if the files of the refs do not say what git said. They are read after git was asked, so
+/// a change in between also gives `None`.
 fn refs_that_explain(
     repo: &Path,
     target: Option<&str>,
@@ -103,7 +88,7 @@ fn refs_that_explain(
 ) -> Option<Files> {
     let names = [ORIGIN_HEAD].into_iter().chain(target);
     let names = names.chain(tried.iter().map(String::as_str));
-    // The last one, because git writes a ref there before it deletes the file of the ref.
+    // `packed-refs` is last: git writes a ref there before it deletes its file.
     let names = names.chain(["packed-refs"]);
     let files = Files::read(names.map(|name| repo.join(name))).ok()?;
 
@@ -127,8 +112,8 @@ fn refs_that_explain(
     is_explained.then_some(files)
 }
 
-/// `init.defaultBranch`, and the files that can set it, or `None` instead of them if they are not
-/// all known or changed meanwhile.
+/// The files that can set `init.defaultBranch` are `None` if they are not all known or changed
+/// meanwhile.
 fn configured(repo: &Path) -> Result<(Option<String>, Option<Files>), Error> {
     let Some(of_user) = files_of_user() else {
         return Ok((Settings::read(repo)?.default_branch, None));
@@ -139,7 +124,7 @@ fn configured(repo: &Path) -> Result<(Option<String>, Option<Files>), Error> {
     let mut before = Files::read(paths.iter().cloned());
     let mut settings = Settings::read(repo)?;
     if !settings.files.is_subset(&paths) {
-        // Only the settings name these files, which could have changed since git read them.
+        // These files could have changed since git read them.
         paths.append(&mut settings.files);
         before = Files::read(paths.iter().cloned());
         settings = Settings::read(repo)?;
@@ -151,8 +136,7 @@ fn configured(repo: &Path) -> Result<(Option<String>, Option<Files>), Error> {
     Ok((settings.default_branch, files))
 }
 
-/// The configuration files of the system and of the user, whether they exist or not, or `None` if
-/// git cannot say it. They depend on the environment, which stays as it is.
+/// Also the configuration files that do not exist. `None` if git cannot say where they are.
 fn files_of_user() -> Option<&'static [PathBuf]> {
     static FILES: OnceLock<Option<Vec<PathBuf>>> = OnceLock::new();
     let find = || {
@@ -170,8 +154,7 @@ fn files_of_user() -> Option<&'static [PathBuf]> {
 
 struct Settings {
     default_branch: Option<String>,
-    /// The files that have settings, and those that they include, also if these do not exist or
-    /// their condition is not met.
+    /// Also the files that are included, if they do not exist or their condition is not met.
     files: BTreeSet<PathBuf>,
     /// Some names only git understands.
     names_all_files: bool,
@@ -194,7 +177,7 @@ impl Settings {
                 let name = value.trim();
                 settings.default_branch = (!name.is_empty()).then(|| name.to_owned());
             }
-            // The other settings are from the environment, which stays as it is.
+            // The other settings are from the environment, which stays.
             let Some(file) = origin.strip_prefix("file:") else {
                 continue;
             };
@@ -213,8 +196,7 @@ impl Settings {
     }
 }
 
-/// `name` of the configuration, relative to `dir`, or `None` if only git knows the file, as with
-/// `~user/`.
+/// `None` if only git knows the file, as with `~user/`.
 fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
     // The name was not UTF-8, or is relative to where git is installed.
     if name.contains(char::REPLACEMENT_CHARACTER) || name.starts_with("%(") {
@@ -227,16 +209,14 @@ fn file_in(dir: &Path, name: &str) -> Option<PathBuf> {
     rest.strip_prefix('/').map(|rest| home.join(rest))
 }
 
-/// In the order in which they were read.
 #[derive(Default)]
 struct Files(Vec<(PathBuf, Option<Content>)>);
 
 impl Files {
-    /// Fails if there is something else than a file at one of `paths`.
     fn read(paths: impl IntoIterator<Item = PathBuf>) -> Result<Self, Error> {
         let files = paths
             .into_iter()
-            // Stands for no file, and its times change whenever a program writes to it.
+            // The times of `/dev/null` change whenever a program writes to it.
             .filter(|path| path != Path::new("/dev/null"));
         files
             .map(|path| Content::read(&path).map(|content| (path, content)))
@@ -250,7 +230,6 @@ impl Files {
             .all(|(path, content)| Content::read(path).is_ok_and(|now| now == *content))
     }
 
-    /// What the file at `path` holds, without the space around it.
     fn text(&self, path: &Path) -> Option<String> {
         let (_, content) = self.0.iter().find(|(other, _)| other == path)?;
         let text = String::from_utf8_lossy(&content.as_ref()?.bytes);
@@ -258,8 +237,7 @@ impl Files {
     }
 }
 
-/// The times alone would not do, because two changes can have the same one. With them, a file that
-/// was changed and put back does not count as unchanged.
+/// Two changes can have the same times. A file that was changed and put back counts as changed.
 #[derive(PartialEq)]
 struct Content {
     inode: u64,

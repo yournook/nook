@@ -1,8 +1,6 @@
-//! Tests of `nook --host` with the OpenSSH of this machine.
-//!
-//! `ssh` and `sshd` are the real ones. The test listens on a port of the loopback interface, and
-//! starts an `sshd` for each connection. So it can cut every one, as a network that is gone
-//! does. The other machine is another home on this one.
+//! `ssh` and `sshd` are the real ones of this machine. The test listens on a port of the loopback
+//! interface, and starts an `sshd` for each connection, so that it can cut every one, as a network
+//! that is gone does. The other machine is another home on this one.
 
 mod common;
 
@@ -29,16 +27,15 @@ use rustix::process::{Pid, Signal, kill_process};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 const SSHD: &str = "/usr/sbin/sshd";
-/// The directories in which nook is looked for beside the `PATH`. The user of this machine can
-/// have a nook in them.
+/// Nook is looked for there beside the `PATH`. The user of this machine can have a nook in them.
 const OTHER_DIRS: &str = ":/usr/local/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin";
 
-/// Every connection between the two machines, or `None` while there is no network.
+/// `None` while there is no network.
 type Network = Arc<Mutex<Option<Vec<TcpStream>>>>;
 
 struct Fixture {
     here: TempHome,
-    /// The home on the other machine, which `ssh` knows as `there`.
+    /// `ssh` knows this machine as `there`.
     there: TempHome,
     network: Network,
 }
@@ -59,7 +56,6 @@ fn text_of(path: &Path) -> &str {
 }
 
 impl Fixture {
-    /// Another machine that has no nook yet.
     fn without_nook() -> Self {
         let fixture = Self {
             here: TempHome::new(),
@@ -80,7 +76,6 @@ impl Fixture {
         fixture
     }
 
-    /// The program that `nook` is on the other machine.
     fn nook_there(&self) -> PathBuf {
         let dir = self.there.path().join(".local/bin");
         fs::create_dir_all(&dir).expect("the directory should be created");
@@ -97,8 +92,7 @@ impl Fixture {
             succeed(&keygen.output().expect("ssh-keygen should run"));
         }
 
-        // What `sshd` runs instead of what `ssh` asks for: the same with the environment of
-        // the other machine.
+        // `sshd` runs what `ssh` asks for with the environment of the other machine.
         let mut script = "#!/bin/sh\n".to_owned();
         for (name, value) in self.there.command("").get_envs() {
             let name = name.to_str().expect("the name is UTF-8");
@@ -143,7 +137,7 @@ impl Fixture {
         serve_ssh(listener, there.to_owned(), Arc::clone(&self.network));
     }
 
-    /// Breaks every connection. No other one comes before [`Self::join`].
+    /// No other connection comes before [`Self::join`].
     fn cut(&self) {
         let open = self.network.lock().expect("no thread panicked").take();
         for stream in open.into_iter().flatten() {
@@ -156,7 +150,6 @@ impl Fixture {
         *self.network.lock().expect("no thread panicked") = Some(Vec::new());
     }
 
-    /// `nook --host there` on this machine.
     fn command(&self, args: &[&str]) -> Command {
         let mut command = self.here.command(NOOK);
         let path = format!("{}/bin:/usr/bin:/bin", self.here.path().display());
@@ -175,8 +168,7 @@ impl Fixture {
         succeed(&self.run(args))
     }
 
-    /// `nook --host there` with `args` as a shell in a terminal reads them, so that they can
-    /// redirect something.
+    /// A shell in a terminal reads `args`, so that they can redirect something.
     fn in_a_shell(&self, args: &str) -> Terminal {
         let nook = self.command(&[]);
         let mut shell = Command::new("/bin/sh");
@@ -191,7 +183,7 @@ impl Fixture {
         Terminal::spawn(shell, &TerminalOptions::default())
     }
 
-    /// `nook run --wait`, whose task runs.
+    /// Returns once the task runs.
     fn wait_for_a_task(&self) -> Waiting {
         let mut nook = self
             .command(&["run", "--wait", "do it"])
@@ -210,8 +202,7 @@ impl Fixture {
         waiting
     }
 
-    /// Puts `script` in the place of the nook on the other machine, which is there all the
-    /// time.
+    /// There is a nook on the other machine all the time.
     fn replace_nook(&self, script: &str) {
         let next = self.there.path().join("next-nook");
         write_executable(&next, &format!("#!/bin/sh\n{script}\n"));
@@ -231,8 +222,7 @@ impl Fixture {
         fixture
     }
 
-    /// Gives the other machine the project `app`, whose agent works until [`Self::finish`].
-    /// Its check fails, so a person has to decide.
+    /// The agent works until [`Self::finish`]. The check fails, so a person has to decide.
     fn add_project(&self) {
         let home = &self.there;
         let repo = repo(home, "repo");
@@ -266,7 +256,7 @@ impl Fixture {
     }
 }
 
-/// The lines that come from `output`, so that a test can wait for one with a limit.
+/// So that a test can wait for a line with a limit.
 fn lines_of(output: impl Read + Send + 'static) -> Receiver<String> {
     let (sender, lines) = mpsc::channel();
     thread::spawn(move || {
@@ -279,10 +269,10 @@ fn lines_of(output: impl Read + Send + 'static) -> Receiver<String> {
     lines
 }
 
-/// A `nook run --wait`, which does not outlive its test.
+/// It does not outlive its test.
 struct Waiting {
     nook: Child,
-    /// What it says on the standard error.
+    /// On the standard error.
     said: Receiver<String>,
 }
 
@@ -321,7 +311,6 @@ impl Drop for Waiting {
     }
 }
 
-/// Starts an `sshd` for each connection that comes while there is a network.
 fn serve_ssh(listener: TcpListener, there: PathBuf, network: Network) {
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -351,11 +340,10 @@ fn serve_ssh(listener: TcpListener, there: PathBuf, network: Network) {
     });
 }
 
-/// A daemon of another protocol version on `home`, which holds the lock. If it is asked to
-/// stop, it does.
+/// It holds the lock. If it is asked to stop, it does.
 struct OtherDaemon {
     socket: PathBuf,
-    /// The protocols of those who said hello.
+    /// Of those who said hello.
     greeted: Arc<Mutex<Vec<u32>>>,
 }
 
@@ -404,7 +392,7 @@ impl OtherDaemon {
         daemon
     }
 
-    /// Asserts that it runs and that nobody who would have stopped it said hello.
+    /// Also fails if somebody who would have stopped it said hello.
     #[track_caller]
     fn assert_untouched(&self) {
         UnixStream::connect(&self.socket).expect("the daemon should run");
@@ -420,7 +408,6 @@ fn a_task_is_started_and_decided_on_another_machine() {
     let _stop = StopDaemon(&fixture.there);
     fixture.finish();
 
-    // No daemon ran there.
     let run = fixture.run(&["run", "--wait", "do it"]);
     let printed = String::from_utf8_lossy(&run.stdout).into_owned();
     assert!(printed.contains("needs review"), "{printed}{run:?}");
@@ -475,7 +462,6 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     let waited = wait.wait_with_output().expect("nook should end");
     let printed = String::from_utf8_lossy(&waited.stdout).into_owned();
     assert!(printed.contains("needs review"), "{printed}");
-    // The task was started once.
     let status = fixture.nook(&["status"]);
     assert!(!status.contains("task 2"), "{status}");
 }
@@ -563,7 +549,6 @@ fn an_interrupt_without_a_network_arrives_once_there_is_one() {
     wait.interrupt();
     fixture.join();
 
-    // The agent would work without an end.
     assert!(!wait.end().success());
     fixture.wait_for_status("error");
 }
@@ -590,7 +575,6 @@ fn an_interrupt_says_why_it_does_not_arrive_while_the_connection_of_the_wait_is_
         let tries = fs::read_to_string(&tries).unwrap_or_default();
         (tries.lines().count() > 1).then_some(()).ok_or(tries)
     });
-    // It did not say the same again.
     fail_with("the disk is broken");
     assert_eq!(wait.next_line(), expected("the disk is broken"));
 
@@ -618,7 +602,6 @@ fn an_interrupt_that_another_try_cannot_help_ends_with_the_reason() {
         let said = wait.next_line();
         let expected = format!("could not interrupt task 1: {why}");
         assert!(said.starts_with(&expected), "{said}");
-        // The task goes on, and so does the wait for it.
         fixture.finish();
         assert_eq!(wait.end().code(), Some(6));
     }
@@ -687,7 +670,6 @@ fn each_command_that_a_command_names_is_for_the_other_machine() {
     let list = fixture.nook(&["status"]);
     assert_names(&list, &["project start", "status --closed"]);
 
-    // What works only there is not for this machine either.
     fixture.nook(&["task", "drop", "2"]);
     let removed = fixture.nook(&["project", "remove"]);
     assert!(removed.contains("run `nook init` on there"), "{removed}");
@@ -734,7 +716,6 @@ fn a_bridge_passes_on_each_answer_while_the_connection_stays_open() {
 fn a_bridge_whose_input_has_ended_does_not_wait_for_the_daemon_without_an_end() {
     let home = TempHome::new();
     fs::create_dir(home.nook_dir()).expect("the directory should be created");
-    // It never answers.
     let _daemon = UnixListener::bind(home.nook_dir().join("daemon.sock")).expect("it should bind");
     let mut bridge = home.command(NOOK);
     bridge.args(["daemon", "bridge", "--linger-ms", "1"]);
@@ -891,8 +872,8 @@ fn what_is_wrong_with_the_nook_on_the_other_machine_is_said() {
     }
 }
 
-/// Another machine on which `curl` gives an `install.sh`, which installs this nook and notes
-/// the version that it was to install.
+/// `curl` gives an `install.sh` there, which installs this nook and notes the version that it was
+/// to install.
 fn installable() -> Fixture {
     let fixture = Fixture::without_nook();
     let curl = format!(
@@ -930,11 +911,9 @@ fn nook_is_installed_on_the_other_machine_only_after_a_yes() {
     fixture.add_project();
     let _stop = StopDaemon(&fixture.there);
     let version = fixture.there.path().join("version");
-    // Nobody can answer.
     let said = fail(&fixture.run(&["status"]));
     assert!(said.contains("nook is not installed on there"), "{said}");
     assert!(!said.contains("[y/N]"), "{said}");
-    // The question would not be seen, or nobody would answer it.
     for redirected in ["2> said", "2> said < /dev/null", "< /dev/null"] {
         let mut terminal = fixture.in_a_shell(&format!("status {redirected}"));
         assert_eq!(terminal.wait_for_exit(LONG).code(), Some(1));

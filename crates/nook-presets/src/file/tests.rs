@@ -84,7 +84,7 @@ static WEB: Preset = Preset {
     },
 };
 
-/// The file for a project with `files`, and whether it says that it has a gate.
+/// The file, and whether it says that it has a gate.
 fn file(files: &[&str], presets: &[&'static Preset]) -> (Table, bool) {
     let dir = tempfile::tempdir().unwrap();
     for file in files {
@@ -98,7 +98,6 @@ fn file(files: &[&str], presets: &[&'static Preset]) -> (Table, bool) {
     (draft.text.parse().expect(&draft.text), draft.has_gate)
 }
 
-/// The values of `key` in each table of the list `list`.
 fn each<'a>(file: &'a Table, list: &str, key: &str) -> Vec<&'a str> {
     let tables = file[list].as_array().unwrap().iter();
     tables.map(|table| table[key].as_str().unwrap()).collect()

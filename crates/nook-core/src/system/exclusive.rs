@@ -1,10 +1,8 @@
 //! The line in which the exclusive checks of every project wait for their turn.
 //!
-//! The first in the line has the turn, and the others follow in the order in which they came. A
-//! [`Place`] leaves the line when it is dropped, so no way of ending can keep the turn.
-//!
-//! The daemon has one line, in its memory. After a restart it is empty, and the checks that an
-//! earlier daemon left behind are stopped before a task starts, see [`crate::run::recovery`].
+//! A [`Place`] leaves the line when it is dropped, so no way of ending can keep the turn. After a
+//! restart the line is empty, and [`crate::run::recovery`] stops the checks that an earlier daemon
+//! left behind before a task starts.
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -13,7 +11,6 @@ use tokio::sync::watch;
 
 pub use nook_protocol::exclusive::*;
 
-/// Clones share the same line.
 #[derive(Debug, Clone, Default)]
 pub struct Line(Arc<watch::Sender<Places>>);
 
@@ -46,14 +43,13 @@ impl Line {
 }
 
 impl Place {
-    /// The task that has the turn, or `None` if this place has it.
+    /// `None` if this place has the turn.
     pub(crate) fn waits_for(&self) -> Option<Holder> {
         let line = self.line.0.borrow();
         let (number, holder) = line.places.front().expect("this place is in the line");
         (*number != self.number).then(|| holder.clone())
     }
 
-    /// Completes once the turn is no longer that of `holder`.
     pub(crate) async fn ended(&self, holder: &Holder) {
         let mut line = self.line.0.subscribe();
         let is_over = |line: &Places| line.places.front().is_none_or(|(_, now)| now != holder);

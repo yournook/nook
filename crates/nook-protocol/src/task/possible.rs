@@ -1,15 +1,13 @@
-//! What may be done with a task, as far as the task alone says it.
-//!
-//! Every client offers only that. What also needs the history of the task or its settings, only the
-//! daemon knows, and it says so with [what helps](crate::cause).
+//! What may be done with a task, as far as the task alone says it. What also needs its history or
+//! its settings, only the daemon knows, and it says so with [what helps](crate::cause).
 
 use super::{Task, TaskState};
 use crate::cause::ActionKind;
 use crate::transition::{Trigger, allows};
 
 impl Task {
-    /// Whether the task allows `kind`. One that a person rejected is not checked again, because the
-    /// gates do not judge what a person decided.
+    /// A task that a person rejected is not checked again, because the gates do not judge what a
+    /// person decided.
     #[must_use]
     pub fn allows(&self, kind: ActionKind) -> bool {
         let now = |trigger| allows(self.state, trigger);
@@ -46,15 +44,14 @@ impl Task {
         self.interactive && self.state == TaskState::Running
     }
 
-    /// Whether a person can open the conversation of the task, also before its agent runs.
+    /// Also before the agent of a conversation runs.
     #[must_use]
     pub fn has_open_talk(&self) -> bool {
         let is_before = self.state.is_pending() || self.state == TaskState::Preparing;
         self.interactive && is_before || self.is_talking()
     }
 
-    /// Whether a person can start a conversation about the task. One whose worktree was never ready
-    /// has nothing to talk about.
+    /// One whose worktree was never ready has nothing to talk about.
     #[must_use]
     pub fn can_start_talk(&self) -> bool {
         let is_bare =

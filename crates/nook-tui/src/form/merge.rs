@@ -1,5 +1,3 @@
-//! The dialog that merges the pull request of a task.
-
 use nook_client::text::one_line;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response};
@@ -47,7 +45,6 @@ impl ForMerge {
 }
 
 impl App {
-    /// What is said if the confirmed pull request went into a merge queue.
     pub(super) fn said_of_queue(
         &self,
         project: &ProjectKey,
@@ -84,7 +81,6 @@ pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     })
 }
 
-/// What is merged where, and what that means for the task, or why it cannot be merged.
 pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let mut says = Says {
@@ -156,7 +152,6 @@ fn method_name(method: MergeMethod) -> &'static str {
     }
 }
 
-/// The ways to merge to choose from, which fit into every dialog.
 pub(crate) fn methods(form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let methods = form.merge.methods();
     let names: Vec<&str> = methods.iter().map(|&method| method_name(method)).collect();

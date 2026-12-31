@@ -35,7 +35,6 @@ fn display(name: &str) -> DisplayName {
     name.parse().unwrap()
 }
 
-/// Registers `dir` and returns the project that was added.
 #[track_caller]
 fn added(nook: &NookDir, dir: &Path, display_name: Option<&str>) -> Project {
     match register(nook, dir, display_name.map(display)).unwrap() {
@@ -44,7 +43,6 @@ fn added(nook: &NookDir, dir: &Path, display_name: Option<&str>) -> Project {
     }
 }
 
-/// Asserts that `name` is `base`, `-` and four lowercase letters or digits.
 #[track_caller]
 fn assert_name(name: &ProjectName, base: &str) {
     let name = name.as_str();
@@ -81,7 +79,6 @@ fn internal_names_are_made_from_the_folder() {
         ("", "project"),
         ("...", "project"),
         (long.as_str(), &long[..59]),
-        // The cut ends in `-`, which is stripped.
         (long_with_dash.as_str(), &long_with_dash[..58]),
     ] {
         assert_eq!(internal_name_base(folder), expected, "{folder:?}");
@@ -226,7 +223,6 @@ fn a_taken_internal_name_is_drawn_again_and_nothing_is_overwritten() {
     let other = temp.path().join("other");
     init_repo(&other);
     temp.register_project("repo-aaaa", &other);
-    // Data that an entry deleted by hand left behind.
     let leftover = nook.project_dir(&name("repo-bbbb")).join("logs");
     std::fs::create_dir_all(&leftover).unwrap();
     std::fs::write(leftover.join("note"), "keep").unwrap();
@@ -341,7 +337,6 @@ fn worktree_of_a_moved_repository_does_not_suggest_git_init() {
     add_worktree(&repo, &worktree);
     std::fs::rename(&repo, temp.path().join("moved")).unwrap();
 
-    // What Git says depends on its version.
     let message = find_repository(&worktree).unwrap_err().to_string();
     let failed = "git rev-parse --git-common-dir --is-bare-repository failed: fatal: ";
     assert!(message.starts_with(failed), "{message}");
@@ -382,7 +377,6 @@ fn registry_file_is_private_and_keeps_unknown_keys() {
         Some(true),
         "{text}"
     );
-    // The entry without a display name is not rewritten.
     assert!(
         !document["projects"]["old"]
             .as_table()
@@ -454,7 +448,6 @@ fn rename_changes_only_the_name_of_the_entry() {
     assert_eq!(legacy.len(), 1, "{text}");
     let registry = Registry::load(&nook).unwrap();
     assert_eq!(registry.resolve(&repo).unwrap(), project);
-    // Nothing was moved or created for the project.
     assert!(!nook.project_dir(&project.name).exists());
     assert!(!nook.worktrees(&project.name).exists());
 }
@@ -580,7 +573,6 @@ fn relocate_repairs_the_worktrees_of_a_moved_repository_and_reports_the_others()
     assert_eq!(registry.resolve(&good).unwrap(), relocation.project);
 }
 
-/// Relocating is the way out for whoever has it somewhere else now.
 #[test]
 fn relocate_works_also_if_the_old_place_cannot_be_looked_up() {
     let temp = TempHome::new();
@@ -751,7 +743,6 @@ fn projects_are_ordered_by_the_time_they_were_added_at() {
         order,
         ["d-4444", "z-9999", "c-3333", "a-1111", "e-5555", "b-2222"]
     );
-    // The other order stays as it was.
     let by_name: Vec<_> = registry.projects().map(|project| project.name).collect();
     assert_eq!(by_name.first(), Some(&name("a-1111")));
 }
@@ -799,7 +790,6 @@ fn the_internal_name_of_a_removed_project_is_not_given_to_another_one() {
     assert_eq!(project.name, name("repo-bbbb"));
 }
 
-/// A moved repository that was registered as a new project by mistake.
 #[test]
 fn of_two_removed_projects_with_one_repository_the_last_one_is_restored() {
     let temp = TempHome::new();
@@ -807,14 +797,12 @@ fn of_two_removed_projects_with_one_repository_the_last_one_is_restored() {
     let repo = temp.path().join("repo");
     init_repo(&repo);
     let moved = temp.path().join("moved");
-    // Both orders, so that neither the first nor the last name always wins.
     for (old, new) in [("a", "b"), ("d", "c")] {
         temp.register_project(old, &repo);
         std::fs::rename(&repo, &moved).unwrap();
         temp.register_project(new, &moved);
         unregister(&nook, &name(new)).unwrap();
         relocate(&nook, &name(old), &moved).unwrap();
-        // The time is in milliseconds, and two removals must differ.
         std::thread::sleep(std::time::Duration::from_millis(5));
         unregister(&nook, &name(old)).unwrap();
 
@@ -1016,8 +1004,7 @@ fn the_registry_is_replaced_in_one_rename() {
 
     rename(&nook, &project.name, display("Shop")).unwrap();
 
-    // A reader that opened the file earlier sees all of the old one, and no
-    // file is left beside the new one.
+    // A reader that opened the file earlier sees all of the old one.
     let mut seen = String::new();
     reader.read_to_string(&mut seen).unwrap();
     assert_eq!(seen, before);
@@ -1031,7 +1018,6 @@ fn the_registry_is_replaced_in_one_rename() {
 
 #[test]
 fn invalid_registry_is_rejected() {
-    // Each message shows the line, marks the value in it, and says what is wrong.
     for (text, marked, expected) in [
         ("projects = 1", "1", "invalid type: integer `1`"),
         (

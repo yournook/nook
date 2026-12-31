@@ -11,12 +11,10 @@ fn changes(files: Vec<FileSoFar>) -> ChangesSoFar {
     ChangesSoFar { files, total }
 }
 
-/// The changes after `files` were answered.
 fn answered(shown: &mut TalkChanges, files: ChangesSoFar) {
     shown.answered(Ok((1, Some(files))), UNIX_EPOCH);
 }
 
-/// The lines in view on `rows` rows, with their kinds.
 fn view(shown: &mut TalkChanges, rows: usize) -> Vec<(LineKind, String)> {
     let pager = shown.pager().unwrap();
     let rows = pager.view(70, rows, None);
@@ -106,7 +104,6 @@ fn the_place_where_the_user_reads_stays_when_a_file_above_changes() {
         changes(vec![file("a", 9), file("b", 30), file("c", 20)]),
     );
     assert_eq!(first(&mut shown), "+c 4");
-    // What is gone was the end of the file.
     answered(
         &mut shown,
         changes(vec![file("b", 1), file("c", 2), file("d", 9)]),

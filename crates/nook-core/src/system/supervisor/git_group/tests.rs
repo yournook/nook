@@ -10,7 +10,6 @@ use rustix::process::{Pid, Signal, getpgrp, kill_process};
 use super::{Joining, in_group};
 use crate::repository::git::git;
 
-/// The process group of a program that git starts.
 fn group_of_child(repo: &TestRepo) -> i32 {
     let alias = "alias.group=!ps -o pgid= -p $$";
     let printed = git(repo.path(), ["-c", alias, "group"]).text().unwrap();
@@ -38,7 +37,7 @@ fn git_is_in_the_group_only_during_the_work_also_after_a_panic() {
     let left = ["git.stdout", "git.stderr"].map(|name| home.path().join(name).exists());
     assert_eq!(left, [false, false]);
 
-    // A group without a process. Nobody can join it.
+    // Nobody can join a group without a process.
     let nobody = 0x3fff_fff0;
     let group = (Joining::of(nobody), nobody);
     let work = || in_group(group, home.path(), || group_of_child(&repo));
@@ -63,7 +62,6 @@ fn a_process_that_left_the_group_and_keeps_the_output_open_is_not_waited_for() {
         sender.send(left).unwrap();
     });
 
-    // Long enough for every machine. A test that passes does not wait for it.
     let left = ended.recv_timeout(Duration::from_secs(60)).unwrap();
     let left = left.trim().parse().ok().and_then(Pid::from_raw).unwrap();
     kill_process(left, Signal::KILL).expect("it still ran");

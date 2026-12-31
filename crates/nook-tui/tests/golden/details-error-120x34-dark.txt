@@ -4,10 +4,10 @@
     ┃ ! Agent ─ · Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
 ▌ 1 ┃ ! Stopped  agent: exit code 1                                                                 tab Next task  ┃ ─╮
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of agent, standard output ─────────────────────────────╮┃  │
-    ┃│ Asked                                      │ │ Nook does not know for sure what stopped it: agent: exit    │┃  │
+    ┃│ Asked                                      │ │ nook does not know for sure what stopped it: agent: exit    │┃  │
     ┃│   Task number 22                    claude │ │ code 1                                                      │┃──╯
     ┃│ Look at  ━━  1 of 1                        │ │ the output in /logs/agent.stdout                            │┃
-    ┃│ ▸ Nook does not know for sure what stoppe… │ │                                                             │┃
+    ┃│ ▸ nook does not know for sure what stoppe… │ │                                                             │┃
     ┃│   Log of agent                             │ │                                                             │┃
     ┃│ More                                       │ │                                                             │┃
     ┃│   Logs                                     │ │                                                             │┃

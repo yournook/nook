@@ -1069,7 +1069,7 @@ fn what_a_command_does_fits_the_cause() {
     assert_eq!(does(&failed, ActionKind::Retry), because);
 
     let unprepared = stopped(TaskState::Preparing, Trigger::PreparationFailed);
-    let first = "once what failed is corrected outside of Nook, ";
+    let first = "once what failed is corrected outside of nook, ";
     let retry = does(&unprepared, ActionKind::Retry);
     assert_eq!(retry, format!("{first}{anew}"));
     let resume = does(&unprepared, ActionKind::Resume);
@@ -1220,7 +1220,7 @@ fn what_refuses_a_command_now_is_said_instead_of_it() {
         Drop,
     ];
     assert_eq!(found, read_them);
-    let says = "correct the settings of Nook: a reason";
+    let says = "correct the settings of nook: a reason";
     assert!(does.iter().all(|does| does == says), "{does:?}");
 
     let of_fix = InTheWay {
@@ -1297,10 +1297,10 @@ fn what_is_left_to_do_elsewhere_names_what_it_is_about() {
             "remove #3 from what blocks the issue on GitHub",
             "let task 2 pass, so that this one can get its changes",
             "reopen the pull request on GitHub",
-            "correct the settings of Nook: a typo",
-            "correct the settings of Nook: a typo",
-            "correct the settings of Nook: no agent",
-            "correct the settings of Nook: no agent",
+            "correct the settings of nook: a typo",
+            "correct the settings of nook: a typo",
+            "correct the settings of nook: no agent",
+            "correct the settings of nook: no agent",
             "wait with `nook task recheck 1`, which runs the gates again, without the agent: \
              no slot",
         ]

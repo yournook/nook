@@ -26,7 +26,7 @@ fn a_name_is_short_and_has_only_what_a_row_can_show() {
         ("a/b", "use only letters"),
         ("a\nb", "use only letters"),
         ("a\x1b", "use only letters"),
-        (DEFAULT, "without Nook"),
+        (DEFAULT, "without nook"),
     ] {
         let refused = bad.parse::<AccountName>().unwrap_err();
         assert!(refused.contains(why), "{refused}");

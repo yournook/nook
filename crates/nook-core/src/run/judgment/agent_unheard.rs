@@ -16,7 +16,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
             kind: SignalKind::AgentUnheard,
             subject: Some(Subject::Agent { run: *run }),
             detail: format!(
-                "{} never told Nook in run {run} that it had started, so Nook does not know what \
+                "{} never told nook in run {run} that it had started, so nook does not know what \
                  it did and could not have refused anything{}",
                 unheard.agent,
                 { unheard.advice.as_ref() }

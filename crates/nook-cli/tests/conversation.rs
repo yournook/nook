@@ -306,7 +306,7 @@ fn needs_a_look_unless_nothing_happened(kind: &str, title: &str) {
     let fixture = Project::new(3, GOOD);
     let unheard = |run: u32| {
         format!(
-            "{title} never told Nook in run {run} that it had started, so Nook does not know what \
+            "{title} never told nook in run {run} that it had started, so nook does not know what \
              it did and could not have refused anything"
         )
     };

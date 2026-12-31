@@ -4,11 +4,11 @@
  ┃ ! Stopped  agent: exit code 1                                              ┃
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✗ Command  git push origin HEAD                                  Run 2 │┃
- ┃│   The rule "git push" of Nook forbids `git push origin HEAD`. It leaves… │┃
+ ┃│   The rule "git push" of nook forbids `git push origin HEAD`. It leaves… │┃
  ┃│   ✗ Command  git push --force                                      Run 2 │┃
- ┃│   The rule "git push" of Nook forbids `git push --force`. It leaves the… │┃
+ ┃│   The rule "git push" of nook forbids `git push --force`. It leaves the… │┃
  ┃│   ✗ Command  git push                                              Run 1 │┃
- ┃│   The rule "git push" of Nook forbids `git push`. It leaves the machine… │┃
+ ┃│   The rule "git push" of nook forbids `git push`. It leaves the machine… │┃
  ┃│ ▸ Every operation  run 2                                              60 │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 6  ↓ 4 more ─╯┃
  ┃╭─ Every operation  run 2 ─────────────────────────────────────────────────╮┃

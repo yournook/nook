@@ -7,7 +7,7 @@
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `causes` | array | What happened, with what matters most first. Never empty. |
-| `actions` | array | What you can do, with what helps best first. Nook names a command only if it would accept it, as far as that is known without asking Git or GitHub. Empty if Nook could not read the history of the task. |
+| `actions` | array | What you can do, with what helps best first. nook names a command only if it would accept it, as far as that is known without asking Git or GitHub. Empty if nook could not read the history of the task. |
 
 Each item of `causes`:
 
@@ -31,32 +31,32 @@ There can be other values of `kind` later:
 | `gate_failed` | A gate did not pass. |
 | `gate_timed_out` | Each gate that did not pass ran out of time. |
 | `conversation_gone` | The agent could not go on in its conversation, for example because another account has it. |
-| `limit_reached` | The agent reached a limit of its plan, and Nook does not resume the task by itself. |
+| `limit_reached` | The agent reached a limit of its plan, and nook does not resume the task by itself. |
 | `preparation_failed` | The worktree could not be made, or its setup failed. |
-| `agent_failed` | The run failed before its gates. The agent could not start or ended with an error, or Nook could not go on. The `detail` says which. |
+| `agent_failed` | The run failed before its gates. The agent could not start or ended with an error, or nook could not go on. The `detail` says which. |
 | `agent_timed_out` | The agent ran out of time. |
 | `stopped_by_person` | A person stopped the task. |
 | `daemon_stopped` | The daemon ended while the task ran. |
 | `git_settings_changed` | A Git setting or a branch changed while the task ran. |
 | `commit_failed` | The changes could not be committed. |
 | `gate_not_run` | The gates came to no result, for example because one could not start. The `detail` says why. |
-| `unknown` | Something stopped the task, and Nook does not know for sure what. This is so for a task that an older Nook recorded. The `look_at` has the last log. |
-| `start_failed` | Nook could not start the task again by itself. It comes after the cause for which it was to start. |
+| `unknown` | Something stopped the task, and nook does not know for sure what. This is so for a task that an older nook recorded. The `look_at` has the last log. |
+| `start_failed` | nook could not start the task again by itself. It comes after the cause for which it was to start. |
 | `answer` | The agent of a conversation waits for your answer. |
 | `stuck_behind` | A task that this one waits for was dropped or cleaned. |
 | `start_conflict` | The changes that the task starts with conflict with each other. |
 | `not_planned` | An issue that blocks the issue of the task was closed as not planned. |
 | `earlier_changed` | A task that this one started from has other changes now. |
 | `update_conflict` | Those changes conflict with the changes of this task. |
-| `update_failed` | Nook could not bring those changes in. |
+| `update_failed` | nook could not bring those changes in. |
 | `pull_request_closed` | The pull request was closed without a merge. |
 | `pull_request_merged` | The pull request was merged, and the task is still open. |
-| `not_closed` | The pull request was merged, and closing the task failed at least twice. Nook [tries again](../terminal-ui/pull-requests.md#a-merged-task-that-stays-open). The `detail` says what is in the way. |
+| `not_closed` | The pull request was merged, and closing the task failed at least twice. nook [tries again](../terminal-ui/pull-requests.md#a-merged-task-that-stays-open). The `detail` says what is in the way. |
 | `pull_request_conflict` | The pull request conflicts with its base branch. |
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |
 | `taken_out_of_queue` | GitHub took the pull request out of the merge queue. The `detail` is the reason that it gave. |
-| `push_failed` | Nook could not push the task or open its pull request, and does not try again. The task stays `passed`, and nothing else is wrong with it. |
+| `push_failed` | nook could not push the task or open its pull request, and does not try again. The task stays `passed`, and nothing else is wrong with it. |
 
 Each item of `look_at` has a `type`, which says what else it has. There can be other types later:
 
@@ -74,7 +74,7 @@ Each item of `actions`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `kind` | string | What it is. The values are below. |
-| `command` | string or null | The command to type. `TEXT` stands for words of yours. Null if you do it outside of Nook, or in another task. |
+| `command` | string or null | The command to type. `TEXT` stands for words of yours. Null if you do it outside of nook, or in another task. |
 | `does` | string | What it does, for people. The wording can change. It can have the text of an error, so clean it before you print it. |
 | `goes_on` | boolean | Whether it takes the task on. That is the first action, and `approve` or `reject` if they come right after it. The others can be done instead. |
 
@@ -93,10 +93,10 @@ Each item of `actions`:
 | `change` | `nook task change`, with what the task no longer waits for |
 | `attach` | `nook task attach` |
 | `clean` | `nook task clean` |
-| `drop` | `nook task drop`, always the last one. For `not_closed`, it is left out if the `detail` names something about the worktree or the branch, because that is in its way too. It is there if the `detail` is about what was merged: Nook cannot tell whether the commit of the task was, or the pull request had a commit that the task does not have anymore. Nook looks at the worktree only after that, so a drop can still be refused because of it. |
+| `drop` | `nook task drop`, always the last one. For `not_closed`, it is left out if the `detail` names something about the worktree or the branch, because that is in its way too. It is there if the `detail` is about what was merged: nook cannot tell whether the commit of the task was, or the pull request had a commit that the task does not have anymore. nook looks at the worktree only after that, so a drop can still be refused because of it. |
 | `correct_other` | None. Another task has to change, or to pass first. |
-| `correct_settings` | None. Nook cannot read its settings, they do not have the agent of the task anymore, or that agent cannot run the task as they are, because it cannot talk to you although the task was created for that. `does` says which. The commands that Nook refuses for that are left out until it is corrected. |
+| `correct_settings` | None. nook cannot read its settings, they do not have the agent of the task anymore, or that agent cannot run the task as they are, because it cannot talk to you although the task was created for that. `does` says which. The commands that nook refuses for that are left out until it is corrected. |
 | `wait` | None. Something holds back a command that would help, for example because every slot is in use or the project is stopped. `does` names the command and what holds it back. |
 | `on_github` | None. You change something on GitHub. |
 
-A command can still be refused for a reason that only Git, GitHub, or the disk knows when you type it. The branch can have moved since Nook looked, the worktree can be gone, or GitHub can refuse. The command then says so, and nothing has changed.
+A command can still be refused for a reason that only Git, GitHub, or the disk knows when you type it. The branch can have moved since nook looked, the worktree can be gone, or GitHub can refuse. The command then says so, and nothing has changed.

@@ -54,7 +54,7 @@ pub(crate) fn draft(
         format!(" Its pull request is #{}.", open.number)
     });
     let from = format!(
-        "From a note that the agent of Nook task {id} left in run {}, on the branch \
+        "From a note that the agent of nook task {id} left in run {}, on the branch \
          `{branch}`.{pull_request}",
         report.run
     );

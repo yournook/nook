@@ -116,7 +116,7 @@ fn after_a_limit_the_agent_is_told_that_it_is_over_and_not_that_it_failed() {
     for (text, says) in [
         (
             goes_on,
-            "which had stopped at a usage limit. That is over now, so Nook resumes it by \
+            "which had stopped at a usage limit. That is over now, so nook resumes it by \
              itself, and nobody has looked at it.",
         ),
         (
@@ -362,7 +362,7 @@ fn an_agent_that_begins_anew_in_a_retry_of_nook_knows_that_nobody_asked_for_it()
     let task = Fixture::new().open().create_task(|_| created("nook/1"));
     let logs = TempHome::new();
     let opening = opening(&task.unwrap(), logs.path(), &recorded(events)).unwrap();
-    let says = "Nook retries task 1 by itself, because it stopped, and nobody has looked at it";
+    let says = "nook retries task 1 by itself, because it stopped, and nobody has looked at it";
     assert!(
         opening.starts_anew.contains(says),
         "{}",

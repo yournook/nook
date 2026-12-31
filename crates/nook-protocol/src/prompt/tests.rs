@@ -170,7 +170,7 @@ fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
         (
             task(TaskState::Dropped),
             None,
-            "task 1 is dropped, and Nook does not start it by itself; `nook task resume \
+            "task 1 is dropped, and nook does not start it by itself; `nook task resume \
              --or-retry 1 PROMPT` starts its agent with your text",
         ),
         // It started and failed while the person wrote.
@@ -183,13 +183,13 @@ fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
         (
             waits_for_limit(UNIX_EPOCH),
             unstarted(),
-            "task 1 is error and waits for a resume by Nook now, so nothing was changed; look at \
+            "task 1 is error and waits for a resume by nook now, so nothing was changed; look at \
              it again",
         ),
         (
             begins_again(Trigger::ConditionMetAtLimit),
             unstarted(),
-            "task 1 is queued and waits for a resume by Nook now, so nothing was changed; look at \
+            "task 1 is queued and waits for a resume by nook now, so nothing was changed; look at \
              it again",
         ),
         (

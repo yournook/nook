@@ -138,7 +138,7 @@ impl Task {
         // The task takes a text, but not as the person saw it.
         let now = self.prompt_edit().map(|edit| match edit {
             PromptEdit::Change => "has not started",
-            PromptEdit::Add if self.resumes_after_limit() => "waits for a resume by Nook now",
+            PromptEdit::Add if self.resumes_after_limit() => "waits for a resume by nook now",
             PromptEdit::Add => "waits for an automatic retry now",
         });
         Error::other(if let Some(now) = now {
@@ -154,7 +154,7 @@ impl Task {
             format!("task {id} is {state}, so nothing was changed")
         } else {
             format!(
-                "task {id} is {state}, and Nook does not start it by itself; \
+                "task {id} is {state}, and nook does not start it by itself; \
                  `nook task resume --or-retry {id} PROMPT` starts its agent with your text"
             )
         })

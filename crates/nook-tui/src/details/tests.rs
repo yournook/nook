@@ -777,7 +777,7 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
         (
             task(1, TaskState::Passed, "recorded", 60),
             "The remote said no",
-            "Nook could not push",
+            "nook could not push",
         ),
         (
             with_status(1, github(), 60),
@@ -801,7 +801,7 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
         let screen = screen(&mut app);
 
         assert!(steps.ends_with("p tries the push again"), "{steps}");
-        assert!(screen.contains("▸ Nook could not push"), "{screen}");
+        assert!(screen.contains("▸ nook could not push"), "{screen}");
         assert!(screen.contains(&format!("│   {below} ")), "{screen}");
         assert!(screen.contains(&format!("╭─ {title}")), "{screen}");
         assert!(screen.contains("the remote said "), "{screen}");

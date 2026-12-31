@@ -1,6 +1,6 @@
 # JavaScript and TypeScript
 
-If the top directory of a repository has a `package.json`, `nook init` writes a `nook.toml` for JavaScript or TypeScript. `nook init --preset javascript` does so without asking. Nook looks only at the top directory, not at the packages below it.
+If the top directory of a repository has a `package.json`, `nook init` writes a `nook.toml` for JavaScript or TypeScript. `nook init --preset javascript` does so without asking. nook looks only at the top directory, not at the packages below it.
 
 ## Setup
 
@@ -17,7 +17,7 @@ The lock file decides which package manager prepares each worktree and runs the 
 - Let Git ignore `node_modules`. The one that the setup makes [is left out of the change](../task-model.md#what-the-setup-made) in any case, and the details of the task name the line for the `.gitignore`. But an agent that runs `git add --all` would commit it.
 - Do not add `node_modules` to `shared`. A task that changes a dependency would change what the gates of the other tasks run.
 - Each worktree gets a copy of `.env` and `.env.local`, if they exist when you run `nook init`.
-- `reclaim` has `dist` and `node_modules`, so Nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
+- `reclaim` has `dist` and `node_modules`, so nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
 
 ## Gates
 
@@ -35,7 +35,7 @@ A gate has to end. The gate `test` sets `CI=true`, which makes programs such as 
 
 A script with `--watch`, `--watchAll`, `watch`, or `nodemon` asks for watching itself. Its gate fails at once and says so, because no task should pass without its tests. Replace the command with one that ends, such as `npx --no-install jest`, and change the command in `args` as well.
 
-Nook reads only the script itself, not the scripts that it starts or the settings of the test program. If a gate runs until its `timeout`, look for watching there.
+nook reads only the script itself, not the scripts that it starts or the settings of the test program. If a gate runs until its `timeout`, look for watching there.
 
 ### Faster tools
 
@@ -50,7 +50,7 @@ Each task runs the gates in a worktree of its own without a warm cache, so a slo
 
 Their results are not always the same as those of the tools that you use, so compare them on your default branch first. To use one, add it to the `devDependencies`, remove the `#` signs, and take away the gate that it replaces. The commands start with `npx --no-install`. Change that if you use another package manager.
 
-With `--no-isolate`, tests that share state can fail at random. If a gate has another result on the same commit, Nook [marks it as flaky](../security-model.md#what-nook-protects), and a person has to look at the task.
+With `--no-isolate`, tests that share state can fail at random. If a gate has another result on the same commit, nook [marks it as flaky](../security-model.md#what-nook-protects), and a person has to look at the task.
 
 ### Mutation testing
 
@@ -83,6 +83,6 @@ If `next` is a dependency, there are two differences:
 | `*.snap`, and everything in `__snapshots__`, `__fixtures__`, and `fixtures` | Protected, but a task may add new ones |
 | `package.json`, the lock files, `migrations`, and the settings of CI | High risk |
 
-The test files are not protected, because Nook compares the tests in them. A task that [weakens or focuses a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/*.test.*` with `added = false`.
+The test files are not protected, because nook compares the tests in them. A task that [weakens or focuses a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/*.test.*` with `added = false`.
 
 The `package.json` is a high risk because it has the scripts that the gates run. If the settings of your tests are in `vite.config.ts`, add that file to the first `[[protect]]`.

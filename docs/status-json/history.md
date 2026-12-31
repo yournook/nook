@@ -53,7 +53,7 @@ Each item of `entries`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `at_ms` | number | When Nook recorded it, in milliseconds since 1970 in UTC. |
+| `at_ms` | number | When nook recorded it, in milliseconds since 1970 in UTC. |
 | `run` | number | The run of the task that it belongs to, from 1. A start begins a new one. |
 | `what` | string | What happened, as below. |
 | `by` | string or null | Who did it: `user`, `nook` by itselfor . Null if nobody did, as for a gate that failed, or if only `reason` says it, as for `updated`. |

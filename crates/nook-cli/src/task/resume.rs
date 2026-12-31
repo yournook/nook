@@ -17,7 +17,7 @@ use clap::builder::NonEmptyStringValueParser;
 /// after both every check runs again.
 ///
 /// A task that failed, ended in an error, needs review, passed, or was dropped can be resumed.
-/// This works with Claude Code, and with Codex if Nook knows the conversation. It is refused,
+/// This works with Claude Code, and with Codex if nook knows the conversation. It is refused,
 /// and nothing changes, if the agent cannot go on. The error says why, and `nook status` says it
 /// before. With `--or-retry`, the task is then retried instead.
 ///

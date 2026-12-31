@@ -71,9 +71,9 @@ impl Change {
         } else {
             says(task.state)
         };
-        let mut text = format!("**Nook, task {}:** {says}", task.id);
+        let mut text = format!("**nook, task {}:** {says}", task.id);
         if task.next_start().is_some() {
-            text += ", and Nook starts it again by itself";
+            text += ", and nook starts it again by itself";
         }
         if !needs.is_empty() {
             text += "\n\nIt waits for a person:";

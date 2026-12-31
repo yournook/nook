@@ -4,7 +4,7 @@ If the top directory of a repository has a `Cargo.toml`, `nook init` writes a `n
 
 ## Setup and gates
 
-There is no setup. The gates download what they need, and all worktrees use the Cargo home of your user. Each worktree has its own `target` directory, so the first build in it takes longer. `reclaim` has `target`, so Nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The next run builds it again.
+There is no setup. The gates download what they need, and all worktrees use the Cargo home of your user. Each worktree has its own `target` directory, so the first build in it takes longer. `reclaim` has `target`, so nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The next run builds it again.
 
 The agent runs in [a sandbox](../terminal-ui/agents.md#the-sandbox), whose commands cannot write in your home folder. Cargo writes there only what it downloads.
 
@@ -28,4 +28,4 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#the-sandbox), whose comma
 | `*.snap`, the snapshots of insta | Protected, but a task may add new ones |
 | `Cargo.toml`, `Cargo.lock`, and the settings of CI | High risk |
 
-The test files are not protected, because Nook compares the tests in them. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests.
+The test files are not protected, because nook compares the tests in them. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests.

@@ -22,7 +22,7 @@ use crate::system::task_dir;
 use nook_protocol::task::TaskId;
 
 /// How the text of [`delete`] begins.
-pub(super) const LEFT: &str = "Nook could not delete ";
+pub(super) const LEFT: &str = "nook could not delete ";
 
 /// Whose directory for temporary files takes what cannot be deleted, and whose [step](git_step) Git is
 /// that makes or removes the worktree.

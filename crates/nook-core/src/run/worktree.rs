@@ -236,7 +236,7 @@ fn remove_within(
     match keeper.run_git(&mut store, limit, pending(), remove)? {
         Worked::Done(removed) => removed,
         Worked::TimedOut => Err(Error::other(format!(
-            "Git did not remove the worktree {} in {}, so Nook stopped it",
+            "Git did not remove the worktree {} in {}, so nook stopped it",
             worktree.display(),
             limit::show(limit)
         ))),

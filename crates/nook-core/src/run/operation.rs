@@ -268,7 +268,7 @@ impl Run {
         self.is_heard = true;
         let (session, transcript) = match session {
             Some(session) if !is_id(&session) => {
-                self.not_kept(&"the ID of its conversation has no form that Nook knows");
+                self.not_kept(&"the ID of its conversation has no form that nook knows");
                 (None, None)
             }
             session => (session, transcript),

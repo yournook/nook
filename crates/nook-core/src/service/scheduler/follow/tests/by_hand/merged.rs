@@ -149,10 +149,10 @@ async fn while_nook_cannot_tell_whether_the_commit_was_merged_p_is_refused_and_a
     fixture.gates_end().await;
     let log_in = fixture.without_login();
     let (why, helps) = fixture.stays_open().await;
-    assert!(why.starts_with("Nook cannot tell whether"), "{why}");
+    assert!(why.starts_with("nook cannot tell whether"), "{why}");
     assert_eq!(helps, [ActionKind::Clean, ActionKind::Drop]);
     let refused = fixture.p_refuses().await;
-    assert!(refused.contains("Nook cannot tell whether"), "{refused}");
+    assert!(refused.contains("nook cannot tell whether"), "{refused}");
     let dropped = fixture.scheduler.drop_task(project(), id(1), None);
     assert_eq!(dropped.await.unwrap().task.state, TaskState::Dropped);
     assert_eq!(fixture.github.pull_requests().len(), 1);
@@ -168,7 +168,7 @@ async fn no_second_pull_request_is_opened_for_what_was_merged_with_more_on_top()
         fixture.github.merge(1, Merge::Squash);
         let log_in = fixture.without_login();
         let refused = fixture.p_refuses().await;
-        assert!(refused.contains("Nook cannot tell whether"), "{refused}");
+        assert!(refused.contains("nook cannot tell whether"), "{refused}");
         assert_eq!(fixture.task().pull_request, None);
 
         log_in();
@@ -501,7 +501,7 @@ async fn a_task_is_closed_if_somebody_pushed_more_before_the_merge() {
     let open = fixture.task();
     assert_eq!(open.state, TaskState::Passed);
     let why = fixture.scheduler.why_not_closed(&project(), &open);
-    assert!(why.is_some(), "Nook tries again");
+    assert!(why.is_some(), "nook tries again");
     // As Cleaned, the tasks that need it would wait for ever.
     fixture.scheduler.clean(project(), id(1)).await.unwrap_err();
     assert_eq!(fixture.task().state, TaskState::Passed);

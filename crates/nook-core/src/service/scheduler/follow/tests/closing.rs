@@ -300,7 +300,7 @@ async fn a_planned_retry_starts_only_after_the_pull_request_is_open_again() {
     let settings = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
     let retries = "[retry]\nmax = 2\nwait = \"1h\"\non = [\"agent\"]\n";
     fixture.repo.write_nook_toml(&(settings + retries));
-    fixture.repo.commit("Nook retries");
+    fixture.repo.commit("nook retries");
     let task = fixture.run("echo mine > code").await;
     fixture.push(task.id).await;
     fixture.github.set_checks(1, &[("test", Some("FAILURE"))]);

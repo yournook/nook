@@ -437,7 +437,7 @@ fn an_agent_that_cannot_go_on_says_why() {
         (
             Some(&known),
             Some("opencode"),
-            "Nook cannot resume a conversation of OpenCode yet",
+            "nook cannot resume a conversation of OpenCode yet",
         ),
         (None, claude, "the ID of its last conversation is not known"),
         (Some(&of_another_kind), claude, "has another `kind`"),

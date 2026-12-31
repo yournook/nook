@@ -229,7 +229,7 @@ fn a_cleaned_task_cannot_run_again() {
 #[test]
 fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
     let failure = "the teardown exited with code 1, see its log".to_owned();
-    let left = "Nook could not delete /w/file: Operation not permitted".to_owned();
+    let left = "nook could not delete /w/file: Operation not permitted".to_owned();
     let cases = [
         ("", None, None, Some(left)),
         ("too slow", Some("too slow".to_owned()), Some(failure), None),
@@ -274,7 +274,7 @@ fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
         assert!(said.contains("commit 0123456789ab."), "{said}");
         let but = "But the teardown exited with code 1, see its log.";
         assert_eq!(said.contains(but), teardown_failure.is_some(), "{said}");
-        let but = "But Nook could not delete /w/file: Operation not permitted.";
+        let but = "But nook could not delete /w/file: Operation not permitted.";
         assert_eq!(said.contains(but), left.is_some(), "{said}");
     }
 }

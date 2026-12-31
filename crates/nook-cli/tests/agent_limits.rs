@@ -16,10 +16,10 @@ use nook_test_support::{
     write_executable,
 };
 
-const PERSON: &str = "an agent cannot do this, a person has to; end your work, and Nook runs \
+const PERSON: &str = "an agent cannot do this, a person has to; end your work, and nook runs \
                       the checks and pushes what passed";
 const NO_PUSH: &str =
-    "An agent cannot push. End your work, and Nook pushes it after the checks passed.";
+    "An agent cannot push. End your work, and nook pushes it after the checks passed.";
 
 /// `try <name> <command>…` records what a command prints, and then its exit code.
 const TRY: &str = "try() {\n\
@@ -234,7 +234,7 @@ fn an_agent_can_use_a_daemon_of_its_own_in_another_data_directory() {
     );
     fixture.agent_does(&script, "");
 
-    fixture.nook(&["run", "Test Nook", "--wait"], 0);
+    fixture.nook(&["run", "Test nook", "--wait"], 0);
 
     let ran = fixture.tried("own-run");
     // The task needs review, because its agent changed nothing.

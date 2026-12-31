@@ -178,7 +178,7 @@ fn about() -> Value {
         {
             "name": "Apache License 2.0",
             "id": "Apache-2.0",
-            "text": "The text of Nook",
+            "text": "The text of nook",
             "source_path": "LICENSE",
             "used_by": [library("nook-cli")],
         },

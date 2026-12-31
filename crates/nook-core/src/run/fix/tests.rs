@@ -79,7 +79,7 @@ fn of_the_comments_the_last_ones_fit_and_the_one_before_is_cut_where_that_shows(
     let one = "mika:\n\n> third ".len() + 200 + 2;
     let all = said.text(1024);
     assert!(all.contains("> first") && !all.contains("not all of them"));
-    assert!(!all.contains("Nook cut"), "{all}");
+    assert!(!all.contains("nook cut"), "{all}");
 
     let two = said.text(one + CUT.len() + "mika:\n\n> second".len());
     let end = format!("mika:\n\n> second{CUT}mika:\n\n> third ää");
@@ -88,7 +88,7 @@ fn of_the_comments_the_last_ones_fit_and_the_one_before_is_cut_where_that_shows(
 
     let last = said.text(one);
     assert!(last.contains("> third ää"), "{last}");
-    assert!(!last.contains("Nook cut") && !last.contains("second"));
+    assert!(!last.contains("nook cut") && !last.contains("second"));
     for room in [0, CUT.len() + 5] {
         let none = said.text(room);
         assert!(none.contains("there is no room for them here"), "{none}");

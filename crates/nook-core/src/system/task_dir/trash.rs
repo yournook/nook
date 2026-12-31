@@ -164,7 +164,7 @@ fn fail_if_left(deletion: &Deletion) -> Result<(), Error> {
 fn warn_of_stuck(path: &Path, error: Errno) {
     tracing::warn!(
         %error,
-        "Nook could not move {} to where it stays, and it does not delete it",
+        "nook could not move {} to where it stays, and it does not delete it",
         path.display()
     );
 }
@@ -275,7 +275,7 @@ fn keep(from: &OwnedFd, name: &CStr, kept: &Path) -> Result<PathBuf, Errno> {
     renameat(from, name, &opened, &*number)?;
     let place = kept.join(number);
     tracing::warn!(
-        "Nook does not delete {}, which it has moved out of a worktree, because it cannot tell \
+        "nook does not delete {}, which it has moved out of a worktree, because it cannot tell \
          whether somebody needs it; move what you need to another place, and delete the rest",
         place.display()
     );

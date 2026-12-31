@@ -343,7 +343,7 @@ fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
         text("cargo test && git -C a push origin main"),
         "Forbidden by the rule \"git push\": git -C a push origin main\n\
          Reason: It leaves the machine before the checks.\n\
-         Instead: Do not push. Commit your changes, and Nook pushes this branch after the \
+         Instead: Do not push. Commit your changes, and nook pushes this branch after the \
          checks passed."
     );
     assert_eq!(
@@ -370,7 +370,7 @@ fn a_refusal_names_how_the_user_gets_it_done() {
         ("git push", "`nook task pr`"),
         ("gh pr merge", "merge it with `m`"),
         ("nook task approve 1", "`a` to approve"),
-        ("npm publish", "Nook has no action for it"),
+        ("npm publish", "nook has no action for it"),
     ] {
         let by_user = refusal(&rules(), line).by_user;
         assert!(by_user.contains(action), "{line}: {by_user}");

@@ -171,7 +171,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 6",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": false
           },
           {
@@ -209,7 +209,7 @@ $ nook status --json
         "causes": [
           {
             "kind": "unknown",
-            "text": "Nook does not know for sure what stopped it",
+            "text": "nook does not know for sure what stopped it",
             "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
             "over_at_ms": null,
             "look_at": [
@@ -229,7 +229,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 7",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -386,7 +386,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 11",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -709,7 +709,7 @@ $ nook status --json
         "causes": [
           {
             "kind": "unknown",
-            "text": "Nook does not know for sure what stopped it",
+            "text": "nook does not know for sure what stopped it",
             "detail": "stopped by the user",
             "over_at_ms": null,
             "look_at": [
@@ -729,7 +729,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 19",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -793,7 +793,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 20",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": false
           },
           {
@@ -1457,7 +1457,7 @@ $ nook status 5 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1590,7 +1590,7 @@ $ nook status 6 --json
         {
           "kind": "retry",
           "command": "nook task retry 6",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": false
         },
         {
@@ -1670,7 +1670,7 @@ $ nook status 6 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1834,7 +1834,7 @@ $ nook status 7 --json
       "causes": [
         {
           "kind": "unknown",
-          "text": "Nook does not know for sure what stopped it",
+          "text": "nook does not know for sure what stopped it",
           "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
           "over_at_ms": null,
           "look_at": [
@@ -1854,7 +1854,7 @@ $ nook status 7 --json
         {
           "kind": "retry",
           "command": "nook task retry 7",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -1920,7 +1920,7 @@ $ nook status 7 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -2206,7 +2206,7 @@ $ nook status 9 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2419,7 +2419,7 @@ $ nook status 10 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2597,7 +2597,7 @@ $ nook status 11 --json
         {
           "kind": "retry",
           "command": "nook task retry 11",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -2671,7 +2671,7 @@ $ nook status 11 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2935,7 +2935,7 @@ $ nook status 12 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3154,7 +3154,7 @@ $ nook status 13 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3390,7 +3390,7 @@ $ nook status 14 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -4190,7 +4190,7 @@ $ nook status 19 --json
       "causes": [
         {
           "kind": "unknown",
-          "text": "Nook does not know for sure what stopped it",
+          "text": "nook does not know for sure what stopped it",
           "detail": "stopped by the user",
           "over_at_ms": null,
           "look_at": [
@@ -4210,7 +4210,7 @@ $ nook status 19 --json
         {
           "kind": "retry",
           "command": "nook task retry 19",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -4290,7 +4290,7 @@ $ nook status 19 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -4451,7 +4451,7 @@ $ nook status 20 --json
         {
           "kind": "retry",
           "command": "nook task retry 20",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": false
         },
         {
@@ -4531,7 +4531,7 @@ $ nook status 20 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -4727,7 +4727,7 @@ $ nook status 21 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",

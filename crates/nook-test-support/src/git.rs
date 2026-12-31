@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use crate::process::output;
 
 /// Author and committer name used by every test repository.
-pub(crate) const IDENTITY_NAME: &str = "Nook Test";
+pub(crate) const IDENTITY_NAME: &str = "nook Test";
 /// Author and committer email used by every test repository.
 pub(crate) const IDENTITY_EMAIL: &str = "test@example.com";
 /// Author and committer date used by every test repository: 2026-01-01T00:00:00Z.

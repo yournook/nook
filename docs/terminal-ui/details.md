@@ -15,7 +15,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md): goes on with the conversation, or starts one about a task that has stopped |
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
-| `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
+| `o` | Chooses [what was asked](#what-was-asked) in every run, with what nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `e` | Shows the standard error of a log instead of its standard output, and back |
 | `tab`, `shift+tab` | Opens the next or the previous task that needs you |
@@ -51,11 +51,11 @@ If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-h
 
 - **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you have not. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you have not looked at and `○` one that you have. You have looked at a reason once the text has shown it.
 - **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `All looked at`, and what you can do then if there is room for it.
-- **For how long.** Nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
-- **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
+- **For how long.** nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
+- **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
 - **A long reason** is cut off above a log or a pull request. `The whole reason` below it in the list has all of it.
-- **While the details are open,** the list follows the task, and what helps also follows the tasks that this one needs. If the reason that you have chosen goes away, the next one is chosen. If you have to correct the settings of Nook first, it looks every few seconds whether you did.
-- **If Nook does not know the cause,** it says so and names the log, and does not guess.
+- **While the details are open,** the list follows the task, and what helps also follows the tasks that this one needs. If the reason that you have chosen goes away, the next one is chosen. If you have to correct the settings of nook first, it looks every few seconds whether you did.
+- **If nook does not know the cause,** it says so and names the log, and does not guess.
 
 ## What a task depends on
 
@@ -67,12 +67,12 @@ If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-h
 
 ## What the agent did
 
-`What the agent did` is under `More`. Its heading says how many operations Nook refused and how many others there were, in all runs together, such as `What the agent did  2 refused, 148 others`. With `148+ others` there were more than the lists have, and with `? others` Nook does not know how many. If the agent ran more than once, each line says to which run it belongs.
+`What the agent did` is under `More`. Its heading says how many operations nook refused and how many others there were, in all runs together, such as `What the agent did  2 refused, 148 others`. With `148+ others` there were more than the lists have, and with `? others` nook does not know how many. If the agent ran more than once, each line says to which run it belongs.
 
-- **What Nook refused comes first,** with `✗`, and with the rule and the reason below it. Choose one to read what the agent was told. Of each run, the last 20 are there. They stay when the logs are deleted.
-- **`Every operation` has the list of a run,** one line for each: `✗` if Nook refused it, its kind, and what it was about. Give it the keys with `l` to scroll, and find something in it with `/`. A line that is too long is cut off. `nook task log <id> --operations` prints the whole one, and how each operation ended.
+- **What nook refused comes first,** with `✗`, and with the rule and the reason below it. Choose one to read what the agent was told. Of each run, the last 20 are there. They stay when the logs are deleted.
+- **`Every operation` has the list of a run,** one line for each: `✗` if nook refused it, its kind, and what it was about. Give it the keys with `l` to scroll, and find something in it with `/`. A line that is too long is cut off. `nook task log <id> --operations` prints the whole one, and how each operation ended.
 - **It grows while the agent works,** and so does the number in the heading. The end is followed as that of a log.
-- **It is what the agent says.** Nook cannot see what a script does that the agent started.
+- **It is what the agent says.** nook cannot see what a script does that the agent started.
 - **If there is no list, the line says why:** the agent has no [kind](agents.md#the-kind-of-an-agent), agents of its kind cannot tell what they do, its hooks did not run, or the logs were deleted. None of these means that the agent did nothing.
 
 ## What was asked
@@ -80,27 +80,27 @@ If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-h
 `o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · nook added text after the prompt`. Scroll down for the earlier ones.
 
 - **In the order it was asked.** If you asked for more than one thing, the end of the text has one row for each part, the first one first: who wrote it, for which run, and its first line. The text of an issue is from `the issue`.
-- **For the next run that Nook starts by itself,** a retry or a resume after a usage limit. What you [added for it](prompt.md) is above the runs, under `From the user, for the next run`. Once that run has started, it is with it.
+- **For the next run that nook starts by itself,** a retry or a resume after a usage limit. What you [added for it](prompt.md) is above the runs, under `From the user, for the next run`. Once that run has started, it is with it.
 - **The account.** If you have [several accounts](accounts.md) of an agent, or a run of the task used another one than `default`, each run says which one it used, such as `Run 1  claude  account work`.
-- **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because Nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
+- **What nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
 
   ```text
-  Nook added text after the prompt. See below.
-  Nook added before the prompt: /pstack:poteto-mode
+  nook added text after the prompt. See below.
+  nook added before the prompt: /pstack:poteto-mode
 
   Use the new logger in the mailer
 
-  Nook added after the prompt:
-  Nook, which started you, adds this: nobody can answer you while you work. …
+  nook added after the prompt:
+  nook, which started you, adds this: nobody can answer you while you work. …
   ```
 
   The first line says that there is a text after the prompt, because that can be out of view. If the task is from an issue, the issue comes first, so the line also says if there is a text before the prompt.
 - **A long text before the prompt.** In the last run only its beginning is there, after `nook added before the prompt, see the whole text:`, so that the start of your prompt stays in view. The next item in the list has the rest. The earlier runs have no such item, so nothing is cut there.
 - **The whole text.** If the agent of the last run got more than the prompt, `The whole text for the agent` is the next item in the list. It shows that text as one piece, with the prompt in its place. `nook status <task-id>` prints the whole text of every run.
-- **A retry with a text.** The agent also got what you asked for before: the first prompt, with the text of the issue if there is one, and then what you added in earlier retries. Each part is under a heading that says what it is, and what you wrote last is at the end. This counts as text that Nook added before the prompt, so the whole text has all of it.
-- **A [resumed](resume.md) run** has the word `resumed` beside its agent. Before your text, Nook tells the agent how the task stands. For the last run, a line says so and the whole text has it. For an earlier run, it is there in full. If you wrote nothing, it says `It was resumed without a text from you.`, and what the agent got is below.
+- **A retry with a text.** The agent also got what you asked for before: the first prompt, with the text of the issue if there is one, and then what you added in earlier retries. Each part is under a heading that says what it is, and what you wrote last is at the end. This counts as text that nook added before the prompt, so the whole text has all of it.
+- **A [resumed](resume.md) run** has the word `resumed` beside its agent. Before your text, nook tells the agent how the task stands. For the last run, a line says so and the whole text has it. For an earlier run, it is there in full. If you wrote nothing, it says `It was resumed without a text from you.`, and what the agent got is below.
 - **When the parts cannot be told apart.** If your prompt is not in the text as you wrote it, or is in there more than once, the first line says that the agent got another text, and the whole text is below the prompt.
 - **The same prompt again.** If an earlier run had the same prompt as a later one, only the number of that run is there.
-- **A fix.** The line above the prompt says what was to be fixed, such as `nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started, unless Nook asked the agent [before the gates](../task-model.md#a-conflict-with-the-base-branch). Then nobody did.
-- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What Nook told the agent is before and after it.
+- **A fix.** The line above the prompt says what was to be fixed, such as `nook wrote this prompt to fix: conflict with main`. You confirmed that prompt before the fix started, unless nook asked the agent [before the gates](../task-model.md#a-conflict-with-the-base-branch). Then nobody did.
+- **A conversation about a task that has stopped.** The prompt is the last one that you wrote. What nook told the agent is before and after it.
 - **A conversation that you started without a prompt** says `No prompt was recorded`.

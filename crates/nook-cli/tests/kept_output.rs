@@ -46,7 +46,7 @@ fn a_task_and_its_closing_name_what_nook_moved_out_and_does_not_delete() {
     assert!(place.join("tool/.git/objects/commit").exists());
     let place = place.to_str().expect("the path is text");
     let warning = String::from_utf8_lossy(&dropped.stderr);
-    let says = format!("Nook could not delete {place}: it moved this out of the worktree");
+    let says = format!("nook could not delete {place}: it moved this out of the worktree");
     assert!(warning.contains(&says), "{warning}");
     let reason = &fixture.json(&["status", "1", "--json"])["task"]["reason"];
     let reason = reason.as_str().expect("there is a reason");
@@ -57,7 +57,7 @@ fn a_task_and_its_closing_name_what_nook_moved_out_and_does_not_delete() {
 
     assert_eq!(kept(), json!([place]));
     let text = fixture.prints(&["status", "1"]);
-    let section = format!("\n{title}\n  {place}\n  Nook moved this out of the worktree");
+    let section = format!("\n{title}\n  {place}\n  nook moved this out of the worktree");
     assert!(text.contains(&section), "{text}");
     // Once the person has dealt with it, nothing is said any more.
     fs::remove_dir_all(place).expect("it goes");

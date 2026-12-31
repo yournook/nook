@@ -14,7 +14,7 @@
  ┃│  logger. It needs an issue of its own.               │┃
  ┃│                                                      │┃
  ┃│  ---                                                 │┃
- ┃│  From a note that the agent of Nook task 11 left     │┃
+ ┃│  From a note that the agent of nook task 11 left     │┃
  ┃│  in run 1, on the branch `nook/11`.                  │┃
  ┃│                                                      │┃
  ┃│                                                      │┃

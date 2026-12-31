@@ -21,7 +21,7 @@ use crate::system::error::describe;
 use crate::system::paths::NookDir;
 
 const BODY: &str = "The retry can hang\nin the mailer.\n\n---\nFrom a note that the agent \
-                    of Nook task 1 left in run 1, on the branch `nook/1`.\n";
+                    of nook task 1 left in run 1, on the branch `nook/1`.\n";
 
 /// A task whose agent left a note, in a repository on a GitHub that is a directory.
 struct Fixture {

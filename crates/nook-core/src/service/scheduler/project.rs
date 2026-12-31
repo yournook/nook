@@ -80,7 +80,7 @@ impl Scheduler {
         }
         if seat.works() {
             return Err(Error::other(
-                "the project was not removed, because, as far as Nook can tell, its lead does \
+                "the project was not removed, because, as far as nook can tell, its lead does \
                  something; go to it with `nook lead`, or end its conversation with \
                  `nook lead clear`",
             ));

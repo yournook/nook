@@ -5,16 +5,16 @@
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   Fix it                                                          claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ○ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│ ○ nook does not know for sure what stopped it  agent: exit code 1        │┃
  ┃│   Log of agent                                                           │┃
  ┃│ What the agent did  3 refused, 69 others                                 │┃
  ┃│ ▸ ✗ Command  git push origin HEAD                                  Run 2 │┃
- ┃│   The rule "git push" of Nook forbids `git push origin HEAD`. It leaves… │┃
+ ┃│   The rule "git push" of nook forbids `git push origin HEAD`. It leaves… │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 1  ↓ 9 more ─╯┃
  ┃╭─ Refused by nook  run 2 ─────────────────────────────────────────────────╮┃
  ┃│ Command  git push origin HEAD                                            │┃
  ┃│                                                                          │┃
- ┃│ Nothing of this ran, because the rule "git push" of Nook forbids `git    │┃
+ ┃│ Nothing of this ran, because the rule "git push" of nook forbids `git    │┃
  ┃│ push origin HEAD`. It leaves the machine before the checks.              │┃
  ┃│                                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃

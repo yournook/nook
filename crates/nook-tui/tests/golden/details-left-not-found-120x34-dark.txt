@@ -4,7 +4,7 @@
     ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
 ▌ 1 ┃ ✓ Ready  Every check passed                                                                   tab Next task  ┃ ━┓
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What setup left running ───────────────────────────────────╮┃… ┃
-    ┃│ Asked                                      │ │ Something that Nook could not find                          │┃  ┃
+    ┃│ Asked                                      │ │ Something that nook could not find                          │┃  ┃
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
     ┃│ Gates                                      │ │ nook did not stop this, because build tools leave some      │┃
     ┃│   ✓ test                              2.3s │ │ processes on purpose. It can have ended since. If you do    │┃ ─╮

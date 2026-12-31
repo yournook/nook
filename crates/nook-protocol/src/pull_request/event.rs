@@ -43,7 +43,7 @@ impl PushFailed {
     pub fn told(&self) -> String {
         let detail = &self.detail;
         if self.tries_again {
-            format!("Nook tries again: {detail}")
+            format!("nook tries again: {detail}")
         } else {
             detail.clone()
         }

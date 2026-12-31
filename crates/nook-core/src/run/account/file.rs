@@ -131,7 +131,7 @@ impl File {
         let chosen = chosen.ok_or_else(|| {
             Error::other(format!(
                 "the account that new agents of {} use is not there anymore; take the line {} out \
-                 of [chosen] in accounts.toml in the directory of Nook",
+                 of [chosen] in accounts.toml in the directory of nook",
                 kind.title(),
                 kind.name()
             ))

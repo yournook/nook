@@ -100,7 +100,7 @@ fn end_of_options(args: &[String]) -> Result<usize, String> {
         None => Ok(args.len()),
         Some(at) if args[at..] == [PROMPT] => Ok(at),
         Some(_) => Err(format!(
-            "Nook cannot tell where the options in its args end: put \"--\" behind them, in front \
+            "nook cannot tell where the options in its args end: put \"--\" behind them, in front \
              of \"{PROMPT}\""
         )),
     }

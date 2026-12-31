@@ -16,7 +16,7 @@ use super::Codex;
 
 /// Codex answers nothing else before this.
 const HELLO: &str = concat!(
-    r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"nook","title":"Nook","version":""#,
+    r#"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"nook","title":"nook","version":""#,
     env!("CARGO_PKG_VERSION"),
     "\"}}}\n"
 );

@@ -16,10 +16,10 @@ use nook_test_support::{Cli, FakeCli, FakeGitHub, TempHome, TestRepo, git, wait_
 use serde_json::{Value, json};
 
 const BY_THE_AGENT: &str = "probably by the agent, which ran something that can do this";
-const BY_A_PERSON: &str = "probably by you or another program, because Nook heard of nothing that \
+const BY_A_PERSON: &str = "probably by you or another program, because nook heard of nothing that \
                            the agent ran to do this";
 const UNKNOWN: &str =
-    "by the agent, by you, or by another program: Nook does not know what the agent ran";
+    "by the agent, by you, or by another program: nook does not know what the agent ran";
 
 /// The registered project `app`, whose `main` is also on the remote `origin`. The agent `fake`
 /// tells Nook what it does, and `plain` is the same program without its kind.
@@ -233,7 +233,7 @@ fn a_pull_counts_as_one_also_if_the_remote_has_newer_commits_since() {
 
     assert_passed(&task);
     let seen = fixture.repo.git(&["rev-parse", "refs/remotes/origin/main"]);
-    assert_eq!(seen, fixture.repo.head(), "Nook moves no ref of the user");
+    assert_eq!(seen, fixture.repo.head(), "nook moves no ref of the user");
 }
 
 /// Nothing shows that it was not the agent, so the task cannot pass.

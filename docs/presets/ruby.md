@@ -1,6 +1,6 @@
 # Ruby
 
-If the top directory of a repository has a `Gemfile`, `nook init` writes a `nook.toml` for Ruby. `nook init --preset ruby` does so without asking. Rails needs no preset of its own: Nook knows it by `bin/rails` and `config/application.rb`.
+If the top directory of a repository has a `Gemfile`, `nook init` writes a `nook.toml` for Ruby. `nook init --preset ruby` does so without asking. Rails needs no preset of its own: nook knows it by `bin/rails` and `config/application.rb`.
 
 ## Setup
 
@@ -19,11 +19,11 @@ If the project has `jsbundling-rails` or `cssbundling-rails`, the `nook.toml` se
 
 - Commit a `Gemfile.lock` that has your platform, or let Git ignore the file. Otherwise `bundle install` changes the file, and that becomes a part of every task. If the project has none, the one that `bundle install` creates [is left out of the change](../task-model.md#what-the-setup-made).
 - Each worktree gets a copy of `.env`, `.env.local`, `.env.test`, `.env.test.local`, `config/database.yml`, `config/master.key`, and the keys for `development` and `test` in `config/credentials`, if they exist when you run `nook init` and Git does not have them. `nook init` names them before it writes the file. The agent can read the copies.
-- `reclaim` has `tmp/cache`, so Nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
+- `reclaim` has `tmp/cache`, so nook [removes it](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run.
 
 ## Gates
 
-A project gets only the gates for what it has. Nook looks for the gems in the `Gemfile.lock`, or in the `Gemfile` and the gemspec if there is none.
+A project gets only the gates for what it has. nook looks for the gems in the `Gemfile.lock`, or in the `Gemfile` and the gemspec if there is none.
 
 | Gate | If the project has | Command |
 |---|---|---|
@@ -68,13 +68,13 @@ If the project also has DatabaseCleaner, the `[env]` sets `DATABASE_CLEANER_ALLO
 
 Rails takes only the adapter and the name of the database from this `DATABASE_URL`. The host, the user, and the password still come from `config/database.yml`. The setup creates the database, and the agent and the gates use it.
 
-When the task is dropped, merged, or cleaned, the `teardown` in the `nook.toml` runs `bin/rails db:drop`, and then Nook removes the worktree. The command first asks Rails which databases it would drop. If one of them is not `nook-`, the number of the task, `-`, and the name of the project, or if Rails does not run in `test`, it drops none and fails.
+When the task is dropped, merged, or cleaned, the `teardown` in the `nook.toml` runs `bin/rails db:drop`, and then nook removes the worktree. The command first asks Rails which databases it would drop. If one of them is not `nook-`, the number of the task, `-`, and the name of the project, or if Rails does not run in `test`, it drops none and fails.
 
 - **If the teardown fails or takes longer than `teardown_timeout`,** which is 2 minutes unless you set it, the worktree is removed all the same. The reason of the task says so, and so does the answer to a drop or a clean. `nook task log <task-id> teardown` prints why. Then delete the database yourself, for example with `dropdb` on PostgreSQL.
 - **Tests that run in parallel have more databases.** Rails gives each process of `parallelize` its own, such as `nook-5-shop_0`, or `nook-5-shop-0` in older versions. `db:drop` does not know these, so the `teardown` asks the server for them and drops them first, however many there are. For the project `shop`, task 5 also drops `nook-5-shop_3`, even if that belongs to task 5 of a project called `shop_3`.
 - **A `nook.toml` from before has no `teardown`, or one that leaves the databases of parallel tests.** Copy the `teardown` from a new one, which `nook init` writes in a clone without a `nook.toml`.
 
-A port is shared too. If your tests listen on a fixed one, for example with `Capybara.server_port = 7654` for system specs, Nook cannot know that, and the gates of two tasks fail when they run at the same time. Add `exclusive = true` to that gate:
+A port is shared too. If your tests listen on a fixed one, for example with `Capybara.server_port = 7654` for system specs, nook cannot know that, and the gates of two tasks fail when they run at the same time. Add `exclusive = true` to that gate:
 
 ```toml
 [[gate]]
@@ -110,7 +110,7 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 | `spec_helper.rb`, `rails_helper.rb`, `test_helper.rb`, and everything in `__snapshots__`, `cassettes`, and `fixtures` | Protected, but a task may add new ones |
 | `Gemfile`, `Gemfile.lock`, gemspecs, `Rakefile`, `*.rake`, `bin/rails`, `bin/rake`, `db/migrate`, `db/*_migrate`, and the settings of CI | High risk |
 
-The test files are not protected, because Nook compares the tests in them, those of RSpec, Minitest, Rails, and test-unit. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. For example, Nook does not look into shared examples or helpers for the assertions of a test. To see every changed file in `spec`, also the shared examples and helpers in `spec/support`, add this rule:
+The test files are not protected, because nook compares the tests in them, those of RSpec, Minitest, Rails, and test-unit. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. For example, nook does not look into shared examples or helpers for the assertions of a test. To see every changed file in `spec`, also the shared examples and helpers in `spec/support`, add this rule:
 
 ```toml
 [[protect]]

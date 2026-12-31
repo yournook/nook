@@ -62,7 +62,7 @@ pub(crate) fn note_draft(results: &Results) -> IssueDraft {
         repository: "yournook/app".to_owned(),
         title: note.first_line(),
         body: format!(
-            "{}\n\n---\nFrom a note that the agent of Nook task {id} left in run 1, on the \
+            "{}\n\n---\nFrom a note that the agent of nook task {id} left in run 1, on the \
              branch `{branch}`.\n",
             note.text
         ),

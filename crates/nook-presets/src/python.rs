@@ -306,7 +306,7 @@ pytest-django adds the value of TOX_PARALLEL_ENV to the name of the test databas
 task has its own.";
 
 const SHARED: &str = "\
-The project has a driver for a database server, and Nook does not know how to give the tests
+The project has a driver for a database server, and nook does not know how to give the tests
 of each task a database of their own there. Those of two tasks would disturb each other. If
 you put $NOOK_TASK_ID into the name of the database, or if the tests need no server, you can
 delete this line.";

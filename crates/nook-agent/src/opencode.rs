@@ -25,7 +25,7 @@ const SETTINGS: &str = "OPENCODE_CONFIG_CONTENT";
 /// Without it, an agent without a provider sends its prompt to a hosted model.
 const NO_FREE_MODELS: &str = "OPENCODE_DISABLE_FREE_MODELS";
 
-const IF_UNHEARD: &str = "OpenCode did not load the plugin of Nook, or got no message: check \
+const IF_UNHEARD: &str = "OpenCode did not load the plugin of nook, or got no message: check \
                           that `opencode --version` says 2, and look for \"plugin\" in \
                           ~/.local/share/opencode/log/opencode.log";
 
@@ -113,7 +113,7 @@ fn settings(context: &StartContext<'_>) -> Result<String, String> {
             .to_str()
             .and_then(|own| serde_json::from_str(own).ok())
             .ok_or_else(|| {
-                format!("{SETTINGS} is not a JSON object, so Nook cannot add its plugin to it")
+                format!("{SETTINGS} is not a JSON object, so nook cannot add its plugin to it")
             })?,
     };
     if settings.contains_key("plugin") {

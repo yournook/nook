@@ -453,8 +453,8 @@ fn quoted(path: &Path) -> Option<String> {
 
 fn is_old(why: &Error) -> Error {
     Error::other(format!(
-        "a commit in the worktree would take back what Nook has merged into its branch, because \
-         its index is still from before that, and Nook could not bring it up to date: {}; git \
+        "a commit in the worktree would take back what nook has merged into its branch, because \
+         its index is still from before that, and nook could not bring it up to date: {}; git \
          reset does that, but gives up what is staged",
         describe(why)
     ))

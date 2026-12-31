@@ -117,7 +117,7 @@ fn an_edit_is_refused_wherever_its_path_ends_up_in_nook_or_git() {
         "~/.nook/nook.toml".to_owned(),
     ] {
         let refusal = refusal(guard.answer(&edit(&[&path])));
-        assert!(refusal.reason.contains("directory of Nook"), "{path}");
+        assert!(refusal.reason.contains("directory of nook"), "{path}");
     }
     for path in [
         at(&git, "config"),
@@ -256,9 +256,9 @@ fn the_way_to_the_files_of_the_task_can_go_through_links() {
     for (path, says) in [
         (".git", "the Git directory"),
         ("~/.nook/worktrees/app/nook-1/.git", "the Git directory"),
-        ("~/.nook/tmp/app/1/.nook-task", "directory of Nook"),
-        ("~/.nook/nook.toml", "directory of Nook"),
-        ("~/.nook/worktrees/app/nook-2/file", "directory of Nook"),
+        ("~/.nook/tmp/app/1/.nook-task", "directory of nook"),
+        ("~/.nook/nook.toml", "directory of nook"),
+        ("~/.nook/worktrees/app/nook-2/file", "directory of nook"),
     ] {
         let refusal = refusal(guard.answer(&edit(&[path])));
         assert!(refusal.reason.contains(says), "{path}: {refusal:?}");
@@ -332,7 +332,7 @@ fn the_temporary_files_of_the_task_can_be_edited_but_not_its_mark_or_those_of_ot
         "file",
     ] {
         let refusal = refusal(guard.answer(&to(path)));
-        assert!(refusal.reason.contains("directory of Nook"), "{path}");
+        assert!(refusal.reason.contains("directory of nook"), "{path}");
     }
 }
 
@@ -353,7 +353,7 @@ fn an_edit_through_more_links_than_the_system_follows_is_refused() {
 
     assert_eq!(guard.answer(&edit(&[&to_file])), Answer::Allow);
     let known = refusal(guard.answer(&edit(&[&to_settings])));
-    assert!(known.reason.contains("directory of Nook"), "{known:?}");
+    assert!(known.reason.contains("directory of nook"), "{known:?}");
     for path in too_many {
         let refusal = refusal(guard.answer(&edit(&[&path])));
         assert!(refusal.reason.contains("symbolic links"), "{refusal:?}");
@@ -370,7 +370,7 @@ fn one_path_is_enough() {
     let Refusal { reason, instead } = refusal(both);
     assert_eq!(
         reason,
-        "Nothing was changed, because `~/.nook/nook.toml` belongs to the directory of Nook, \
+        "Nothing was changed, because `~/.nook/nook.toml` belongs to the directory of nook, \
          with its settings and the results of all tasks."
     );
     assert_eq!(
@@ -428,14 +428,14 @@ fn a_command_and_a_tool_of_a_server_can_change_a_branch_and_an_edit_cannot() {
 #[test]
 fn an_agent_whose_user_asked_for_it_is_told_how_the_user_does_it() {
     let fixture = Fixture::new();
-    let alone = "Do not push. Commit your changes, and Nook pushes this branch after the \
+    let alone = "Do not push. Commit your changes, and nook pushes this branch after the \
                  checks passed.";
     let push = command("true && git push origin");
 
     let Refusal { reason, instead } = refusal(fixture.guard(false).answer(&push));
     assert_eq!(
         reason,
-        "Nothing of this ran, because the rule \"git push\" of Nook forbids \
+        "Nothing of this ran, because the rule \"git push\" of nook forbids \
          `git push origin`. It leaves the machine before the checks."
     );
     assert_eq!(instead, alone);

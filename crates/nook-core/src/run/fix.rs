@@ -61,7 +61,7 @@ const COMMENTS_LIMIT: usize = 32 * 1024;
 const INDENT: &str = "\n    ";
 
 /// What the agent is told after a comment that did not fit.
-const CUT: &str = " [...]\n\nNook cut this comment here. All of it is on GitHub.\n\n";
+const CUT: &str = " [...]\n\nnook cut this comment here. All of it is on GitHub.\n\n";
 
 /// How long the text of a fix can be: what the user asked for, which is no longer than
 /// [`LONGEST_TEXT`], and what Nook says about the faults apart from logs and comments. The rest of
@@ -325,7 +325,7 @@ fn begin(task: &TaskReport) -> String {
 }
 
 /// What holds for every agent that fixes something.
-const RULES: &str = "Nobody can answer questions while you work. When you are done, Nook commits \
+const RULES: &str = "Nobody can answer questions while you work. When you are done, nook commits \
                      what you changed and runs every gate. Do not push, and do not remove or weaken \
                      a test or a gate to make it pass.\n";
 
@@ -425,7 +425,7 @@ impl<'a> Evidence<'a> {
                 )) = mergeability
                 else {
                     return Err(Error::other(format!(
-                        "Nook could not get the last commit of {base} from GitHub; try again in a \
+                        "nook could not get the last commit of {base} from GitHub; try again in a \
                          moment"
                     )));
                 };
@@ -511,7 +511,7 @@ fn merge(conflict: &UpdateConflict, why: &str, whose: &str, limit: usize) -> Str
     format!(
         "{why} in these files:\n\n- {files}\n\nTo solve it, run `git merge {start}`, which has the \
          last changes of {whose}. The repository has it already, so fetch nothing. Do not rebase: \
-         Nook never forces a push. Git writes no conflict markers into some files, such as a picture or \
+         nook never forces a push. Git writes no conflict markers into some files, such as a picture or \
          one that a side deleted. If such a file has to stay as Git leaves it, stage it with `git add` \
          or commit the merge. Otherwise it counts as not solved."
     )
@@ -621,7 +621,7 @@ fn check_log(check: &PullRequestCheck, limit: usize) -> About {
         let _ = write!(about.body, " Its page is {url}.");
     }
     let Some(path) = &check.log else {
-        let says = " Nook has no log of it, so find out yourself what fails.";
+        let says = " nook has no log of it, so find out yourself what fails.";
         about.body.push_str(says);
         return about;
     };
@@ -689,13 +689,13 @@ impl End {
         let is_cut = self.is_cut || end.len() < self.text.len();
         let mut text = if is_cut && end.is_empty() {
             return format!(
-                "\n\nThere is no room for its {name} here. All that Nook has of it is in {path}. If \
+                "\n\nThere is no room for its {name} here. All that nook has of it is in {path}. If \
                  you cannot read that, find out yourself what fails."
             );
         } else if is_cut {
             format!(
                 "\n\nIts {name} was too long and was cut. This is only the end of it. All that \
-                 Nook has is in {path}.\n"
+                 nook has is in {path}.\n"
             )
         } else {
             format!("\n\nIts {name}:\n")

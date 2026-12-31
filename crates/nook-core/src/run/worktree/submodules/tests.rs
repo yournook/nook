@@ -450,7 +450,7 @@ fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() 
         error,
         format!(
             "the worktree {worktree} was not removed, because the submodule sub has the commit \
-             {newest} and 1 more, and Nook knows of no remote and no submodule of the repository \
+             {newest} and 1 more, and nook knows of no remote and no submodule of the repository \
              that has it too; if no branch of a remote has it, push it to one with {git} push \
              <remote> {newest}:refs/heads/<branch>, and in a shallow clone, which does not note \
              that, run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> \

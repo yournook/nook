@@ -3,7 +3,7 @@
   Projects           ││ Into      main                                                           │                   2
                      ││                                                                          │────────────────────
 ▌ 1 app              ││ nook writes into it:                                                     │━━━━━━━━━━━━━━━ 5h ━┓
-▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ new logger in the… ┃
+▌   ?6  ▸4  ·1  ✓2   ││   Checked by nook:                                                       │ new logger in the… ┃
                      ││                                                                          │heck passed         ┃
                      ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │✓Gates -You ·PR ━━━━┛
                      ││   - approved: nothing needed a person                                    │

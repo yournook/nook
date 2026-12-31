@@ -53,7 +53,7 @@ fn all_refs_of_a_run_are_one_signal_and_a_setting_is_its_own() {
     assert_eq!(
         about_refs,
         "2 branches or tags changed while the task ran, probably by you or another program, \
-         because Nook heard of nothing that the agent ran to do this: refs/heads/a, \
+         because nook heard of nothing that the agent ran to do this: refs/heads/a, \
          refs/tags/b"
     );
 }

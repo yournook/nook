@@ -4,7 +4,7 @@
   │ By you:                                                                  │
   │   2f3c5a7 Say what is wrong in one line (Ada)                            │
   │   3f3c5a7 Take the test back in (Ada)                                    │
-  │ Nook cannot tell by whom:                                                │
+  │ nook cannot tell by whom:                                                │
   │   4f3c5a7 Name the file in the error (Ada)                               │
   │   5f3c5a7 Remove what nobody calls (Ada)                                 │
   │   and 2 older                                                            │

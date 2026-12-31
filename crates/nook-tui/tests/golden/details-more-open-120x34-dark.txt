@@ -19,7 +19,7 @@
     ┃│ ▸ Last message                             │ │                                                             │┃
     ┃│ What the agent did  1 refused, 147 others  │ │                                                             │┃
     ┃│   ✗ Command  git push                      │ │                                                             │┃
-    ┃│   The rule "git push" of Nook forbids `gi… │ │                                                             │┃
+    ┃│   The rule "git push" of nook forbids `gi… │ │                                                             │┃
     ┃│   Every operation                      148 │ │                                                             │┃
     ┃│ History  stopped 2 times                   │ │                                                             │┃
     ┃│   Every stop and start                     │ │                                                             │┃

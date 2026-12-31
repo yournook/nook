@@ -1,6 +1,6 @@
-# How the agents behave for Nook
+# How the agents behave for nook
 
-Nook will ask its daemon before each operation of an agent, turn on the sandbox
+nook will ask its daemon before each operation of an agent, turn on the sandbox
 that an agent brings along, and read the usage limits of an agent. All of it
 rests on how Claude Code, Codex, and OpenCode behave. This document records what
 was found for #309, so that #315, #318, #321, #331, #338, #339, and #300 can be
@@ -78,18 +78,18 @@ a hook sees only the command line.
 
 | | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 | OpenCode 1.19.6 |
 | --- | --- | --- | --- | --- |
-| Can Nook resume it | Yes | Yes | Yes, if it checks the record first | From the same directory only |
-| The ID | Nook chooses it: `--session-id <uuid>` | Codex chooses it: `thread.started` of `--json`, or `session_id` of a hook | Nook chooses it: `-s ses_<anything>` | OpenCode chooses it: `sessionID` of `--format json` |
+| Can nook resume it | Yes | Yes | Yes, if it checks the record first | From the same directory only |
+| The ID | nook chooses it: `--session-id <uuid>` | Codex chooses it: `thread.started` of `--json`, or `session_id` of a hook | nook chooses it: `-s ses_<anything>` | OpenCode chooses it: `sessionID` of `--format json` |
 | Resume | `--resume <ID>` | `codex exec <options> resume <ID> -- "<prompt>"` | `run --standalone -s <ID>` | `run -s <ID>` |
 | Started without a terminal, continued with one, and the other way round | Yes, both | Yes, both | Yes, both | Not tried |
 | Killed while a command ran | Remembers | Remembers | Remembers | Remembers |
 | The record | One file, removed 30 days after its last change | One file, never removed as far as was found | In a database, never removed as far as was found | In a database, never removed as far as was found |
 | The record is gone | Ends at once, exit code 1 | Ends at once, exit code 1 | **Starts a new conversation without a word, exit code 0** | Ends at once, exit code 1 |
-| Nook can see that before the start | Yes, from the file | Yes, from the file | Yes, with `session export <ID>` | Not tried |
+| nook can see that before the start | Yes, from the file | Yes, from the file | Yes, with `session export <ID>` | Not tried |
 | Resumed from another directory | Works, in the new directory | Works, in the old directory | Works, in the old directory | Hangs |
 
 Sections 1.6, 2.6, 3.5, and 4.6 have the details, and what each agent must be
-given again. No agent keeps the hooks of Nook from the earlier run.
+given again. No agent keeps the hooks of nook from the earlier run.
 
 ## 1. Claude Code
 
@@ -103,14 +103,14 @@ given again. No agent keeps the hooks of Nook from the earlier run.
 - **With two `--settings` flags, only the last one counts.** A hook in the first
   file did not run, and the hook in the second did. **tried**:
   `claude --print --restricted --settings a.json --settings b.json -- "Run the Bash command: echo two"`.
-  So Nook cannot add a second `--settings` next to one that the user put in
+  So nook cannot add a second `--settings` next to one that the user put in
   `args`. It has to read the user's file or JSON, add its hooks, and pass one.
 - `--settings` with a path that does not exist stops Claude Code at once:
   `Error: Settings file not found: /no/such/settings.json`, exit code 1. **tried**.
 - `--plugin-dir <path>` and the environment variable `CLAUDE_CODE_PLUGIN_DIRS`
   load a plugin for one run, and a plugin can bring hooks. Orca uses the
   variable (Orca `src/shared/shell/launch/agents/claude-shell-function.ts:29-47`).
-  **source**. Not tried as a way for Nook.
+  **source**. Not tried as a way for nook.
 - `--safe-mode` and `--bare` turn off hooks from settings files. **docs** (the
   help of `claude`). `nook` already uses `--safe-mode` to ask for the usage.
 
@@ -130,7 +130,7 @@ mode". The whole file is ignored, with its hooks. Each case had a hook on
 | text that is not JSON | **ran** |
 | `"sandbox": {"enabled": "yes"}` | Claude Code did not start: `Error: sandbox required but unavailable: the settings passed with --settings or the SDK's settings option configure the sandbox but failed validation, so none of them apply (sandbox.enabled: Expected boolean, but received string).` |
 
-So one wrong value turns all hooks off without a word. Nook must check the
+So one wrong value turns all hooks off without a word. nook must check the
 settings it writes, and must not rely on a hook having run. #322 says when it did
 not.
 
@@ -187,7 +187,7 @@ the stream was `["Task","Bash","Edit","Glob","Grep","Read","WebSearch","Write"]`
 
 `Bash` is not the only tool that runs a command line of the shell. The `command`
 of `Monitor` runs like one of `Bash`, inside the sandbox if there is one.
-**tried**, with 2.1.356. So Nook takes the call of a tool that it does not know for
+**tried**, with 2.1.356. So nook takes the call of a tool that it does not know for
 a command if its input has a text `command`, unless the tool is one of an MCP
 server.
 
@@ -285,7 +285,7 @@ clean environment (`env -i HOME=... USER=... PATH=...`), with
 - `permissionDecision: "allow"` is not the only way to give permissions. A
   `PermissionRequest` hook can answer `{"decision": {"behavior": "allow"}}`.
   Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
-  **source**. Nook must not register for `PermissionRequest` with an answer.
+  **source**. nook must not register for `PermissionRequest` with an answer.
 
 `--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
 working directory run even when `--allowedTools` does not name them. **tried**:
@@ -324,7 +324,7 @@ reason on stderr whenever it is not sure, and never print half a JSON object.
   **tried**. The answer is saved in `~/.claude.json` under `projects`, with
   `hasTrustDialogAccepted`. A folder with its own `.git` inside a trusted folder
   still asked. No worktree under `~/.nook/worktrees` was trusted on this Mac, so
-  a conversation in a new worktree of Nook asks every time. `--print` skips the
+  a conversation in a new worktree of nook asks every time. `--print` skips the
   question (the help of `claude`).
 
 ### 1.6 The session and its ID
@@ -339,7 +339,7 @@ reason on stderr whenever it is not sure, and never print half a JSON object.
   `claude_code_version`. **tried**.
 - `--include-hook-events` adds `system/hook_started` and `system/hook_response`
   events to the stream: `{"subtype": "hook_response", "hook_name": "SessionStart:startup", "exit_code": 0, "outcome": "success", "stdout": "", "stderr": "", ...}`.
-  **tried**. Nook can see from these whether its hook ran.
+  **tried**. nook can see from these whether its hook ran.
 - `--no-session-persistence` keeps the transcript out of `~/.claude/projects`,
   but the subagents of the run still left their `.meta.json` files there.
   **tried**.
@@ -357,7 +357,7 @@ claude --print ... --session-id <ID> -- "Remember the word quince. ..."
 claude --print ... --resume <ID> -- "Which word? ..."        # quince
 ```
 
-- What Nook adds today can stay in front of the user's `args`, with `--resume <ID>`
+- What nook adds today can stay in front of the user's `args`, with `--resume <ID>`
   where a first run has `--session-id <ID>`. **tried**:
   `claude --settings <file> --resume <ID> --print --restricted --tools Read,Bash --permission-mode acceptEdits --allowedTools 'Bash(echo *)' -- "<prompt>"`.
 - **Every option has to be given again.** Without `--settings`, a resumed session
@@ -387,10 +387,10 @@ After an interruption. **tried**, with the fake server:
   After `SIGTERM` (exit code 143) it got `This command was cut off: it was killed while Claude Code was shutting down ...`.
 - Killed 0.15 s and 0.3 s after the start, there was no record, and `--resume` ended
   as for an unknown ID. After 0.6 s there was one. So a run that was stopped at its
-  very start cannot be resumed, although Nook knows its ID.
+  very start cannot be resumed, although nook knows its ID.
 - While the first run still worked, a second `--resume` of the same ID was not
   refused. Afterwards the messages of the second one were missing from the
-  conversation. Nook must not resume a run that has not ended.
+  conversation. nook must not resume a run that has not ended.
 
 #### The record
 
@@ -406,11 +406,11 @@ After an interruption. **tried**, with the fake server:
 - About 5 s after the start of a session, Claude Code removes the old records of
   **all** projects. Sessions that ended earlier removed nothing. **tried**, with
   `--debug-file`.
-- With `--restricted`, as in the template of Nook, a run removes nothing:
+- With `--restricted`, as in the template of nook, a run removes nothing:
   `Skipping retention cleanup: userSettings source is disabled (--setting-sources) and no enabled source provides cleanupPeriodDays.`
   But the user's own sessions do, also in other projects. **tried**.
 - With `cleanupPeriodDays` in `--settings`, a restricted run did remove records, by
-  that number. So Nook must never add this key: it is about the records of all
+  that number. So nook must never add this key: it is about the records of all
   projects. **tried**.
 - A record of 40 days that was resumed stayed, because the resume changed the file
   before the removal. The one next to it was gone. **tried**.
@@ -433,7 +433,7 @@ What a resume does when something is wrong. **tried**:
 | Resumed from another worktree or another directory | Resumed. The commands run in the new directory, and the old file is continued. |
 | Started with the login of a plan, resumed with an API key | Resumed. The docs know a refusal, `This session was started with <sign-in>, ...`, and `--allow-account-switch` against it. It did not appear here. |
 
-So **Nook can see before the start that a record is gone.** It has the path from
+So **nook can see before the start that a record is gone.** It has the path from
 the hook of the last run. A record is there if that file can be read and has a line
 of the type `user` or `assistant`. That finds every case of the table in which
 nothing is remembered. What it does not find, or finds wrongly:
@@ -443,7 +443,7 @@ nothing is remembered. What it does not find, or finds wrongly:
   `SessionStart`.
 - A record without its first half.
 - A file that was moved to another project. Claude Code would find it by its ID,
-  and Nook would say that it is gone.
+  and nook would say that it is gone.
 
 Waiting for the agent to end is not enough either: it does not show a record
 without messages.
@@ -459,7 +459,7 @@ removal after 30 days with and without `--restricted`.
 #### The tokens of a resumed conversation
 
 The first request of a resumed conversation has all of it again. **tried**, with
-the login, on copies of the transcripts of three finished tasks of Nook
+the login, on copies of the transcripts of three finished tasks of nook
 (`claude-opus-5-6`, 2.1.356). Each got the same small correction in the state in
 which the task had ended: simplify the one doc comment of the change that is
 hardest to understand. The new conversations got the text of the task and the
@@ -552,13 +552,13 @@ claude --print --restricted --strict-mcp-config --tools Read,Glob,Grep,Edit,Writ
 - A stream that reaches a limit was not seen. A limit cannot be reached on
   purpose. So the order of these events at a limit is **not found**.
 - With `--print`, the process can stay after the agent has stopped at a limit, as
-  long as a command runs that the agent started in the background. A run of Nook on
+  long as a command runs that the agent started in the background. A run of nook on
   2026-12-26 went on for ten minutes in this way, until a person ended it. This is
-  what that person saw. It was not repeated in a trial. So Nook reads the end of the
+  what that person saw. It was not repeated in a trial. So nook reads the end of the
   transcript while the agent runs, and stops an agent whose record ends at the same
   limit twice, 10 seconds apart.
 - A hook `StopFailure` with the matcher `rate_limit` fires when a turn ends at a
-  limit. **docs** (hooks). Not tried, so Nook does not rely on it.
+  limit. **docs** (hooks). Not tried, so nook does not rely on it.
 - The input of a `statusLine` command has `rate_limits.five_hour` and
   `rate_limits.seven_day`, each `{"used_percentage": 23.5, "resets_at": 1738425600}`,
   only for plans of claude.ai. **docs** (https://code.claude.com/docs/en/statusline).
@@ -588,7 +588,7 @@ claude --print --restricted --strict-mcp-config --tools Read,Glob,Grep,Edit,Writ
 
 Settings: `"sandbox": {"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false}`.
 A script, `probe.sh`, ran once through Bash. The working directory was a linked
-worktree of a repository, as in Nook. **tried**, with
+worktree of a repository, as in nook. **tried**, with
 `claude --print --restricted --model haiku --tools Bash --permission-mode acceptEdits --allowedTools 'Bash(./probe.sh)' --settings <file> -- "Run exactly this Bash command once: ./probe.sh ..."`.
 The same script outside Claude Code could do everything in the table.
 
@@ -682,7 +682,7 @@ On macOS the sandbox needed nothing installed.
 `~/.claude/settings.json` had the same SHA-1 before and after all these runs.
 **tried**. Claude Code itself rewrites `~/.claude.json` on every start, also
 without hooks, and adds transcripts under `~/.claude/projects`. Those are not
-changes that Nook makes.
+changes that nook makes.
 
 ### 1.11 More than one login
 
@@ -696,13 +696,13 @@ With Claude Code 2.1.358, on macOS. **tried**.
 - A conversation cannot go on with another login. `--resume` ends with exit code 1 and
   `Failed to resume session: This session was started with another account ...`.
   The flag `--allow-account-switch` permits it, but sends the history of one account
-  with the other. Nook must not use it.
+  with the other. nook must not use it.
 
 ### 1.12 The lead of a project
 
 A lead is `claude` with the `interactive_args` of the person, in their clone, and with this besides:
 
-- `--append-system-prompt <a few lines on the commands of Nook>`.
+- `--append-system-prompt <a few lines on the commands of nook>`.
 - `--session-id <ID>` for a new conversation, or `--resume <ID>`, as in section 1.6.
 - `--settings <file>` with the settings that the person gave in `--settings`, and rules in
   `permissions.ask` such as `Bash(*nook* task approve *)`. `ASKS_BEFORE` in `crates/nook-core/src/run/lead.rs`
@@ -719,12 +719,12 @@ A lead is `claude` with the `interactive_args` of the person, in their clone, an
 - It does not hold for a command that `bash -c '...'`, a script, or another program runs. Such a rule
   "isn't a security boundary".
 - `auto`: such a rule falls back to a question. `bypassPermissions`: "Explicit ask rules ... still
-  prompt". `dontAsk`: "denies calls matching your explicit `ask` rules". So Nook takes every mode but
+  prompt". `dontAsk`: "denies calls matching your explicit `ask` rules". So nook takes every mode but
   `dontAsk` as one that asks. With `--print` nobody can answer.
 - A mod that the person has installed can answer a question in their place.
 
 **Not tried:** all of this with the real program and a login. Not found is also since which version
-`bypassPermissions` asks. Nook reads the mode only from `--permission-mode` and `--settings`: with
+`bypassPermissions` asks. nook reads the mode only from `--permission-mode` and `--settings`: with
 `dontAsk` in a settings file of the person, or chosen while the program runs, Claude Code itself denies the
 command.
 
@@ -756,14 +756,14 @@ codex exec --json \
   the fixed text `/<session-flags>/config.toml`. **source**
   (`hooks/src/engine/discovery.rs:513`, `1164`).
 - Hooks come from every layer: `/etc/codex/`, `$CODEX_HOME/config.toml` and
-  `hooks.json`, a trusted project `.codex/`, and `-c`. Nook's hooks are added to
+  `hooks.json`, a trusted project `.codex/`, and `-c`. nook's hooks are added to
   the user's, not put in their place. **source** (`discovery.rs:156-250`).
 - An organization can set `allow_managed_hooks_only`. Then hooks from `-c` are
   dropped. **source** (`discovery.rs:142-151`).
 - `CODEX_HOME=<dir>` moves the whole home, the login included. A new one has no
   login. **tried**.
 - `codex exec` waits for stdin when it is not a terminal:
-  `Reading additional input from stdin. Close stdin to start the turn.` Nook must
+  `Reading additional input from stdin. Close stdin to start the turn.` nook must
   close stdin. **tried**.
 - The feature `hooks` is on by default (`codex features list`: `hooks stable true`).
   **tried**.
@@ -777,7 +777,7 @@ matcher = "^Bash$"          # a regular expression; none, "" or "*" match everyt
 type = "command"            # or "mcp_tool"
 command = "/abs/nook hook"
 timeout = 10                # seconds, default 600, at least 1
-statusMessage = "Asking Nook"
+statusMessage = "Asking nook"
 async = false               # an async hook cannot block
 onFailure = "block"         # "continue" is the default
 ```
@@ -793,7 +793,7 @@ onFailure = "block"         # "continue" is the default
   that asks the user to trust them. **source**
   (`tui/src/startup_hooks_review.rs:71-83`). Not tried.
 - `hooks.state` may come from the user's `config.toml` or from `-c`, and `-c`
-  wins. So Nook can pass the trust of its own hooks for one run, as in section
+  wins. So nook can pass the trust of its own hooks for one run, as in section
   2.1. **tried**: all seven hooks ran, with no file written and no flag that
   skips trust. Whether `-c` replaces everything that the file has there, or only
   the same keys, is **not found**.
@@ -870,7 +870,7 @@ A command. **tried**:
   with the whole command, then as `apply_patch` with `parent_tool_use_id` set to
   the call of the shell, plus `workspace_cwd` and `tool_target_is_remote`.
   **tried**.
-- No tool but `Bash` is known to report a command line of the shell. Nook takes a
+- No tool but `Bash` is known to report a command line of the shell. nook takes a
   new one for a command in the same way as for Claude Code (section 1.2).
 - Not reported to `PreToolUse`: `write_stdin`, which sends input to a command
   that is running, the `wait` of code mode, and `web_search`. **source**
@@ -885,7 +885,7 @@ A command. **tried**:
 - `PermissionRequest` comes when Codex would ask a person, such as for
   `"sandbox_permissions": "require_escalated"`. The answer
   `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}`
-  let the command run outside the sandbox. **tried**. Nook must not answer it with
+  let the command run outside the sandbox. **tried**. nook must not answer it with
   `allow`.
 
 ### 2.4 What a hook can answer, and when it fails
@@ -913,7 +913,7 @@ A command. **tried**:
 - `onFailure = "block"` is refused for `SessionEnd`, `PreModelRequest`,
   `PostModelRequest`, and async hooks. **source** (`discovery.rs:699-715`).
 
-So, unlike what #331 assumed, Nook does not have to answer "no" before a time
+So, unlike what #331 assumed, nook does not have to answer "no" before a time
 limit runs out. With `onFailure = "block"`, a timeout blocks.
 
 ### 2.5 Interactive sessions
@@ -948,7 +948,7 @@ limit runs out. With `onFailure = "block"`, a timeout blocks.
 
 With codex-cli 0.180.0. "Tried" means macOS here.
 
-- **The ID cannot be chosen.** `codex exec --help` has no option for it. Nook reads
+- **The ID cannot be chosen.** `codex exec --help` has no option for it. nook reads
   it from `thread.started`, which needs `--json`, or as `session_id` from the hook
   `SessionStart`, which needs the trust of the user (section 2.2). **tried**.
 - `thread.started` comes before the record is written. Killed right after it, the ID
@@ -997,13 +997,13 @@ The record is the file of the transcript above. The databases next to it, such a
   experimental feature, `local_thread_store_compression`, off by default, turns files
   that are older than 7 days into `.jsonl.zst`. **source**
   (`rollout/src/compression.rs:387`, `features/src/lib.rs:1757`).
-- **Nook can see before the start that a record is gone:** the file at the
+- **nook can see before the start that a record is gone:** the file at the
   `transcript_path` of the last run is there, and its first line has the type
   `session_meta` and the ID. That finds every case of the table in which the resume
   fails, also an archived one, whose file is moved to `archived_sessions/`. With the
   compression turned on, the name ends in `.zst`. A record can still be removed between
   the check and the start, but then Codex ends at once and says why. So the check is a
-  help and not a need, as long as Nook makes sure that the ID is a UUID.
+  help and not a need, as long as nook makes sure that the ID is a UUID.
 
 **Tried on Linux**, with the same results: the resume, an unknown ID, an ID that is no
 UUID, another directory, `SIGKILL` while a command ran, a terminal in both directions,
@@ -1159,7 +1159,7 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
   user's bash and profile on this Mac, `bash -lc /usr/bin/true` took 335 ms
   (median of 10, at most 527 ms), and `/bin/sh -lc /usr/bin/true` 18 ms.
   **tried**, outside Codex. So the user's profile costs far more than the hook
-  itself. Nook cannot choose the shell in the configuration of the hook.
+  itself. nook cannot choose the shell in the configuration of the hook.
 - Matching hooks of one event run in parallel, and the tool waits for all of
   them. **source** (`hooks/src/engine/dispatcher.rs:169-170`).
 
@@ -1168,7 +1168,7 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
 A lead with Codex is `codex` with the `interactive_args` of the person and nothing else. **docs**
 (learn.chatgpt.com/docs/agent-configuration/rules, read on 2026-12-30): a `prefix_rule` with the decision
 `prompt` always asks before a command. But rules are only read from `~/.codex/rules` and from
-`.codex/rules` of a trusted repository, and no option gives one for a single session. Nook writes to
+`.codex/rules` of a trusted repository, and no option gives one for a single session. nook writes to
 neither, so the daemon refuses the decisions of the person from such a lead.
 
 It is the same for OpenCode. **docs** (opencode.ai/docs/permissions, read on 2026-12-30): `permission.bash`
@@ -1188,12 +1188,12 @@ TypeScript modules that run in its own process.
 | `OPENCODE_CONFIG=/path/file.json` | One more file, after the global one and before the project's | source `config.ts:415-418` |
 | `OPENCODE_CONFIG_DIR=/dir` | One more directory like `.opencode`, with `plugin(s)/*.{ts,js}` | tried; source `opencode/src/config/paths.ts:23-41` |
 | `OPENCODE_PERMISSION='<json>'` | Rules of permission, merged last | tried; source `config.ts:559-565` |
-| `--pure` | Loads no plugin at all, Nook's included | tried |
+| `--pure` | Loads no plugin at all, nook's included | tried |
 | `--config` | Does not exist | tried (`opencode --help`) |
 
 - A plugin in `OPENCODE_CONFIG_CONTENT`:
   `{"plugin": ["file:///abs/path/nook-plugin.js"], "permission": {...}}`. **tried**.
-- Lists are added together, and the last rule that matches wins. So Nook can add
+- Lists are added together, and the last rule that matches wins. So nook can add
   plugins and rules, but cannot take away those of the user. **source**
   (`config.ts:366`).
 - **The user's global plugins still load**, also with `OPENCODE_CONFIG_DIR`.
@@ -1233,7 +1233,7 @@ interface Hooks {
 ```json
 {"type":"tool_use","sessionID":"ses_...","part":{"type":"tool","tool":"bash","callID":"call_0",
  "state":{"status":"error","input":{"command":"echo BLOCKME","description":"x"},
-          "error":"Nook denied this operation: BLOCKME marker"}}}
+          "error":"nook denied this operation: BLOCKME marker"}}}
 ```
 
 - Changing `output.args` changes the call. **tried**.
@@ -1280,9 +1280,9 @@ Not seen by `tool.execute.before`:
 | the plugin file is missing | nothing is printed, the run goes on, exit code 0 (open) |
 | the plugin has a syntax error | nothing is printed, the run goes on (open) |
 
-So a guard that does not load is no guard. Nook needs a sign that its plugin is
+So a guard that does not load is no guard. nook needs a sign that its plugin is
 running, such as a call from the plugin to the daemon at its start, and must not
-go on without it. Nook also needs its own time limit inside the plugin.
+go on without it. nook also needs its own time limit inside the plugin.
 
 ### 3.4 Permissions
 
@@ -1322,7 +1322,7 @@ go on without it. Nook also needs its own time limit inside the plugin.
 - **Each `bash` call runs in a new process group of its own.** Killing the
   process group of OpenCode, with `SIGTERM` or `SIGKILL`, left the commands
   running, under process 1. **tried**, source (`opencode/src/tool/shell.ts:303-309`).
-  So Nook's way of stopping an agent (`docs/platform-behavior.md`, section 1)
+  So nook's way of stopping an agent (`docs/platform-behavior.md`, section 1)
   does not stop the tools of OpenCode.
 
 ### 3.6 The sandbox
@@ -1386,7 +1386,7 @@ with the same fake model server.
   of 1, `permission`, `plugin`, and `provider`, are still read and converted.
   **tried**, source (`core/src/config/normalize.ts:181-212`).
 - **A plugin entry `"-<id>"` removes that plugin, and `"-*"` removes all.** With
-  `"plugins": ["-*", "opencode.*", "<Nook's plugin directory>"]`, only Nook's
+  `"plugins": ["-*", "opencode.*", "<nook's plugin directory>"]`, only nook's
   plugin loaded, the built-in tools were still there, and blocking still worked.
   **tried**, source (`core/src/plugin/supervisor.ts:24-49`).
 - A local plugin must be a **directory**, with `index.js` or `index.ts`, or a
@@ -1450,7 +1450,7 @@ export default {
 
 **tried**, source (`core/src/tool/plugin/*.ts`).
 
-- No tool but `shell` is known to run a command line of the shell. Nook does not
+- No tool but `shell` is known to run a command line of the shell. nook does not
   take the `command` of an unknown tool for one, because it cannot tell the tools
   of MCP servers from others and could refuse something harmless.
 - The field is `path`, not `filePath`, and a relative path stays relative.
@@ -1519,7 +1519,7 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
   Without one, it starts a private `opencode serve --stdio --port 0` as its child.
   **tried**, source (`cli/src/services/server-connection.ts:27-66`).
 - **When it uses the background server, the client's configuration is not used,
-  so Nook's plugin does not run.** **tried**. So Nook must pass `--standalone`
+  so nook's plugin does not run.** **tried**. So nook must pass `--standalone`
   ("Run with a private server instead of the background service"), and #339 can
   refuse to start without it. `--server <url>` connects to a given server, and
   cannot be combined with `--standalone`.
@@ -1537,7 +1537,7 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
 ### 4.6 The session, the output, and the exit code
 
 - `-s ses_<anything>` makes a new session with that ID if there is none. An ID
-  that does not start with `ses` fails with exit code 1. **tried**. So Nook can
+  that does not start with `ses` fails with exit code 1. **tried**. So nook can
   choose the ID, and see "Resuming" below for what follows from it.
 - The plugin loads on the first request, so it did not see the `session.created`
   of the main session, only those of subagents. **tried**.
@@ -1560,9 +1560,9 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
   **tried**. So `--prompt` is also how the interactive program takes a first prompt.
 - **When the record is gone, the resume is a new conversation, with exit code 0 and
   without a word.** This was so for an unknown ID, a deleted database, a deleted
-  session, and a run that was killed 0.4 s after its start. **tried**. So Nook cannot
+  session, and a run that was killed 0.4 s after its start. **tried**. So nook cannot
   find out from the end of the agent.
-- **Nook can see it before the start:** `opencode session export <ID> --standalone`
+- **nook can see it before the start:** `opencode session export <ID> --standalone`
   has exit code 1 and `Session not found: <ID>` if there is none, from every directory.
   If there is one, it prints all of it, so throw stdout away. It took 0.36 to 0.48 s
   in five runs. `opencode session list` shows only the sessions of the current
@@ -1571,7 +1571,7 @@ exit code 0, and nothing on stdout or stderr. **tried**, source
 - After `SIGKILL` while a command ran, the next run still had the prompt and the call.
   **tried**.
 - **The commands of a resumed session run in the directory in which it started**, also
-  when `run` was started in another one. **tried**. So Nook must not resume a session
+  when `run` was started in another one. **tried**. So nook must not resume a session
   in another worktree.
 - The model can change on the way: with `ANTHROPIC_API_KEY` in the environment, the
   interactive program switched the session from the model of the configuration to one
@@ -1684,14 +1684,14 @@ model server.
   that was made with an empty `XDG_DATA_HOME` had no login later either, when the file was in
   sight again. **tried**.
 
-What Nook does with this: an account is a database of its own, named with `OPENCODE_DB`. A
+What nook does with this: an account is a database of its own, named with `OPENCODE_DB`. A
 run has `--standalone`, so that no server with another database takes it. A sign-in has it
 too, so that no server is left. It also gets an `XDG_DATA_HOME` of its own, which is empty, so
 that the account does not get the old logins of the user, and an `XDG_STATE_HOME` of its own.
 No agent starts with an account whose database is not there, because it would make one.
 
 The commands of the agent do not get the `OPENCODE_DB` of the account, so a server in the
-background that one starts has the database of the user. The plugin of Nook does this in
+background that one starts has the database of the user. The plugin of nook does this in
 `shell.create.before`. If the user has set the variable, the commands get that value.
 
 **Not tried:** that a change of `e.env` also counts for a command of the model, for which the same
@@ -1762,7 +1762,7 @@ These follow from the results above. They are not decisions of those issues.
   `-c` with the trust in the same run, OpenCode as `OPENCODE_CONFIG_CONTENT`. All
   three fit "arguments, the environment, or files under `~/.nook/`".
 - **#318** (asking the daemon, Claude Code).
-  - Merge Nook's hooks into the user's own `--settings` from `args`, because a
+  - Merge nook's hooks into the user's own `--settings` from `args`, because a
     second `--settings` replaces the first (section 1.1).
   - Use `"onFailure": "block"` and name `nook` by its absolute path (sections 1.4
     and 1.8).
@@ -1792,7 +1792,7 @@ These follow from the results above. They are not decisions of those issues.
   Hooks start through the user's login shell, which can cost hundreds of
   milliseconds (section 2.9). Close stdin of `codex exec` (section 2.1).
   #331 passes the hooks but not their trust: that question is for the user, so
-  Nook only computes the hash and says where to put it.
+  nook only computes the hash and says where to put it.
 - **#338** (the usage of Codex). `codex exec --json` has no limits. The
   transcript at `transcript_path` has `token_count` with `rate_limits`, and
   `codex app-server` has `account/rateLimits/read` (section 2.7).
@@ -1804,7 +1804,7 @@ These follow from the results above. They are not decisions of those issues.
   Without a login, only programs that answer as section 2.7 says were asked.
 - **#339** (OpenCode). Decide between 1.19.6 and 2.6.7 first: their plugins do
   not load in each other (section 4.2). In both, a plugin that does not load fails
-  open, and a hook that hangs needs Nook's own time limit (sections 3.3 and 4.3).
+  open, and a hook that hangs needs nook's own time limit (sections 3.3 and 4.3).
   In 1.19.6, killing the process group leaves the commands running (section 3.5).
   In 2.6.7, `--standalone` is needed, or the plugin does not run, and with it a
   kill stops everything (section 4.5). Set `OPENCODE_DISABLE_FREE_MODELS=1` so that
@@ -1815,7 +1815,7 @@ These follow from the results above. They are not decisions of those issues.
 - **#300** (usage limits of Claude Code). With the text output of the template,
   the output has only the text. The transcript has the limit in a form for
   programs with every output format (section 1.7), and every hook gets its path as
-  `transcript_path`. So Nook reads the end of the transcript after Claude Code has
+  `transcript_path`. So nook reads the end of the transcript after Claude Code has
   failed. The last message must be the error with
   `"apiError": "usage_limit_reached"`, `"status": "rejected"`, and `resetsAt`.
   `"error": "rate_limit"` alone is no proof, because it can also mean a short wait.
@@ -1833,7 +1833,7 @@ These follow from the results above. They are not decisions of those issues.
   - It cannot be resumed when the last run was stopped in its first moments, when 30
     days have passed since its last message, and with `--no-session-persistence` in the
     `args`. A user can have `--session-id`, `--resume`, or `--continue` in the `args`
-    too, which then collides with that of Nook.
+    too, which then collides with that of nook.
   - A retry needs a new ID. Resume only after the last run has ended.
   - A resume is not cheaper by itself. After more than an hour it reads the whole
     conversation again at the full price, and a new conversation needed far fewer
@@ -1841,10 +1841,10 @@ These follow from the results above. They are not decisions of those issues.
 - **#486** (resuming, Codex and OpenCode 2).
   - Codex can be resumed. Take the ID from `session_id` of the hook if the hooks are
     trusted, and otherwise from `thread.started`, which needs `--json` in the `args`. The
-    template of Nook does not have it. Without both, the ID is not known, and only a
+    template of nook does not have it. Without both, the ID is not known, and only a
     retry is left. Put `resume <ID>` after the options and in front of the `--`. Accept
     only a UUID as ID.
-  - OpenCode 2.6.7 can be resumed with `-s`, with an ID that Nook chooses. Nook can
+  - OpenCode 2.6.7 can be resumed with `-s`, with an ID that nook chooses. nook can
     rely on it only with `session export <ID> --standalone` before each resume, because a
     missing record is not reported.
 

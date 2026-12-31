@@ -34,7 +34,7 @@ const EXIT_CODES: &str = "\
 Exit codes:
   0  The task passed. Without --wait: the task was created. With --interactive:
      you left the session or it ended, whatever the result of the task.
-  1  Nook could not create the task or wait for it.
+  1  nook could not create the task or wait for it.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
   5  With --wait: the task ended in an error, or it was interrupted.
@@ -58,7 +58,7 @@ pub struct RunArgs {
     /// Start the task from the issue with this number on GitHub.
     ///
     /// Its title and its text become the prompt, as in the terminal UI. Its
-    /// comments are not read. Nook records the issue with the task and shows it, and
+    /// comments are not read. nook records the issue with the task and shows it, and
     /// the pull request closes it. A closed issue gives a warning. If the issue cannot
     /// be read, no task is created.
     ///
@@ -97,11 +97,11 @@ pub struct RunArgs {
     /// them in quotes, so that the shell does not expand them.
     #[arg(long, value_name = "PATTERN")]
     scope: Vec<PathPattern>,
-    /// The title of the pull request and of the commits that Nook makes, for the
+    /// The title of the pull request and of the commits that nook makes, for the
     /// people who read them [default: the first line of the prompt].
     ///
     /// The agent is not told about it. A later run of the task adds its number to
-    /// the commit, as in "Add a flag (run 2)". Each commit that Nook makes ends with
+    /// the commit, as in "Add a flag (run 2)". Each commit that nook makes ends with
     /// the number of the task, as in "Nook-Task: 12".
     #[arg(long, value_name = "TEXT")]
     title: Option<TaskTitle>,

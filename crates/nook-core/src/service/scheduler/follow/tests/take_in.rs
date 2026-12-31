@@ -249,7 +249,7 @@ async fn the_settings_of_the_run_can_turn_it_off_also_for_a_retry() {
 const CONFLICT: &str = "the last changes of main conflict in code";
 /// The agent here has no conversation that Nook knows. In `solve.rs` it has one, and is asked.
 const NOT_ASKED: &str = "; its agent could not be asked to solve that: the agent fake has no \
-                         `kind`, so Nook does not know how to resume it";
+                         `kind`, so nook does not know how to resume it";
 
 /// Task 1, whose change conflicts with a commit on GitHub. Returns that too.
 async fn in_conflict() -> (Fixture, String) {
@@ -926,7 +926,7 @@ async fn a_merge_that_only_the_index_lacks_ends_the_run_and_nobody_else_made_it(
     let task = fixture.run_while(in_the_way).await;
 
     assert_eq!(task.state, TaskState::Error);
-    let says = "a commit in the worktree would take back what Nook has merged into its branch";
+    let says = "a commit in the worktree would take back what nook has merged into its branch";
     assert!(task.reason.contains(says), "{}", task.reason);
     let own = task.commit.unwrap();
     assert!(fixture.parents(&fixture.head_of(1)).starts_with(&own));

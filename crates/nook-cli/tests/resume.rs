@@ -237,7 +237,7 @@ fn an_agent_without_a_kind_cannot_be_resumed() {
 
     let error = fixture.refused(&["task", "resume", "1"]);
 
-    let why = "the agent plain has no `kind`, so Nook does not know how to resume it";
+    let why = "the agent plain has no `kind`, so nook does not know how to resume it";
     assert!(error.contains(why), "{error}");
     assert_eq!(fixture.details(1)["cannot_resume"], why);
     let blank = stderr_of(&fixture.nook(&["task", "resume", "1", ""], 2));

@@ -6,13 +6,13 @@
  ┃│ Asked                                                                    │┃
  ┃│   Task number 22                                                  claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│ ▸ nook does not know for sure what stopped it  agent: exit code 1        │┃
  ┃│   Log of agent                                                           │┃
  ┃│ More                                                                     │┃
  ┃│   Logs                                                                   │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃╭─ Log of agent, standard output ──────────────────────────────────────────╮┃
- ┃│ Nook does not know for sure what stopped it: agent: exit code 1          │┃
+ ┃│ nook does not know for sure what stopped it: agent: exit code 1          │┃
  ┃│ the output in /logs/agent.stdout                                         │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃

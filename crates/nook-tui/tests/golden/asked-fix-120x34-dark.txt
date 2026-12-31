@@ -17,7 +17,7 @@
     ┃│   Logs                                     │ │ Merge origin/main.                                          │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ nook added after the prompt:                                │┃
-    ┃│                                            │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│                                            │ │ nook, which started you, adds this: nobody can answer you   │┃
     ┃│                                            │ │ while you work. If you found something outside this task    │┃
     ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
     ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃

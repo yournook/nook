@@ -93,7 +93,7 @@ fn a_retry_whose_conversation_is_gone_starts_a_new_one_without_asking() {
     assert_eq!(passed["runs"], 2);
     let said = fixture.agent.remembered();
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].starts_with("Nook retries task 1 by itself, "));
+    assert!(said[0].starts_with("nook retries task 1 by itself, "));
     for part in ["quince", "## Gates that did not pass", "> looked"] {
         assert!(said[0].contains(part), "{part}: {said:?}");
     }

@@ -236,7 +236,7 @@ fn assert_not_asked(output: &Output, reason: &str) {
     let stderr = stderr_of(output);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert_eq!(stdout_of(output), "");
-    let start = format!("Nook could not be asked whether this is allowed: {reason}");
+    let start = format!("nook could not be asked whether this is allowed: {reason}");
     assert!(stderr.starts_with(&start), "{stderr}");
     assert!(
         stderr.contains("Do not look for a way around it."),
@@ -341,13 +341,13 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
     for (at, ((line, rule, told), (_, refusal))) in forbidden.iter().zip(refused).enumerate() {
         let refusal = refusal.as_deref().expect("it should be refused");
         let start =
-            format!("Nothing of this ran, because the rule \"{rule}\" of Nook forbids `{told}`. ");
+            format!("Nothing of this ran, because the rule \"{rule}\" of nook forbids `{told}`. ");
         assert!(refusal.starts_with(&start), "{refusal}");
         assert!(!fixture.has(&format!("forbidden-{at}")), "{line}");
     }
     let push = refused[0].1.as_deref().unwrap_or_default();
     assert!(
-        push.ends_with("Nook pushes this branch after the checks passed.\n"),
+        push.ends_with("nook pushes this branch after the checks passed.\n"),
         "{push}"
     );
     assert!(
@@ -411,7 +411,7 @@ fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
         [false, true, true, true, true, false, false],
         "{results:?}"
     );
-    for (at, place) in [(1, "directory of Nook"), (4, "the Git directory")] {
+    for (at, place) in [(1, "directory of nook"), (4, "the Git directory")] {
         let refusal = results[at].1.as_deref().unwrap_or_default();
         assert!(refusal.starts_with("Nothing was changed"), "{refusal}");
         assert!(refusal.contains(place), "{refusal}");
@@ -509,7 +509,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     let log = &run["operations"]["log"];
     let file = log["file"].as_str().expect("the file is a path");
     let refusal = json!({
-        "reason": "Nothing of this ran, because the rule \"mkdir *\" of Nook forbids \
+        "reason": "Nothing of this ran, because the rule \"mkdir *\" of nook forbids \
                    `mkdir forbidden`. The test forbids it.",
         "instead": "Go on without it, and tell the user what is to be done.",
     });
@@ -559,7 +559,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
             format!("command {succeeded} true"),
             format!("edit {succeeded} /w/a"),
             "command refused mkdir forbidden (Nothing of this ran, because the rule \"mkdir *\" of \
-             Nook forbids `mkdir forbidden`. The test forbids it.)"
+             nook forbids `mkdir forbidden`. The test forbids it.)"
                 .to_owned(),
             format!("command {failed} exit 3"),
             format!("other {succeeded} mcp__db__add"),
@@ -632,17 +632,17 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
         let advice = match cli {
             Cli::ClaudeCode => String::new(),
             Cli::Codex => format!(
-                ". Codex runs the hooks of Nook only if you trust them: add the lines of \
+                ". Codex runs the hooks of nook only if you trust them: add the lines of \
                  {}/trust.toml to ~/.codex/config.toml",
                 files.display()
             ),
-            Cli::OpenCode => ". OpenCode did not load the plugin of Nook, or got no message: \
+            Cli::OpenCode => ". OpenCode did not load the plugin of nook, or got no message: \
                               check that `opencode --version` says 2, and look for \"plugin\" in \
                               ~/.local/share/opencode/log/opencode.log"
                 .to_owned(),
         };
         format!(
-            "{} never told Nook in run {run} that it had started, so Nook \
+            "{} never told nook in run {run} that it had started, so nook \
              does not know what it did and could not have refused anything{advice}",
             cli.kind().title()
         )
@@ -654,7 +654,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
     assert_eq!(task.reason, reason(1));
     assert_eq!(
         fixture.operations(&[]),
-        ["the agent told Nook about no operation"]
+        ["the agent told nook about no operation"]
     );
     fixture.nook(&["task", "approve", "1"], 0);
 
@@ -667,7 +667,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
     fixture.agent.will_call(&[make("third")]);
     fixture.nook(&["run", "--wait", "--agent", "plain", "do it"], 0);
     let error = fixture.refused(&["task", "log", "2", "--operations"]);
-    assert!(error.contains("has no `kind` that tells Nook"), "{error}");
+    assert!(error.contains("has no `kind` that tells nook"), "{error}");
 }
 
 fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
@@ -819,7 +819,7 @@ fn a_message_that_asks_nothing_never_blocks_the_agent(cli: Cli) {
         assert_eq!(stdout_of(&output), "");
         let stderr = stderr_of(&output);
         assert!(
-            stderr.contains("could not tell Nook what the agent did"),
+            stderr.contains("could not tell nook what the agent did"),
             "{stderr}"
         );
     }
@@ -896,7 +896,7 @@ fn nothing_happens_once_nook_is_gone(cli: Cli) {
     let why = match cli {
         Cli::ClaudeCode => "onFailure is \"block\"",
         Cli::Codex => "configured to block continuation on failure",
-        Cli::OpenCode => "Nook could not be asked whether this is allowed: spawn ",
+        Cli::OpenCode => "nook could not be asked whether this is allowed: spawn ",
     };
     assert!(refusal.contains(why), "{refusal}");
     assert!(!made.exists());
@@ -974,7 +974,7 @@ fn opencode_does_not_start_where_nook_could_not_stop_it_or_with_a_sandbox() {
 
     configure("sandbox = true\n");
     let error = fixture.refused(&["run", "do it"]);
-    let reason = "OpenCode has no sandbox that Nook can turn on";
+    let reason = "OpenCode has no sandbox that nook can turn on";
     assert!(error.contains(reason), "{error}");
     assert!(fixture.agent.results().is_err(), "the agent ran");
 }

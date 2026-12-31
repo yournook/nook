@@ -10,7 +10,7 @@ use nook_core::service::protocol::Request;
 use super::change::now;
 use crate::Here;
 
-/// Change what a task is asked before it starts, or add to what it is told when Nook starts it
+/// Change what a task is asked before it starts, or add to what it is told when nook starts it
 /// again by itself.
 ///
 /// Which of the two it is depends on the task, and the command says what it did:
@@ -19,13 +19,13 @@ use crate::Here;
 /// asked before. It keeps its place in the queue. For a task from an issue on GitHub, the issue
 /// stays as it is, and a later change of its text does not replace yours.
 ///
-/// A task that Nook retries by itself, see `[retry]` in nook.toml, gets PROMPT with its next
-/// retry, after what you asked for before. So does one that Nook resumes once the limit of its
+/// A task that nook retries by itself, see `[retry]` in nook.toml, gets PROMPT with its next
+/// retry, after what you asked for before. So does one that nook resumes once the limit of its
 /// plan is over. Neither starts earlier. If you resume, retry, or fix the task before that,
 /// PROMPT goes with that run instead.
 ///
 /// It is refused, and nothing changes, if the agent has started already. For a task that has
-/// stopped and that Nook does not start by itself, use `nook task resume --or-retry`.
+/// stopped and that nook does not start by itself, use `nook task resume --or-retry`.
 #[derive(Debug, Args)]
 pub struct PromptArgs {
     /// The ID of the task.

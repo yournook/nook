@@ -140,7 +140,7 @@ async fn a_merged_task_names_the_output_that_nook_keeps_and_closes_all_the_same(
         panic!("it was kept");
     };
     assert!(place.join("tool/.git").exists() && !temporary.exists());
-    let says = format!("Nook could not delete {}: it moved", place.display());
+    let says = format!("nook could not delete {}: it moved", place.display());
     assert!(reason.contains(&says), "{reason}");
     assert_eq!(fixture.local_branch(), None, "the branch goes as always");
 }

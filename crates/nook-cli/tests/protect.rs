@@ -118,7 +118,7 @@ fn a_changed_nook_toml_needs_review_without_any_rule() {
     let agent = FakeAgent::new().write("nook.toml", "max_parallel = 1\n");
     let (state, signals) = run(&agent, "");
     assert_eq!(state, "needs_review");
-    let reason = "it sets how Nook runs and checks tasks";
+    let reason = "it sets how nook runs and checks tasks";
     assert_eq!(signals, json!([signal("nook.toml", reason)]));
 }
 
@@ -134,7 +134,7 @@ fn an_agent_that_removes_the_rule_does_not_escape_it() {
         signals,
         json!([
             signal("docs/spec/a.md", "people approve specs"),
-            signal("nook.toml", "it sets how Nook runs and checks tasks"),
+            signal("nook.toml", "it sets how nook runs and checks tasks"),
         ])
     );
 }

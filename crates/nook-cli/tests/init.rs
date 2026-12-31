@@ -228,7 +228,7 @@ fn gates_once_committed(home: &TempHome, repo: &TestRepo) -> Vec<String> {
 
 const NO_GATE: &str =
     "It has no gate, so a person has to look at every task until you write one.\n";
-const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.\n";
+const ONLY_THE_TOP: &str = "nook looked only at the files in the top directory, not below it.\n";
 
 #[test]
 fn without_a_terminal_the_file_is_for_what_was_found() {
@@ -246,7 +246,7 @@ fn without_a_terminal_the_file_is_for_what_was_found() {
     let other = repo(&home, "other");
     other.write("api/Cargo.toml", "");
     let stdout = succeed(&init(&home, other.path(), &[]));
-    let about = format!("kind of project: none that Nook knows\n{ONLY_THE_TOP}{NO_GATE}");
+    let about = format!("kind of project: none that nook knows\n{ONLY_THE_TOP}{NO_GATE}");
     assert!(stdout.contains(&about), "{stdout}");
     assert_eq!(gates_once_committed(&home, &other), [""; 0]);
 }
@@ -257,14 +257,14 @@ fn a_preset_that_is_given_decides_in_place_of_what_was_found() {
     let rust = repo(&home, "rust");
     rust.write("Cargo.toml", "");
     let stdout = succeed(&init(&home, rust.path(), &["--preset", "none"]));
-    let about = format!("nook.toml\nkind of project: none that Nook knows\n{NO_GATE}Review it");
+    let about = format!("nook.toml\nkind of project: none that nook knows\n{NO_GATE}Review it");
     assert!(stdout.contains(&about), "{stdout}");
     assert_eq!(gates_once_committed(&home, &rust), [""; 0]);
 
     let other = repo(&home, "other");
     let both = ["--preset", "rust", "--preset", "none"];
     let stdout = succeed(&init(&home, other.path(), &both));
-    let kinds = "kind of project: Rust and none that Nook knows\nReview it";
+    let kinds = "kind of project: Rust and none that nook knows\nReview it";
     assert!(stdout.contains(kinds), "{stdout}");
     assert_eq!(
         gates_once_committed(&home, &other),
@@ -418,7 +418,7 @@ fn on_a_terminal_another_kind_can_be_chosen() {
     terminal.send(b"cobol\n");
     terminal.wait_for_text(LONG, "unknown kind of project \"cobol\"");
     terminal.send(b"none, Rust\n");
-    terminal.wait_for_text(LONG, "kind of project: none that Nook knows and Rust");
+    terminal.wait_for_text(LONG, "kind of project: none that nook knows and Rust");
     terminal.send(b"y\n");
 
     assert!(terminal.wait_for_exit(LONG).success());

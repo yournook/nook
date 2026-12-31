@@ -1,4 +1,4 @@
-# Nook reads this file from the default branch, never from a working tree.
+# nook reads this file from the default branch, never from a working tree.
 # Changes take effect once they are committed there.
 #
 # Settings for every project go into ~/.nook/nook.toml, in the same format. Where
@@ -65,20 +65,20 @@
 # rules in ~/.nook/nook.toml apply as well.
 {risk}
 
-# Nook pushes a task that passed and opens its pull request on GitHub. With this, it
+# nook pushes a task that passed and opens its pull request on GitHub. With this, it
 # waits until you press `p` in the terminal UI or run `nook task pr <task-id>`. It is
 # off if this file or ~/.nook/nook.toml says so.
 # [pull_request]
 # auto = false
 
-# Nook reads the open issues on GitHub with this label once a minute, and starts a task
+# nook reads the open issues on GitHub with this label once a minute, and starts a task
 # from each that a member of the repository wrote, or that you agreed to with
 # `nook issue agree`. Without `sync`, only `nook issue sync` does so. Two more labels
 # make such a task urgent, or let it start after the others. `agent` is the name of the
 # [[agent]] for these tasks, from this file or ~/.nook/nook.toml. Without it, they get the
 # first one.
 #
-# With `write`, Nook writes the state of each task to the issue that it was made from, in
+# With `write`, nook writes the state of each task to the issue that it was made from, in
 # one comment that it changes. With `write_labels` as well, it sets the labels
 # "nook: running" and "nook: needs review". Each is off if one of the two files says so.
 # [github.issues]
@@ -90,7 +90,7 @@
 # write = true
 # write_labels = true
 
-# Nook runs a task again by itself if a gate failed ("check"), the agent failed ("agent"),
+# nook runs a task again by itself if a gate failed ("check"), the agent failed ("agent"),
 # or the agent ran out of time ("timeout"), at most `max` times for each task. It waits
 # before the first retry, and twice as long before each next one. If the same gate fails
 # twice in a row, it stops and leaves the task to you. Each retry costs another run of the
@@ -104,7 +104,7 @@ max = 1
 [worktree]
 # The branch that a new task starts from. Without this key, the default branch.
 # base = "develop"
-# Once the agent has ended, Nook merges that branch into the one of the task if it has
+# Once the agent has ended, nook merges that branch into the one of the task if it has
 # moved on GitHub, so the gates check what will be merged. If there is a conflict, it asks
 # the agent once to solve that. The setup does not run again. This turns all of it off.
 # take_in_base = false
@@ -115,7 +115,7 @@ max = 1
 # A shell command that runs in the worktree before it is removed, when the task is
 # dropped, merged, or cleaned. It is there to delete what the task has outside the
 # worktree, such as a database. If it fails or takes too long, the worktree is removed
-# all the same, and Nook tells you. It can run twice.
+# all the same, and nook tells you. It can run twice.
 {teardown}
 # teardown_timeout = "2m"
 # Files that Git does not track and that a task needs. Each worktree gets a copy, which
@@ -124,7 +124,7 @@ max = 1
 # Directories that all worktrees share through a link. A task can change what is in
 # them, for the other tasks and for you.
 # shared = ["data"]
-# Directories with output that the next run makes again. Nook removes them 1 hour after
+# Directories with output that the next run makes again. nook removes them 1 hour after
 # the last step of a task that passed, and 24 hours after that of one that failed or waits
 # for you. It leaves out what has a file that Git tracks or does not ignore. If one of them
 # is gone, the setup runs again before the next run.

@@ -46,7 +46,7 @@ fn a_recording_over_the_limit_is_an_error() {
 
     assert_eq!(
         result.unwrap_err().to_string(),
-        "the agent printed more than the 0 MiB that Nook records of a session"
+        "the agent printed more than the 0 MiB that nook records of a session"
     );
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     let mode = recording.file.metadata().unwrap().permissions().mode();

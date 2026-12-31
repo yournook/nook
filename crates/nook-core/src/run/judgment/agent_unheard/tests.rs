@@ -35,12 +35,12 @@ fn every_run_whose_agent_was_not_heard_is_a_signal_that_says_what_this_means() {
         [
             signal(
                 1,
-                "Claude Code never told Nook in run 1 that it had started, so Nook does not \
+                "Claude Code never told nook in run 1 that it had started, so nook does not \
                  know what it did and could not have refused anything"
             ),
             signal(
                 3,
-                "The Other Agent never told Nook in run 3 that it had started, so Nook does \
+                "The Other Agent never told nook in run 3 that it had started, so nook does \
                  not know what it did and could not have refused anything. Turn its hooks on"
             ),
         ]

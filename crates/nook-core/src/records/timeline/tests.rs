@@ -1321,7 +1321,7 @@ fn what_nook_wrote_is_not_shown_as_a_text_of_the_user() {
         if told.state() == TaskState::Preparing {
             told.fire(Trigger::PreparationSucceeded, "ready");
         }
-        told.prompted("whatever Nook made of it");
+        told.prompted("whatever nook made of it");
         told.started();
         told_in(told)
     };

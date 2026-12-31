@@ -32,7 +32,7 @@ If nothing of this changed, leave both as they are. Raise each one once, however
 UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
-For `0.1.0`, `PROTOCOL_VERSION` has been raised for everything up to #464. `VERSION` is 59, since Nook reads only databases of its own version. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
+For `0.1.0`, `PROTOCOL_VERSION` has been raised for everything up to #464. `VERSION` is 59, since nook reads only databases of its own version. Raise them again only if a format changed after that and you want to tell builds from `main` apart.
 
 ## Try the workflow
 
@@ -77,9 +77,9 @@ If something is wrong, delete the draft and the tag, repair it on `main`, and be
 
 ## Publish
 
-1. Publish the draft on GitHub as the latest release. From then on, [the command to install Nook](install.md) and `nook self update` get it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
+1. Publish the draft on GitHub as the latest release. From then on, [the command to install nook](install.md) and `nook self update` get it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
 2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are filled in from the files of the release. Then `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
-3. After the first release, take the note at the top of [Install Nook](install.md) out.
+3. After the first release, take the note at the top of [Install nook](install.md) out.
 
 ## When a new license appears
 

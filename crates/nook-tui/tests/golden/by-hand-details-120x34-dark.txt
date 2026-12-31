@@ -4,7 +4,7 @@
     ┃ ✓ Agent ─ ! Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
 ▌ 1 ┃ ! Stopped  2 commits by you · the check "test" was interrupted by the user                                   ┃
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃
-    ┃│ Asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
+    ┃│ Asked                                      │ │ nook does not know for sure what stopped it: the check      │┃
     ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
     ┃│ 2 commits by you                           │ │ running 3 tests                                             │┃
     ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
@@ -12,7 +12,7 @@
     ┃│ In the worktree                            │ │ test login_works ... ok                                     │┃
     ┃│   Not committed, so the gates cannot star… │ │                                                             │┃
     ┃│ Look at  ━━  1 of 1                        │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│ ▸ Nook does not know for sure what stoppe… │ │                                                             │┃
+    ┃│ ▸ nook does not know for sure what stoppe… │ │                                                             │┃
     ┃│   Log of test                              │ │                                                             │┃
     ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃

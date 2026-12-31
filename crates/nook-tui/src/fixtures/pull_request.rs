@@ -217,7 +217,7 @@ pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
         from_base: 0,
         title: "Use the new logger in the mailer".to_owned(),
         body: "Use the new logger in the mailer.\n\nKeep the messages as they are.\n\n\
-               Checked by Nook:\n\n\
+               Checked by nook:\n\n\
                - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
                - approved: nothing needed a person\n"
             .to_owned(),
@@ -253,7 +253,7 @@ pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
         panic!("the daemon was not asked");
     };
     let mut plan = plan(task.get(), None);
-    plan.body = "Checked by Nook:\n\n\
+    plan.body = "Checked by nook:\n\n\
                  - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
                  - approved: nothing needed a person\n\
                  - runs: 2\n\n\

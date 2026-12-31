@@ -43,7 +43,7 @@ impl Cli {
             Self::Codex => "codex",
             Self::OpenCode => "opencode",
         };
-        name.parse().expect("Nook knows the kind")
+        name.parse().expect("nook knows the kind")
     }
 
     /// The call that writes the file `path`.

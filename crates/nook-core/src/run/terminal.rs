@@ -222,7 +222,7 @@ impl Recording {
         let len = self.len + line.len() as u64;
         if len > self.limit {
             return Err(Error::other(format!(
-                "the agent printed more than the {} MiB that Nook records of a session",
+                "the agent printed more than the {} MiB that nook records of a session",
                 self.limit / (1024 * 1024)
             )));
         }

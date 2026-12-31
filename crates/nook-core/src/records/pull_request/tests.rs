@@ -154,7 +154,7 @@ fn only_what_the_user_added_to_an_issue_is_repeated() {
     assert_eq!(added_to(&issue, " Do it. "), "Do it.");
 }
 
-const NO_GATES: &str = "Checked by Nook:\n\n- gates: none\n- approved: nothing needed a person\n";
+const NO_GATES: &str = "Checked by nook:\n\n- gates: none\n- approved: nothing needed a person\n";
 
 /// What `cut` adds to the text.
 const CUT: &str = "- cut: what was asked is too long for a pull request, so a part is missing\n";
@@ -171,7 +171,7 @@ fn issue_52() -> Issue {
 /// Run `run`, for which a person wrote `prompt`.
 fn asked(run: u32, prompt: &str) -> AgentReport {
     AgentReport {
-        agent_prompt: Some(format!("/skill {prompt}\n\nWhat Nook adds.")),
+        agent_prompt: Some(format!("/skill {prompt}\n\nWhat nook adds.")),
         ..AgentReport::new(run, "fake".to_owned(), Some(prompt.to_owned()))
     }
 }
@@ -179,7 +179,7 @@ fn asked(run: u32, prompt: &str) -> AgentReport {
 fn fixed(run: u32) -> AgentReport {
     AgentReport {
         fix: vec![Fault::Closed],
-        ..asked(run, "Written by Nook, with a secret of a log")
+        ..asked(run, "Written by nook, with a secret of a log")
     }
 }
 
@@ -341,7 +341,7 @@ fn each_text_that_was_added_for_a_run_is_there_also_if_nook_began_it() {
         run: Some(run),
     };
     let by_itself = AgentReport::new(2, "fake".to_owned(), None);
-    let fix = ", with a prompt that Nook wrote to fix something in run 2";
+    let fix = ", with a prompt that nook wrote to fix something in run 2";
     for (second, says) in [(by_itself, ""), (fixed(2), fix)] {
         let mut details = described(2, vec![asked(1, "Do it."), second], None);
         details.asked = vec![part("Do it.", 1), part("b\n", 2), part("c", 2)];
@@ -356,7 +356,7 @@ fn each_text_that_was_added_for_a_run_is_there_also_if_nook_began_it() {
 
 #[test]
 fn the_prompt_of_a_fix_is_left_out_and_the_text_says_so() {
-    let fix = |fixes: &str| format!("with a prompt that Nook wrote to fix something in {fixes}\n");
+    let fix = |fixes: &str| format!("with a prompt that nook wrote to fix something in {fixes}\n");
     let once = body(2, vec![asked(1, "Do it."), fixed(2)], None);
     let prompt = block("Prompt of run 1", "Do it.");
     let says = fix("run 2");

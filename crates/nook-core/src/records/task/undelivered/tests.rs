@@ -242,7 +242,7 @@ fn only_what_the_user_wrote_for_a_run_is_new() {
     assert_left(&[ran(), retry("b"), drops(Waiting)], &["b"]);
     // It had no text, so it has the first prompt again.
     assert_left(&[ran(), retry("Fix it"), drops(Waiting)], &[]);
-    let fix = begins(Passed, Trigger::Fix, Some("Written by Nook"));
+    let fix = begins(Passed, Trigger::Fix, Some("Written by nook"));
     assert_left(&[ran(), fix, drops(Waiting)], &[]);
 }
 
@@ -351,7 +351,7 @@ fn an_agent_got_only_what_it_was_told() {
     assert_left(&[lost_a(), retry("b"), fails()], &[]);
     assert_left(&[lost_a(), resume(Some("Fix it")), fails()], &[]);
     // The text of a fix has everything that the user asked for.
-    let fix = begins(Failed, Trigger::Fix, Some("Written by Nook"));
+    let fix = begins(Failed, Trigger::Fix, Some("Written by nook"));
     assert_left(&[lost_a(), fix.clone(), fails()], &[]);
     let not_started = runs(vec![prompted(), step(Running, Trigger::AgentFailed)]);
     assert_left(&[lost_a(), fix, not_started], &["a"]);

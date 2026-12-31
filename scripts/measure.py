@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measures the size and the speed of Nook, so that two commits can be compared.
+"""Measures the size and the speed of nook, so that two commits can be compared.
 
     scripts/measure.py [--runs N] [--nook FILE] [--base COMMIT] [--json FILE] [GROUP ...]
 
@@ -22,7 +22,7 @@ median and the range of the runs. Without a GROUP it runs all but `mutants` and 
     ci        The last runs of CI for pull requests, from GitHub
 
 Needs Python 3.9, git, and cargo. `mutants` needs what scripts/mutants.sh needs, and `ci`
-needs `gh`. Nook runs with a HOME of its own, a fake agent, and a fake GitHub, so nothing
+needs `gh`. nook runs with a HOME of its own, a fake agent, and a fake GitHub, so nothing
 leaves the machine and ~/.nook is not touched. That HOME is in /tmp, or in $NOOK_TEST_TMP.
 Close other programs first: they make everything slower.
 

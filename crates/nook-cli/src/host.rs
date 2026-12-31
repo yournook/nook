@@ -66,7 +66,7 @@ pub fn connect(daemon: &Address) -> anyhow::Result<Connection> {
     }
     // The standard output may go to a file.
     eprint!(
-        "Nook is not installed on {host}. Install it there into ~/.local/bin, with the \
+        "nook is not installed on {host}. Install it there into ~/.local/bin, with the \
          install.sh of its releases? [y/N] "
     );
     io::stderr().flush()?;

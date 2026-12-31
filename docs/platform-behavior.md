@@ -1,6 +1,6 @@
-# Platform and Git behavior Nook relies on
+# Platform and Git behavior nook relies on
 
-Nook relies on how macOS, Linux, and Git behave. This document records the
+nook relies on how macOS, Linux, and Git behave. This document records the
 experiments that check those assumptions, what they found on each platform, and
 the decision each result leads to. Sections 1 to 6 are for Phase 1 (#40), and
 sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 and
@@ -11,7 +11,7 @@ measured by hand. Section 22 is about a daemon that dies while it starts a step.
 
 The programs that made these measurements are in the history of this repository, in
 `crates/nook-platform-experiments` at the commit `da9d3d28`. The tests of `nook` check
-what Nook does with the results.
+what nook does with the results.
 
 ## Versions
 
@@ -210,10 +210,10 @@ operations, and varies a lot between Linux runs of the same code: from 20% to
   named.
 - Serializing the operations with one lock per project removes every error.
 - **Only the entry needs the lock, not the files.** Writing the files can hang, because of a filter such
-  as Git LFS, a hook, or a network disk. So Nook runs `git worktree add --lock --no-checkout` under the
+  as Git LFS, a hook, or a network disk. So nook runs `git worktree add --lock --no-checkout` under the
   lock, and then, without it, what Git would do next: `git reset --hard`, removing the file `locked`,
   and the hook `post-checkout`. 480 worktrees made in this way, 16 at a time and with removals of
-  others meanwhile, gave no error (macOS, Git 2.55.0). All of it runs in a process group that Nook can
+  others meanwhile, gave no error (macOS, Git 2.55.0). All of it runs in a process group that nook can
   stop: after a minute under the lock, after an hour for the files, or when you stop the task.
 
 ## 6. Refs shared with worktrees (#34)
@@ -339,7 +339,7 @@ does, is killed with `SIGKILL`.
 
 **Decision for #87.** A crash of the daemon ends most agents, but not all
 processes. The next daemon stops what is left in the same two steps as in
-section 8. The process group ID that Nook records is enough to find both. Whether they are still those
+section 8. The process group ID that nook records is enough to find both. Whether they are still those
 of the step needs a proof, and the agent that led them has often ended by then. See
 [section 22](#22-a-daemon-that-dies-while-it-starts-a-step).
 
@@ -436,11 +436,11 @@ settings of the developer, it used both.
 **Decisions for #87.**
 
 - Exit code 0 continues with Verifying, as #87 says. All three ways in which a
-  user leaves Claude Code give 0, so Nook cannot tell "finished" from "left".
-- When Nook itself ends the session, the reason of Nook decides, and the exit
+  user leaves Claude Code give 0, so nook cannot tell "finished" from "left".
+- When nook itself ends the session, the reason of nook decides, and the exit
   code is ignored. It can be 0.
 - Send `SIGTERM` and wait before `SIGKILL`, so that Claude Code can stop its
-  commands. After `SIGKILL`, a command can be left that Nook cannot find by group
+  commands. After `SIGKILL`, a command can be left that nook cannot find by group
   or session.
 - Nothing is needed for trust if the user has trusted the repository. If not, the
   question appears in the session, and a refusal ends the task as Error.
@@ -546,10 +546,10 @@ macOS 26.7.4. The Linux part runs in CI.
 A process that moves to another group or session cannot be found through the group of
 its step. So each step inherits the write end of a pipe, and so does everything that it
 starts, whatever its group, session, or parent. Nobody writes to the pipe. When the group
-has been stopped, Nook reads the pipe:
+has been stopped, nook reads the pipe:
 
 - At its end, no process has the write end, so nothing is left.
-- Otherwise something still runs. Nook looks for the processes that have the write end,
+- Otherwise something still runs. nook looks for the processes that have the write end,
   and reads the pipe once more afterwards. If it is at its end by then, the process was
   only on its way out, and nothing is said.
 
@@ -563,18 +563,18 @@ their own.
 | macOS | `lsof -F pfti` lists the open files of all processes, each with its type and the number of its file. The pipe is a named one, of the type `FIFO`, see below. `ps` has the commands. |
 | Linux | Both ends of a pipe are links to the same name in `/proc/<pid>/fd`, such as `pipe:[4026]`. The command is in `/proc/<pid>/cmdline`. |
 
-Neither shows the files of a process of another user, unless Nook runs as root. Then
-Nook says that something runs that it could not find. `lsof` gets 20 seconds, because it
+Neither shows the files of a process of another user, unless nook runs as root. Then
+nook says that something runs that it could not find. `lsof` gets 20 seconds, because it
 can hang on a network drive that does not answer.
 
 **The mark of the pipe** is what tells it from the others: `pipe:[4026]` on Linux, and `fifo:[<number>]`
-on macOS. Nook records it with the process group, so that the next daemon knows the processes of the
+on macOS. nook records it with the process group, so that the next daemon knows the processes of the
 step too ([section 22](#22-a-daemon-that-dies-while-it-starts-a-step)). macOS has no such mark for a pipe without a
 name. `lsof` shows only a value made from its address in memory, which another pipe can get later.
-So the pipe is a named one there. Nook makes it as `~/.nook/trace.pipe`, opens both ends, and deletes
+So the pipe is a named one there. nook makes it as `~/.nook/trace.pipe`, opens both ends, and deletes
 the name at once. The `TMPDIR` of the daemon would not do: it was that of whoever started the daemon, which can be
-an agent, and then it goes with the task of that agent. If the pipe cannot be made, as on a full disk, Nook takes a pipe without a name, and the step runs all
-the same. What it leaves is then something that Nook could not find.
+an agent, and then it goes with the task of that agent. If the pipe cannot be made, as on a full disk, nook takes a pipe without a name, and the step runs all
+the same. What it leaves is then something that nook could not find.
 
 **What is not noticed.**
 
@@ -586,16 +586,16 @@ the same. What it leaves is then something that Nook could not find.
 
 **Decisions.**
 
-- Accept that a program that closes every descriptor is not noticed. To find it, Nook would
+- Accept that a program that closes every descriptor is not noticed. To find it, nook would
   have to list all processes again and again while a step runs and follow who started
   whom, and it would still miss one whose parent ended in between. The pipe never names a
   process that does not belong to the step.
-- Have no setting for programs that may stay. Nook only says what runs. It does not
+- Have no setting for programs that may stay. nook only says what runs. It does not
   stop it, and the state of the task stays the same, so there is nothing to allow.
 
 ## 17. What a task leaves on the disk (#482)
 
-Measured by hand on 2026-12-25 with a debug build of Nook at `97e581e8`. There is no test
+Measured by hand on 2026-12-25 with a debug build of nook at `97e581e8`. There is no test
 for this. Sections 17 to 21 belong together. #497, #498, and #499 build on them.
 
 | | macOS | Linux |
@@ -616,7 +616,7 @@ Each kind of project had a home, a daemon, and an empty cache of its own, as in
 line to a source file. A `[[protect]]` rule made each task wait for a decision. The projects
 were small: a command with 5 dependencies for Rust, React with Vite, Vitest, and ESLint for
 TypeScript, a new Rails application with one scaffold, a FastAPI application with pytest,
-Ruff, and mypy, and a Go server with chi and testify. "Nook" is this repository with its own
+Ruff, and mypy, and a Go server with chi and testify. "nook" is this repository with its own
 gates, on macOS only.
 
 ```sh
@@ -628,7 +628,7 @@ du -sk <worktree>/<directory>
 
 | | After the setup, macOS | After the gates, macOS | After the setup, Linux | After the gates, Linux | What takes the space |
 | --- | --- | --- | --- | --- | --- |
-| Nook | 24 | 4276 | not tried | not tried | `target/`: 4253, of which `incremental/` is 2683 |
+| nook | 24 | 4276 | not tried | not tried | `target/`: 4253, of which `incremental/` is 2683 |
 | Rust | 0 | 173 | 0 | 216 | `target/` |
 | TypeScript, npm | 99 | 99 | 130 | 131 | `node_modules/`; `dist/` has 0.2 |
 | Python, uv | 99 | 124 | 112 | 127 | `.venv/`: 98 and 119; `.mypy_cache/`: 25 and 7 |
@@ -637,7 +637,7 @@ du -sk <worktree>/<directory>
 
 - **After the approval, every worktree had the same size as after the gates.** Nothing goes
   away until the worktree does.
-- Four more rounds of changes, Clippy, and a build of the tests left the `target/` of Nook at
+- Four more rounds of changes, Clippy, and a build of the tests left the `target/` of nook at
   4267 MB. The 9 GB that #482 names did not come back in this way. What made them is not known.
 - The logs of a task had less than 0.4 MB.
 
@@ -646,7 +646,7 @@ The size is after the first task:
 
 | | macOS | Linux |
 | --- | --- | --- |
-| Cargo | `~/.cargo`: 23 MB, for Nook 172 MB | 24 MB |
+| Cargo | `~/.cargo`: 23 MB, for nook 172 MB | 24 MB |
 | npm | `~/.npm`: 274 MB | 160 MB |
 | uv | `~/.cache/uv`: 108 MB | 123 MB |
 | RubyGems, Bundler | `$GEM_HOME`: 97 MB, `~/.bundle`: 31 MB | 216 MB, 31 MB |
@@ -661,7 +661,7 @@ read before and after:
 
 | Removed on macOS | `du -sk` | Came free |
 | --- | --- | --- |
-| `target/` of Nook, 28,725 files | 4267 MB | 4205 MB |
+| `target/` of nook, 28,725 files | 4267 MB | 4205 MB |
 | `target/` of the Rust project | 172 MB | 172 MB |
 | `node_modules/` of npm 11.21.3 | 96 MB | 98 MB |
 | `node_modules/` of pnpm 12.6.0 | 97 MB | **2 MB** |
@@ -675,13 +675,13 @@ nothing.
 
 - Without removing anything, macOS says how much only one file has, with `getattrlist` and
   `ATTR_CMNEXT_PRIVATESIZE`. The sums fit the table within 2 MB. The exception is the `target/`
-  of Nook, where the sum was 4095 MB before the four more rounds. Files in it probably share
+  of nook, where the sum was 4095 MB before the four more rounds. Files in it probably share
   space with each other.
-- `du -sk` took 0.06 to 0.09 s in 7 runs for a `target/` of Nook with 19,211 files and
+- `du -sk` took 0.06 to 0.09 s in 7 runs for a `target/` of nook with 19,211 files and
   directories, which were in the cache of the system.
-- `rm -rf` took 8.8 s for the `target/` of Nook and at most 1.0 s for each of the others, in
+- `rm -rf` took 8.8 s for the `target/` of nook and at most 1.0 s for each of the others, in
   one run each, while other builds ran.
-- Building the `target/` of Nook again for its gates took 67, 84, and 90 s, against 12, 13,
+- Building the `target/` of nook again for its gates took 67, 84, and 90 s, against 12, 13,
   and 16 s with it after a small change. Other builds kept the load of the 10 cores between 30
   and 88, so a quiet machine is faster.
 
@@ -694,16 +694,16 @@ branch and the logs were still there, as they should be. This stayed too:
 | The Python of Xcode | `~/Library/Caches/com.apple.python/<path of the worktree>` | 4.7 MB for each task |
 | uv | `$TMPDIR/uv-<hash>.lock` | an empty file for each worktree |
 
-Nook set no `TMPDIR` when this was measured, so all tasks and all other programs of the user
+nook set no `TMPDIR` when this was measured, so all tasks and all other programs of the user
 shared one, and nothing in it said which task made it. Since #497, each task has its own.
 
-**What Nook's own agents left.** This is the Mac on which Nook develops Nook, looked at and not
+**What nook's own agents left.** This is the Mac on which nook develops nook, looked at and not
 changed:
 
 - Claude Code gives the commands in its sandbox one `TMPDIR` for all of its sessions,
-  `/tmp/claude-<uid>`. It had 158 directories of tasks of Nook, together 5.6 MB, and 1 of these
-  worktrees still existed. It also had 80 directories `nk*` of tests of Nook.
-- In 3 transcripts, among those of 171 worktrees of Nook tasks, the agent had built with
+  `/tmp/claude-<uid>`. It had 158 directories of tasks of nook, together 5.6 MB, and 1 of these
+  worktrees still existed. It also had 80 directories `nk*` of tests of nook.
+- In 3 transcripts, among those of 171 worktrees of nook tasks, the agent had built with
   `cargo --target-dir` in `/tmp/claude-<uid>`. Such a directory can be as large as the `target/`
   in the worktree, and nothing in it says whose it is. The two that they named were gone by
   now, so their size is not known.
@@ -715,10 +715,10 @@ changed:
 **Decisions.**
 
 - #497 gives each task a directory for temporary files, sets `TMPDIR` to it in every step, and
-  removes it with the worktree. Only then can Nook prove what is its own. The sandbox of
+  removes it with the worktree. Only then can nook prove what is its own. The sandbox of
   Claude Code still replaces `TMPDIR` for its commands, so what an agent builds there stays
   out of reach.
-- A size that Nook shows is what `du` counts, so the text says "up to". The sum of the private
+- A size that nook shows is what `du` counts, so the text says "up to". The sum of the private
   sizes would be exact, but it needs `unsafe` code, which this workspace forbids.
 
 ## 18. Which directories can go before the worktree (#482)
@@ -736,7 +736,7 @@ Measured like section 17. A task waited for a decision. The directory was remove
 
 `git status` was empty after each removal, and the branch pointed to the same commit.
 
-The reason is that Nook runs the setup only once for a worktree. A recheck, a retry, a fix, a
+The reason is that nook runs the setup only once for a worktree. A recheck, a retry, a fix, a
 conversation, or an update in the same worktree [does not run it
 again](task-model.md#what-the-setup-made). `nook task retry` did not help either: the agent
 ran, and the same gates failed. So a removed `node_modules/` turns a task that waits for a
@@ -762,19 +762,19 @@ PDM, and `vendor/bundle` were not tried with a recheck.
   `dist/` and `tmp/` are committed in some projects.
 - Leave out `log/` and `storage/` of Rails. They can be made again, but they were smaller than
   0.1 MB, and `storage/` can have uploads.
-- Remove what only the setup makes again only if Nook also runs the setup before the next run
-  in that worktree. #497 does so after every removal, if there is a setup, because Nook cannot
+- Remove what only the setup makes again only if nook also runs the setup before the next run
+  in that worktree. #497 does so after every removal, if there is a setup, because nook cannot
   know what the setup made.
 - Keep a directory with a `.git` anywhere below it, a file or a directory. Git says nothing
   about a repository inside a directory that it ignores, so #497 looks for it in every
   directory before it moves the output out. On macOS, this took 0.18 to 0.58 s for
-  `target/debug` of Nook, with 2,553 directories and 44,222 files, and 0.21 to 0.53 s for 6,001
+  `target/debug` of nook, with 2,553 directories and 44,222 files, and 0.21 to 0.53 s for 6,001
   directories and 48,000 files that were made to look like a `node_modules/`. These are 7 and
   14 runs of a debug build, with the directories in the cache of the system, while other
   programs ran. Not tried on Linux, or with directories that are not in the cache. Deleting
   the same `target/` takes seconds (section 17).
 - A build that clones a repository into its output, as `FetchContent` of CMake does, is
-  therefore not removed before the worktree. The tests of Nook had one in `target/` as well,
+  therefore not removed before the worktree. The tests of nook had one in `target/` as well,
   and now keep it under another name.
 
 ## 19. Processes that outlive their task (#482)
@@ -784,7 +784,7 @@ pid,ppid,pgid,rss,command` was read after the gates, after `nook task approve`, 
 `nook task drop`, and after `nook daemon stop`. The gates that `nook init` writes left no process in
 any of the five projects, on macOS and Linux.
 
-| Started by a gate | After the gate | Named by Nook (section 16) | After the worktree was removed | Memory |
+| Started by a gate | After the gate | Named by nook (section 16) | After the worktree was removed | Memory |
 | --- | --- | --- | --- | --- |
 | a server with `&`, or with `nohup` and `&` | stopped with its group | | | |
 | a server with `setsid` | runs | yes | runs, also after the daemon stopped | 55 MB |
@@ -804,7 +804,7 @@ tried.
 | `NOOK_WORKTREE` in its environment, which every step gets | `ps -Eww -p <pid>`; found for dmypy and Nx, not for RuboCop, which writes over it | `/proc/<pid>/environ`, tried with a `sleep` |
 | Its working directory is the worktree | `lsof -a -u <uid> -d cwd -Fpn`; found for all three, also after the worktree was removed; 0.6 s in one run | the link `/proc/<pid>/cwd`, which ends in ` (deleted)` once the worktree is gone; a few ms |
 
-The working directory alone does not prove that Nook started the process. A shell that a person
+The working directory alone does not prove that nook started the process. A shell that a person
 opened in the worktree has the same one.
 
 **Decision for #497 and #498.** A process belongs to a task if a step named it when it ended and it
@@ -825,7 +825,7 @@ So #497 keeps this directory, with its mark, while a process of the task goes on
 processes cannot be listed. By default, the server of `sccache` ends after 10 minutes without
 work, and the daemon of Gradle after 3 hours. #498 removes the directory after that.
 
-A step can also leave something that Nook could not find (section 16), or that an older version
+A step can also leave something that nook could not find (section 16), or that an older version
 recorded without its start. Then no look can say that it has ended, whatever later steps name. So
 #544 keeps the directory until the computer starts again. Each step records the ID of the boot
 before it starts, so the records of the task say in which boot something unknown was left.
@@ -847,10 +847,10 @@ directory of the task has no place, Git removes it where it is, as before.
 To delete 50,000 files took about 3 s on APFS. So once Git has forgotten the worktree, it moves to
 `<task>.gone/<number>` next to the directory of the task, and the task is closed. What is there is
 deleted right after that, without the lock of the project, or by the next daemon if this one is
-killed. Whoever needs room on the disk waits for that before Nook takes output from other tasks.
+killed. Whoever needs room on the disk waits for that before nook takes output from other tasks.
 
 A file with the flag `uchg` on macOS cannot be deleted, but the directories above it can be
-moved. A container can leave a directory of another user, which is the same on Linux. So Nook looks
+moved. A container can leave a directory of another user, which is the same on Linux. So nook looks
 for both first. If it finds one, the worktree stays in `.nook-left-<number>` and is deleted before the
 task is closed, so that the answer can name what is left, and each look tries that again. If Git removed the
 worktree where it was and the daemon is killed then, the rest is still at the path of the
@@ -934,7 +934,7 @@ the system and 50 times for a program, while other builds ran.
   build reads most of its files again and again. So available is
   `memory.max - (memory.current - inactive_file - active_file)`.
 
-**What a build needs.** Clippy and the build of the tests of Nook, with changes in three crates,
+**What a build needs.** Clippy and the build of the tests of nook, with changes in three crates,
 used up to 2.8 GB in 10 processes at the same time. This is the sum of `rss` in `ps`, which counts
 shared memory more than once.
 
@@ -942,12 +942,12 @@ shared memory more than once.
 
 - Read the disk with `rustix::fs::statvfs`, and on macOS with `rustix::fs::statfs`, for the
   directory of the worktrees, for the temporary directory, and for the repository. It costs so
-  little that Nook can read it whenever it looks at the queue.
+  little that nook can read it whenever it looks at the queue.
 - On macOS, run `/usr/sbin/sysctl` for the memory, because calling `sysctlbyname` needs
   `unsafe` code. On Linux, use the lower one of `MemAvailable` and what is left of the limit of the
   group.
 - Keep 5 GB free by default. That is a little more than the largest `target` in section 17, 4.3 GB,
-  and Nook looks again before each start. 10 GB would keep a laptop with a small disk from working
+  and nook looks again before each start. 10 GB would keep a laptop with a small disk from working
   at all. On macOS, the limit is reached too early rather than too late, as above.
 - On macOS, only level 4 is short memory. Level 2 lasted for minutes while the builds went on, so a
   machine that builds all day would stand still, also if only a level 2 that lasts counted.
@@ -956,7 +956,7 @@ shared memory more than once.
 
 ## 21. `fseventsd` and worktrees (#482)
 
-While Nook was developed with Nook, `fseventsd` of macOS once used about 58 GB of memory. It
+While nook was developed with nook, `fseventsd` of macOS once used about 58 GB of memory. It
 writes down every change of a file and tells the programs that watch directories.
 
 A script made a repository with 200 files. For 25 s it did nothing, for 25 s it added and
@@ -979,7 +979,7 @@ top -l 1 -stats pid,mem,cmprs,time,command | grep fseventsd
 - **Creating and removing 2908 worktrees did not make it grow.** Neither did the builds that
   ran at the same time: over the 18 minutes of section 20, its `rss` was between 5.3 and 7.3 MB.
 - It costs CPU. `fseventsd` was busy for more than two thirds of the time while worktrees came and went.
-- A report that macOS wrote by itself agrees. On 2026-12-21, while Nook was developed,
+- A report that macOS wrote by itself agrees. On 2026-12-21, while nook was developed,
   `fseventsd` had at most 9.0 MB in 21 hours
   (`/Library/Logs/DiagnosticReports/fseventsd_2026-12-21-224131_*.diag`, `Footprint`).
 
@@ -990,7 +990,7 @@ are not the cause. What the cause was stays open. The `fseventsd` that runs now 
 is a program that watches directories and stops reading, so that `fseventsd` has to keep its
 changes. That was not tried, because it could make a service of the system grow.
 
-**Decision.** Nook does nothing about `fseventsd`. It does not watch directories itself, and it
+**Decision.** nook does nothing about `fseventsd`. It does not watch directories itself, and it
 never stops a process of the system.
 
 ## 22. A daemon that dies while it starts a step
@@ -1009,7 +1009,7 @@ of sockets, and the process has its end as its standard input until then. If the
 the group could not be recorded, the process reads the end of the input and exits. The command then
 never ran.
 
-So a recorded group does not say that its command ran. For an agent, Nook records that on its own,
+So a recorded group does not say that its command ran. For an agent, nook records that on its own,
 once the command runs. What you wrote for an agent that never ran is for the next one.
 
 **What the command sees of it.** Nothing, on either system. `exec` keeps the process ID, the group,
@@ -1043,7 +1043,7 @@ than 0.1 ms more than one without a name.
 
 **Why `nook` waits and not the process that `fork` made.** That one still has every file of the
 daemon, such as its lock and the sockets of other steps, so a daemon that dies would not be noticed.
-It may call only few functions, and Nook could make it wait only with `unsafe` code. A shell that
+It may call only few functions, and nook could make it wait only with `unsafe` code. A shell that
 waits would change variables such as `SHLVL`, and a missing command would be an exit code.
 
 **The program** has to be that of the daemon. While tasks run, an update or a rollback can put
@@ -1075,7 +1075,7 @@ command never ran. So this is an error of the task and not a gate or a setup tha
 
 **The next daemon stops a group only with a proof** that it is still that of the step. A record can be
 old, above all that of a teardown: it can have ended long ago while the worktree stayed, and another
-program can have the ID of its group, such as a shell that you opened in the worktree. So Nook records
+program can have the ID of its group, such as a shell that you opened in the worktree. So nook records
 when the process that leads the group of a step started, while that still waits. It stays the same after
 `exec`. The time of the record would not do, because the clock can be set. One of these proves the group:
 
@@ -1090,7 +1090,7 @@ when the process that leads the group of a step started, while that still waits.
 
 **If another process has the ID of the leader,** which its start tells, the group is gone for certain. The
 system gives out the ID again only once nothing is left in the group and in the session. So nothing of the
-step runs there, and Nook says nothing about it.
+step runs there, and nook says nothing about it.
 
 **Without a proof either way,** nothing is stopped, and the task lists the processes of the group under `still ran
 afterwards`. They are recorded without their start, so the record never makes a later daemon take them for those of
@@ -1099,36 +1099,36 @@ starts again. This happens if the leader has ended, and what is left hides its e
 pipe. It also happens if the system did not say when the leader started. If the system does not answer in time, that is
 another case, see [below](#a-busy-machine-after-a-crash).
 
-**Nook asks the same questions before it starts an agent by itself,** for an automatic retry and for each resume after
+**nook asks the same questions before it starts an agent by itself,** for an automatic retry and for each resume after
 a usage limit. It could have failed to stop the last run, or the daemon was killed while it stopped everything. So it
 looks for the last recorded group of the task, but stops nothing. A group that is proven to be gone does not count,
 whatever has its ID now. If nobody knows, something may still run. The start then waits, and `nook status` says why.
-After a resume whose agent never ran, Nook tries again. A recorded group alone does not say that the agent ran, because
+After a resume whose agent never ran, nook tries again. A recorded group alone does not say that the agent ran, because
 its command can still have been waiting.
 
 **Right before each signal, the group is proven again,** with one new list of the processes. To ask `lsof` who has the
 pipe open can take seconds, and so does the wait between SIGTERM and SIGKILL. The group can end meanwhile, and a
 shell of yours can get its ID. It is enough that one process that was in the group when it was proven is still in it,
 with the same ID and start. If none is, the group gets no signal, and what runs there is only listed. If the list fails,
-there is no signal either, but Nook keeps what it knew and tries again. If a list does not prove a group that was proven
+there is no signal either, but nook keeps what it knew and tries again. If a list does not prove a group that was proven
 before, all questions are asked again as long as there is time: the processes can have been replaced by others of the
 step, which a list on macOS does not show. A group that is still there when the time is over is
 listed as one of the task, and is stopped before the worktree goes.
 
 **A signal can end what proved the group,** such as its leader, and leave a process that ignores SIGTERM. Before the
-signal, Nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
+signal, nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
 is not given out again within 5 seconds, so whatever is seen in the group in that time is of the step and proves it. It does not
 matter which question found it, and whether the system says when it started. What counts is the moment right after the list that had it, however
 long the looks at single processes and the rest of the answer take. From that moment on, the 5 seconds count anew, as they do from right before SIGKILL, and a start that was
 said proves the group for good. So the list that SIGKILL needs is often enough by itself. It comes when the time to end is over, or right after a late SIGTERM.
 
-Until then, Nook looks at the groups that got SIGTERM every half second, and asks for the start of each process that it does not know yet. That
+Until then, nook looks at the groups that got SIGTERM every half second, and asks for the start of each process that it does not know yet. That
 begins once all groups have their SIGTERM, and keeps them certain if there is more time to end than 5 seconds. If the start of the daemon is
 over before SIGKILL could be sent, the next look of the same daemon goes on in the same way.
 
 What remains is a process that goes on if nothing else proves it, such as the pipe. It is listed without its start. There are three cases:
 
-- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last list that had one of its processes, Nook got no
+- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last list that had one of its processes, nook got no
   new list of what is in it. The system did not say it, or a daemon that starts had to record the end of other tasks first.
 - The daemon ended between SIGTERM and SIGKILL. The next one knows only what was recorded when the step started.
 - Whatever proved the group ended by itself before SIGTERM, and nobody had time to ask when the process started.
@@ -1161,8 +1161,8 @@ a person would look at nothing for that time.
 
 **Git, while it makes the diff for a gate,** has neither the environment nor a leader that is Git. The
 leader is a shell that only waits. It ignores the signal that asks the group to end, as a filter can. Once
-Git has ended, Nook gives the filters that are left 5 seconds, and only then lets the shell end. If the
-daemon is gone, the shell stays, so the next daemon can prove the group. Once Nook has begun to stop the
+Git has ended, nook gives the filters that are left 5 seconds, and only then lets the shell end. If the
+daemon is gone, the shell stays, so the next daemon can prove the group. Once nook has begun to stop the
 group, no other Git starts in it. That one would have missed the signal, and the stop would wait for it.
 
 **A teardown that was running already** at the crash is looked for too, although its task was over before it
@@ -1171,7 +1171,7 @@ began. It runs again when the worktree is removed the next time.
 ### A busy machine after a crash
 
 Tests: those of `system/left/group.rs`,
-`run/recovery/unsaid.rs`, and `service/scheduler/look_again.rs` in `crates/nook-core/src` are about what Nook does with the answers.
+`run/recovery/unsaid.rs`, and `service/scheduler/look_again.rs` in `crates/nook-core/src` are about what nook does with the answers.
 
 **On macOS, a list of all processes with their arguments is slow while many programs start,** as builds and tests do. The load of
 the processor alone does nothing to it. Median times in seconds on macOS 26.7.4 with about 900 processes, while so many loops started
@@ -1188,7 +1188,7 @@ the processor alone does nothing to it. Median times in seconds on macOS 26.7.4 
 On a runner of GitHub with 3 cores and 25 loops, the first two took up to 2.3 and 3.2 seconds. Linux reads `/proc`, where this does not
 happen.
 
-**So Nook asks for less.** It lists only the ID, the group, and the state of each process, and `getsid` says at once whether one is in the
+**So nook asks for less.** It lists only the ID, the group, and the state of each process, and `getsid` says at once whether one is in the
 session of the leader of a recorded group. Only for those in the group or the session, and for whatever has the ID of a leader now, `ps` is asked for the start, the arguments, and the
 environment, one process at a time and 8 beside each other. With several IDs, `ps` reads the arguments of all processes and picks afterwards.
 Nothing is lost by this: a process that left the group but not the session is found by its session, and an ID that was given out again by
@@ -1196,15 +1196,15 @@ the start of the process that has it.
 
 **No answer is not an end.** If a process is there and `ps` says nothing of it, or nobody has looked at it in time, it counts as
 running. If one ends after the list, also after `ps` has said all of it, it can have started another one. So the group does not count as
-empty then, and Nook lists again. Of an agent, whose jobs can have groups of their own, it takes two empty lists.
+empty then, and nook lists again. Of an agent, whose jobs can have groups of their own, it takes two empty lists.
 
 **No group waits long for another one.** A build can have hundreds of processes, and at 0.2 seconds each, 8 at a time, a look at 250 of
-them takes more than 6 seconds. So the groups take turns. For each, Nook first looks at what can prove it: its leader, and then what was
+them takes more than 6 seconds. So the groups take turns. For each, nook first looks at what can prove it: its leader, and then what was
 in it when it was proven before. Before a signal, it looks at nothing else, and stops as soon as each group has its proof. After 2
-seconds without an answer about one process, Nook goes on without it. What was said when the time is over counts, and the rest counts as
-not said. The next look begins with the processes at which Nook has looked least often. The proof for a signal is never older than 5 seconds.
+seconds without an answer about one process, nook goes on without it. What was said when the time is over counts, and the rest counts as
+not said. The next look begins with the processes at which nook has looked least often. The proof for a signal is never older than 5 seconds.
 
-**Only an answer that proves the group adds to what can prove it later.** If `ps` says nothing of a process that proved the group, Nook
+**Only an answer that proves the group adds to what can prove it later.** If `ps` says nothing of a process that proved the group, nook
 still knows its start and asks again. What else is in the group then gets no signal because of that, and is recorded without its start, so
 that nobody takes it for a process of the task. Only in the first seconds after a signal, [no other proof is
 needed](#22-a-daemon-that-dies-while-it-starts-a-step).
@@ -1223,14 +1223,14 @@ at the latest. If everything was said at the start and what was proven has ended
   at any moment. If it is proven later, it is stopped. The record stays, and so do the temporary files until the computer starts again.
   Without the start of its leader, such a group is not looked at again: the environment of the task would also fit its next step.
   If this daemon ends before that, the next one does not look for the group again, because its record says that it was left running.
-- **If you stop a waiting task,** it ends after the look that is going on or the next one. If nobody could say what runs of it, that is recorded, and Nook
+- **If you stop a waiting task,** it ends after the look that is going on or the next one. If nobody could say what runs of it, that is recorded, and nook
   looks at the group again until the 5 minutes are over, like at that of a teardown.
 - **A process that is proven and does not end** is looked at again in the same way, and gets both signals each time.
 - **What the system refuses for good** is no reason to look again. On Linux, that is the environment and the files of a process of another user.
 - **No signal is sent without a proof,** at any look. What an earlier daemon recorded without a start is still never taken for the task.
   A second look is something else: it asks for the group that the step recorded, with the start of its leader, as the first one did.
 
-**Before Nook starts an agent by itself,** it asks in the same way for up to 5 seconds. If there is no answer, the start waits, and Nook tries
+**Before nook starts an agent by itself,** it asks in the same way for up to 5 seconds. If there is no answer, the start waits, and nook tries
 again at least once a minute for as long as the start is planned.
 
 **The log of the daemon** says how long each of these questions took if that was a second or more, and whether it was given up then.

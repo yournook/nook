@@ -5,7 +5,7 @@ use nook_protocol::event::{FileChange, Signal, SignalKind, Subject};
 use super::Facts;
 
 /// Protected without any rule: later tasks are judged by what it says.
-const CONFIG_FILE: (&str, &str) = ("nook.toml", "it sets how Nook runs and checks tasks");
+const CONFIG_FILE: (&str, &str) = ("nook.toml", "it sets how nook runs and checks tasks");
 
 /// Protected without any rule, in every directory: with it, a commit can have something
 /// else than the files that the checks ran on.

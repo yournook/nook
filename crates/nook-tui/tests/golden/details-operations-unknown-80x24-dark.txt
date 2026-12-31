@@ -6,7 +6,7 @@
  ┃│ Asked                                                                    │┃
  ┃│   Fix it                                                          claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ○ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│ ○ nook does not know for sure what stopped it  agent: exit code 1        │┃
  ┃│   Log of agent                                                           │┃
  ┃│ What the agent did  not known                                            │┃
  ┃│ ▸ Not known, it has no kind                                              │┃

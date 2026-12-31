@@ -188,7 +188,7 @@ fn pull_request(title: &str) -> PullRequest {
 }
 
 fn says(id: u64, state: &str) -> String {
-    format!("**Nook, task {id}:** {state}")
+    format!("**nook, task {id}:** {state}")
 }
 
 fn waits(id: u64, state: &str, need: &str) -> String {

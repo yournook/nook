@@ -1,4 +1,4 @@
-# Develop Nook with Nook
+# Develop nook with nook
 
 For a project of your own, read [The first task in your own project](first-task.md). This page takes a change to this repository from an issue to a merged pull request. You can do it in [the terminal UI](terminal-ui.md), which `nook` opens in your clone, or with commands, and change between them at any time. The [nook.toml](../nook.toml) has the agent, the gates, and the rules.
 
@@ -19,17 +19,17 @@ For a project of your own, read [The first task in your own project](first-task.
 
 4. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
 
-The [nook.toml](../nook.toml) also turns on [one automatic retry](resume.md#automatic-retries), the [removal of the build output](security-model.md#what-nook-protects) of tasks that nobody uses, and the [tasks from the label `nook`](terminal-ui/issues.md#tasks-from-a-label), whose [state Nook writes into the issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue). A task needs about 10 GB while it builds, and 3 of them run at once. So ask for more free space than the default before a task starts, with `min_free_disk = "12GB"` in your own `~/.nook/nook.toml`.
+The [nook.toml](../nook.toml) also turns on [one automatic retry](resume.md#automatic-retries), the [removal of the build output](security-model.md#what-nook-protects) of tasks that nobody uses, and the [tasks from the label `nook`](terminal-ui/issues.md#tasks-from-a-label), whose [state nook writes into the issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue). A task needs about 10 GB while it builds, and 3 of them run at once. So ask for more free space than the default before a task starts, with `min_free_disk = "12GB"` in your own `~/.nook/nook.toml`.
 
 The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again. Do the same before you install another build from `main`: between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date.
 
 ## Run a task
 
-1. Update your local `main`. Nook fetches nothing: a task starts from the local branch and uses the `nook.toml` that is committed there.
-2. Start the task, in one of the two ways below. Name the files that you expect to change as the scope. Nook names the branch after the issue.
+1. Update your local `main`. nook fetches nothing: a task starts from the local branch and uses the `nook.toml` that is committed there.
+2. Start the task, in one of the two ways below. Name the files that you expect to change as the scope. nook names the branch after the issue.
 3. Follow the task on the board, or with `nook status <task-id>`.
 
-A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it. The commit that Nook makes gets the title of the task as its subject.
+A change does not write a changelog, so do not add a `CHANGELOG.md`. The subject of each commit says what changed for a user, because the notes of a release are written from it. The commit that nook makes gets the title of the task as its subject.
 
 ### From the terminal UI
 
@@ -47,9 +47,9 @@ nook run --issue 123 \
 
 Read the issue on GitHub first. [Its title and text](terminal-ui/issues.md) become the prompt, followed by what you write in the command, which you can leave out. The agent cannot read GitHub, so add what else it needs, such as a comment of the issue. `--branch` gives the branch another name.
 
-The title of the issue also becomes the title of the pull request and the subject of each commit that Nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. If the title of the issue does not say what changes for a user, give a better one with `--title`. Without `--issue` and `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
+The title of the issue also becomes the title of the pull request and the subject of each commit that nook makes. A later run adds its number, as in `Add --example to nook status (run 2)`. If the title of the issue does not say what changes for a user, give a better one with `--title`. Without `--issue` and `--title`, the first line of the prompt is used, which is written for the agent. Commits that the agent makes itself keep their own subjects.
 
-To find the commits that Nook made for a task, search for the line that ends each of them, for example with `git log --grep '^Nook-Task: 12$'`.
+To find the commits that nook made for a task, search for the line that ends each of them, for example with `git log --grep '^Nook-Task: 12$'`.
 
 To talk to the agent instead, add `--interactive`.
 
@@ -59,15 +59,15 @@ To talk to the agent instead, add `--interactive`.
 
 - **Add a text when you run a failed task again,** with `T` in the terminal UI, or with `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add.
 - **Let the agent go on in the same conversation** after an interruption or for a small correction, with `t` in the terminal UI, or with [`nook task resume <task-id> "..."`](resume.md).
-- **After the error `usage limit`,** you need not do anything: Nook [resumes the task](terminal-ui/usage.md#a-task-that-waits-for-its-limit) once the limit is over. If it does not, `nook status` says why.
+- **After the error `usage limit`,** you need not do anything: nook [resumes the task](terminal-ui/usage.md#a-task-that-waits-for-its-limit) once the limit is over. If it does not, `nook status` says why.
 - **Talk with the agent** about a task in any of these states: open its details [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) and press `i`.
 - **Read the log of an earlier run** with `nook task log <task-id> <gate> --run 1`. Without `--run`, it is the log of the latest run that has the gate. It works for `agent` and `setup` too.
 
 ## Follow the pull request
 
-Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull requests](terminal-ui/pull-requests.md) has the details, and says how to turn it off.
+nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull requests](terminal-ui/pull-requests.md) has the details, and says how to turn it off.
 
-1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. If it says that Nook tries again, you need not do anything. Otherwise, repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
+1. Find the pull request in the details of the task, or in `nook status <task-id>`. If nook could not push the task or open the pull request, the reason is there too. If it says that nook tries again, you need not do anything. Otherwise, repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
 
    ```sh
    nook task pr 12
@@ -76,9 +76,9 @@ Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
    The command prints what it pushes where, does not ask, and ends with the address of the pull request. `--title` replaces the title of the task, and `--draft` opens the pull request as a draft. `p` does the same after a dialog.
 
 2. Complete its description on GitHub. The text begins with `Closes #123.` if you started the task from the issue, in the terminal UI or with `nook run --issue`. Otherwise, add that yourself. Say what changed and why.
-3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
-   - In the terminal UI, press `i` in the details and talk to the agent. Nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
-   - With a command, let the agent [fix what is wrong](terminal-ui/fix.md#from-the-command-line). Nook gives it the logs of the failed checks, the commit to merge if there is a conflict, and the comments of a review that requests changes. `--prompt "..."` adds a text.
+3. If CI or the review asks for a change, let the agent make it. When the task has passed again, nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. nook does not push what you commit to the branch yourself, because the gates did not run on that.
+   - In the terminal UI, press `i` in the details and talk to the agent. nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
+   - With a command, let the agent [fix what is wrong](terminal-ui/fix.md#from-the-command-line). nook gives it the logs of the failed checks, the commit to merge if there is a conflict, and the comments of a review that requests changes. `--prompt "..."` adds a text.
 
      ```sh
      nook task fix <task-id>
@@ -93,11 +93,11 @@ Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
 
    If the check "Mutants" failed, see [The mutation tests](#the-mutation-tests).
 
-4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, Nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
+4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. Then the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
 
 ## The check from end to end
 
-The script [e2e.sh](../scripts/e2e.sh) checks that the parts of Nook work together. Each of its cases has its own daemon and its own repositories, so they all run at the same time and do not touch your tasks. The agents and GitHub are fake, so a run costs nothing. CI runs all cases, but no gate does. The script needs `git` and `jq`. The cases of the lead, whose names begin with `lead`, also need `script`, which gives them a terminal. The case `ssh` needs that too, and OpenSSH with its server, which it starts on a port of its own, with keys of its own. It does not use your `~/.ssh`, and you need not turn on the SSH server of your machine.
+The script [e2e.sh](../scripts/e2e.sh) checks that the parts of nook work together. Each of its cases has its own daemon and its own repositories, so they all run at the same time and do not touch your tasks. The agents and GitHub are fake, so a run costs nothing. CI runs all cases, but no gate does. The script needs `git` and `jq`. The cases of the lead, whose names begin with `lead`, also need `script`, which gives them a terminal. The case `ssh` needs that too, and OpenSSH with its server, which it starts on a port of its own, with keys of its own. It does not use your `~/.ssh`, and you need not turn on the SSH server of your machine.
 
 ```sh
 scripts/e2e.sh                     # all cases, with the code as it is in your clone
@@ -114,7 +114,7 @@ If your machine lacks something that only some cases need, the script says `LEFT
 
 ## The nightly run
 
-Every night, CI runs all tests on `main`, also on macOS and with the oldest Git, which no pull request does. If a job fails, CI opens an issue, "The nightly run of CI failed", with the jobs, the steps, and the tests. While it is open, each further failure is a comment on it. Its author is `github-actions[bot]`, so [Nook asks you before it makes a task of it](terminal-ui/issues.md). Close the issue once the cause is corrected.
+Every night, CI runs all tests on `main`, also on macOS and with the oldest Git, which no pull request does. If a job fails, CI opens an issue, "The nightly run of CI failed", with the jobs, the steps, and the tests. While it is open, each further failure is a comment on it. Its author is `github-actions[bot]`, so [nook asks you before it makes a task of it](terminal-ui/issues.md). Close the issue once the cause is corrected.
 
 ## The mutation tests
 

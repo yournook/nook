@@ -28,8 +28,8 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 /// because the log comes from the agent. Otherwise every byte is printed as
 /// it is, for example into a pager: `nook task log 1 agent | less`.
 ///
-/// With --operations, print what the agent told Nook that it was about to do:
-/// how long ago, what kind of operation, how it ended or that Nook refused it,
+/// With --operations, print what the agent told nook that it was about to do:
+/// how long ago, what kind of operation, how it ended or that nook refused it,
 /// and what it was about. Only an agent whose `kind` has hooks tells that. A
 /// command can have a secret in it. Control characters are always escaped.
 #[derive(Debug, Args)]
@@ -146,7 +146,7 @@ fn choose_operations(
     let having: Vec<_> = having().map(|(run, _)| run.to_string()).collect();
     if having.is_empty() {
         bail!(
-            "{missing}: its agent has not started, has no `kind` that tells Nook what it does, \
+            "{missing}: its agent has not started, has no `kind` that tells nook what it does, \
              or its logs were deleted"
         );
     }
@@ -174,7 +174,7 @@ fn operations_text(logged: &LoggedOperations, now: SystemTime) -> String {
     let rows: Vec<_> = logged.operations.iter().map(row).collect();
     let mut text = table("", &rows);
     if rows.is_empty() {
-        text += "the agent told Nook about no operation\n";
+        text += "the agent told nook about no operation\n";
     }
     if logged.is_cut {
         text += "there were more operations, but the list was full\n";

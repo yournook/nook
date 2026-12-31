@@ -188,7 +188,7 @@ fn a_worktree_whose_index_cannot_be_brought_up_to_date_is_not_opened() {
 
     for _ in 0..2 {
         let error = fixture.open().unwrap_err().to_string();
-        let says = "a commit in the worktree would take back what Nook has merged into its branch";
+        let says = "a commit in the worktree would take back what nook has merged into its branch";
         assert!(error.starts_with(says), "{error}");
         assert!(fs::read(&index).unwrap() == before);
     }

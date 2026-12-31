@@ -224,7 +224,7 @@ fn commits_of_which_nook_cannot_tell_who_made_them_are_named_so_and_need_one_ent
     let unknown = with(stopped(), found(&[Unknown], 0));
     let mut app = dialog(Scheme::Plain, SIZE, unknown, false);
     app.asks.clear();
-    assert!(screen(&mut app).contains("Nook cannot tell by whom:"));
+    assert!(screen(&mut app).contains("nook cannot tell by whom:"));
     enter(&mut app);
     assert!(sent(&mut app).is_some());
 }

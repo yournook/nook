@@ -8,11 +8,11 @@
  ┃│ In the worktree                                                          │┃
  ┃│   Not committed, so the gates cannot start: src/limit.rs, notes.txt      │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ Nook does not know for sure what stopped it  the check "test" was int… │┃
+ ┃│ ▸ nook does not know for sure what stopped it  the check "test" was int… │┃
  ┃│   Log of test                                                            │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 3  ↓ 9 more ─╯┃
  ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ Nook does not know for sure what stopped it: the check "test" was        │┃
+ ┃│ nook does not know for sure what stopped it: the check "test" was        │┃
  ┃│ interrupted by the user                                                  │┃
  ┃│ test login_works ... ok                                                  │┃
  ┃│                                                                          │┃

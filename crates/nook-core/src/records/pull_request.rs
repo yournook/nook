@@ -329,7 +329,7 @@ impl Push<'_> {
             .and_then(|()| is_ancestor(self.repo, commit, last))
             .map_err(|error| {
                 let unknown = format!(
-                    "pull request #{number} was merged, and Nook cannot tell whether it has the last \
+                    "pull request #{number} was merged, and nook cannot tell whether it has the last \
                      commit of task {}, so nothing was pushed; try again when that can be found out",
                     self.id
                 );
@@ -507,7 +507,7 @@ fn body_for(details: &TaskDetails) -> String {
         Some(_) => "by a person".to_owned(),
         None => "nothing needed a person".to_owned(),
     };
-    let mut checked = format!("Checked by Nook:\n\n- gates: {gates}\n- approved: {approved}\n");
+    let mut checked = format!("Checked by nook:\n\n- gates: {gates}\n- approved: {approved}\n");
     checked.push_str(&earlier_runs(details));
 
     let issue = details.issue.as_ref();
@@ -539,7 +539,7 @@ fn earlier_runs(details: &TaskDetails) -> String {
         return format!("- runs: {runs}\n");
     }
     let fixes = named(&fixes);
-    format!("- runs: {runs}, with a prompt that Nook wrote to fix something in {fixes}\n")
+    format!("- runs: {runs}, with a prompt that nook wrote to fix something in {fixes}\n")
 }
 
 /// A part of what was asked, as it is in the text of a pull request.

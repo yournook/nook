@@ -7,7 +7,7 @@
     ┃│ Asked                                      │ │ nook does not know what the agent claude did, because it    │┃
     ┃│   Fix it                            claude │ │ has no `kind` in nook.toml. nook can ask only an agent      │┃
     ┃│ Look at  ━━  1 of 1                        │ │ whose kind it knows.                                        │┃
-    ┃│ ○ Nook does not know for sure what stoppe… │ │                                                             │┃
+    ┃│ ○ nook does not know for sure what stoppe… │ │                                                             │┃
     ┃│   Log of agent                             │ │                                                             │┃
     ┃│ What the agent did  not known              │ │                                                             │┃
     ┃│ ▸ Not known, it has no kind                │ │                                                             │┃

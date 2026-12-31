@@ -148,7 +148,7 @@ impl fmt::Display for Hold {
                 write!(f, "and min_free_disk is {}", size::show(*min))?;
                 let has_worktrees = disks.iter().any(|disk| disk.place == Place::Worktrees);
                 if has_worktrees && !can_reclaim {
-                    f.write_str(" (with worktree.reclaim, Nook could remove old build output)")?;
+                    f.write_str(" (with worktree.reclaim, nook could remove old build output)")?;
                 }
                 Ok(())
             }

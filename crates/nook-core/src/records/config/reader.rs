@@ -63,11 +63,11 @@ fn no_sandbox(kind: Option<Kind>) -> Option<String> {
     match kind {
         Some(kind) if kind.has_sandbox() => None,
         Some(kind) => Some(format!(
-            "{} has no sandbox that Nook can turn on",
+            "{} has no sandbox that nook can turn on",
             kind.title()
         )),
         None => Some(
-            "Nook can turn on a sandbox only for an agent whose `kind` has one, and this one \
+            "nook can turn on a sandbox only for an agent whose `kind` has one, and this one \
              has no `kind`"
                 .to_owned(),
         ),

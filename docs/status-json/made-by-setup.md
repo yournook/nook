@@ -7,4 +7,4 @@ Each item of `made_by_setup` is a file or a directory that `worktree.setup` made
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `ignore` | string | The line for the `.gitignore` in the root of the repository that makes Git ignore it, such as `/shelf.egg-info/`. It can have control characters in it. |
-| `as_a_whole` | boolean | Whether Nook left out a directory without a look at each file. Then nothing in it is a part of the change, unless it was committed. Otherwise a file in it counts once it changes. |
+| `as_a_whole` | boolean | Whether nook left out a directory without a look at each file. Then nothing in it is a part of the change, unless it was committed. Otherwise a file in it counts once it changes. |

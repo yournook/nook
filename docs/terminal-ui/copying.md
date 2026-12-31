@@ -4,7 +4,7 @@ Drag over a text with the mouse, and let go: the text is in your clipboard. This
 
 - **More than one screen.** Hold the button beyond the upper or the lower edge, or turn the wheel, and the text scrolls. The further away the pointer is, the faster it goes.
 - **A word, a line.** Click twice for a word, and three times for a line. Both are copied too. A path is one word.
-- **What is copied** is the text alone, without borders and marks, and without a line break where Nook only wrapped a long line. Escape sequences and other control characters are removed. An agent that breaks its lines itself gives them to you with those breaks.
+- **What is copied** is the text alone, without borders and marks, and without a line break where nook only wrapped a long line. Escape sequences and other control characters are removed. An agent that breaks its lines itself gives them to you with those breaks.
 - **What you see stays.** While you hold the button, the text stands still, even if the log grows or the agent prints. `esc` ends the selection and copies nothing.
 - **An agent that asks for the mouse** gets the drag, and selects on its own. What it writes to the clipboard within a second after you let go of the button is passed on, once. Everything else that an agent writes there is dropped, also after a key, and it can never read your clipboard.
 - **The selection of your terminal** still works. In most terminals, hold `shift` while you drag. It takes everything in its way, also the borders.
@@ -16,9 +16,9 @@ Copying is on. Turn it off in [`~/.nook/ui.toml`](settings.md), which applies at
 copy = false
 ```
 
-Then Nook selects nothing and never writes the clipboard, also not for an agent. Like the notifications, this belongs to you, so the `nook.toml` of a repository cannot have it.
+Then nook selects nothing and never writes the clipboard, also not for an agent. Like the notifications, this belongs to you, so the `nook.toml` of a repository cannot have it.
 
-Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so [the message](board.md#messages) says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
+nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so [the message](board.md#messages) says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
 
 | Terminal | What to turn on | The longest text |
 |---|---|---|

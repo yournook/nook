@@ -306,7 +306,7 @@ fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
         (
             disk(&[of_nook, of_app], false),
             "the disk of ~/.nook has 3.1 GB free, the disk of /app has 2 MB free, and \
-             min_free_disk is 5 GB (with worktree.reclaim, Nook could remove old build \
+             min_free_disk is 5 GB (with worktree.reclaim, nook could remove old build \
              output)",
         ),
         (

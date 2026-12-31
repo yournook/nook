@@ -19,7 +19,7 @@ use clap::{ArgGroup, Args};
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
-/// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
+/// dependency away with `--not-after`, or drop them too. nook does neither by itself.
 ///
 /// It is refused, and nothing changes, if the task has started, if tasks would wait for
 /// each other in a circle, or if no agent has the name.

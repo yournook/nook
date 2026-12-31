@@ -380,7 +380,7 @@ fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters(
         by,
         run: Some(1),
     };
-    let rest = "\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
+    let rest = "\nadded by nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
                 the variable AGENT_CONFIG\n";
     // The prompt is there once, with its run or as a part.
     assert_eq!(

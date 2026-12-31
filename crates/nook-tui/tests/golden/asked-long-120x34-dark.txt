@@ -14,7 +14,7 @@
     ┃│ Changes  1 file                            │ │ Support needs it to find a lost mail.                       │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
     ┃│ More                                       │ │ nook added after the prompt:                                │┃
-    ┃│   Logs                                     │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│   Logs                                     │ │ nook, which started you, adds this: nobody can answer you   │┃
     ┃│                                            │ │ while you work. If you found something outside this task    │┃
     ┃│                                            │ │ that a person has to deal with, or could not make a         │┃
     ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃

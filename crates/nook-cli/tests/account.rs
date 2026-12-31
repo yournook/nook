@@ -719,7 +719,7 @@ fn what_a_daemon_left_of_an_account_is_listed_and_can_be_removed() {
     let error = fixture.refused(&["account", "use", "claude", "work"]);
     assert!(error.contains("it can only be removed"), "{error}");
     let said = fixture.prints(&["account", "remove", "claude", "work"]);
-    let warns = "Its login may stay valid if Nook cannot sign out of it.";
+    let warns = "Its login may stay valid if nook cannot sign out of it.";
     assert!(said.contains(warns), "{said}");
 
     fixture.nook(&["account", "remove", "claude", "work", "--yes"], 0);

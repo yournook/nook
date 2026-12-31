@@ -25,7 +25,7 @@ use crate::run::retry::auto::samples::will_be_retried;
 /// What the issue says of `task`, without its first words, and the label.
 fn said(task: &Task, signals: &[SignalKind]) -> (String, Option<Label>) {
     let change = Change::of(task, signals);
-    let text = change.text.strip_prefix("**Nook, task 1:** ").unwrap();
+    let text = change.text.strip_prefix("**nook, task 1:** ").unwrap();
     (text.to_owned(), change.label)
 }
 
@@ -71,7 +71,7 @@ fn a_queued_task_whose_pull_request_was_closed_waits_for_a_person_and_not_for_it
 
 #[test]
 fn a_task_that_nook_retries_waits_for_nobody() {
-    let goes_on = |state| format!("{state}, and Nook starts it again by itself");
+    let goes_on = |state| format!("{state}, and nook starts it again by itself");
     assert_eq!(said(&will_be_retried(), &[]), (goes_on("failed"), None));
     let resumed = said(&waits_for_limit(UNIX_EPOCH), &[]);
     assert_eq!(resumed, (goes_on("stopped before its end"), None));

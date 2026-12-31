@@ -595,7 +595,7 @@ fn the_notes_are_the_subjects_of_the_commits_since_the_last_release() {
     let notes = |tag: &str| succeeded(&release_in(&machine, &repo, &["notes", tag]));
 
     repo.git(&["tag", "v0.0.1"]);
-    assert_eq!(notes("v0.0.1"), "The first release of Nook.\n");
+    assert_eq!(notes("v0.0.1"), "The first release of nook.\n");
 
     repo.git(&["checkout", "-q", "-b", "change"]);
     repo.write("third", "3\n").commit("Add the third feature");
@@ -619,8 +619,8 @@ fn a_draft_is_made_with_all_files_and_is_never_published() {
         fs::write(machine.path("files").join(name), "").expect("the file should be written");
     }
     for (tag, title, option) in [
-        ("v0.1.0", "Nook 0.1.0", "--verify-tag"),
-        ("test-v0.1.0-42", "Nook test-v0.1.0-42", "--prerelease"),
+        ("v0.1.0", "nook 0.1.0", "--verify-tag"),
+        ("test-v0.1.0-42", "nook test-v0.1.0-42", "--prerelease"),
     ] {
         succeeded(&release_in(&machine, &repo, &["draft", tag, "files"]));
 
@@ -633,7 +633,7 @@ fn a_draft_is_made_with_all_files_and_is_never_published() {
                  files/SHA256SUMS\nfiles/nook.rb\n"
             )
         );
-        assert_eq!(read("gh-notes"), "The first release of Nook.\n");
+        assert_eq!(read("gh-notes"), "The first release of nook.\n");
     }
 }
 

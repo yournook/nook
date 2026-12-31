@@ -148,7 +148,7 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
     let status = fixture.prints(&["status", "1"]);
     for run in ["run 1", "run 2"] {
         let shown = format!(
-            "added by Nook for the agent of {run}\n  a sandbox for its commands, which reach \
+            "added by nook for the agent of {run}\n  a sandbox for its commands, which reach \
              only crates.io, *.example.com, localhost and can also write in ~/.cache/tool\n"
         );
         assert!(status.contains(&shown), "{status}");
@@ -205,7 +205,7 @@ fn an_agent_without_the_setting_has_no_sandbox_and_the_details_say_so() {
     assert_eq!(fixture.task(1).state, TaskState::Passed);
     assert_eq!(fixture.sandbox("1"), Value::Null);
     let status = fixture.prints(&["status", "1"]);
-    let shown = "added by Nook for the agent\n  no sandbox\n";
+    let shown = "added by nook for the agent\n  no sandbox\n";
     assert!(status.contains(shown), "{status}");
 }
 

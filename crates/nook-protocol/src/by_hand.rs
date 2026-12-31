@@ -87,7 +87,7 @@ impl CommitBy {
         match self {
             Self::Person => "by you",
             Self::Agent => "by the agent",
-            Self::Unknown => "Nook cannot tell by whom",
+            Self::Unknown => "nook cannot tell by whom",
         }
     }
 }

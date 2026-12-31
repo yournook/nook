@@ -7,15 +7,15 @@
     ┃│ Asked                                      │ │ The agent said this before each operation. nook cannot see  │┃
     ┃│   Fix it                            claude │ │ what a script does that the agent started.                  │┃
     ┃│ Look at  ━━  1 of 1                        │ │   Read      src/part_1.rs                                   │┃
-    ┃│ ○ Nook does not know for sure what stoppe… │ │   Edit      src/part_2.rs                                   │┃
+    ┃│ ○ nook does not know for sure what stoppe… │ │   Edit      src/part_2.rs                                   │┃
     ┃│   Log of agent                             │ │   Command   cargo test --workspace 2>&1 | tail -40          │┃
     ┃│ What the agent did  3 refused, 69 others   │ │   Web       https://docs.rs/tracing                         │┃
     ┃│   ✗ Command  git push origin HEAD    Run 2 │ │   Subagent  Find every use of the old logger                │┃
-    ┃│   The rule "git push" of Nook forbids `gi… │ │   Skill     write-tests                                     │┃
+    ┃│   The rule "git push" of nook forbids `gi… │ │   Skill     write-tests                                     │┃
     ┃│   ✗ Command  git push --force        Run 2 │ │ ✗ Command   git push origin HEAD                            │┃
-    ┃│   The rule "git push" of Nook forbids `gi… │ │   Read      src/part_8.rs                                   │┃
+    ┃│   The rule "git push" of nook forbids `gi… │ │   Read      src/part_8.rs                                   │┃
     ┃│   ✗ Command  git push                Run 1 │ │   Edit      src/part_9.rs                                   │┃
-    ┃│   The rule "git push" of Nook forbids `gi… │ │   Command   cargo test --workspace 2>&1 | tail -40          │┃
+    ┃│   The rule "git push" of nook forbids `gi… │ │   Command   cargo test --workspace 2>&1 | tail -40          │┃
     ┃│ ▸ Every operation  run 2                60 │ │   Web       https://docs.rs/tracing                         │┃
     ┃│   Every operation  run 1                12 │ │   Subagent  Find every use of the old logger                │┃
     ┃│ Logs                                       │ │   Skill     write-tests                                     │┃

@@ -22,7 +22,7 @@ pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
 /// What there is to say about the agent of a task that still has this `conflict`.
 fn about_agent(conflict: &UpdateConflict, was_asked: bool) -> String {
     if was_asked {
-        return "; Nook asked its agent once, and that did not solve it".to_owned();
+        return "; nook asked its agent once, and that did not solve it".to_owned();
     }
     let why = conflict.not_asked.as_ref();
     why.map_or_else(String::new, |why| {

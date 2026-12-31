@@ -78,7 +78,7 @@ pub(super) fn args(context: &StartContext<'_>) -> Result<Vec<String>, String> {
     };
     if let Some(key) = keys.iter().find(is_hook) {
         return Err(format!(
-            "`{key}` in its args would replace the hooks of Nook: put your hooks into {} instead",
+            "`{key}` in its args would replace the hooks of nook: put your hooks into {} instead",
             args::home(context.environment)
                 .join("config.toml")
                 .display()
@@ -108,7 +108,7 @@ pub(super) fn trust(
     let config = home.join("config.toml");
     let config = config.display();
     let mut lines = format!(
-        "# Codex runs the hooks of Nook only if you trust them. They run\n\
+        "# Codex runs the hooks of nook only if you trust them. They run\n\
          #   {command}\n\
          # when Codex starts and before each operation. To trust them, add all of these lines\n\
          # to the end of {config}, in place of older ones with the same names.\n"
@@ -118,7 +118,7 @@ pub(super) fn trust(
         format!("\n[hooks.state.\"{key}\"]\ntrusted_hash = \"{hash}\"\n")
     }));
     let advice = format!(
-        "Codex runs the hooks of Nook only if you trust them: add the lines of {} to {config}",
+        "Codex runs the hooks of nook only if you trust them: add the lines of {} to {config}",
         context.files.join(TRUST_FILE).display()
     );
     Ok(((TRUST_FILE.to_owned(), lines), advice))
@@ -241,7 +241,7 @@ fn paths_in(patch: &str, dirs: &[&String]) -> Result<Vec<String>, String> {
             }
         } else if line.starts_with("***") && !MARKS.contains(&text) {
             return Err(format!(
-                "Codex sent a patch with a line that Nook does not know: {text}"
+                "Codex sent a patch with a line that nook does not know: {text}"
             ));
         }
     }

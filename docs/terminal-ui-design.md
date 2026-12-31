@@ -1,6 +1,6 @@
 # The design of the terminal UI
 
-This page says how the terminal UI of Nook is meant to look, so that every screen is built from the same parts. [terminal-ui.md](terminal-ui.md) says how to use what is built.
+This page says how the terminal UI of nook is meant to look, so that every screen is built from the same parts. [terminal-ui.md](terminal-ui.md) says how to use what is built.
 
 If the text of an issue is newer than this page, change this page with it.
 
@@ -14,7 +14,7 @@ If the text of an issue is newer than this page, change this page with it.
 
 ## Colors
 
-Nook paints every cell, also the background, so the theme or the transparency of the terminal does not show through. It asks the terminal for its background and takes the dark or the light set. Without an answer it takes the dark one.
+nook paints every cell, also the background, so the theme or the transparency of the terminal does not show through. It asks the terminal for its background and takes the dark or the light set. Without an answer it takes the dark one.
 
 | Name | Dark | Light | Used for |
 |---|---|---|---|
@@ -70,9 +70,9 @@ The steps `Agent`, `Gates`, `You`, and `PR` take the same marks: `✓` green, `�
 
 ### The mark that turns
 
-- The mark of what Nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.
+- The mark of what nook runs goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏`, 100 ms each, so it goes around once a second. Each is one cell wide. This page writes `⠹` for all of them.
 - It follows from the time alone, so all marks on the screen are the same and turn together. Its color does not change, and nothing blinks: that looks like a warning.
-- What Nook does not run stands still: `▸` is the mark of a check that GitHub runs. It is also that of the number of working tasks of a project, which is not the mark of a task.
+- What nook does not run stands still: `▸` is the mark of a check that GitHub runs. It is also that of the number of working tasks of a project, which is not the mark of a task.
 - A gate that waits for the one of another task is `·` in `dim` and has no time, because it does not run yet. If `mutants waits for task 19` does not fit on a card, the name of the gate is cut first: `mut… waits for task 19`.
 - A gate that has not run yet is `· mutants`, and one that will not run in this run is `- mutants` with `Did not run`. Both are `dim`, the mark and the name.
 - With the motion turned off, `▸` takes the place of the mark that turns.
@@ -87,7 +87,7 @@ Both have the background `panel`.
 - The last row has the buttons of what can be done now. On the board, they are `space More`, `enter Open`, what fits the chosen task, such as `a Approve   r Reject   i Talk…`, and `n New`. What is done less often, such as `D Drop`, is only in the menu. In the details, in the closed tasks, and in a conversation, the keys that only move are at the right, in `dim`, and go first if there is no room. On the board, `space` and `?` have those keys, and the usage of the agents is there instead. It is not faded while something is open over the board.
 - The usage is at the right end of the last row of the board, in `dim`: `claude  5% 3h41m   49% 1d8h`. The 5 hours are first and the week second, without their names. A limit from 80% on has `!` in front and is bold `yellow`. Below 100 columns, only the active limit is there. Without numbers it is `claude  -`, and nothing for Codex. It has no bars. Numbers from before a failure look like any others, and after 30 minutes they go.
 - With two kinds of agents, Claude Code is first, three empty cells are between them, and the buttons up to `r Reject` keep their place. If there is no room for that, each has one limit, then only the share, and then only one kind is there: one at a limit, one from 80% on, or the first.
-- At a limit that stops every agent, words take the place of the numbers, in bold `yellow`: `! limit reached, no agent can work until 16:40`. If that would leave no room for the buttons up to `r Reject`, or if another kind is used, it is `! limit until 16:40`, and then `! limit 1d8h`. The card of a task that Nook resumes after its limit says `Usage limit · resumes at 16:41`. With less room it is `Resumes at 16:41`, `Resumes 16:41`, and then the time alone.
+- At a limit that stops every agent, words take the place of the numbers, in bold `yellow`: `! limit reached, no agent can work until 16:40`. If that would leave no room for the buttons up to `r Reject`, or if another kind is used, it is `! limit until 16:40`, and then `! limit 1d8h`. The card of a task that nook resumes after its limit says `Usage limit · resumes at 16:41`. With less room it is `Resumes at 16:41`, `Resumes 16:41`, and then the time alone.
 - The place of the usage does not depend on the chosen task. Two empty cells are before it. The last buttons that do not fit beside it are left out. The usage goes only where not even `space More` would fit beside it.
 - A message takes the row above the last one: bold `green`, or bold `red` if something went wrong. One that only confirms what was done goes away 4 seconds after it was first drawn. One that says what went wrong, what the user can do next, or something to keep, such as a commit, stays until the next key. What goes away on its own is at the right end of the row. What stays is at the left. A message that is too long for the row ends in `…`.
 
@@ -104,7 +104,7 @@ Text in the details and in the fields is broken into rows between words. Both us
 | Chinese and Japanese, also in full width | At any wide character, because there are no spaces. No row begins with a mark that closes, such as `。` or `」`. Half-width katakana is narrow, so a row ends only at a letter with a sound mark, such as `ﾀﾞ`. |
 | Korean | At a space. The syllables are wide, but the words have spaces between them. |
 | Hindi | At a space. A letter with its vowel sign can take two columns, such as `जो`, and is still a part of its word. |
-| Thai | At a space. Thai has spaces between phrases, not between words. Only a dictionary tells where a word ends, and Nook has none, so a row is left short rather than ended inside a word. |
+| Thai | At a space. Thai has spaces between phrases, not between words. Only a dictionary tells where a word ends, and nook has none, so a row is left short rather than ended inside a word. |
 | Emoji | Before and after each one. A flag, a family, and an emoji with a skin color are one character and are never cut. |
 
 A word that is wider than a row fills it and goes on in the next one. So does a Thai phrase, which can then be cut inside a word. The cut is always between characters as a person counts them, so no letter loses its vowel sign.
@@ -113,7 +113,7 @@ A word that is wider than a row fills it and goes on in the next one. So does a 
 
 - A button is one row: a space, the key in bold `yellow`, a space, the name in `text`, and a space, on `surface`. One cell separates two buttons. Under the pointer, the background is `hover` and the name is bold.
 - The main button of a dialog and the actions of an open task are filled with a color, with key and name in bold `ink`: `green` to approve, push, or open or merge a pull request, `red` to reject, stop, drop, remove, or close a pull request, `mauve` to talk, `blue` for everything else.
-- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `Merge, not yet`, or `Merge, not here` if the branch has commits that Nook did not push, or `No merge` in the last row. Pressing it says why.
+- The button to merge stays if a merge is not possible now, because the user looks for it there. Its key and its name are then `dim` on `surface`, it does not change under the pointer, and its name says so in words: `Merge, not yet`, or `Merge, not here` if the branch has commits that nook did not push, or `No merge` in the last row. Pressing it says why.
 
 ### Frames
 
@@ -137,7 +137,7 @@ A chosen row of a list has the background `surface` over its whole width. In the
 ## The board
 
 - **Columns.** From 100 columns on, there are four. They take 20%, 26%, 32%, and 22% of the width. If nothing is queued, that column folds to 11 cells, and the others take 29%, 45%, and 26% of the rest.
-- **The room of Ready.** The user looks at Ready to see which pull requests can be merged, so it is at least 33 cells wide where the others can give it the room. Its cards then show the steps with a number of three digits, `✓PR #213`. The cells that its share lacks come from Needs you first, which keeps 28 so that its cards still show their steps. Then they come from Working, which keeps 20 so that `The agent works` still fits. In 120 columns with a queue, that leaves 31 cells for Ready, and its cards say `PR #214 ▸ waits for GitHub`. What a rule of GitHub still asks for is then cut, `PR #215 ✓ checks passed, …`, and the step `·PR` in `yellow` says that it cannot be merged yet. That a branch has commits that Nook did not push comes before the checks, so that it is not cut, `PR #217 has other commits…`.
+- **The room of Ready.** The user looks at Ready to see which pull requests can be merged, so it is at least 33 cells wide where the others can give it the room. Its cards then show the steps with a number of three digits, `✓PR #213`. The cells that its share lacks come from Needs you first, which keeps 28 so that its cards still show their steps. Then they come from Working, which keeps 20 so that `The agent works` still fits. In 120 columns with a queue, that leaves 31 cells for Ready, and its cards say `PR #214 ▸ waits for GitHub`. What a rule of GitHub still asks for is then cut, `PR #215 ✓ checks passed, …`, and the step `·PR` in `yellow` says that it cannot be merged yet. That a branch has commits that nook did not push comes before the checks, so that it is not cut, `PR #217 has other commits…`.
 - **Columns do not jump.** The widths depend on the width of the terminal and on whether a task is queued, and on nothing else. An empty Needs you keeps its room, because a task that begins to need the user must not move the other columns.
 - **Headings.** Name and number are in bold in the color of the column: Queued `dim`, Working `blue`, Needs you `yellow`, Ready `green`. The rule below has the same color, and is `━` for Needs you and `─` for the others. One empty row is above the headings.
 - **Cards.** A card has four rows, and one empty row follows it. Top line: the mark in its color, the number, the issue, `run 2` if it ran more than once, and at the right the age, all in `dim`. The line of the border separates them. Then the title, bold if the task needs you or is chosen. Then the reason: `yellow` or `red` if the task needs you, and `dim` otherwise. Bottom line: the steps, if the card is at least 27 cells wide.
@@ -166,7 +166,7 @@ A chosen row of a list has the background `surface` over its whole width. In the
   ╭─ ⠹ 4 ─ issue #176 ── 3m ─╮
   ```
 
-- **The step `PR`.** `✓PR` in `green` if the pull request can be merged now or was merged, `▸PR` in `blue` while a check runs or GitHub has not decided, `?PR` in bold `yellow` if it needs the user, `·PR` in `yellow` if a rule of GitHub or a commit that Nook did not push stops the merge, and `·PR` in `dim` if there is none with the last commit, also while the task works again. Where the mark is the same, the reason says the difference in words: `PR #40 draft`, `PR #40 lacks the last commit`.
+- **The step `PR`.** `✓PR` in `green` if the pull request can be merged now or was merged, `▸PR` in `blue` while a check runs or GitHub has not decided, `?PR` in bold `yellow` if it needs the user, `·PR` in `yellow` if a rule of GitHub or a commit that nook did not push stops the merge, and `·PR` in `dim` if there is none with the last commit, also while the task works again. Where the mark is the same, the reason says the difference in words: `PR #40 draft`, `PR #40 lacks the last commit`.
 - **The number of the pull request.** It follows the step, `✓PR #213`, if the card is at least 27 cells wide plus the width of ` #213`. Then the reason leaves it out: `✓ Ready to merge`, `▸ Checks run`, `PR conflicts with main`. On a narrower card, the step is `✓PR`, and the reason has the number: `PR #213 ✓ ready to merge`. The number is on a card once:
 
   ```
@@ -226,9 +226,9 @@ In 80 columns, with the group folded:
 - **More.** What is seldom needed is behind the last item of the list, which names it: `What the agent said, logs`. What decides about the task is never there: the reasons to look at, conflicts, what was not pushed, gates that did not pass, and commits made by hand.
 - **Text.** The border is `blue` while it has the keys. The title is bold `blue`. The reason is in the first row, in bold `yellow` on `note`, and `▸` points at the line that it is about.
 - **Diff.** An added line is `green` on `added`, a removed line `red` on `removed`, and an `@@` line `cyan`. The background goes over the whole width, not only behind the text.
-- **What was asked.** The prompts are in `text`. What Nook says about them and what it added to them is `dim`, with words that name it, such as `nook added before the prompt:`. Each run has a heading in bold `blue` with its number and its agent, the last run first. The issue comes before the runs. The whole text for the agent is an item of the list, and only if it is more than the prompt.
-  - **Order.** What Nook added is where the agent got it: above the prompt or below it, with an empty row between. It is in the row of its heading if both fit into 72 cells, and otherwise below the heading.
-  - **First row.** It says that there are several runs, and that Nook added a text after the prompt of the last one, which can be out of view. A text before the prompt is right below, so the row says nothing about it, unless an issue is between them. The row has at most 72 cells, such as `2 runs, last one first · nook added text after the prompt`. An empty row follows it, unless the heading of a run or a text before the prompt comes next.
+- **What was asked.** The prompts are in `text`. What nook says about them and what it added to them is `dim`, with words that name it, such as `nook added before the prompt:`. Each run has a heading in bold `blue` with its number and its agent, the last run first. The issue comes before the runs. The whole text for the agent is an item of the list, and only if it is more than the prompt.
+  - **Order.** What nook added is where the agent got it: above the prompt or below it, with an empty row between. It is in the row of its heading if both fit into 72 cells, and otherwise below the heading.
+  - **First row.** It says that there are several runs, and that nook added a text after the prompt of the last one, which can be out of view. A text before the prompt is right below, so the row says nothing about it, unless an issue is between them. The row has at most 72 cells, such as `2 runs, last one first · nook added text after the prompt`. An empty row follows it, unless the heading of a run or a text before the prompt comes next.
   - **80x24.** Only five rows of the text are in view, and the start of the last prompt is one of them, unless the task is from an issue. So a text before the prompt of the last run that does not fit into one row is cut: `nook added before the prompt, see the whole text: You work in the repos…`. The item of the list has the rest. The row `nook wrote this prompt to fix: conflict with main` is cut there too, and takes the place of the empty row. In an earlier run nothing is cut.
   - **Scrolling.** Nothing is folded, so the keys that scroll and `/` reach every run.
 - **Log.** Text in `text`, and lines that report a failure in `red`. What was found with `/` is `ink` on `yellow`.
@@ -264,9 +264,9 @@ Fix what is wrong. Each fault is in bold `text`, with up to three lines about it
 
 Resume or retry a task: like a new task, in `blue`, with a field for what to add. Above the field, it says in `text` that the changes are kept, whether the conversation goes on, and what the agent is told, and in `dim` what an empty field does. A retry has the agents below the field, and a resume the name of the one that has the conversation.
 
-The dialog of a resume opens before Nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`.
+The dialog of a resume opens before nook knows whether it is possible. Its rows are kept free, so that nothing moves once the answer is there, and until then its main button is `dim`. If only a retry is possible, it becomes the dialog of one, with the reason above in bold `yellow`.
 
-Change what a task is asked, or add to the next run that Nook starts by itself: like a retry, in `blue`, with only the field. The title and the main button say what it is for. Above the field, it says in `text` what happens with the text, and in `dim` what holds only sometimes: that an empty field is fine for a conversation, or that the text goes with another run that you start first. If the task has gone on meanwhile, that is said there instead, and what was written stays in the field.
+Change what a task is asked, or add to the next run that nook starts by itself: like a retry, in `blue`, with only the field. The title and the main button say what it is for. Above the field, it says in `text` what happens with the text, and in `dim` what holds only sometimes: that an empty field is fine for a conversation, or that the text goes with another run that you start first. If the task has gone on meanwhile, that is said there instead, and what was written stays in the field.
 
 Check it again: `blue`. Stop it, cancel it, remove its worktree, or keep it from resuming after a usage limit: `red`. These four have no field. They say in `text` what happens and in `dim` what is refused.
 
@@ -288,7 +288,7 @@ If a later try failed, the numbers stay with their own age at the top. After an 
 
 Merge a pull request: `green`. The title of the pull request is above rows for the branch, the commit, the checks, and the review. The ways of merging are in a row like the agents of a new task, only if the repository allows more than one. Close a pull request: `red`, with a field of one row for the reason.
 
-The issues that wait for a person are a list in `blue`, with the numbers in bold `yellow`. Below the list is why the chosen one waits, in `dim`. The text of an issue is in `green`, because its main button agrees. That button has `a`, not `enter`, so that a second `enter` does not agree to a text that nobody read. It is `dim` on `surface` until the end of the text was on the screen. Each line of the text has `│` at its left, so that it cannot look like what Nook says. What changed since an earlier agreement is above it, in the colors of a diff:
+The issues that wait for a person are a list in `blue`, with the numbers in bold `yellow`. Below the list is why the chosen one waits, in `dim`. The text of an issue is in `green`, because its main button agrees. That button has `a`, not `enter`, so that a second `enter` does not agree to a text that nobody read. It is `dim` on `surface` until the end of the text was on the screen. Each line of the text has `│` at its left, so that it cannot look like what nook says. What changed since an earlier agreement is above it, in the colors of a diff:
 
 ```text
 ╭─ Issue #53 ────────────────────────────────────────────────────────── ✕ ─╮

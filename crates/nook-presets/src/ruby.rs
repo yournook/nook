@@ -258,7 +258,7 @@ from config/database.yml. RAILS_ENV is there because Rails reads DATABASE_URL on
 environment that it runs in, and `bin/rails db:test:prepare` alone runs in development.";
 
 const SHARED: &str = "\
-The tests use a database server, and Nook does not know how to give each task a database of
+The tests use a database server, and nook does not know how to give each task a database of
 its own there. The tests of two tasks would disturb each other. If you put $NOOK_TASK_ID
 into the name of the database, you can delete this line.";
 

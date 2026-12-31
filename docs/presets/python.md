@@ -1,6 +1,6 @@
 # Python
 
-If the top directory of a repository has a `pyproject.toml`, a `requirements.txt`, or a `Pipfile.lock`, `nook init` writes a `nook.toml` for Python. `nook init --preset python` does so without asking. Nook looks only at the top directory, so it does not find a project in `backend/`.
+If the top directory of a repository has a `pyproject.toml`, a `requirements.txt`, or a `Pipfile.lock`, `nook init` writes a `nook.toml` for Python. `nook init --preset python` does so without asking. nook looks only at the top directory, so it does not find a project in `backend/`.
 
 ## Setup
 
@@ -15,10 +15,10 @@ The lock file decides what prepares each worktree and runs the programs. If ther
 | None of them | `python3 -m venv .venv`, then pip | `.venv/bin/` |
 
 - If an extra has a program of the gates, uv, Poetry, and PDM install all extras. If a dependency group other than `dev` has one, uv installs all groups.
-- pip installs the first of these files that exists: `requirements/local.txt`, `requirements/dev.txt`, `requirements/test.txt`, `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt`. It installs `requirements.txt` too, unless that file includes another one with `-r`. Without any of them, it installs `requirements.txt`. Nook also reads the files that these include. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
+- pip installs the first of these files that exists: `requirements/local.txt`, `requirements/dev.txt`, `requirements/test.txt`, `requirements-dev.txt`, `requirements_dev.txt`, `dev-requirements.txt`, `requirements-test.txt`, and `test-requirements.txt`. It installs `requirements.txt` too, unless that file includes another one with `-r`. Without any of them, it installs `requirements.txt`. nook also reads the files that these include. It also installs the project itself if the `pyproject.toml` has a `[build-system]`, or a `[project]` and there is no `requirements.txt`. With that comes the first of the extras `dev`, `test`, and `tests` that has a program of the gates. The dependency group `dev` is installed too.
 - Let Git ignore `.venv`, `*.egg-info/`, which pip makes when it installs the project, and `__pycache__`. What the setup makes [is left out of the change](../task-model.md#what-the-setup-made) in any case, and the details of the task name the lines for the `.gitignore`. A `__pycache__` that the agent or a gate makes is not: it becomes a part of the change, or stops the gates that run after it.
 - Each worktree gets a copy of `.env` if it exists when you run `nook init` and Git does not have it. `nook init` says so before it writes the file. The agent can read the copy.
-- `reclaim` has `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, and `.venv`, so Nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run. This was not tried with Poetry, PDM, and pipenv.
+- `reclaim` has `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, and `.venv`, so nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has gone on with for a while. The setup runs again before the next run. This was not tried with Poetry, PDM, and pipenv.
 
 ## Gates
 
@@ -49,7 +49,7 @@ It changes no tests, no migrations, no `conftest.py`, and no `setup.py`. The nam
 
 ## The test database
 
-Tasks run at the same time. If their tests use the same database on a server, they disturb each other. Nook looks for a driver, such as `psycopg`, `asyncpg`, or `mysqlclient`:
+Tasks run at the same time. If their tests use the same database on a server, they disturb each other. nook looks for a driver, such as `psycopg`, `asyncpg`, or `mysqlclient`:
 
 | Project | In the `nook.toml` |
 |---|---|
@@ -75,7 +75,7 @@ Without that, `pytest-django` adds the value of `TOX_PARALLEL_ENV` to the name o
 TOX_PARALLEL_ENV = "nook-$NOOK_TASK_ID-$NOOK_PROJECT"
 ```
 
-Django deletes its test database when the tests end. If they are killed, for example because the task is stopped or a gate takes too long, the database stays. The next tests of the same task delete it first, but after the last ones nobody does. Nook writes no command for that, because the name depends on your settings. With the `DATABASE_URL` above and PostgreSQL, this one deletes it when the task ends:
+Django deletes its test database when the tests end. If they are killed, for example because the task is stopped or a gate takes too long, the database stays. The next tests of the same task delete it first, but after the last ones nobody does. nook writes no command for that, because the name depends on your settings. With the `DATABASE_URL` above and PostgreSQL, this one deletes it when the task ends:
 
 ```toml
 [worktree]
@@ -105,7 +105,7 @@ The agent runs in [a sandbox](../terminal-ui/agents.md#open-what-your-tools-need
 | `conftest.py`, and everything in `__snapshots__`, `fixtures`, and `testdata` | Protected, but a task may add new ones |
 | `pyproject.toml`, `setup.cfg`, `setup.py`, `manage.py`, the lock files, `uv.toml`, the files of requirements, `migrations`, `alembic/versions`, and the settings of CI | High risk |
 
-The test files are not protected, because Nook compares the tests in them, those of pytest, `unittest`, and Django. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/test_*.py` with `added = false`.
+The test files are not protected, because nook compares the tests in them, those of pytest, `unittest`, and Django. A task that [weakens a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/test_*.py` with `added = false`.
 
 The `pyproject.toml` is a high risk because it has the dependencies and often the settings of the gates. If your Alembic migrations are in another directory, add it to the rules.
 

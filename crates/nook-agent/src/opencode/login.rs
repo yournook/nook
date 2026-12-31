@@ -39,7 +39,7 @@ pub(super) fn check_args(args: &[String]) -> Result<(), String> {
     }
     Err(format!(
         "`{STANDALONE}` is missing in its args: without it, a server in the background can run its \
-         tools, where Nook can neither refuse nor stop them, and with another login. Add \
+         tools, where nook can neither refuse nor stop them, and with another login. Add \
          \"{STANDALONE}\" to its args and its interactive_args"
     ))
 }

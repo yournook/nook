@@ -109,14 +109,14 @@ impl Peer {
             (_, Role::Task) => None,
         };
         Err(Error::other(match (origin, command) {
-            (Origin::Unknown, _) => "the program that asked for this has ended, so Nook cannot tell \
+            (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \
                                      whether an agent started it, and refuses it while an agent runs"
                 .to_owned(),
             (_, Some(command)) => format!(
-                "a person has to do this, because Nook does not know that this agent asks them \
+                "a person has to do this, because nook does not know that this agent asks them \
                  first; they can run `{command}` in another terminal"
             ),
-            (_, None) => "an agent cannot do this, a person has to; end your work, and Nook runs the \
+            (_, None) => "an agent cannot do this, a person has to; end your work, and nook runs the \
                           checks and pushes what passed"
                 .to_owned(),
         }))

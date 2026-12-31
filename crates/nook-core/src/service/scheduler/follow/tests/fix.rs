@@ -304,7 +304,7 @@ async fn of_a_long_log_the_agent_gets_the_end_and_is_told_so() {
 
     let kept = fixture.status().checks[0].log.clone().unwrap();
     let cut = format!(
-        "This is only the end of it. All that Nook has is in {}",
+        "This is only the end of it. All that nook has is in {}",
         kept.display()
     );
     assert!(plan.prompt.contains(&cut), "{}", plan.prompt);
@@ -356,7 +356,7 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
         }
         if has_some {
             assert!(told.contains("was too long and was cut"), "{shown:?}");
-            assert!(told.contains("Nook cut this comment here."), "{shown:?}");
+            assert!(told.contains("nook cut this comment here."), "{shown:?}");
             let whole = planned.prompt_with(&"y".repeat(adds)).len();
             assert!(whole <= kib(96), "{whole}: {shown:?}");
             // The logs have more of it, but the comments a good part too.

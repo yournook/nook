@@ -204,7 +204,7 @@
     "label": "nook",
     "last_read_ms": 1700000000000,
     "problem": "no answer after 60 seconds",
-    "no_tasks": "Git 2.42.4 is too old for Nook",
+    "no_tasks": "Git 2.42.4 is too old for nook",
     "left_out": [
       {
         "number": 7,

@@ -69,7 +69,7 @@ fn each_commit_of_a_task_shows_its_own_changes() {
     terminal.wait_for_text(LONG, "Commits  3");
 
     // Nothing more is added to the list after this.
-    terminal.wait_for_text(LONG, "Nook could not push the task");
+    terminal.wait_for_text(LONG, "nook could not push the task");
     // From the top past what was asked, the whole text, and the reason, to the gate.
     terminal.send(b"gjjj");
     for name in ["first", "second", "third"] {

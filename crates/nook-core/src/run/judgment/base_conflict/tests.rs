@@ -25,7 +25,7 @@ fn a_conflict_with_the_base_branch_is_a_signal_that_names_the_branch_the_files_a
     };
     let conflicts = "the last changes of main conflict in src/lib.rs, src/main.rs";
     let is_there = "the last changes of main are merged, but not solved in src/lib.rs, src/main.rs";
-    let in_vain = "; Nook asked its agent once, and that did not solve it";
+    let in_vain = "; nook asked its agent once, and that did not solve it";
     let gone = "; its agent could not be asked to solve that: its conversation is gone";
     for (base_conflict, asked_to_solve, expected) in [
         (None, false, None),

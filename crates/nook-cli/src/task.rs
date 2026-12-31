@@ -83,7 +83,7 @@ pub enum TaskCommand {
     },
     /// Approve a task that needs review, so that it passes.
     ///
-    /// One decision covers the whole task, with every signal it has. Nook
+    /// One decision covers the whole task, with every signal it has. nook
     /// records that you approved it, with your reason if you give one, and the
     /// commit that the checks ran against. If the agent left a note for you, this says
     /// that you have read it.
@@ -99,7 +99,7 @@ pub enum TaskCommand {
     },
     /// Reject a task that needs review, so that it fails.
     ///
-    /// One decision covers the whole task, with every signal it has. Nook
+    /// One decision covers the whole task, with every signal it has. nook
     /// records that you rejected it, with your reason, and the commit that the
     /// checks ran against.
     ///
@@ -131,7 +131,7 @@ pub enum TaskCommand {
     },
     /// Run the checks of a task again, also on commits that you added to its branch.
     ///
-    /// The agent does not run again. Nook reads `nook.toml` and
+    /// The agent does not run again. nook reads `nook.toml` and
     /// `~/.nook/nook.toml` again, except for `[worktree]`, which the worktree
     /// was prepared with, so a fixed check command is used and a new `[[gate]]`
     /// runs. Every check runs, and the state of the task is decided as for a new
@@ -145,7 +145,7 @@ pub enum TaskCommand {
     /// If you committed something in the worktree of the task since, the checks run
     /// on that, and it becomes the commit of the task. The command names the commits
     /// first. It asks if the branch does not have the commit anymore that was checked,
-    /// or if Nook cannot tell that a person made the new ones. What you decided about
+    /// or if nook cannot tell that a person made the new ones. What you decided about
     /// the task before does not count for them.
     ///
     /// Only a task that needs review, failed, or ended in an error is rechecked,
@@ -208,7 +208,7 @@ pub enum TaskCommand {
     /// not committed is committed after the agent. Then every check runs as for a
     /// new task, and the whole change since the task began is judged.
     ///
-    /// Nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
+    /// nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
     /// `[worktree]`, which the worktree was prepared with. If setup or another
     /// part of the preparation failed, `[worktree]` is read again too and the
     /// preparation runs again.
@@ -249,8 +249,8 @@ pub enum TaskCommand {
     /// are closed. What is not committed in the worktree is committed to the branch
     /// first, and the command prints the commit. Ignored files, such as build output, are deleted.
     ///
-    /// It is refused, and the worktree stays, if a file that Nook copied into it
-    /// was edited, because Nook does not commit those, or if another branch is
+    /// It is refused, and the worktree stays, if a file that nook copied into it
+    /// was edited, because nook does not commit those, or if another branch is
     /// checked out in it. Stop an active task first, and wait for one that is
     /// being pushed.
     ///
@@ -282,7 +282,7 @@ pub enum TaskCommand {
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
     /// `nook task delete-logs` deletes them, or 20 more tasks are closed.
     ///
-    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
+    /// A task whose pull request was merged is closed as merged, as nook does by itself, unless
     /// its last checked commit is not the one that was pushed, or it ended in an error. Changes
     /// that are not committed are then committed to its branch, and the worktree is removed. The
     /// branch is deleted if its last commit is the one that GitHub merged. Otherwise it stays, for
@@ -509,7 +509,7 @@ fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
     let details = here.recorded(id)?;
     let Some(summary) = details.diff else {
         bail!(
-            "task {id} is {} and has no diff; Nook records it after the agent has exited with code 0",
+            "task {id} is {} and has no diff; nook records it after the agent has exited with code 0",
             details.task.state
         );
     };

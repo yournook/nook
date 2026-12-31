@@ -13,7 +13,7 @@ use crate::{Here, host, status, terminal};
 
 /// Push a passed task and open its pull request on GitHub.
 ///
-/// Nook does this on its own when a task passes. Use this command if that is
+/// nook does this on its own when a task passes. Use this command if that is
 /// turned off with `auto = false` under `[pull_request]`, if it failed, or if
 /// the pull request was closed and you want another one.
 ///
@@ -53,7 +53,7 @@ pub struct PrArgs {
 
 /// Merge the open pull request of a task on GitHub.
 ///
-/// Nook never does this on its own. The command does not ask, so it has to name the
+/// nook never does this on its own. The command does not ask, so it has to name the
 /// pull request with `--pr`, and is refused without it. Prints the pull request, the
 /// base branch, the commit, its checks, its review, and the way of merging, and then
 /// merges. A merge cannot be undone.
@@ -61,9 +61,9 @@ pub struct PrArgs {
 /// It is refused, and nothing is merged, if the pull request is not that of the
 /// task, if a check failed or still runs, if a request for changes has no answer, if
 /// there is a conflict, or if GitHub refuses. There is no way around that. Only the
-/// commit that the checks of Nook ran on is merged, so a push in between stops it.
+/// commit that the checks of nook ran on is merged, so a push in between stops it.
 ///
-/// Nook then closes the task and removes its worktree. The branch on GitHub is left
+/// nook then closes the task and removes its worktree. The branch on GitHub is left
 /// to the settings of the repository.
 ///
 /// It needs the GitHub CLI, `gh`, with a login.

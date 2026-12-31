@@ -77,7 +77,7 @@ pub enum Error {
     /// Nook could not find out whether what was merged has everything of a task, so it did not close
     /// the task. That can be over when it is tried again.
     #[error(
-        "Nook cannot tell whether pull request #{number} was merged with everything of the task"
+        "nook cannot tell whether pull request #{number} was merged with everything of the task"
     )]
     MergeUnknown {
         number: u64,

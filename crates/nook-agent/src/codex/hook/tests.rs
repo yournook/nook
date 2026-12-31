@@ -67,7 +67,7 @@ fn the_user_is_told_how_to_trust_the_hooks_and_nook_does_not_do_it() {
         assert_eq!(
             start.if_unheard.unwrap(),
             format!(
-                "Codex runs the hooks of Nook only if you trust them: add the lines of \
+                "Codex runs the hooks of nook only if you trust them: add the lines of \
                  /n/files/trust.toml to {config}"
             )
         );
@@ -96,7 +96,7 @@ fn hooks_in_the_args_that_would_replace_those_of_nook_are_an_error() {
         &["exec", "--config=hooks={}"],
     ] {
         let error = started(args, None).unwrap_err();
-        assert!(error.contains("would replace the hooks of Nook"), "{error}");
+        assert!(error.contains("would replace the hooks of nook"), "{error}");
         assert!(error.contains("~/.codex/config.toml"), "{error}");
     }
     // The user can trust the hooks there too.
@@ -225,7 +225,7 @@ fn what_is_not_as_expected_is_an_error_and_no_guess() {
     );
     assert_eq!(
         patched("*** Add File: a\n*** Copy File: b", None),
-        Err("Codex sent a patch with a line that Nook does not know: *** Copy File: b".to_owned())
+        Err("Codex sent a patch with a line that nook does not know: *** Copy File: b".to_owned())
     );
     assert_eq!(
         patched("+a", None),

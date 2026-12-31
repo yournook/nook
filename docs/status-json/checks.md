@@ -20,7 +20,7 @@ Each item of `checks`:
 | `env_hash` | string | A hash of the environment that the check ran with. |
 | `timeout_ms` | number | The limit that the check ran with, in milliseconds. A check that reached it has the `outcome` `timed_out`. |
 | `taken_from` | number | Only if the check did not run in this run: the run whose result it keeps. When the user gives gates more time, the others keep the results that they had on the same commit, command, and environment. |
-| `went_on` | boolean | Only if it is true: the check got [files that it had left](../terminal-ui/gates.md#gates-that-did-not-finish) when it was stopped at its limit before. Nook takes it that the check did only the rest of its work, so that it finished does not show that its limit is enough. |
+| `went_on` | boolean | Only if it is true: the check got [files that it had left](../terminal-ui/gates.md#gates-that-did-not-finish) when it was stopped at its limit before. nook takes it that the check did only the rest of its work, so that it finished does not show that its limit is enough. |
 | `ran_no_test` | boolean | Only if it is true: the check passed, but it [ran no test](../terminal-ui/gates.md#gates-that-ran-no-test), as far as its output says. |
 
 Each item of `unfinished_checks`:

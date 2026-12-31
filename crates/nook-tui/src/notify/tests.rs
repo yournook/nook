@@ -143,7 +143,7 @@ fn sent(app: &mut App) -> String {
 
 #[test]
 fn a_task_that_begins_to_need_the_user_is_told_once_with_its_project_and_reason() {
-    let unknown = "Nook does not know for sure what stopped it: changed";
+    let unknown = "nook does not know for sure what stopped it: changed";
     for (state, words, why) in [
         (TaskState::NeedsReview, "needs review", "changed"),
         (TaskState::Failed, "failed", "a gate did not pass: changed"),
@@ -192,7 +192,7 @@ fn a_merged_task_that_cannot_be_closed_is_told_once_the_second_try_failed() {
         tell_not_closed(&mut app, 2, &[(1, Some(why))]);
         let sent = sent(&mut app);
         assert_eq!(!sent.is_empty(), is_told, "{sent}");
-        let why = "the pull request was merged, but Nook cannot close the task and tries again: \
+        let why = "the pull request was merged, but nook cannot close the task and tries again: \
                    it is locked\x1b\\\x07";
         assert!(sent.is_empty() || sent.ends_with(why), "{sent}");
     }

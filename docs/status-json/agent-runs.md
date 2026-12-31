@@ -10,15 +10,15 @@ Each item of `agent_runs`:
 | `agent` | string | As the field of `task` with the same name, for this run. |
 | `account` | object or null | The [account](../terminal-ui/accounts.md) with which the agent works: `id`, which never changes, and `name`, what it was called when the agent started. Null for the account `default`, for an agent that has no account, and before the agent starts. |
 | `has_account` | boolean | Whether the agent has started and is of a kind that can have several accounts, Claude Code, Codex, or OpenCode. If `account` is null then, the account is `default`. |
-| `resumed` | boolean | Whether the task was [resumed](../resume.md) with this run, by the user, by an automatic retry, or by Nook after a usage limit or to solve a conflict before the gates, so that the agent was to go on in the conversation that it had. |
+| `resumed` | boolean | Whether the task was [resumed](../resume.md) with this run, by the user, by an automatic retry, or by nook after a usage limit or to solve a conflict before the gates, so that the agent was to go on in the conversation that it had. |
 | `prompt`, `agent_prompt` | string or null | As the fields of `task` with the same names, for this run. |
-| `added` | object | What Nook [added to the start of the agent](../terminal-ui/agents.md#the-kind-of-an-agent) because of its kind: `args`, the arguments in order, and `variables`, the names of the variables without their values. Both are arrays of strings, and empty if it added nothing or the agent has not started yet. `sandbox` is null if Nook turned on no [sandbox](../terminal-ui/agents.md#the-sandbox), and otherwise an object with `hosts` and `write`, arrays of the hosts in `sandbox_hosts` and the directories in `sandbox_write`, and `localhost`, which is true if `sandbox_localhost` is. |
-| `fix` | array | What the agent was to fix, if the user let it fix something or Nook [asked it to solve a conflict](../task-model.md#a-conflict-with-the-base-branch) before the gates, and empty otherwise. `prompt` is then the one that the user confirmed, or that Nook wrote. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, for the pull request, `base_conflict` with the `base` branch too, if Nook found the conflict [before the gates](../task-model.md#the-base-branch-before-the-gates), `earlier_conflict` with `tasks`, a text such as `task 1` that names the earlier tasks whose last changes conflict, `changes_requested` with `by`, the people who request them, or `closed`. |
+| `added` | object | What nook [added to the start of the agent](../terminal-ui/agents.md#the-kind-of-an-agent) because of its kind: `args`, the arguments in order, and `variables`, the names of the variables without their values. Both are arrays of strings, and empty if it added nothing or the agent has not started yet. `sandbox` is null if nook turned on no [sandbox](../terminal-ui/agents.md#the-sandbox), and otherwise an object with `hosts` and `write`, arrays of the hosts in `sandbox_hosts` and the directories in `sandbox_write`, and `localhost`, which is true if `sandbox_localhost` is. |
+| `fix` | array | What the agent was to fix, if the user let it fix something or nook [asked it to solve a conflict](../task-model.md#a-conflict-with-the-base-branch) before the gates, and empty otherwise. `prompt` is then the one that the user confirmed, or that nook wrote. Each item has a `kind`: `gate_not_passed` or `check_failed` with the `name` of the gate or the check, `conflict` with the `base` branch, for the pull request, `base_conflict` with the `base` branch too, if nook found the conflict [before the gates](../task-model.md#the-base-branch-before-the-gates), `earlier_conflict` with `tasks`, a text such as `task 1` that names the earlier tasks whose last changes conflict, `changes_requested` with `by`, the people who request them, or `closed`. |
 | `last_message` | object or null | The end of what the agent printed. Null before it has ended, if it printed nothing, once the logs are deleted, and for a run in which the user talked to it. |
 | `note` | object or null | What the agent [left for the user](../terminal-ui/notes.md) in its last message, or null if it left nothing. It stays when the logs are deleted. |
-| `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. Nook opens at most one for each note. |
-| `session` | string or null | The ID of the conversation of the agent, or null if Nook does not know it. Nook chooses it for Claude Code, and other agents tell it. A run that `nook task resume` started has the ID of the run before. If the agent began another conversation in the same run, the last one. |
-| `operations` | object | What the agent [told Nook about its operations](#the-operations). |
+| `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. nook opens at most one for each note. |
+| `session` | string or null | The ID of the conversation of the agent, or null if nook does not know it. nook chooses it for Claude Code, and other agents tell it. A run that `nook task resume` started has the ID of the run before. If the agent began another conversation in the same run, the last one. |
+| `operations` | object | What the agent [told nook about its operations](#the-operations). |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. Escape sequences and control characters other than line breaks are removed, but characters that change the direction of text are not. Both have these fields:
 
@@ -30,18 +30,18 @@ Each item of `agent_runs`:
 
 ## The operations
 
-An agent [whose kind asks Nook](../terminal-ui/agents.md#the-kind-of-an-agent) says what it is about to do. `operations` has these fields:
+An agent [whose kind asks nook](../terminal-ui/agents.md#the-kind-of-an-agent) says what it is about to do. `operations` has these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `source` | string | Whether Nook hears of the operations: `hook`, the agent asks Nook before each one. `not_started`, the agent has not started. `no_kind`, it has no `kind`. `no_hook`, agents of its kind cannot tell. `unheard`, its hook did not run. |
-| `refused` | number | How many operations Nook refused. It stays when the logs are deleted. |
+| `source` | string | Whether nook hears of the operations: `hook`, the agent asks nook before each one. `not_started`, the agent has not started. `no_kind`, it has no `kind`. `no_hook`, agents of its kind cannot tell. `unheard`, its hook did not run. |
+| `refused` | number | How many operations nook refused. It stays when the logs are deleted. |
 | `last_refused` | array | The last 20 of them at most, in order. Each has the `operation` as below, and `refusal` with `reason` and `instead`, what the agent was told. They stay too. |
 | `log` | object or null | The file with all operations of the run. Null for an agent without such a kind, and once the logs are deleted. |
 
 `log` has the `total` number of operations in the file, `is_cut`, which is true if there were more than fit, and `file`, its path.
 
-All of this is what the agent says. It can be wrong or have gaps, and Nook decides nothing from it.
+All of this is what the agent says. It can be wrong or have gaps, and nook decides nothing from it.
 
 Each line of the file is a JSON object. Its `type` says which other fields it has:
 
@@ -61,6 +61,6 @@ Each line of the file is a JSON object. Its `type` says which other fields it ha
 | `web` | `target`, the address or what it searches for. |
 | `subagent` | `description`, what the agent calls the work of the other agent. |
 | `skill` | `name`, the name of the skill. |
-| `other` | `name`, the name of a tool that Nook does not know. What the tool got is not kept, because the content of a file can be in it. |
+| `other` | `name`, the name of a tool that nook does not know. What the tool got is not kept, because the content of a file can be in it. |
 
 A text of more than 4,096 characters is cut off.

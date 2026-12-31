@@ -175,7 +175,7 @@ impl Guard {
             return None;
         };
         let reason = format!(
-            "Nothing of this ran, because the rule \"{}\" of Nook forbids `{}`. {}",
+            "Nothing of this ran, because the rule \"{}\" of nook forbids `{}`. {}",
             refusal.rule,
             refusal.command,
             sentence(&refusal.reason)
@@ -186,7 +186,7 @@ impl Guard {
     fn edit(&self, path: &str) -> Option<Refusal> {
         let (what, instead, by_user) = match self.protected(path)? {
             Protected::Nook => (
-                "belongs to the directory of Nook, with its settings and the results of all tasks",
+                "belongs to the directory of nook, with its settings and the results of all tasks",
                 "Change only files in your worktree. Go on without it, and say what is to be done.",
                 "The user can change the settings in `~/.nook/nook.toml` with an editor.",
             ),
@@ -195,18 +195,18 @@ impl Guard {
                  tasks",
                 "Use commands such as `git add` and `git commit`, and leave the settings and hooks \
                  of Git as they are.",
-                "Nook has no action for it, so the user has to change it after this conversation.",
+                "nook has no action for it, so the user has to change it after this conversation.",
             ),
             Protected::Account => (
                 "belongs to another account than yours",
                 "Your own directory is the one that the environment names, and you can change files \
                  there.",
-                "Nook has no action for it, so the user has to change it after this conversation.",
+                "nook has no action for it, so the user has to change it after this conversation.",
             ),
             Protected::Unknown => (
                 "has too many symbolic links to see where it leads",
                 "Name the file in your worktree by a path without these links.",
-                "Nook has no action for it, so the user has to change it after this conversation.",
+                "nook has no action for it, so the user has to change it after this conversation.",
             ),
         };
         let shown: String = path.chars().take(SHOWN).collect();

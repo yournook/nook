@@ -159,7 +159,7 @@ fn a_command_gets_the_database_that_the_user_has_set() {
     let settings = read(&fixture.repo.path().join("nook.toml"));
     let settings = settings + "[env]\nOPENCODE_DB = \"\"\n";
     fixture.repo.write_nook_toml(&settings);
-    fixture.repo.commit("let Nook choose the account");
+    fixture.repo.commit("let nook choose the account");
     let database = fixture.add("work").display().to_string();
     fixture.nook(&["account", "use", "opencode", "work"], 0);
     let seen_by_task = |id: u64| {

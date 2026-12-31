@@ -351,7 +351,7 @@ fn a_new_account_needs_a_name_that_is_free_for_its_kind() {
     for (name, why) in [
         ("", "it is blank"),
         ("a/b", "use only letters"),
-        ("default", "without Nook"),
+        ("default", "without nook"),
         ("work", "There is an account work of Claude Code already."),
     ] {
         let app = after(default(), &format!("ujj\n{name}\n"));

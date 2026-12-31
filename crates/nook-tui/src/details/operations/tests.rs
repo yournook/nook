@@ -42,7 +42,7 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
         "What the agent did  3 refused, 3 others",
         "✗ Command  git push -f",
         "Run 2",
-        "The rule \"git push\" of Nook forbids",
+        "The rule \"git push\" of nook forbids",
         "✗ Command  git push origin",
         "✗ Command  git push ",
         "Run 1",

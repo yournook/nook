@@ -414,7 +414,7 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     assert_eq!(fixture.recorded(), [expected]);
     let requests = fixture.github.pull_requests();
     let request: Value = serde_json::from_str(&requests[0]).unwrap();
-    let body = "Checked by Nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
+    let body = "Checked by nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
                 <details>\n<summary>Prompt</summary>\n\n\
                 Add the file\n\nIt is \"empty\".\n\n</details>\n";
     let expected = json!({
@@ -638,7 +638,7 @@ into        main
 title       Add the file
 
 text
-  Checked by Nook:
+  Checked by nook:
 
   - gates: ✓ test
   - approved: nothing needed a person
@@ -811,7 +811,7 @@ fn a_task_that_passes_gets_a_pull_request_without_a_key() {
     let requests = fixture.github.pull_requests();
     assert_eq!(requests.len(), 1);
     let request: Value = serde_json::from_str(&requests[0]).unwrap();
-    let body = "Checked by Nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
+    let body = "Checked by nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n\n\
                 <details>\n<summary>Prompt</summary>\n\n\
                 Add the file\n\nIt is \"empty\".\n\n</details>\n";
     let expected = json!({
@@ -840,7 +840,7 @@ fn the_title_of_the_user_is_on_the_pull_request_and_on_the_commit_of_every_run()
     assert_eq!(request["title"], "Add the empty file");
     let body = request["body"].as_str().unwrap();
     let asked = format!("<summary>Prompt</summary>\n\n{prompt}\n\n</details>\n");
-    assert!(body.starts_with("Checked by Nook:\n"), "{body}");
+    assert!(body.starts_with("Checked by nook:\n"), "{body}");
     assert!(body.ends_with(&asked), "{body}");
 
     fixture.run_again();

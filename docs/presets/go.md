@@ -41,6 +41,6 @@ test -z "$files"
 | Everything in `testdata` | Protected, but a task may add new files |
 | `go.mod`, `go.sum`, `go.work`, `go.work.sum`, `vendor`, `migrations`, and the settings of CI | High risk |
 
-The `*_test.go` files are not protected, because Nook compares the tests in them, also those of testify, Ginkgo, and Gomega. A task that [weakens or focuses a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/*_test.go` with `added = false`.
+The `*_test.go` files are not protected, because nook compares the tests in them, also those of testify, Ginkgo, and Gomega. A task that [weakens or focuses a test](../security-model.md#what-nook-protects) needs a person, and one that only adds or renames tests does not. [What this does not see](../security-model.md#what-nook-does-not-protect-against) is listed under weak tests. To see every changed test file, add a `[[protect]]` rule for `**/*_test.go` with `added = false`.
 
 No gate runs `golangci-lint`. If your project uses it, add a gate with `golangci-lint run`.

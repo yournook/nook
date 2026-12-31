@@ -207,7 +207,7 @@ pub mod samples {
                     TaskNotClosed {
                         task: TaskId::new(7).unwrap(),
                         state_event: 41,
-                        why: Some("the worktree has a file that Nook does not know".to_owned()),
+                        why: Some("the worktree has a file that nook does not know".to_owned()),
                         by_merge: false,
                     },
                     TaskNotClosed {

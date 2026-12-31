@@ -48,7 +48,7 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join(name));
         repo.set_user();
         let mut config = "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-ec\", 'eval \"${1%Nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
+             args = [\"-ec\", 'eval \"${1%nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
             .to_owned();
         for (index, check) in checks.iter().enumerate() {
             let _ = write!(

@@ -16,7 +16,7 @@ pub const PRESETS: &[&Preset] = &[&RUST, &GO, &RUBY, &PYTHON, &JAVASCRIPT];
 /// Stands for a project of no known kind. It adds nothing to the file, which then has examples.
 static NONE: Preset = Preset {
     name: "none",
-    title: "none that Nook knows",
+    title: "none that nook knows",
     found_by: &[],
     setup: &[],
     prepare: &[],

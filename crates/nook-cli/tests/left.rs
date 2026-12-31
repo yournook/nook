@@ -82,7 +82,7 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     terminal.wait_for_text(LONG, "✓ 1 ");
     terminal.send(b"\r");
     // Nothing more is added to the list after this.
-    terminal.wait_for_text(LONG, "Nook could not push the task");
+    terminal.wait_for_text(LONG, "nook could not push the task");
     // The last item opens what is seldom needed. Past what the agent did and where it started is
     // the gate, the last step that left something.
     terminal.send(b"G\r");

@@ -211,7 +211,7 @@ async fn an_old_git_is_named_once_and_the_issues_get_their_tasks_with_a_newer_on
     fixture.follow(&[OLD, other]).await;
 
     let no_tasks = fixture.sync().no_tasks.unwrap();
-    let expected = "Git 2.42.4 is too old for Nook, which needs 2.43 or later";
+    let expected = "Git 2.42.4 is too old for nook, which needs 2.43 or later";
     assert!(no_tasks.starts_with(expected), "{no_tasks}");
     assert_eq!(fixture.sync().problem, None, "the issues were read");
     assert_eq!(fixture.left_out(), Vec::<String>::new());

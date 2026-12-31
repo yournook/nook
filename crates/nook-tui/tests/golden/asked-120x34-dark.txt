@@ -12,7 +12,7 @@
     ┃│ Commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃  │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
     ┃│ Changes  1 file                            │ │ nook added after the prompt:                                │┃
-    ┃│   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you   │┃
+    ┃│   src/mailer.rs                     +12 -5 │ │ nook, which started you, adds this: nobody can answer you   │┃
     ┃│ More                                       │ │ while you work. If you found something outside this task    │┃
     ┃│   Logs                                     │ │ that a person has to deal with, or could not make a         │┃
     ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃

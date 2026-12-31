@@ -475,7 +475,7 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
     let left = fixture.store().task(id(2)).unwrap();
     assert_eq!(left.state, TaskState::Error);
     let says = "the task was interrupted by the user; a commit in the worktree would take back \
-                what Nook has merged into its branch, ";
+                what nook has merged into its branch, ";
     assert!(left.reason.starts_with(says), "{}", left.reason);
     assert!(left.reason.contains("nook-index"), "{}", left.reason);
 }
@@ -525,7 +525,7 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
                     done.unwrap();
                 } else {
                     let error = done.unwrap_err().to_string();
-                    let says = "would take back what Nook has merged into its branch";
+                    let says = "would take back what nook has merged into its branch";
                     assert!(error.contains(says), "{then}: {error}");
                     assert!(worktree.exists() && !ran.exists());
                 }

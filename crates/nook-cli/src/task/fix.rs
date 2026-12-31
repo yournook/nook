@@ -24,7 +24,7 @@ use clap::builder::NonEmptyStringValueParser;
 /// every check runs. If the task passes, its commit is pushed to the same pull request,
 /// or to a new one if that was closed, unless `auto = false` is set.
 ///
-/// Nook asks GitHub again first. The command is refused, and no agent starts, if nothing
+/// nook asks GitHub again first. The command is refused, and no agent starts, if nothing
 /// is wrong that the agent can fix. Use `nook task retry` for a task that you rejected,
 /// that ended in an error, or that was dropped.
 ///

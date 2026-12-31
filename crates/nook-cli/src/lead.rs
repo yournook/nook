@@ -13,10 +13,10 @@ use crate::{Here, host};
 /// It is the first agent of `nook.toml` that can talk, as if you had started it yourself in the
 /// directory of the project: it has your rights, and its own settings and questions protect you.
 /// It can use `nook` as you do. Before it approves, rejects, merges, closes, or drops a task, or
-/// agrees to an issue, its program asks you, or Nook refuses that if it knows of no such question.
+/// agrees to an issue, its program asks you, or nook refuses that if it knows of no such question.
 ///
 /// You can leave it with ctrl+g q and come back. The next talk after its end goes on in the same
-/// conversation if Nook knows how to do that with this kind of agent.
+/// conversation if nook knows how to do that with this kind of agent.
 #[derive(Debug, Args)]
 pub struct LeadArgs {
     #[command(subcommand)]

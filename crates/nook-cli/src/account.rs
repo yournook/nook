@@ -21,7 +21,7 @@ use crate::{host, session, terminal};
 pub enum AccountCommand {
     /// List the accounts, with a * at those that new agents use.
     ///
-    /// The account `default` is the login that the agent has without Nook.
+    /// The account `default` is the login that the agent has without nook.
     List {
         /// Print JSON, in the shape that docs/status-json/accounts.md describes.
         #[arg(long)]
@@ -177,14 +177,14 @@ fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<boo
 fn removal(account: &AccountReport, without_sign_out: bool) -> String {
     let kind = account.key.kind;
     let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
-        "Nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
+        "nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
          valid at the providers."
     } else if without_sign_out {
         "Its login may stay valid, because nobody signs out."
     } else if account.is_left_over {
-        "Its login may stay valid if Nook cannot sign out of it."
+        "Its login may stay valid if nook cannot sign out of it."
     } else {
-        "Nook signs out of it."
+        "nook signs out of it."
     };
     let is_chosen = if account.is_chosen {
         " New agents use \"default\" then."

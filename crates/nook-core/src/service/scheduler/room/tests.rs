@@ -155,7 +155,7 @@ fn id_of(id: u64) -> TaskId {
 }
 
 const RECLAIMS: &str = "[worktree]\nreclaim = [\"out\"]\n";
-const HINT: &str = " (with worktree.reclaim, Nook could remove old build output)";
+const HINT: &str = " (with worktree.reclaim, nook could remove old build output)";
 
 #[tokio::test]
 async fn a_task_waits_for_space_on_the_disk_says_why_and_starts_when_there_is_some() {

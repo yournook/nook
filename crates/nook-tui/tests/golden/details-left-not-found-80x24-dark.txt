@@ -12,7 +12,7 @@
  ┃│ ▸ Setup                                                                  │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 5  ↓ 3 more ─╯┃
  ┃╭─ What setup left running ────────────────────────────────────────────────╮┃
- ┃│ Something that Nook could not find                                       │┃
+ ┃│ Something that nook could not find                                       │┃
  ┃│                                                                          │┃
  ┃│ nook did not stop this, because build tools leave some processes on      │┃
  ┃│ purpose. It can have ended since. If you do not need it, stop it         │┃

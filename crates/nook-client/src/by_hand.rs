@@ -52,11 +52,15 @@ pub fn in_the_way(now: &WorktreeNow) -> Vec<String> {
     let way = now.in_the_way.as_ref();
     let way = way.map(|what| format!("The gates cannot start: {what}"));
     let not_known = now.not_known.as_ref();
-    let not_known = not_known.map(|why| format!("Nook could not look at the worktree: {why}"));
+    let not_known = not_known.map(|why| format!("nook could not look at the worktree: {why}"));
     [files, way, not_known].into_iter().flatten().collect()
 }
 
+/// The text with a capital first letter, but the name of the product is always written small.
 fn capitalized(text: &str) -> String {
+    if text.starts_with("nook") {
+        return text.to_owned();
+    }
     let mut letters = text.chars();
     let first = letters.next().map(|letter| letter.to_ascii_uppercase());
     first.into_iter().chain(letters).collect()
@@ -102,7 +106,7 @@ mod tests {
             "By you:",
             "  c2 Correct it (Ada)",
             "  c3 Correct it (Ada)",
-            "Nook cannot tell by whom:",
+            "nook cannot tell by whom:",
             "  c4 Correct it (Ada)",
         ];
         assert_eq!(new_commits(&all, 4), expected);
@@ -146,7 +150,7 @@ mod tests {
         let expected = [
             "Not committed, so the gates cannot start: a",
             "The gates cannot start: a merge is not finished in the worktree",
-            "Nook could not look at the worktree: no disk",
+            "nook could not look at the worktree: no disk",
         ];
         assert_eq!(in_the_way(&now), expected);
     }

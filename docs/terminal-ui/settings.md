@@ -23,7 +23,7 @@ hints = true   # the last row lists keys
 |---|---|
 | `notify.desktop` | [No notification](notifications.md) is sent to your terminal |
 | `notify.sound` | The bell does not ring |
-| `clipboard.copy` | The mouse [selects nothing](copying.md), and Nook never writes the clipboard, also not for an agent |
+| `clipboard.copy` | The mouse [selects nothing](copying.md), and nook never writes the clipboard, also not for an agent |
 | `screen.motion` | [The mark](board.md#the-mark-that-turns) of what runs stands still |
 | `screen.hints` | [The last row lists no keys](#without-the-row-of-keys) |
 
@@ -50,7 +50,7 @@ This works for every table on this page and for [the keys](keys.md#for-only-one-
 
 ## Without the row of keys
 
-With `hints = false` under `[screen]`, the last row of the board and of each window lists no keys, and the text above gets one row more. What Nook says about your last action, and the fields of `/` and `:`, are then in the last row. While it says nothing, the board has [the usage of your agents](usage.md) there. The keys work as before: `space` lists them, and `?` opens the help. A dialog still names its own keys.
+With `hints = false` under `[screen]`, the last row of the board and of each window lists no keys, and the text above gets one row more. What nook says about your last action, and the fields of `/` and `:`, are then in the last row. While it says nothing, the board has [the usage of your agents](usage.md) there. The keys work as before: `space` lists them, and `?` opens the help. A dialog still names its own keys.
 
 While you type to an agent in [a conversation](talking.md#the-keys), these two go to the agent like every other key. `ctrl+g` stops the typing, which only the hidden row would tell you.
 

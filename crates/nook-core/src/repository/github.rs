@@ -432,7 +432,7 @@ pub(crate) fn repository_of(repo: &Path) -> Result<String, Error> {
     // Git pushes to every one of them.
     if repositories.next().is_some() {
         return Err(Error::other(
-            "the remote \"origin\" has several push URLs, and Nook pushes to one repository only",
+            "the remote \"origin\" has several push URLs, and nook pushes to one repository only",
         ));
     }
     Ok(first)

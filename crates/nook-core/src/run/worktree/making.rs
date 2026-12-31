@@ -124,7 +124,7 @@ impl Making<'_> {
     fn failure(&self, made: Result<Worked<()>, Error>, is_late: bool) -> Result<(), Failed> {
         let too_long = |limit| {
             Err(Failed::CutOff(Error::other(format!(
-                "Git did not make the worktree in {}, so Nook stopped it; a filter such as Git LFS, a \
+                "Git did not make the worktree in {}, so nook stopped it; a filter such as Git LFS, a \
                  hook of the repository, or the disk may hang; once git worktree add works by hand, \
                  retry the task",
                 limit::show(limit)

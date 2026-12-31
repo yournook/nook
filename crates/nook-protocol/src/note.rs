@@ -11,7 +11,7 @@ const LINE_LIMIT: usize = 120;
 
 /// What an agent that nobody talks to is told after its prompt. It names the form within
 /// a line, so that an agent that prints its prompt leaves no note with it.
-pub const FORM: &str = "Nook, which started you, adds this: nobody can answer you while you work. \
+pub const FORM: &str = "nook, which started you, adds this: nobody can answer you while you work. \
     If you found something outside this task that a person has to deal with, or could not make a \
     decision that is theirs, end your last message with a note: a line with <nook-note>, then \
     what they have to know, then a line with </nook-note>. A report of what you did is no note. \

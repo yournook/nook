@@ -7,7 +7,7 @@
   │                                                                          │m
   │   Keep the messages as they are.                                         │h
  W│                                                                          │
-  │   Checked by Nook:                                                       │s
+  │   Checked by nook:                                                       │s
   │                                                                          │m
   │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │m
   │                                                                          │m

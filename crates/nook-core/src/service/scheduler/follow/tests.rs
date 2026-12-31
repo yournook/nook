@@ -81,7 +81,7 @@ case "$2" in *'What a person asks for on GitHub now'*)
 esac
 if [ "$1" = work ]; then
     now="${2##*What the user asks for now}"
-    eval "${now%Nook, which started you*}"
+    eval "${now%nook, which started you*}"
     exit
 fi
 printf '%s' "$2" > "$home/part"

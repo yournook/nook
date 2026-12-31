@@ -153,21 +153,21 @@ impl CauseKind {
             Self::GitSettingsChanged => "a Git setting or a branch changed while the task ran",
             Self::CommitFailed => "the changes could not be committed",
             Self::GateNotRun => "the gates came to no result",
-            Self::Unknown => "Nook does not know for sure what stopped it",
-            Self::StartFailed => "Nook could not start it again by itself",
+            Self::Unknown => "nook does not know for sure what stopped it",
+            Self::StartFailed => "nook could not start it again by itself",
             Self::EarlierChanged => "an earlier task has other changes now",
             Self::UpdateConflict => "the last changes of an earlier task conflict with its own",
             Self::UpdateFailed => "the last changes of an earlier task could not be brought in",
             Self::PullRequestClosed => "the pull request was closed without a merge",
             Self::PullRequestMerged => "the pull request was merged, but the task is open",
             Self::NotClosed => {
-                "the pull request was merged, but Nook cannot close the task and tries again"
+                "the pull request was merged, but nook cannot close the task and tries again"
             }
             Self::PullRequestConflict => "the pull request conflicts with its base branch",
             Self::ChangesRequested => "changes were requested on the pull request",
             Self::CiFailed => "CI failed",
             Self::TakenOutOfQueue => "GitHub took it out of the merge queue",
-            Self::PushFailed => "Nook could not push the task or open its pull request",
+            Self::PushFailed => "nook could not push the task or open its pull request",
         }
     }
 

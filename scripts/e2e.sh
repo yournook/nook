@@ -284,7 +284,7 @@ project() {
     cd "$HOME/$1"
     cat >nook.toml
     git init --quiet --initial-branch main
-    git config user.name "Nook E2E"
+    git config user.name "nook E2E"
     git config user.email "e2e@example.invalid"
     git add --all
     git commit --quiet --message "Begin"
@@ -612,7 +612,7 @@ EOF
     run_task 6 "Work without hooks"
     look 1
     expect_json "the gate passed" '.checks | map(.outcome) == ["passed"]'
-    expect_json "the only signal is that Nook heard nothing" \
+    expect_json "the only signal is that nook heard nothing" \
         '.state == "needs_review" and (.signals | map(.kind)) == ["agent_unheard"]'
 }
 
@@ -815,7 +815,7 @@ EOF
     nook run --after 1 "Go on from there"
     wait_for has_lines 2 "$HOME/started"
     look 1
-    expect_same "Nook retried the first one by itself, and the other one waits" \
+    expect_same "nook retried the first one by itself, and the other one waits" \
         "$(states)" "running waiting"
     expect_json "that was its only automatic retry" \
         '.auto_retries == {had: 1, left: 0, same_gate: null} and .runs == 2'
@@ -898,7 +898,7 @@ EOF
     rm "$HOME/hold"
     wait_for is_task 1 '.next_start != null'
     at_ms="$(jq .next_start.at_ms <<<"$json")"
-    expect_same "Nook resumes the task one minute after the end of the limit" \
+    expect_same "nook resumes the task one minute after the end of the limit" \
         "$at_ms" "$(((end + 60) * 1000))"
     expect_json "that is no automatic retry" \
         '.state == "error" and .next_start.why == "limit_over" and .auto_retries == null'
@@ -960,7 +960,7 @@ EOF
     rm "$HOME/hold"
     wait_for_states "failed waiting"
 
-    expect_same "a task that Nook will retry gets the text with that retry" \
+    expect_same "a task that nook will retry gets the text with that retry" \
         "$(nook task prompt 1 "Keep the order")" \
         "added to what the next automatic retry of task 1 is told"
     look 1
@@ -1047,7 +1047,7 @@ EOF
     wait_for is_gone "$gate"
     # On a busy machine, the daemon only knows after its start that nothing is left of the task.
     wait_for is_task 1 '.state != "preparing"'
-    expect_json "the task that was prepared is an error, which Nook leaves to a person" \
+    expect_json "the task that was prepared is an error, which nook leaves to a person" \
         '.state == "error" and .next_start == null and .auto_retries.had == 0'
 
     rm "$HOME"/hold-*
@@ -1091,7 +1091,7 @@ EOF
     commit="$(git rev-parse nook/1)"
     expect_same "the gate ran again three times" "$(counted <"$HOME/checked")" "4 nook-1"
     expect_same "the agent did not" "$(cat "$HOME/started")" "nook-1:"
-    expect_json "Nook leaves the task to a person, with its commit" \
+    expect_json "nook leaves the task to a person, with its commit" \
         ".next_start == null and .commit == \"$commit\""
     rm "$HOME/hold-gate-nook-1"
     nook task recheck 1
@@ -1226,10 +1226,10 @@ EOF
     touch "$HOME/hold"
     nook run --issue 7
     wait_for has_labels "nook: running"
-    wait_for says 'endswith("**Nook, task 1:** an agent works on it")'
+    wait_for says 'endswith("**nook, task 1:** an agent works on it")'
     rm "$HOME/hold"
     wait_for has_labels "nook: needs review"
-    wait_for says 'endswith("**Nook, task 1:** needs review\n\nIt waits for a person:\n- a check that asks for a review did not pass")'
+    wait_for says 'endswith("**nook, task 1:** needs review\n\nIt waits for a person:\n- a check that asks for a review did not pass")'
     look 1
     expect_json "the task has the text of the issue" \
         '.state == "needs_review" and .prompt == "Write the guide\n\nIt has no text."'
@@ -1237,10 +1237,10 @@ EOF
 
     nook task approve 1
     wait_for has_labels ""
-    wait_for says 'endswith("**Nook, task 1:** passed")'
+    wait_for says 'endswith("**nook, task 1:** passed")'
     nook task pr 1
     wait_for says 'endswith(
-        "**Nook, task 1:** passed\n\nPull request: https://github.com/yournook/app/pull/1")'
+        "**nook, task 1:** passed\n\nPull request: https://github.com/yournook/app/pull/1")'
     expect "the pull request closes the issue" \
         jq -e '.body | startswith("Closes #7.")' "$HOME/github/pulls/1.request"
 
@@ -1248,7 +1248,7 @@ EOF
     wait_for has_labels "nook: needs review"
     wait_for says 'contains("\n- the pull request was closed without a merge")'
     nook task drop 1
-    wait_for says 'contains("**Nook, task 1:** given up")'
+    wait_for says 'contains("**nook, task 1:** given up")'
     wait_for has_labels ""
     expect_same "the branch still has the work" \
         "$(git show write-the-guide:added-write-the-guide)" write-the-guide
@@ -1617,7 +1617,7 @@ case_by_hand() {
     to_correct
     correct
     wait_for is_task 1 '.by_hand.count == 1'
-    expect_json "Nook knows that a person made the commit" \
+    expect_json "nook knows that a person made the commit" \
         '.by_hand | [.count, (.commits | map([.subject, .by]))] == [1, [["Correct it", "person"]]]'
     nook status >"$HOME/status"
     expect "nook status says so" grep -F "1 commit by you" "$HOME/status"
@@ -1700,7 +1700,7 @@ case_conflict() {
     merge_pull 1
     rm "$HOME/hold-nook-2"
     wait_for is_task 2 '.state == "passed"'
-    expect_json "Nook asked the agent once, in its conversation, to solve the conflict with main" '
+    expect_json "nook asked the agent once, in its conversation, to solve the conflict with main" '
         .runs == 2 and (.agent_runs | map(.resumed) == [false, true]
             and .[0].session != null and .[0].session == .[1].session
             and (.[1].fix | map([.kind, .base])) == [["base_conflict", "main"]])'

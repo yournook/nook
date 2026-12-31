@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `accounts` | array | Every account, those of one kind together. The account `default` of a kind is the first of them. |
 | `overrides` | array | What decides about the login of agents in place of the choice. Empty if nothing does. |
-| `scripts` | array | The commands of agents that may choose the login themselves, because their name is not that of the program, such as a script. Nook does not know whether they do. Empty if there is none. |
+| `scripts` | array | The commands of agents that may choose the login themselves, because their name is not that of the program, such as a script. nook does not know whether they do. Empty if there is none. |
 
 Each item of `accounts`:
 

@@ -12,7 +12,7 @@ use nook_core::service::protocol::Request;
 use nook_core::system::paths::NookDir;
 use nook_test_support::{TempHome, TestRepo, write_executable};
 
-const TOO_OLD: &str = "Git 2.42.4 is too old for Nook, which needs 2.43 or later; install a newer \
+const TOO_OLD: &str = "Git 2.42.4 is too old for nook, which needs 2.43 or later; install a newer \
                        one, and if `git --version` shows that already, run `nook daemon stop` once \
                        no task is active, because the daemon keeps the PATH that it started with";
 

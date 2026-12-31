@@ -10,7 +10,7 @@
  ┃│                                                                          │┃
  ┃│   Keep the messages as they are.                                         │┃
  ┃│                                                                          │┃
- ┃│   Checked by Nook:                                                       │┃
+ ┃│   Checked by nook:                                                       │┃
  ┃│                                                                          │┃
  ┃│   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │┃
  ┃│                                                                          │┃

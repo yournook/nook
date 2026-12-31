@@ -113,9 +113,9 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             ],
             reads: &[],
             reason: "It leaves the machine before the checks.",
-            instead: "Do not push. Commit your changes, and Nook pushes this branch after the \
+            instead: "Do not push. Commit your changes, and nook pushes this branch after the \
                       checks passed.",
-            by_user: "When the user ends this conversation with `f`, Nook runs the checks. If it \
+            by_user: "When the user ends this conversation with `f`, nook runs the checks. If it \
                       does not push on its own then, the user can press `p` or run `nook task pr`.",
         },
     ),
@@ -165,7 +165,7 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
 
 const LEAVE_IT: &str = "Go on without it, and tell the user what is to be done.";
 const NOTHING_IN_NOOK: &str =
-    "Nook has no action for it, so the user has to run it in another terminal.";
+    "nook has no action for it, so the user has to run it in another terminal.";
 const WRITE_IT_PLAINLY: &str = "It is not clear what this runs. Write it as a plain command of its \
                                 own, without variables, `eval`, or another program around it.";
 

@@ -36,7 +36,7 @@ Each feature has a page of its own:
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): those that were merged, cleaned, or dropped
 - [What you can do with a task](terminal-ui/actions.md): the keys and the dialogs, from a new task to a dropped one
-- [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its agent more before Nook starts it again by itself
+- [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its agent more before nook starts it again by itself
 - [Fix what is wrong](terminal-ui/fix.md): what the agent gets when a gate or a pull request needs a fix
 - [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and let the gates run on that
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
@@ -46,7 +46,7 @@ Each feature has a page of its own:
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
-- [What Nook took out of a worktree and keeps](terminal-ui/kept-output.md): build output that Nook did not delete, because you may need it
+- [What nook took out of a worktree and keeps](terminal-ui/kept-output.md): build output that nook did not delete, because you may need it
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
@@ -109,13 +109,13 @@ The keys are English letters. Full-width letters and the full-width space work t
 
 ## What depends on the terminal
 
-- **Colors.** Nook asks the terminal for its background and takes colors for a dark or a light one. A terminal that does not answer gets those for a dark one. With `COLORTERM` set to `truecolor` or `24bit`, it uses the exact colors, and otherwise the nearest ones of a terminal with 256 colors. It paints the background too, so a transparent terminal does not show through. With `NO_COLOR` set, or with `TERM=dumb`, no color is used. Nothing is said by color alone.
+- **Colors.** nook asks the terminal for its background and takes colors for a dark or a light one. A terminal that does not answer gets those for a dark one. With `COLORTERM` set to `truecolor` or `24bit`, it uses the exact colors, and otherwise the nearest ones of a terminal with 256 colors. It paints the background too, so a transparent terminal does not show through. With `NO_COLOR` set, or with `TERM=dumb`, no color is used. Nothing is said by color alone.
 - **`shift+enter`.** A terminal without the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) sends the same for `shift+enter` as for `enter`, so it sends the text. The field names the key that begins a line in your terminal: `shift+enter` with the protocol, and `ctrl+j` without it. `alt+enter` needs a terminal that sends `alt` (on macOS, often a setting for the option key).
-- **`ctrl` with a digit.** `ctrl+1` to `ctrl+9` go to [a project by its number](terminal-ui/projects.md) in a terminal with that protocol. Without it, a terminal sends another key for them, and Nook does what that key does: often it is the digit alone, which chooses a task, or `esc` for `ctrl+3`. So `ctrl` with a digit never goes to a project there, and the help and the list of `space` do not name it. `ctrl+p` and then the number works in every terminal, also in `tmux`.
+- **`ctrl` with a digit.** `ctrl+1` to `ctrl+9` go to [a project by its number](terminal-ui/projects.md) in a terminal with that protocol. Without it, a terminal sends another key for them, and nook does what that key does: often it is the digit alone, which chooses a task, or `esc` for `ctrl+3`. So `ctrl` with a digit never goes to a project there, and the help and the list of `space` do not name it. `ctrl+p` and then the number works in every terminal, also in `tmux`.
 - **`ctrl+backspace`.** Without that protocol, many terminals send the same for it as for `backspace` or `ctrl+h`, and it deletes one character. `ctrl+w` works everywhere.
 - **Shortcuts on other layouts.** With that protocol, a terminal can report `ctrl+c` on a Russian layout, for example, as `ctrl` with the Cyrillic letter. Switch to English letters for shortcuts. `esc` closes a field on every layout.
-- **Input methods.** The terminal shows the text that an input method converts, at the cursor, and gives Nook only the result.
-- **Right-to-left text.** The order in which Arabic and Hebrew appear is up to the terminal. Nook stores the text in the order in which it was typed, and the arrow keys follow that order.
+- **Input methods.** The terminal shows the text that an input method converts, at the cursor, and gives nook only the result.
+- **Right-to-left text.** The order in which Arabic and Hebrew appear is up to the terminal. nook stores the text in the order in which it was typed, and the arrow keys follow that order.
 - **Width.** Terminals disagree about how wide some characters are: emoji of several parts, some Devanagari letters, and characters that Unicode calls ambiguous, such as `…` and the lines of the borders. If yours has a setting for ambiguous characters, choose narrow. Otherwise a row can look shifted.
 
 ## Sections that have moved

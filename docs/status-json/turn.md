@@ -17,7 +17,7 @@ These fields say in which order the tasks of a project start. [The rules of a ta
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `tasks` | array | The tasks whose changes conflict, ordered by ID, as they were when Nook tried to merge them. Each has the ID of the `task`, its `state`, which is `passed` or `merged`, and its `commit`, or null if it has none. |
+| `tasks` | array | The tasks whose changes conflict, ordered by ID, as they were when nook tried to merge them. Each has the ID of the `task`, its `state`, which is `passed` or `merged`, and its `commit`, or null if it has none. |
 | `files` | array | The paths of the files in conflict, relative to the root of the repository. |
 
 `next` is a field next to `tasks`, and null if no task has a `place`:

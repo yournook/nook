@@ -46,7 +46,7 @@ fn a_new_file_has_the_reasons_of_the_rules_that_do_not_ignore_it() {
     assert_eq!(
         details,
         [
-            "the protected file nook.toml changed (it sets how Nook runs and checks tasks)",
+            "the protected file nook.toml changed (it sets how nook runs and checks tasks)",
             "the protected file specs/changed changed (all; specs)",
             "the protected file specs/new changed (specs)",
             "the protected file tests/changed changed (all)",
@@ -93,7 +93,7 @@ fn each_protected_file_has_one_signal_with_the_reason_of_every_rule() {
              it commits them)",
             "the protected file docs/a.md changed (specs; first)",
             "the protected file docs/b.md changed (specs)",
-            "the protected file nook.toml changed (it sets how Nook runs and checks tasks)",
+            "the protected file nook.toml changed (it sets how nook runs and checks tasks)",
             "the protected file sub/.gitattributes changed (it sets how Git converts files \
              when it commits them)",
         ]

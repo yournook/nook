@@ -37,7 +37,7 @@ pub(super) fn check_nothing_only_staged(
         return Ok(());
     }
     let why = format!(
-        "changes are only staged there, and Nook commits the files as they are; commit them, or \
+        "changes are only staged there, and nook commits the files as they are; commit them, or \
          unstage what you do not need with git restore --staged <file>:\n{}",
         listed(&staged)
     );

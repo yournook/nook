@@ -56,7 +56,7 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
         Err(error) if asks.load(Ordering::SeqCst) => {
             (hook.tell)(&Answer::Refuse(not_asked(&error)))
         }
-        Err(error) => return Err(error.context("could not tell Nook what the agent did")),
+        Err(error) => return Err(error.context("could not tell nook what the agent did")),
     };
     io::stdout().write_all(told.stdout.as_bytes())?;
     io::stderr().write_all(told.stderr.as_bytes())?;
@@ -116,7 +116,7 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
 /// The refusal of an operation that Nook knows nothing about.
 fn not_asked(error: &anyhow::Error) -> Refusal {
     Refusal {
-        reason: format!("Nook could not be asked whether this is allowed: {error:#}."),
+        reason: format!("nook could not be asked whether this is allowed: {error:#}."),
         instead: "Every operation is refused until that works again. Do not look for a way \
                   around it. Stop, and say what happened."
             .to_owned(),

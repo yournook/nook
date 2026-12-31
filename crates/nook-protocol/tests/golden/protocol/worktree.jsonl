@@ -1313,7 +1313,7 @@
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "Nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -1502,7 +1502,7 @@
     }
   },
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "Nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -1691,7 +1691,7 @@
     }
   },
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "Nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "task_dropped",
@@ -1876,7 +1876,7 @@
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "no_worktree",
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "Nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted"
 }
 {
   "type": "event",

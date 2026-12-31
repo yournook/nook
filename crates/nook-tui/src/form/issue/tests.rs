@@ -62,7 +62,7 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
             "In        yournook/app",
             "Anyone who can read yournook/app can read it.",
             "If the server closes the connection",
-            "From a note that the agent of Nook task 11",
+            "From a note that the agent of nook task 11",
             "enter Open issue",
         ] {
             assert!(shown.contains(part), "{size:?} {part}: {shown}");

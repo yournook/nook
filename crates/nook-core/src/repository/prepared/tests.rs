@@ -56,7 +56,7 @@ fn only_what_was_compared_counts_as_edited() {
     assert_eq!(
         compare(None, home.path(), ".env".as_ref()),
         Edited,
-        "Nook put nothing there"
+        "nook put nothing there"
     );
 }
 

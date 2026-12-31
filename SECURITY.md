@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Nook is in `0.x` development. Only the latest release receives security fixes.
+nook is in `0.x` development. Only the latest release receives security fixes.
 
 ## What counts as a vulnerability
 
-[The security model](docs/security-model.md) says what Nook protects, what it trusts, and what it does not protect against.
+[The security model](docs/security-model.md) says what nook protects, what it trusts, and what it does not protect against.
 
 ## Reporting a vulnerability
 

@@ -8,7 +8,7 @@
   │                                                      │h
  W│   Keep the messages as they are.                     │
   │                                                      │s
-  │   Checked by Nook:                                   │m
+  │   Checked by nook:                                   │m
   │                                                      │m
   │   - gates: ✓ format ✓ lint ✓ test ✓ mutation         │m
  Q│   - approved: nothing needed a person                │

@@ -251,7 +251,7 @@ impl Expected {
 /// Why the file at `path`, which a merge left in conflict, stops Nook.
 fn in_conflict(path: &[u8]) -> String {
     format!(
-        "{} is in conflict and outside the patterns of the sparse checkout, so Nook cannot commit \
+        "{} is in conflict and outside the patterns of the sparse checkout, so nook cannot commit \
          it; write the file as it should be, and commit it yourself with git add --sparse and git \
          commit",
         displayed(path)

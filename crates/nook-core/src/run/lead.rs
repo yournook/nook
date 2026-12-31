@@ -40,7 +40,7 @@ pub const ASKS_BEFORE: [&str; 6] = [
 
 /// What a lead is told, if its kind of agent has a way for that.
 pub(crate) const ABOUT: &str = "\
-You run in a project of Nook, which gives tasks to coding agents, each in a worktree of its own, and \
+You run in a project of nook, which gives tasks to coding agents, each in a worktree of its own, and \
 checks what they made. You can use it with these commands, and `--help` says more about each:
 - `nook status` shows the tasks.
 - `nook run \"<prompt>\"` makes a task, and `nook run --issue <number>` makes one of an issue on GitHub.
@@ -68,7 +68,7 @@ impl Record {
     pub(crate) fn read(file: &Path) -> Result<Option<Self>, Error> {
         let failed = |error: Box<dyn std::error::Error + Send + Sync>| {
             let what = format!(
-                "could not read {}, which says what Nook has to know of the lead; repair or delete it",
+                "could not read {}, which says what nook has to know of the lead; repair or delete it",
                 file.display()
             );
             Error::failed(what, error)

@@ -311,7 +311,7 @@ fn only_there(repository: &Path, name: &str, commits: &[String]) -> String {
     let newest = &commits[0];
     let git = git_in(repository);
     format!(
-        "{name} has the commit {newest}{more}, and Nook knows of no remote and no submodule of the \
+        "{name} has the commit {newest}{more}, and nook knows of no remote and no submodule of the \
          repository that has it too; if no branch of a remote has it, push it to one with {git} \
          push <remote> {newest}:refs/heads/<branch>, and in a shallow clone, which does not note \
          that, run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> after \

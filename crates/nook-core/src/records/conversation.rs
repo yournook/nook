@@ -132,7 +132,7 @@ fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> Stri
         "The user wants to talk with you about task {}, which has stopped. An agent worked on it \
          before you, in this worktree and on the branch {}. What it changed is still here.\n\n\
          Read the following and look at the changes. Then wait for the user. Change nothing until \
-         they ask for it. When the conversation ends, Nook commits what you changed and runs the \
+         they ask for it. When the conversation ends, nook commits what you changed and runs the \
          gates again.\n",
         task.id, task.branch
     );
@@ -289,10 +289,10 @@ pub(crate) fn conflict_with(base: &str, conflict: Option<&Conflict>, when: &str)
                 text,
                 "{when}, run `git merge {base_commit}`, which is the \
                  last commit of {base} on GitHub. The repository has it already, so fetch \
-                 nothing. Do not rebase: Nook never forces a push."
+                 nothing. Do not rebase: nook never forces a push."
             );
         }
-        _ => text.push_str(". Nook could not get its last commit from GitHub."),
+        _ => text.push_str(". nook could not get its last commit from GitHub."),
     }
     text
 }

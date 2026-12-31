@@ -51,18 +51,18 @@ pub const JSON_VERSION: u32 = 2;
 /// Lists every open task with its state, its branch, and the reason for the
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
 /// open or closed, shows the agent, the scope, each part of what the task was asked, the
-/// whole text that the agent got if it differs, the arguments and variables that Nook added
-/// for its kind, how many operations the agent told Nook about and how many of them were
+/// whole text that the agent got if it differs, the arguments and variables that nook added
+/// for its kind, how many operations the agent told nook about and how many of them were
 /// refused, the notes that it left for you, the check results, what a step left running, why the task needs review, the changed files, and the log
 /// files of that task.
 /// `nook task message` prints the last message of the agent.
 ///
-/// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
+/// The reason of a failed task that nook retries by itself ends with when that is. With its ID,
 /// you also see how many of these retries it had, and how many `[retry]` allows.
 ///
-/// If the agent stopped at a limit of its plan, the reason ends with when Nook resumes the
+/// If the agent stopped at a limit of its plan, the reason ends with when nook resumes the
 /// task by itself, or with why it does not. `nook task resume` resumes it now, and
-/// `nook task no-resume` keeps Nook from doing it.
+/// `nook task no-resume` keeps nook from doing it.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -71,12 +71,12 @@ pub const JSON_VERSION: u32 = 2;
 /// If the project is stopped, the list begins with that, the reason, and how to start it
 /// again.
 ///
-/// If Nook keeps reading the issues of the project, the list ends with when it read them
+/// If nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
-/// of the project lack a `kind` that Nook knows.
+/// of the project lack a `kind` that nook knows.
 ///
 /// If the task needs you, its details say why, where you can see that, and what you can do, with
-/// what helps best first. Nook names no command there that it would refuse for what it knows.
+/// what helps best first. nook names no command there that it would refuse for what it knows.
 ///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
@@ -721,7 +721,7 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
         if !run.added.is_empty() {
             let rows = run.added.describe();
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
-            text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
+            text += &section(&format!("added by nook for the agent{of_run}"), &rows);
         }
         let session = run.session.as_deref().map(one_line);
         let told = [

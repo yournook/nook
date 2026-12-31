@@ -108,12 +108,12 @@ fn look_for(
     let name = &agent.name;
     let Some(kind) = agent.kind else {
         return Err(format!(
-            "the agent {name} has no `kind`, so Nook does not know how to resume it"
+            "the agent {name} has no `kind`, so nook does not know how to resume it"
         ));
     };
     let Some(resume) = kind.resume() else {
         let title = kind.title();
-        return Err(format!("Nook cannot resume a conversation of {title} yet"));
+        return Err(format!("nook cannot resume a conversation of {title} yet"));
     };
     let Some(conversation) = conversation else {
         return Err("the ID of its last conversation is not known".to_owned());

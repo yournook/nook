@@ -19,10 +19,10 @@ pub(crate) fn command(command: &str) -> Operation {
 pub(crate) fn refusal(line: &str) -> Refusal {
     Refusal {
         reason: format!(
-            "Nothing of this ran, because the rule \"git push\" of Nook forbids `{line}`. It \
+            "Nothing of this ran, because the rule \"git push\" of nook forbids `{line}`. It \
              leaves the machine before the checks."
         ),
-        instead: "Commit your work. Nook pushes the branch after the checks passed.".to_owned(),
+        instead: "Commit your work. nook pushes the branch after the checks passed.".to_owned(),
     }
 }
 

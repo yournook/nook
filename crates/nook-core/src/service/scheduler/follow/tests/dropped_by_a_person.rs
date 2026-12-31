@@ -114,7 +114,7 @@ async fn an_ignored_copy_that_was_edited_keeps_the_worktree() {
 
     let error = fixture.drop_refused().await;
 
-    let why = "files that Nook copied into it were edited";
+    let why = "files that nook copied into it were edited";
     assert!(error.contains(why), "{error}");
     fs::remove_file(task.worktree.join(".env")).unwrap();
     fixture.drop_task_1().await;

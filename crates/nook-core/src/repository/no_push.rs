@@ -52,7 +52,7 @@ use crate::system::private;
 /// Where a push goes instead. It cannot exist, because `/dev/null` is no directory, and Git
 /// prints it when the push fails.
 const NOWHERE: &str =
-    "/dev/null/An agent cannot push. End your work, and Nook pushes it after the checks passed./";
+    "/dev/null/An agent cannot push. End your work, and nook pushes it after the checks passed./";
 
 /// How an address begins that is on this machine.
 const LOCAL: [&str; 3] = ["/", ".", "file://"];
@@ -285,7 +285,7 @@ fn rules(environment: &Environment, worktree: &Path) -> Result<Vec<Rule>, Error>
     let options = options.ok_or_else(|| {
         Error::other(
             "the agent was not started, because a rule `url.<address>.insteadOf` or \
-             `pushInsteadOf` in the configuration of Git is not UTF-8, so Nook cannot keep a push \
+             `pushInsteadOf` in the configuration of Git is not UTF-8, so nook cannot keep a push \
              from following it; `git config --show-origin --get-regexp ^url` shows where it is",
         )
     })?;

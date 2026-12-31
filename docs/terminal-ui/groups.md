@@ -43,7 +43,7 @@ The numbers go from the top. A group, or a project in no group, has one digit. A
 | `i` | On a project, talks with [its lead](lead.md) |
 | `z` | Hides the projects of the group, or lists them again. A click on `▾` or `▸` does the same |
 | `e` | On a project, its name and its group. On a group, the name of the group |
-| `D` | On a group, removes only the group. Its projects stay in Nook, with their tasks |
+| `D` | On a group, removes only the group. Its projects stay in nook, with their tasks |
 | `s` | [Stops](projects.md#stopping) one project. Choose it first, because a group cannot be stopped |
 
 A group that is folded has the marks of its projects: `●`, `!`, and `■`. While the board of one of its projects is shown, the projects are listed.

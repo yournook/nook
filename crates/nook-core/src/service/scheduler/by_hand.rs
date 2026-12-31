@@ -372,7 +372,7 @@ impl Scheduler {
         let (_, noted) = looked.map_err(|error| {
             let number = target.number;
             let unknown = format!(
-                "pull request #{number} is not merged, because Nook cannot tell whether the branch \
+                "pull request #{number} is not merged, because nook cannot tell whether the branch \
                  has commits that are not in it"
             );
             Error::failed(unknown, error)

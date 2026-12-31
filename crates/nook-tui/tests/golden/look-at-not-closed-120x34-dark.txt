@@ -4,10 +4,10 @@
     ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR                        `nook task clean 12` tries at once to close the task ┃──
 ▌ 1 ┃ ? Undecided  PR #40 was merged, but the task is open                                                         ┃
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃
-    ┃│ Asked                                      │ │ The pull request was merged, but Nook cannot close the task │┃
+    ┃│ Asked                                      │ │ The pull request was merged, but nook cannot close the task │┃
     ┃│   Task number 12                    claude │ │ and tries again: the worktree has changes that nobody       │┃
     ┃│ Look at  ━━  1 of 1                        │ │ committed: notes.txt                                        │┃
-    ┃│ ▸ The pull request was merged, but Nook c… │ │ Task number 12                                              │┃
+    ┃│ ▸ The pull request was merged, but nook c… │ │ Task number 12                                              │┃
     ┃│   Pull request #40                         │ │ Merged, nook/12 into main                                   │┃
     ┃│   The whole reason                         │ │                                                             │┃
     ┃│   Worktree                                 │ │ Checks on GitHub  None                                      │┃

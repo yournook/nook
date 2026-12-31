@@ -130,7 +130,7 @@ async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_late
         panic!("it was kept");
     };
     let left = cleaned.left.expect("it says what is left");
-    let says = format!("Nook could not delete {}: it moved", place.display());
+    let says = format!("nook could not delete {}: it moved", place.display());
     assert!(left.starts_with(&says), "{left}");
     assert!(cleaned.task.reason.contains(&left), "{:?}", cleaned.task);
     assert!(temporary.join("pid").exists());
@@ -413,7 +413,7 @@ async fn a_worktree_that_git_has_forgotten_is_named_and_does_not_keep_the_task()
 
         let left = left.unwrap();
         let expected = format!(
-            "Nook could not delete {}: Git no longer knows it as a worktree, so delete it if you \
+            "nook could not delete {}: Git no longer knows it as a worktree, so delete it if you \
              need nothing in it",
             task.worktree.display()
         );
@@ -714,7 +714,7 @@ mod locked {
             let left = left.unwrap();
             let place = temporary(&app, &task).join(".nook-left-1/out/file");
             let expected = format!(
-                "Nook could not delete {}: Operation not permitted (os error 1); it tries again \
+                "nook could not delete {}: Operation not permitted (os error 1); it tries again \
                  later",
                 place.display()
             );

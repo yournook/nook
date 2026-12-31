@@ -38,7 +38,7 @@ pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(),
          once no task is active, because the daemon keeps the PATH that it started with"
     };
     Err(Error::other(format!(
-        "Git {version} is too old for Nook, which needs {major}.{minor} or later; {what_to_do}"
+        "Git {version} is too old for nook, which needs {major}.{minor} or later; {what_to_do}"
     )))
 }
 

@@ -3,7 +3,7 @@
   │ Into      main                                                           │m
   │                                                                          │m
   │ nook writes into it:                                                     │h
-  │   Checked by Nook:                                                       │h
+  │   Checked by nook:                                                       │h
   │                                                                          │m
   │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │h
  W│   - approved: nothing needed a person                                    │

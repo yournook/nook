@@ -6,13 +6,13 @@
  ┃│ Asked                                                                    │┃
  ┃│   Task number 12                                                  claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ The pull request was merged, but Nook cannot close the task and tries… │┃
+ ┃│ ▸ The pull request was merged, but nook cannot close the task and tries… │┃
  ┃│   Pull request #40                                                       │┃
  ┃│   The whole reason                                                       │┃
  ┃│   Worktree                                                               │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 4 more ─╯┃
  ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
- ┃│ The pull request was merged, but Nook cannot close the task and tries    │┃
+ ┃│ The pull request was merged, but nook cannot close the task and tries    │┃
  ┃│ again: the worktree has changes that nobody committed: notes.txt         │┃
  ┃│ Task number 12                                                           │┃
  ┃│ Merged, nook/12 into main                                                │┃

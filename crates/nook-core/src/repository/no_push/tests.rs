@@ -14,7 +14,7 @@ use super::{NOWHERE, is_local, pushed_elsewhere, pushes, without_push};
 use crate::system::environment::Environment;
 
 const REFUSED: &str =
-    "An agent cannot push. End your work, and Nook pushes it after the checks passed.";
+    "An agent cannot push. End your work, and nook pushes it after the checks passed.";
 
 /// Which Git the agent has.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -858,7 +858,7 @@ fn assert_no_third_place(is_of_user: [bool; 2]) {
                     if !is_right || !is_whole {
                         wrong.push(format!(
                             "{first:?} {second:?} for {beginnings:?}, {remote} in the {place}: \
-                             Git {git:?}, with Nook {reached:?}"
+                             Git {git:?}, with nook {reached:?}"
                         ));
                     }
                 }
@@ -1118,7 +1118,7 @@ fn an_agent_does_not_start_if_its_git_could_push_or_the_file_cannot_be_written()
     let too_old = refused(&[(name, &path)]);
     let expected = "the agent was not started, because its Git could push to \
                     https://example.com/me/app.git before the checks: Git 2.30.2 is too old \
-                    for Nook, which needs 2.43 or later; ";
+                    for nook, which needs 2.43 or later; ";
     assert!(too_old.starts_with(expected), "{too_old}");
 
     // Git before 2.26 does not even know how to say what Nook asks.
@@ -1127,7 +1127,7 @@ fn an_agent_does_not_start_if_its_git_could_push_or_the_file_cannot_be_written()
                   *) exec git \"$@\" ;;\nesac\n";
     let (name, path) = other_git(&home, script);
     let older = refused(&[(name, &path)]);
-    let expected = "Git 2.25.1 is too old for Nook, which needs 2.43 or later; ";
+    let expected = "Git 2.25.1 is too old for nook, which needs 2.43 or later; ";
     assert!(older.starts_with(expected), "{older}");
 
     // It changes the address of Nook too.

@@ -90,12 +90,12 @@ notes() {
         echo
         git -C "$root" log --no-merges --format='- %s' "$previous..HEAD"
     else
-        echo "The first release of Nook."
+        echo "The first release of nook."
     fi
 }
 
 draft() {
-    local options=(--draft --title "Nook ${1#v}" --notes-file -)
+    local options=(--draft --title "nook ${1#v}" --notes-file -)
     # It would not replace the files of a release that people already use. A draft may have
     # notes that a person has changed.
     if gh release view "$1" >/dev/null 2>&1; then

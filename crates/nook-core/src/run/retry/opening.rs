@@ -75,10 +75,10 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let at_limit = start.limit_step.is_some();
     let (resumed, retried, to_do) = if at_limit {
         (
-            "had stopped at a usage limit. That is over now, so Nook resumes it by itself, and \
+            "had stopped at a usage limit. That is over now, so nook resumes it by itself, and \
              nobody has looked at it",
             format!(
-                "Nook retries task {id} by itself, because it had stopped at a usage limit, which \
+                "nook retries task {id} by itself, because it had stopped at a usage limit, which \
                  is over now, and nobody has looked at it"
             ),
             // The last run can be a resume that never came to its agent.
@@ -87,9 +87,9 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         )
     } else {
         (
-            "had stopped. Nook retries it by itself, and nobody has looked at it",
+            "had stopped. nook retries it by itself, and nobody has looked at it",
             format!(
-                "Nook retries task {id} by itself, because it stopped, and nobody has looked at it"
+                "nook retries task {id} by itself, because it stopped, and nobody has looked at it"
             ),
             what_to_do(failure),
         )
@@ -143,7 +143,7 @@ fn what_to_do(failure: Option<Failure>) -> &'static str {
     match failure {
         Some(Failure::Check) => {
             "Find out why the gates did not pass, and fix the cause. Do not weaken a gate or a \
-             test to make it pass. Nook runs the gates again when you are done."
+             test to make it pass. nook runs the gates again when you are done."
         }
         Some(Failure::Timeout) => {
             "The last run ran out of time. Look at what is there and finish the work. This run \

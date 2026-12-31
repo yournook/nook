@@ -57,11 +57,11 @@ fn a_recheck_names_the_commits_of_a_person_and_takes_them_over() {
     fixture.fail();
     let recorded = fixture.details(1)["commit"].clone();
     let commit = fixture.commit("corrected", "Correct\u{1b}[31m it");
-    let named = format!("  {} Correct\\u{{1b}}[31m it (Nook Test)", &commit[..7]);
+    let named = format!("  {} Correct\\u{{1b}}[31m it (nook Test)", &commit[..7]);
 
     let details = fixture.details(1);
     let line = json!({
-        "hash": commit, "author": "Nook Test", "subject": "Correct\\u{1b}[31m it", "by": "person",
+        "hash": commit, "author": "nook Test", "subject": "Correct\\u{1b}[31m it", "by": "person",
     });
     let found = json!({
         "commit": commit, "commits": [line], "count": 1, "from_base": false, "lost": [],
@@ -129,7 +129,7 @@ fn commits_that_may_not_be_yours_are_taken_over_only_after_a_yes() {
 
     let refused = fixture.nook(&RECHECK, 1);
     let names = stdout_of(&refused);
-    assert!(names.starts_with("Nook cannot tell by whom:\n"), "{names}");
+    assert!(names.starts_with("nook cannot tell by whom:\n"), "{names}");
     let says = "this takes over commits that may not be yours, so without a terminal";
     assert!(stderr_of(&refused).contains(says), "{refused:?}");
 

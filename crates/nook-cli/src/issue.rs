@@ -17,7 +17,7 @@ use crate::{Here, terminal};
 pub enum IssueCommand {
     /// Read the issues with the label now, and make and drop tasks by them.
     ///
-    /// Does once what Nook does every minute with `sync = true` under
+    /// Does once what nook does every minute with `sync = true` under
     /// [github.issues] in nook.toml, also without that setting. An open issue with
     /// the label gets a task if an owner, a member, or a collaborator of the repository
     /// wrote it and no open issue blocks it. A task that has not started is dropped if

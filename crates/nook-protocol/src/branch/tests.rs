@@ -110,7 +110,7 @@ fn the_first_free_name_leaves_its_directory_if_a_used_name_is_above_it() {
     // Each candidate `nook/7`, `nook/7-2`, and so on is below `nook`.
     assert_eq!(first_free("nook/7", &["nook"], ""), "nook-7");
     assert_eq!(first_free("nook/7", &["main", "NOOK"], ""), "nook-7");
-    let used = ["nook", "Nook-7", "nook-7-2/x"];
+    let used = ["nook", "nook-7", "nook-7-2/x"];
     assert_eq!(first_free("nook/7", &used, "nook-7-3"), "nook-7-4");
     // No directory of the name is left, so nothing can be above it.
     assert_eq!(first_free("a/b/c", &["a"], ""), "a-b-c");

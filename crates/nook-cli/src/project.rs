@@ -77,7 +77,7 @@ pub enum ProjectCommand {
     /// stop` ends the active tasks of every project, and the next command that needs the
     /// daemon starts it again, and the queued tasks with it.
     ///
-    /// Nook stops a project by itself if its Git settings, its hooks, or its default
+    /// nook stops a project by itself if its Git settings, its hooks, or its default
     /// branch changed while a task ran, because every later task would run with them.
     Stop {
         /// The name that is shown for the project, or its internal name if
@@ -94,7 +94,7 @@ pub enum ProjectCommand {
     /// Start a stopped project again. Its tasks go on in the order of the queue.
     ///
     /// Only a person can do this, no agent. `nook daemon start` is for the process of
-    /// Nook itself, and a stopped project stays stopped with it.
+    /// nook itself, and a stopped project stays stopped with it.
     Start {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].

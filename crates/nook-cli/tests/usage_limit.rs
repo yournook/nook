@@ -35,7 +35,7 @@ impl CliProject {
         let args = match cli {
             Cli::ClaudeCode => options,
             Cli::Codex => [vec!["exec".to_owned()], options].concat(),
-            Cli::OpenCode => unreachable!("Nook does not know its limits"),
+            Cli::OpenCode => unreachable!("nook does not know its limits"),
         };
         let args = { args.iter() }.map(|arg| format!("'{arg}', "));
         let program = format!(
@@ -117,7 +117,7 @@ fn a_person_keeps_a_task_from_resuming_and_can_still_resume_it() {
     assert_eq!(fixture.prints(&args), said);
 
     let no_resume = ["task", "no-resume", "1"];
-    let said = "task 1 waits for you now, and Nook does not resume it by itself\n";
+    let said = "task 1 waits for you now, and nook does not resume it by itself\n";
     assert_eq!(fixture.prints(&no_resume), said);
     let task = fixture.details(1);
     assert_eq!(task["next_start"], Value::Null);

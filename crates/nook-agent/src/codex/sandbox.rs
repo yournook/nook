@@ -54,7 +54,7 @@ pub(super) fn turn_on(
     })?;
     if ![WRITES, READS].contains(&mode.as_str()) {
         return Err(format!(
-            "`--sandbox {mode}` in its args is no sandbox that Nook knows: use {WRITES} or {READS}, \
+            "`--sandbox {mode}` in its args is no sandbox that nook knows: use {WRITES} or {READS}, \
              or set sandbox = false in its [[agent]]"
         ));
     }
@@ -175,7 +175,7 @@ fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
         };
         if settings.contains_key(key) {
             return Err(format!(
-                "`{key}` in {shown} chooses a sandbox in another way than Nook does here, and \
+                "`{key}` in {shown} chooses a sandbox in another way than nook does here, and \
                  nobody has tried which one counts: take it out, or set sandbox = false in its \
                  [[agent]]"
             ));

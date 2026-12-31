@@ -110,7 +110,7 @@ pub mod samples {
             worktree: "/n/worktrees/app/nook-7".into(),
             outcome,
             teardown_failure: Some("the teardown exited with code 1, see its log".to_owned()),
-            left: Some("Nook could not delete /w/file: Operation not permitted".to_owned()),
+            left: Some("nook could not delete /w/file: Operation not permitted".to_owned()),
         })
     }
 

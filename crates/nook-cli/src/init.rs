@@ -12,7 +12,7 @@ use nook_core::service::init::{
 };
 use nook_core::system::paths::NookDir;
 
-const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.";
+const ONLY_THE_TOP: &str = "nook looked only at the files in the top directory, not below it.";
 
 /// Register the current repository as a project.
 ///
@@ -96,7 +96,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<()> {
             println!("created no nook.toml\nTo create one later, run `nook init` again.");
         }
         NookToml::Created(path) => println!(
-            "created {}\n{about_the_file}Review it, then commit it to the default branch. Nook \
+            "created {}\n{about_the_file}Review it, then commit it to the default branch. nook \
              reads it only from there.\n  {HOW_TO_COMMIT}",
             one_line(&path.to_string_lossy())
         ),

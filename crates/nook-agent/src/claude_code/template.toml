@@ -1,6 +1,6 @@
 [[agent]]
 name = "claude"
-# Which agent this is, so that Nook knows for example how to ask it how much of your
+# Which agent this is, so that nook knows for example how to ask it how much of your
 # plan is used. Any other agent works without this key.
 kind = "claude-code"
 command = "claude"
@@ -40,10 +40,10 @@ interactive_args = ["--", "{prompt}"]
 timeout = "1h"
 # A text around {task}, which stands for what you wrote. The whole text replaces
 # {prompt} in the arguments. Without this key, it is only what you wrote. After it,
-# Nook tells an agent that you do not talk to how to leave a note for you.
+# nook tells an agent that you do not talk to how to leave a note for you.
 # prompt = "{task} Add a test for every change in behavior."
 #
 # To run a skill of Claude Code, the prompt has to start with its name, such as
 # "/my-skill {task}". `args` then must not have "--restricted", and has to allow
 # the tool "Skill". Otherwise Claude Code reads the name as plain text, and
-# neither it nor Nook reports that.
+# neither it nor nook reports that.

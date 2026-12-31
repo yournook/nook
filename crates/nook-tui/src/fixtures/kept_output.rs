@@ -52,7 +52,7 @@ fn what_nook_keeps_is_shown_with_each_place_and_what_to_do() {
     press_keys(&mut app, "j");
     let screen = text(&render(&mut app, SIZE.0, SIZE.1));
     let title = "What nook took out of the worktree and kept";
-    for says in [title, "/t/7.kept/1", ".kept/2", "Nook never does."] {
+    for says in [title, "/t/7.kept/1", ".kept/2", "nook never does."] {
         assert!(screen.contains(says), "{says}: {screen}");
     }
 }

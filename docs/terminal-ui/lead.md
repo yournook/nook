@@ -22,14 +22,14 @@ After `i` on the board, the last row names who each key talks to. Whoever is not
 
 ## The conversation
 
-The window is the terminal of the program. Every key and everything you paste goes to the lead, also `esc` and `ctrl+c`. Only `ctrl+g` belongs to Nook. It stops typing, and then these keys work:
+The window is the terminal of the program. Every key and everything you paste goes to the lead, also `esc` and `ctrl+c`. Only `ctrl+g` belongs to nook. It stops typing, and then these keys work:
 
 | Key | What it does |
 |---|---|
 | `i`, `enter`, a click on the terminal | Types to the lead again. Once the program has ended, starts it again |
 | `ctrl+g` | Sends `ctrl+g` to the lead and types again |
 | `c` | Clears the conversation: ends it at once, also if the lead works, and does not ask before. The next one is new |
-| `q`, `esc` | Leaves. The lead goes on, and also if you close Nook |
+| `q`, `esc` | Leaves. The lead goes on, and also if you close nook |
 | `j`, `k`, `down`, `up`, `ctrl+d`, `ctrl+u`, `g g`, `G` | Scrolls |
 | `space`, `?` | Lists the keys, or opens the help |
 

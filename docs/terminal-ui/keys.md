@@ -39,7 +39,7 @@ decided = "x"
 
 These keys cannot be changed:
 
-- **`ctrl+c` twice** leaves Nook, and **`esc`** goes back or closes. So no file can shut you in.
+- **`ctrl+c` twice** leaves nook, and **`esc`** goes back or closes. So no file can shut you in.
 - **`ctrl+g`** stops the typing in a conversation. While you type to an agent or a lead, all other keys are its own.
 - **The numbers.** `0` to `9` choose a task or a project by its number, also with `ctrl` in the list.
 - **The keys of a dialog, of the help, and of the list of keys.** Most of them have a field in which each letter is text, and the others name their few keys on their buttons.

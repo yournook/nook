@@ -68,11 +68,11 @@ fn probably(heard: HeardOfRefs) -> &'static str {
     match heard {
         HeardOfRefs::Change => "probably by the agent, which ran something that can do this",
         HeardOfRefs::NoChange => {
-            "probably by you or another program, because Nook heard of nothing that the agent ran \
+            "probably by you or another program, because nook heard of nothing that the agent ran \
              to do this"
         }
         HeardOfRefs::Nothing => {
-            "by the agent, by you, or by another program: Nook does not know what the agent ran"
+            "by the agent, by you, or by another program: nook does not know what the agent ran"
         }
     }
 }

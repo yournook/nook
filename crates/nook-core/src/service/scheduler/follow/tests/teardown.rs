@@ -176,7 +176,7 @@ async fn a_merged_task_with_a_file_that_cannot_be_deleted_loses_its_branch_too()
 
     let reason = merged_while_another_runs(&mut fixture).await;
 
-    let start = "PR #1 (Nook could not delete ";
+    let start = "PR #1 (nook could not delete ";
     assert!(reason.starts_with(start), "{reason}");
 }
 

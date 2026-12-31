@@ -440,7 +440,7 @@ impl Scheduler {
         match stopping.await? {
             None => Ok(()),
             Some(why) => Err(Error::other(format!(
-                "its program of an earlier talk is not over, because {why}; Nook could not prove \
+                "its program of an earlier talk is not over, because {why}; nook could not prove \
                  that this is the program, or could not stop it; end it yourself and try again"
             ))),
         }

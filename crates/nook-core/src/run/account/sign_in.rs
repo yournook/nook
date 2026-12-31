@@ -182,7 +182,7 @@ impl Accounts {
                         let left = describe(&left);
                         return Err(Error::other(format!(
                             "signing out failed: {error}; the account can only be removed now, \
-                             because Nook could not keep it: {left}"
+                             because nook could not keep it: {left}"
                         )));
                     }
                     Err(Error::other(format!(

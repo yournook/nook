@@ -78,7 +78,7 @@ fn records_the_environment_it_was_given() {
     assert!(output.status.success());
     let env = script.env();
     assert_eq!(env["NOOK_TEST_VALUE"], "a value with 'quotes' and spaces");
-    assert_eq!(env["GIT_AUTHOR_NAME"], "Nook Test");
+    assert_eq!(env["GIT_AUTHOR_NAME"], "nook Test");
 }
 
 #[test]

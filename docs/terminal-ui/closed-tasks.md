@@ -1,6 +1,6 @@
 # The closed tasks
 
-`v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
+`v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that nook recorded is still there.
 
 | Key | What it does |
 |---|---|

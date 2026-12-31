@@ -115,7 +115,7 @@ fn a_commit_and_its_maker_are_described_on_one_line() {
     assert_eq!(line.describe(), "1f3c5a7 Correct it (Ada)");
     assert_eq!(sample_line("1f3", "x").describe(), "1f3 x (Ada)");
     let by = [Person, Agent, Unknown].map(CommitBy::describe);
-    assert_eq!(by, ["by you", "by the agent", "Nook cannot tell by whom"]);
+    assert_eq!(by, ["by you", "by the agent", "nook cannot tell by whom"]);
 }
 
 #[test]

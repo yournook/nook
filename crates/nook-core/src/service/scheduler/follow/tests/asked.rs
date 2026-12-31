@@ -34,7 +34,7 @@ impl Fixture {
 
 /// The text of a pull request with `runs` after what Nook checked.
 fn with(runs: &str) -> String {
-    format!("Checked by Nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n{runs}")
+    format!("Checked by nook:\n\n- gates: ✓ test\n- approved: nothing needed a person\n{runs}")
 }
 
 fn block(heading: &str, text: &str) -> String {
@@ -103,7 +103,7 @@ async fn after_a_fix_the_prompt_of_the_person_is_there_and_not_that_of_the_fix()
     let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
 
-    let says = "- runs: 2, with a prompt that Nook wrote to fix something in run 2\n";
+    let says = "- runs: 2, with a prompt that nook wrote to fix something in run 2\n";
     let prompt = block("Prompt of run 1", "echo bad > code");
     assert_eq!(fixture.opened().await, with(&format!("{says}{prompt}")));
 }

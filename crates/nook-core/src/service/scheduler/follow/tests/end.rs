@@ -139,7 +139,7 @@ async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_b
     let place = fixture.repo.path().join(".git/refs/heads/nook/1");
     let good = fs::read_to_string(&place).unwrap();
     fs::write(&place, format!("{}\n", "1".repeat(40))).unwrap();
-    let unknown = "pull request #1 is not merged, because Nook cannot tell whether the branch has \
+    let unknown = "pull request #1 is not merged, because nook cannot tell whether the branch has \
                    commits that are not in it";
     for refused in [
         fixture.plan_merge().await.unwrap_err(),

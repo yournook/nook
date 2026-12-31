@@ -60,7 +60,7 @@ fn agreed_to(daemon: &Address, number: u64) -> String {
     let sync = host::command_for(daemon, "issue sync");
     format!(
         "Agreed to this text of issue #{number}. If the issue has the label, it gets a task when \
-         Nook reads the issues next, or now with `{sync}`.\n"
+         nook reads the issues next, or now with `{sync}`.\n"
     )
 }
 

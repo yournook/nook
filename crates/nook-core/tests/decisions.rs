@@ -287,7 +287,7 @@ fn the_anchors_are_those_that_github_makes() {
             &["one", "six"][..],
         ),
         (
-            "## 1.9 The sandbox (#87, #88)?\n## What Nook's `a_b` does - now",
+            "## 1.9 The sandbox (#87, #88)?\n## What nook's `a_b` does - now",
             &["19-the-sandbox-87-88", "what-nooks-a_b-does---now"],
         ),
         (

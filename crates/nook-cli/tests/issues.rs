@@ -187,7 +187,7 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     let requests = fixture.github.pull_requests();
     let request: Value = serde_json::from_str(&requests[0]).unwrap();
     // What others wrote in the issue is not repeated.
-    let body = "Closes #52.\n\nKeep it short.\n\nChecked by Nook:\n\n\
+    let body = "Closes #52.\n\nKeep it short.\n\nChecked by nook:\n\n\
                 - gates: ✓ test\n- approved: nothing needed a person\n";
     assert_eq!(request["body"], body);
     assert_eq!(request["title"], "Limit the login");
@@ -320,7 +320,7 @@ fn nook_issue_sync_says_that_the_issues_were_read_and_that_git_is_too_old_for_a_
     let said = stdout_of(&output);
     assert!(said.starts_with("no task changed\n"), "{said}");
     assert!(said.contains("issues labeled \"nook\": read "), "{said}");
-    let why = "ago\n  no issue gets a task: Git 2.42.4 is too old for Nook";
+    let why = "ago\n  no issue gets a task: Git 2.42.4 is too old for nook";
     assert!(said.contains(why), "{said}");
     let error = stderr_of(&output);
     assert!(error.contains("no issue can get a task"), "{error}");
@@ -659,7 +659,7 @@ fn the_daemon_writes_the_state_to_the_issue_and_the_status_says_why_it_could_not
     wait_until(LONG, || {
         let comments = fixture.github.issue_comments(52);
         let texts: Vec<_> = comments.into_values().collect();
-        let is_written = texts.len() == 1 && texts[0].ends_with("**Nook, task 1:** passed");
+        let is_written = texts.len() == 1 && texts[0].ends_with("**nook, task 1:** passed");
         is_written.then_some(()).ok_or(texts)
     });
     wait_until(LONG, || {

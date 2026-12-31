@@ -439,7 +439,7 @@ fn a_task_that_nook_pushes_again_says_so_and_needs_nobody() {
         }),
         ..task(1, TaskState::Passed, "recorded", 1)
     };
-    let says = "no PR: Nook tries again: nook/1 was not pushed";
+    let says = "no PR: nook tries again: nook/1 was not pushed";
     assert_eq!(reason(&overview, here()), says);
     assert_eq!(overview.causes(), []);
 }

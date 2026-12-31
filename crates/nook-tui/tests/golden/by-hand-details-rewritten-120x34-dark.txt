@@ -4,14 +4,14 @@
     ┃ ✓ Agent ─ ! Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
 ▌ 1 ┃ ! Stopped  The branch was rewritten · the check "test" was interrupted by the user                           ┃
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃
-    ┃│ Asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
+    ┃│ Asked                                      │ │ nook does not know for sure what stopped it: the check      │┃
     ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
     ┃│ The branch was rewritten                   │ │ running 3 tests                                             │┃
     ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
     ┃│ Not in the branch anymore                  │ │ test export_has_a_header ... FAILED                         │┃
     ┃│   6f3c5a7 Keep the limit of the user (Ada) │ │ test login_works ... ok                                     │┃
     ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ Nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                   │┃
+    ┃│ ▸ nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                   │┃
     ┃│   Log of test                              │ │                                                             │┃
     ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃

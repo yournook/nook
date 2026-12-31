@@ -66,7 +66,7 @@ impl InTheWay {
             return Action {
                 kind: ActionKind::CorrectSettings,
                 command: None,
-                does: format!("correct the settings of Nook: {why}"),
+                does: format!("correct the settings of nook: {why}"),
                 goes_on: false,
             };
         }
@@ -343,7 +343,7 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
             "once the limit is over, lets the agent go on in its conversation"
         }
         (ActionKind::Resume, CauseKind::PreparationFailed) => {
-            "once what failed is corrected outside of Nook, lets the agent go on in its conversation"
+            "once what failed is corrected outside of nook, lets the agent go on in its conversation"
         }
         (ActionKind::Resume, _) => "lets the agent go on in its conversation",
         (ActionKind::Retry, _) => return retry_does(cause, details),
@@ -371,7 +371,7 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
 /// A retry begins a new conversation, so it says why the agent cannot go on in the last one.
 fn retry_does(cause: CauseKind, details: &TaskDetails) -> String {
     let first = match cause {
-        CauseKind::PreparationFailed => "once what failed is corrected outside of Nook, ",
+        CauseKind::PreparationFailed => "once what failed is corrected outside of nook, ",
         CauseKind::LimitReached => "once the limit is over, ",
         _ => "",
     };

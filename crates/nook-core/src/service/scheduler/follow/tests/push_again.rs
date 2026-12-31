@@ -52,7 +52,7 @@ async fn a_push_without_a_connection_is_done_again_by_the_next_daemon_once_githu
     let failed = fixture.fail_to_push().await;
 
     assert!(
-        failed.told().starts_with("Nook tries again: "),
+        failed.told().starts_with("nook tries again: "),
         "{failed:?}"
     );
     assert!(failed.detail.contains("Connection refused"), "{failed:?}");

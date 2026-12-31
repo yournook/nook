@@ -21,7 +21,7 @@ pub use nook_protocol::text::{lines, one_line};
 pub const WAITS_FOR_YOU: &str = "waits for you";
 
 /// What is said of a step that left something running, if its processes are not known.
-pub const NOT_FOUND: &str = "something that Nook could not find";
+pub const NOT_FOUND: &str = "something that nook could not find";
 
 /// The command of a process that a step left running. Without its start, nobody can tell it from a
 /// later one with its ID, and it was maybe never of the step, so it says that.
@@ -40,9 +40,9 @@ pub const MADE_ADVICE: &str = "Git does not ignore this. To make it, add these l
                                .gitignore in the root of the repository.";
 
 /// What can be done about the output that Nook moved out of a worktree and kept.
-pub const KEPT_ADVICE: &str = "Nook moved this out of the worktree and cannot tell whether you \
+pub const KEPT_ADVICE: &str = "nook moved this out of the worktree and cannot tell whether you \
                                need it, for example because a Git repository was made in it. Move \
-                               what you need to another place, and delete the rest. Nook never does.";
+                               what you need to another place, and delete the rest. nook never does.";
 
 /// Until when `made` is no part of the change.
 #[must_use]

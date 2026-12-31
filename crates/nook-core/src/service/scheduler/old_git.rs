@@ -31,7 +31,7 @@ pub(super) mod tests {
     use crate::service::scheduler::fixture::{App, DO_NOTHING};
 
     /// How the message begins if the tasks have the Git of [`put_old_git`].
-    pub(in crate::service::scheduler) const TOO_OLD: &str = "Git 2.42.4 is too old for Nook, which needs \
+    pub(in crate::service::scheduler) const TOO_OLD: &str = "Git 2.42.4 is too old for nook, which needs \
                                                     2.43 or later; it is the one that the tasks \
                                                     find, ";
 

@@ -850,7 +850,7 @@ async fn an_account_can_get_another_name_but_not_that_of_another_one() {
     let default = fixture.accounts.rename(claude().into(), name("mine"));
     let refused = text(&default.unwrap_err());
     let why = "the account \"default\" cannot be renamed, because it is the login that Claude \
-               Code has without Nook";
+               Code has without nook";
     assert_eq!(refused, why);
 
     fixture.accounts.remove(own, false).await.unwrap();

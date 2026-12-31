@@ -383,14 +383,14 @@ pub(super) fn untouched_copies(
     }
     if !edited.is_empty() {
         return Err(Error::refused(format!(
-            "the worktree {} was not removed, because files that Nook copied into it were edited, \
-             and Nook does not commit those; copy what you need and delete them:\n{}",
+            "the worktree {} was not removed, because files that nook copied into it were edited, \
+             and nook does not commit those; copy what you need and delete them:\n{}",
             task.worktree.display(),
             listed(&edited)
         )));
     }
     if !unclear.is_empty() {
-        let why = "files that Nook copied into it cannot be read, so nobody can tell whether they \
+        let why = "files that nook copied into it cannot be read, so nobody can tell whether they \
                    were edited";
         let why = format!("{why}:\n{}", listed(&unclear));
         return Err(not_removed(&task.worktree, &why));

@@ -93,7 +93,7 @@ impl FromStr for AccountName {
         } else if !name.chars().all(is_known) {
             "use only letters, digits, spaces, and -_.@+".to_owned()
         } else if name == DEFAULT {
-            "that is the login that is there without Nook".to_owned()
+            "that is the login that is there without nook".to_owned()
         } else {
             return Ok(Self(name.to_owned()));
         };

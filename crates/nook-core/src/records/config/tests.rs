@@ -763,7 +763,7 @@ fn a_sandbox_that_nook_cannot_turn_on_as_written_is_an_error() {
     assert_eq!(
         found("sandbox = true"),
         [
-            "agent[0].sandbox: Nook can turn on a sandbox only for an agent whose `kind` has \
+            "agent[0].sandbox: nook can turn on a sandbox only for an agent whose `kind` has \
              one, and this one has no `kind`"
         ]
     );

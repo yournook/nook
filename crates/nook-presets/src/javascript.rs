@@ -54,7 +54,7 @@ name = "typecheck"
 command = "npx --no-install tsc --noEmit"
 timeout = "5m"
 # Vitest without isolation. Tests that share state can then fail at random. If a gate has
-# another result on the same commit, Nook marks it as flaky, and a person has to look:
+# another result on the same commit, nook marks it as flaky, and a person has to look:
 [[gate]]
 name = "test"
 command = "CI=true npx --no-install vitest run --no-isolate"

@@ -76,7 +76,7 @@ async fn an_agent_that_the_settings_do_not_have_anymore_is_named() {
     let told = &tasks[0].needs_you.as_ref().unwrap().actions;
     let kinds: Vec<_> = told.iter().map(|it| it.kind).collect();
     assert_eq!(kinds, [CorrectSettings, Recheck, Drop]);
-    let says = "correct the settings of Nook: no agent named \"fake\"";
+    let says = "correct the settings of nook: no agent named \"fake\"";
     assert!(told[0].does.starts_with(says), "{}", told[0].does);
 }
 
@@ -101,7 +101,7 @@ async fn an_agent_that_cannot_talk_anymore_is_named_for_a_task_that_was_created_
     let retry = app.scheduler.retry(app.project.clone(), id, None, None);
     let why = describe(&retry.await.unwrap_err());
     assert!(why.contains("interactive_args"), "{why}");
-    let says = format!("correct the settings of Nook: {why}");
+    let says = format!("correct the settings of nook: {why}");
     assert_eq!(told[0].does, says);
 }
 

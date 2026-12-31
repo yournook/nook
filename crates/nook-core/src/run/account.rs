@@ -655,7 +655,7 @@ impl Accounts {
         if kind.login().is_none() {
             let title = kind.title();
             return Err(Error::other(format!(
-                "Nook does not know how {title} keeps more than one login"
+                "nook does not know how {title} keeps more than one login"
             )));
         }
         let id = crate::run::operation::random()
@@ -906,7 +906,7 @@ fn own(key: AccountKey, changed: &str) -> Result<AccountId, Error> {
     key.id.ok_or_else(|| {
         Error::other(format!(
             "the account {DEFAULT:?} cannot be {changed}, because it is the login that {} has \
-             without Nook",
+             without nook",
             key.kind.title()
         ))
     })

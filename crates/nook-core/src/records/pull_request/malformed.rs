@@ -124,7 +124,7 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
     const ALLOWED: &[Allow] = &[
         Allow::null(
             "data.repository",
-            "`repository` is nullable. Nook then has no answer about any pull request and \
+            "`repository` is nullable. nook then has no answer about any pull request and \
              records each as unreachable, as it does if `gh` fails",
         ),
         Allow::null_or_missing(
@@ -153,11 +153,11 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
         ),
         Allow::null(
             "data.repository.p7.latestOpinionatedReviews",
-            "`latestOpinionatedReviews` is nullable. Nook then sees no review",
+            "`latestOpinionatedReviews` is nullable. nook then sees no review",
         ),
         Allow::null(
             "data.repository.p7.reviews",
-            "`reviews` is nullable. Nook then sees no review",
+            "`reviews` is nullable. nook then sees no review",
         ),
         Allow::null(
             "data.repository.p7.latestOpinionatedReviews.nodes[].author",

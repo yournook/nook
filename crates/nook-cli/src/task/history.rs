@@ -19,7 +19,7 @@ const NARROW: usize = 60;
 /// Print when and why a task stopped and started again.
 ///
 /// One line for each stop and each start, the oldest first: which gate failed or
-/// what else stopped the task, whether you or Nook started it again and why, and
+/// what else stopped the task, whether you or nook started it again and why, and
 /// how its gates and you decided. Below a start is what the agent was told then,
 /// if that was new. The first start has no line.
 ///

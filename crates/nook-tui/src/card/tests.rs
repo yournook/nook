@@ -407,6 +407,7 @@ fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
         commit: "1a7e".to_owned(),
         detail: "no remote".to_owned(),
         in_update: false,
+        tries_again: false,
     };
     for (open, says) in [
         (None, "no PR: no remote"),
@@ -427,12 +428,30 @@ fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
 }
 
 #[test]
+fn a_task_that_nook_pushes_again_says_so_and_needs_nobody() {
+    let overview = Task {
+        commit: Some("1a7e".to_owned()),
+        push_failed: Some(PushFailed {
+            commit: "1a7e".to_owned(),
+            detail: "nook/1 was not pushed".to_owned(),
+            in_update: false,
+            tries_again: true,
+        }),
+        ..task(1, TaskState::Passed, "recorded", 1)
+    };
+    let says = "no PR: Nook tries again: nook/1 was not pushed";
+    assert_eq!(reason(&overview, here()), says);
+    assert_eq!(overview.causes(), []);
+}
+
+#[test]
 fn a_task_that_could_not_be_updated_after_a_merge_needs_the_user() {
     let overview = Task {
         push_failed: Some(PushFailed {
             commit: "c0de".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update: true,
+            tries_again: false,
         }),
         ..task(1, TaskState::Passed, "recorded", 1)
     };

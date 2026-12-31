@@ -32,6 +32,7 @@ pub(crate) const REMOTE: &str = "origin";
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// One repository on GitHub, through `gh`.
+#[derive(Clone, Copy)]
 pub(crate) struct GitHub<'a> {
     pub(crate) environment: &'a Environment,
     pub(crate) repository: &'a str,
@@ -174,17 +175,15 @@ impl GitHub<'_> {
             .env("GH_PROMPT_DISABLED", "1")
             .args(["api", "--hostname", "github.com"])
             .args(args);
-        run(gh, input, ANSWER_TIMEOUT).map_err(|error| {
-            if error.kind() == io::ErrorKind::NotFound {
-                Error::other(
-                    "the GitHub CLI `gh` was not found; install it from https://cli.github.com and \
-                     run `gh auth login`",
-                )
-            } else {
-                Error::GitHub {
-                    detail: error.to_string(),
-                }
-            }
+        run(gh, input, ANSWER_TIMEOUT).map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => Error::other(
+                "the GitHub CLI `gh` was not found; install it from https://cli.github.com and \
+                 run `gh auth login`",
+            ),
+            io::ErrorKind::TimedOut => no_answer(error.to_string()),
+            _ => Error::GitHub {
+                detail: error.to_string(),
+            },
         })
     }
 
@@ -210,12 +209,17 @@ impl GitHub<'_> {
             .lines()
             .map(|line| line.trim().trim_start_matches("gh: "));
         let lines: Vec<&str> = lines.filter(|line| !line.is_empty()).collect();
-        Some(Error::GitHub {
-            detail: if lines.is_empty() {
-                format!("gh {}", crate::system::error::describe_exit(output.status))
-            } else {
-                lines.join(" ")
-            },
+        let detail = if lines.is_empty() {
+            format!("gh {}", crate::system::error::describe_exit(output.status))
+        } else {
+            lines.join(" ")
+        };
+        // `gh` prints what GitHub answered, also if that is a refusal, and names its status.
+        let has_answer = !output.stdout.is_empty() || said.contains("(HTTP ");
+        Some(if !has_answer && is_lost(&said) {
+            no_answer(detail)
+        } else {
+            Error::GitHub { detail }
         })
     }
 }
@@ -302,6 +306,58 @@ pub(crate) fn is_member(role: &str) -> bool {
 /// The JSON that GitHub answered.
 fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
     serde_json::from_slice(answer).map_err(unreadable)
+}
+
+fn no_answer(detail: String) -> Error {
+    Error::NoAnswer {
+        what: "GitHub did not answer as expected".to_owned(),
+        detail,
+    }
+}
+
+/// Whether `gh`, Git, or `ssh` had no connection or lost it, by what it `said`. What it does not
+/// say for sure is no such case.
+pub(crate) fn is_lost(said: &str) -> bool {
+    const REFUSED: [&str; 6] = [
+        "permission denied",
+        "access denied",
+        "authenticat",
+        "host key",
+        "could not read username",
+        "could not read password",
+    ];
+    // Of `gh`, then of `curl` in Git, and of `ssh`. Many say the same.
+    const LOST: [&str; 26] = [
+        "error connecting to ",
+        "dial tcp",
+        "no such host",
+        "i/o timeout",
+        "handshake timeout",
+        "deadline exceeded",
+        "unexpected eof",
+        "\": eof",
+        "connection lost",
+        "could not resolve ",
+        "couldn't connect to server",
+        "connection refused",
+        "connection reset",
+        "connection closed by ",
+        "closed by remote host",
+        "timed out",
+        "timeout was reached",
+        "timeout, server ",
+        "no route to host",
+        "network is unreachable",
+        "network is down",
+        "host is down",
+        "broken pipe",
+        "empty reply from server",
+        "ssl_error_syscall",
+        "the remote end hung up unexpectedly",
+    ];
+    let said = said.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|words| said.contains(words));
+    has(&LOST) && !has(&REFUSED)
 }
 
 /// The error for an answer that Nook cannot use because of `why`.

@@ -120,7 +120,7 @@ impl GitHub<'_> {
 /// what is missing.
 fn not_done(what: &str, number: u64, error: Error) -> Error {
     match error {
-        Error::GitHub { detail } => {
+        Error::GitHub { detail } | Error::NoAnswer { detail, .. } => {
             Error::other(format!("pull request #{number} was not {what}: {detail}"))
         }
         other => other,

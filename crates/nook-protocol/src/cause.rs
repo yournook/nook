@@ -281,7 +281,7 @@ impl Cause {
 
 impl Task {
     /// Why the task needs a person, with what matters most first, without where to look. Empty if
-    /// it needs nobody. It also has a push that failed, for which the task
+    /// it needs nobody. It also has a push that failed for good, for which the task
     /// [stays Ready](CauseKind::PushFailed).
     #[must_use]
     pub fn causes(&self) -> Vec<Cause> {
@@ -297,7 +297,8 @@ impl Task {
         let failed = self.start_failed.as_ref().filter(|_| !causes.is_empty());
         let failed = failed.map(|failed| failed.detail.clone());
         causes.extend(failed.map(|why| Cause::new(CauseKind::StartFailed, Some(why))));
-        let is_pushed_alone = { self.push_failed.as_ref() }.is_some_and(|failed| !failed.in_update);
+        let is_pushed_alone = { self.push_failed.as_ref() }
+            .is_some_and(|failed| !failed.in_update && !failed.tries_again);
         if self.state == TaskState::Passed && is_pushed_alone {
             causes.push(Cause::new(CauseKind::PushFailed, self.why_not_pushed()));
         }

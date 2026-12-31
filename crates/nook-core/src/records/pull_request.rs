@@ -17,6 +17,7 @@
 //! twice.
 
 use std::fmt::Write as _;
+use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -35,7 +36,9 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::bases::{has_commit, is_ancestor};
 use crate::repository::branch::ensure_at;
 use crate::repository::git::{Hooks, git, git_with_remote, without_logins};
-use crate::repository::github::{GitHub, REMOTE, parse_url, query_value, repository_of, run};
+use crate::repository::github::{
+    GitHub, REMOTE, is_lost, parse_url, query_value, repository_of, run,
+};
 use crate::system::environment::Environment;
 use crate::system::lock::ProjectLock;
 
@@ -70,7 +73,7 @@ const LONGEST_BODY: usize = 65_536;
 
 /// Whether Nook may push `task` without being asked: its pull request lacks a commit that
 /// passed, or there is none yet. One that is closed or merged is left to the user, unless
-/// they let the agent do the task again after it was closed. So is a push that failed. One
+/// they let the agent do the task again after it was closed. So is a push that was refused. One
 /// that needs other tasks waits for them, see [`Task::too_early`].
 pub(crate) fn is_left_to_nook(task: &Task, history: &History) -> bool {
     let status = task.pull_request_status.as_ref();
@@ -344,11 +347,8 @@ impl Push<'_> {
     /// Pushes `commit` to `branch`. Git refuses it if that would lose a commit on
     /// GitHub. Nothing else is pushed, whatever the settings say.
     fn push(&self, branch: &str, commit: &str) -> Result<(), Error> {
-        let failed = |detail: String| {
-            Error::other(format!(
-                "{branch} was not pushed, and nothing was forced: {detail}"
-            ))
-        };
+        let what = format!("{branch} was not pushed, and nothing was forced");
+        let failed = |detail: String| Error::other(format!("{what}: {detail}"));
         let refs = format!("{commit}:refs/heads/{branch}");
         let push = [
             "push",
@@ -363,10 +363,15 @@ impl Push<'_> {
         if output.status.success() {
             return Ok(());
         }
-        Err(failed(push_failure(
-            &String::from_utf8_lossy(&output.stdout),
-            &String::from_utf8_lossy(&output.stderr),
-        )))
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let detail = push_failure(&String::from_utf8_lossy(&output.stdout), &stderr);
+        // Git ends with another code if the remote or a hook refused the push. What a hook said
+        // about a connection of its own does not count then.
+        Err(if output.status.code() == Some(128) && is_lost(&stderr) {
+            Error::NoAnswer { what, detail }
+        } else {
+            failed(detail)
+        })
     }
 }
 
@@ -442,7 +447,13 @@ fn fetch_with(
     let mut pauses = FETCH_PAUSES.into_iter();
     let output = loop {
         let git = git_with_remote(Hooks::Off, environment, repo, args);
-        let output = run(git, &[], left()).map_err(|error| failed(error.to_string()))?;
+        let output = run(git, &[], left()).map_err(|error| match error.kind() {
+            io::ErrorKind::TimedOut => Error::NoAnswer {
+                what: "git fetch failed".to_owned(),
+                detail: error.to_string(),
+            },
+            _ => failed(error.to_string()),
+        })?;
         if output.status.success() {
             return Ok(());
         }
@@ -458,8 +469,16 @@ fn fetch_with(
     };
     // The remote writes some of it, and a task that cannot start tells its agent.
     let said = plain(&String::from_utf8_lossy(&output.stderr));
-    let said: Vec<&str> = said.lines().map(str::trim).collect();
-    Err(failed(without_logins(said.join(" ").trim())))
+    let lines: Vec<&str> = said.lines().map(str::trim).collect();
+    let detail = without_logins(lines.join(" ").trim());
+    Err(if is_lost(&said) {
+        Error::NoAnswer {
+            what: "git fetch failed".to_owned(),
+            detail,
+        }
+    } else {
+        failed(detail)
+    })
 }
 
 /// What was asked, how the gates of the run ended that the state is from, and who approved

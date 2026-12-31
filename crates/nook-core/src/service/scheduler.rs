@@ -41,7 +41,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use nook_protocol::event::StateChanged;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, OwnedMutexGuard, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
@@ -172,7 +172,7 @@ struct Inner {
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
     /// client and the one that follows GitHub do not make two tasks of one issue.
-    issues: Mutex<()>,
+    issues: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
     /// The merged tasks that could not be closed.
@@ -311,7 +311,7 @@ impl Scheduler {
             closed: Notify::new(),
             held: watch::Sender::default(),
             restart: Notify::new(),
-            issues: Mutex::new(()),
+            issues: Mutex::default(),
             questions: Mutex::default(),
             unclosed: watch::Sender::default(),
             unclear: Mutex::default(),
@@ -696,8 +696,11 @@ impl Scheduler {
         done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
     }
 
-    fn follow_issues_alone(&self) -> MutexGuard<'_, ()> {
-        self.0.issues.lock().unwrap_or_else(PoisonError::into_inner)
+    fn follow_issues_alone(&self, project: &ProjectName) -> OwnedMutexGuard<()> {
+        let mut locks = self.0.issues.lock().unwrap_or_else(PoisonError::into_inner);
+        let lock = Arc::clone(locks.entry(project.clone()).or_default());
+        drop(locks);
+        lock.blocking_lock_owned()
     }
 
     /// The store of `project`, which is empty and only to be read if there is no database. What can

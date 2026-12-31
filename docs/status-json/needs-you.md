@@ -56,7 +56,7 @@ There can be other values of `kind` later:
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |
 | `taken_out_of_queue` | GitHub took the pull request out of the merge queue. The `detail` is the reason that it gave. |
-| `push_failed` | Nook could not push the task or open its pull request. The task stays `passed`, and nothing else is wrong with it. |
+| `push_failed` | Nook could not push the task or open its pull request, and does not try again. The task stays `passed`, and nothing else is wrong with it. |
 
 Each item of `look_at` has a `type`, which says what else it has. There can be other types later:
 

@@ -336,7 +336,7 @@ async fn nothing_happens_to_a_closed_task_and_one_that_was_opened_again_is_follo
     // Nook asks less often if GitHub does not answer, also if it asks only about a closed one.
     fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
     fixture.round().await;
-    let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+    let pace = &fixture.memory.as_ref().unwrap().pace;
     assert_eq!((pace.failures, pace.pause), (1, 1));
     fixture.github.fail(None);
     fixture.round().await;
@@ -380,7 +380,7 @@ async fn what_is_wrong_with_a_closed_pull_request_never_affects_an_open_one() {
     let open = fixture.store().task(id(2)).unwrap();
     assert_eq!(open.pull_request_unreachable, None);
     assert!(fixture.task().pull_request_unreachable.is_some());
-    let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+    let pace = &fixture.memory.as_ref().unwrap().pace;
     assert_eq!((pace.failures, pace.pause), (0, 0));
 
     // What is wrong with the open one is no reason to know nothing of the closed one either.

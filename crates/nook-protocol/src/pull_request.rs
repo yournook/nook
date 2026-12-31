@@ -96,13 +96,13 @@ impl Task {
     }
 }
 
-/// Whether a commit of `task` passed that no pull request has, and no push of it failed.
+/// Whether a commit of `task` passed that no pull request has, and no push of it failed for good.
 #[must_use]
 pub fn lacks_commit(task: &Task) -> bool {
     let pull_request = task.pull_request.as_ref();
     let pushed = pull_request.map(|pull_request| &pull_request.commit);
     task.state == TaskState::Passed
-        && task.push_failed.is_none()
+        && { task.push_failed.as_ref() }.is_none_or(|failed| failed.tries_again)
         && task.commit.is_some()
         && task.commit.as_ref() != pushed
 }

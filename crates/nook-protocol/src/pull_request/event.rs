@@ -21,7 +21,8 @@ pub struct PullRequest {
 }
 
 /// The data of [`Event::PushFailed`](crate::event::Event::PushFailed). Nook could not push a Passed
-/// task on its own, or could not open its pull request. It leaves that to the user from then on.
+/// task on its own, or could not open its pull request. It leaves that to the user from then on,
+/// unless it `tries_again`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushFailed {
     /// The commit of the task that its pull request lacks.
@@ -31,6 +32,22 @@ pub struct PushFailed {
     /// Whether it was the update before the push that failed, see [`crate::earlier`]. The
     /// task then needs the user.
     pub in_update: bool,
+    /// Whether there was only no connection. Nook does it again once GitHub answers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tries_again: bool,
+}
+
+impl PushFailed {
+    /// Why it failed, for a person, and that they have nothing to do if Nook tries again.
+    #[must_use]
+    pub fn told(&self) -> String {
+        let detail = &self.detail;
+        if self.tries_again {
+            format!("Nook tries again: {detail}")
+        } else {
+            detail.clone()
+        }
+    }
 }
 
 #[cfg(any(test, feature = "samples"))]
@@ -134,6 +151,7 @@ pub mod samples {
             commit: "c0ffee".to_owned(),
             detail: "the repository has no remote".to_owned(),
             in_update: false,
+            tries_again: false,
         }
     }
 

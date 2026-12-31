@@ -676,6 +676,7 @@ fn what_the_core_does_not_name_says_below_what_it_does() {
             commit: "c0de".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update: true,
+            tries_again: false,
         }),
         ..with_status(1, approved, 60)
     };

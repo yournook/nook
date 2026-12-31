@@ -26,7 +26,7 @@ use nook_core::repository::project::{DisplayName, Project, ProjectName};
 use nook_core::service::protocol::{Request, Response};
 use nook_protocol::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
-    Risk, Signal, Subject, Verdict,
+    PushFailed, Risk, Signal, Subject, Verdict,
 };
 use nook_protocol::limit;
 use nook_protocol::pattern::PathPattern;
@@ -629,10 +629,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
-        (
-            not_pushed,
-            push_failed.as_ref().map(|failed| failed.detail.clone()),
-        ),
+        (not_pushed, push_failed.as_ref().map(PushFailed::told)),
         ("runs", runs),
         ("retries", retries(task, here).map(named)),
         ("after limit", after_limit(task, here).map(named)),

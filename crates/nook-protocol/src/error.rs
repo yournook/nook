@@ -60,6 +60,9 @@ pub enum Error {
     /// GitHub did not do what it was asked for.
     #[error("GitHub did not answer as expected: {detail}")]
     GitHub { detail: String },
+    /// There is no connection, or nothing came back in time. `what` did not work because of that.
+    #[error("{what}: {detail}")]
+    NoAnswer { what: String, detail: String },
     /// The user interrupted a step of a task. `step` names it.
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
@@ -141,6 +144,18 @@ impl Error {
         Self::Other {
             text: what.into(),
             source: Some(source.into()),
+        }
+    }
+
+    /// Whether something did not work only because of the connection, so that it can work later.
+    #[must_use]
+    pub fn is_no_answer(&self) -> bool {
+        match self {
+            Self::NoAnswer { .. } => true,
+            Self::Other { source, .. } => { source.as_ref() }
+                .and_then(|source| source.downcast_ref::<Self>())
+                .is_some_and(Self::is_no_answer),
+            _ => false,
         }
     }
 

@@ -47,7 +47,7 @@ impl Scheduler {
         self.blocking(move |this| {
             let (registered, loaded) = load_project(&this.0.nook, &project)?;
             let labels = loaded.config.issue_labels;
-            let _alone = this.follow_issues_alone();
+            let _alone = this.follow_issues_alone(&project);
             let mut round = Round {
                 scheduler: this,
                 project: &project,

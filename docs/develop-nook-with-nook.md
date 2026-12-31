@@ -67,7 +67,7 @@ To talk to the agent instead, add `--interactive`.
 
 Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull requests](terminal-ui/pull-requests.md) has the details, and says how to turn it off.
 
-1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. Repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
+1. Find the pull request in the details of the task, or in `nook status <task-id>`. If Nook could not push the task or open the pull request, the reason is there too. If it says that Nook tries again, you need not do anything. Otherwise, repair the cause, and press `p` in the terminal UI, or run `nook task pr <task-id>`. If you turned the automatic push off, do the same for each task that passed.
 
    ```sh
    nook task pr 12

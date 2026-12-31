@@ -192,7 +192,7 @@ async fn no_issue_is_read_for_a_project_whose_disk_is_away() {
     let nook = NookDir::new(fixture.home.nook_dir());
     let look = move |scheduler: &Scheduler| {
         leaves_alone(&nook, &project(), || {
-            scheduler.ask_about_every_project(&mut Memory::default());
+            scheduler.ask_about_project(&project(), &mut Memory::default());
         });
     };
     fixture.scheduler.blocking(look).await;

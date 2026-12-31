@@ -50,9 +50,11 @@ mod job_log;
 mod label;
 mod merge_queue;
 mod names;
+mod no_answer;
 mod not_closed;
 mod one_daemon;
 mod priority;
+mod push_again;
 mod solve;
 mod sparse;
 mod start;
@@ -195,7 +197,7 @@ impl Fixture {
         let mut memory = self.memory.take().unwrap();
         let scheduler = self.scheduler.clone();
         let round = spawn_blocking(move || {
-            scheduler.ask_about_every_project(&mut memory);
+            scheduler.ask_about_project(&project(), &mut memory);
             memory
         });
         self.memory = Some(round.await.unwrap());

@@ -257,6 +257,7 @@ fn fail_to_push(store: &mut EventStore, id: TaskId) {
         commit: "c0ffee".to_owned(),
         detail: "no remote".to_owned(),
         in_update: false,
+        tries_again: false,
     };
     store.record_push_failed(id, failed).unwrap();
 }

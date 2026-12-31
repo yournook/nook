@@ -157,11 +157,7 @@ pub(super) fn not_pushed(details: &TaskDetails) -> Option<Section> {
     };
     let item = Item {
         title: title.to_owned(),
-        ..Item::new(
-            ItemId::Reason,
-            &failed.detail,
-            Show::Text(failed.detail.clone()),
-        )
+        ..Item::new(ItemId::Reason, failed.told(), Show::Text(failed.told()))
     };
     Some(section(title, Tone::Waits, vec![item]))
 }

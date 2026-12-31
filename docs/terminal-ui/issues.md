@@ -51,7 +51,7 @@ If the issues could not be read, the second row of the board says why, and when 
 - The task of an issue that others block [waits for them](#issues-that-block-each-other).
 - `nook status` lists each issue that has no task, and why.
 - `nook issue sync` reads the issues at once and does all of this, also if `sync` is off. If something could not be read, it changes no task and ends with the exit code 1. If Git is too old, an issue that needs a task gets none, and the exit code is 1 too. The tasks that are there still follow their issues.
-- Nook asks for the issues in the same request as for the [pull requests](pull-requests.md), and less often while GitHub does not answer. It reads a text only if the issue is new or has changed, about a minute after it noticed that.
+- Nook asks for the issues in the same request as for the [pull requests](pull-requests.md), and less often while GitHub refuses to answer. It reads a text only if the issue is new or has changed, about a minute after it noticed that.
 - An issue that is missing in the list stays as it is until GitHub says, asked for that one, that it was closed, moved, or deleted, or lost the label.
 - `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then. If Git is too old, a line of its own says `no issue gets a task`, and why.
 - Turning it off removes the issues from the database, and the tasks stay. Another label or another repository removes them too, and Nook then reads the issues there. With another label, a task that has not started is dropped if its issue does not have that label.

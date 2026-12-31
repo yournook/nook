@@ -87,6 +87,7 @@ fn a_task_needs_an_update_after_a_change_and_if_nook_could_not_make_one() {
             commit: "c1".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update,
+            tries_again: false,
         }),
         ..later(TaskState::Passed, vec![closed(1, None)])
     };
@@ -120,6 +121,7 @@ fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
             commit: "c1".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update,
+            tries_again: false,
         }),
         ..pushed(earlier)
     };
@@ -254,6 +256,7 @@ fn a_task_says_that_its_pull_request_waits_only_if_one_would_open() {
         commit: "c2".to_owned(),
         detail: "no remote".to_owned(),
         in_update: false,
+        tries_again: false,
     };
     let failed = Task {
         push_failed: Some(failed),

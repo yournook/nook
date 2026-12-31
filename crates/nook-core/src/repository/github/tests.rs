@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{GitHub, parse_url, query_value, run, unreadable};
+use super::{GitHub, is_lost, parse_url, query_value, run, unreadable};
 use crate::Error;
 use crate::system::environment::Environment;
 
@@ -144,4 +144,57 @@ fn the_repository_is_found_in_every_form_of_a_github_url() {
 #[test]
 fn a_branch_is_one_value_of_a_query() {
     assert_eq!(query_value("me:fix/a&b#1é"), "me%3Afix/a%26b%231%C3%A9");
+}
+
+/// What Git 2.50, OpenSSH 10 and `gh` say.
+#[test]
+fn only_what_is_surely_about_the_connection_counts_as_that() {
+    let ssh = "fatal: Could not read from remote repository.\n\nPlease make sure you have the \
+               correct access rights\nand the repository exists.\n";
+    for lost in [
+        "ssh: Could not resolve hostname github.com: nodename nor servname provided, or not known",
+        "ssh: connect to host github.com port 22: Connection refused",
+        "ssh: connect to host github.com port 22: Operation timed out",
+        "ssh: connect to host github.com port 22: No route to host",
+        "kex_exchange_identification: read: Connection reset by peer",
+        "client_loop: send disconnect: Broken pipe",
+    ] {
+        assert!(is_lost(&format!("{lost}\r\n{ssh}")), "{lost}");
+    }
+    for lost in [
+        "fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com",
+        "fatal: unable to access 'https://github.com/a/b/': Failed to connect to github.com port \
+         443 after 0 ms: Couldn't connect to server",
+        "fatal: unable to access 'https://github.com/a/b/': Empty reply from server",
+        "send-pack: unexpected disconnect while reading sideband packet\nfatal: the remote end hung \
+         up unexpectedly",
+        "error connecting to api.github.com\ncheck your internet connection or \
+         https://githubstatus.com",
+        "Post \"https://api.github.com/graphql\": dial tcp 140.82.121.6:443: connect: network is \
+         unreachable",
+        "Post \"https://api.github.com/graphql\": EOF",
+    ] {
+        assert!(is_lost(lost), "{lost}");
+    }
+    for refused in [
+        "git@github.com: Permission denied (publickey).",
+        "Host key verification failed.",
+        "ERROR: Repository not found.",
+        "ERROR: Permission to a/b.git denied to mika.",
+        "Received disconnect from 140.82.121.4 port 22:2: Too many authentication failures\r\n\
+         Connection closed by 140.82.121.4 port 22",
+    ] {
+        assert!(!is_lost(&format!("{refused}\r\n{ssh}")), "{refused}");
+    }
+    for refused in [
+        "remote: Invalid username or token.\nfatal: Authentication failed for \
+         'https://github.com/a/b/'",
+        "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+        "fatal: unable to access 'https://github.com/a/b/': The requested URL returned error: 403",
+        "fatal: unable to access 'https://github.com/a/b/': SSL certificate problem: self signed \
+         certificate",
+        "unknown flag: --allow-escape-sequences",
+    ] {
+        assert!(!is_lost(refused), "{refused}");
+    }
 }

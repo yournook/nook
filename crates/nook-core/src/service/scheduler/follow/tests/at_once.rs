@@ -37,7 +37,7 @@ impl Fixture {
     fn another_round(&self) -> impl Future<Output = ()> + Send + 'static {
         let scheduler = self.scheduler.clone();
         async move {
-            let round = move || scheduler.ask_about_every_project(&mut Memory::default());
+            let round = move || scheduler.ask_about_project(&project(), &mut Memory::default());
             spawn_blocking(round).await.unwrap();
         }
     }
@@ -109,9 +109,10 @@ async fn a_merge_goes_by_its_own_answer_if_an_older_one_arrives_while_it_waits()
     assert_eq!(fixture.problems(), [CI_FAILED]);
 }
 
-/// Getting the log of a job takes a while too, after the answer about the pull request.
+/// Getting the log of a job takes a while too, after the answer about the pull request is
+/// recorded.
 #[tokio::test]
-async fn an_answer_is_worked_out_anew_if_an_older_one_is_recorded_while_the_log_is_read() {
+async fn an_older_answer_that_arrives_while_the_log_is_read_changes_nothing() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.github.set_checks(1, PASSED);
     fixture.comment();
@@ -127,7 +128,7 @@ async fn an_answer_is_worked_out_anew_if_an_older_one_is_recorded_while_the_log_
     fixture.wait_for(move || held.exists()).await;
 
     fixture.hand_out("older", round).await;
-    assert_eq!(fixture.problems(), NONE);
+    assert_eq!(fixture.problems(), [CI_FAILED]);
     let plan = fixture.hand_out("log", plan).await.unwrap();
 
     assert_eq!(plan.faults[0].details, ["it broke"]);

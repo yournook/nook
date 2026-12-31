@@ -15,6 +15,7 @@ fn a_failed_push_is_kept_and_told_only_for_the_commit_of_a_passed_task() {
         commit: "c1".to_owned(),
         detail: "no remote".to_owned(),
         in_update: false,
+        tries_again: false,
     };
     let cases = [
         (Passed, "c1", Some(&failed)),

@@ -232,7 +232,7 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
     }
     let Some(open) = &overview.pull_request else {
         return match &overview.push_failed {
-            Some(failed) => format!("no PR: {}", failed.detail),
+            Some(failed) => format!("no PR: {}", failed.told()),
             None => overview.reason.clone(),
         };
     };
@@ -253,7 +253,7 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
             let why = overview.push_failed.as_ref();
             let status = overview.pull_request_status.as_ref();
             let why = match why {
-                Some(failed) => format!(": {}", failed.detail),
+                Some(failed) => format!(": {}", failed.told()),
                 None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
                     " and is in the merge queue".to_owned()
                 }

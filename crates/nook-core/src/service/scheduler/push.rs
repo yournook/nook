@@ -8,15 +8,18 @@
 //! A task is pushed only if its last run was started with that setting on and it still
 //! is. Turning it on therefore pushes no task that passed before.
 //!
-//! A push that fails is recorded and not tried again, because most reasons need the user.
+//! A push that fails is recorded. If only the connection failed, it is done again once GitHub
+//! answers, see `follow.rs`, which asks also if it has nothing else to ask. After each failure in a
+//! row, more time has to pass. Any other reason needs the user, so nothing is tried again.
 //!
 //! A task that started from the changes of others waits for their merge. If they were merged
 //! with a squash or a rebase, its branch is brought up to date first, see [`crate::run::earlier`].
 //! That is another run, and the end of it comes back here.
 
 use std::thread;
+use std::time::{Duration, SystemTime};
 
-use nook_protocol::event::PushFailed;
+use nook_protocol::event::{Event, PushFailed, RecordedEvent};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::timeout;
 
@@ -30,6 +33,9 @@ use crate::system::error::describe;
 
 /// Why Nook updates a task that it is about to push.
 const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
+
+/// The longest time from a push without a connection to the next one.
+const LONGEST_WAIT: Duration = Duration::from_hours(1);
 
 /// How far Nook got with a task that it pushes without being asked.
 enum Push {
@@ -90,9 +96,27 @@ impl Scheduler {
 
     /// The tasks of `project` that Nook has yet to push without being asked.
     pub(super) fn tasks_to_push_of(&self, project: &ProjectName) -> Result<Vec<TaskId>, Error> {
+        self.left_to_nook(project, false)
+    }
+
+    /// Pushes the tasks of `project` again that had no connection, as far as that is due.
+    pub(super) fn repeat_pushes(&self, project: &ProjectName) -> Result<(), Error> {
+        let store = self.open_store(project)?;
+        for id in self.left_to_nook(project, true)? {
+            if is_due(&store.events(id)?, SystemTime::now()) {
+                let (this, project) = (self.clone(), project.clone());
+                spawn_blocking(move || this.push_unasked(&project, id));
+            }
+        }
+        Ok(())
+    }
+
+    /// The tasks that Nook pushes: those whose push has failed for want of a connection, or the
+    /// others.
+    fn left_to_nook(&self, project: &ProjectName, has_failed: bool) -> Result<Vec<TaskId>, Error> {
         let store = self.open_store(project)?;
         let mut tasks = store.tasks()?;
-        tasks.retain(lacks_commit);
+        tasks.retain(|task| lacks_commit(task) && task.push_failed.is_some() == has_failed);
         if tasks.is_empty() {
             // Without starting git for the settings.
             return Ok(Vec::new());
@@ -226,9 +250,29 @@ impl Scheduler {
             commit,
             detail,
             in_update,
+            tries_again: error.is_no_answer() && !in_update,
         };
         self.open_store(project)?.record_push_failed(id, failed)
     }
+}
+
+/// Whether a push that had no connection is due again at `now`, by the `events` of its task. It is
+/// at first, and then after a minute, and after about twice as long each time.
+fn is_due(events: &[RecordedEvent], now: SystemTime) -> bool {
+    let since = events.iter().rev().take_while(|recorded| {
+        !matches!(
+            recorded.event,
+            Event::StateChanged(_) | Event::PullRequestRecorded(_)
+        )
+    });
+    let mut failures = since.filter(|recorded| matches!(recorded.event, Event::PushFailed(_)));
+    let Some(last) = failures.next() else {
+        return false;
+    };
+    let before = u32::try_from(failures.count()).unwrap_or(u32::MAX);
+    let wait = FOLLOW_INTERVAL.saturating_mul(2_u32.saturating_pow(before) - 1);
+    let waited = now.duration_since(last.recorded_at);
+    waited.is_ok_and(|waited| waited >= wait.min(LONGEST_WAIT))
 }
 
 #[cfg(test)]

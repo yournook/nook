@@ -75,13 +75,14 @@ fn it_stops_the_daemon_and_the_agent_and_the_next_command_starts_a_new_daemon() 
             Ok(groups)
         }
     });
-    assert_eq!(groups.len(), 1, "only the agent was started");
-    assert_ne!(live_processes_in_group(groups[0]), Vec::<u32>::new());
+    // The one before it was of the Git that made the worktree.
+    let agent = *groups.last().expect("there is one");
+    assert_ne!(live_processes_in_group(agent), Vec::<u32>::new());
 
     let output = daemon(&home, "stop");
 
     assert_prints(&output, "stopped the nook daemon\n");
-    assert_eq!(live_processes_in_group(groups[0]), Vec::<u32>::new());
+    assert_eq!(live_processes_in_group(agent), Vec::<u32>::new());
     assert_eq!(
         store.task(id).expect("the task should be read").state,
         TaskState::Error

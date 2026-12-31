@@ -274,6 +274,30 @@ async fn a_worktree_that_git_has_not_finished_is_not_used() {
     }
 }
 
+/// The next daemon stops the Git of one that was killed.
+#[tokio::test]
+async fn a_worktree_whose_git_was_cut_off_is_made_again_or_dropped() {
+    for is_dropped in [false, true] {
+        let fixture = Fixture::with_first().await;
+        fixture.cut_short_after(&[1]).await;
+        let worktree = fixture.store().task(id(2)).unwrap().worktree;
+        let path = worktree.to_str().unwrap();
+        fixture.repo.git(&["worktree", "remove", path]);
+        let half = ["worktree", "add", "-q", "--lock", "--no-checkout"];
+        fixture.repo.git(&[&half[..], &[path, "nook/2"]].concat());
+        fs::write(worktree.join("code"), "ha").unwrap();
+
+        if is_dropped {
+            assert_eq!(fixture.drop_it(2).await.state, TaskState::Dropped);
+            assert!(!worktree.exists());
+        }
+        let task = fixture.retried(2).await;
+
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        assert_eq!(changed(&fixture.details_of(2).await), ["added"]);
+    }
+}
+
 /// Git makes the branch first, and leaves it if there is no room for the worktree.
 #[tokio::test]
 async fn a_retry_goes_on_if_only_the_branch_was_made_and_nobody_uses_it() {

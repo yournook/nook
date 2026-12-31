@@ -26,19 +26,20 @@ fn recorded(starts: &[usize]) -> Option<usize> {
         store.record_start_found(task.id, built_on).unwrap();
     }
     assert_eq!(
-        complete(&mut store, repo.path(), &task)
+        complete(&mut store, repo.path(), &task, None)
             .unwrap()
             .base_commit,
         None,
         "there is no worktree yet"
     );
-    worktree::create_at(repo.path(), &task, &commits[1]).unwrap();
+    let path = task.worktree.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "-b", "nook/1", path, &commits[1]]);
 
-    let history = complete(&mut store, repo.path(), &task).unwrap();
+    let history = complete(&mut store, repo.path(), &task, None).unwrap();
 
     // Once it is recorded, that stays.
     let events = store.events(task.id).unwrap();
-    let again = complete(&mut store, repo.path(), &task).unwrap();
+    let again = complete(&mut store, repo.path(), &task, None).unwrap();
     assert_eq!(again.base_commit, history.base_commit);
     if history.base_commit.is_some() {
         assert_eq!(store.events(task.id).unwrap(), events);

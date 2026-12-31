@@ -15,11 +15,12 @@
 //! projects never wait for each other. Operations inside a single worktree,
 //! such as commits, do not take it.
 //!
-//! Making the files of a worktree can take seconds. Whoever only [compares](ProjectLock::acquire_to_compare)
-//! the refs does not wait for that, so a task whose worktree is ready goes on while those of others
-//! are still made. It does wait for whoever removes a branch or commits to it and records that as one
-//! step. So those who compare and the one who [creates](ProjectLock::acquire_to_create) share the
-//! lock, and nobody else has it meanwhile. A second lock lets only one create at a time.
+//! Nobody has the lock while the files of a worktree are [written](crate::run::worktree::making),
+//! which can take long. Whoever only [compares](ProjectLock::acquire_to_compare) the refs does not
+//! wait for the rest of its creation either, so a task whose worktree is ready goes on. It does wait
+//! for whoever removes a branch or commits to it and records that as one step. So those who compare
+//! and the one who [creates](ProjectLock::acquire_to_create) share the lock, and nobody else has it
+//! meanwhile. A second lock lets only one create at a time.
 //!
 //! Because it is a file lock, it also holds across processes, and the OS
 //! releases it when the holder dies, so a crash leaves no stale lock.

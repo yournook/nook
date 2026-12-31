@@ -113,7 +113,7 @@ pub(super) fn tear_down(
         teardown.empty(store, task);
         // Somebody can have worked in it meanwhile.
         check_removable(git, untracked_prepared, before, keeper)?;
-        let left = away::remove(repo, worktree, teardown.keeper(task))?;
+        let left = away::remove(repo, worktree, teardown.keeper(task), &["--force"])?;
         return Ok(Problems {
             teardown_failure: None,
             left,
@@ -148,7 +148,8 @@ pub(super) fn tear_down(
             describe(&error)
         ))
     })?;
-    let left = away::remove(repo, worktree, teardown.keeper(task)).map_err(has_begun)?;
+    let left =
+        away::remove(repo, worktree, teardown.keeper(task), &["--force"]).map_err(has_begun)?;
     Ok(Problems {
         teardown_failure,
         left,
@@ -284,6 +285,8 @@ impl Teardown<'_> {
             nook: self.nook,
             project: self.project,
             id: task.id,
+            runs: task.runs,
+            supervisor: self.supervisor,
         }
     }
 

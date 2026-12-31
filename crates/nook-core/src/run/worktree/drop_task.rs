@@ -292,7 +292,8 @@ fn save_and_remove(
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
     // Before anything is removed, because a later run needs what this may record.
-    let history = &unrecorded::complete(store, place.repo, task)?;
+    let history =
+        &unrecorded::complete(store, place.repo, task, Some(place.teardown.keeper(task)))?;
     let teardown = Some(&place.teardown);
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
     match what_is_there(place.repo, task, history)? {

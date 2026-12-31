@@ -1000,7 +1000,8 @@ fn a_file_to_copy_is_missing() {
         Error,
         ".env is listed in worktree.copy of nook.toml or ~/.nook/nook.toml but is missing from the repository",
     );
-    assert_eq!(fixture.all_process_groups(), Vec::<u32>::new());
+    // Only that of the Git that made the worktree.
+    assert_eq!(fixture.all_process_groups().len(), 1);
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use std::fs;
+
 use nook_protocol::event::{Event, Unused};
 use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
 
@@ -119,4 +121,39 @@ async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
     let cancelled = app.open_store().task(id).unwrap();
     assert_eq!(cancelled.state, TaskState::Cleaned, "{}", cancelled.reason);
     assert!(!interruption.is_requested());
+}
+
+/// Such as Git LFS that waits for a server.
+#[tokio::test]
+async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task() {
+    let app = App::new(DO_NOTHING);
+    let earlier = app.run("one").await;
+    let [hangs, hung, filter] = ["hangs", "hung", "filter"].map(|name| app.home.path().join(name));
+    let script = format!("#!/bin/sh\nmv {hangs:?} {hung:?} && exec sleep 600\ncat\n");
+    write_executable(&filter, &script);
+    app.repo.write(".gitattributes", "code filter=slow\n");
+    app.repo.write("code", "x\n").commit("a filter");
+    let smudge = ["config", "filter.slow.smudge", filter.to_str().unwrap()];
+    app.repo.git(&smudge);
+    fs::write(&hangs, "").unwrap();
+    let id = app.request().await;
+    until("the filter hangs", || hung.exists()).await;
+
+    let other = app.run("another").await;
+    let dropped = app
+        .scheduler
+        .drop_task(app.project.clone(), earlier.id, None);
+    dropped.await.unwrap();
+    assert!(other.worktree.join("code").exists(), "{}", other.reason);
+
+    let stopped = app.stop(id).await;
+    app.until_over(id).await;
+    assert_eq!(stopped.state, TaskState::Error);
+    assert!(stopped.reason.contains("interrupted"), "{}", stopped.reason);
+    assert!(!stopped.worktree.exists());
+    let branch = ["for-each-ref", &format!("refs/heads/{}", stopped.branch)];
+    assert_eq!(app.repo.git(&branch), "");
+    let retried = app.scheduler.retry(app.project.clone(), id, None, None);
+    retried.await.unwrap();
+    assert!(app.end(id).await.worktree.join("code").exists());
 }

@@ -16,6 +16,9 @@ use crate::records::task::Task;
 use crate::records::task::history::History;
 use crate::repository::branch::resolve_branch;
 use crate::run::earlier::taken::newest;
+use crate::run::recovery::ensure_over;
+use crate::run::worktree::making::{self, Making};
+use crate::run::worktree::rest::Keeper;
 use crate::run::worktree::{self, has_worktree};
 use crate::system::lock::ProjectLock;
 
@@ -23,25 +26,25 @@ use crate::system::lock::ProjectLock;
 use nook_protocol::event::Event;
 
 /// Creates the branch and the worktree of `task` at the start of `built_on`, and records that so
-/// that [`complete`] can go on if the daemon is killed meanwhile. The other parameters are as for
-/// [`worktree::create`].
+/// that [`complete`] can go on if the daemon is killed meanwhile.
 ///
 /// # Errors
 ///
-/// Fails as [`worktree::create`] does, except for the base, and if SQLite fails.
+/// Fails as [`worktree::create`] and [`Making::make`] do, except for the base, and if SQLite fails.
 pub(crate) fn create(
     store: &mut EventStore,
-    lock: &Path,
-    repo: &Path,
-    task: &Task,
+    making: &Making<'_>,
     built_on: BuiltOn,
 ) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire_to_create(lock)?;
+    let Making {
+        lock, repo, task, ..
+    } = *making;
+    let locks = ProjectLock::acquire_to_create(lock)?;
     delete_unused_branch(store, repo, task)?;
     // Before the record, or else a worktree of somebody else would count as made by Nook.
     worktree::ensure_none(repo, task)?;
     store.record_start_found(task.id, built_on.clone())?;
-    worktree::create_at(repo, task, &built_on.start)?;
+    making.make(store, locks, &built_on.start, true)?;
     store.record_worktree_at(task.id, built_on)
 }
 
@@ -69,17 +72,24 @@ fn delete_unused_branch(store: &EventStore, repo: &Path, task: &Task) -> Result<
 /// has counts, and not the last one, which can be an older commit. If it has none, Nook did not
 /// make the worktree, and nothing is recorded.
 ///
+/// With a `keeper`, a worktree whose Git was cut off before all files were there is removed.
+///
 /// # Errors
 ///
 /// Fails if git or SQLite fails, and if Git has not finished making the worktree.
-pub(crate) fn complete(store: &mut EventStore, repo: &Path, task: &Task) -> Result<History, Error> {
+pub(crate) fn complete(
+    store: &mut EventStore,
+    repo: &Path,
+    task: &Task,
+    keeper: Option<Keeper<'_>>,
+) -> Result<History, Error> {
     let history = store.history(task.id)?;
     if history.has_recorded_worktree() || !has_worktree(repo, task)? {
         return Ok(history);
     }
+    // It was made again after the task was dropped.
     if history.base_commit.is_some() {
-        // It was made again after the task was dropped.
-        ensure_finished(repo, task)?;
+        ensure_finished(repo, task, &history, keeper)?;
         return Ok(history);
     }
     let head = resolve_branch(repo, &task.branch)?;
@@ -87,17 +97,35 @@ pub(crate) fn complete(store: &mut EventStore, repo: &Path, task: &Task) -> Resu
     let Some(made_at) = newest(repo, &starts.collect::<Vec<_>>(), &[&head])? else {
         return Ok(history);
     };
-    ensure_finished(repo, task)?;
+    if !ensure_finished(repo, task, &history, keeper)? {
+        return Ok(history);
+    }
     store.record_worktree_at(task.id, history.starts[made_at].clone())?;
     store.history(task.id)
 }
 
 /// Fails if Git still makes the worktree of `task`, which it locks meanwhile, or was cut off, for
 /// example because the computer lost power. The files that are not there yet would look as if the
-/// agent had deleted them. Nook does not remove it, because a `git` can still write in it.
-fn ensure_finished(repo: &Path, task: &Task) -> Result<(), Error> {
+/// agent had deleted them.
+///
+/// Returns `false` if it was cut off and is removed now. Git writes the index after the files, so
+/// without one, nobody can have used the worktree. Otherwise Nook does not remove it, and neither if a
+/// `git` can still write in it.
+fn ensure_finished(
+    repo: &Path,
+    task: &Task,
+    history: &History,
+    keeper: Option<Keeper<'_>>,
+) -> Result<bool, Error> {
     if !worktree::is_locked(repo, &task.worktree)? {
-        return Ok(());
+        return Ok(true);
+    }
+    if let Some(keeper) = keeper
+        && matches!(worktree::has_index(&task.worktree), Ok(false))
+        && ensure_over(task, history.process_group.clone()).is_ok()
+    {
+        making::undo(repo, task, keeper)?;
+        return Ok(false);
     }
     let worktree = task.worktree.display();
     Err(Error::other(format!(

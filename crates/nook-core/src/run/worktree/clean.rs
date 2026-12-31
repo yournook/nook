@@ -29,6 +29,7 @@ use crate::run::start::unrecorded;
 use crate::system::error::describe;
 use crate::system::files::{canonical, is_gone, read_if_exists};
 use crate::system::lock::ProjectLock;
+use crate::system::paths::is_there;
 
 pub use nook_protocol::worktree::clean::*;
 
@@ -99,7 +100,8 @@ pub fn clean(
         // A decision or another clean may have changed the task while this
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
-        let history = unrecorded::complete(store, repo, &task)?;
+        let keeper = teardown.map(|teardown| teardown.keeper(&task));
+        let history = unrecorded::complete(store, repo, &task, keeper)?;
         let (outcome, mut problems) =
             remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
@@ -343,6 +345,12 @@ pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     }
     // It can have another branch. This fails if Git only could not read the entry.
     is_in_list(repo, &list, &task.worktree).map(|_| false)
+}
+
+/// Whether the index of `worktree` is there, which Git writes once it has written the files.
+pub(crate) fn has_index(worktree: &Path) -> Result<bool, Error> {
+    let index = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
+    is_there(&git(worktree, index).path()?)
 }
 
 /// Whether the worktree of `task` is there and has another branch than that of the task. One without

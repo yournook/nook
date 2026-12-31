@@ -209,6 +209,12 @@ operations, and varies a lot between Linux runs of the same code: from 20% to
   test must assert that every operation succeeds, not only that no lock file is
   named.
 - Serializing the operations with one lock per project removes every error.
+- **Only the entry needs the lock, not the files.** Writing the files can hang, because of a filter such
+  as Git LFS, a hook, or a network disk. So Nook runs `git worktree add --lock --no-checkout` under the
+  lock, and then, without it, what Git would do next: `git reset --hard`, removing the file `locked`,
+  and the hook `post-checkout`. 480 worktrees made in this way, 16 at a time and with removals of
+  others meanwhile, gave no error (macOS, Git 2.55.0). All of it runs in a process group that Nook can
+  stop: after a minute under the lock, after an hour for the files, or when you stop the task.
 
 ## 6. Refs shared with worktrees (#34)
 

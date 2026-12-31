@@ -16,6 +16,7 @@ use crate::system::task_dir::{self, gone};
 /// Moves `worktree` to the directory of `keeper`, lets Git forget it, and leaves it to be
 /// [deleted later](gone). If it has something that may stay then, it is deleted at once, and this
 /// returns what could not be deleted, see [`rest::delete`]. If Git fails, the worktree is moved back.
+/// `force` has the options with which Git removes it.
 ///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock), and has made sure that
 /// nothing [can be lost](super::teardown::check_removable).
@@ -27,8 +28,8 @@ pub(super) fn remove(
     repo: &Path,
     worktree: &Path,
     keeper: Keeper<'_>,
+    force: &[&str],
 ) -> Result<Option<String>, Error> {
-    let force = &["--force"];
     let moved = match task_dir::take_in(keeper.nook, keeper.project, keeper.id, worktree) {
         Ok(moved) => moved,
         Err(error) => {
@@ -37,7 +38,7 @@ pub(super) fn remove(
             return remove_listed(repo, force, worktree, Some(keeper));
         }
     };
-    if let Err(error) = remove_listed(repo, force, worktree, None) {
+    if let Err(error) = remove_listed(repo, force, worktree, Some(keeper)) {
         return Err(match std::fs::rename(&moved, worktree) {
             Ok(()) => error,
             Err(source) => Error::failed(

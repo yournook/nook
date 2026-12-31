@@ -115,13 +115,14 @@ async fn a_commit_right_after_the_task_was_stopped_is_by_the_person() {
 
 #[tokio::test]
 async fn a_commit_during_a_setup_that_fails_is_on_the_card_and_not_by_the_agent() {
-    let app = app(&format!("[worktree]\nsetup = \"{HOLD}; exit 1\"\n"));
+    let app = app(&format!(
+        "[worktree]\nsetup = \"touch ignored; {HOLD}; exit 1\"\n"
+    ));
     let id = request(&app, "echo x > code").await;
-    app.until_last(id, "the setup runs", |last| {
-        matches!(last, Event::ProcessGroupStarted(_))
-    })
-    .await;
-    commit(&app.open_store().task(id).unwrap(), "added");
+    let task = app.open_store().task(id).unwrap();
+    let runs = task.worktree.join("ignored");
+    until("the setup runs", || runs.exists()).await;
+    commit(&task, "added");
     app.let_go();
     let ended = app.end(id).await;
     assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);

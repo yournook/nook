@@ -6,13 +6,17 @@ use std::os::unix::fs::symlink;
 use std::process::Command;
 
 use nook_test_support::{TempHome, TestRepo, git, isolate_git, write_executable};
+use tokio::task::spawn_blocking;
 
 use super::*;
+use crate::records::store::EventStore;
+use crate::records::store::fixture::created;
 use crate::records::task::TaskId;
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::fixture::{ALLOW_FILES, SUBMODULES};
 use crate::run::worktree::away;
 use crate::system::paths::NookDir;
+use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 
 /// A worktree of a repository with the submodule `sub`, which has the submodule `inner`. Both are
@@ -21,6 +25,7 @@ struct Fixture {
     home: TempHome,
     nook: NookDir,
     project: ProjectName,
+    supervisor: Supervisor,
     repo: TestRepo,
     worktree: PathBuf,
 }
@@ -36,6 +41,7 @@ impl Fixture {
         Self {
             nook: NookDir::new(home.nook_dir()),
             project: "app".parse().unwrap(),
+            supervisor: Supervisor::new(),
             repo: TestRepo::at(home.path().join("repo")),
             worktree: home.path().join("worktree"),
             home,
@@ -209,6 +215,8 @@ impl Fixture {
             nook: &self.nook,
             project: &self.project,
             id: TaskId::new(1).unwrap(),
+            runs: 1,
+            supervisor: &self.supervisor,
         }
     }
 
@@ -1590,15 +1598,20 @@ fn a_commit_in_a_submodule_keeps_a_worktree_whose_directory_is_gone() {
 }
 
 /// As on a full disk, where the worktree cannot be moved away first.
-#[test]
-fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
+#[tokio::test]
+async fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
     let fixture = Fixture::new();
     fs::create_dir_all(fixture.nook.root()).unwrap();
     fs::write(fixture.nook.root().join("tmp"), "").unwrap();
     let git_dir = fixture.git_dir_of(".");
+    let mut store = EventStore::create(&fixture.nook, &fixture.project).unwrap();
+    store.create_task(|_| created("nook/1")).unwrap();
 
-    let removed = away::remove(fixture.repo.path(), &fixture.worktree, fixture.keeper());
-
-    assert_eq!(removed.unwrap(), None);
-    assert!(!fixture.worktree.exists() && !git_dir.exists());
+    let remove = move || {
+        let (repo, worktree) = (fixture.repo.path(), &fixture.worktree);
+        let removed = away::remove(repo, worktree, fixture.keeper(), &["--force"]);
+        assert_eq!(removed.unwrap(), None);
+        assert!(!worktree.exists() && !git_dir.exists());
+    };
+    spawn_blocking(remove).await.unwrap();
 }

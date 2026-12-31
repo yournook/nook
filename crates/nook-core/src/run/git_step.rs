@@ -22,6 +22,7 @@ use crate::records::task::TaskId;
 use crate::run::step::{self, End, StepCommand};
 use crate::system::files::remove_dir;
 use crate::system::paths::MERGE;
+use crate::system::private;
 use crate::system::spawn;
 use crate::system::supervisor::git_group::in_group;
 use crate::system::supervisor::{ProcessGroup, Supervisor};
@@ -105,6 +106,35 @@ pub(crate) async fn run<T: Send + 'static>(
             Worked::Done(worked.unwrap_or_else(not_begun))
         }
     })
+}
+
+/// Like [`run`], but `work` gets the private directory `dir`, which is there only meanwhile.
+pub(crate) async fn run_in<T: Send + 'static>(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    step: (TaskId, &str),
+    limit: Duration,
+    over: impl Future<Output = ()>,
+    dir: PathBuf,
+    work: impl FnOnce(&Path) -> Result<T, Error> + Send + 'static,
+) -> Result<Worked<T>, Error> {
+    let work = {
+        let dir = dir.clone();
+        move || with_dir(&dir, work)
+    };
+    run(supervisor, store, step, limit, over, dir, work).await
+}
+
+/// Does `work` while there is the private directory `dir`.
+fn with_dir<T>(dir: &Path, work: impl FnOnce(&Path) -> Result<T, Error>) -> Result<T, Error> {
+    remove_dir(dir)?;
+    private::create_dir(dir)
+        .map_err(|error| Error::failed(format!("could not create {}", dir.display()), error))?;
+    let worked = work(dir);
+    if let Err(error) = remove_dir(dir) {
+        tracing::warn!(%error, "could not delete the files of a step that nobody needs anymore");
+    }
+    worked
 }
 
 /// Deletes what is left in `dir`, the directory of a project, from every run of an earlier daemon.

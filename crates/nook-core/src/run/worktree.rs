@@ -41,16 +41,22 @@
 //! [`create`], [`clean()`], dropping, and restoring change the repository's
 //! metadata, so each holds the [`ProjectLock`] of the project while it works, also during
 //! the teardown: they run one at a time per project and in parallel across projects. Only the refs
-//! can be compared while a worktree is created. `prepare` and
+//! can be compared while a worktree is created, and its files are written [without the lock](making).
+//! `prepare` and
 //! everything that happens inside a worktree do not take it.
 
+use std::future::pending;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::Error;
+use crate::records::store::EventStore;
 use crate::records::task::Task;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::{Git, Hooks, git};
 use crate::repository::project::dot_git_parent;
+use crate::run::git_step::Worked;
+use crate::system::files::is_gone;
 use crate::system::lock::ProjectLock;
 use crate::system::private;
 
@@ -58,12 +64,15 @@ pub use nook_protocol::worktree::*;
 
 pub use clean::clean;
 pub(crate) use clean::{
-    branch_commit, delete_branch, has_worktree, is_locked, is_on_another_branch, worktrees_on,
+    branch_commit, delete_branch, has_index, has_worktree, is_locked, is_on_another_branch,
+    worktrees_on,
 };
 pub(crate) use commits::unfinished;
 pub(crate) use drop_task::{
     Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
 };
+use making::Making;
+use nook_protocol::limit;
 pub(crate) use prepare::set_up_again;
 pub use prepare::{Preparation, prepare};
 use rest::Keeper;
@@ -75,6 +84,7 @@ mod commits;
 pub mod drop_task;
 mod entry;
 pub mod event;
+pub(crate) mod making;
 mod prepare;
 pub(crate) mod reclaim;
 pub(crate) mod rest;
@@ -83,6 +93,10 @@ mod teardown;
 mod tracked;
 mod unsaved;
 pub(crate) mod walk;
+
+/// How long Git may work while the [`ProjectLock`] is held for it. It only has to make or remove the
+/// entry of a worktree, which takes moments.
+const LOCKED_LIMIT: Duration = Duration::from_mins(1);
 
 /// Creates the branch and the worktree of `task`, starting at the local
 /// branch `base`, and returns the full hash of the commit the branch starts at.
@@ -104,7 +118,8 @@ pub fn create(lock: &Path, repo: &Path, task: &Task, base: &str) -> Result<Strin
     let _lock = ProjectLock::acquire_to_create(lock)?;
     let base_commit = resolve_branch(repo, base)?;
     ensure_none(repo, task)?;
-    create_at(repo, task, &base_commit)?;
+    register(repo, task, Some(&base_commit))?;
+    making::fill(&task.worktree, &base_commit)?;
     Ok(base_commit)
 }
 
@@ -125,29 +140,21 @@ pub(crate) fn ensure_none(repo: &Path, task: &Task) -> Result<(), Error> {
     Ok(())
 }
 
-/// Creates the branch and the worktree of `task`, starting at `commit`. The caller holds the
-/// [`ProjectLock`] and knows that there are [none](ensure_none).
-pub(crate) fn create_at(repo: &Path, task: &Task, commit: &str) -> Result<(), Error> {
-    // The commit hash, not the branch name, so the start point cannot move
-    // or be ambiguous.
-    let new = ["-b", &task.branch];
-    add(repo, &new, &task.worktree, commit)?;
-    tracing::debug!(branch = %task.branch, commit, "created the worktree {}", task.worktree.display());
-    Ok(())
-}
-
 /// Creates a worktree for the branch of `task`, whose earlier worktree was removed
-/// when the task was dropped. The other parameters are as for [`create`], and the
-/// [`ProjectLock`] is held in the same way.
+/// when the task was dropped.
 ///
 /// # Errors
 ///
-/// Fails as [`create`] does, except for the base and an existing branch. It also fails if
-/// the branch is gone or checked out somewhere else.
-pub(crate) fn restore(lock: &Path, repo: &Path, task: &Task) -> Result<(), Error> {
-    let _lock = ProjectLock::acquire_to_create(lock)?;
+/// Fails as [`Making::make`] does, if the project lock cannot be taken, if anything exists at the
+/// worktree path, and if the branch is gone or checked out somewhere else.
+pub(crate) fn restore(store: &mut EventStore, making: &Making<'_>) -> Result<(), Error> {
+    let Making {
+        lock, repo, task, ..
+    } = *making;
+    let locks = ProjectLock::acquire_to_create(lock)?;
     ensure_free(&task.worktree)?;
-    add(repo, &[], &task.worktree, &task.branch)?;
+    let commit = resolve_branch(repo, &task.branch)?;
+    making.make(store, locks, &commit, false)?;
     tracing::debug!(branch = %task.branch, "restored the worktree {}", task.worktree.display());
     Ok(())
 }
@@ -164,8 +171,10 @@ fn ensure_free(worktree: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-/// Runs `git worktree add` with `options`, so that `worktree` has `start` checked out.
-fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<(), Error> {
+/// Makes the entry of the worktree of `task`, which is locked and has [no files](making::fill) yet. Its
+/// branch is `new` and starts at that commit, or is there already.
+fn register(repo: &Path, task: &Task, new: Option<&str>) -> Result<(), Error> {
+    let worktree = &task.worktree;
     if let Some(parent) = worktree.parent() {
         private::create_dir(parent).map_err(|source| {
             Error::failed(format!("could not create {}", parent.display()), source)
@@ -175,9 +184,11 @@ fn add(repo: &Path, options: &[&str], worktree: &Path, start: &str) -> Result<()
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     Git::new(Hooks::On, None, repo)
-        .args(["worktree", "add", "--quiet"])
-        .args(options)
-        .args([worktree, start])
+        .args(["worktree", "add", "--quiet", "--lock", "--no-checkout"])
+        // The commit hash, not the name of a branch, so the start point cannot move or be ambiguous.
+        .args(new.map_or(vec![worktree, &task.branch], |commit| {
+            vec!["-b", &task.branch, worktree, commit]
+        }))
         .run()
 }
 
@@ -194,8 +205,12 @@ fn remove_listed(
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
     let was_listed = clean::is_listed(repo, worktree)?;
-    let removed = git(repo, ["worktree", "remove"]).args(options).args([name]);
-    let Err(error) = removed.run() else {
+    let removal = git(repo, ["worktree", "remove"]).args(options).args([name]);
+    let removed = match keeper {
+        Some(keeper) => remove_within(worktree, keeper, || removal.run()),
+        None => removal.run(),
+    };
+    let Err(error) = removed else {
         return Ok(None);
     };
     // Git refused to remove it, or it is none of the repository.
@@ -203,6 +218,33 @@ fn remove_listed(
         return Err(error);
     }
     Ok(rest::delete(worktree, keeper))
+}
+
+/// Does `remove`, which runs Git to remove `worktree`, as a step of the task of `keeper`, so that it
+/// cannot hold the [`ProjectLock`] for ever.
+fn remove_within(
+    worktree: &Path,
+    keeper: Keeper<'_>,
+    remove: impl FnOnce() -> Result<(), Error> + Send + 'static,
+) -> Result<(), Error> {
+    // Usually the files were moved away before.
+    let limit = match is_gone(worktree) {
+        Ok(true) => LOCKED_LIMIT,
+        _ => making::FILES_LIMIT,
+    };
+    let mut store = EventStore::open(keeper.nook, keeper.project)?;
+    match keeper.run_git(&mut store, limit, pending(), remove)? {
+        Worked::Done(removed) => removed,
+        Worked::TimedOut => Err(Error::other(format!(
+            "Git did not remove the worktree {} in {}, so Nook stopped it",
+            worktree.display(),
+            limit::show(limit)
+        ))),
+        Worked::GoesOn(error) => {
+            let why = "could not stop Git, which removes the worktree";
+            Err(Error::failed(why, error))
+        }
+    }
 }
 
 /// The working tree that the repository with the Git directory `git_dir` was

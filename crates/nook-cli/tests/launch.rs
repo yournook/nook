@@ -177,13 +177,16 @@ fn wait_for_end(pid: Pid) {
     wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("alive"));
 }
 
-/// Kills the daemon while it records the step after `more` other records of a new task, when the
+/// The step of Git that makes the worktree of a new task, before its setup.
+const OF_GIT: i32 = 1;
+
+/// Kills the daemon while it records the step after `more` other ones of a new task, when the
 /// commands `before` have run.
 #[track_caller]
 fn assert_never_runs(more: i32, command: &str, before: &[&str]) {
     let fixture = CliProject::new();
     fixture.nook(&["daemon", "start"], 0);
-    let held = Held::new(&fixture.database(), more, FOR_EVER);
+    let held = Held::new(&fixture.database(), OF_GIT + more, FOR_EVER);
     let command = command.replace("AGENT", &fixture.agent.path().display().to_string());
 
     let run = fixture.start(&["run", "do it"]);
@@ -381,7 +384,7 @@ fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
 fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_says_why() {
     for (more, before) in [(0, &[][..]), (1, &["setup"]), (2, &["setup", "agent"])] {
         let fixture = CliProject::new();
-        Held::new(&fixture.database(), more, FAIL);
+        Held::new(&fixture.database(), OF_GIT + more, FAIL);
 
         fixture.nook(&["run", "do it", "--wait"], 5);
 

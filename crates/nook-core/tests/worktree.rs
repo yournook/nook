@@ -362,3 +362,28 @@ fn nook_adds_no_file_of_its_own_to_the_git_directory() {
     assert_eq!(added, ["worktrees"]);
     assert!(fixture.lock().exists());
 }
+
+/// Nook lets Git do in several steps what it does in one by hand.
+#[test]
+fn a_hook_is_told_the_same_as_by_a_worktree_that_a_person_makes() {
+    let mut fixture = Fixture::new("");
+    let told = fixture.home.path().join("told");
+    let hooks = fixture.home.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let script = format!("#!/bin/sh\necho \"$(ls) $*\" >> {told:?}\n");
+    nook_test_support::write_executable(&hooks.join("post-checkout"), &script);
+    let hooks = ["config", "core.hooksPath", hooks.to_str().unwrap()];
+    fixture.repo.git(&hooks);
+    let task = fixture.task(&fixture.branch("nook/1")).unwrap();
+    let by_hand = fixture.home.path().join("by-hand");
+    let add = ["worktree", "add", "-q", "-b", "mine"];
+    fixture
+        .repo
+        .git(&[&add[..], &[by_hand.to_str().unwrap()]].concat());
+
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, "main").unwrap();
+
+    let told = std::fs::read_to_string(told).unwrap();
+    let (by_hand, by_nook) = told.trim_end().split_once('\n').unwrap();
+    assert_eq!(by_nook, by_hand);
+}

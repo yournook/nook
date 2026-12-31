@@ -27,8 +27,6 @@ use crate::repository::task_git::TaskGit;
 use crate::run::earlier::event::Update;
 use crate::run::git_step::{self, Worked};
 use crate::system::error::describe;
-use crate::system::files::remove_dir;
-use crate::system::private;
 
 /// How long the move to a merge with the base branch may take, and how long Git may read the files of
 /// the worktree before it. The move takes moments. This is for a disk that hangs.
@@ -47,8 +45,7 @@ pub(super) enum Moved {
 }
 
 impl TaskRun<'_> {
-    /// Does `work` with Git as a step of the active `task`, as [`git_step::run`] does. It gets a
-    /// private directory, which is deleted after it.
+    /// Does `work` with Git as a step of the active `task`, as [`git_step::run_in`] does.
     pub(super) async fn run_git<T: Send + 'static>(
         &self,
         store: &mut EventStore,
@@ -58,12 +55,8 @@ impl TaskRun<'_> {
         work: impl FnOnce(&Path) -> Result<T, Error> + Send + 'static,
     ) -> Result<Worked<T>, Error> {
         let dir = self.nook.merge_dir(self.project, task.id, task.runs);
-        let work = {
-            let dir = dir.clone();
-            move || with_dir(&dir, work)
-        };
         let step = (task.id, "merge");
-        git_step::run(self.supervisor, store, step, limit, over, dir, work).await
+        git_step::run_in(self.supervisor, store, step, limit, over, dir, work).await
     }
 
     /// Moves the branch of `task` and its worktree, that of `git`, to the merge of the recorded
@@ -193,18 +186,6 @@ pub(super) async fn is_at(git: &Arc<TaskGit>, commit: String) -> Result<bool, Er
     let head = spawn_blocking(move || git.head());
     let head = head.await.expect("reading a commit does not panic")?;
     Ok(head == commit)
-}
-
-/// Does `work` while there is the private directory `dir`.
-fn with_dir<T>(dir: &Path, work: impl FnOnce(&Path) -> Result<T, Error>) -> Result<T, Error> {
-    remove_dir(dir)?;
-    private::create_dir(dir)
-        .map_err(|error| Error::failed(format!("could not create {}", dir.display()), error))?;
-    let worked = work(dir);
-    if let Err(error) = remove_dir(dir) {
-        tracing::warn!(%error, "could not delete the files of a merge that nobody needs anymore");
-    }
-    worked
 }
 
 pub(super) fn goes_on(error: Error) -> Error {

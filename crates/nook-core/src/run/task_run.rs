@@ -53,6 +53,8 @@ use crate::run::resume;
 use crate::run::retry::{self, Found};
 use crate::run::start::{Start, Starts, unrecorded};
 use crate::run::terminal::Host;
+use crate::run::worktree::making::Making;
+use crate::run::worktree::rest::Keeper;
 use crate::run::worktree::{self, Preparation, Teardown};
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -534,11 +536,27 @@ impl TaskRun<'_> {
         let index = self.nook.task_index(self.project, task.id);
         let (git_dir, base) = (self.git_dir.clone(), self.loaded.base_branch().to_owned());
         let (task, environment) = (task.clone(), self.daemon_environment.clone());
+        let (nook, project) = (self.nook.clone(), self.project.clone());
+        let supervisor = Arc::clone(self.supervisor);
+        let interruption = self.interruption.clone();
         with_store(self.stores, self.project, move |store| {
+            let making = Making {
+                lock: &lock,
+                repo: &git_dir,
+                task: &task,
+                keeper: Keeper {
+                    nook: &nook,
+                    project: &project,
+                    id: task.id,
+                    runs: task.runs,
+                    supervisor: &supervisor,
+                },
+                interruption: &interruption,
+            };
             // Nothing is found in the first run.
             let (history, found) = {
                 let _lock = ProjectLock::acquire(&lock)?;
-                let history = unrecorded::complete(store, &git_dir, &task)?;
+                let history = unrecorded::complete(store, &git_dir, &task, Some(making.keeper))?;
                 let found = history.find_worktree(&git_dir, &task, index)?;
                 (history, found)
             };
@@ -552,7 +570,7 @@ impl TaskRun<'_> {
                     base_commit
                 }
                 Found::Branch { base_commit } => {
-                    worktree::restore(&lock, &git_dir, &task)?;
+                    worktree::restore(store, &making)?;
                     base_commit
                 }
                 Found::Nothing => {
@@ -569,7 +587,7 @@ impl TaskRun<'_> {
                         Start::At(built_on) => built_on,
                     };
                     let start = built_on.start.clone();
-                    unrecorded::create(store, &lock, &git_dir, &task, built_on)?;
+                    unrecorded::create(store, &making, built_on)?;
                     return Ok(Some(start));
                 }
             };

@@ -6,23 +6,50 @@
 
 use std::path::{Path, PathBuf};
 
+use std::time::Duration;
+
+use tokio::runtime::Handle;
+
 use crate::Error;
+use crate::records::store::EventStore;
 use crate::repository::project::ProjectName;
+use crate::run::git_step::{self, Worked};
 use crate::system::delete::Deletion;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
+use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 use nook_protocol::task::TaskId;
 
 /// How the text of [`delete`] begins.
 pub(super) const LEFT: &str = "Nook could not delete ";
 
-/// Whose directory for temporary files takes what cannot be deleted.
+/// Whose directory for temporary files takes what cannot be deleted, and whose [step](git_step) Git is
+/// that makes or removes the worktree.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Keeper<'a> {
     pub(crate) nook: &'a NookDir,
     pub(crate) project: &'a ProjectName,
     pub(crate) id: TaskId,
+    pub(crate) runs: u32,
+    pub(crate) supervisor: &'a Supervisor,
+}
+
+impl Keeper<'_> {
+    /// Does `work` with Git as [`git_step::run_in`] does. Must be called where it may block, with a
+    /// Tokio runtime.
+    pub(super) fn run_git<T: Send + 'static>(
+        self,
+        store: &mut EventStore,
+        limit: Duration,
+        over: impl Future<Output = ()>,
+        work: impl FnOnce() -> Result<T, Error> + Send + 'static,
+    ) -> Result<Worked<T>, Error> {
+        let dir = self.nook.merge_dir(self.project, self.id, self.runs);
+        let step = (self.id, "worktree");
+        let run = git_step::run_in(self.supervisor, store, step, limit, over, dir, |_| work());
+        Handle::current().block_on(run)
+    }
 }
 
 /// Deletes the directory `dir`. Returns what could not be deleted, for the user.
@@ -31,7 +58,10 @@ pub(crate) struct Keeper<'a> {
 /// worktree, and whatever is left is tried again with that directory, also if Nook is killed
 /// meanwhile.
 pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
-    let moved = keeper.and_then(|Keeper { nook, project, id }| {
+    let moved = keeper.and_then(|keeper| {
+        let Keeper {
+            nook, project, id, ..
+        } = keeper;
         std::fs::symlink_metadata(dir).ok()?;
         let moved = task_dir::take_in(nook, project, id, dir);
         let log =

@@ -1,6 +1,6 @@
 # Every stop and start of a task
 
-If a task has stopped at least once, [its details](details.md) have a heading under `more`, such as `history  stopped 3 times`. Its item `every stop and start` shows when and why the task stopped, why it went on, and what its agent was told then:
+If a task has stopped at least once, [its details](details.md) have a heading under `More`, such as `History  stopped 3 times`. Its item `Every stop and start` shows when and why the task stopped, why it went on, and what its agent was told then:
 
 ```text
 09:31  ✗ stopped     test: exit code 101

@@ -89,11 +89,11 @@ fn only_the_tasks_directly_before_and_after_the_selected_one_are_marked() {
 #[test]
 fn the_marks_are_words_in_the_board_and_in_the_list_until_the_projects_have_the_keys() {
     for (size, before, after) in [
-        (SIZE, "2 ── before ─", "5 ── after ─"),
+        (SIZE, "2 ── Before ─", "5 ── After ─"),
         (
             (80, 24),
-            "2 wait       before",
-            "after task 3                    after",
+            "2 wait       Before",
+            "After task 3                    After",
         ),
     ] {
         let mut app = related(Scheme::Plain, 3);
@@ -102,7 +102,7 @@ fn the_marks_are_words_in_the_board_and_in_the_list_until_the_projects_have_the_
         assert!(shown.contains(after), "{shown}");
         press_keys(&mut app, "\u{10}");
         let shown = text(&render(&mut app, size.0, size.1));
-        assert!(!shown.contains("before"), "{shown}");
+        assert!(!shown.contains("Before"), "{shown}");
     }
 }
 
@@ -196,11 +196,11 @@ fn a_card_says_first_what_does_not_go_on_by_itself() {
 fn in_80_columns_every_task_that_waits_says_why() {
     let shown = text(&render(&mut related(Scheme::Plain, 3), 80, 24));
     for (title, why) in [
-        ("Move the settings", "after task 2 · urgent · 1 waits"),
-        ("Drop the old settings", "after task 3"),
-        ("Write the manual", "after task 2 · low"),
-        ("Send the export", "task 6 failed"),
-        ("Translate the menu", "after #9"),
+        ("Move the settings", "After task 2 · urgent · 1 waits"),
+        ("Drop the old settings", "After task 3"),
+        ("Write the manual", "After task 2 · low"),
+        ("Send the export", "Task 6 failed"),
+        ("Translate the menu", "After #9"),
     ] {
         let row = shown.lines().find(|row| row.contains(title)).unwrap();
         assert!(row.contains(why), "{why}\n{shown}");
@@ -236,9 +236,9 @@ fn the_details_list_what_a_task_depends_on_and_what_needs_it() {
     let app = related_details(Scheme::Plain, 3);
     let expected = [
         "Depends on",
-        "task 2  Parse the new config, running",
+        "Task 2  Parse the new config, Running",
         "Needed by",
-        "task 5  Drop the old settings, waiting",
+        "Task 5  Drop the old settings, Waiting",
     ];
     assert_eq!(lists(&app), expected);
     // Before the task starts, they are right after what was asked.
@@ -247,10 +247,10 @@ fn the_details_list_what_a_task_depends_on_and_what_needs_it() {
     let app = related_details(Scheme::Plain, 2);
     let expected = [
         "Depends on",
-        "task 1  Read the old config, merged",
+        "Task 1  Read the old config, Merged",
         "Needed by",
-        "task 3  Move the settings, waiting",
-        "task 4  Write the manual, waiting",
+        "Task 3  Move the settings, Waiting",
+        "Task 4  Write the manual, Waiting",
     ];
     assert_eq!(lists(&app), expected);
     // Later, what the task did comes first.
@@ -273,9 +273,9 @@ fn the_text_about_another_task_says_why_it_is_where_it_is() {
     for (keys, says) in [
         (
             "G\nG",
-            ["Write the manual", "waiting: waits for task 2 (running)"],
+            ["Write the manual", "Waiting: waits for task 2 (running)"],
         ),
-        ("G\nGkk", ["Read the old config", "merged: merged"]),
+        ("G\nGkk", ["Read the old config", "Merged: merged"]),
     ] {
         let mut app = related_details(Scheme::Plain, 2);
         press_keys(&mut app, keys);
@@ -288,8 +288,8 @@ fn the_text_about_another_task_says_why_it_is_where_it_is() {
     let mut app = related_details(Scheme::Plain, 3);
     press_keys(&mut app, "j");
     let shown = screen(&mut app);
-    assert!(shown.contains("│ running  "), "{shown}");
-    assert!(shown.contains("▸ ▸ task 2"), "it stands still\n{shown}");
+    assert!(shown.contains("│ Running  "), "{shown}");
+    assert!(shown.contains("▸ ▸ Task 2"), "it stands still\n{shown}");
 }
 
 #[test]
@@ -308,8 +308,8 @@ fn the_details_say_where_the_branch_started_if_that_is_known() {
         screen(&mut app)
     };
     let shown = says(Some(&[1, 9]));
-    assert!(shown.contains("│ where it started  "), "{shown}");
-    assert!(shown.contains(" where it started ─"), "{shown}");
+    assert!(shown.contains("│ Where it started  "), "{shown}");
+    assert!(shown.contains(" Where it started ─"), "{shown}");
     let item = "│ ▸ 1f3c5a7 with the changes of task 1,";
     assert!(shown.contains(item), "{shown}");
     let whole = "│ Its branch started at 1f3c5a7 with the changes of task 1,";
@@ -334,7 +334,7 @@ fn the_lists_follow_the_other_tasks_and_come_with_the_results() {
         ..task(2, TaskState::Passed, "every gate passed", 5)
     };
     put(&mut app, passed);
-    assert_eq!(lists(&app)[1], "task 2  Parse the new config, passed");
+    assert_eq!(lists(&app)[1], "Task 2  Parse the new config, Passed");
     assert_eq!(lists(&app).len(), 4, "none is there twice");
 }
 
@@ -416,28 +416,28 @@ fn the_button_and_the_menu_say_where_q_goes() {
         let shown = screen(app);
         assert!(shown.contains(what), "{what}\n{shown}");
     };
-    says(&mut app, "q close");
+    says(&mut app, "q Close");
     press_keys(&mut app, " ");
-    says(&mut app, "back to the board");
+    says(&mut app, "Back to the board");
     press(&mut app, KeyCode::Esc);
 
     press_keys(&mut app, "j\n");
     read(&mut app);
-    says(&mut app, "q back");
+    says(&mut app, "q Back");
     press_keys(&mut app, " ");
-    says(&mut app, "back to task 3");
+    says(&mut app, "Back to task 3");
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Esc);
     press_keys(&mut app, "l");
-    says(&mut app, "q back");
+    says(&mut app, "q Back");
     press_keys(&mut app, " ");
-    says(&mut app, "back to the list");
+    says(&mut app, "Back to the list");
 
     let mut app = related(Scheme::Plain, 3);
     press_keys(&mut app, "v\n");
     read(&mut app);
     press_keys(&mut app, " ");
-    says(&mut app, "back to the closed tasks");
+    says(&mut app, "Back to the closed tasks");
 }
 
 #[test]
@@ -500,10 +500,10 @@ fn the_details_tell_what_became_of_an_issue_without_a_task() {
     open(&mut app, shown, &named);
     let shown = text(&render(&mut app, 120, 34));
     for says in [
-        "· issue acme/api#5                  open │",
-        "✓ issue #6                        closed │",
-        "- issue #7                   not planned │",
-        "! issue #8                     not known │",
+        "· Issue acme/api#5                  Open │",
+        "✓ Issue #6                        Closed │",
+        "- Issue #7                   Not planned │",
+        "! Issue #8                     Not known │",
     ] {
         assert!(shown.contains(says), "{says}\n{shown}");
     }

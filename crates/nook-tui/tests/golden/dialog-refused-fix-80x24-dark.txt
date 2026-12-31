@@ -1,8 +1,8 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
- ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                   ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 50m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                           ┃
+ ┃ ✗ Failed  Checks failed: "mutants" did not finish in 45m                   ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃╭─ Fix task 21? ─────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Gate did not pass: test                                                  │┃
  ┃│   test export::quotes_a_comma ... FAILED                                 │┃
@@ -10,18 +10,18 @@
  ┃│ The agent gets the log of test and fixes it.                             │┃
  ┃│ Then all gates run.                                                      │┃
  ┃│                                                                          │┃
- ┃│ the task was changed by another client while this dialog was open, so no │┃
+ ┃│ The task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
  ┃│ , and then decide whether you still want to do this, because the answer  │┃
  ┃│ may be another one                                                       │┃
- ┃│  enter fix   e edit   i talk   f run as asked   esc cancel               │┃
+ ┃│  enter Fix   e Edit   i Talk   f Run as asked   esc Cancel               │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  f Fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space more   q close   i talk   t resume   T retry          ┃
+ ┃  Then  f Fix   space More   q Close   i Talk   t Resume   T Retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
 .vv.w.ww.w..wwww.wwwwww.ww.vvvvvvvvvvvvvvvvvvvvvvvvvvv.hhhh.hh.h.hhh.vtAtvtutvv.

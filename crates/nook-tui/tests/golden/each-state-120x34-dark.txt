@@ -1,21 +1,21 @@
- app  ? help                                                                                 3 need you  3 of 4 running
+ app  ? Help                                                                                 3 need you  3 of 4 running
                      │
   Projects           │ Queued         1   Working         3   Needs you               3   Ready                      1
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 1 ──── 40s ─╮ ╭─ ⠋ 4 ────── 1m ─╮ ┏━ ? 9 ━━━━━━━━━━━━━ 12m ━┓ ╭─ ✓ 5 ───────────────── 5h ─╮
 ▌   ?3  ▸3  ·1  ✓1   ││ Task number 1  │ │ Task number 4   │ ┃ Task number 9           ┃ │ Task number 5              │
-                     ││ waits for a s… │ │ gate 2 of 4: l… │ ┃ the task changed nothi… ┃ │ all checks passed          │
-                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Waits for a s… │ │ Gate 2 of 4: l… │ ┃ The task changed nothi… ┃ │ All checks passed          │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✓Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │                   ╭─ ⠋ 3 ────── 8m ─╮ ╭─ ✗ 6 ───────────── 25m ─╮
                      │                   │ Task number 3   │ │ Task number 6           │
-                     │                   │ the agent works │ │ test: exit code 101     │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯
+                     │                   │ The agent works │ │ test: exit code 101     │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯
                      │
                      │                   ╭─ ⠋ 2 ────── 3s ─╮ ╭─ ! 7 ────────────── 1h ─╮
                      │                   │ Task number 2   │ │ Task number 7           │
-                     │                   │ setup           │ │ agent: exit code 1      │
-                     │                   ╰─────────────────╯ ╰ !agent ·gates ?you ·PR ─╯
+                     │                   │ Setup           │ │ agent: exit code 1      │
+                     │                   ╰─────────────────╯ ╰ !Agent ·Gates ?You ·PR ─╯
                      │
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 pqqqprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

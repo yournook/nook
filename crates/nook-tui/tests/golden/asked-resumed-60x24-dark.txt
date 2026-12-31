@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
- ┏━ ✓  Use the new logger in th… ━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR  next: a pull request ┃
- ┃ ✓ ready  every check passed             tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked                                                │┃
+ app  ? Help                     6 need you  4 of 4 running
+ ┏━ ✓  Use the new logger in th… ━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR  Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed             tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked                                                │┃
  ┃│ ▸ Log the address of the receiver too         claude │┃
- ┃│   the whole text for the agent                       │┃
- ┃│ gates  run 1 of 3                                    │┃
+ ┃│   The whole text for the agent                       │┃
+ ┃│ Gates  run 1 of 3                                    │┃
  ┃│   ✓ test                                        2.3s │┃
- ┃│ commits  1                                           │┃
+ ┃│ Commits  1                                           │┃
  ┃│   ccccccc Use the new logger                         │┃
  ┃╰─────────────────────────────────────────── ↓ 4 more ─╯┃
- ┃╭─ what was asked ─────────────────────────────────────╮┃
- ┃│ 3 runs, last one first · Nook told it more           │┃
- ┃│ run 3, the last one  claude  resumed                 │┃
+ ┃╭─ What was asked ─────────────────────────────────────╮┃
+ ┃│ 3 runs, last one first · nook told it more           │┃
+ ┃│ Run 3, the last one  claude  resumed                 │┃
  ┃│ It was resumed without a text from you.              │┃
  ┃│                                                      │┃
  ┃│ The whole text that the agent got:                   │┃
  ┃╰────────────────────────────────────────── 1-5 of 40 ─╯┃
  ┃                                                        ┃
- ┃  space more   q close   tab next   p pull request      ┃
+ ┃  space More   q Close   tab Next   p Pull request      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…
+  space More   enter Open   p Pull request   i Talk…
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.ii.gggg.gg.g.gg.irtrirsrii.

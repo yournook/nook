@@ -1,8 +1,8 @@
  a╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮g
- N│ push      nook/11 to yournook/app, 2 commits                             │
-  │ into      main                                                           │m
+ N│ Push      nook/11 to yournook/app, 2 commits                             │
+  │ Into      main                                                           │m
   │                                                                          │m
-  │ Nook writes into it:                                                     │h
+  │ nook writes into it:                                                     │h
   │   Checked by Nook:                                                       │h
   │                                                                          │m
   │   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │h
@@ -20,7 +20,7 @@
   │ [ ] Open it as a draft                                                   │
   │                                                                          │
   │                                                                          │
-  │  enter push and open   esc cancel   tab next                             │
+  │  enter Push and open   esc Cancel   tab Next                             │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 9 more ─╯
 --- looks
 lmgglhhhhlhlhhhhlhhhhhhhlhhhlhhhhlhhhlgggggggggggggggggggggggggggggggggggnonggdl

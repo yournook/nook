@@ -10,9 +10,10 @@ use super::item::{Item, ItemId, Show, Tone};
 use super::signals::Looked;
 use super::{Details, Section, section};
 use crate::by_hand::{NEXT, note};
-use crate::card::{has_other_commits, reason, standing};
+use crate::card::{has_other_commits, on_its_own, reason, standing};
 use crate::keys::fill;
 use crate::motion::Mark;
+use crate::text::sentence;
 use crate::then::Then;
 use crate::ui_settings::Keys;
 
@@ -20,7 +21,7 @@ use crate::ui_settings::Keys;
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Status {
     pub(crate) mark: Mark,
-    pub(crate) name: &'static str,
+    pub(crate) name: String,
     pub(crate) more: String,
     /// What comes next. It can have text from GitHub in it.
     pub(crate) next: String,
@@ -79,8 +80,8 @@ impl Status {
         };
         Self {
             mark: standing(overview).0,
-            name,
-            more: said.join(" · "),
+            name: sentence(name),
+            more: on_its_own(overview, &said.join(" · ")),
             next,
         }
     }
@@ -99,31 +100,31 @@ fn retries(overview: &Task) -> Option<String> {
 /// task that needs the user is what [`Then`] says. The text is for [`fill`].
 fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     let again = if overview.next_start().is_some() {
-        "next: the agent, by itself"
+        "Next: the agent, by itself"
     } else {
         ""
     };
     match overview.state {
-        _ if overview.is_left_in_the_queue() => ("stuck", ""),
-        TaskState::Waiting if overview.needs_person() => ("stuck", ""),
-        TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
-        TaskState::Queued => ("queued", "next: the agent"),
+        _ if overview.is_left_in_the_queue() => ("Stuck", ""),
+        TaskState::Waiting if overview.needs_person() => ("Stuck", ""),
+        TaskState::Waiting => ("Waiting", "Next: the agent, once they are done"),
+        TaskState::Queued => ("Queued", "Next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, ""),
-        TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
-        TaskState::Preparing | TaskState::Running => ("working", "next: the gates"),
+        TaskState::Running if overview.interactive => ("Talking with you", "Next: the gates"),
+        TaskState::Preparing | TaskState::Running => ("Working", "Next: the gates"),
         TaskState::Verifying if overview.waiting_check.is_some() => {
-            ("the gates wait", "next: you, if anything is found")
+            ("The gates wait", "Next: you, if anything is found")
         }
-        TaskState::Verifying => ("the gates run", "next: you, if anything is found"),
-        TaskState::NeedsReview => ("undecided", ""),
-        TaskState::Passed if overview.needs_person() => ("undecided", ""),
-        TaskState::Passed => ("ready", next_of_ready(overview)),
-        TaskState::Failed if overview.rejection().is_some() => ("rejected by you", again),
-        TaskState::Failed => ("failed", again),
-        TaskState::Error => ("stopped", again),
-        TaskState::Cleaned => ("cleaned", ""),
-        TaskState::Dropped => ("dropped", "resume and retry use its branch"),
-        TaskState::Merged => ("merged", ""),
+        TaskState::Verifying => ("The gates run", "Next: you, if anything is found"),
+        TaskState::NeedsReview => ("Undecided", ""),
+        TaskState::Passed if overview.needs_person() => ("Undecided", ""),
+        TaskState::Passed => ("Ready", next_of_ready(overview)),
+        TaskState::Failed if overview.rejection().is_some() => ("Rejected by you", again),
+        TaskState::Failed => ("Failed", again),
+        TaskState::Error => ("Stopped", again),
+        TaskState::Cleaned => ("Cleaned", ""),
+        TaskState::Dropped => ("Dropped", "Resume and retry use its branch"),
+        TaskState::Merged => ("Merged", ""),
     }
 }
 
@@ -131,18 +132,18 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
 pub(super) fn next_of_ready(overview: &Task) -> &'static str {
     // It was merged, and closing the task failed once.
     if overview.not_closed.is_some() {
-        return "next: Nook tries again to close it";
+        return "Next: nook tries again to close it";
     }
     if overview.about_earlier().is_some() {
-        return "next: a pull request, after the merge";
+        return "Next: a pull request, after the merge";
     }
     let can_push = overview.commit_to_push().is_ok();
     match overview.pull_request {
-        Some(_) if can_push => "next: a push to the pull request",
-        None if can_push => "next: a pull request",
+        Some(_) if can_push => "Next: a push to the pull request",
+        None if can_push => "Next: a pull request",
         Some(_) if overview.pull_request_to_merge().is_ok() => "<merge> merges it",
         Some(_) if has_other_commits(overview) => "<page> opens GitHub, to merge it there",
-        Some(_) => "it cannot be merged yet",
+        Some(_) => "It cannot be merged yet",
         None => "",
     }
 }
@@ -151,13 +152,17 @@ pub(super) fn next_of_ready(overview: &Task) -> &'static str {
 pub(super) fn not_pushed(details: &TaskDetails) -> Option<Section> {
     let failed = details.push_failed.as_ref()?;
     let title = if details.pull_request.is_some() {
-        "not pushed"
+        "Not pushed"
     } else {
-        "no pull request"
+        "No pull request"
     };
     let item = Item {
         title: title.to_owned(),
-        ..Item::new(ItemId::Reason, failed.told(), Show::Text(failed.told()))
+        ..Item::new(
+            ItemId::Reason,
+            sentence(&failed.told()),
+            Show::Text(sentence(&failed.told())),
+        )
     };
     Some(section(title, Tone::Waits, vec![item]))
 }

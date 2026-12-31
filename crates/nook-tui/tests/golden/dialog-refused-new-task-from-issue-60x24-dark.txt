@@ -8,19 +8,19 @@
   │  CSV is opened in Excel.                             │h
  W│  Add a BOM, or let the user choose the encoding.     │
   │                                                      │s
-  │ agent      claude   codex   tests                    │m
+  │ Agent      claude   codex   tests                    │m
   │ [ ] Talk with the agent instead of letting it work … │m
-  │ branch     el                                        │m
- Q│ scope      any file, or patterns: src/** docs/*.md   │
-  │ priority   low   normal   urgent                     │m
- R│ after      no other task                             │
+  │ Branch     el                                        │m
+ Q│ Scope      Any file, or patterns: src/** docs/*.md   │
+  │ Priority   low   normal   urgent                     │m
+ R│ After      No other task                             │
   │                                                      │h
-  │ the task was changed by another client while this di │d
+  │ The task was changed by another client while this di │d
   │ alog was open, so nothing was done; close it with es │
   │ c, look at the task again in its details, and then d │
   │ ecide whether you still want to do this, because the │
   │  answer may be another one                           │
-  │  enter start   esc cancel   ctrl+j new line  tab ne… │
+  │  enter Start   esc Cancel   ctrl+j New line  tab Ne… │
   ╰──────────────────────────────────────────────────────╯
 --- looks
 klbbkccckcccckccckccccckccckbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk

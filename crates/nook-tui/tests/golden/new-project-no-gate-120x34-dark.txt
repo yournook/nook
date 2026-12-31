@@ -1,18 +1,18 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮─────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ ~/shop/api/nook.toml                                                     │ new logger in the… │
-                     ││ Nook recognized no known kind, from the files in the top directory only. │heck passed         │
- ●2 api              ││ [ ] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │✓gates -you ·PR ────╯
+                     ││ nook recognized no known kind, from the files in the top directory only. │heck passed         │
+ ●2 api              ││ [ ] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │✓Gates -You ·PR ────╯
     ?2  ▸1  ✓1       ││                                                                          │
                      ││ # How nook works on this project. It reads the file from the default     │─────────────── 1d ─╮
   3 website          ││ branch, so commit it.                                                    │the unused feature… │
     ✓1               ││                                                                          │heck passed         │
-                     ││ [[agent]]                                                                │✓gates -you ·PR ────╯
+                     ││ [[agent]]                                                                │✓Gates -You ·PR ────╯
   4 docs             ││ name = "main"                                                            │
-    no open tasks    ││ kind = "claude-code"                                                     │
+    No open tasks    ││ kind = "claude-code"                                                     │
                      ││ model = "opus"                                                           │
                      ││                                                                          │
                      ││ # [worktree]                                                             │
@@ -25,13 +25,13 @@
                      ││ It has no gate, so a person has to look at every task until you write    │
                      ││ one.                                                                     │
                      ││                                                                          │
-                     ││  enter create   n no file   esc cancel   ← → space  choose kinds         │
+                     ││  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
                      │╰──────────────────────────────────────────────────────────────────────────╯
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back   b Hide
 --- looks
 xyyyxzEzzzzzzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBuBuuuuBuuuBxpxppxpxpppppppx
 .....................C..................................................................................................

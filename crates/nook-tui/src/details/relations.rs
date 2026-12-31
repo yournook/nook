@@ -11,6 +11,7 @@ use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{reason, standing};
 use crate::keys::name;
 use crate::motion::Mark;
+use crate::text::sentence;
 use crate::ui_settings::{KeyAction, Keys};
 
 /// What `enter` or a click on an item opens.
@@ -94,7 +95,7 @@ impl Details {
 /// Another task, with its number, its title, and its state. The color of its mark never says
 /// that this task needs the user. `key` opens it.
 fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
-    let state = other.state.words();
+    let state = sentence(&other.state.words());
     let mark = match standing(other).0 {
         // It says where the other task is, and nothing here goes on.
         Mark::Runs => Mark::Still("▸"),
@@ -111,8 +112,12 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
     } else {
         format!("{state}: {}", reason(other, now))
     };
-    let name = format!("task {}", other.id);
-    let text = format!("{}\n\n{why}\n\n{key} opens {name}.", other.title());
+    let name = format!("Task {}", other.id);
+    let text = format!(
+        "{}\n\n{why}\n\n{key} opens task {}.",
+        other.title(),
+        other.id
+    );
     Item {
         mark: Some((mark, tone)),
         right: state,
@@ -130,10 +135,10 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
 fn blocker(blocker: &Blocker) -> Option<Item> {
     let (mark, tone, state) = match blocker.status {
         BlockerStatus::Task { .. } => return None,
-        BlockerStatus::Open => ("·", Tone::Quiet, "open"),
-        BlockerStatus::Completed { .. } => ("✓", Tone::Good, "closed"),
-        BlockerStatus::NotPlanned => ("-", Tone::Quiet, "not planned"),
-        BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, "not known"),
+        BlockerStatus::Open => ("·", Tone::Quiet, "Open"),
+        BlockerStatus::Completed { .. } => ("✓", Tone::Good, "Closed"),
+        BlockerStatus::NotPlanned => ("-", Tone::Quiet, "Not planned"),
+        BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, "Not known"),
     };
     let issue = &blocker.issue;
     let text = format!("{blocker}\n\nNo task is from this issue.");
@@ -142,7 +147,7 @@ fn blocker(blocker: &Blocker) -> Option<Item> {
         right: state.to_owned(),
         ..Item::new(
             ItemId::Blocker(issue.clone()),
-            format!("issue {issue}"),
+            format!("Issue {issue}"),
             Show::Text(text),
         )
     })
@@ -156,11 +161,11 @@ pub(super) fn start(details: &TaskDetails) -> Option<Section> {
         let short = commit.get(..7).unwrap_or(commit);
         format!("{short} without changes of other tasks")
     });
-    let title = "where it started";
+    let title = "Where it started";
     let text = format!("Its branch started at {said}.\n\n{commit}");
     let item = Item {
         title: title.to_owned(),
-        ..Item::new(ItemId::Start, said, Show::Text(text))
+        ..Item::new(ItemId::Start, sentence(&said), Show::Text(text))
     };
     Some(section(title, Tone::Busy, vec![item]))
 }

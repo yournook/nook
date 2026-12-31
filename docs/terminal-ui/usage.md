@@ -26,7 +26,7 @@ Claude Code is first, and Codex is beside it:
 claude  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
 ```
 
-In a window with less room, the row says less of each. The buttons up to `r reject` keep their place:
+In a window with less room, the row says less of each. The buttons up to `r Reject` keep their place:
 
 1. One limit of each: `claude  49% 1d8h   codex  30% 2h10m`
 2. Only the shares: `claude  49%   codex  30%`. This fits into 80 columns.
@@ -46,7 +46,7 @@ In a window with less room it is `claude  ! limit until 16:40`, or `claude  ! li
 
 The row says it as soon as an agent has stopped there, on the board of every project. It also says it if Claude Code or Codex reports 100% and no credits pay for more. It stops when the limit ends, or when the agent reports later that less than 80% is used or that credits pay.
 
-The task whose agent stopped is an Error with the reason `usage limit`. Nothing is lost: the changes are still in the worktree, and [Nook resumes the task by itself](#a-task-that-waits-for-its-limit) once the limit is over.
+The task whose agent stopped is an Error with the reason `Usage limit`. Nothing is lost: the changes are still in the worktree, and [Nook resumes the task by itself](#a-task-that-waits-for-its-limit) once the limit is over.
 
 A limit is that of one account. If you have [another account](accounts.md), press `u` and choose it, and new agents can work at once. The task that stopped waits for its own account: `t` says so, and `T` starts a new conversation with the chosen one.
 
@@ -81,13 +81,13 @@ After `s`, the task needs you, and `t` still resumes it. If its agent stops at a
 - **a protected Git setting changed** while the agent ran. You have to look at that first.
 - **you turned that off,** with `s` or `nook task no-resume`, or with `Ctrl-C` in `nook run --wait` just when the agent had stopped at its limit.
 
-The task then needs you, and its card and `nook status` give the reason, such as `no resume by itself: the end of the limit is not known`.
+The task then needs you, and its card and `nook status` give the reason, such as `No resume by itself: the end of the limit is not known`.
 
-**A resume that fails before the agent starts.** The daemon can be stopped or killed during the setup, the setup can fail, or the disk can be full. The task is then an Error with that reason, and Nook tries again. How long it waits depends on the starts in a row that got no further, of whatever kind: 5 minutes after the first one, an hour after the second, and after the third the task needs you. The card says when, such as `resumes at 14:05`.
+**A resume that fails before the agent starts.** The daemon can be stopped or killed during the setup, the setup can fail, or the disk can be full. The task is then an Error with that reason, and Nook tries again. How long it waits depends on the starts in a row that got no further, of whatever kind: 5 minutes after the first one, an hour after the second, and after the third the task needs you. The card says when, such as `Resumes at 14:05`.
 
-Nook does not try again if you stopped the task. If a process of the last run may still run, Nook waits for its end: the card says `no resume yet` and names the process group, and Nook looks again about once a minute. An automatic retry waits in the same way. If the daemon was killed and the next one cannot stop such a process, the task needs you, and its reason says so. If the computer is only too busy to say what runs, the next daemon [looks again by itself](../resume.md#after-the-daemon-stopped-unexpectedly).
+Nook does not try again if you stopped the task. If a process of the last run may still run, Nook waits for its end: the card says `No resume yet` and names the process group, and Nook looks again about once a minute. An automatic retry waits in the same way. If the daemon was killed and the next one cannot stop such a process, the task needs you, and its reason says so. If the computer is only too busy to say what runs, the next daemon [looks again by itself](../resume.md#after-the-daemon-stopped-unexpectedly).
 
-**A last run that does not end.** A run can hang after the task has ended, for example on a disk that does not answer. Nook then starts the other tasks that are due. A minute after the end, the card says `no resume yet` and that the last run still works in its worktree. The task goes on as soon as that is over. An automatic retry waits in the same way.
+**A last run that does not end.** A run can hang after the task has ended, for example on a disk that does not answer. Nook then starts the other tasks that are due. A minute after the end, the card says `No resume yet` and that the last run still works in its worktree. The task goes on as soon as that is over. An automatic retry waits in the same way.
 
 **A full disk when the agent stops.** If Nook cannot record that the agent stopped at its limit, the task stays Running until there is room again. Nook then compares the Git settings, and the task waits for its limit as usual.
 

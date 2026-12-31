@@ -13,13 +13,13 @@ fn the_note_is_the_first_choice_and_shows_all_of_it() {
     let mut app = opened(overview, results, &named);
 
     let shown = screen(&mut app);
-    assert!(shown.contains("▸ note left"), "{shown}");
-    assert!(shown.contains("╭─ note of the agent ─"), "{shown}");
+    assert!(shown.contains("▸ Note left"), "{shown}");
+    assert!(shown.contains("╭─ Note of the agent ─"), "{shown}");
     assert!(shown.contains("It needs an issue of its own."), "{shown}");
     assert!(shown.contains("and it can be wrong."), "{shown}");
     assert!(shown.contains("1 reason, all looked at"), "{shown}");
     // It is there once, as a reason to look.
-    assert!(!shown.contains("the agent left a note "), "{shown}");
+    assert!(!shown.contains("The agent left a note "), "{shown}");
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn approving_a_note_says_that_it_was_read() {
     let shown = screen(&mut app);
     assert!(shown.contains(read), "{shown}");
     assert!(
-        shown.contains("note left  A retry can hang in the mailer"),
+        shown.contains("Note left  A retry can hang in the mailer"),
         "{shown}"
     );
 
@@ -79,11 +79,11 @@ fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
     let mut app = opened(overview.clone(), results, &named);
     open_more(&mut app);
     let shown = screen(&mut app);
-    let (_, last) = place(&shown, "last message  run 3");
-    let first = place(&shown, "last message  run 1");
+    let (_, last) = place(&shown, "Last message  run 3");
+    let first = place(&shown, "Last message  run 1");
     assert!(last < first.1, "{shown}");
-    assert!(!shown.contains("last message  run 2"), "{shown}");
-    assert!(!shown.contains("the agent left a note"), "{shown}");
+    assert!(!shown.contains("Last message  run 2"), "{shown}");
+    assert!(!shown.contains("The agent left a note"), "{shown}");
 
     click(&mut app, first);
     let shown = screen(&mut app);
@@ -97,8 +97,8 @@ fn the_last_message_of_every_run_can_be_read_the_last_one_first() {
     let mut app = opened(overview, results, &named);
     open_more(&mut app);
     let shown = screen(&mut app);
-    assert!(!shown.contains("last message  run"), "{shown}");
-    click(&mut app, place(&shown, "last message"));
+    assert!(!shown.contains("Last message  run"), "{shown}");
+    click(&mut app, place(&shown, "Last message"));
     let shown = screen(&mut app);
     assert!(shown.contains("The agent printed more before"), "{shown}");
 }
@@ -112,8 +112,8 @@ fn the_issue_from_a_note_that_is_a_signal_is_beside_it() {
     });
     let mut app = opened(overview, results, &named);
     let shown = screen(&mut app);
-    let row = shown.lines().find(|row| row.contains("note left")).unwrap();
-    assert!(row.contains("issue #61"), "{shown}");
+    let row = shown.lines().find(|row| row.contains("Note left")).unwrap();
+    assert!(row.contains("Issue #61"), "{shown}");
 }
 
 #[test]
@@ -135,18 +135,18 @@ fn a_note_that_is_no_signal_is_shown_too_and_says_what_is_wrong_with_it() {
     let mut app = opened(overview, results, &named);
 
     let shown = screen(&mut app);
-    assert!(shown.contains("✗ failed  note · test"), "{shown}");
-    let (_, heading) = place(&shown, "the agent left a note");
+    assert!(shown.contains("✗ Failed  Note · test"), "{shown}");
+    let (_, heading) = place(&shown, "The agent left a note");
     let last = place(&shown, "look here");
     let (_, first) = place(&shown, "the old one");
     assert!(heading < last.1 && last.1 < first, "{shown}");
-    for (text, run) in [("look here", "run 2"), ("the old one", "run 1")] {
+    for (text, run) in [("look here", "Run 2"), ("the old one", "Run 1")] {
         let row = shown.lines().find(|row| row.contains(text)).unwrap();
         assert!(row.contains(run), "{row}");
     }
     click(&mut app, last);
     let shown = screen(&mut app);
-    assert!(shown.contains("note of the agent  run 2"), "{shown}");
+    assert!(shown.contains("Note of the agent  run 2"), "{shown}");
     for text in ["and there", "its beginning or end", "cut here"] {
         assert!(shown.contains(text), "{text:?} is not on\n{shown}");
     }

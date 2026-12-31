@@ -370,8 +370,18 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
             }
             // What stands at a line without a space is the rest of a word behind a window.
             // Here "A" is a word, and everywhere else it is a key.
-            let shown = shown.replace("A dropped task", "");
-            let shown = shown.replace("A retry can hang", "");
+            let articles = [
+                "A gate",
+                "A dropped",
+                "A retry",
+                "A task",
+                "A project",
+                "A word",
+                "A larger",
+            ];
+            let shown = articles
+                .iter()
+                .fold(shown, |shown, it| shown.replace(it, ""));
             let words = shown
                 .split(|char: char| char.is_whitespace() || matches!(char, ',' | '.' | '/' | ':'));
             // The lead says "I" of itself.
@@ -588,13 +598,13 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     assert_eq!(start(&keys("projects = []")), in_words);
 
     let steps = [KeyAction::Down, KeyAction::Up];
-    let moves = |keys: &Keys| [moving(keys, steps, "move")];
+    let moves = |keys: &Keys| [moving(keys, steps, "Move")];
     let find = |keys: &Keys| with_find(keys, &moves(keys));
-    assert_eq!(find(&default), "j k move  / find");
-    assert_eq!(find(&changed), "j k move  ctrl+f find");
-    assert_eq!(find(&keys("find = []")), "j k move");
+    assert_eq!(find(&default), "j k Move  / Find");
+    assert_eq!(find(&changed), "j k Move  ctrl+f Find");
+    assert_eq!(find(&keys("find = []")), "j k Move");
     // A movement of which one half has no key is not worth its room.
-    assert_eq!(find(&keys("up = []")), "/ find");
+    assert_eq!(find(&keys("up = []")), "/ Find");
     assert_eq!(find(&without), "");
 
     let goes = |lines| goes_on(&keys(lines));
@@ -662,14 +672,14 @@ fn one_line_changes_one_key_and_every_place_names_it() {
     app.bottom = Bottom::Keys;
 
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+y approve "), "{row}");
-    assert!(row.contains(" r reject "), "{row}");
-    assert!(!row.contains(" a approve "), "{row}");
+    assert!(row.contains(" ctrl+y Approve "), "{row}");
+    assert!(row.contains(" r Reject "), "{row}");
+    assert!(!row.contains(" a Approve "), "{row}");
 
     type_keys(&mut app, " ");
     let list = screen(&mut app, SIZE);
-    assert!(list.contains("ctrl+y    approve"), "{list}");
-    assert!(list.contains("r         reject"), "{list}");
+    assert!(list.contains("ctrl+y    Approve"), "{list}");
+    assert!(list.contains("r         Reject"), "{list}");
     press(&mut app, KeyCode::Esc);
 
     app.help = Some(Topic::Decisions);
@@ -677,13 +687,13 @@ fn one_line_changes_one_key_and_every_place_names_it() {
     // It is too long to stand beside its text.
     let mut rows = help
         .lines()
-        .skip_while(|row| !row.contains("ctrl+y approve"));
+        .skip_while(|row| !row.contains("ctrl+y Approve"));
     assert!(!rows.next().unwrap().contains("Accepts"), "{help}");
     assert!(
         rows.next().unwrap().contains("Accepts every reason."),
         "{help}"
     );
-    let beside = help.lines().find(|row| row.contains("r reject")).unwrap();
+    let beside = help.lines().find(|row| row.contains("r Reject")).unwrap();
     assert!(beside.contains("Says what is wrong."), "{help}");
     press(&mut app, KeyCode::Esc);
 
@@ -702,7 +712,7 @@ fn two_actions_that_change_places_do_what_the_other_did() {
     set(&mut app, "approve = \"r\"\nreject = \"a\"");
     let row = screen(&mut app, LARGE);
     assert!(
-        row.contains(" r approve ") && row.contains(" a reject "),
+        row.contains(" r Approve ") && row.contains(" a Reject "),
         "{row}"
     );
     for (key, action) in [('r', Action::Approve), ('a', Action::Reject)] {
@@ -722,13 +732,13 @@ fn without_the_row_of_keys_the_list_has_the_keys_in_use_and_they_work() {
     );
     app.bottom = Bottom::Keys;
     let shown = screen(&mut app, SIZE);
-    assert!(!shown.contains("f1 keys"), "{shown}");
+    assert!(!shown.contains("f1 Keys"), "{shown}");
     press(&mut app, KeyCode::Char(' '));
     assert!(app.menu.is_none());
     press(&mut app, KeyCode::F(1));
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("y         approve"), "{shown}");
-    assert!(shown.contains("f2        what it all means"), "{shown}");
+    assert!(shown.contains("y         Approve"), "{shown}");
+    assert!(shown.contains("f2        What it all means"), "{shown}");
     // The key that opened it closes it.
     press(&mut app, KeyCode::F(1));
     assert!(app.menu.is_none());
@@ -751,9 +761,9 @@ fn a_click_on_a_button_does_the_same_as_its_changed_key() {
     let shown = screen(&mut app, LARGE);
     let rows: Vec<&str> = shown.lines().collect();
     for (action, text) in [
-        (KeyAction::Approve, " ctrl+y approve "),
-        (KeyAction::Reject, " reject "),
-        (KeyAction::Help, " f1 help "),
+        (KeyAction::Approve, " ctrl+y Approve "),
+        (KeyAction::Reject, " Reject "),
+        (KeyAction::Help, " f1 Help "),
     ] {
         let place = app.hits.place(&Does::Action(action)).unwrap();
         let row: Vec<char> = rows[usize::from(place.y)].chars().collect();
@@ -780,7 +790,7 @@ fn a_button_is_never_cut_in_its_key() {
         let shown = screen(&mut app, (width, 34));
         let last = shown.lines().last().unwrap();
         let (mut keys, mut count) = (format!("{last} "), 0);
-        for button in [" shift+tab approve ", " pagedown reject "] {
+        for button in [" shift+tab Approve ", " pagedown Reject "] {
             if keys.contains(button) {
                 keys = keys.replace(button, "");
                 count += 1;
@@ -815,7 +825,7 @@ fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     app.menu = Some(Press::Do(KeyAction::Approve));
     save(&mut app, to_y);
     let list = screen(&mut app, SIZE);
-    assert!(list.contains("y         approve"), "{list}");
+    assert!(list.contains("y         Approve"), "{list}");
     press(&mut app, KeyCode::Enter);
     assert!(app.form.is_some());
 
@@ -883,7 +893,7 @@ fn a_person_can_always_go_back_and_leave() {
     assert!(shown.contains(asks), "{shown}");
     // Its entry in the list asks for the key that works.
     let entries = app.sections().into_iter().flat_map(|it| it.entries);
-    let leaves: Vec<_> = entries.filter(|it| it.name == "leave nook").collect();
+    let leaves: Vec<_> = entries.filter(|it| it.name == "Leave nook").collect();
     assert_eq!(leaves.len(), 1);
     assert_eq!(leaves[0].label, "ctrl+c x2");
     app.menu = leaves[0].key;
@@ -907,7 +917,7 @@ fn the_key_to_leave_is_pressed_twice_whichever_it_is() {
         let mut app = board();
         set(&mut app, line);
         let mut entries = app.sections().into_iter().flat_map(|it| it.entries);
-        let entry = entries.find(|it| it.name == "leave nook").unwrap();
+        let entry = entries.find(|it| it.name == "Leave nook").unwrap();
         assert_eq!(entry.label, label);
         let key = events_of(app.settings.keys().of(KeyAction::Leave)[0])[0];
         press(&mut app, KeyCode::Char('q'));
@@ -954,7 +964,7 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
     let shown = screen(&mut app, SIZE);
     let mut rows = shown
         .lines()
-        .skip_while(|row| !row.contains("ctrl+r retry"));
+        .skip_while(|row| !row.contains("ctrl+r Retry"));
     assert!(!rows.next().unwrap().contains("It starts over"), "{shown}");
     assert!(rows.next().unwrap().contains("It starts over"), "{shown}");
 
@@ -1002,7 +1012,12 @@ fn the_help_names_no_default_key_that_was_changed() {
         for meaning in topic.page().groups.iter().copied().flatten() {
             let term = fill(&keys, meaning.term);
             for word in term.split(' ').filter(|word| names_a_key(word)) {
-                let is_own = [("a", "Agrees to the text"), ("D", "Removes it there.")]
+                let own = [
+                    ("a", "Agrees to the text"),
+                    ("D", "Removes it there."),
+                    ("A", "Ask for one:"),
+                ];
+                let is_own = own
                     .iter()
                     .any(|(key, says)| *key == word && meaning.text.starts_with(says));
                 assert!(is_own, "{term}: {}", meaning.text);
@@ -1024,8 +1039,8 @@ fn a_movement_without_a_key_can_be_chosen_in_the_list() {
     set(&mut app, "down = []");
     let all = chosen_from(&app);
     let has = |key: &str, name: &str| all.contains(&(key.to_owned(), name.to_owned()));
-    assert!(has("", "one down"), "{all:?}");
-    assert!(has("k", "one up"), "{all:?}");
+    assert!(has("", "One down"), "{all:?}");
+    assert!(has("k", "One up"), "{all:?}");
     assert!(!has("gg", "to the first, or to the start"), "{all:?}");
     assert_eq!(app.spaces.shown().selected, Some(id(2)));
     app.menu = Some(Press::Do(KeyAction::Down));
@@ -1047,9 +1062,9 @@ fn during_a_search_a_new_task_is_in_the_list_only_with_a_key_of_its_own() {
         type_keys(&mut app, "/why\n");
         set(&mut app, lines);
         let all = chosen_from(&app);
-        let is_there = all.iter().any(|(_, name)| name == "new task");
+        let is_there = all.iter().any(|(_, name)| name == "New task");
         assert_eq!(is_there, expected, "{lines}");
-        assert!(all.iter().any(|(_, name)| name == "next match"), "{lines}");
+        assert!(all.iter().any(|(_, name)| name == "Next match"), "{lines}");
     }
 }
 
@@ -1148,7 +1163,7 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
     let keys = keys(&all_other());
     for topic in Topic::ALL {
         let says = help(topic, &all_other());
-        assert!(!says.contains("a larger window"), "{says}");
+        assert!(!says.contains("A larger window"), "{says}");
         let mut all = topic.page().groups.iter().copied().flatten();
         let last = all.rfind(|it| it.holds_for(Keyboard::Exact, &keys));
         let last = fill(&keys, last.unwrap().text);
@@ -1160,7 +1175,7 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
     set(&mut app, &all_other());
     app.help = Some(Topic::Decisions);
     let shown = screen(&mut app, (120, 20));
-    assert!(shown.contains("a larger window shows more"), "{shown}");
+    assert!(shown.contains("A larger window shows more"), "{shown}");
 }
 
 #[test]
@@ -1190,9 +1205,9 @@ fn the_key_of_the_help_closes_it_unless_it_does_something_there() {
 #[test]
 fn the_terminal_of_an_agent_names_the_key_that_types() {
     for (lines, says) in [
-        ("", "the terminal of the agent, i to type"),
-        ("talk = \"f1\"", "the terminal of the agent, f1 to type"),
-        ("talk = []", "the terminal of the agent, enter to type"),
+        ("", "The terminal of the agent, i to type"),
+        ("talk = \"f1\"", "The terminal of the agent, f1 to type"),
+        ("talk = []", "The terminal of the agent, enter to type"),
     ] {
         let talks = Task {
             interactive: true,
@@ -1301,10 +1316,10 @@ fn in_window(window: Window) -> App {
 fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {
     for (window, action, text) in [
         (Window::Details, KeyAction::Asked, ""),
-        (Window::Closed, KeyAction::Open, " y open "),
+        (Window::Closed, KeyAction::Open, " y Open "),
         (Window::Talk, KeyAction::Finish, " y "),
-        (Window::Lead, KeyAction::Clear, " y clear "),
-        (Window::Projects, KeyAction::AddProject, " y add "),
+        (Window::Lead, KeyAction::Clear, " y Clear "),
+        (Window::Projects, KeyAction::AddProject, " y Add "),
     ] {
         let told = format!("{window:?}");
         let lines = format!("[keys.{}]\n{} = \"y\"", window.name(), action.verb());
@@ -1355,7 +1370,7 @@ fn a_line_of_a_window_wins_there_over_one_for_all() {
         let mut app = in_window(window);
         set(&mut app, lines);
         let row = screen(&mut app, LARGE);
-        assert!(row.contains(&format!(" {key} approve ")), "{row}");
+        assert!(row.contains(&format!(" {key} Approve ")), "{row}");
         type_keys(&mut app, &format!("{other}a"));
         assert!(app.form.is_none(), "{window:?}");
         type_keys(&mut app, &key.to_string());
@@ -1383,7 +1398,7 @@ fn two_actions_of_one_window_can_change_places() {
     }
     set(&mut app, swapped);
     let list = chosen_from(&app);
-    let add = ("D".to_owned(), "add a project".to_owned());
+    let add = ("D".to_owned(), "Add a project".to_owned());
     assert!(list.contains(&add), "{list:?}");
 }
 
@@ -1406,11 +1421,11 @@ fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
     set(&mut app, "[keys.talk]\ndecided = \"y\"\nfinish = \"w\"");
     type_keys(&mut app, "i");
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+g y it is decided "), "{row}");
+    assert!(row.contains(" ctrl+g y It is decided "), "{row}");
     press(&mut app, control('g'));
     type_keys(&mut app, "yi");
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+g w end talk, run gates "), "{row}");
+    assert!(row.contains(" ctrl+g w End talk, run gates "), "{row}");
 
     // In a conversation, `enter` is of the program, whatever opens it.
     let mut lead = beside(Window::Lead);
@@ -1466,7 +1481,7 @@ fn only_the_tables_for_the_terminal_count() {
     app.bottom = Bottom::Keys;
     let row = screen(&mut app, LARGE);
     assert!(
-        row.contains(" z approve ") && row.contains(" r reject "),
+        row.contains(" z Approve ") && row.contains(" r Reject "),
         "{row}"
     );
     app.event(Event::Key(KeyCode::Char('y').into()));

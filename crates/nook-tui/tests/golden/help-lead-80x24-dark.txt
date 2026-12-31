@@ -1,6 +1,6 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ ◆ lead      An agent that belongs to no task.   │m
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ ◆ Lead      An agent that belongs to no task.   │m
   │ The projects           │ i           In the list: talks to it.           │m
   │ Groups of projects     │ i p         On the board: the same.             │h
   │ The line on a card     │                                                 │h
@@ -8,9 +8,9 @@
   │ Approve, reject, drop  │ c           Clears the conversation.            │h
  W│ Talking to the agent   │ q           Only leaves. The lead goes on.      │
   │ Talking to the lead    │                                                 │s
-  │ GitHub                 │ its rights  It may do what you may, in the      │m
+  │ GitHub                 │ Its rights  It may do what you may, in the      │m
   │ Issues                 │             project itself.                     │m
-  │ Agents                 │ a task      Ask for one: it runs nook, as you   │m
+  │ Agents                 │ A task      Ask for one: it runs nook, as you   │m
  Q│ Keys                   │             do.                                 │
   │                        │                                                 │m
  R│                        │                                                 │
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/lead.md                            │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 pqqqprxrrrrrrppppppppppppppppppppppppppppppppppppppptltlllltllltphphhphphhhhhhhp
 .ubbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..

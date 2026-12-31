@@ -30,4 +30,4 @@ b click: form None
 c click: asks for ["Do"]; cursor (0, 0); row 22 ┗│ Asking the daemon…                                   │┛ [┗│Asking the daemon…│┛]
   wheel: 
 d click: form None
-  wheel: row 22 ┗│  enter resume   esc cancel   ctrl+j new line         │┛ [┗│ enter resume esccancel│┛]
+  wheel: row 22 ┗│  enter Resume   esc Cancel   ctrl+j New line         │┛ [┗│ enter Resume escCancel│┛]

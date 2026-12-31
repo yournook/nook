@@ -20,7 +20,7 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┗│  esc close                                           │┛
+ ┗│  esc Close                                           │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 eabbgccccgccgccccccgccgcccccccgbbbbbbbbbbbbbbbbbbbbbbijibbde

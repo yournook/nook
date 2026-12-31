@@ -1,5 +1,5 @@
- app  ? help                                                                                 6 need you  4 of 4 running
-╭─ sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                                                                 6 need you  4 of 4 running
+╭─ Sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
 │Opening browser to sign in                                                                                            │
 │If it did not open, visit https://example.com/login?code=true                                                         │
 │                                                                                                                      │
@@ -28,10 +28,10 @@
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
-│ ctrl+g cancel   Every other key goes to Claude Code.                                                                 │
+│ ctrl+g Cancel   Every other key goes to Claude Code.                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  + add a project    │
-  space more   enter open   a approve   r reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
 ghhhgimiiiiiigggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
 aagbbbbgbbgbbgbbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaa

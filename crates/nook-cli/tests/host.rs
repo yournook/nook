@@ -445,15 +445,15 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
         .expect("nook should run");
     let size = TerminalOptions::default().size(40, 140);
     let terminal = Terminal::spawn(fixture.command(&[]), &size);
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "q close");
+    terminal.wait_for_text(LONG, "q Close");
 
     fixture.cut();
     let lost = "No connection to there, trying again: ";
     terminal.wait_for_text(LONG, lost);
     let screen = terminal.screen_text();
-    assert!(screen.contains("q close"), "{screen}");
+    assert!(screen.contains("q Close"), "{screen}");
     assert!(screen.contains(" on there ! · "), "{screen}");
     // The command says why it cannot connect while there is no network.
     let stderr = BufReader::new(wait.stderr.take().expect("it is a pipe"));
@@ -470,7 +470,7 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let is_back = text.contains(" on there · ") && !text.contains(lost);
-        (is_back && text.contains("lint") && text.contains("q close")).then_some(())
+        (is_back && text.contains("lint") && text.contains("q Close")).then_some(())
     });
     let waited = wait.wait_with_output().expect("nook should end");
     let printed = String::from_utf8_lossy(&waited.stdout).into_owned();
@@ -510,7 +510,7 @@ fn the_settings_of_the_screen_are_those_of_this_machine() {
         (!text.contains(of_here)).then_some(text)
     });
 
-    assert!(!screen.contains("space more"), "{screen}");
+    assert!(!screen.contains("space More"), "{screen}");
 }
 
 #[test]

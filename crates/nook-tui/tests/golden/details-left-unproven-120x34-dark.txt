@@ -1,24 +1,24 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what teardown left running ────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 97  -zsh (may be another program)                           │┃  ┃
+  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Every check passed                                                                   tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What teardown left running ────────────────────────────────╮┃… ┃
+    ┃│ Asked                                      │ │ 97  -zsh (may be another program)                           │┃  ┃
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
-    ┃│ gates                                      │ │ Nook cannot tell whether what may be another program is     │┃
+    ┃│ Gates                                      │ │ nook cannot tell whether what may be another program is     │┃
     ┃│   ✓ test                              2.3s │ │ still of this step, so it does not stop it. It can have     │┃ ─╮
-    ┃│ commits  1                                 │ │ ended since. Look what it is before you stop it yourself.   │┃… │
+    ┃│ Commits  1                                 │ │ ended since. Look what it is before you stop it yourself.   │┃… │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
-    ┃│ changes  1 file                            │ │                                                             │┃──╯
+    ┃│ Changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ still ran afterwards                       │ │                                                             │┃
+    ┃│ Still ran afterwards                       │ │                                                             │┃
     ┃│ ▸ teardown                       1 process │ │                                                             │┃
     ┃│   test                         2 processes │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│ Logs                                       │ │                                                             │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│   Agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop         j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 zhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................

@@ -4,11 +4,12 @@ use nook_protocol::limit::{self, GateLimit};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::TaskId;
 
-use super::{Form, Known, Purpose, sentence};
+use super::{Form, Known, Purpose};
 use crate::action::Action;
 use crate::app::App;
 use crate::by_hand;
 use crate::form_view::says::Says;
+use crate::text::sentence;
 use crate::theme::{Hue, Theme};
 
 impl Form {

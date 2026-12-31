@@ -185,7 +185,7 @@ fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let row = centered(area.row(middle), columns(&text), 1);
     ui.put(row, &text, ui.theme().bold(Hue::Text));
     if *link == Link::Live && has_projects && middle + 4 < area.height {
-        let button = Button::of(app.settings.keys(), KeyAction::New, "new task");
+        let button = Button::of(app.settings.keys(), KeyAction::New, "New task");
         let width = button.width().min(area.width);
         ui.buttons(centered(area.row(middle + 2), width, 1), &[button]);
     }

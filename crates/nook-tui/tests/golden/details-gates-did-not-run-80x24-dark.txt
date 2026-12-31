@@ -1,27 +1,27 @@
- app  ? help                                         4 need you  3 of 4 running
- ┏━ 2 of 4  Export the customer list as CSV ━━━━━━━━━━━ task 17 · 2m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
- ┃ ✗ failed  lint: exit code 1                                 tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         4 need you  3 of 4 running
+ ┏━ 2 of 4  Export the customer list as CSV ━━━━━━━━━━━ Task 17 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                           ┃
+ ┃ ✗ Failed  lint: exit code 1                                 tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Export the customer list as CSV                                 claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ a gate did not pass  lint: exit code 1                                 │┃
- ┃│   log of lint                                                            │┃
- ┃│ gates                                                                    │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ A gate did not pass  lint: exit code 1                                 │┃
+ ┃│   Log of lint                                                            │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✓ format                                                          2.3s │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
- ┃╭─ log of lint, standard output ───────────────────────────────────────────╮┃
- ┃│ a gate did not pass: lint: exit code 1                                   │┃
+ ┃╭─ Log of lint, standard output ───────────────────────────────────────────╮┃
+ ┃│ A gate did not pass: lint: exit code 1                                   │┃
  ┃│ the output in /logs/check-2.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  f Fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
+ ┃  Then  f Fix   space More   q Close   tab Next   i Talk   t Resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .uu.v.vv.v..vvvvvv.vvv.vvvvvvvv.vvvv.vv.vvv.uuuuuuuuuuu.gggg.gg.g.gg.usCsustsuu.

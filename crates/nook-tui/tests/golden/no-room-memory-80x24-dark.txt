@@ -1,8 +1,8 @@
- app  ? help                                  nothing needs you  1 of 4 running
+ app  ? Help                                  Nothing needs you  1 of 4 running
  Working 1
  ▌· 21  Sort the results by date          mutants waits for memory           2m
  Queued 1
-  · 22  Task number 22                    memory is short                   40s
+  · 22  Task number 22                    Memory is short                   40s
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 hiiihjljjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhfffffffhfffffhfffhhfhffhfhfffffffh
 .aaaaaaa.d......................................................................

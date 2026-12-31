@@ -1,10 +1,10 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ Closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
- ┃ ▌- 9  Try another HTML sanitizer      dropped  superseded by task 18    1d ┃
- ┃  - 8  Cache the rendered Markdown     dropped  measured it, not worth … 2d ┃
- ┃  - 7  Add a health check for the wor… cleaned  removed the worktree an… 3d ┃
+ ┃ ▌- 9  Try another HTML sanitizer      Dropped  superseded by task 18    1d ┃
+ ┃  - 8  Cache the rendered Markdown     Dropped  measured it, not worth … 2d ┃
+ ┃  - 7  Add a health check for the wor… Cleaned  Removed the worktree an… 3d ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┃  space More   q Close   enter Open   t Resume   T Retry   j k Move  / Find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkjkjjkjkjjjjjjjk
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoqoeopoee.

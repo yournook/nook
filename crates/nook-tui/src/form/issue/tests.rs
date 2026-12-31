@@ -59,16 +59,16 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
         let shown = screen(&mut app, size);
         for part in [
             "Open an issue from the note of task 11?",
-            "in        yournook/app",
+            "In        yournook/app",
             "Anyone who can read yournook/app can read it.",
             "If the server closes the connection",
             "From a note that the agent of Nook task 11",
-            "enter open issue",
+            "enter Open issue",
         ] {
             assert!(shown.contains(part), "{size:?} {part}: {shown}");
         }
         let mut lines = shown.lines();
-        let title = lines.find(|line| line.contains("title "));
+        let title = lines.find(|line| line.contains("Title "));
         assert!(
             title.is_some_and(|line| line.contains("A retry can hang in the mailer")),
             "{shown}"
@@ -119,7 +119,7 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
         results.details.agent_runs[0].issue = Some(issue_61());
         give_results(&mut app, results);
         let shown = screen(&mut app, size);
-        assert!(shown.contains("issue #61"), "{shown}");
+        assert!(shown.contains("Issue #61"), "{shown}");
         type_keys(&mut app, "I");
         assert!(app.form.is_none());
         let twice = "Issue #61 was opened from this note already.";
@@ -129,7 +129,7 @@ fn an_issue_goes_out_as_the_dialog_shows_it_with_the_title_of_the_user() {
 
 #[test]
 fn what_stops_github_is_shown_in_the_dialog_and_what_the_user_wrote_stays() {
-    let not_opened = "no issue was opened in yournook/app: ";
+    let not_opened = "No issue was opened in yournook/app: ";
     for why in [
         "the GitHub CLI `gh` was not found; install it from https://cli.github.com and run \
          `gh auth login`",
@@ -177,7 +177,7 @@ fn a_note_that_cannot_be_drafted_says_why_and_enter_drafts_again() {
     for part in [
         "The repository has no remote on GitHub",
         "Nothing was sent to GitHub.",
-        "enter try again",
+        "enter Try again",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
@@ -188,7 +188,7 @@ fn a_note_that_cannot_be_drafted_says_why_and_enter_drafts_again() {
         app.asks
     );
     give_draft(&mut app, Ok(note_draft(&results)));
-    assert!(screen(&mut app, (80, 24)).contains("enter open issue"));
+    assert!(screen(&mut app, (80, 24)).contains("enter Open issue"));
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn the_key_for_an_issue_is_about_the_note_that_is_chosen_or_else_any_without_one
     let mut app = noting_twice();
     type_keys(&mut app, "j");
     let shown = screen(&mut app, (120, 34));
-    assert!(shown.contains("note of the agent  run 1"), "{shown}");
+    assert!(shown.contains("Note of the agent  run 1"), "{shown}");
     type_keys(&mut app, "I");
     assert!(app.form.is_none(), "{shown}");
     let twice = "Issue #61 was opened from this note already.";
@@ -254,7 +254,7 @@ fn the_key_for_an_issue_is_about_the_note_that_is_chosen_or_else_any_without_one
     let mut app = noting_twice();
     type_keys(&mut app, "jj");
     let shown = screen(&mut app, (120, 34));
-    assert!(shown.contains("log of test"), "{shown}");
+    assert!(shown.contains("Log of test"), "{shown}");
     type_keys(&mut app, "I");
     let any_note = |ask: &Ask| matches!(answers::of(ask), (_, Asked::Issue(_, _, None)));
     assert!(app.asks.iter().any(any_note), "{:?}", app.asks);
@@ -302,11 +302,11 @@ fn the_dialog_for_an_issue_has_no_fields_until_the_draft_is_there() {
         };
         let shown = screen(&mut app, (120, 34));
         assert!(
-            !shown.lines().any(|line| line.contains("│ title ")),
+            !shown.lines().any(|line| line.contains("│ Title ")),
             "{shown}"
         );
         // Below what it says are only the row for an error and the buttons.
-        let buttons = row_of(&shown, "esc cancel");
+        let buttons = row_of(&shown, "esc Cancel");
         assert_eq!(buttons - row_of(&shown, says), 3, "{shown}");
     }
 }
@@ -354,7 +354,7 @@ fn the_cursor_is_in_the_field_of_an_issue_that_has_the_keys() {
         (at, text(terminal.backend().buffer()))
     };
     let (at, shown) = cursor(&mut app);
-    assert_eq!(at.y, row_of(&shown, "│ title "), "{shown}");
+    assert_eq!(at.y, row_of(&shown, "│ Title "), "{shown}");
 
     press(&mut app, KeyCode::Tab);
     let (at, shown) = cursor(&mut app);

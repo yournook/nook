@@ -1,10 +1,10 @@
- app  ? help                                                                          nothing needs you  0 of 4 running
+ app  ? Help                                                                          Nothing needs you  0 of 4 running
                      │
   Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │┏━ ! 1 ━━━━━ 1m ━┓
 ▌   ·1               │┃ Sort the sear… ┃
-                     │┃ resumes 11:01  ┃
+                     │┃ Resumes 11:01  ┃
                      │┗━━━━━━━━━━━━━━━━┛
                      │
                      │
@@ -15,23 +15,23 @@
                      │
                      │
                      │
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
-│ task 1                              move                                go                                     │
-│  enter     open                      h l       column                    i         talk to an agent or a l…    │
-│  t         resume the conversation   j k       card                      n         new task                    │
-│  T         retry in a new one        gg G      first, last card          /         find a task                 │
-│  E         add to what it is told    ctrl+d/u  3 cards down, up          :         type a command              │
-│  s         keep it from resuming     0-9       a task by its number      ?         what it all means           │
-│  c         run the gates again                                           v         closed tasks                │
-│  D         drop                                                          ctrl+p    projects                    │
-│  o         what was asked                                                b         hide or show the list       │
-│                                                                          ctrl+j/k  next, previous project      │
-│                                                                          u         usage of your plan          │
-│                                                                          q q       leave nook                  │
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ Task 1                              Move                                Go                                     │
+│  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
+│  t         Resume the conversation   j k       Card                      n         New task                    │
+│  T         Retry in a new one        gg G      First, last card          /         Find a task                 │
+│  E         Add to what it is told    ctrl+d/u  3 cards down, up          :         Type a command              │
+│  s         Keep it from resuming     0-9       A task by its number      ?         What it all means           │
+│  c         Run the gates again                                           v         Closed tasks                │
+│  D         Drop                                                          ctrl+p    Projects                    │
+│  o         What was asked                                                b         Hide or show the list       │
+│                                                                          ctrl+j/k  Next, previous project      │
+│                                                                          u         Usage of your plan          │
+│                                                                          q q       Leave nook                  │
 │                                                                                                                │
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   t resume   T retry         claude  ! limit reached, no agent can work until 11:00
+  space More   enter Open   i Talk…   t Resume   T Retry         claude  ! limit reached, no agent can work until 11:00
 --- looks
 lmmmlnvnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllffffffflffffflfffllflfflflfffffffl
 .....................j..................................................................................................

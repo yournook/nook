@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
- ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
- ┃│ ● protected file changed  tests/legacy_login.rs      │┃
- ┃│ ● high risk               Cargo.lock                 │┃
- ┃│ ● gate not passed         mutation                   │┃
- ┃│ ● result changed          test                       │┃
+ ┃│ ○ Protected file changed  docs/spec/auth.md:20       │┃
+ ┃│ ● Protected file changed  tests/legacy_login.rs      │┃
+ ┃│ ● High risk               Cargo.lock                 │┃
+ ┃│ ● Gate not passed         mutation                   │┃
+ ┃│ ● Result changed          test                       │┃
  ┃│ You have not looked at 4 of 5 (●).                   │┃
  ┃│ Nothing is merged. Merging stays with you.           │┃
  ┃│                                                      │┃
  ┃│ Note, if you want to keep one                        │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┃│  enter approve   esc cancel                          │┃
+ ┃│  enter Approve   esc Cancel                          │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
+  space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .sffngggggggnggggnggnggggngggngnggggggggnffffffffffffpqpffs.

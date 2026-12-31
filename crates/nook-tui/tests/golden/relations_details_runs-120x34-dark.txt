@@ -1,21 +1,21 @@
- app  ? help                                                                                 1 need you  1 of 4 running
+ app  ? Help                                                                                 1 need you  1 of 4 running
                      │
-  Pr┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 2 · 4m ━ ? ━ ✕ ━┓ 0
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ⠋ working  the agent works                                                                    tab next task  ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ task 4 ────────────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ Write the manual                                            │┃
+  Pr┏━ ⠋  Parse the new config ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 2 · 4m ━ ? ━ ✕ ━┓ 0
+    ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                                                             Next: the gates ┃──
+▌ 1 ┃ ⠋ Working  The agent works                                                                    tab Next task  ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Task 4 ────────────────────────────────────────────────────╮┃
+    ┃│ Asked                                      │ │ Write the manual                                            │┃
     ┃│   Parse the new config              claude │ │                                                             │┃
-    ┃│ where it started                           │ │ waiting: waits for task 2 (running)                         │┃
+    ┃│ Where it started                           │ │ Waiting: waits for task 2 (running)                         │┃
     ┃│   1f3c5a7 with the changes of task 1       │ │                                                             │┃
-    ┃│ logs                                       │ │ enter opens task 4.                                         │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│ Logs                                       │ │ enter opens task 4.                                         │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│   Agent                                    │ │                                                             │┃
     ┃│ Depends on                                 │ │                                                             │┃
-    ┃│   ✓ task 1  Read the old config     merged │ │                                                             │┃
+    ┃│   ✓ Task 1  Read the old config     Merged │ │                                                             │┃
     ┃│ Needed by                                  │ │                                                             │┃
-    ┃│   · task 3  Move the settings      waiting │ │                                                             │┃
-    ┃│ ▸ · task 4  Write the manual       waiting │ │                                                             │┃
+    ┃│   · Task 3  Move the settings      Waiting │ │                                                             │┃
+    ┃│ ▸ · Task 4  Write the manual       Waiting │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   o Task                             j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 xfffxyhyggggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtxttxtxtttttttx
 .....................b..................................................................................................

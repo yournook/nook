@@ -14,7 +14,7 @@ use crate::parts::control;
 use crate::prompt_form;
 use crate::talk::{END, place_among};
 use crate::terminal::Keyboard;
-use crate::text::fit;
+use crate::text::{fit, sentence};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Keys};
@@ -65,15 +65,15 @@ fn acts(keys: &Keys, action: KeyAction, name: impl Into<String>) -> Entry {
 }
 
 fn explains(keys: &Keys) -> Entry {
-    acts(keys, KeyAction::Help, "what it all means")
+    acts(keys, KeyAction::Help, "What it all means")
 }
 
 fn shows_usage(keys: &Keys) -> Entry {
-    acts(keys, KeyAction::Usage, "usage of your plan")
+    acts(keys, KeyAction::Usage, "Usage of your plan")
 }
 
 fn leaves() -> Entry {
-    does("ctrl+c x2", control('c'), "leave nook")
+    does("ctrl+c x2", control('c'), "Leave nook")
 }
 
 /// The same where nook has a key of its own for it.
@@ -86,7 +86,7 @@ fn leaves_twice(keys: &Keys) -> Entry {
     };
     Entry {
         label,
-        ..acts(keys, KeyAction::Leave, "leave nook")
+        ..acts(keys, KeyAction::Leave, "Leave nook")
     }
 }
 
@@ -105,14 +105,15 @@ fn moves_with(keys: &Keys, [first, second]: [KeyAction; 2], name: &str) -> Vec<E
     if both.iter().all(|&action| !keys.of(action).is_empty()) {
         return vec![moves(&pair(keys, first, second), name)];
     }
-    both.map(|action| acts(keys, action, action.label())).into()
+    both.map(|action| acts(keys, action, sentence(action.label())))
+        .into()
 }
 
 /// What moves the `part` of a conversation that is chosen.
 fn scrolls(keys: &Keys, part: &str) -> Vec<Entry> {
-    let mut all = moves_with(keys, STEPS, &format!("scroll the {part}"));
-    all.extend(moves_with(keys, ENDS, "to its start, its end"));
-    all.extend(moves_with(keys, HALVES, "by half of its height"));
+    let mut all = moves_with(keys, STEPS, &format!("Scroll the {part}"));
+    all.extend(moves_with(keys, ENDS, "To its start, its end"));
+    all.extend(moves_with(keys, HALVES, "By half of its height"));
     all
 }
 
@@ -121,22 +122,22 @@ fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
     let goes_on = match lead.phase {
         _ if lead.is_clearing => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
-        Phase::Beside => Some("type to the lead"),
-        Phase::Ended => Some("start the lead again"),
+        Phase::Beside => Some("Type to the lead"),
+        Phase::Ended => Some("Start the lead again"),
     };
     let mut entries = Vec::from_iter(goes_on.map(|name| acts(keys, KeyAction::Talk, name)));
     if lead.can_be_cleared() {
-        let clears = "clear the conversation";
+        let clears = "Clear the conversation";
         entries.push(acts(keys, KeyAction::Clear, clears));
     }
     let mut ways = Vec::new();
     let leaves_it = match lead.phase {
-        Phase::Ended => "back",
-        _ => "back, and the lead goes on",
+        Phase::Ended => "Back",
+        _ => "Back, and the lead goes on",
     };
     ways.push(acts(keys, KeyAction::Back, leaves_it));
     if lead.phase == Phase::Beside {
-        ways.push(does("ctrl+g", control('g'), "send ctrl+g, and type"));
+        ways.push(does("ctrl+g", control('g'), "Send ctrl+g, and type"));
     }
     ways.extend([explains(keys), leaves()]);
     let section = |title: &str, entries| Section {
@@ -144,9 +145,9 @@ fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
         entries,
     };
     vec![
-        section("the lead", entries),
-        section("move", scrolls(keys, "terminal")),
-        section("go", ways),
+        section("The lead", entries),
+        section("Move", scrolls(keys, "terminal")),
+        section("Go", ways),
     ]
 }
 
@@ -168,58 +169,58 @@ impl App {
         let mut entries = Vec::new();
         if !self.spaces.is_empty() {
             entries.extend([
-                acts(keys, KeyAction::Open, "go to the board"),
-                does("esc", KeyCode::Esc, "back to the project from before"),
+                acts(keys, KeyAction::Open, "Go to the board"),
+                does("esc", KeyCode::Esc, "Back to the project from before"),
             ]);
             if self.spaces.shown_group().is_none() {
-                entries.push(acts(keys, KeyAction::Talk, "talk to its lead"));
+                entries.push(acts(keys, KeyAction::Talk, "Talk to its lead"));
             }
             if self.is_docked() {
-                entries.push(acts(keys, KeyAction::SwitchList, "hide the list"));
+                entries.push(acts(keys, KeyAction::SwitchList, "Hide the list"));
             }
         }
-        entries.push(acts(keys, KeyAction::AddProject, "add a project"));
+        entries.push(acts(keys, KeyAction::AddProject, "Add a project"));
         if !self.spaces.is_empty() {
             let group = self.spaces.shown_group();
             if group.is_some() {
                 entries.extend([
-                    acts(keys, KeyAction::EditProject, "rename the group"),
-                    acts(keys, KeyAction::RemoveProject, "remove only the group"),
+                    acts(keys, KeyAction::EditProject, "Rename the group"),
+                    acts(keys, KeyAction::RemoveProject, "Remove only the group"),
                 ]);
             } else {
                 let stops = match self.spaces.shown().live.stop() {
-                    Some(_) => "start it again",
-                    None => "stop it",
+                    Some(_) => "Start it again",
+                    None => "Stop it",
                 };
                 entries.extend([
-                    acts(keys, KeyAction::EditProject, "its name and its group"),
+                    acts(keys, KeyAction::EditProject, "Its name and its group"),
                     acts(keys, KeyAction::StopProject, stops),
                 ]);
-                entries.push(acts(keys, KeyAction::RemoveProject, "remove it from nook"));
+                entries.push(acts(keys, KeyAction::RemoveProject, "Remove it from nook"));
             }
             let of_project = self.spaces.group_of(&self.spaces.shown().project);
             if let Some(group) = group.or(of_project) {
                 let folds = if self.spaces.is_open(group) {
-                    "fold the group"
+                    "Fold the group"
                 } else {
-                    "unfold the group"
+                    "Unfold the group"
                 };
                 entries.push(acts(keys, KeyAction::Fold, folds));
             }
-            entries.push(moves("1-9", "choose by its number"));
+            entries.push(moves("1-9", "Choose by its number"));
             if self.keyboard == Keyboard::Exact {
-                entries.push(moves("ctrl+1-9", "also from the board"));
+                entries.push(moves("ctrl+1-9", "Also from the board"));
             }
-            entries.extend(moves_with(keys, STEPS, "choose a project"));
-            entries.extend(moves_with(keys, NEAR_PROJECTS, "the same, from anywhere"));
-            entries.extend(moves_with(keys, ENDS, "first, last project"));
+            entries.extend(moves_with(keys, STEPS, "Choose a project"));
+            entries.extend(moves_with(keys, NEAR_PROJECTS, "The same, from anywhere"));
+            entries.extend(moves_with(keys, ENDS, "First, last project"));
         }
         all.push(Section {
-            title: "projects".to_owned(),
+            title: "Projects".to_owned(),
             entries,
         });
         all.push(Section {
-            title: "go".to_owned(),
+            title: "Go".to_owned(),
             entries: vec![shows_usage(keys), explains(keys), leaves_twice(keys)],
         });
         all
@@ -241,7 +242,7 @@ impl App {
         if let Some(overview) = overview {
             let mut entries = Vec::new();
             if self.details.is_none() {
-                entries.push(acts(keys, KeyAction::Open, "open"));
+                entries.push(acts(keys, KeyAction::Open, "Open"));
             }
             entries.extend(self.what_an_open_conversation_has(overview));
             let actions = self.offers(overview);
@@ -249,55 +250,55 @@ impl App {
             for action in actions {
                 let name = match action {
                     Action::Approve => match self.reasons() {
-                        Some(count) if count > 1 => format!("approve all {count} reasons"),
-                        _ => "approve".to_owned(),
+                        Some(count) if count > 1 => format!("Approve all {count} reasons"),
+                        _ => "Approve".to_owned(),
                     },
-                    Action::Change => "priority, earlier tasks".to_owned(),
-                    Action::Fix => "let the agent fix it".to_owned(),
-                    Action::Recheck => "run the gates again".to_owned(),
-                    Action::Resume => "resume the conversation".to_owned(),
-                    Action::Retry => "retry in a new one".to_owned(),
+                    Action::Change => "Priority, earlier tasks".to_owned(),
+                    Action::Fix => "Let the agent fix it".to_owned(),
+                    Action::Recheck => "Run the gates again".to_owned(),
+                    Action::Resume => "Resume the conversation".to_owned(),
+                    Action::Retry => "Retry in a new one".to_owned(),
                     Action::Prompt => prompt_form::about(overview).to_owned(),
                     Action::NoResume => no_resume::ABOUT.to_owned(),
-                    Action::Update => "bring in the new changes".to_owned(),
+                    Action::Update => "Bring in the new changes".to_owned(),
                     Action::PullRequest => match &overview.pull_request {
-                        Some(open) => format!("push to PR #{}", open.number),
-                        None => "open a pull request".to_owned(),
+                        Some(open) => format!("Push to PR #{}", open.number),
+                        None => "Open a pull request".to_owned(),
                     },
                     Action::Merge | Action::Close => {
                         let open = overview.pull_request.as_ref();
                         let number = open.map_or(0, |open| open.number);
                         let closes = action == Action::Close;
-                        let verb = if closes { "close" } else { "merge" };
+                        let verb = if closes { "Close" } else { "Merge" };
                         format!("{verb} PR #{number}")
                     }
-                    Action::Drop if overview.never_ran() => "cancel".to_owned(),
-                    Action::Reject | Action::Stop | Action::Drop => action.name().to_owned(),
+                    Action::Drop if overview.never_ran() => "Cancel".to_owned(),
+                    Action::Reject | Action::Stop | Action::Drop => sentence(action.name()),
                 };
                 entries.push(acts(keys, action.key(), name));
             }
             if self.offers_a_start(overview) && !self.is_on_the_board() {
-                let talks = acts(keys, KeyAction::Talk, "talk to the agent");
+                let talks = acts(keys, KeyAction::Talk, "Talk to the agent");
                 entries.insert(talk_at, talks);
             }
             let details = self.details.as_ref().filter(|_| self.talk.is_none());
             // Before the results were read, there is nothing to choose.
             if details.is_none_or(Details::shows_another) {
-                entries.push(acts(keys, KeyAction::Asked, "what was asked"));
+                entries.push(acts(keys, KeyAction::Asked, "What was asked"));
             }
             if let Some((name, _)) = self.page() {
-                let name = format!("{name} on GitHub");
+                let name = sentence(&format!("{name} on GitHub"));
                 entries.push(acts(keys, KeyAction::Page, name));
             }
             entries.extend(self.what_is_left_of(overview));
             if !entries.is_empty() {
                 all.push(Section {
-                    title: format!("task {}", overview.id),
+                    title: format!("Task {}", overview.id),
                     entries,
                 });
             }
         }
-        for (title, entries) in [("move", self.moves_here()), ("go", self.ways())] {
+        for (title, entries) in [("Move", self.moves_here()), ("Go", self.ways())] {
             if !entries.is_empty() {
                 let title = title.to_owned();
                 all.push(Section { title, entries });
@@ -316,16 +317,16 @@ impl App {
         let keys = &self.keys();
         match &self.talk {
             None if overview.has_open_talk() && !self.is_on_the_board() => {
-                vec![acts(keys, KeyAction::Talk, "go on talking")]
+                vec![acts(keys, KeyAction::Talk, "Go on talking")]
             }
             Some(talk) if talk.is_open() => {
                 let decided = if self.is_decided(overview) {
-                    "it is not decided"
+                    "It is not decided"
                 } else {
-                    "it is decided"
+                    "It is decided"
                 };
                 vec![
-                    acts(keys, KeyAction::Talk, "type to the agent"),
+                    acts(keys, KeyAction::Talk, "Type to the agent"),
                     acts(keys, KeyAction::Decided, decided),
                     acts(keys, KeyAction::Finish, END),
                 ]
@@ -339,7 +340,7 @@ impl App {
         let keys = &self.keys();
         let mut entries = Vec::new();
         if task.note.is_some() {
-            let opens = "open an issue from the note";
+            let opens = "Open an issue from the note";
             entries.push(acts(keys, KeyAction::IssueFromNote, opens));
         }
         entries
@@ -351,8 +352,8 @@ impl App {
         if let Some(talk) = &self.talk {
             let part = talk.part(self.layout);
             let verb = match self.layout {
-                Layout::Columns => "scroll the",
-                Layout::List => "show the",
+                Layout::Columns => "Scroll the",
+                Layout::List => "Show the",
             };
             let other = format!("{verb} {}", part.other().name());
             let mut entries = scrolls(keys, part.name());
@@ -363,21 +364,21 @@ impl App {
             Some(details) => moves_of(details, keys),
             None if self.chosen().is_none() => Vec::new(),
             None if self.closed.is_some() => {
-                let mut entries = moves_with(keys, STEPS, "task");
-                entries.extend(moves_with(keys, ENDS, "first, last task"));
-                entries.extend(moves_with(keys, HALVES, "by half of the list"));
+                let mut entries = moves_with(keys, STEPS, "Task");
+                entries.extend(moves_with(keys, ENDS, "First, last task"));
+                entries.extend(moves_with(keys, HALVES, "By half of the list"));
                 entries
             }
             None => {
                 let sides = [KeyAction::Left, KeyAction::Right];
                 let mut entries = match self.layout {
-                    Layout::Columns => moves_with(keys, sides, "column"),
+                    Layout::Columns => moves_with(keys, sides, "Column"),
                     Layout::List => Vec::new(),
                 };
-                entries.extend(moves_with(keys, STEPS, "card"));
-                entries.extend(moves_with(keys, ENDS, "first, last card"));
+                entries.extend(moves_with(keys, STEPS, "Card"));
+                entries.extend(moves_with(keys, ENDS, "First, last card"));
                 entries.extend(moves_with(keys, HALVES, "3 cards down, up"));
-                entries.push(moves("0-9", "a task by its number"));
+                entries.push(moves("0-9", "A task by its number"));
                 entries
             }
         }
@@ -388,77 +389,77 @@ impl App {
         let keys = &self.keys();
         let mut all = Vec::new();
         if let Some(talk) = &self.talk {
-            all.push(acts(keys, KeyAction::Back, "back to the details"));
+            all.push(acts(keys, KeyAction::Back, "Back to the details"));
             if talk.is_open() {
-                all.push(does("ctrl+g", control('g'), "send ctrl+g, and type"));
+                all.push(does("ctrl+g", control('g'), "Send ctrl+g, and type"));
             }
-            all.push(acts(keys, KeyAction::New, "new task"));
-            all.push(acts(keys, KeyAction::Command, "type a command"));
+            all.push(acts(keys, KeyAction::New, "New task"));
+            all.push(acts(keys, KeyAction::Command, "Type a command"));
             all.push(explains(keys));
             all.push(leaves());
             return all;
         }
         let searched = if let Some(details) = &self.details {
             let back = match (details.pane, details.came_from()) {
-                (Pane::Text, _) => "back to the list".to_owned(),
-                (Pane::List, Some(task)) => format!("back to task {task}"),
+                (Pane::Text, _) => "Back to the list".to_owned(),
+                (Pane::List, Some(task)) => format!("Back to task {task}"),
                 (Pane::List, None) if self.closed.is_some() => {
-                    "back to the closed tasks".to_owned()
+                    "Back to the closed tasks".to_owned()
                 }
-                (Pane::List, None) => "back to the board".to_owned(),
+                (Pane::List, None) => "Back to the board".to_owned(),
             };
             all.push(acts(keys, KeyAction::Back, back));
             details.search.is_some()
         } else {
             if self.closed.is_some() {
-                all.push(acts(keys, KeyAction::Back, "back to the board"));
+                all.push(acts(keys, KeyAction::Back, "Back to the board"));
             }
             self.search.is_some()
         };
         if self.is_on_the_board() {
-            let talks = "talk to an agent or a lead";
+            let talks = "Talk to an agent or a lead";
             all.push(acts(keys, KeyAction::Talk, talks));
             let talks = self.talks_without_asking().into_iter();
             all.extend(talks.map(|(action, whom)| acts(keys, action, whom)));
         }
         let in_closed = self.closed.is_some() && self.details.is_none();
         if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
-            all.push(acts(keys, KeyAction::NextNeeding, "next that needs you"));
-            all.push(acts(keys, KeyAction::PreviousNeeding, "the one before"));
+            all.push(acts(keys, KeyAction::NextNeeding, "Next that needs you"));
+            all.push(acts(keys, KeyAction::PreviousNeeding, "The one before"));
         }
         if searched {
-            all.push(acts(keys, KeyAction::NextMatch, "next match"));
-            all.push(acts(keys, KeyAction::PreviousMatch, "previous match"));
-            all.push(does("esc", KeyCode::Esc, "end the search"));
+            all.push(acts(keys, KeyAction::NextMatch, "Next match"));
+            all.push(acts(keys, KeyAction::PreviousMatch, "Previous match"));
+            all.push(does("esc", KeyCode::Esc, "End the search"));
         }
         // They can have the same key, which is that of the search then.
         let mut of_new = keys.of(KeyAction::New).iter();
         if !searched || !of_new.any(|key| keys.of(KeyAction::NextMatch).contains(key)) {
-            all.push(acts(keys, KeyAction::New, "new task"));
+            all.push(acts(keys, KeyAction::New, "New task"));
         }
         let find = if self.details.is_some() {
-            "find in the text"
+            "Find in the text"
         } else {
-            "find a task"
+            "Find a task"
         };
         all.push(acts(keys, KeyAction::Find, find));
-        all.push(acts(keys, KeyAction::Command, "type a command"));
+        all.push(acts(keys, KeyAction::Command, "Type a command"));
         all.push(explains(keys));
         if self.is_on_the_board() {
-            all.push(acts(keys, KeyAction::Closed, "closed tasks"));
+            all.push(acts(keys, KeyAction::Closed, "Closed tasks"));
             if self.space_with_issues().live.issues().is_some() {
-                let waiting = "issues waiting for you";
+                let waiting = "Issues waiting for you";
                 all.push(acts(keys, KeyAction::WaitingIssues, waiting));
-                all.push(acts(keys, KeyAction::ReadIssues, "read the issues now"));
+                all.push(acts(keys, KeyAction::ReadIssues, "Read the issues now"));
             }
-            all.push(acts(keys, KeyAction::Projects, "projects"));
+            all.push(acts(keys, KeyAction::Projects, "Projects"));
             if self.layout == Layout::List || self.chosen().is_none() {
-                all.push(acts(keys, KeyAction::Left, "projects too"));
+                all.push(acts(keys, KeyAction::Left, "Projects too"));
             }
-            all.push(acts(keys, KeyAction::SwitchList, "hide or show the list"));
-            all.extend(moves_with(keys, NEAR_PROJECTS, "next, previous project"));
+            all.push(acts(keys, KeyAction::SwitchList, "Hide or show the list"));
+            all.extend(moves_with(keys, NEAR_PROJECTS, "Next, previous project"));
             if self.keyboard == Keyboard::Exact {
-                all.push(moves("ctrl+1-9", "a project by its number"));
+                all.push(moves("ctrl+1-9", "A project by its number"));
             }
             all.push(shows_usage(keys));
             all.push(leaves_twice(keys));
@@ -523,22 +524,22 @@ impl App {
 
 fn moves_of(details: &Details, keys: &Keys) -> Vec<Entry> {
     let (steps, side, name) = match details.pane {
-        Pane::List => ("reason, file, log", KeyAction::Right, "to the text"),
-        Pane::Text => ("scroll", KeyAction::Left, "to the list"),
+        Pane::List => ("Reason, file, log", KeyAction::Right, "To the text"),
+        Pane::Text => ("Scroll", KeyAction::Left, "To the list"),
     };
     let mut all = moves_with(keys, STEPS, steps);
     all.push(acts(keys, side, name));
     // It is known with a key. Without one, nothing else goes on to a task of the list.
     if keys.of(KeyAction::Open).is_empty() {
-        all.push(acts(keys, KeyAction::Open, "open it, or go on"));
+        all.push(acts(keys, KeyAction::Open, "Open it, or go on"));
     }
-    all.extend(moves_with(keys, ENDS, "first, last"));
-    all.extend(moves_with(keys, HALVES, "scroll the text"));
+    all.extend(moves_with(keys, ENDS, "First, last"));
+    all.extend(moves_with(keys, HALVES, "Scroll the text"));
     if details.has_other_stream() {
         let other = if details.shows_stderr() {
-            "the standard output"
+            "The standard output"
         } else {
-            "the standard error"
+            "The standard error"
         };
         all.push(acts(keys, KeyAction::OtherOutput, other));
     }
@@ -576,11 +577,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let mut ui = ui.within(frame);
     ui.fill(frame, Hue::Panel);
     let edge = (&THIN, theme.edge(Hue::Yellow));
-    let mut inside = ui.titled(frame, edge, ("what you can do here", Hue::Yellow));
+    let mut inside = ui.titled(frame, edge, ("What you can do here", Hue::Yellow));
     ui.hits
         .extend([(screen, Does::Close), (frame, Does::Nothing)]);
     let last = inside.take_bottom(1);
-    let hint = "press a key, or ↑ ↓ and enter    esc  close";
+    let hint = "Press a key, or ↑ ↓ and enter    esc  Close";
     ui.canvas.put(last.x + 2, last.y, hint, theme.fg(Hue::Dim));
     inside.take_bottom(1);
     let column_width = width.saturating_sub(4) / count;
@@ -841,7 +842,7 @@ pub(crate) mod tests {
             let mut app = app(Scheme::Plain, vec![talks]);
             press(&mut app, KeyCode::Enter);
             let entries = app.sections().into_iter().flat_map(|it| it.entries);
-            let opens = entries.filter(|it| it.label == "i" && it.name == "go on talking");
+            let opens = entries.filter(|it| it.label == "i" && it.name == "Go on talking");
             assert_eq!(opens.count(), expected, "{interactive}");
         }
     }
@@ -958,7 +959,7 @@ pub(crate) mod tests {
     #[test]
     fn a_task_that_never_ran_is_cancelled_and_one_that_waits_to_run_again_is_dropped() {
         for state in [TaskState::Waiting, TaskState::Queued] {
-            for (runs, expected) in [(1, "cancel"), (2, "drop")] {
+            for (runs, expected) in [(1, "Cancel"), (2, "Drop")] {
                 let waits = Task {
                     runs,
                     ..task(1, state, "why", 1)
@@ -1042,7 +1043,7 @@ pub(crate) mod tests {
             let mut app = board(TaskState::Failed, size);
             let before = seen(&mut app, size);
             type_keys(&mut app, " ");
-            assert!(seen(&mut app, size).contains("what you can do here"));
+            assert!(seen(&mut app, size).contains("What you can do here"));
             match way_out {
                 "esc" => press(&mut app, KeyCode::Esc),
                 "space" => type_keys(&mut app, " "),
@@ -1074,7 +1075,7 @@ pub(crate) mod tests {
             let shown = text(&render(&mut app, 120, height));
             let hint = shown
                 .lines()
-                .position(|row| row.contains("press a key, or"));
+                .position(|row| row.contains("Press a key, or"));
             let hint = u16::try_from(hint.unwrap()).unwrap();
             for key in app.choices() {
                 match app.hits.place(&Does::Entry(key)) {

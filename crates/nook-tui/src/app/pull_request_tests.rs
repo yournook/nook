@@ -110,7 +110,7 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
 fn shows(app: &mut App, seconds: u64, needle: &str, size: (u16, u16)) -> bool {
     let at = now() + Duration::from_secs(seconds);
     let screen = text(render_at(app, at, size).backend().buffer());
-    screen.contains(needle)
+    screen.to_lowercase().contains(&needle.to_lowercase())
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn a_card_says_that_the_agent_is_quiet_after_a_minute_until_it_prints_again() {
         });
         from_daemon(&mut app, Update::Message(printed));
         assert!(!shows(&mut app, 240, "quiet", size));
-        assert!(shows(&mut app, 240, "the agent works", size));
+        assert!(shows(&mut app, 240, "The agent works", size));
     }
 }
 
@@ -160,7 +160,7 @@ fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
     assert_eq!(ids(&board, Group::Working), Vec::<u64>::new());
     assert_eq!(app.spaces.shown().selected, TaskId::new(2));
     for size in [(80, 24), (120, 34)] {
-        assert!(shows(&mut app, 0, "waits for you", size));
+        assert!(shows(&mut app, 0, "Waits for you", size));
         assert!(shows(&mut app, 0, "3 need you", size));
         assert!(
             shows(&mut app, 0, "1 of 4 running", size),
@@ -174,7 +174,7 @@ fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
     assert_eq!(ids(&board, Group::NeedsYou), [1, 3]);
     assert_eq!(ids(&board, Group::Working), [2]);
     assert!(!shows(&mut app, 0, "waits for you", (120, 34)));
-    assert!(shows(&mut app, 0, "talking with you", (120, 34)));
+    assert!(shows(&mut app, 0, "Talking with you", (120, 34)));
 }
 
 #[test]

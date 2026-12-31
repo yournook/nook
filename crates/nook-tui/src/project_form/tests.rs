@@ -718,7 +718,7 @@ fn a_project_that_is_added_shows_its_board_with_the_keys_and_says_to_review_nook
     assert_eq!(
         said(&app),
         "Added shop. Review nook.toml and commit it to the default branch. \
-         Nook reads it only from there."
+         nook reads it only from there."
     );
     assert_eq!(app.to_follow.len(), 1, "its board is followed");
     assert_eq!(app.to_follow[0].project, name("shop"));

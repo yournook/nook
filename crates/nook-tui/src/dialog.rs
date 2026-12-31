@@ -80,7 +80,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         status: Status::of(overview, details, &space.looked, now, keys),
         status_hue: hue,
         next: (others_wait && overview.state != TaskState::NeedsReview)
-            .then(|| Button::of(keys, KeyAction::NextNeeding, "next task")),
+            .then(|| Button::of(keys, KeyAction::NextNeeding, "Next task")),
     };
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
@@ -262,24 +262,24 @@ fn keys_of(
 ) -> (Vec<Button>, String) {
     use KeyAction::{Down, First, HalfDown, HalfUp, Last, Up};
     let steps = |does| moving(keys, [Down, Up], does);
-    let half = || moving(keys, [HalfDown, HalfUp], "scroll");
+    let half = || moving(keys, [HalfDown, HalfUp], "Scroll");
     let moves = match details.pane {
-        Pane::List if details.has_reasons() => [steps("reason"), half()],
-        Pane::List => [steps("move"), half()],
-        Pane::Text => [steps("scroll"), moving(keys, [First, Last], "first, last")],
+        Pane::List if details.has_reasons() => [steps("Reason"), half()],
+        Pane::List => [steps("Move"), half()],
+        Pane::Text => [steps("Scroll"), moving(keys, [First, Last], "First, last")],
     };
     let moves = with_find(keys, &moves);
     let is_last = details.pane == Pane::List && details.came_from().is_none();
-    let close = if is_last { "close" } else { "back" };
+    let close = if is_last { "Close" } else { "Back" };
     let mut all = vec![
-        Button::of(keys, KeyAction::Menu, "more"),
+        Button::of(keys, KeyAction::Menu, "More"),
         Button::of(keys, KeyAction::Back, close),
     ];
     if details.search.is_some() {
-        all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
+        all.push(Button::of(keys, KeyAction::NextMatch, "Next match"));
     }
     if others_wait {
-        all.push(Button::of(keys, KeyAction::NextNeeding, "next"));
+        all.push(Button::of(keys, KeyAction::NextNeeding, "Next"));
     }
     // What gives the task up is the last one.
     let gives_up = |button: &Button| button.press() == Press::Do(KeyAction::Drop);
@@ -296,7 +296,7 @@ fn keys_of(
     if has_page {
         all.push(Button::of(keys, KeyAction::Page, "GitHub"));
     }
-    all.push(Button::of(keys, KeyAction::Asked, "task"));
+    all.push(Button::of(keys, KeyAction::Asked, "Task"));
     all.extend(last);
     (all, moves)
 }
@@ -351,7 +351,7 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
         .map_or(String::new(), |run| format!("run {run} · "));
     let project =
         { head.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
-    let right = format!(" task {} · {project}{run}{age} ", overview.id);
+    let right = format!(" Task {} · {project}{run}{age} ", overview.id);
     // The title keeps ten columns, and the line of the frame is seen around the rest.
     if row.width >= columns(&right) + 15 {
         row.take_right(1);
@@ -427,7 +427,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
     let theme = ui.theme();
     let border = pane_border(theme, details.pane == Pane::List, hue);
     ui.hits.push((area, Does::Pane(Pane::List)));
-    let inside = ui.titled(area, (&THIN, border), ("task", hue));
+    let inside = ui.titled(area, (&THIN, border), ("Task", hue));
     let height = usize::from(inside.height);
     let room = usize::from(inside.width).saturating_sub(2);
     if height == 0 || room < 4 {
@@ -573,7 +573,7 @@ fn draw_next(
             ui.put_next(&mut row, key, theme.bold(Hue::Yellow));
             row.take_left(1);
         }
-        ui.put_next(&mut row, "next", theme.fg(Hue::Dim));
+        ui.put_next(&mut row, "Next", theme.fg(Hue::Dim));
         row.take_left(1);
         ui.put_next(&mut row, "●", theme.fg(Hue::Yellow));
         row.take_left(1);
@@ -587,7 +587,7 @@ fn draw_next(
             ui.put_next(&mut row, &about, theme.fg(Hue::Text));
         }
     } else if let Some(then) = then {
-        ui.put_next(&mut row, "all looked at", theme.fg(Hue::Dim));
+        ui.put_next(&mut row, "All looked at", theme.fg(Hue::Dim));
         if then.fits(row.width.saturating_sub(2)) {
             row.take_left(2);
             then.keys(ui, &mut row);

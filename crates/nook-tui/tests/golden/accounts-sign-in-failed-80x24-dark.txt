@@ -1,5 +1,5 @@
- app  ? help                                         6 need you  4 of 4 running
-╭─ sign in to private ───────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                         6 need you  4 of 4 running
+╭─ Sign in to private ───────────────────────────────────────────────────── ✕ ─╮
 │The code is not valid.                                                        │
 │                                                                              │
 │                                                                              │
@@ -17,11 +17,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│claude auth login ended with exit status 1, so there is no new account.       │
-│ esc back                                                                     │
+│No account was added: `claude auth login` exited with code 1                  │
+│ esc Back                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve             claude default  ! limit 3h41m
+  space More   enter Open   a Approve             claude default  ! limit 3h41m
 --- looks
 efffeglggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeididdddidddiececcececcccccce
 aaebbbbebbebbebbbbbbbeaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaghgaa
@@ -42,7 +42,7 @@ a..............................................................................a
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
-ajjjjjjejjjjejjjjjejjjjjejjjjejjjjejjjjjjejjejjejjjjjejjejjejjjejjjjjjjjeeeeeeea
+ajjejjjjjjjejjjejjjjjjejjjjjjjejjjjejjjjjjejjjjjjejjjjejjjjejeeeeeeeeeeeeeeeeeea
 aglllggggggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................

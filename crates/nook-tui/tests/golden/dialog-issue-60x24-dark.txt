@@ -1,9 +1,9 @@
  a╭─ Open an issue from the note of task 11? ──────── ✕ ─╮g
- ┏│ in        yournook/app                               │┓
+ ┏│ In        yournook/app                               │┓
  ┃│ Anyone who can read yournook/app can read it. Enter  │┃
  ┃│ sends it.                                            │┃
  ┃│                                                      │┃
- ┃│ title    A retry can hang in the mailer              │┃
+ ┃│ Title    A retry can hang in the mailer              │┃
  ┃│                                                      │┃
  ┃│ The text, as it is sent. ↑ ↓ go through all of it.   │┃
  ┃│  A retry can hang in the mailer                      │┃
@@ -19,9 +19,9 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter open issue   esc cancel   tab next            │┃
+ ┃│  enter Open issue   esc Cancel   tab Next            │┃
  ┗╰──────────────────────────────────────────────────────╯┛
-  space more   enter open   a approve   i talk…   r reject
+  space More   enter Open   a Approve   i Talk…   r Reject
 --- looks
 iaeelfffflfflffffflfffflffflfffflfflfffflfffleeeeeeeemnmeegi
 .oelllllllllllllllllllllllllllllllllllllllllllllllllllllleo.

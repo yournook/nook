@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  every check passed                                 tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed                                 tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
+ ┃│ Commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
+ ┃│ Changes  1 file                                                          │┃
  ┃│   src/mailer.rs                                                   +12 -5 │┃
- ┃│ made by the setup                                                        │┃
- ┃│ ▸ left out of the change                                               3 │┃
+ ┃│ Made by the setup                                                        │┃
+ ┃│ ▸ Left out of the change                                               3 │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
- ┃╭─ what the setup made and Git does not ignore ────────────────────────────╮┃
+ ┃╭─ What the setup made and Git does not ignore ────────────────────────────╮┃
  ┃│ /mailer.egg-info/                                                        │┃
- ┃│   left out, except for files that change later                           │┃
+ ┃│   Left out, except for files that change later                           │┃
  ┃│ /node_modules/                                                           │┃
- ┃│   left out, with everything that changes in it                           │┃
+ ┃│   Left out, with everything that changes in it                           │┃
  ┃│ /odd\u{1b}[31mname                                                       │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 8 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space More   q Close   tab Next   p Pull request   i Talk   t Resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.jjjjjj.iiiiiiiiiiiiiii.gggg.gg.g.gg.irtrirsrii.

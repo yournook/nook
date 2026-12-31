@@ -1,5 +1,5 @@
- app  ? help                     1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
+ app  ? Help                     1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━ Task 21 · 50m ━ ? ━ ✕ ━┓
  ┃╭─ Give task 21 more time? ──────────────────────── ✕ ─╮┃
  ┃│ Task number 21                                       │┃
  ┃│                                                      │┃
@@ -12,16 +12,16 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┃│  enter recheck   esc cancel   ctrl+j new line        │┃
+ ┃│  enter Recheck   esc Cancel   ctrl+j New line        │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space more   q close   i talk           ┃
+ ┃  Then  f Fix   space More   q Close   i Talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
+  space More   enter Open   f Fix   i Talk…   t Resume
 --- looks
 kbbbkldlcccclkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.tttttt.tt.sssssss.gggg.gg.g.ggg.sqwqsqrqss.

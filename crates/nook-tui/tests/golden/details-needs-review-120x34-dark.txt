@@ -1,37 +1,37 @@
- app  ? help                                                                                 4 need you  3 of 4 running
+ app  ? Help                                                                                 4 need you  3 of 4 running
                      │
-  Pr┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  4 reasons, 3 not looked at                                                                      ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ tests/login.rs ────────────────────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ protected file changed: The tests are protected             │┃  │
+  Pr┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  4 reasons, 3 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ tests/login.rs ────────────────────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ Protected file changed: The tests are protected             │┃  │
     ┃│   Task number 18                    claude │ │ file tests/login.rs                                         │┃──╯
-    ┃│ look at  ━━──────  1 of 4                  │ │ @@ -1,3 +1,3 @@ fn a                                        │┃
-    ┃│ ▸ protected file changed  The tests are p… │ │  a line                                                     │┃
+    ┃│ Look at  ━━──────  1 of 4                  │ │ @@ -1,3 +1,3 @@ fn a                                        │┃
+    ┃│ ▸ Protected file changed  The tests are p… │ │  a line                                                     │┃
     ┃│   tests/login.rs                           │ │ -the old line                                               │┃
-    ┃│ ● high risk  Signing in                    │ │ +the new line                                               │┃
+    ┃│ ● High risk  Signing in                    │ │ +the new line                                               │┃
     ┃│   …ver/src/authentication/session/login.rs │ │                                                             │┃
-    ┃│ ● gate not passed  lint: exit code 1       │ │                                                             │┃
+    ┃│ ● Gate not passed  lint: exit code 1       │ │                                                             │┃
     ┃│   lint                                     │ │                                                             │┃
-    ┃│ ● no gate  The task has no gate            │ │                                                             │┃
-    ┃│ risk  high                                 │ │                                                             │┃
-    ┃│   Signing in                          high │ │                                                             │┃
-    ┃│   Pictures are seen by users        medium │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ ● No gate  The task has no gate            │ │                                                             │┃
+    ┃│ Risk  high                                 │ │                                                             │┃
+    ┃│   Signing in                          High │ │                                                             │┃
+    ┃│   Pictures are seen by users        Medium │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
-    ┃│ commits  2                                 │ │                                                             │┃
+    ┃│ Commits  2                                 │ │                                                             │┃
     ┃│   ccccccc Add the rate limit               │ │                                                             │┃
     ┃│   ccccccc Fix the test                     │ │                                                             │┃
-    ┃│ changes  3 files                           │ │                                                             │┃
-    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─ next ● high risk  …er/src/authentication/session/login.rs ─╯┃
-    ┃  then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃
+    ┃│ Changes  3 files                           │ │                                                             │┃
+    ┃╰───────────────────────────────── ↓ 5 more ─╯ ╰─ Next ● High risk  …er/src/authentication/session/login.rs ─╯┃
+    ┃  Then  a Approve all 4    r Reject   or   i Talk to the agent                                                ┃
     ┃        3 not looked at yet                                                                                   ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   t Resume   c Recheck   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 wfffwxhxggggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywtwttwtwtttttttw
 .....................b..................................................................................................

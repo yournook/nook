@@ -1,8 +1,8 @@
- app  ? help                                         6 need you  4 of 4 running
- ? 3 issues wait for you                                                A look
+ app  ? Help                                         6 need you  4 of 4 running
+ ? 3 issues wait for you                                                A Look
  Needs you 6
- ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
-  ╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
+ ▌? 18 ─ Sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
+  ╭─ Issue #53 ────────────────────────────────────────────────────────── ✕ ─╮m
   │ mallory wrote it, and is no member of the repository.                    │h
   │ An agent would do what this text says, on your computer.                 │h
   │                                                                          │m
@@ -16,12 +16,12 @@
   │ https://github.com/yournook/app/issues/53                                │m
  R│                                                                          │
   │                                                                          │h
-  │  a agree   O on GitHub   esc leave it out                                │d
+  │  a Agree   O On GitHub   esc Leave it out                                │d
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooskskkkkskkksoeoeeoeoeeeeeeeo
 .t.t.tttttt.tttt.ttt.ttt...............................................qwqqqqqq.

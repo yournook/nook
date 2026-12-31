@@ -1,27 +1,27 @@
- app  ? help                                  nothing needs you  0 of 4 running
- ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                next: the agent, by itself ┃
- ┃ ✗ failed  test: exit code 1 · retry in 40s                                 ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 20s ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ · You ─ · PR                Next: the agent, by itself ┃
+ ┃ ✗ Failed  test: exit code 1 · retry in 40s                                 ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│ ▸ Keep ties in the order of their names.                          claude │┃
- ┃│ why it stopped                                                           │┃
+ ┃│ Why it stopped                                                           │┃
  ┃│   test: exit code 1                                                      │┃
- ┃│ gates                                                                    │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✗ test  exit code 1                                               2.3s │┃
- ┃│ more                                                                     │┃
+ ┃│ More                                                                     │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ from the user, for the next run                                          │┃
+ ┃╭─ What was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ From the user, for the next run                                          │┃
  ┃│ Keep ties in the order of their names.                                   │┃
  ┃│ The test has an example.                                                 │┃
  ┃│                                                                          │┃
  ┃│ Sort the search results                                                  │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   f fix   i talk   t resume   T retry   E add        ┃
+ ┃  space More   q Close   f Fix   i Talk   t Resume   T Retry   E Add        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 kaaaklclbbbblkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiiiiiiikiiiiikiiikkikiikikiiiiiiik
 .pp.q..qqqq.qqq.qqqqqq.qqqqqqq.pppppppppppppppppppppppp.ffff.f.f.fff.pnsnpnonpp.

@@ -163,7 +163,7 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     );
     let mut failed = with(two.clone(), "ujj\nprivate\n");
     let number = sign_in_says(&mut failed, size, "The code is not valid.\r\n");
-    let why = "claude auth login ended with exit status 1, so there is no new account.";
+    let why = "no account was added: `claude auth login` exited with code 1";
     let what = What::Lost(why.to_owned());
     failed.sign_in_said(SessionUpdate { number, what });
     vec![

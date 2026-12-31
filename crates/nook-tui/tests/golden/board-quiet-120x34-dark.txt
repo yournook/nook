@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         3   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 21 ──── 21m ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 10m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸3  ·1  ✓2   ││ Update the ch… │ │ Rework the set… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ quiet 4m        │ ┃ waits for you           ┃ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ┗ ?agent ·gates ·you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Waits for a s… │ │ Quiet 4m        │ ┃ Waits for you           ┃ │ Every check passed         │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ?Agent ·Gates ·You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Sort the searc… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Replace the ha… │ │ Fix the crash when the… │
-                     │                   │ quiet 1m        │ │ the task changed nothi… │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                   │ Quiet 1m        │ │ The task changed nothi… │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                                       ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                                       │ Delete accounts never … │
-                     │                                       │ high risk: deletes data │
-                     │                                       ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                                       │ High risk: deletes data │
+                     │                                       ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
                      │                                       │ Export the customer li… │
                      │                                       │ test: exit code 101     │
-                     │                                       ╰ ✓agent ✗gates ?you ·PR ─╯
+                     │                                       ╰ ✓Agent ✗Gates ?You ·PR ─╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 pqqqprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

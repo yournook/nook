@@ -1,27 +1,27 @@
- app  ? help                     5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
+ app  ? Help                     5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never co… ━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ✓ PR           m merges it ┃
+ ┃ ✓ Ready  PR #40 ✓ ready to merge        tab Next task  ┃
  ┃╭─ Merge pull request #40? ──────────────────────── ✕ ─╮┃
  ┃│ Use the new logger in the mailer                     │┃
  ┃│                                                      │┃
- ┃│ into    main of yournook/app                         │┃
- ┃│ commit  c0de                                         │┃
- ┃│ checks  ✓ 3 checks passed                            │┃
- ┃│ review  approved by mika                             │┃
- ┃│ how     squash                                       │┃
+ ┃│ Into    main of yournook/app                         │┃
+ ┃│ Commit  c0de                                         │┃
+ ┃│ Checks  ✓ 3 checks passed                            │┃
+ ┃│ Review  Approved by mika                             │┃
+ ┃│ How     squash                                       │┃
  ┃│                                                      │┃
  ┃│ A merge cannot be undone.                            │┃
- ┃│ Nook then closes task 12. It removes the worktree    │┃
+ ┃│ nook then closes task 12. It removes the worktree    │┃
  ┃│ and deletes the branch here. The logs are kept.      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter merge   esc cancel                            │┃
+ ┃│  enter Merge   esc Cancel                            │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
+ ┃  space More   q Close   tab Next   m Merge   i Talk    ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
+  space More   enter Open   m Merge   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .ff.g..gggggg.gggggggg.ggggg.ggg.ff.eeee.ee.e.ee.fsusfstsff.

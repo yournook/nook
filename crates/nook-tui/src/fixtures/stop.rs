@@ -80,7 +80,7 @@ fn row_with(app: &mut App, needle: &str) -> String {
 fn a_long_reason_leaves_room_for_the_keys_and_a_lost_connection_matters_more() {
     let mut app = stopped(Scheme::Plain, (80, 24));
     press_keys(&mut app, "\u{10}2\n");
-    let row = row_with(&mut app, "Nook stopped the project: while task 3");
+    let row = row_with(&mut app, "nook stopped the project: while task 3");
     let keys = " ctrl+p and then s starts it again.";
     assert!(row.ends_with(keys), "{row}");
     press_keys(&mut app, "\u{10}");

@@ -30,7 +30,7 @@ fn open_with(app: &mut App, places: &[&str]) -> String {
 #[test]
 fn the_details_name_what_nook_keeps_as_long_as_it_is_there() {
     let mut app = app(Scheme::Plain, like_the_design().0);
-    let title = "taken out of the worktree and kept";
+    let title = "Taken out of the worktree and kept";
     let before = open_with(&mut app, &[]);
     assert!(!before.contains(title), "{before}");
 
@@ -51,7 +51,7 @@ fn what_nook_keeps_is_shown_with_each_place_and_what_to_do() {
     // It is right below what was asked.
     press_keys(&mut app, "j");
     let screen = text(&render(&mut app, SIZE.0, SIZE.1));
-    let title = "what Nook took out of the worktree and kept";
+    let title = "What nook took out of the worktree and kept";
     for says in [title, "/t/7.kept/1", ".kept/2", "Nook never does."] {
         assert!(screen.contains(says), "{says}: {screen}");
     }

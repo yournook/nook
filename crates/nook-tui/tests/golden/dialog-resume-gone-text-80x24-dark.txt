@@ -16,12 +16,12 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
+ ┃│ Agent    claude   codex   tests                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
+ ┃│  enter Retry   esc Cancel   ctrl+j New line  tab Next                    │┃
  ┗╰──────────────────────────────────────────────────────────────────────────╯┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 iaddleeeeeleeeeleeeldddddddddddddddddddddddddddddddddddddddddddddddddddddnonddgi
 .pdlmmmmlmmmmmmlmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.

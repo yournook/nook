@@ -1,11 +1,11 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  Needs you 2
   ╭─ The new task starts after ────────────────────────────────────────── ✕ ─╮s
-  │ find  login                                                              │m
+  │ Find  login                                                              │m
  W│                                                                          │
- ▌│ [ ]    5 Describe the login                                 queued       │m
- Q│ [ ]    4 Test the login page                                waiting      │
-  │ [ ]    2 Add a login page                                   running      │r
+ ▌│ [ ]    5 Describe the login                                 Queued       │m
+ Q│ [ ]    4 Test the login page                                Waiting      │
+  │ [ ]    2 Add a login page                                   Running      │r
   │                                                                          │m
   │                                                                          │m
   │                                                                          │
@@ -17,11 +17,11 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │  enter done   space choose   esc back   ↑ ↓  move   0 chosen             │
+  │  enter Done   space Choose   esc Back   ↑ ↓  Move   0 chosen             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 lmmmlnsnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .qqqqq.qqq.e....................................................................

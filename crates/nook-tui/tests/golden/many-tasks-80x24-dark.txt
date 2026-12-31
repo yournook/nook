@@ -1,27 +1,27 @@
- app  ? help                                        16 need you  8 of 4 running
+ app  ? Help                                        16 need you  8 of 4 running
  Needs you 16
-  ✗ 40  Task number 40                    because of the test                1h
-  ✗ 35  Task number 35                    because of the test               56m
-  ✗ 30  Task number 30                    because of the test               48m
-  ✗ 25  Task number 25                    because of the test               40m
-  ✗ 20  Task number 20                    because of the test               32m
-  ✗ 15  Task number 15                    because of the test               24m
-  ✗ 10  Task number 10                    because of the test               16m
- ▌✗  5  Task number 5                     because of the test                8m
-  ! 39  Task number 39                    because of the test                1h
-  ! 34  Task number 34                    because of the test               54m
-  ! 29  Task number 29                    because of the test               46m
-  ! 24  Task number 24                    because of the test               38m
-  ! 19  Task number 19                    because of the test               30m
-  ! 14  Task number 14                    because of the test               22m
-  !  9  Task number 9                     because of the test               14m
-  !  4  Task number 4                     because of the test                6m
+  ✗ 40  Task number 40                    Because of the test                1h
+  ✗ 35  Task number 35                    Because of the test               56m
+  ✗ 30  Task number 30                    Because of the test               48m
+  ✗ 25  Task number 25                    Because of the test               40m
+  ✗ 20  Task number 20                    Because of the test               32m
+  ✗ 15  Task number 15                    Because of the test               24m
+  ✗ 10  Task number 10                    Because of the test               16m
+ ▌✗  5  Task number 5                     Because of the test                8m
+  ! 39  Task number 39                    Because of the test                1h
+  ! 34  Task number 34                    Because of the test               54m
+  ! 29  Task number 29                    Because of the test               46m
+  ! 24  Task number 24                    Because of the test               38m
+  ! 19  Task number 19                    Because of the test               30m
+  ! 14  Task number 14                    Because of the test               22m
+  !  9  Task number 9                     Because of the test               14m
+  !  4  Task number 4                     Because of the test                6m
  Working 8
-  ⠋ 36  Task number 36                    the agent works                   58m
-  ⠋ 31  Task number 31                    the agent works                   50m
+  ⠋ 36  Task number 36                    The agent works                   58m
+  ⠋ 31  Task number 31                    The agent works                   50m
  ↓ 22 more
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ghhhgiqiiiiiiggggggggggggggggggggggggggggggggggggggkffkffffkfffkgdgddgdgdddddddg
 .ppppp.ppp.cc...................................................................

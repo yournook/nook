@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
-  ? 16│ Claude Code                                      updated 0s ago │1… 50m
-  ? 14│   ● default  ! limit until 11:41  week   61% 1d8h               │    1h
+  ? 16│ Claude Code                                      Updated 0s ago │1… 50m
+  ? 14│   ● default  ! Limit until 11:41  Week   61% 1d8h               │    1h
   ? 12│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │    2h
-  ✗ 17│       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │   25m
-  ! 15│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │    1h
- Worki│       credits          off                                      │
-  ⠋ 22│ ›  work      ! left over                                        │    0s
-  ⠋ 21│     + add an account                                            │   21m
+  ✗ 17│       Week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │   25m
+  ! 15│       Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │    1h
+ Worki│       Credits          Off                                      │
+  ⠋ 22│ ›  work      ! Left over                                        │    0s
+  ⠋ 21│     + Add an account                                            │   21m
   ⠋ 20│                                                                 │    8m
-  ⠋ 19│ Codex                                            updated 0s ago │    1m
- Queue│   ● default  5h   30% 2h10m     week   12% 4d3h                 │
-  · 23│     + add an account                                            │    1m
+  ⠋ 19│ Codex                                            Updated 0s ago │    1m
+ Queue│   ● default  5h   30% 2h10m     Week   12% 4d3h                 │
+  · 23│     + Add an account                                            │    1m
  Ready│ No agent of Claude Code can work until 11:41.                   │
   ✓ 11│                                                                 │    5h
   ✓ 10│ Adding or removing work did not come to its end, so no agent    │    1d
       │ uses it. D deletes what is left.                                │
       │                                                                 │
-      │  D delete   r ask again   esc close                             │
-      ╰──────────────────────────────────── a larger window shows more ─╯
+      │  D Delete   r Ask again   esc Close                             │
+      ╰──────────────────────────────────── A larger window shows more ─╯
 
-  space more   enter open   a approve   r reject    claude  ! limit until 11:41
+  space More   enter Open   a Approve   r Reject    claude  ! limit until 11:41
 --- looks
 nooonpyppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .uuuuu.uuu.f....................................................................

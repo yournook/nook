@@ -1,9 +1,9 @@
- app  ? help                                                                                 5 need you  5 of 4 running
+ app  ? Help                                                                                 5 need you  5 of 4 running
                      │
-  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ? undecided  your turn, 3 files changed                                              ctrl+g a it is decided  ┃ ─╮
-▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far  3 files ────────────────────────╮┃… │
+  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
+    ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                                                             Next: the gates ┃──
+▌ 1 ┃ ? Undecided  Your turn, 3 files changed                                              ctrl+g a It is decided  ┃ ─╮
+▌   ┃┏━ The terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ Changes so far  3 files ────────────────────────╮┃… │
     ┃┃> Keep the limit at 5 attempts, as the spec says.      ┃ │ M docs/spec/auth.md  +2 -0                       │┃  │
     ┃┃                                                       ┃ │ @@ -41,3 +41,5 @@                                │┃──╯
     ┃┃● Done. The limit is 5, as the spec says. I restored   ┃ │  ## Failed logins                                │┃
@@ -28,10 +28,10 @@
     ┃┃                                                       ┃ │ A tests/legacy_login.rs  +9 -0                   │┃
     ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰───────────────────────────────────── 1-19 of 31 ─╯┃
     ┃                                                                                                              ┃
-    ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃
+    ┃  ctrl+g Stop typing   type /exit End talk, run gates                              Other keys go to the agent ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 zgggzAiAhhhhAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................

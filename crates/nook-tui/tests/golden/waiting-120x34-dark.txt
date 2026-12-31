@@ -1,10 +1,10 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
   Projects           │ Queued         1   Working         0   Needs you               1   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
-▌ 1 app              │╭─ · 7 ── after ─╮                     ┏━ ✗ 6 ━━━━━━━━━━━━━ 25m ━┓
+▌ 1 app              │╭─ · 7 ── After ─╮                     ┏━ ✗ 6 ━━━━━━━━━━━━━ 25m ━┓
 ▌   ?1  ·1           ││ Task number 7  │                     ┃ Task number 6           ┃
-                     ││ task 6 failed  │                     ┃ test: exit code 101     ┃
+                     ││ Task 6 failed  │                     ┃ test: exit code 101     ┃
                      │╰────────────────╯                     ┗ 1 waits for this ━━━━━━━┛
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlnunnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
 .....................j..................................................................................................

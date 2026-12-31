@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ 3 runs, last one first · Nook told it more                  │┃  ┃
-    ┃│ ▸ Log the address of the receiver…  claude │ │ run 3, the last one  claude  resumed                        │┃━━┛
-    ┃│   the whole text for the agent             │ │ It was resumed without a text from you.                     │┃
-    ┃│ gates  run 1 of 3                          │ │                                                             │┃ ─╮
+  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Every check passed                                                                   tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What was asked ────────────────────────────────────────────╮┃… ┃
+    ┃│ Asked                                      │ │ 3 runs, last one first · nook told it more                  │┃  ┃
+    ┃│ ▸ Log the address of the receiver…  claude │ │ Run 3, the last one  claude  resumed                        │┃━━┛
+    ┃│   The whole text for the agent             │ │ It was resumed without a text from you.                     │┃
+    ┃│ Gates  run 1 of 3                          │ │                                                             │┃ ─╮
     ┃│   ✓ test                              2.3s │ │ The whole text that the agent got:                          │┃… │
-    ┃│ commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃  │
+    ┃│ Commits  1                                 │ │ You go on with task 11, which had stopped. What you changed │┃  │
     ┃│   ccccccc Use the new logger               │ │ is still here, in this worktree and on the branch nook/11.  │┃──╯
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ ## Where the task stands                                    │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │ error: the agent was interrupted                            │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │ error: the agent was interrupted                            │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ ## What the user asks for now                               │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ Go on from where you stopped.                               │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ run 2  claude  resumed                                      │┃
-    ┃│                                            │ │ Nook added before the prompt:                               │┃
+    ┃│                                            │ │ Run 2  claude  resumed                                      │┃
+    ┃│                                            │ │ nook added before the prompt:                               │┃
     ┃│                                            │ │ You go on with task 11, which had stopped. What you changed │┃
     ┃│                                            │ │ is still here, in this worktree and on the branch nook/11.  │┃
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-19 of 40 ─╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop         j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 zhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................

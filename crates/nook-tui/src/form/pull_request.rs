@@ -67,7 +67,7 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
             let lines = wrap(missing, room, MISSING_ROWS).into_iter();
             says.before
                 .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
-            let rest = "Nothing was pushed. Everything else in Nook works without it.";
+            let rest = "Nothing was pushed. Everything else in nook works without it.";
             says.before.push((fit(rest, room), dim));
             return says;
         }
@@ -81,12 +81,12 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
     };
     let repository = &target.repository;
     says.line(
-        &format!("push      {} to {repository}, {commits}", plan.branch),
+        &format!("Push      {} to {repository}, {commits}", plan.branch),
         text,
     );
     match target.pull_request {
-        Some(number) => says.line(&format!("into      #{number} {}", plan.title), text),
-        None => says.line(&format!("into      {}", target.base), text),
+        Some(number) => says.line(&format!("Into      #{number} {}", plan.title), text),
+        None => says.line(&format!("Into      {}", target.base), text),
     }
     if plan.from_base > 0 {
         let (count, base) = (plan.from_base, &target.base);
@@ -108,7 +108,7 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
         says.title = format!("Push task {task} to pull request #{number}?");
         return says;
     }
-    says.line("Nook writes into it:", text);
+    says.line("nook writes into it:", text);
     for line in plan.body.trim_end().lines() {
         let rows = wrap(line, room.saturating_sub(2), usize::MAX);
         if rows.is_empty() {

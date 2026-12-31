@@ -1,6 +1,6 @@
- app  ? help                                  nothing needs you  1 of 4 running
+ app  ? Help                                  Nothing needs you  1 of 4 running
  Working 1
- ▌⠋ 1   Sort the search results           the agent works                   40s
+ ▌⠋ 1   Sort the search results           The agent works                   40s
   ╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮
   │ Sort the search results                                                  │
   │                                                                          │
@@ -15,13 +15,13 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │ task 1 has started already and is running, so nothing was changed        │
-  │  enter change   esc cancel   ctrl+j new line                             │
+  │ Task 1 has started already and is running, so nothing was changed        │
+  │  enter Change   esc Cancel   ctrl+j New line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 klllkmpmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgggggggkgggggkgggkkgkggkgkgggggggk
 .aaaaaaa.f......................................................................

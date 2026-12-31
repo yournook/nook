@@ -1,22 +1,22 @@
- app  ? help                                                                          nothing needs you  0 of 4 running
+ app  ? Help                                                                          Nothing needs you  0 of 4 running
                      │
-  Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  approved by you                                                                                     ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ every stop and start ──────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code   │┃  ┃
+  Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 24 · 5m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✓ Gates ─ ✓ You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Approved by you                                                                                     ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Every stop and start ──────────────────────────────────────╮┃  ┃
+    ┃│ Asked                                      │ │ 07:00  ✗ stopped     test: exit code 101, lint: exit code   │┃  ┃
     ┃│   Task number 24                    claude │ │                      1, end to end on Linux: did not finish │┃━━┛
-    ┃│ gates                                      │ │                      in 45m                                 │┃
+    ┃│ Gates                                      │ │                      in 45m                                 │┃
     ┃│   ✓ test                              2.3s │ │ 07:01  ↻ rechecked   by you                                 │┃
-    ┃│ commits  1                                 │ │ 08:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│ Commits  1                                 │ │ 08:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
     ┃│   ccccccc Add the limit                    │ │                      1, end to end on Linux: did not finish │┃
-    ┃│ changes  1 file                            │ │                      in 45m                                 │┃
+    ┃│ Changes  1 file                            │ │                      in 45m                                 │┃
     ┃│   src/limit.rs                      +12 -5 │ │ 08:01  ↻ rechecked   by you                                 │┃
-    ┃│ history  stopped 30 times                  │ │ 09:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
-    ┃│ ▸ every stop and start                     │ │                      1, end to end on Linux: did not finish │┃
-    ┃│ logs                                       │ │                      in 45m                                 │┃
-    ┃│   setup                                    │ │ 09:01  ↻ rechecked   by you                                 │┃
-    ┃│   agent                                    │ │ 10:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│ History  stopped 30 times                  │ │ 09:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
+    ┃│ ▸ Every stop and start                     │ │                      1, end to end on Linux: did not finish │┃
+    ┃│ Logs                                       │ │                      in 45m                                 │┃
+    ┃│   Setup                                    │ │ 09:01  ↻ rechecked   by you                                 │┃
+    ┃│   Agent                                    │ │ 10:00  ✗ stopped     test: exit code 101, lint: exit code   │┃
     ┃│                                            │ │                      1, end to end on Linux: did not finish │┃
     ┃│                                            │ │                      in 45m                                 │┃
     ┃│                                            │ │ 10:01  ↻ rechecked   by you                                 │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────── 51-61 of 62 ─╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space more   q back   t resume   o task   D drop                        j k scroll  g G first, last  / find ┃
+    ┃  space More   q Back   t Resume   o Task   D Drop                        j k Scroll  g G First, last  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 wfffwxhxggggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwrrrrrrrwrrrrrwrrrwwrwrrwrwrrrrrrrw
 .....................a..................................................................................................

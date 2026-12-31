@@ -20,7 +20,7 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┗│  esc close   ctrl+j new line                         │┛
+ ┗│  esc Close   ctrl+j New line                         │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 fabbhcccchcchcccccchcchccccccchbbbbbbbbbbbbbbbbbbbbbbjkjbbef

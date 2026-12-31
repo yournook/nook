@@ -1,9 +1,9 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ╭─ New task ─────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue               ctrl+t │m
   │                                                      │h
- ▌│ find  a word of the title, a label, or a number      │h
+ ▌│ Find  A word of the title, a label, or a number      │h
   │                                                      │m
   │ The repository has no open issue.                    │h
  W│                                                      │
@@ -17,11 +17,11 @@
   │                                                      │h
   │                                                      │d
   │                                                      │
-  │  esc cancel   ↑ ↓  choose                            │
+  │  esc Cancel   ↑ ↓  Choose                            │
   ╰──────────────────────────────────────────────────────╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qqqqq.qqq.d................................................

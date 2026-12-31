@@ -43,17 +43,17 @@ pub(crate) fn first(overview: &Task) -> String {
 /// The word on its button.
 pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
     match edit {
-        Some(PromptEdit::Add) => "add",
-        Some(PromptEdit::Change) | None => "edit",
+        Some(PromptEdit::Add) => "Add",
+        Some(PromptEdit::Change) | None => "Edit",
     }
 }
 
 /// What it does, in the list of the keys.
 pub(crate) fn about(overview: &Task) -> &'static str {
     match overview.prompt_edit() {
-        Some(PromptEdit::Add) if overview.resumes_after_limit() => "add to what it is told",
-        Some(PromptEdit::Add) => "tell the next retry more",
-        Some(PromptEdit::Change) | None => "change what it is asked",
+        Some(PromptEdit::Add) if overview.resumes_after_limit() => "Add to what it is told",
+        Some(PromptEdit::Add) => "Tell the next retry more",
+        Some(PromptEdit::Change) | None => "Change what it is asked",
     }
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
         format!("Task {id} has started already, so what it is asked stays.")
     } else if Action::Resume.is_possible(overview) {
         let resumes = fill(keys, "<resume> resumes it with what you write.");
-        format!("Nook does not start task {id} again by itself. {resumes}")
+        format!("nook does not start task {id} again by itself. {resumes}")
     } else {
         format!("Task {id} is {state}, so no agent gets another text.")
     }
@@ -91,7 +91,7 @@ pub(crate) fn title(form: &Form, overview: &Task) -> String {
 
 /// The word on the button that sends the text.
 pub(crate) fn main_verb(form: &Form) -> &'static str {
-    if changes(form) { "change" } else { "add" }
+    if changes(form) { "Change" } else { "Add" }
 }
 
 /// What will happen with the text, in rows of `room` columns.
@@ -160,7 +160,7 @@ pub(crate) fn says(
             };
             let next = next.map_or_else(String::new, |next| format!("{}{once}", at(next.at, now)));
             [
-                format!("Nook resumes the task by itself{next}. Its agent then gets your text."),
+                format!("nook resumes the task by itself{next}. Its agent then gets your text."),
                 fill(
                     keys,
                     "The task does not resume earlier. <resume> does that.",
@@ -171,7 +171,7 @@ pub(crate) fn says(
                 next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)));
             [
                 format!(
-                    "Nook retries the task by itself{next}. Its agent then gets your text once, \
+                    "nook retries the task by itself{next}. Its agent then gets your text once, \
                      after what you asked before."
                 ),
                 "The retry does not start earlier, and it is no extra one.".to_owned(),
@@ -212,7 +212,7 @@ pub(crate) fn said(task: &TaskReport) -> String {
             format!("Changed what task {id} is asked. It still waits for {for_what}.")
         }
         (PromptEdit::Add, _) if task.started_by_nook() == Some(StartReason::LimitOver) => {
-            format!("The agent of task {id} gets your text when Nook resumes it.")
+            format!("The agent of task {id} gets your text when nook resumes it.")
         }
         (PromptEdit::Add, _) => format!("The next automatic retry of task {id} gets your text."),
     }

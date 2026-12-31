@@ -303,13 +303,13 @@ fn a_commit_of_the_base_branch_is_not_said_to_be_by_the_agent() {
         give_results(&mut app, results);
         screen(&mut app)
     };
-    let others = "not by hand";
+    let others = "Not by hand";
     let [marked, of_all] = [details(true, true), details(true, false)];
-    assert!(marked.contains(others) && marked.contains("by you"));
+    assert!(marked.contains(others) && marked.contains("By you"));
     assert_eq!(of_all.matches(others).count(), 2, "{of_all}");
     let [own, nothing] = [details(false, true), details(false, false)];
-    assert!(own.contains("by the agent") && !own.contains(others));
-    assert!(!nothing.contains("by the agent"), "{nothing}");
+    assert!(own.contains("By the agent") && !own.contains(others));
+    assert!(!nothing.contains("By the agent"), "{nothing}");
 }
 
 #[test]
@@ -323,7 +323,7 @@ fn a_task_that_starts_by_itself_all_the_same_says_that_and_that_there_are_commit
     give_results(&mut app, known(&overview, false));
     let details = screen(&mut app);
     assert!(details.contains("1 newer commit"), "{details}");
-    assert!(details.contains("next: the agent, by itself"), "{details}");
+    assert!(details.contains("Next: the agent, by itself"), "{details}");
     assert!(
         !details.contains("runs the gates on the new commits"),
         "{details}"
@@ -388,9 +388,9 @@ fn a_new_commit_and_the_worktree_have_a_heading_over_their_text() {
         press_keys(&mut app, "k");
     }
     for heading in [
-        "the worktree when you opened this",
-        "commit 1f3c5a7 ",
-        "commit 0f3c5a7 ",
+        "The worktree when you opened this",
+        "Commit 1f3c5a7 ",
+        "Commit 0f3c5a7 ",
     ] {
         let is_there = shown.iter().any(|screen| screen.contains(heading));
         assert!(is_there, "{heading}: {}", shown.join("\n"));

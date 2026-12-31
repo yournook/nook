@@ -1,15 +1,15 @@
- app  ? help                                                                                 1 need you  1 of 4 running
+ app  ? Help                                                                                 1 need you  1 of 4 running
                      │
-  Pr┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 40s ━ ? ━ ✕ ━┓ 0
-    ┃ · agent ─ · gates ─ · you ─ · PR                                         next: the agent, once they are done ┃──
-▌ 1 ┃ · waiting  waits for task 2 (running)                                                         tab next task  ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ Move the settings                                           │┃
+  Pr┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 3 · 40s ━ ? ━ ✕ ━┓ 0
+    ┃ · Agent ─ · Gates ─ · You ─ · PR                                         Next: the agent, once they are done ┃──
+▌ 1 ┃ · Waiting  Waits for task 2 (running)                                                         tab Next task  ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What was asked ────────────────────────────────────────────╮┃
+    ┃│ Asked                                      │ │ Move the settings                                           │┃
     ┃│ ▸ Move the settings                 claude │ │                                                             │┃
     ┃│ Depends on                                 │ │                                                             │┃
-    ┃│   ▸ task 2  Parse the new config   running │ │                                                             │┃
+    ┃│   ▸ Task 2  Parse the new config   Running │ │                                                             │┃
     ┃│ Needed by                                  │ │                                                             │┃
-    ┃│   · task 5  Drop the old settings  waiting │ │                                                             │┃
+    ┃│   · Task 5  Drop the old settings  Waiting │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   C change   E edit   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   C Change   E Edit   o Task   D Drop        j k Move  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .....................b..................................................................................................

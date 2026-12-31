@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │ ■ The project is stopped: the disk …. s starts it again.
   Projects           │
                      │limiting to the lo… Specs are approved by humans +4   12m
 ▌ 1 app ■            │ API client from t… lint: passed before, exit code 1… 50m
-▌   stopped 07:12    │rash when the conf… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │counts never confi… high risk: deletes data            2h
+▌   Stopped 07:12    │rash when the conf… The task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… High risk: deletes data            2h
                      │e customer list as… test: exit code 101               25m
  ●2 api ■            │oads to a backgrou… agent: exit code 1                 1h
-    stopped Jan 14   │
-    ?2  ▸1  ✓1       │ssages in the side… setup                              0s
-                     │tings page          the agent works                   21m
-  3 website          │h results by newes… the agent works                    8m
-    ✓1               │nd-written date pa… gate 2 of 4: lint                  1m
+    Stopped Jan 14   │
+    ?2  ▸1  ✓1       │ssages in the side… Setup                              0s
+                     │tings page          The agent works                   21m
+  3 website          │h results by newes… The agent works                    8m
+    ✓1               │nd-written date pa… Gate 2 of 4: lint                  1m
                      │
-  4 docs ■           │ngelog for 0.4.0    waits for a slot                   1m
-    stopped Jan 14   │
-    no open tasks    │gger in the mailer  every check passed                 5h
-                     │sed feature flags   every check passed                 1d
+  4 docs ■           │ngelog for 0.4.0    Waits for a slot                   1m
+    Stopped Jan 14   │
+    No open tasks    │gger in the mailer  Every check passed                 5h
+                     │sed feature flags   Every check passed                 1d
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s start   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Start   D Remove   esc Back
 --- looks
 nooonpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 nnnnnnnnnnnnnnnnnnnnnu.s.sss.sssssss.ss.ssssssss.sss.ssss.ss.s.ssssss.ss.ssssss.

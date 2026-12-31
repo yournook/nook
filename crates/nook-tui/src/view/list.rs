@@ -176,7 +176,7 @@ fn task_row(
     let ways = issue.map(|issue| {
         let short = format!("#{}", issue.number);
         [
-            overview.by_label.then(|| format!("sync {short}")),
+            overview.by_label.then(|| format!("Sync {short}")),
             Some(short),
         ]
     });
@@ -205,14 +205,14 @@ fn task_row(
 /// The main things that can be done on the board. The menu has everything.
 pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     let keys = app.settings.keys();
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "more")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
     if !board.is_empty() {
-        all.push(Button::of(keys, KeyAction::Open, "open"));
+        all.push(Button::of(keys, KeyAction::Open, "Open"));
     }
     let searches = app.search.is_some();
     if searches {
         // In 80 columns the actions can take the rest of the row.
-        all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
+        all.push(Button::of(keys, KeyAction::NextMatch, "Next match"));
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
         all.extend(app.buttons_on_the_board(overview));
@@ -220,7 +220,7 @@ pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
         all.push(talk::on_the_board(keys));
     }
     if !searches {
-        all.push(Button::of(keys, KeyAction::New, "new"));
+        all.push(Button::of(keys, KeyAction::New, "New"));
     }
     all
 }

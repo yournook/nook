@@ -162,10 +162,10 @@ fn a_change_of_the_file_applies_while_the_terminal_ui_is_open() {
     let says = |text: &str, lists_keys: bool| {
         terminal.wait_for(LONG, |screen| {
             let screen = screen.contents();
-            (screen.contains(text) && screen.contains("space keys") == lists_keys).then_some(())
+            (screen.contains(text) && screen.contains("space Keys") == lists_keys).then_some(())
         });
     };
-    says("space keys", true);
+    says("space Keys", true);
     fixture.replace("ui.toml", "[screen]\nhints = false\n");
     says("~/.nook/ui.toml has changed: screen.hints = false.", false);
     fixture.replace("ui.toml", "[screen]\nhints = maybe\n");

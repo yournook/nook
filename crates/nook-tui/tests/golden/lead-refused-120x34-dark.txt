@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
   1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
      ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
-▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Waits for a s… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed         │
+▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
    ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+       ?2  ▸1  ✓1    │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
   2  website         │
      ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                      │                   │ Sort the searc… │ │ Fix the crash when the… │
-  3  docs            │                   │ the agent works │ │ the task changed nothi… │
-     no open tasks   │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+  3  docs            │                   │ The agent works │ │ The task changed nothi… │
+     No open tasks   │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ high risk: deletes data │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                   │ Gate 2 of 4: l… │ │ High risk: deletes data │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
                      │                                       │ Export the customer li… │
                      │                                       │ test: exit code 101     │
-                     │                                       ╰ ✓agent ✗gates ?you ·PR ─╯
+                     │                                       ╰ ✓Agent ✗Gates ?You ·PR ─╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │ The lead of website did not start: no agent in nook.toml has `interactive_args`
-  space more   enter open   i talk…   n new
+  + Add a project    │ The lead of website did not start: no agent in nook.toml has `interactive_args`
+  space More   enter Open   i Talk…   n New
 --- looks
 pqqqprArrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

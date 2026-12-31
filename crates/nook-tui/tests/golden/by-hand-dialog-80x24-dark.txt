@@ -1,4 +1,4 @@
- app  ? help                                         1 need you  0 of 4 running
+ app  ? Help                                         1 need you  0 of 4 running
  Needs you 1
  ▌! 12  Task number 12                    2 commits by you · the check "tes… 3m
 
@@ -14,14 +14,14 @@
   │ An approval or a rejection from before does not count for them.          │
   │                                                                          │
   │                                                                          │
-  │  enter recheck   esc cancel                                              │
+  │  enter Recheck   esc Cancel                                              │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
 
 
-  space more   enter open   t resume   i talk…   T retry   n new
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 ijjjikqkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmididdididddddddi
 .ppppp.ppp.c....................................................................

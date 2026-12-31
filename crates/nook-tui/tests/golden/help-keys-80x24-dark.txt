@@ -1,5 +1,5 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
   │ Groups of projects     │ enter       Opens what is chosen.               │h
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui.md#keys-outside-a-text-field       │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..

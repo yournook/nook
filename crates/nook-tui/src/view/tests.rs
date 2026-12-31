@@ -7,6 +7,7 @@ use super::board::column_widths;
 use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::*;
+use crate::text::sentence;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
@@ -36,7 +37,7 @@ fn the_head_has_the_project_what_needs_the_user_and_what_runs() {
     let head = lines(&mut app, 100, 30).remove(0);
 
     let said: Vec<&str> = head.split_whitespace().collect();
-    assert_eq!(said.join(" "), "app ? help 2 need you 1 of 4 running");
+    assert_eq!(said.join(" "), "app ? Help 2 need you 1 of 4 running");
 }
 
 #[test]
@@ -52,7 +53,7 @@ fn the_head_says_that_nothing_needs_the_user_and_4_running_without_a_limit() {
 
     let head = lines(&mut app, 100, 30).remove(0);
 
-    assert!(head.ends_with("nothing needs you  0 running"), "{head:?}");
+    assert!(head.ends_with("Nothing needs you  0 running"), "{head:?}");
 
     let mut working = blank_app(Scheme::Plain);
     from_daemon(
@@ -134,23 +135,23 @@ fn the_bottom_line_shows_only_the_keys_that_work_now() {
     let mut empty = app(Scheme::Plain, vec![]);
     assert_eq!(
         bottom(&mut empty, 100).trim(),
-        "space more   i talk…   n new"
+        "space More   i Talk…   n New"
     );
 
     let mut running = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
     let line = bottom(&mut running, 100);
     assert!(
-        line.contains("enter open   i talk…   s stop   n new"),
+        line.contains("enter Open   i Talk…   s Stop   n New"),
         "{line:?}"
     );
-    assert!(line.ends_with("n new"), "{line:?}");
+    assert!(line.ends_with("n New"), "{line:?}");
 
     let overview = task(1, TaskState::Failed, "", 1);
     let results = results(&overview);
     let mut failed = answered(Scheme::Plain, overview, results);
     let line = bottom(&mut failed, 100);
-    let keys = "f fix   i talk…   t resume   T retry";
-    assert!(line.contains(keys) && line.ends_with("n new"), "{line:?}");
+    let keys = "f Fix   i Talk…   t Resume   T Retry";
+    assert!(line.contains(keys) && line.ends_with("n New"), "{line:?}");
     assert_eq!(bottom(&mut failed, 80), line);
 }
 
@@ -182,13 +183,13 @@ fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
         (
             vec![],
             [
-                "│ has other commits, ✓ checks… │",
-                "│ ✓ checks passed, needs an a… │",
-                "│ ✓ checks passed, draft       │",
-                "│ ▸ waits for GitHub           │",
-                "╰ ✓agent ✓gates -you ▸PR #214 ─╯",
-                "│ ▸ checks run                 │",
-                "│ ✓ ready to merge             │",
+                "│ Has other commits, ✓ checks… │",
+                "│ ✓ Checks passed, needs an a… │",
+                "│ ✓ Checks passed, draft       │",
+                "│ ▸ Waits for GitHub           │",
+                "╰ ✓Agent ✓Gates -You ▸PR #214 ─╯",
+                "│ ▸ Checks run                 │",
+                "│ ✓ Ready to merge             │",
             ],
         ),
         (
@@ -198,7 +199,7 @@ fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
                 "│ PR #216 ✓ checks passed, … │",
                 "│ PR #215 ✓ checks passed, … │",
                 "│ PR #214 ▸ waits for GitHub │",
-                "╰ ✓agent ✓gates -you ▸PR ────╯",
+                "╰ ✓Agent ✓Gates -You ▸PR ────╯",
                 "│ PR #213 ▸ checks run       │",
                 "│ PR #212 ✓ ready to merge   │",
             ],
@@ -298,7 +299,7 @@ fn without_color_the_states_the_chosen_task_and_the_part_with_the_keys_can_be_to
             let mark = card.chars().find(|char| "·⠋?✗!✓".contains(*char));
             let overview = app.spaces.shown().live.task(*id).unwrap();
             let why = crate::card::reason(overview, here());
-            assert!(card.contains(&why), "{card}");
+            assert!(card.contains(&sentence(&why)), "{card}");
             assert!(seen.insert((mark.unwrap(), why)), "{card}");
             if card.contains('┏') || card.contains('▌') {
                 chosen.push(Some(*id));
@@ -542,7 +543,7 @@ fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room()
         let shown = lines(&mut app, width, 12);
         shown.into_iter().find(|row| row.contains("· 2")).unwrap()
     };
-    assert_eq!(row(19), "  · 2   Task…after");
+    assert_eq!(row(19), "  · 2   Task…After");
     assert_eq!(row(18), "  · 2   Task numb…");
 }
 
@@ -559,7 +560,7 @@ fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
         found.unwrap_or_else(|| panic!("{rows:#?}")).clone()
     };
     // The reasons and the ages stay in their columns, and the other title too.
-    let wide = |start: &str| format!("{start:<42}{:<35}3m", "the agent works");
+    let wide = |start: &str| format!("{start:<42}{:<35}3m", "The agent works");
     assert_eq!(row(80, "⠋ 12"), wide(" ▌⠋ 12  Task number 12"));
     assert_eq!(row(80, "⠋  4"), wide("  ⠋  4 ─ #52 Task number 4"));
     // 8 cells for the title, and one fewer.

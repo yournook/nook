@@ -1,4 +1,4 @@
- app  ? help                                  nothing needs you  1 of 4 running
+ app  ? Help                                  Nothing needs you  1 of 4 running
  Working 1
  ▌· 21  Sort the results by date          mutants waits for task 19          2m
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 ghhhgikiiiiiigggggggggggggggggggggggggggggggggeeeeeeegeeeeegeeeggegeegegeeeeeeeg
 .aaaaaaa.d......................................................................

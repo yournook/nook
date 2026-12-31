@@ -1,10 +1,10 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or write its path.           │h
 ▌ │                                                                          │h
-  │ find  ~/work/x                                                           │m
+  │ Find  ~/work/x                                                           │m
  ●│                                                                          │h
   │ x                        ~/work/x                                        │
   │                                                                          │s
@@ -16,12 +16,12 @@
   │ thing was done; close it with esc, look at the task again in its details │
   │ , and then decide whether you still want to do this, because the answer  │h
   │ may be another one                                                       │d
-  │  enter add   esc cancel   ↑ ↓  choose                                    │
+  │  enter Add   esc Cancel   ↑ ↓  Choose                                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 klllkmrmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkohohhhhohhhokfkffkfkfffffffk
 kkkkkkkkkkkkkkkkkkkkkq..........................................................

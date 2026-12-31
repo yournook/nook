@@ -1,11 +1,11 @@
- app  ? help                                         8 need you  4 of 4 running
- ┏━ closed  4 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ app  ? Help                                         8 need you  4 of 4 running
+ ┏━ Closed  4 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
- ┃ ▌-  9  Try another HTML sanitizer     dropped  superseded by task 18    1d ┃
- ┃  ✓ 25  Add a dark mode                merged   PR #38                   2d ┃
- ┃  -  8  Cache the rendered Markdown    dropped  measured it, not worth … 2d ┃
- ┃  -  7  Add a health check for the wo… cleaned  removed the worktree an… 3d ┃
+ ┃ ▌-  9  Try another HTML sanitizer     Dropped  superseded by task 18    1d ┃
+ ┃  ✓ 25  Add a dark mode                Merged   PR #38                   2d ┃
+ ┃  -  8  Cache the rendered Markdown    Dropped  measured it, not worth … 2d ┃
+ ┃  -  7  Add a health check for the wo… Cleaned  Removed the worktree an… 3d ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┃  space More   q Close   enter Open   t Resume   T Retry   j k Move  / Find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeprpepqpee.

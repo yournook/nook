@@ -1,21 +1,21 @@
- app  ? help                                                                                 3 need you  0 of 4 running
+ app  ? Help                                                                                 3 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                3   Ready                        0
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ? 3 ━━━━━━━━━━━━━━ 40s ━┓
 ▌   ?3               │                                    ┃ Task number 3            ┃
-                     │                                    ┃ task 1 was dropped · af… ┃
-                     │                                    ┗ ·agent ·gates ?you ·PR ━━┛
+                     │                                    ┃ Task 1 was dropped · af… ┃
+                     │                                    ┗ ·Agent ·Gates ?You ·PR ━━┛
                      │
                      │                                    ╭─ ? 2 ────────────── 40s ─╮
                      │                                    │ Task number 2            │
-                     │                                    │ task 1 was dropped       │
+                     │                                    │ Task 1 was dropped       │
                      │                                    ╰ 1 waits for this ────────╯
                      │
                      │                                    ╭─ ! 4 ────────────── 25m ─╮
                      │                                    │ Task number 4            │
-                     │                                    │ setup exited with code 1 │
-                     │                                    ╰ !agent ·gates ?you ·PR ──╯
+                     │                                    │ Setup exited with code 1 │
+                     │                                    ╰ !Agent ·Gates ?You ·PR ──╯
                      │
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 mnnnmowoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqjqjjjjqjjjqmfmffmfmfffffffm
 .....................k..................................................................................................

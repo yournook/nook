@@ -1,14 +1,14 @@
- app  ? help                     6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ app  ? Help                     6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting … ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
  ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
- ┃│ ○ protected file changed  docs/spec/auth.md:20       │┃
- ┃│ ● protected file changed  tests/legacy_login.rs      │┃
- ┃│ ● high risk               Cargo.lock                 │┃
- ┃│ ● gate not passed         mutation                   │┃
- ┃│ ● result changed          test                       │┃
+ ┃│ ○ Protected file changed  docs/spec/auth.md:20       │┃
+ ┃│ ● Protected file changed  tests/legacy_login.rs      │┃
+ ┃│ ● High risk               Cargo.lock                 │┃
+ ┃│ ● Gate not passed         mutation                   │┃
+ ┃│ ● Result changed          test                       │┃
  ┃│ You have not looked at 4 of 5 (●).                   │┃
  ┃│ Nothing is merged. Merging stays with you.           │┃
  ┃│                                                      │┃
@@ -16,12 +16,12 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter approve   esc cancel                          │┃
+ ┃│  enter Approve   esc Cancel                          │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  then  a approve  r reject   space more   q close      ┃
+ ┃  Then  a Approve  r Reject   space More   q Close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
+  space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .vv.w.ww.w..www.wwww.wwwwwwww.w.vv.eeee.ee.e.eee.vszsvstsvv.

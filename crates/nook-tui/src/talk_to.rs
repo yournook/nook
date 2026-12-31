@@ -113,7 +113,7 @@ impl App {
         ];
         { all.into_iter() }
             .filter(|(action, _)| !after.contains(action))
-            .filter_map(|(action, whom)| Some((action, format!("talk to {}", whom?))))
+            .filter_map(|(action, whom)| Some((action, format!("Talk to {}", whom?))))
             .collect()
     }
 
@@ -136,9 +136,9 @@ impl App {
             let label = label(action).or_else(|| has_all.then(String::new))?;
             Some(Button::new(Press::Do(action), label, name))
         };
-        let task = to.card.map(|card| format!("task {}", card.task));
+        let task = to.card.map(|card| format!("Task {}", card.task));
         let task = task.and_then(|name| button(KeyAction::TalkToTask, name));
-        let lead = |name: &str| button(KeyAction::TalkToProject, format!("lead of {name}"));
+        let lead = |name: &str| button(KeyAction::TalkToProject, format!("Lead of {name}"));
         let named = self.lead_of(to).and_then(|name| Some((name, lead("")?)));
         // Each has an empty cell after it.
         let around = named.iter().map(|(_, empty)| empty);

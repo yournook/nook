@@ -1,5 +1,5 @@
- app  ? help                                         6 need you  4 of 4 running
- ?╭─ issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                         6 need you  4 of 4 running
+ ?╭─ Issue #53 ────────────────────────────────────────────────────────── ✕ ─╮
  N│ mallory wrote it, and is no member of the repository.                    │
  ▌│ An agent would do what this text says, on your computer.                 │m
   │                                                                          │m
@@ -18,10 +18,10 @@
   │ https://github.com/yournook/app/issues/53                                │h
   │                                                                          │d
   │                                                                          │
-  │  a agree   O on GitHub   esc leave it out                                │
+  │  a Agree   O On GitHub   esc Leave it out                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 pqqqpszsssssspppppppppppppppppppppppppppppppppppppppulullllulllupepeepepeeeeeeep
 .wiipjjjjjpjjjpiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiistsiis.

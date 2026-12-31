@@ -8,7 +8,7 @@ use crate::reader::{Piece, Source};
 use crate::text::fold;
 
 /// The section with the logs of the steps that are no gates.
-pub(super) const LOGS: &str = "logs";
+pub(super) const LOGS: &str = "Logs";
 
 /// How far the text of the chosen item is.
 #[derive(Debug)]

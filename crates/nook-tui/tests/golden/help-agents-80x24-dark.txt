@@ -1,11 +1,11 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ agent       A command with a name in nook.toml, │m
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ Agent       A command with a name in nook.toml, │m
   │ The projects           │             such as claude.                     │m
-  │ Groups of projects     │ first one   Is used unless you choose another.  │h
-  │ The line on a card     │ run 2       The task went back to an agent or   │h
+  │ Groups of projects     │ First one   Is used unless you choose another.  │h
+  │ The line on a card     │ Run 2       The task went back to an agent or   │h
   │ Gates                  │             to the gates.                       │m
-  │ Approve, reject, drop  │ note        The agent has to tell you           │h
+  │ Approve, reject, drop  │ Note        The agent has to tell you           │h
  W│ Talking to the agent   │             something. The task goes on once    │
   │ Talking to the lead    │             you approve it.                     │s
   │ GitHub                 │                                                 │m
@@ -13,15 +13,15 @@
   │ Agents                 │             prompt there.                       │m
  Q│ Keys                   │ {prompt}    Stands for the whole text, in the   │
   │                        │             arguments there.                    │m
- R│                        │ to talk     An agent needs interactive_args.    │
+ R│                        │ To talk     An agent needs interactive_args.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/agents.md                          │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..

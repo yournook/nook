@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-  1  shop ▾          │rash when the conf… the task changed nothing           1h
-     ?8  ▸5  ·1  ✓3  │counts never confi… high risk: deletes data            2h
+  1  shop ▾          │rash when the conf… The task changed nothing           1h
+     ?8  ▸5  ·1  ✓3  │counts never confi… High risk: deletes data            2h
         ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
-▌   11 a│ name     app                                                 │     1h
-▌      ?│ folder   /code/app                                           │
+▌   11 a│ Name     app                                                 │     1h
+▌      ?│ Folder   /code/app                                           │
         │                                                              │     0s
-   ●12 a│ group    find one or name a new one                          │    21m
+   ●12 a│ Group    Find one or name a new one                          │    21m
        ?│          ✓ shop                                              │     8m
-        │            no group                                          │     1m
+        │            No group                                          │     1m
   2  web│ A project is in one group at most. Its board shows the tasks │
      ✓1 │ of its projects together.                                    │     1m
         │                                                              │
-  3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │     5h
-     no ╰──────────────────────────────────────────────────────────────╯     1d
+  3  doc│  enter Save   esc Cancel   ↑ ↓  Choose    tab  Name          │     5h
+     No ╰──────────────────────────────────────────────────────────────╯     1d
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 nooonptppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
 nnnnnnnnnnnnnnnnnnnnns..........................................................

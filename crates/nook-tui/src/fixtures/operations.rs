@@ -116,7 +116,7 @@ pub(crate) fn open_runs(
 /// Opens what is seldom needed, whose first item is chosen then.
 pub(crate) fn open_more(app: &mut App) {
     press_keys(app, "G");
-    assert_eq!(chosen_title(app), "more");
+    assert_eq!(chosen_title(app), "More");
     press_keys(app, "\n");
 }
 
@@ -130,7 +130,7 @@ pub(crate) fn go_down_to(app: &mut App, title: &str) {
     while chosen_title(app) != title {
         let at = |app: &App| app.details.as_ref().unwrap().at();
         let before = at(app);
-        if chosen_title(app) == "more" {
+        if chosen_title(app) == "More" {
             press_keys(app, "\n");
         } else {
             press_keys(app, "j");
@@ -172,18 +172,18 @@ pub(crate) fn operations_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
     vec![
         (
             "details-operations-refused",
-            details(ended, two(), "refused by Nook  run 2"),
+            details(ended, two(), "Refused by nook  run 2"),
         ),
         (
             "details-operations",
-            details(ended, two(), "every operation  run 2"),
+            details(ended, two(), "Every operation  run 2"),
         ),
         (
             "details-operations-grow",
             details(
                 TaskState::Running,
                 vec![heard_run(1, 60, &[])],
-                "every operation",
+                "Every operation",
             ),
         ),
         (
@@ -191,7 +191,7 @@ pub(crate) fn operations_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'sta
             details(
                 ended,
                 vec![unknown_run(1, OperationsSource::NoKind)],
-                "not known, it has no kind",
+                "Not known, it has no kind",
             ),
         ),
     ]

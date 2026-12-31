@@ -76,8 +76,8 @@ fn draw_add(
     let rows = form.rows().len();
     let hint = out_of_view(form.first_row, finder.listed.into(), rows);
     ui.hint(finder.frame, &hint);
-    let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "add").filled(Hue::Blue));
-    last_row(form, ui, finder.last, (adds, "↑ ↓  choose", Hue::Blue));
+    let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "Add").filled(Hue::Blue));
+    last_row(form, ui, finder.last, (adds, "↑ ↓  Choose", Hue::Blue));
     cursor.filter(|_| !form.sending)
 }
 
@@ -148,12 +148,12 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         let mut lines: Vec<_> = wrapped(stays, text).collect();
         lines.extend([
             (Line::Text(String::new()), text),
-            (Line::Field("why", "you can leave this empty"), text),
+            (Line::Field("Why", "You can leave this empty"), text),
         ]);
         About {
             title: format!("Stop {name}"),
             hue: Hue::Yellow,
-            verb: "stop",
+            verb: "Stop",
             lines,
         }
     } else if matches!(form.change, Change::Start(_)) {
@@ -163,7 +163,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         About {
             title: format!("Start {name}"),
             hue: Hue::Green,
-            verb: "start",
+            verb: "Start",
             lines,
         }
     } else if matches!(form.change, Change::Remove(_)) {
@@ -171,7 +171,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         let mut lines = vec![
             (Line::Text(path), theme.bold(Hue::Text)),
             (
-                Line::Text("Nook no longer shows it and runs no tasks in it.".to_owned()),
+                Line::Text("nook no longer shows it and runs no tasks in it.".to_owned()),
                 text,
             ),
             (Line::Text(String::new()), text),
@@ -184,19 +184,19 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         About {
             title: format!("Remove {name} from nook"),
             hue: Hue::Red,
-            verb: "remove",
+            verb: "Remove",
             lines,
         }
     } else if matches!(form.change, Change::RenameGroup(_)) {
         let mut lines = vec![
-            (Line::Field("name", ""), text),
+            (Line::Field("Name", ""), text),
             (Line::Text(String::new()), text),
         ];
         lines.extend(wrapped(&form.folder, text));
         About {
             title: format!("Group {name}"),
             hue: Hue::Blue,
-            verb: "save",
+            verb: "Save",
             lines,
         }
     } else if matches!(form.change, Change::RemoveGroup(_)) {
@@ -208,11 +208,11 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         About {
             title: format!("Remove the group {name}"),
             hue: Hue::Red,
-            verb: "remove",
+            verb: "Remove",
             lines,
         }
     } else {
-        let mut lines = vec![(Line::Field("name", ""), text), (Line::Folder, dim)];
+        let mut lines = vec![(Line::Field("Name", ""), text), (Line::Folder, dim)];
         lines.extend([(Line::Text(String::new()), text), (Line::Group, text)]);
         let group = form.group.as_ref().filter(|group| group.has_keys);
         let listed = group.map_or(0, |group| group.rows().len().min(most));
@@ -223,7 +223,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         About {
             title: format!("Project {name}"),
             hue: Hue::Blue,
-            verb: "save",
+            verb: "Save",
             lines,
         }
     }
@@ -289,12 +289,12 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
                 cursor = at.filter(|_| form.open_group().is_none());
             }
             Line::Group => {
-                ui.put(row, "group", *style);
+                ui.put(row, "Group", *style);
                 cursor = group_row(form, &mut ui, value).or(cursor);
             }
             Line::Choice(at) => group_choice(form, &mut ui, whole, (*at, groups)),
             Line::Folder => {
-                ui.put(row, "folder", *style);
+                ui.put(row, "Folder", *style);
                 value.take_left(1);
                 let path = fit_end(&form.folder, value.width.into());
                 ui.put(value, &path, theme.fg(Hue::Text));
@@ -306,9 +306,9 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
         Some(group) if group.has_keys => {
             let hint = out_of_view(group.first_row, groups, group.rows().len());
             ui.hint(frame, &hint);
-            "↑ ↓  choose    tab  name"
+            "↑ ↓  Choose    tab  Name"
         }
-        Some(_) => "tab  group",
+        Some(_) => "tab  Group",
         None => "",
     };
     last_row(form, &mut ui, last, (Some(main), hint, hue));
@@ -321,7 +321,7 @@ fn group_row(form: &mut ProjectForm, ui: &mut Ui<'_>, area: Rect) -> Option<(u16
     ui.hits.push((area, Does::GroupRow(true)));
     let group = form.group.as_mut()?;
     if group.has_keys {
-        return field(ui, area, &mut group.find, "find one or name a new one");
+        return field(ui, area, &mut group.find, "Find one or name a new one");
     }
     ui.fill(area, Hue::Surface);
     let label = group.label(&group.choice());
@@ -391,7 +391,7 @@ fn last_row(
         ui.put(last, waits, ui.theme().bold(hue));
         return;
     }
-    let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+    let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
     let all: Vec<Button> = main.into_iter().chain([cancel]).collect();
     foot(ui, last, &all, hint);
 }

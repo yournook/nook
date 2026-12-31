@@ -1,4 +1,4 @@
- app  ? help                     1 need you  0 of 4 running
+ app  ? Help                     1 need you  0 of 4 running
  ┏╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┓
  ┃│ Gate did not pass: test                              │┃
  ┃│                                                      │┃
@@ -11,17 +11,17 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent    claude   codex   tests                      │┃
+ ┃│ Agent    claude   codex   tests                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃
+ ┃│  enter Fix   esc Cancel   ctrl+j New line  tab Next  │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
+  space More   enter Open   f Fix   i Talk…   t Resume
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .reenfffnffffnfffneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeepqpeer.

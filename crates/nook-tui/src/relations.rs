@@ -30,8 +30,8 @@ impl Side {
     /// The word that marks the task, so that color is not the only difference.
     pub(crate) fn word(self) -> &'static str {
         match self {
-            Self::Before => "before",
-            Self::After => "after",
+            Self::Before => "Before",
+            Self::After => "After",
         }
     }
 }

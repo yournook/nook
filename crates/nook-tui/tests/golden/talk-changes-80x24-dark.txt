@@ -1,8 +1,8 @@
- app  ? help                                         5 need you  5 of 4 running
- ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ? undecided  your turn, 3 files changed                   a it is decided  ┃
- ┃╭─ changes so far  3 files ────────────────────────────────────────────────╮┃
+ app  ? Help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ? Undecided  Your turn, 3 files changed                   a It is decided  ┃
+ ┃╭─ Changes so far  3 files ────────────────────────────────────────────────╮┃
  ┃│ M docs/spec/auth.md  +2 -0                                               │┃
  ┃│ @@ -41,3 +41,5 @@                                                        │┃
  ┃│  ## Failed logins                                                        │┃
@@ -19,9 +19,9 @@
  ┃│ +        5                                                               │┃
  ┃╰───────────────────────────────────────────────────────────── 1-14 of 31 ─╯┃
  ┃                                                                            ┃
- ┃  space more   i type   f end talk, run gates   q back   d terminal         ┃
+ ┃  space More   i Type   f End talk, run gates   q Back   d terminal         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
 .ll.m..mmm.mmmm.mmmmmmmm.mm.mmm.mmmmm.mmmmmm.ll.hhhh.hh.h.hhh.h.h.hh.ltxtltutll.

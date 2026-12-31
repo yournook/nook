@@ -1,27 +1,27 @@
- app  ? help                                  nothing needs you  0 of 4 running
- ┏━ !  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ · you ─ · PR                next: the agent, by itself ┃
- ┃ ! stopped  usage limit · resumes at 11:01                                  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ ┏━ !  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 1m ━ ? ━ ✕ ━┓
+ ┃ ! Agent ─ · Gates ─ · You ─ · PR                Next: the agent, by itself ┃
+ ┃ ! Stopped  Usage limit · resumes at 11:01                                  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Sort the search results                                         claude │┃
- ┃│ why it stopped                                                           │┃
- ┃│ ▸ usage limit                                                            │┃
- ┃│ more                                                                     │┃
- ┃│   logs                                                                   │┃
+ ┃│ Why it stopped                                                           │┃
+ ┃│ ▸ Usage limit                                                            │┃
+ ┃│ More                                                                     │┃
+ ┃│   Logs                                                                   │┃
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ why it stopped ─────────────────────────────────────────────────────────╮┃
- ┃│ usage limit                                                              │┃
+ ┃╭─ Why it stopped ─────────────────────────────────────────────────────────╮┃
+ ┃│ Usage limit                                                              │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   i talk   t resume   T retry   E add   s no resume  ┃
+ ┃  space More   q Close   i Talk   t Resume   T Retry   E Add   s No resume  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   t resume      claude  ! limit until 11:00
+  space More   enter Open   i Talk…   t Resume      claude  ! limit until 11:00
 --- looks
 jaaajkckbbbbkjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjhhhhhhhjhhhhhjhhhjjhjhhjhjhhhhhhhj
 .oo.p..pppp.ppp.pppppp.ppppppp.ooooooooooooooooooooooooo.ffff.f.f.ff.omsmomnmoo.

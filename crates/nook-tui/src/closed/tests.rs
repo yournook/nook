@@ -51,7 +51,7 @@ fn v_lists_the_closed_tasks_with_the_last_one_first() {
         let before = app.spaces.shown().selected;
         press_keys(&mut app, "v");
         let shown = screen(&mut app, size);
-        assert!(shown.contains("closed  3 tasks"), "{shown}");
+        assert!(shown.contains("Closed  3 tasks"), "{shown}");
         let mut seen = Vec::new();
         for _ in 0..4 {
             seen.push(app.chosen().unwrap().get());
@@ -79,7 +79,7 @@ fn a_task_opened_from_the_list_goes_back_to_the_list() {
             press(&mut app, KeyCode::Enter);
             open_chosen(&mut app);
             let details = screen(&mut app, size);
-            assert!(!details.contains("closed  3 tasks"), "{details}");
+            assert!(!details.contains("Closed  3 tasks"), "{details}");
             assert!(details.contains("not needed"), "{details}");
 
             match way_back {
@@ -93,7 +93,7 @@ fn a_task_opened_from_the_list_goes_back_to_the_list() {
 
             assert!(app.details.is_none(), "{way_back}");
             let shown = screen(&mut app, size);
-            assert!(shown.contains("closed  3 tasks"), "{way_back}: {shown}");
+            assert!(shown.contains("Closed  3 tasks"), "{way_back}: {shown}");
             assert_eq!(app.chosen(), Some(id(5)));
         }
     }
@@ -296,11 +296,11 @@ fn a_merged_task_is_in_the_list_with_its_pull_request() {
         press_keys(&mut app, "v");
         let shown = screen(&mut app, size);
 
-        assert!(shown.contains("closed  1 task"), "{shown}");
+        assert!(shown.contains("Closed  1 task"), "{shown}");
         let row = shown.lines().find(|line| line.contains("Add a dark mode"));
         let row = row.unwrap().split('┃').nth(1).unwrap().trim();
         assert!(row.starts_with("▌✓ 9  Add a dark mode"), "{row}");
-        assert!(row.contains("merged   PR #38"), "{row}");
+        assert!(row.contains("Merged   PR #38"), "{row}");
         assert!(row.ends_with("2d"), "{row}");
     }
 }

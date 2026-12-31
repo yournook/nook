@@ -1,6 +1,6 @@
- on build · app  ? help           6 need you  ●+2 elsewhere
- N╭─ help ─────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ gate        A command in    │m
+ on build · app  ? Help           6 need you  ●+2 elsewhere
+ N╭─ Help ─────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ Gate        A command in    │m
   │ The projects           │             nook.toml that  │m
   │ Groups of projects     │             judges a        │h
   │ The line on a card     │             change, such as │h
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook │d
   │                        │ /nook/blob/main/docs/termi… │
   │                        │                             │
-  │  enter read more   esc close   j k  topic            │
-  ╰───────────────────────── a larger window shows more ─╯
+  │  enter Read more   esc Close   j k  Topic            │
+  ╰───────────────────────── A larger window shows more ─╯
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ohhocccccohopppoqwqqqqqqoooooooooslsllllslllsouuuouuuuuuuuuo
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..

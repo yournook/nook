@@ -8,6 +8,7 @@ use nook_protocol::task::Task;
 use crate::card::has_other_commits;
 use crate::parts::Button;
 use crate::prompt_form;
+use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui_settings::{KeyAction, Keys};
 
@@ -174,12 +175,12 @@ impl Action {
     pub(crate) fn button(self, overview: &Task, keys: &Keys) -> Button {
         let name = match self {
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
-            Self::NoResume => "no resume",
-            Self::PullRequest => "pull request",
-            Self::Close => "close PR",
+            Self::NoResume => "No resume",
+            Self::PullRequest => "Pull request",
+            Self::Close => "Close PR",
             _ => self.name(),
         };
-        Button::of(keys, self.key(), name)
+        Button::of(keys, self.key(), sentence(name))
     }
 
     /// Whether the task has an open pull request that cannot be merged now.
@@ -191,7 +192,7 @@ impl Action {
     /// to fit beside the others in 80 columns.
     pub(crate) fn waiting_merge(overview: &Task, is_small: bool, keys: &Keys) -> Option<Button> {
         let name = if is_small {
-            "no merge"
+            "No merge"
         } else if has_other_commits(overview) {
             // Nook does not merge them later either.
             "Merge, not here"

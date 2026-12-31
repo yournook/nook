@@ -1,17 +1,17 @@
- app  ? help                                         3 need you  4 of 4 running
- ┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR           next: you, if anything is found ┃
- ┃ ⠋ the gates run  gate 3 of 4: test                          tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         3 need you  4 of 4 running
+ ┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━ Task 19 · 2m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ⠋ Gates ─ · You ─ · PR           Next: you, if anything is found ┃
+ ┃ ⠋ The gates run  Gate 3 of 4: test                          tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Replace the hand-written date parser                            claude │┃
- ┃│ gates                                                                    │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✓ format                                                          2.3s │┃
  ┃│   ✓ lint                                                            2.3s │┃
  ┃│ ▸ ⠋ test                                                          1m 20s │┃
  ┃│   · mutants                                                              │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
  ┃│ the output in /logs/check-3.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   s stop   e stderr   o task     j k move ┃
+ ┃  space More   q Close   tab Next   s Stop   e stderr   o Task     j k Move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 sbbbstdtcccctsssssssssssssssssssssssssssssssssssssssuauaaaauaaausqsqqsqsqqqqqqqs
 .hh.i..iiiiiii.iii.iiiiiiiiiiii.iiii.iiiiii.hhhhhhhhhhh.kkkk.kk.k.kk.hwywhwxwhh.

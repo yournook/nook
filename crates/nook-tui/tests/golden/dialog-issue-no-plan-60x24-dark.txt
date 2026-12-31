@@ -1,9 +1,9 @@
- app  ? help                     1 need you  0 of 4 running
- ┏━ 1 of 1  Use the new logger … ━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                       ┃
- ┃ ? undecided  1 reason, all looked at                   ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked                                                │┃
+ app  ? Help                     1 need you  0 of 4 running
+ ┏━ 1 of 1  Use the new logger … ━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR                       ┃
+ ┃ ? Undecided  1 reason, all looked at                   ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked                                                │┃
  ┃╭─ Open an issue from the note of task 11? ──────── ✕ ─╮┃
  ┃│ The branch nook/11 cannot be pushed, because the     │┃
  ┃│ repository has no remote that git may push to; add   │┃
@@ -14,14 +14,14 @@
  ┃│ Nothing was sent to GitHub.                          │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter try again   esc cancel                        │┃
+ ┃│  enter Try again   esc Cancel                        │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃│ waits, the loop in src/mailer.rs never ends. I did   │┃
- ┃╰─ all looked at  then  a approve ─────────────────────╯┃
+ ┃╰─ All looked at  Then  a Approve ─────────────────────╯┃
  ┃                                                        ┃
- ┃  then  a approve   space more   q close   i talk       ┃
+ ┃  Then  a Approve   space More   q Close   i Talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject
+  space More   enter Open   a Approve   i Talk…   r Reject
 --- looks
 obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqolollololllllllo
 .xx.y.yy.y..yyy.yyy.yyy.yyyyyy.y.xx.gggg.gg.g.gg.xuAuxuvuxx.

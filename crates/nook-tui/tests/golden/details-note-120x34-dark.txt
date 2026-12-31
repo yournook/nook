@@ -1,22 +1,22 @@
- app  ? help                                                                                 7 need you  4 of 4 running
+ app  ? Help                                                                                 7 need you  4 of 4 running
                      │
-  Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ note of the agent ─────────────────────────────────────────╮┃… │
-    ┃│ asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃  │
+  Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  1 reason, all looked at                                                                         ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Note of the agent ─────────────────────────────────────────╮┃… │
+    ┃│ Asked                                      │ │ The agent wrote this, and it can be wrong.                  │┃  │
     ┃│   Use the new logger in the mailer  claude │ │ A retry can hang in the mailer                              │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ note left                                │ │ If the server closes the connection while send() waits, the │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ Note left                                │ │ If the server closes the connection while send() waits, the │┃
     ┃│   A retry can hang in the mailer           │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
-    ┃│ gates                                      │ │ because the task is about the logger. It needs an issue of  │┃
+    ┃│ Gates                                      │ │ because the task is about the logger. It needs an issue of  │┃
     ┃│   ✓ test                              2.3s │ │ its own.                                                    │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   what the agent said, logs                │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   What the agent said, logs                │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  a approve ────────────────────────────╯┃
-    ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  a Approve ────────────────────────────╯┃
+    ┃  Then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop       j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   i talk…   r reject   n new
+  + Add a project    │
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 uggguvivhhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
 .....................b..................................................................................................

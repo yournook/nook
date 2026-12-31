@@ -30,11 +30,11 @@ pub(super) fn fixed(results: &Results) -> &[TaskCommit] {
 pub(super) fn commits(results: &Results, details: &TaskDetails, fixed: usize) -> Section {
     let commits = match &results.commits {
         Ok(commits) => &commits[..commits.len() - fixed],
-        Err(error) => return section(&format!("commits  {error}"), Tone::Bad, Vec::new()),
+        Err(error) => return section(&format!("Commits  {error}"), Tone::Bad, Vec::new()),
     };
     let title = match commits.len() {
-        0 => "commits  none".to_owned(),
-        count => format!("commits  {count}"),
+        0 => "Commits  none".to_owned(),
+        count => format!("Commits  {count}"),
     };
     section(&title, Tone::Busy, commit_items(commits, details))
 }
@@ -50,7 +50,7 @@ pub(super) fn commit_items(commits: &[TaskCommit], details: &TaskDetails) -> Vec
         };
         Item {
             right: by_hand::made_by(details, &commit.hash).to_owned(),
-            title: format!("commit {short}"),
+            title: format!("Commit {short}"),
             ..Item::new(
                 ItemId::Commit(commit.hash.clone()),
                 format!("{short} {subject}"),
@@ -71,9 +71,9 @@ pub(super) fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
         )
     });
     let title = match diff.files.len() {
-        0 => "changes  none".to_owned(),
-        1 => "changes  1 file".to_owned(),
-        count => format!("changes  {count} files"),
+        0 => "Changes  none".to_owned(),
+        1 => "Changes  1 file".to_owned(),
+        count => format!("Changes  {count} files"),
     };
     section(&title, Tone::Busy, files.collect())
 }

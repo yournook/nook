@@ -197,10 +197,10 @@ fn with_several_accounts_the_board_names_the_one_that_is_used_and_says_only_its_
 #[test]
 fn beside_a_limit_that_is_reached_an_account_says_only_a_week_that_has_something_left() {
     for (shares, expected) in [
-        ([5, 49], &["5h    5% 3h41m", "week   49% 1d8h"][..]),
-        ([100, 49], &["! limit until 11:41", "week   49% 1d8h"]),
-        ([5, 100], &["! limit until Sat 16:00"]),
-        ([100, 100], &["! limit until Sat 16:00"]),
+        ([5, 49], &["5h    5% 3h41m", "Week   49% 1d8h"][..]),
+        ([100, 49], &["! Limit until 11:41", "Week   49% 1d8h"]),
+        ([5, 100], &["! Limit until Sat 16:00"]),
+        ([100, 100], &["! Limit until Sat 16:00"]),
     ] {
         let mut app = board(shares);
         // The time is that of the last frame.
@@ -327,7 +327,7 @@ fn the_dialog_says_if_there_is_no_kind_to_show() {
         (None, " The daemon is not connected."),
         (
             Some(vec![not_used.clone(), Usage::unknown(codex())]),
-            " Nook looks for an agent that can tell its usage.",
+            " nook looks for an agent that can tell its usage.",
         ),
         (
             Some(vec![not_used]),
@@ -374,9 +374,9 @@ fn the_board_shows_both_windows_then_only_the_active_one_and_then_nothing() {
         assert_eq!(said(&mut app, (width, 24)), "claude  49% 1d8h");
     }
     // The button that lists the others stays as long as anything.
-    let narrowest = "space more   claude  49% 1d8h";
+    let narrowest = "space More   claude  49% 1d8h";
     assert_eq!(row(&mut app, (32, 24)), narrowest);
-    assert!(row(&mut app, (31, 24)).starts_with("space more"));
+    assert!(row(&mut app, (31, 24)).starts_with("space More"));
     assert_eq!(said(&mut app, (31, 24)), "");
     for (width, height) in [(1, 1), (5, 3), (30, 6), (200, 2)] {
         render(&mut app, width, height);
@@ -477,7 +477,7 @@ fn it_is_at_the_same_place_whichever_card_is_chosen_and_nothing_is_over_it() {
                 }
                 assert_eq!(cells(end, place.x).trim(), "");
                 if id == many {
-                    let decisions = ["a approve", "r reject"].map(str::to_owned);
+                    let decisions = ["a Approve", "r Reject"].map(str::to_owned);
                     assert!(decisions.iter().all(|it| texts.contains(it)), "{texts:?}");
                 }
                 counts.push(texts.len());
@@ -575,7 +575,7 @@ fn a_task_that_stopped_at_a_limit_says_it_without_any_answer_until_it_ends() {
     let shown = at(MINUTE * 179);
     assert!(shown.ends_with(&reached("11:00")), "{shown}");
     let shown = at(HOUR * 3);
-    assert!(!shown.contains("limit reached"), "{shown}");
+    assert!(!shown.contains("Limit reached"), "{shown}");
 }
 
 #[test]
@@ -659,21 +659,21 @@ fn a_failure_keeps_the_numbers_on_the_board_and_the_dialog_says_both() {
         let terminal = render_at(&mut app, now() + MINUTE, size);
         let shown = text(terminal.backend().buffer());
         for line in [
-            "Claude Code                                     updated 13m ago",
-            "  week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00",
-            "  credits          off",
-            " last try failed 1m ago ",
+            "Claude Code                                     Updated 13m ago",
+            "  Week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00",
+            "  Credits          Off",
+            " Last try failed 1m ago ",
             " Claude Code did not answer within 120s. ",
-            " r ask again   esc close",
+            " r Ask again   esc Close",
         ] {
             assert!(shown.contains(line), "{line}\n{shown}");
         }
-        assert!(!shown.contains("unavailable"), "{shown}");
+        assert!(!shown.to_lowercase().contains("unavailable"), "{shown}");
     }
     app.here().usage.as_mut().unwrap()[0].asking = true;
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains(" updated 12m ago, asking… "), "{shown}");
-    assert!(shown.contains("last try failed"), "{shown}");
+    assert!(shown.contains(" Updated 12m ago, asking… "), "{shown}");
+    assert!(shown.contains("Last try failed"), "{shown}");
 }
 
 #[test]
@@ -730,7 +730,7 @@ fn the_time_goes_on_without_an_answer_and_a_share_from_before_the_reset_is_gone(
         !board.contains(" 5%") && !dialog.contains(" 5%"),
         "{dialog}"
     );
-    assert!(dialog.contains("5 hours          has reset"), "{dialog}");
+    assert!(dialog.contains("5 hours          Has reset"), "{dialog}");
     let (board, dialog) = at(DAY * 2);
     assert!(!board.contains('%') && !dialog.contains('%'), "{dialog}");
     assert!(board.ends_with("claude  -"), "{board}");
@@ -793,18 +793,18 @@ fn the_dialog_has_every_row_of_the_report_and_its_age() {
             .clone(),
     );
     let expected = [
-        "Claude Code                                      updated 2m ago",
+        "Claude Code                                      Updated 2m ago",
         "  5 hours          ▓░░░░░░░░░░░░░     5%  11:41",
-        "  week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00",
-        "  week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00",
-        "  credits          off",
-        " r ask again   esc close",
+        "  Week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00",
+        "  Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00",
+        "  Credits          Off",
+        " r Ask again   esc Close",
     ];
     for line in expected {
         assert!(shown.contains(line), "{line}\n{shown}");
     }
     app.here().usage.as_mut().unwrap()[0].asking = true;
-    assert!(screen(&mut app, SIZE).contains("asking…"));
+    assert!(screen(&mut app, SIZE).contains(", asking…"));
 }
 
 #[test]
@@ -917,14 +917,14 @@ fn it_takes_the_place_of_the_keys_that_choose_a_project_which_space_lists() {
         render(&mut app, size.0, size.1);
         press_keys(&mut app, "\u{10}");
         let shown = row(&mut app, size);
-        assert!(shown.starts_with("enter board   i lead   n add"), "{shown}");
+        assert!(shown.starts_with("enter Board   i Lead   n Add"), "{shown}");
         assert!(shown.ends_with(&format!("  claude  {shares}")), "{shown}");
-        assert!(!shown.contains("choose"), "{shown}");
+        assert!(!shown.to_lowercase().contains("choose"), "{shown}");
         press_keys(&mut app, " ");
         let listed = screen(&mut app, size);
-        assert!(listed.contains("choose a project"), "{listed}");
+        assert!(listed.contains("Choose a project"), "{listed}");
         // In 80 columns, the button of this key has no room.
-        assert!(listed.contains("back to the project"), "{listed}");
+        assert!(listed.contains("Back to the project"), "{listed}");
     }
 }
 

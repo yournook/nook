@@ -19,7 +19,7 @@ fn rows(app: &mut App, size: (u16, u16)) -> Vec<String> {
     let screen = screen(app, size);
     let below = screen
         .lines()
-        .skip_while(|line| !line.contains("─ every stop and start ─"));
+        .skip_while(|line| !line.contains("─ Every stop and start ─"));
     let rows = below.skip(1).take_while(|line| !line.contains('╰'));
     rows.map(|row| row.split('│').nth(1).unwrap().trim_end().to_owned())
         .collect()
@@ -37,8 +37,8 @@ fn with_many() -> App {
 fn the_heading_says_how_often_the_task_stopped_and_is_missing_if_it_never_did() {
     let title = |stops| section(stops).map(|section| section.title);
     assert_eq!(title(0), None);
-    assert_eq!(title(1).as_deref(), Some("history  stopped 1 time"));
-    assert_eq!(title(2).as_deref(), Some("history  stopped 2 times"));
+    assert_eq!(title(1).as_deref(), Some("History  stopped 1 time"));
+    assert_eq!(title(2).as_deref(), Some("History  stopped 2 times"));
 }
 
 /// An older daemon does not count the stops, which is 0 here.
@@ -72,7 +72,7 @@ fn nothing_asks_for_the_history_unless_its_item_is_chosen() {
         let expected: &[&str] = if stops == 0 {
             &[]
         } else {
-            &["every stop and start"]
+            &["Every stop and start"]
         };
         assert_eq!(asked, expected);
     }
@@ -125,7 +125,7 @@ fn an_answer_that_comes_after_another_item_or_task_was_chosen_is_not_shown() {
     put(&mut app, other);
     app.spaces.shown_mut().select(id(25));
     open(&mut app, results, &named);
-    go_down_to(&mut app, "every stop and start");
+    go_down_to(&mut app, "Every stop and start");
     for reading in [first, second] {
         late(&mut app, reading);
         assert_eq!(rows(&mut app, SIZE)[0], " Reading…");

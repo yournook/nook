@@ -1,27 +1,27 @@
- shop group of 2  ? help                             8 need you  5 of 8 running
+ shop group of 2  ? Help                             8 need you  5 of 8 running
  Needs you 8
  ▌╭─ New task · app ───────────────────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue                                   ctrl+t │m
   │                                                                          │h
-  │ find  a word of the title, a label, or a number                          │h
-  │ in    app   api                                                          │m
+  │ Find  A word of the title, a label, or a number                          │h
+  │ In    app   api                                                          │m
   │                                                                          │m
   │ #63   CSV files show broken characters in Excel    bug                   │m
   │ #61   Search ignores accents                       bug                   │h
  W│ #60   Send a receipt after a payment               feature               │
   │ #58   The sidebar jumps when a message arrives     bug                   │s
   │ #57   Support login with a passkey                 feature               │m
-  │ #55   Crash when the config file is empty          bug           task 14 │m
-  │ #52   Login has no rate limit                      security      task 18 │m
-  │ #49   Export the customer list as CSV              feature       task 17 │s
- Q│ #47   Delete accounts that were never confirmed    privacy       task 12 │
+  │ #55   Crash when the config file is empty          bug           Task 14 │m
+  │ #52   Login has no rate limit                      security      Task 18 │m
+  │ #49   Export the customer list as CSV              feature       Task 17 │s
+ Q│ #47   Delete accounts that were never confirmed    privacy       Task 12 │
   │                                                                          │m
  R│                                                                          │
-  │  enter next   esc cancel   ↑ ↓  choose                                   │h
+  │  enter Next   esc Cancel   ↑ ↓  Choose                                   │h
   ╰──────────────────────────────────────────────────────────────────────────╯d
-  ✓  4 · api  Task number 4               all checks passed                  1h
+  ✓  4 · api  Task number 4               All checks passed                  1h
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 noooonhhhhhnhhnhnpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .sssss.sss.f....................................................................

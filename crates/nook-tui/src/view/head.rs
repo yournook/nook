@@ -44,7 +44,7 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
         } else if elsewhere.waiting > 0 {
             count("0 need you".to_owned())
         } else {
-            count("nothing needs you".to_owned())
+            count("Nothing needs you".to_owned())
         });
         if elsewhere.waiting > 0 && !app.shows_the_list() {
             let mark = if elsewhere.is_marked { "●" } else { "" };
@@ -119,7 +119,7 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         ui.hits.extend(count.does.map(|does| (place, does)));
     }
 
-    let help = Button::of(&app.keys(), KeyAction::Help, "help");
+    let help = Button::of(&app.keys(), KeyAction::Help, "Help");
     let help_width = help.width() + 1;
     let has_help = rest.width >= help_width + 2 + project_keeps;
     let mut room = rest;

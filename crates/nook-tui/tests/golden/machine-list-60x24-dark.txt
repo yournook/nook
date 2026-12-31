@@ -1,27 +1,27 @@
- on build · app  ? help          6 need you  4 of 4 running
+ on build · app  ? Help          6 need you  4 of 4 running
   build              │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
+▌ 1 app              │rash whe… The task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… High risk: deletes data  2h
                      │e custom… test: exit code 101     25m
  ●2 api              │oads to … agent: exit code 1       1h
     ?2  ▸1  ✓1       │
-                     │ssages i… setup                    0s
-  3 website          │tings pa… the agent works         21m
-    ✓1               │h result… the agent works          8m
-                     │nd-writt… gate 2 of 4: lint        1m
+                     │ssages i… Setup                    0s
+  3 website          │tings pa… The agent works         21m
+    ✓1               │h result… The agent works          8m
+                     │nd-writt… Gate 2 of 4: lint        1m
   4 docs             │
-    no open tasks    │ngelog f… waits for a slot         1m
+    No open tasks    │ngelog f… Waits for a slot         1m
                      │
-                     │gger in … every check passed       5h
-                     │sed feat… every check passed       1d
-                     │
-                     │
+                     │gger in … Every check passed       5h
+                     │sed feat… Every check passed       1d
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+                     │
+                     │
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 oiiogggggoiopppoquqqqqqqoooooooosmsmmmmsmmmsoioiioioiiiiiiio
 oogggggoooooooooooooot......................................

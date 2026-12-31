@@ -193,7 +193,7 @@ impl Got {
     pub(crate) fn unexpected(self) -> String {
         match self {
             Self::Response(response) => unexpected(response).to_string(),
-            other => format!("Nook got another answer than it asked for: {other:?}"),
+            other => format!("nook got another answer than it asked for: {other:?}"),
         }
     }
 }

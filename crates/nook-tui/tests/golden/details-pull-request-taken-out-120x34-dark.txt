@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                           m puts the same commit into the merge queue again ┃──
-▌ 1 ┃ ? undecided  PR #40 was taken out of the merge queue: failed checks                           tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ GitHub took it out of the merge queue: failed checks        │┃  │
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR                           m puts the same commit into the merge queue again ┃──
+▌ 1 ┃ ? Undecided  PR #40 was taken out of the merge queue: failed checks                           tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃… │
+    ┃│ Asked  from GitHub                         │ │ GitHub took it out of the merge queue: failed checks        │┃  │
     ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ taken out of the merge queue, nook/12 into main, 1 commit   │┃
-    ┃│ ▸ GitHub took it out of the merge queue  … │ │ closes issue #47                                            │┃ ─╮
-    ┃│   pull request #40                         │ │                                                             │┃… │
-    ┃│ gates                                      │ │ checks on GitHub  ✓ test                                    │┃  │
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃──╯
+    ┃│ Look at  ━━  1 of 1                        │ │ Taken out of the merge queue, nook/12 into main, 1 commit   │┃
+    ┃│ ▸ GitHub took it out of the merge queue  … │ │ Closes issue #47                                            │┃ ─╮
+    ┃│   Pull request #40                         │ │                                                             │┃… │
+    ┃│ Gates                                      │ │ Checks on GitHub  ✓ test                                    │┃  │
+    ┃│   ✓ test                              2.3s │ │ Review            None yet                                  │┃──╯
     ┃│   ✓ mutation                          2.3s │ │                                                             │┃
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
-    ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃
-    ┃│ changes  2 files                           │ │                                                             │┃
+    ┃│ Commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   ccccccc Delete accounts never confirmed  │ │ Pushed  c0de                                                │┃
+    ┃│ Changes  2 files                           │ │                                                             │┃
     ┃│   src/export.ts                      +4 -1 │ │                                                             │┃
     ┃│   src/main.ts                        +1 -0 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  m merge ──────────────────────────────╯┃
-    ┃  then  m Merge   or   i Talk to the agent    O Open on GitHub                                                ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  m Merge ──────────────────────────────╯┃
+    ┃  Then  m Merge   or   i Talk to the agent    O Open on GitHub                                                ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   t Resume   X Close PR   o Task   D Drop  j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   m merge   i talk…   n new
+  + Add a project    │
+  space More   enter Open   m Merge   i Talk…   n New
 --- looks
 vgggvwiwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................

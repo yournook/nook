@@ -25,13 +25,13 @@ aa........................................................aa
 
 a click: form None
   wheel: 
-b click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent claude │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
+b click: cursor (0, 0); row 19 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent claude │┃]; row 22 ┗│  enter Retry   esc Cancel   ← → Another agent  tab … │┛ [┗│ enter Retry esc│┛]
   wheel: 
-c click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent codex │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
-  wheel: row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
-d click: cursor (0, 0); row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│agent tests │┃]; row 22 ┗│  enter retry   esc cancel   ← → another agent  tab … │┛ [┗│ enter retry esc│┛]
-  wheel: row 19 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
+c click: cursor (0, 0); row 19 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent codex │┃]; row 22 ┗│  enter Retry   esc Cancel   ← → Another agent  tab … │┛ [┗│ enter Retry esc│┛]
+  wheel: row 19 ┃│ Agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
+d click: cursor (0, 0); row 19 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent tests │┃]; row 22 ┗│  enter Retry   esc Cancel   ← → Another agent  tab … │┛ [┗│ enter Retry esc│┛]
+  wheel: row 19 ┃│ Agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
 e click: asks for ["Do"]; cursor (0, 0); row 22 ┗│ Asking the daemon…                                   │┛ [┗│Asking the daemon…│┛]
   wheel: 
 f click: form None
-  wheel: row 22 ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛ [┗│ enter retry esccancel│┛]
+  wheel: row 22 ┗│  enter Retry   esc Cancel   ctrl+j New line  tab Ne… │┛ [┗│ enter Retry escCancel│┛]

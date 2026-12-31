@@ -1,8 +1,8 @@
- app  ? help                                  nothing needs you  1 of 4 running
- ┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ? undecided  your turn                             ctrl+g a it is decided  ┃
- ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
+ app  ? Help                                  Nothing needs you  1 of 4 running
+ ┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 3 · 8m ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ? Undecided  Your turn                             ctrl+g a It is decided  ┃
+ ┃┏━ The terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
  ┃┃red bright orange exact                                                   ┃┃
  ┃┃bold dim italic under reversed                                            ┃┃
  ┃┃    検索結果, 한국어 and ｶﾞ                                               ┃┃
@@ -19,9 +19,9 @@
  ┃┃                                                                          ┃┃
  ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
  ┃                                                                            ┃
- ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
+ ┃  ctrl+g Stop typing   type /exit End talk, run gates  Keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqlllllllqlllllqlllqqlqllqlqlllllllq
 .oo.p..pppp.pppppp.p.ooooooooooooooooooooooooooooooooooo.jjjj.j.j.jj.ovAvovwvoo.

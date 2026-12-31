@@ -100,7 +100,7 @@ fn a_new_task_says_its_project_and_goes_to_the_one_that_is_chosen() {
     let first = screen(&mut app, SIZE);
     assert!(first.contains("New task · api"), "{first}");
     to_project(&mut app);
-    assert!(screen(&mut app, SIZE).contains("← → another project"));
+    assert!(screen(&mut app, SIZE).contains("← → Another project"));
 
     // They go round, in the order of the list.
     for (key, project) in [
@@ -724,7 +724,7 @@ fn the_dialog_for_the_rest_keeps_the_agent_that_was_marked() {
     let agents = std::mem::take(&mut app.asks);
     press(&mut app, KeyCode::Enter);
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("reading nook.toml"), "{shown}");
+    assert!(shown.contains("Reading nook.toml"), "{shown}");
     assert_eq!(started_with(&mut app), None);
     app.asks = agents;
     give_agents(&mut app, &["claude"]);
@@ -838,7 +838,7 @@ fn at_80_columns_the_project_of_a_new_task_can_be_chosen_too() {
     let mut app = shop();
     type_keys(&mut app, "n");
     let shown = screen(&mut app, (80, 24));
-    assert!(shown.contains("project"), "{shown}");
+    assert!(shown.contains("Project"), "{shown}");
     for project in ["app", "api", "web"] {
         let number = app.spaces.by_project(&name(project)).unwrap().number;
         let place = app.hits.place(&Does::InProject(number));

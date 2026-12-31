@@ -1,28 +1,28 @@
 --- 80x24
- · queued  waits for a slot                                  tab next task
- ⠋ working  setup                                            tab next task
- ⠋ working  the agent works                                  tab next task
- ⠋ the gates run  gate 2 of 4: lint                          tab next task
- ✓ ready  all checks passed                                  tab next task
- ✗ failed  test: exit code 101                               tab next task
- ! stopped  agent: exit code 1                               tab next task
- - cleaned  removed the worktree                             tab next task
- ? undecided  4 reasons, 3 not looked at
- ✗ rejected by you  Keep the old limit                       tab next task
- ✓ ready  approved by you                                    tab next task
- ✓ ready  PR #40 ▸ waits for GitHub                          tab next task
- ✓ ready  PR #40 lacks the last commit                       tab next task
+ · Queued  Waits for a slot                                  tab Next task
+ ⠋ Working  Setup                                            tab Next task
+ ⠋ Working  The agent works                                  tab Next task
+ ⠋ The gates run  Gate 2 of 4: lint                          tab Next task
+ ✓ Ready  All checks passed                                  tab Next task
+ ✗ Failed  test: exit code 101                               tab Next task
+ ! Stopped  agent: exit code 1                               tab Next task
+ - Cleaned  Removed the worktree                             tab Next task
+ ? Undecided  4 reasons, 3 not looked at
+ ✗ Rejected by you  Keep the old limit                       tab Next task
+ ✓ Ready  Approved by you                                    tab Next task
+ ✓ Ready  PR #40 ▸ waits for GitHub                          tab Next task
+ ✓ Ready  PR #40 lacks the last commit                       tab Next task
 --- 120x34
- · queued  waits for a slot                                                                    tab next task
- ⠋ working  setup                                                                              tab next task
- ⠋ working  the agent works                                                                    tab next task
- ⠋ the gates run  gate 2 of 4: lint                                                            tab next task
- ✓ ready  all checks passed                                                                    tab next task
- ✗ failed  test: exit code 101                                                                 tab next task
- ! stopped  agent: exit code 1                                                                 tab next task
- - cleaned  removed the worktree                                                               tab next task
- ? undecided  4 reasons, 3 not looked at
- ✗ rejected by you  Keep the old limit                                                         tab next task
- ✓ ready  approved by you                                                                      tab next task
- ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task
- ✓ ready  PR #40 lacks the last commit                                                         tab next task
+ · Queued  Waits for a slot                                                                    tab Next task
+ ⠋ Working  Setup                                                                              tab Next task
+ ⠋ Working  The agent works                                                                    tab Next task
+ ⠋ The gates run  Gate 2 of 4: lint                                                            tab Next task
+ ✓ Ready  All checks passed                                                                    tab Next task
+ ✗ Failed  test: exit code 101                                                                 tab Next task
+ ! Stopped  agent: exit code 1                                                                 tab Next task
+ - Cleaned  Removed the worktree                                                               tab Next task
+ ? Undecided  4 reasons, 3 not looked at
+ ✗ Rejected by you  Keep the old limit                                                         tab Next task
+ ✓ Ready  Approved by you                                                                      tab Next task
+ ✓ Ready  PR #40 ▸ waits for GitHub                                                            tab Next task
+ ✓ Ready  PR #40 lacks the last commit                                                         tab Next task

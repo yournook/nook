@@ -9,6 +9,7 @@ use crate::card::age;
 use crate::dialog::pager_rows;
 use crate::form_view::{WIDTH, centered};
 use crate::parts::{Button, columns, scrolled};
+use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::KeyAction;
@@ -53,9 +54,9 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     let problem = match (&sync.problem, &sync.no_tasks) {
         (Some(problem), _) => {
             let ago = ago.map_or_else(|| "not read".to_owned(), |ago| format!("last {ago}"));
-            format!("! issues{place} {ago}: {}", one_line(problem))
+            format!("! Issues{place} {ago}: {}", one_line(problem))
         }
-        (None, Some(why)) => format!("! no issue{place} gets a task: {}", one_line(why)),
+        (None, Some(why)) => format!("! No issue{place} gets a task: {}", one_line(why)),
         (None, None) => String::new(),
     };
     ui.fill(row, Hue::Ground);
@@ -63,9 +64,9 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
 
     let keys = app.settings.keys();
     let button = if count.is_empty() {
-        Button::of(keys, KeyAction::ReadIssues, "read now")
+        Button::of(keys, KeyAction::ReadIssues, "Read now")
     } else {
-        Button::of(keys, KeyAction::WaitingIssues, "look")
+        Button::of(keys, KeyAction::WaitingIssues, "Look")
     };
     // The keys do something else there.
     let is_behind = app.details.is_some()
@@ -90,10 +91,10 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
         return;
     };
     if let Some(open) = &mut dialog.open {
-        let title = app.titled(&format!("issue #{}", open.issue), None);
+        let title = app.titled(&format!("Issue #{}", open.issue), None);
         draw_text(open, &title, ui, screen);
     } else {
-        let title = app.titled("waits for you on GitHub", None);
+        let title = app.titled("Waits for you on GitHub", None);
         draw_list(&app.waiting_issues(), &mut dialog, &title, ui, screen);
     }
     app.agree = Some(dialog);
@@ -140,7 +141,7 @@ fn draw_list(
         ui.put_next(&mut row, mark, theme.fg(Hue::Yellow));
         let (name, text) = match waiting {
             Waiting::Issue(issue) => (format!("#{}", issue.number), &issue.title),
-            Waiting::Circle(circle) => ("? in a circle:".to_owned(), circle),
+            Waiting::Circle(circle) => ("? In a circle:".to_owned(), circle),
         };
         ui.put_next(&mut row, &name, theme.bold(Hue::Yellow));
         row.take_left(1);
@@ -157,7 +158,12 @@ fn draw_list(
         Some(Waiting::Issue(issue)) => {
             // After it is the command that agrees, which has a key here.
             let why = issue.reason.split(';').next().unwrap_or_default();
-            one_line(why)
+            // A login stays as it is written.
+            if why.contains(", who wrote it") {
+                one_line(why)
+            } else {
+                sentence(&one_line(why))
+            }
         }
         Some(Waiting::Circle(_)) => {
             "Each would wait for itself. Remove one of these blockers on GitHub.".to_owned()
@@ -169,13 +175,13 @@ fn draw_list(
     ui.put_lines(note.take_top(2).inset(), &about, dim);
     let mut keys = Vec::new();
     if matches!(chosen, Some(Waiting::Issue(_))) {
-        keys.push(Button::new(KeyCode::Enter, "enter", "read it").filled(Hue::Blue));
+        keys.push(Button::new(KeyCode::Enter, "enter", "Read it").filled(Hue::Blue));
     }
     keys.extend([
-        Button::new(KeyCode::Char('S'), "S", "read GitHub now"),
-        Button::new(KeyCode::Esc, "esc", "close"),
+        Button::new(KeyCode::Char('S'), "S", "Read GitHub now"),
+        Button::new(KeyCode::Esc, "esc", "Close"),
     ]);
-    ui.foot(rest.row(4), &keys, "j k choose");
+    ui.foot(rest.row(4), &keys, "j k Choose");
 }
 
 fn draw_text(open: &mut Opened, title: &str, ui: &mut Ui<'_>, screen: Rect) {
@@ -198,11 +204,11 @@ fn draw_text(open: &mut Opened, title: &str, ui: &mut Ui<'_>, screen: Rect) {
     note.take_top(1);
     let note = note.take_top(2).inset();
     let mut keys = Vec::new();
-    let mut leaves = "back";
+    let mut leaves = "Back";
     match &mut open.state {
         State::Asked => {}
         State::Refused => {
-            keys.push(Button::new(KeyCode::Enter, "enter", "try again").filled(Hue::Blue));
+            keys.push(Button::new(KeyCode::Enter, "enter", "Try again").filled(Hue::Blue));
         }
         State::Read(shown) => {
             let is_seen = !text.inset().is_empty() && open.pager.shows_its_end();
@@ -215,22 +221,22 @@ fn draw_text(open: &mut Opened, title: &str, ui: &mut Ui<'_>, screen: Rect) {
                 ui.page_link(link.take_left(columns(url)), &[url]);
             }
             if shown.needs_agreement() {
-                leaves = "leave it out";
-                let agree = Button::new(KeyCode::Char('a'), "a", "agree");
+                leaves = "Leave it out";
+                let agree = Button::new(KeyCode::Char('a'), "a", "Agree");
                 keys.push(if shown.is_read && !shown.is_sending {
                     agree.filled(Hue::Green)
                 } else {
                     agree.dimmed()
                 });
             }
-            keys.push(Button::new(KeyCode::Char('O'), "O", "on GitHub"));
+            keys.push(Button::new(KeyCode::Char('O'), "O", "On GitHub"));
         }
     }
     keys.push(Button::new(KeyCode::Esc, "esc", leaves));
     let moves = if hint.is_empty() {
         ""
     } else {
-        "j k scroll  g G first, last"
+        "j k Scroll  g G First, last"
     };
     ui.foot(rest.row(4), &keys, moves);
 }

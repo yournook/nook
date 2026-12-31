@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │ ■ The project is stopped: the disk is full. s starts it again.
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app ■            │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
-▌   stopped 07:12    ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
-▌   ?6  ▸4  ·1  ✓2   ││ waits for a s… │ │ setup           │ │ Specs are approved … +4 │ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+▌   Stopped 07:12    ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
+▌   ?6  ▸4  ·1  ✓2   ││ Waits for a s… │ │ Setup           │ │ Specs are approved … +4 │ │ Every check passed         │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
  ●2 api ■            │
-    stopped Jan 14   │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+    Stopped Jan 14   │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
     ?2  ▸1  ✓1       │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-  3 website          │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+  3 website          │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
     ✓1               │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
   4 docs ■           │                   │ Sort the searc… │ │ Fix the crash when the… │
-    stopped Jan 14   │                   │ the agent works │ │ the task changed nothi… │
-    no open tasks    │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+    Stopped Jan 14   │                   │ The agent works │ │ The task changed nothi… │
+    No open tasks    │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
-                     │                   │ gate 2 of 4: l… │ │ high risk: deletes data │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │                   │ Gate 2 of 4: l… │ │ High risk: deletes data │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
                      │
                      │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
                      │                                       │ Export the customer li… │
                      │                                       │ test: exit code 101     │
-                     │                                       ╰ ✓agent ✗gates ?you ·PR ─╯
+                     │                                       ╰ ✓Agent ✗Gates ?You ·PR ─╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s start   D remove   esc back   b hide
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Start   D Remove   esc Back   b Hide
 --- looks
 xyyyxzFzzzzzzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBvBvvvvBvvvBxrxrrxrxrrrrrrrx
 .....................D.D.DDD.DDDDDDD.DD.DDDDDDDD.DDD.DDDD.DD.DDDDD.D.DDDDDD.DD.DDDDDD...................................

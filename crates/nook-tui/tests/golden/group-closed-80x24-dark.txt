@@ -1,10 +1,10 @@
- shop group of 2  ? help                             8 need you  5 of 8 running
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ shop group of 2  ? Help                             8 need you  5 of 8 running
+ ┏━ Closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
- ┃ ▌- 9 · app  Try another HTML sanitiz… dropped  superseded by task 18    1d ┃
- ┃  - 8 · app  Cache the rendered Markd… dropped  measured it, not worth … 2d ┃
- ┃  - 7 · app  Add a health check for t… cleaned  removed the worktree an… 3d ┃
+ ┃ ▌- 9 · app  Try another HTML sanitiz… Dropped  superseded by task 18    1d ┃
+ ┃  - 8 · app  Cache the rendered Markd… Dropped  measured it, not worth … 2d ┃
+ ┃  - 7 · app  Add a health check for t… Cleaned  Removed the worktree an… 3d ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space more   q close   enter open   t resume   T retry   j k move  / find ┃
+ ┃  space More   q Close   enter Open   t Resume   T Retry   j k Move  / Find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 kbbbbkjjjjjkjjkjkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkjkjjkjkjjjjjjjk
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeoqoeopoee.

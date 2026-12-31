@@ -18,7 +18,7 @@ use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
-use crate::text::{fit, width};
+use crate::text::{fit, sentence, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
 
@@ -81,6 +81,29 @@ pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
     let (text, end) = reason_and_end(overview, now, true);
     text + &end
 }
+
+/// `said`, which begins with the [`reason`] or with something before it, as a text of its own.
+/// The name of a gate stays as it is, and so does what the user wrote.
+pub(crate) fn on_its_own(overview: &Task, said: &str) -> String {
+    let is_from_the_user = match overview.state {
+        TaskState::Passed => overview.previous_state == Some(TaskState::NeedsReview),
+        TaskState::Dropped => !overview.by_label,
+        _ => overview.rejection() == Some(overview.reason.as_str()),
+    };
+    let gate = overview.waiting_check.as_ref().map(|gate| &gate.name);
+    let own = is_from_the_user.then_some(&overview.reason);
+    let stays = |name: &String| said.starts_with(name.as_str()) && !said.ends_with("by the user");
+    if gate.into_iter().chain(own).any(stays) {
+        return said.to_owned();
+    }
+    match said.strip_prefix(NOTE) {
+        Some(note) => format!("Note: {note}"),
+        None => sentence(said),
+    }
+}
+
+/// What goes before a note of the agent.
+const NOTE: &str = "note: ";
 
 /// The [`reason`] in two parts, with the number of the pull request in it only if
 /// `names_pull_request`. A card leaves it out where its steps show it. The second part is
@@ -187,18 +210,19 @@ pub(crate) fn fit_reason(
     {
         text = text.replacen(&no_room.reason, &no_room.short, 1);
     }
+    text = on_its_own(overview, &text);
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
         Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => match overview.next_start() {
-            Some(next) => fit(&next_start_within(next, now, room), room),
-            None => fit(end, room),
+            Some(next) => fit(&sentence(&next_start_within(next, now, room)), room),
+            None => fit(&sentence(end), room),
         },
         // The first cause says more than how many others there are.
         None if is_cut && before < SHORTEST_BEFORE_QUIET && end.starts_with(" +") => {
             fit(&text, room)
         }
-        _ if before == 0 => fit(end.trim_start(), room),
+        _ if before == 0 => fit(&sentence(end.trim_start()), room),
         _ => fit(&text, before) + &end,
     }
 }
@@ -209,10 +233,10 @@ fn first_and_others(overview: &Task) -> (String, String) {
     let (first, mut others) = first_cause(&overview.reason);
     let text = match &overview.note {
         None => first.to_owned(),
-        Some(note) if first.starts_with(NOTE_LEFT) => format!("note: {note}"),
+        Some(note) if first.starts_with(NOTE_LEFT) => format!("{NOTE}{note}"),
         Some(note) => {
             others -= usize::from(others > 0 && overview.reason.contains(NOTE_LEFT));
-            format!("note: {note} · {first}")
+            format!("{NOTE}{note} · {first}")
         }
     };
     let others = (others > 0).then(|| format!(" +{others}"));
@@ -316,9 +340,9 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
     };
     let progress = overview.progress();
     [
-        step(mark(progress.agent), "agent"),
-        step(mark(progress.gates), "gates"),
-        step(mark(progress.person), "you"),
+        step(mark(progress.agent), "Agent"),
+        step(mark(progress.gates), "Gates"),
+        step(mark(progress.person), "You"),
         pull_request,
     ]
 }
@@ -331,7 +355,7 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
 /// is `sync`.
 fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let word = if overview.by_label { "sync" } else { "issue" };
+    let word = if overview.by_label { "Sync" } else { "Issue" };
     let long = short.as_ref().map(|short| format!("{word} {short}"));
     let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
     let ways = [
@@ -470,9 +494,10 @@ pub(crate) fn draw(
         let tight = short.replace(" · ", " ");
         let mut ways = [&full, &short].into_iter();
         let said = ways.find(|way| width(way) <= room).unwrap_or(&tight);
+        let said = said.replacen("issue:", "Issue:", 1);
         ui.canvas.put(row.x, row.y, " ", dim);
         row.take_left(1);
-        ui.put_next(&mut row, &fit(said, room), dim);
+        ui.put_next(&mut row, &fit(&said, room), dim);
         ui.canvas.put(row.x, row.y, " ", dim);
     }
 }

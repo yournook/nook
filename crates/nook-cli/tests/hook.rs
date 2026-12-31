@@ -1153,22 +1153,22 @@ fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
     fixture.nook(&["run", "do it"], 0);
     let options = TerminalOptions::default().size(40, 132);
     let terminal = Terminal::spawn(fixture.command(&[]), &options);
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
 
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "what the agent did, ");
+    terminal.wait_for_text(LONG, "What the agent did, ");
     // The last item opens what is seldom needed.
     terminal.send(b"G\r");
-    terminal.wait_for_text(LONG, "what the agent did  1 refused, 2 others");
+    terminal.wait_for_text(LONG, "What the agent did  1 refused, 2 others");
     // Below what was asked, the whole text for the agent, and its log is the one that was refused.
     terminal.send(b"gjjj");
     terminal.wait_for_text(LONG, "The agent was told: Go on without it");
     terminal.send(b"j");
-    terminal.wait_for_text(LONG, "─ every operation ─");
-    terminal.wait_for_text(LONG, "✗ command   mkdir forbidden");
+    terminal.wait_for_text(LONG, "─ Every operation ─");
+    terminal.wait_for_text(LONG, "✗ Command   mkdir forbidden");
     fs::write(path("one"), "").expect("the agent should go on");
-    terminal.wait_for_text(LONG, "command   echo the next one");
-    terminal.wait_for_text(LONG, "what the agent did  1 refused, 4 others");
+    terminal.wait_for_text(LONG, "Command   echo the next one");
+    terminal.wait_for_text(LONG, "What the agent did  1 refused, 4 others");
     fs::write(path("two"), "").expect("the agent should go on");
 }
 
@@ -1240,7 +1240,7 @@ fn time_of_the_details() {
     until(terminal, b"\r", "what the agent did", true);
     let list = format!("of {MANY}");
     terminal.send(b"g");
-    while !terminal.screen_text().contains("─ every operation ─") {
+    while !terminal.screen_text().contains("─ Every operation ─") {
         terminal.send(b"j");
         thread::sleep(std::time::Duration::from_millis(100));
     }

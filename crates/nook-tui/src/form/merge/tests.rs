@@ -68,13 +68,13 @@ fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
         for part in [
             "Merge pull request #40?",
             "Use the new logger in the mailer",
-            "into    main of yournook/app",
-            "commit  c0de",
-            "checks  ✓ 3 checks passed",
-            "review  approved by mika",
-            "how      squash ",
+            "Into    main of yournook/app",
+            "Commit  c0de",
+            "Checks  ✓ 3 checks passed",
+            "Review  Approved by mika",
+            "How      squash ",
             "A merge cannot be undone.",
-            "Nook then closes task 1.",
+            "nook then closes task 1.",
         ] {
             assert!(shown.contains(part), "{part}: {shown}");
         }
@@ -121,8 +121,8 @@ fn a_merge_cannot_be_confirmed_before_it_was_shown() {
 #[test]
 fn the_list_of_keys_names_the_pull_request_that_is_merged_or_closed() {
     let shown = screen(&mut ready_to_merge(" "), (120, 34));
-    assert!(shown.contains("merge PR #40"), "{shown}");
-    assert!(shown.contains("close PR #40"), "{shown}");
+    assert!(shown.contains("Merge PR #40"), "{shown}");
+    assert!(shown.contains("Close PR #40"), "{shown}");
 }
 
 #[test]
@@ -136,8 +136,8 @@ fn the_arrows_and_a_click_choose_how_it_is_merged() {
     ] {
         let mut app = ready_to_merge("m");
         let shown = give_merge_plan(&mut app, Ok(merge_plan()));
-        assert!(shown.contains("how     "), "{shown}");
-        assert!(shown.contains("← → another way"), "{shown}");
+        assert!(shown.contains("How     "), "{shown}");
+        assert!(shown.contains("← → Another way"), "{shown}");
         for &key in keys {
             press(&mut app, key);
         }
@@ -162,9 +162,9 @@ fn the_only_way_to_merge_is_named_and_there_is_nothing_to_choose() {
         ..*merge_plan()
     };
     let shown = give_merge_plan(&mut app, Ok(Box::new(only)));
-    assert!(shown.contains("how     rebase"), "{shown}");
+    assert!(shown.contains("How     rebase"), "{shown}");
     assert!(!shown.contains("squash"), "{shown}");
-    assert!(!shown.contains("another way"), "{shown}");
+    assert!(!shown.contains("Another way"), "{shown}");
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Enter);
     assert_eq!(method_sent(&mut app), Some(MergeMethod::Rebase));
@@ -182,12 +182,12 @@ fn a_merge_queue_is_named_and_leaves_no_way_to_choose() {
     let shown = give_merge_plan(&mut app, Ok(plan));
     for part in [
         "Put pull request #40 into the merge queue?",
-        "into    the merge queue of main of yournook/app",
+        "Into    the merge queue of main of yournook/app",
         "GitHub merges it once it has passed there",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
-    assert!(!shown.contains("another way"), "{shown}");
+    assert!(!shown.contains("Another way"), "{shown}");
     press(&mut app, KeyCode::Enter);
     let sent = only_request(&mut app);
     let Request::MergePullRequest { method, target, .. } = &sent.2 else {
@@ -205,7 +205,7 @@ fn a_merge_queue_is_named_and_leaves_no_way_to_choose() {
     };
     done(&mut app, sent, with_status(1, status, 1).into());
     let said = "Put the pull request of task 1 into the merge queue. \
-                Nook closes the task once GitHub has merged it.";
+                nook closes the task once GitHub has merged it.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 }
 
@@ -244,7 +244,11 @@ fn a_merge_that_is_refused_says_why_and_asks_github_again() {
     ));
     let why = "pull request #40 cannot be merged now: its checks still run";
     let shown = give_merge_plan(&mut app, Err(why));
-    for part in ["its checks still run", "Nothing was merged.", "try again"] {
+    for part in [
+        "Pull request #40 cannot be merged now: its checks still run",
+        "Nothing was merged.",
+        "Try again",
+    ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
     press(&mut app, KeyCode::Enter);
@@ -271,7 +275,7 @@ fn a_cancelled_merge_or_close_sends_nothing() {
         let mut app = ready_to_merge(keys);
         if keys == "m" {
             let shown = give_merge_plan(&mut app, Ok(merge_plan()));
-            assert!(shown.contains("esc cancel"), "{shown}");
+            assert!(shown.contains("esc Cancel"), "{shown}");
         }
         press(&mut app, KeyCode::Esc);
         assert!(app.form.is_none(), "{keys}");
@@ -329,8 +333,8 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
     use PullRequestCheckOutcome::{Failed, Running};
     let running = with_check(github(), "lint", Running);
     // On a small screen, what helps comes before it, and leaves no room for it.
-    let fix = &["then  f fix", "i talk", "X close PR"][..];
-    let small = &["i talk", "m no merge   X close PR"][..];
+    let fix = &["Then  f Fix", "i Talk", "X Close PR"][..];
+    let small = &["i Talk", "m No merge   X Close PR"][..];
     for (status, state, why, small) in [
         (
             running,
@@ -360,7 +364,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
                 let shown = screen(&mut app, size);
                 assert!(shown.contains(state), "{shown}");
                 let names = if size.0 == 120 {
-                    &["m Merge, not yet", "i Talk to the agent", "D drop"]
+                    &["m Merge, not yet", "i Talk to the agent", "D Drop"]
                 } else {
                     small
                 };
@@ -388,7 +392,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
     let shown = screen(&mut ready, (120, 34));
     assert!(shown.contains("PR #40 ✓ ready to merge"), "{shown}");
     assert!(shown.contains("m Merge "), "{shown}");
-    assert!(!shown.contains("not yet"), "{shown}");
+    assert!(!shown.contains("Not yet"), "{shown}");
 
     // Without an open one, there is nothing to say about a merge.
     for overview in [
@@ -407,7 +411,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
 fn a_pull_request_with_other_commits_is_not_merged_and_the_key_and_the_button_say_where() {
     let said = "Pull request #40 has commits that no gate checked, \
                 so merge it at https://github.com/yournook/app/pull/40";
-    for (size, name) in [((120, 34), "m Merge, not here"), ((80, 24), "m no merge")] {
+    for (size, name) in [((120, 34), "m Merge, not here"), ((80, 24), "m No merge")] {
         for clicks in [true, false] {
             let overview = with_status(1, other_commits(), 60);
             let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -445,7 +449,7 @@ fn a_pull_request_is_closed_without_a_question_and_the_task_stays() {
         "Close pull request #40 ",
         "It is closed on GitHub and not merged.",
         "Why, if you want a comment there that says so",
-        "enter close it",
+        "enter Close it",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }

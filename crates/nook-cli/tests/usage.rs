@@ -73,7 +73,7 @@ fn the_board_shows_the_usage_of_codex_beside_that_of_claude_code() {
     terminal.wait_for_text(LONG, "claude  35%");
     terminal.wait_for_text(LONG, "codex  30%");
     terminal.send(b"u");
-    terminal.wait_for_text(LONG, "week (Fable)");
+    terminal.wait_for_text(LONG, "Week (Fable)");
     terminal.wait_for_text(LONG, "12%  Jan 1");
 }
 
@@ -84,7 +84,7 @@ fn a_project_with_opencode_that_comes_later_is_in_the_open_dialog() {
     let terminal = fixture.open(&[], 30, 110);
     terminal.wait_for_text(LONG, "claude  35%");
     terminal.send(b"u");
-    terminal.wait_for_text(LONG, "week (Fable)");
+    terminal.wait_for_text(LONG, "Week (Fable)");
     let repo = TestRepo::init(fixture.path("web"));
     repo.write_nook_toml(
         "[[agent]]\nname = \"main\"\nkind = \"opencode\"\ncommand = \"opencode\"\n\
@@ -95,7 +95,7 @@ fn a_project_with_opencode_that_comes_later_is_in_the_open_dialog() {
 
     fixture.nook_in(repo.path(), &["init"], 0);
 
-    terminal.wait_for_text(LONG, "Nook does not know its usage");
+    terminal.wait_for_text(LONG, "nook does not know its usage");
 }
 
 #[test]
@@ -129,14 +129,14 @@ fn every_open_ui_shows_the_numbers_of_one_answer_and_r_asks_again() {
     assert_eq!(fixture.asked(), 1);
 
     second.send(b"u");
-    second.wait_for_text(LONG, "week (Fable)");
-    second.wait_for_text(LONG, "credits          off");
+    second.wait_for_text(LONG, "Week (Fable)");
+    second.wait_for_text(LONG, "Credits          Off");
     second.send(b"r");
     wait_until(LONG, || match fixture.asked() {
         2 => Ok(()),
         asked => Err(asked),
     });
-    second.wait_for_text(LONG, "updated ");
+    second.wait_for_text(LONG, "Updated ");
     second.send(b"\x1b");
     first.wait_for_text(LONG, "   52%");
     assert_eq!(fixture.repo.git(&["status", "--porcelain"]), "");
@@ -154,14 +154,14 @@ fn a_later_failure_keeps_the_numbers_and_the_dialog_says_why_it_failed() {
 
     fs::write(fixture.path("claude-fails"), "").unwrap();
     terminal.send(b"u");
-    terminal.wait_for_text(LONG, "week (Fable)");
+    terminal.wait_for_text(LONG, "Week (Fable)");
     terminal.send(b"r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let all = [
-            "last try failed",
+            "Last try failed",
             "exited with code 1: Not logged in",
-            "week (Fable)",
+            "Week (Fable)",
             "claude  35%",
         ];
         all.iter().all(|part| text.contains(part)).then_some(())
@@ -204,12 +204,12 @@ fn a_claude_that_fails_shows_no_number_and_the_ui_goes_on() {
         text.contains("exited with code 1: Not logged in")
             .then_some(text)
     });
-    assert!(screen.contains("usage unavailable"), "{screen}");
+    assert!(screen.contains("Usage unavailable"), "{screen}");
     assert!(!screen.contains('%'), "{screen}");
     terminal.send(b"\x1b");
     // Sent at once, the two would be alt+n.
     terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("usage unavailable")).then_some(())
+        (!screen.contents().contains("Usage unavailable")).then_some(())
     });
     terminal.send(b"n");
     terminal.wait_for_text(LONG, "New task");

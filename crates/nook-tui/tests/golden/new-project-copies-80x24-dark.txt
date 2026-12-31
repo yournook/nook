@@ -1,6 +1,6 @@
  a╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮g
   │ ~/shop/api/nook.toml                                                     │
-  │ Nook recognized Go and JavaScript or TypeScript, from the files in the   │m
+  │ nook recognized Go and JavaScript or TypeScript, from the files in the   │m
   │ top directory only.                                                      │m
 ▌ │ [ ] rust  [x] go  [ ] ruby  [ ] python  [x] javascript                   │h
 ▌ │                                                                          │h
@@ -20,7 +20,7 @@
   │ Git does not have .env. The worktree of each task gets a copy, which the │
   │ agent can read.                                                          │
   │                                                                          │
-  │  enter create   n no file   esc cancel   ← → space  choose kinds         │
+  │  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
   ╰───────────────────────────────────────────────────────── ↑ 0  ↓ 12 more ─╯
 --- looks
 ghbbgccccccgcccccccccgbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbijibbdg

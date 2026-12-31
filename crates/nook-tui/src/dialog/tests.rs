@@ -20,7 +20,7 @@ fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
         hue: Hue::Green,
         status: Status {
             mark: Mark::Still("✓"),
-            name: "ready",
+            name: "ready".to_owned(),
             more: "a".repeat(40),
             next: String::new(),
         },

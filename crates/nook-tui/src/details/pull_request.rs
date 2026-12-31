@@ -12,6 +12,7 @@ use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
 use crate::doc::LineKind;
 use crate::reader::Results;
+use crate::text::sentence;
 
 /// A problem of a pull request in a few words.
 pub(super) fn short(problem: &Problem<'_>) -> &'static str {
@@ -29,8 +30,8 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
     let details = &results.details;
     let problems = details.pull_request_problems();
     let heading = match problems.first() {
-        Some(problem) => format!("pull request  {}", short(problem)),
-        None => "pull request".to_owned(),
+        Some(problem) => format!("Pull request  {}", short(problem)),
+        None => "Pull request".to_owned(),
     };
     let name = format!("#{} {}", open.number, open.title);
     let mut lines = pull_request_text(&KnownPullRequest {
@@ -46,9 +47,9 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
     let quiet = |text| (LineKind::Quiet, text);
     lines.push(quiet(String::new()));
     lines.push(quiet(one_line(&open.url)));
-    lines.push(quiet(format!("pushed  {}", one_line(&open.commit))));
+    lines.push(quiet(format!("Pushed  {}", one_line(&open.commit))));
     let item = Item {
-        title: format!("pull request #{}", open.number),
+        title: format!("Pull request #{}", open.number),
         unreachable: details.pull_request_unreachable.clone(),
         is_pull_request: true,
         ..Item::new(ItemId::PullRequest, name, Show::Styled(lines))
@@ -80,7 +81,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
     let blank = || (Plain, String::new());
     let mut lines = vec![(Plain, one_line(&known.open.title))];
     let closes = known.issue.map(|issue| {
-        let text = format!("closes issue #{}", issue.number);
+        let text = format!("Closes issue #{}", issue.number);
         (Plain, text)
     });
     if let Some(status) = known.status {
@@ -128,7 +129,7 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
     } else {
         LineKind::Waits
     };
-    (kind, one_line(&text))
+    (kind, sentence(&one_line(&text)))
 }
 
 /// What is said about `other_commits`, then the checks, the review, and the conflict of a
@@ -142,39 +143,39 @@ fn review_lines(
     let row = |name: &str, text: &str| format!("{name:<18}{text}");
     let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
-        "none".to_owned()
+        "None".to_owned()
     } else {
         checks.join("  ")
     };
     let failed = |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
     let has_failed = status.checks.iter().any(|check| failed(&check));
-    let other = other_commits.map(|said| (Plain, row("other commits", said)));
+    let other = other_commits.map(|said| (Plain, row("Other commits", &sentence(said))));
     let mut lines: Vec<_> = other.into_iter().collect();
     lines.push((
         if has_failed { Failure } else { Plain },
-        row("checks on GitHub", &checks),
+        row("Checks on GitHub", &checks),
     ));
     for check in status.checks.iter().filter(failed) {
         if let Some(log) = &check.log {
             let name = one_line(&check.name);
-            lines.push((Quiet, format!("  log of {name}  {}", log.display())));
+            lines.push((Quiet, format!("  Log of {name}  {}", log.display())));
         }
     }
     let (review, is_waiting) = review_text(status);
     lines.push((
         if is_waiting { Waits } else { Plain },
-        row("review", &review),
+        row("Review", &review),
     ));
     if let Mergeability::Conflict(conflict) = &status.mergeability {
         let base = one_line(&status.base.to_string());
         match conflict.files.as_deref() {
             Some(files) if !files.is_empty() => {
-                lines.push((Waits, format!("conflicts with {base} in")));
+                lines.push((Waits, format!("Conflicts with {base} in")));
                 let file = |file: &String| (Plain, format!("  {}", one_line(file)));
                 lines.extend(files.iter().map(file));
             }
             _ => {
-                let text = format!("conflicts with {base}, but Nook could not find the files");
+                let text = format!("Conflicts with {base}, but nook could not find the files");
                 lines.push((Waits, text));
             }
         }
@@ -198,7 +199,10 @@ fn review_text(status: &PullRequestStatus) -> (String, bool) {
         .reviews
         .iter()
         .any(|review| review.verdict == ReviewVerdict::ChangesRequested && !review.is_answered);
-    (one_line(&reviews_said(&status.reviews)), is_waiting)
+    (
+        sentence(&one_line(&reviews_said(&status.reviews))),
+        is_waiting,
+    )
 }
 
 /// A comment: who wrote it, where, and its text indented.

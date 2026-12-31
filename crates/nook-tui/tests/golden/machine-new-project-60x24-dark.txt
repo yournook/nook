@@ -9,19 +9,19 @@
   │ Added shop.                                          │
   │                                                      │
   │ Review nook.toml, then commit it to the default      │
-  │ branch. Nook reads it only from there.               │
+  │ branch. nook reads it only from there.               │
   │ On build, in ~/shop/api:                             │
   │   git add :/nook.toml && git commit -m "Add          │
   │   nook.toml" -- :/nook.toml                          │
   │                                                      │
-  │  enter close                                         │
+  │  enter Close                                         │
   ╰──────────────────────────────────────────────────────╯
 
 
 
 
 
-  space more   i talk…   n new
+  space More   i Talk…   n New
 --- looks
 fccfbbbbbfcfggggfffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
 ............................................................

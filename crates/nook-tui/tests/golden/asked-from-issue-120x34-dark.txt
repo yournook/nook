@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #52 ─────────────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃  │
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Issue #52 ─────────────────────────────────────────────────╮┃… │
+    ┃│ Asked  from GitHub                         │ │ #52 Login has no rate limit                                 │┃  │
     ┃│ ▸ #52 Login has no rate limit       claude │ │ https://github.com/yournook/app/issues/52                   │┃──╯
-    ┃│ look at  ━━────────  1 of 5                │ │                                                             │┃
-    ┃│ ○ protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃ ─╮
+    ┃│ Look at  ━━────────  1 of 5                │ │                                                             │┃
+    ┃│ ○ Protected file changed  Specs are appro… │ │ An attacker can try passwords as fast as the server         │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │ answers.                                                    │┃… │
-    ┃│ ● protected file changed  Tests are not d… │ │                                                             │┃  │
+    ┃│ ● Protected file changed  Tests are not d… │ │                                                             │┃  │
     ┃│   tests/legacy_login.rs                    │ │ Limit the attempts per email address. The spec in           │┃──╯
-    ┃│ ● high risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
+    ┃│ ● High risk  A dependency changed          │ │ docs/spec/auth.md says 5 attempts.                          │┃
     ┃│   Cargo.lock                               │ │                                                             │┃
-    ┃│ ● gate not passed  mutation: exit code 2   │ │ the prompt                                                  │┃
+    ┃│ ● Gate not passed  mutation: exit code 2   │ │ The prompt                                                  │┃
     ┃│   mutation                                 │ │ Add rate limiting to the login endpoint                     │┃
-    ┃│ ● result changed  test: exit code 101 bef… │ │                                                             │┃
+    ┃│ ● Result changed  test: exit code 101 bef… │ │                                                             │┃
     ┃│   test                                     │ │ An attacker can try passwords as fast as the server         │┃
-    ┃│ gates                                      │ │ answers.                                                    │┃
+    ┃│ Gates                                      │ │ answers.                                                    │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
-    ┃│ commits  3                                 │ │                                                             │┃
+    ┃│ Commits  3                                 │ │                                                             │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
+    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ Next ● Protected file changed  tests/legacy_login.rs ──────╯┃
+    ┃  Then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
     ┃        4 not looked at yet                                                                                   ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   t Resume   c Recheck   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 wgggwxixhhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywtwttwtwtttttttw
 .....................b..................................................................................................

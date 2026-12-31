@@ -40,7 +40,7 @@ What happens on GitHub decides about the task:
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 | A [label for the priority](#labels-for-the-priority) is added or removed | gets the new priority | keeps its priority |
 
-`nook status <task-id>` shows the change as `issue now`, the details have it under `the issue changed`, and [the card](board.md#the-marks-on-a-card) says it in a few words, such as `issue: closed`.
+`nook status <task-id>` shows the change as `issue now`, the details have it under `The issue changed`, and [the card](board.md#the-marks-on-a-card) says it in a few words, such as `Issue: closed`.
 
 If the issues could not be read, the second row of the board says why, and when they were read last. If Git is [too old](../install.md#where-it-runs) for a task, it says that. `S` reads them now, and says when it is done.
 

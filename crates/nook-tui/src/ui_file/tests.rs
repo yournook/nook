@@ -320,10 +320,10 @@ fn without_hints_the_last_row_has_only_the_usage_until_something_is_said() {
     let usage = last(&mut without);
     assert!(usage.contains("49%"), "{usage}");
     let keys = last(&mut with);
-    let add = "  + add a project    │";
+    let add = "  + Add a project    │";
     let shown = usage.strip_prefix(add).expect("the list is beside it");
     assert!(keys.ends_with(shown.trim_start()), "{keys}");
-    assert!(keys.contains("space more") && !usage.contains("space more"));
+    assert!(keys.contains("space More") && !usage.contains("space More"));
     // The keys do the same as with the row.
     type_keys(&mut without, " ");
     assert!(without.menu.is_some());

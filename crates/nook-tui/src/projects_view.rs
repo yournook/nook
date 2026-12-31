@@ -44,38 +44,38 @@ const MEMBER_NAME_AT: u16 = 7;
 /// buttons.
 pub(crate) fn buttons(app: &App) -> Vec<Button> {
     let keys = &app.settings.keys().on(Window::Projects);
-    let add = Button::of(keys, KeyAction::AddProject, "add");
+    let add = Button::of(keys, KeyAction::AddProject, "Add");
     if app.spaces.is_empty() {
-        return vec![add, Button::of(keys, KeyAction::Menu, "keys")];
+        return vec![add, Button::of(keys, KeyAction::Menu, "Keys")];
     }
-    let edit = Button::of(keys, KeyAction::EditProject, "edit");
+    let edit = Button::of(keys, KeyAction::EditProject, "Edit");
     let next = if let Some(group) = app.spaces.shown_group() {
         let folds = if app.spaces.is_open(group) {
-            "fold"
+            "Fold"
         } else {
-            "unfold"
+            "Unfold"
         };
         Button::of(keys, KeyAction::Fold, folds)
     } else {
         let stops = match app.spaces.shown().live.stop() {
-            Some(_) => "start",
-            None => "stop",
+            Some(_) => "Start",
+            None => "Stop",
         };
         Button::of(keys, KeyAction::StopProject, stops)
     };
     let mut all = vec![
-        Button::of(keys, KeyAction::Open, "board"),
-        Button::of(keys, KeyAction::Talk, "lead"),
+        Button::of(keys, KeyAction::Open, "Board"),
+        Button::of(keys, KeyAction::Talk, "Lead"),
         add,
         edit,
         next,
     ];
     all.extend([
-        Button::of(keys, KeyAction::RemoveProject, "remove"),
-        Button::new(KeyCode::Esc, "esc", "back"),
+        Button::of(keys, KeyAction::RemoveProject, "Remove"),
+        Button::new(KeyCode::Esc, "esc", "Back"),
     ]);
     if app.is_docked() {
-        all.push(Button::of(keys, KeyAction::SwitchList, "hide"));
+        all.push(Button::of(keys, KeyAction::SwitchList, "Hide"));
     }
     all
 }
@@ -142,7 +142,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     let mut add = list.take_bottom(1);
     ui.hits.push((add, Does::AddProject));
     add.take_left(NUMBER_AT);
-    ui.put(add, "+ add a project", dim);
+    ui.put(add, "+ Add a project", dim);
     let mut above = list.take_top(ABOVE_PROJECTS);
     above.take_left(NUMBER_AT);
     if let Some(machine) = app.machine().name() {
@@ -276,7 +276,7 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
             zone: &app.zone,
         };
         let since = now.roughly(at).unwrap_or_default();
-        let said = format!("stopped {since}");
+        let said = format!("Stopped {since}");
         // The day of a member is a column wider than its counts may be.
         let last = row.right().saturating_sub(columns(&said) + free);
         let x = last.min(x + name_at);
@@ -312,12 +312,12 @@ fn say_counts(
     let dim = theme.fg(Hue::Dim);
     let has_counts = !counts.is_zero();
     let text = match link {
-        Link::Connecting => Some(("connecting…", dim)),
+        Link::Connecting => Some(("Connecting…", dim)),
         Link::Lost(_) | Link::OtherVersion if !has_counts => {
-            Some(("connection lost", theme.fg(Hue::Red)))
+            Some(("Connection lost", theme.fg(Hue::Red)))
         }
         Link::Refused(_) if !has_counts => Some((machine.not_followed(), theme.fg(Hue::Red))),
-        Link::Live if !has_counts => Some(("no open tasks", dim)),
+        Link::Live if !has_counts => Some(("No open tasks", dim)),
         _ => None,
     };
     if let Some((text, style)) = text {

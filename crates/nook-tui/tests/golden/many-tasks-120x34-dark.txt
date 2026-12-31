@@ -1,37 +1,37 @@
- app  ? help                                                                                16 need you  8 of 4 running
+ app  ? Help                                                                                16 need you  8 of 4 running
                      │
   Projects           │ Queued         8   Working         8   Needs you ↑3           16   Ready                      8
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 3 ───── 4m ─╮ ╭─ ⠋ 36 ──── 58m ─╮ ╭─ ✗ 25 ──────────── 40m ─╮ ╭─ ✓ 37 ─────────────── 59m ─╮
 ▌   ?16  ▸8  ·8  ✓8  ││ Task number 3  │ │ Task number 36  │ │ Task number 25          │ │ Task number 37             │
-                     ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Because of th… │ │ The agent works │ │ Because of the test     │ │ Because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │╭─ · 8 ──── 12m ─╮ ╭─ ⠋ 31 ──── 50m ─╮ ╭─ ✗ 20 ──────────── 32m ─╮ ╭─ ✓ 32 ─────────────── 51m ─╮
                      ││ Task number 8  │ │ Task number 31  │ │ Task number 20          │ │ Task number 32             │
-                     ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Because of th… │ │ The agent works │ │ Because of the test     │ │ Because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │╭─ · 13 ─── 21m ─╮ ╭─ ⠋ 26 ──── 42m ─╮ ╭─ ✗ 15 ──────────── 24m ─╮ ╭─ ✓ 27 ─────────────── 43m ─╮
                      ││ Task number 13 │ │ Task number 26  │ │ Task number 15          │ │ Task number 27             │
-                     ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Because of th… │ │ The agent works │ │ Because of the test     │ │ Because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │╭─ · 18 ─── 29m ─╮ ╭─ ⠋ 21 ──── 33m ─╮ ╭─ ✗ 10 ──────────── 16m ─╮ ╭─ ✓ 22 ─────────────── 35m ─╮
                      ││ Task number 18 │ │ Task number 21  │ │ Task number 10          │ │ Task number 22             │
-                     ││ because of th… │ │ the agent works │ │ because of the test     │ │ because of the test        │
-                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Because of th… │ │ The agent works │ │ Because of the test     │ │ Because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │╭─ · 23 ─── 37m ─╮ ╭─ ⠋ 16 ──── 25m ─╮ ┏━ ✗ 5 ━━━━━━━━━━━━━━ 8m ━┓ ╭─ ✓ 17 ─────────────── 27m ─╮
                      ││ Task number 23 │ │ Task number 16  │ ┃ Task number 5           ┃ │ Task number 17             │
-                     ││ because of th… │ │ the agent works │ ┃ because of the test     ┃ │ because of the test        │
-                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Because of th… │ │ The agent works │ ┃ Because of the test     ┃ │ Because of the test        │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │  ↓ 3 more           ↓ 3 more            ↓ 8 more                    ↓ 3 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 opppoqzqqqqqqoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooosllsllllslllsogoggogogggggggo
 .....................m..................................................................................................

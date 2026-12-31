@@ -137,12 +137,12 @@ fn the_key_to_stop_typing_is_always_shown_while_typing() {
         let mut app = board();
         talk_to(&mut app, 5, size, b"ready");
         press(&mut app, control('c'));
-        assert!(text(&render(&mut app, size.0, size.1)).contains("ctrl+g stop typing"));
+        assert!(text(&render(&mut app, size.0, size.1)).contains("ctrl+g Stop typing"));
 
         press(&mut app, control('g'));
         let shown = text(&render(&mut app, size.0, size.1));
         assert!(
-            shown.contains("i type") && shown.contains("q back"),
+            shown.contains("i Type") && shown.contains("q Back"),
             "{shown}"
         );
     }
@@ -166,22 +166,22 @@ fn a_letter_of_another_script_with_ctrl_is_not_typed() {
 fn a_new_message_makes_a_decided_conversation_undecided() {
     let mut app = talk("ready");
     let later = now() + Duration::from_mins(1);
-    assert!(status(&mut app, later).contains("? undecided"));
+    assert!(status(&mut app, later).contains("? Undecided"));
 
     press(&mut app, control('g'));
     press(&mut app, KeyCode::Char('a'));
-    assert!(status(&mut app, later).contains("✓ decided"));
+    assert!(status(&mut app, later).contains("✓ Decided"));
 
     // It stays so after leaving, and while something is typed but not sent.
     press(&mut app, KeyCode::Char('q'));
     talk_to(&mut app, 5, SIZE, b"ready");
     press(&mut app, KeyCode::Char('x'));
-    assert!(status(&mut app, later).contains("✓ decided"));
+    assert!(status(&mut app, later).contains("✓ Decided"));
 
     press(&mut app, KeyCode::Enter);
-    assert!(status(&mut app, later).contains("⠋ working"));
+    assert!(status(&mut app, later).contains("⠋ Working"));
     let quiet = later + Duration::from_secs(2);
-    assert!(status(&mut app, quiet).contains("? undecided"));
+    assert!(status(&mut app, quiet).contains("? Undecided"));
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn the_user_can_take_back_that_it_is_decided_and_another_run_is_not() {
     press(&mut app, control('g'));
     press(&mut app, KeyCode::Char('a'));
     press(&mut app, KeyCode::Char('a'));
-    assert!(status(&mut app, later).contains("? undecided"));
+    assert!(status(&mut app, later).contains("? Undecided"));
 
     press(&mut app, KeyCode::Char('a'));
     press(&mut app, KeyCode::Char('q'));
@@ -200,7 +200,7 @@ fn the_user_can_take_back_that_it_is_decided_and_another_run_is_not() {
         interactive(task(5, TaskState::Running, "setup finished", 1)),
     );
     talk_to(&mut app, 5, SIZE, b"ready");
-    assert!(status(&mut app, later).contains("? undecided"));
+    assert!(status(&mut app, later).contains("? Undecided"));
 }
 
 #[test]
@@ -209,27 +209,27 @@ fn the_agent_works_from_a_message_until_it_is_quiet() {
     // So that the mark is the same at every time.
     app.has_motion = false;
     let start = now() + Duration::from_mins(1);
-    assert!(status(&mut app, start).contains("? undecided"));
+    assert!(status(&mut app, start).contains("? Undecided"));
 
     // The echo of what is typed is no work.
     press(&mut app, KeyCode::Char('x'));
     let echo = start + Duration::from_millis(250);
     app.clock = echo;
     print(&mut app, "x");
-    assert!(status(&mut app, echo).contains("? undecided"));
+    assert!(status(&mut app, echo).contains("? Undecided"));
 
     press(&mut app, KeyCode::Enter);
     for second in 1..5 {
         let at = start + Duration::from_secs(second);
-        assert!(status(&mut app, at).contains("▸ working"), "{second}");
+        assert!(status(&mut app, at).contains("▸ Working"), "{second}");
         print(&mut app, ".");
     }
     let quiet = start + Duration::from_secs(6);
-    assert!(status(&mut app, quiet).contains("? undecided"));
+    assert!(status(&mut app, quiet).contains("? Undecided"));
 
     // It can also begin by itself.
     print(&mut app, "a job has ended");
-    assert!(status(&mut app, quiet).contains("▸ working"));
+    assert!(status(&mut app, quiet).contains("▸ Working"));
 }
 
 /// What the daemon is told to be known in each question about the changes.
@@ -286,7 +286,7 @@ fn the_changes_are_asked_for_again_and_again_without_a_key() {
     assert_eq!(questions(&mut app), [], "one question at a time");
     assert!(shown(&mut app, SIZE).contains("Reading the changes…"));
 
-    let failure = Err("git has failed".to_owned());
+    let failure = Err("Git has failed".to_owned());
     for (answered, said, title, known) in [
         (
             Ok((1, Some(changes(0, 0)))),
@@ -319,18 +319,18 @@ fn the_changes_are_asked_for_again_and_again_without_a_key() {
         answer(&mut app, answered.clone());
         let row = status(&mut app, at);
         let turn = if said.is_empty() {
-            "your turn  ".to_owned()
+            "Your turn  ".to_owned()
         } else {
-            format!("your turn, {said}  ")
+            format!("Your turn, {said}  ")
         };
         assert!(row.contains(&turn), "{row}");
         assert_eq!(questions(&mut app), [], "{said}: not at once");
         let screen = text(render_at(&mut app, at, SIZE).backend().buffer());
         assert!(
-            screen.contains(format!("changes so far  {title}").trim_end()),
+            screen.contains(format!("Changes so far  {title}").trim_end()),
             "{screen}"
         );
-        assert_eq!(screen.contains("git has failed"), answered.is_err());
+        assert_eq!(screen.contains("Git has failed"), answered.is_err());
 
         at += Duration::from_secs(1);
         status(&mut app, at);
@@ -359,10 +359,13 @@ fn the_changes_are_asked_for_until_the_gates_have_run_and_stay_there() {
     assert_eq!(questions(&mut app), []);
     let screen = shown(&mut app, SIZE);
     assert!(
-        screen.contains("changes  2 files") && screen.contains("A file-1  +1"),
+        screen.contains("Changes  2 files") && screen.contains("A file-1  +1"),
         "{screen}"
     );
-    assert!(!screen.contains("no session runs"), "{screen}");
+    assert!(
+        !screen.to_lowercase().contains("no session runs"),
+        "{screen}"
+    );
 }
 
 #[test]
@@ -529,7 +532,7 @@ fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
         task: id(5),
     };
     assert_eq!(**request, expected);
-    assert!(status(&mut app, now()).contains("⠋ the session ends"));
+    assert!(status(&mut app, now()).contains("⠋ The session ends"));
 
     app.finish_answered(number, Err("the daemon does not run".to_owned()));
     assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("does not run")));
@@ -548,15 +551,15 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     let mut app = talk("bye");
     tell(&mut app, What::Message(Response::SessionEnded));
     let shown = status(&mut app, now());
-    assert!(shown.contains("⠋ the session ends"), "{shown}");
+    assert!(shown.contains("⠋ The session ends"), "{shown}");
     put(&mut app, interactive(verifying(5, (2, 4, "lint"), 1)));
 
     let shown = text(&render(&mut app, SIZE.0, SIZE.1));
     assert!(
-        shown.contains("⠋ the gates run  gate 2 of 4: lint"),
+        shown.contains("⠋ The gates run  Gate 2 of 4: lint"),
         "{shown}"
     );
-    assert!(shown.contains("the conversation has ended"), "{shown}");
+    assert!(shown.contains("The conversation has ended"), "{shown}");
     assert!(shown.contains("bye"), "what it printed last stays: {shown}");
     press(&mut app, KeyCode::Char('i'));
     assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("has ended")));
@@ -566,7 +569,7 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     put(&mut app, failed.clone());
     give_results(&mut app, results(&failed));
     let shown = text(&render(&mut app, SIZE.0, SIZE.1));
-    assert!(shown.contains("✗ failed  lint: exit code 1"), "{shown}");
+    assert!(shown.contains("✗ Failed  lint: exit code 1"), "{shown}");
     press(&mut app, KeyCode::Char('f'));
     let purpose = app.form.as_ref().map(|form| form.purpose);
     assert_eq!(purpose, Some(Purpose::Act(Action::Fix, id(5))));
@@ -588,7 +591,7 @@ fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
     use ActionKind::{MoreTime, Resume};
     for (named, has_resume, name) in [
         (vec![Resume], true, None),
-        (vec![MoreTime], false, Some("c recheck")),
+        (vec![MoreTime], false, Some("c Recheck")),
     ] {
         let mut app = talk("bye");
         tell(&mut app, What::Message(Response::SessionEnded));
@@ -611,8 +614,8 @@ fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
         let shown = shown(&mut app, (200, 34));
         // The board below it has a row of its own.
         let mut rows = shown.lines();
-        let row = rows.find(|row| row.contains("q back")).unwrap();
-        assert_eq!(row.contains("t resume"), has_resume, "{shown}");
+        let row = rows.find(|row| row.contains("q Back")).unwrap();
+        assert_eq!(row.contains("t Resume"), has_resume, "{shown}");
         match name {
             Some(name) => assert!(row.contains(name), "{shown}"),
             None => assert!(!row.contains("  c "), "{shown}"),
@@ -653,7 +656,7 @@ fn a_lost_agent_is_attached_again_and_no_key_becomes_one_of_the_ui() {
     }
     let shown = text(&render(&mut app, SIZE.0, SIZE.1));
     assert!(
-        shown.contains("no way to the agent, trying again"),
+        shown.contains("No way to the agent, trying again"),
         "{shown}"
     );
     assert!(!shown.contains("has ended"), "{shown}");
@@ -680,7 +683,7 @@ fn a_lost_agent_is_attached_again_and_no_key_becomes_one_of_the_ui() {
     let printed = app.talk.as_ref().unwrap().parser.screen().contents();
     assert_eq!(printed.trim(), "hello", "nothing is there twice");
     let shown = text(&render(&mut app, SIZE.0, SIZE.1));
-    assert!(!shown.contains("no way to the agent"), "{shown}");
+    assert!(!shown.contains("No way to the agent"), "{shown}");
     app.to_session.clear();
     press(&mut app, KeyCode::Char('q'));
     assert_eq!(typed(&mut app), b"q");
@@ -1035,7 +1038,7 @@ fn the_buttons_work_while_the_keys_go_to_the_agent() {
 
     click(&mut app, KeyCode::Char('a').into());
     let later = now() + Duration::from_mins(1);
-    assert!(status(&mut app, later).contains("✓ decided"));
+    assert!(status(&mut app, later).contains("✓ Decided"));
     assert!(is_typing(&app));
     click(&mut app, control('g'));
     assert!(!is_typing(&app));
@@ -1050,25 +1053,26 @@ fn the_screen_says_what_ends_and_what_follows() {
         let mut seen = Vec::new();
         let mut see = |app: &mut App, wanted: &str| {
             let screen = shown(app, size);
-            assert!(screen.contains(wanted), "{size:?} {wanted}: {screen}");
+            let is_there = screen.contains(wanted) || screen.to_lowercase().contains(wanted);
+            assert!(is_there, "{size:?} {wanted}: {screen}");
             seen.push(screen);
         };
-        see(&mut app, " type /exit end talk, run gates ");
+        see(&mut app, " type /exit End talk, run gates ");
         see(&mut app, "keys go to the agent");
-        see(&mut app, "next: the gates");
+        see(&mut app, "Next: the gates");
 
         press(&mut app, control('g'));
-        see(&mut app, " f end talk, run gates   q back ");
+        see(&mut app, " f End talk, run gates   q Back ");
         press(&mut app, KeyCode::Char(' '));
-        see(&mut app, " f         end talk, run gates ");
+        see(&mut app, " f         End talk, run gates ");
         press(&mut app, KeyCode::Esc);
 
         press(&mut app, KeyCode::Char('a'));
         let decided = shown(&mut app, size);
-        let named = decided.matches(" f end talk, run gates ").count();
+        let named = decided.matches(" f End talk, run gates ").count();
         assert_eq!(named, 2, "in the status and in the last row: {decided}");
         press(&mut app, KeyCode::Char('i'));
-        see(&mut app, " ctrl+g f end talk, run gates ");
+        see(&mut app, " ctrl+g f End talk, run gates ");
 
         seen.push(decided);
         for screen in seen {

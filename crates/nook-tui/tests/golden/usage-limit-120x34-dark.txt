@@ -1,11 +1,11 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                1   Ready                        0
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ! 1 ━━━━━━━━━━━━━━━ 1m ━┓
 ▌   ?1               │                                    ┃ Task number 1            ┃
-                     │                                    ┃ usage limit              ┃
-                     │                                    ┗ !agent ·gates ?you ·PR ━━┛
+                     │                                    ┃ Usage limit              ┃
+                     │                                    ┗ !Agent ·Gates ?You ·PR ━━┛
                      │
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new                      claude  ! limit reached, no agent can work until 11:00
+  + Add a project    │
+  space More   enter Open   i Talk…   n New                      claude  ! limit reached, no agent can work until 11:00
 --- looks
 lmmmlnvnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
 .....................j..................................................................................................

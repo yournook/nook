@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
- ▌? 18│ Claude Code                                      updated 0s ago │   12m
-  ? 16│ › ● default  5h    5% 3h41m     week   49% 1d8h                 │1… 50m
+ ▌? 18│ Claude Code                                      Updated 0s ago │   12m
+  ? 16│ › ● default  5h    5% 3h41m     Week   49% 1d8h                 │1… 50m
   ? 14│       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │    1h
-  ? 12│       week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │    2h
-  ✗ 17│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   25m
-  ! 15│       credits          off                                      │    1h
- Worki│     + add an account                                            │
+  ? 12│       Week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │    2h
+  ✗ 17│       Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   25m
+  ! 15│       Credits          Off                                      │    1h
+ Worki│     + Add an account                                            │
   ⠋ 22│                                                                 │    0s
-  ⠋ 21│ Codex                                            updated 0s ago │   21m
-  ⠋ 20│   ● default  ! limit until 10:10  week   40% 4d3h               │    8m
+  ⠋ 21│ Codex                                            Updated 0s ago │   21m
+  ⠋ 20│   ● default  ! Limit until 10:10  Week   40% 4d3h               │    8m
   ⠋ 19│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  10:10             │    1m
- Queue│       week             ▓▓▓▓▓▓░░░░░░░░    40%  Tue 11:00         │
-  · 23│     + add an account                                            │    1m
+ Queue│       Week             ▓▓▓▓▓▓░░░░░░░░    40%  Tue 11:00         │
+  · 23│     + Add an account                                            │    1m
  Ready│ No agent of Codex can work until 10:10.                         │
   ✓ 11│                                                                 │    5h
   ✓ 10│ New tasks use default.                                          │    1d
       │                                                                 │
       │                                                                 │
-      │  r ask again   esc close                                        │
+      │  r Ask again   esc Close                                        │
       ╰─────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject     codex  ! limit until 10:10
+  space More   enter Open   a Approve   r Reject     codex  ! limit until 10:10
 --- looks
 opppoqzqqqqqqooooooooooooooooooooooooooooooooooooooosmsmmmmsmmmsohohhohohhhhhhho
 .vvvvvbbocccccocccoccccccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb.......

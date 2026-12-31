@@ -39,25 +39,25 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
     let second = heard_run(2, 5, &["git push -f", "git push origin"]);
     let mut app = stopped(vec![first, second]);
     let list = [
-        "what the agent did  3 refused, 3 others",
-        "✗ command  git push -f",
-        "run 2",
-        "the rule \"git push\" of Nook forbids",
-        "✗ command  git push origin",
-        "✗ command  git push ",
-        "run 1",
-        "every operation  run 2",
-        "every operation  run 1",
-        "logs",
+        "What the agent did  3 refused, 3 others",
+        "✗ Command  git push -f",
+        "Run 2",
+        "The rule \"git push\" of Nook forbids",
+        "✗ Command  git push origin",
+        "✗ Command  git push ",
+        "Run 1",
+        "Every operation  run 2",
+        "Every operation  run 1",
+        "Logs",
     ];
     open_more(&mut app);
     assert_in_order(&screen(&mut app), &list);
 
-    go_down_to(&mut app, "refused by Nook  run 2");
+    go_down_to(&mut app, "Refused by nook  run 2");
     press_keys(&mut app, "j");
     let shown = screen(&mut app);
     for part in [
-        "─ refused by Nook  run 2 ─",
+        "─ Refused by nook  run 2 ─",
         "Nothing of this ran, because the rule \"git push\"",
         "push origin`. It leaves the machine",
         "The agent was told: Commit your work.",
@@ -69,7 +69,7 @@ fn refused_operations_come_first_with_the_rule_and_the_reason() {
     open_more(&mut one);
     let shown = screen(&mut one);
     assert!(shown.contains("1 refused, 1 other "), "{shown}");
-    assert!(!shown.contains("run 1"), "there is only one: {shown}");
+    assert!(!shown.contains("Run 1"), "there is only one: {shown}");
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn more_refused_operations_than_are_sent_are_counted() {
 
     let shown = screen(&mut app);
     assert!(
-        shown.contains("Nook refused 5 more before these."),
+        shown.contains("nook refused 5 more before these."),
         "{shown}"
     );
 }
@@ -98,7 +98,7 @@ fn the_row_about_more_refused_operations_is_dim_and_says_which_run_it_is_of() {
     first.operations.refused += 5;
     let mut app = stopped(vec![first, heard_run(2, 1, &[])]);
     // The chosen row is never dim.
-    go_down_to(&mut app, "every operation  run 2");
+    go_down_to(&mut app, "Every operation  run 2");
 
     let buffer = render(&mut app, SIZE.0, SIZE.1);
 
@@ -108,7 +108,7 @@ fn the_row_about_more_refused_operations_is_dim_and_says_which_run_it_is_of() {
     let (y, row) = row.unwrap_or_else(|| panic!("{what:?} is not in\n{shown}"));
     let (before, after) = row.split_once(what).unwrap();
     let right = after.split('│').next().unwrap().trim();
-    assert_eq!(right, "run 1", "{shown}");
+    assert_eq!(right, "Run 1", "{shown}");
     let x = u16::try_from(width(before)).unwrap();
     assert!(buffer[(x, y)].modifier.contains(Modifier::DIM), "{shown}");
 }
@@ -120,7 +120,7 @@ fn a_long_list_scrolls_and_only_what_is_shown_is_made_into_text() {
     let source = app.wanted().and_then(|wanted| wanted.source);
     let is_read = matches!(source, Some(Source::Operations { .. }));
     assert!(!is_read, "it is read before it is chosen");
-    go_down_to(&mut app, "every operation");
+    go_down_to(&mut app, "Every operation");
     answer_with(&mut app, &many_operations(COUNT));
     let mut after = |keys: &str| {
         press_keys(&mut app, keys);
@@ -132,7 +132,7 @@ fn a_long_list_scrolls_and_only_what_is_shown_is_made_into_text() {
     };
 
     let shown = after("");
-    assert!(shown.contains("read      src/part_1.rs"), "{shown}");
+    assert!(shown.contains("Read      src/part_1.rs"), "{shown}");
     assert!(shown.contains(&format!("of {COUNT}")), "{shown}");
     assert!(after("lG").contains("src/part_9998.rs"));
     assert!(after("g").contains("src/part_1.rs"));
@@ -147,32 +147,32 @@ fn a_run_without_a_list_says_why_and_never_looks_like_an_agent_that_did_nothing(
         (
             unknown_run(1, OperationsSource::NoKind),
             "did  not known",
-            "not known, it has no kind",
+            "Not known, it has no kind",
             "it has no `kind`",
         ),
         (
             unknown_run(1, OperationsSource::NoHook),
             "did  not known",
-            "not known, its kind cannot tell",
+            "Not known, its kind cannot tell",
             "kind cannot report",
         ),
         (
             unknown_run(1, OperationsSource::Unheard),
             "did  not known",
-            "not known, its hooks did not run",
+            "Not known, its hooks did not run",
             "it did not run",
         ),
         (
             deleted,
             "did  1 refused, ? others",
-            "the list is not there",
+            "The list is not there",
             "The logs of the task",
         ),
         (
             heard_run(1, 0, &[]),
             "did  0 refused, 0 others",
-            "it reported no operation",
-            "Nook cannot tell",
+            "It reported no operation",
+            "nook cannot tell",
         ),
     ];
     for (run, heading, title, why) in cases {
@@ -185,7 +185,7 @@ fn a_run_without_a_list_says_why_and_never_looks_like_an_agent_that_did_nothing(
     }
 
     let mut not_started = stopped(vec![unknown_run(1, OperationsSource::NotStarted)]);
-    assert!(!screen(&mut not_started).contains("what the agent did"));
+    assert!(!screen(&mut not_started).contains("What the agent did"));
     // What is known of one run is not the number of all.
     let known = heard_run(2, 4, &[]);
     let runs = vec![unknown_run(1, OperationsSource::NoKind), known.clone()];
@@ -214,11 +214,11 @@ fn a_list_grows_while_the_agent_works_and_its_end_stays_in_view() {
     let is_log = matches!(chosen, Some(Source::Log { .. }));
     assert!(is_log, "the log of the agent is chosen first: {chosen:?}");
     press_keys(&mut app, "g");
-    go_down_to(&mut app, "every operation");
+    go_down_to(&mut app, "Every operation");
     answer_with(&mut app, "");
     let shown = screen(&mut app);
     assert!(shown.contains("has reported no operation yet."), "{shown}");
-    assert!(shown.contains("Nook cannot see what a"), "{shown}");
+    assert!(shown.contains("nook cannot see what a"), "{shown}");
     let wanted = app.wanted().unwrap();
     assert!(wanted.grows);
     assert_eq!(wanted.counts, Some(1));
@@ -313,7 +313,7 @@ fn no_command_breaks_the_screen_or_takes_more_than_a_row() {
             text(&buffer)
         };
         // What is seldom needed begins with the refused ones, and then has the list.
-        assert!(after("G\n").contains("command  evil\\u{1b}[2J"));
+        assert!(after("G\n").contains("Command  evil\\u{1b}[2J"));
         for _ in &commands[1..] {
             after("j");
         }
@@ -325,8 +325,8 @@ fn no_command_breaks_the_screen_or_takes_more_than_a_row() {
             assert_whole(&app, &buffer);
             text(&buffer)
         };
-        assert!(after("").contains("command   evil\\u{1b}[2J"));
-        assert!(after("lG").contains("read      after.rs"));
+        assert!(after("").contains("Command   evil\\u{1b}[2J"));
+        assert!(after("lG").contains("Read      after.rs"));
         let pager = app.details.as_mut().unwrap().pager().unwrap();
         let rows = pager.view(40, 40, None).len();
         assert_eq!((pager.doc.len(), rows), (count, count), "each has one row");
@@ -347,7 +347,7 @@ fn a_row_says_what_was_refused_and_that_more_was_left_out() {
 
     let rows = String::from_utf8(super::rows(lines.as_bytes())).unwrap();
 
-    let expected = "✗ command   git push\n  edit      a.rs, b.rs\n  \
+    let expected = "✗ Command   git push\n  Edit      a.rs, b.rs\n  \
                     There were more, but the list was full.\n";
     assert_eq!(rows, expected);
 }

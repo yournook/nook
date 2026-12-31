@@ -1,15 +1,15 @@
- app  ? help                                                                                 4 need you  4 of 4 running
+ app  ? Help                                                                                 4 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓ 1
-    ┃ ? agent ─ · gates ─ · you ─ · PR                                i shows the agent, so that you can answer it ┃──
-▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃  │
-    ┃│ asked                                      │ │ the agent waits for your answer                             │┃  │
+  Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 10m ━ ? ━ ✕ ━┓ 1
+    ┃ ? Agent ─ · Gates ─ · You ─ · PR                                i shows the agent, so that you can answer it ┃──
+▌ 1 ┃ ? Waits for you  Quiet 4m                                                                     tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ The agent waits for your answer ───────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ The agent waits for your answer                             │┃  │
     ┃│   Task number 21                    claude │ │                                                             │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ the agent waits for your answer          │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ The agent waits for your answer          │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  i go on talking ──────────────────────╯┃
-    ┃  then  i Go on talking   or   s Stop                                                                         ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  i Go on talking ──────────────────────╯┃
+    ┃  Then  i Go on talking   or   s Stop                                                                         ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   o Task                           j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 rfffrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................

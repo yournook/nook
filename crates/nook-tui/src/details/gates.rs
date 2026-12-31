@@ -8,6 +8,7 @@ use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
 use crate::motion::Mark;
 use crate::reader::{Results, Source};
+use crate::text::sentence;
 
 /// The gates of one run of the task, if any is known.
 pub(super) fn gates(results: &Results, run: u32) -> Option<Section> {
@@ -33,9 +34,9 @@ pub(super) fn gates(results: &Results, run: u32) -> Option<Section> {
         .chain(not_started)
         .collect();
     let title = if details.runs == 1 {
-        "gates".to_owned()
+        "Gates".to_owned()
     } else {
-        format!("gates  run {run} of {}", details.runs)
+        format!("Gates  run {run} of {}", details.runs)
     };
     (!items.is_empty()).then(|| section(&title, Tone::Busy, items))
 }
@@ -72,7 +73,7 @@ pub(super) fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     Item {
         mark: Some((Mark::Still(mark), tone)),
         right,
-        title: format!("log of {}", result.name),
+        title: format!("Log of {}", result.name),
         ..Item::new(
             ItemId::Step(check.run, check.step.clone()),
             format!("{}{how}", result.name),
@@ -94,7 +95,7 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
                 }
                 WaitsFor::Memory { .. } => {
                     "Memory is short. The gate starts when there is enough again,\n\
-                     or when nothing else of Nook works."
+                     or when nothing else of nook works."
                 }
             };
             let waiting = waiting.to_string();
@@ -107,7 +108,7 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
         }
         UnfinishedState::DidNotRun => {
             let text = "It did not run.\n".to_owned();
-            ("-", check.name.clone(), "did not run", text)
+            ("-", check.name.clone(), "Did not run", text)
         }
     };
     Some(Item {
@@ -132,15 +133,21 @@ pub(super) fn step_name(name: &str, run: u32) -> String {
 }
 
 /// The item of a step that has only a log.
+/// The name of the step in the list, where the setup and the agent are words and a gate is a name.
+pub(super) fn listed(log: &StepLog) -> String {
+    let name = step_name(&log.name, log.run);
+    if log.is_gate() { name } else { sentence(&name) }
+}
+
 pub(super) fn step(log: &StepLog) -> Item {
     let name = step_name(&log.name, log.run);
     Item {
         mark: (!log.ended).then_some((Mark::Runs, Tone::Busy)),
-        title: format!("log of {name}"),
+        title: format!("Log of {name}"),
         grows: !log.ended,
         ..Item::new(
             ItemId::Step(log.run, log.step.clone()),
-            name,
+            listed(log),
             Show::Read(Source::Log {
                 step: log.step.clone(),
             }),

@@ -1,37 +1,37 @@
- app  ? help                                                                                 7 need you  4 of 4 running
+ app  ? Help                                                                                 7 need you  4 of 4 running
                      │
-  Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  1 reason, all looked at                                                                         ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ last message ──────────────────────────────────────────────╮┃… │
-    ┃│ asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃  │
+  Pr┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  1 reason, all looked at                                                                         ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Last message ──────────────────────────────────────────────╮┃… │
+    ┃│ Asked                                      │ │ The mailer uses the new logger now, and every test passes.  │┃  │
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ <nook-note>                                                 │┃
-    ┃│ ○ note left                                │ │ A retry can hang in the mailer                              │┃
+    ┃│ Look at  ━━  1 of 1                        │ │ <nook-note>                                                 │┃
+    ┃│ ○ Note left                                │ │ A retry can hang in the mailer                              │┃
     ┃│   A retry can hang in the mailer           │ │                                                             │┃
-    ┃│ gates                                      │ │ If the server closes the connection while send() waits, the │┃
+    ┃│ Gates                                      │ │ If the server closes the connection while send() waits, the │┃
     ┃│   ✓ test                              2.3s │ │ loop in src/mailer.rs never ends. I did not change it,      │┃
-    ┃│ commits  1                                 │ │ because the task is about the logger. It needs an issue of  │┃
+    ┃│ Commits  1                                 │ │ because the task is about the logger. It needs an issue of  │┃
     ┃│   ccccccc Use the new logger               │ │ its own.                                                    │┃
-    ┃│ changes  1 file                            │ │ </nook-note>                                                │┃
+    ┃│ Changes  1 file                            │ │ </nook-note>                                                │┃
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ what the agent said                        │ │                                                             │┃
-    ┃│ ▸ last message                             │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│ What the agent said                        │ │                                                             │┃
+    ┃│ ▸ Last message                             │ │                                                             │┃
+    ┃│ Logs                                       │ │                                                             │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│   Agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  a approve ────────────────────────────╯┃
-    ┃  then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  a Approve ────────────────────────────╯┃
+    ┃  Then  a Approve   or   i Talk to the agent    r Reject                                                      ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop       j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop       j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   i talk…   r reject   n new
+  + Add a project    │
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 vgggvwiwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................

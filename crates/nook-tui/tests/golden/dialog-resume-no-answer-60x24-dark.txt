@@ -17,10 +17,10 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent   …                                            │┃
+ ┃│ Agent   …                                            │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┗│  enter try again   esc cancel   ctrl+j new line      │┛
+ ┗│  enter Try again   esc Cancel   ctrl+j New line      │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 gabbjccccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg

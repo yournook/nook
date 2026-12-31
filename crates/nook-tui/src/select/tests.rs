@@ -213,7 +213,7 @@ fn the_reason_above_the_text_can_be_copied() {
 
     let copied = drag(&mut app, (area.x, area.y), (area.right(), area.bottom()));
 
-    let reason = "protected file changed: The tests are protected";
+    let reason = "Protected file changed: The tests are protected";
     assert_eq!(copied.as_deref(), Some(reason));
 }
 
@@ -356,7 +356,7 @@ fn no_character_is_cut_wherever_a_drag_begins_and_ends() {
     for (language, line) in LANGUAGES {
         let all: Vec<&str> = line.graphemes(true).collect();
         for mut app in [reading(&format!("{line}\n")), talking(line)] {
-            let start = place(&mut app, all[0]);
+            let start = place(&mut app, &all[..3].concat());
             let end = u16::try_from(width(line)).unwrap().min(40);
             for from in 0..end {
                 for to in (0..end).step_by(3).filter(|to| *to != from) {

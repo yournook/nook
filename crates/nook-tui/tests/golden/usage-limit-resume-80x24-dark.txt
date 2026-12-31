@@ -17,10 +17,10 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │ agent   claude  has the conversation                                     │
+  │ Agent   claude  has the conversation                                     │
   │                                                                          │
   │                                                                          │
-  │  enter resume   esc cancel   ctrl+j new line                             │
+  │  enter Resume   esc Cancel   ctrl+j New line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯0
 --- looks
 ghaagbbbbbbgbbbbgbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg

@@ -1,11 +1,11 @@
- on build · app  ? help          6 need you  4 of 4 running
+ on build · app  ? Help          6 need you  4 of 4 running
   build              │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Add a project ────────────────────────────────── ✕ ─╮h
 ▌ │ On build: find a repository, or write its path.      │h
   │                                                      │m
- ●│ find                                                 │h
+ ●│ Find                                                 │h
   │                                                      │
   │ api               ~/shop/api                         │s
   │ api               ~/blog/api                         │m
@@ -17,11 +17,11 @@
   │                                                      │h
   │                                                      │d
   │                                                      │
-  │  enter add   esc cancel   ↑ ↓  choose                │
+  │  enter Add   esc Cancel   ↑ ↓  Choose                │
   ╰──────────────────────────────────────────────────────╯
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 kffkeeeeekfklllkmqmmmmmmkkkkkkkkohohhhhohhhokfkffkfkfffffffk
 kkeeeeekkkkkkkkkkkkkkp......................................

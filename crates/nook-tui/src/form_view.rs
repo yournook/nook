@@ -8,7 +8,7 @@ use crate::input::Top;
 use crate::issues::Way;
 use crate::parts::{Button, columns, error_below_list, out_of_view};
 use crate::resume_view;
-use crate::text::{fit, width, wrap};
+use crate::text::{fit, sentence, width, wrap};
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
 use crate::{issues_view, prompt_form, schedule_view};
@@ -225,7 +225,7 @@ pub(crate) fn find_row(
     find: &mut Field,
     hint: &str,
 ) -> Option<(u16, u16)> {
-    ui.put(row, "find", ui.theme().fg(hue));
+    ui.put(row, "Find", ui.theme().fg(hue));
     row.take_left(FIND_AT);
     field(ui, row, find, hint)
 }
@@ -286,19 +286,19 @@ fn named_row(
     let checked = |is_on, text| format!("[{}] {text}", if is_on { "x" } else { " " });
     let name = match row {
         Row::Text | Row::Find => return None,
-        Row::Title => "title",
+        Row::Title => "Title",
         Row::Talk => &checked(
             form.talks,
             "Talk with the agent instead of letting it work alone",
         ),
         Row::Draft => &checked(form.pull_request.draft, "Open it as a draft"),
-        Row::Method => "how",
-        Row::Project => "project",
-        Row::Agent => "agent",
-        Row::Branch => "branch",
-        Row::Scope => "scope",
-        Row::Priority => "priority",
-        Row::After => "after",
+        Row::Method => "How",
+        Row::Project => "Project",
+        Row::Agent => "Agent",
+        Row::Branch => "Branch",
+        Row::Scope => "Scope",
+        Row::Priority => "Priority",
+        Row::After => "After",
     };
     let has_the_keys = form.row == Some(row);
     let hue = if has_the_keys { Hue::Yellow } else { Hue::Text };
@@ -319,7 +319,7 @@ fn named_row(
             field(ui, area, &mut form.branch, &hint)
         }
         Row::Scope => {
-            let hint = "any file, or patterns: src/** docs/*.md";
+            let hint = "Any file, or patterns: src/** docs/*.md";
             field(ui, area, &mut form.scope, hint)
         }
         Row::Project => {
@@ -383,58 +383,59 @@ fn last_row(app: &App, form: &Form, ui: &mut Ui<'_>, last: Rect) {
         all.extend(fix::buttons(app, form));
     }
     if !app.given_up(form).is_empty() {
-        all.push(Button::new(KeyCode::Char('x'), "x", "do not wait"));
-        all.push(Button::new(KeyCode::Char('D'), "D", "drop this too"));
+        all.push(Button::new(KeyCode::Char('x'), "x", "Do not wait"));
+        all.push(Button::new(KeyCode::Char('D'), "D", "Drop this too"));
     }
-    let leave = if all.is_empty() { "close" } else { "cancel" };
+    let leave = if all.is_empty() { "Close" } else { "Cancel" };
     all.push(Button::new(KeyCode::Esc, "esc", leave));
     foot(ui, last, &all, &hint(app, form));
 }
 
 /// The color of a dialog, and what its main button says.
-fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
-    match form.purpose {
-        Purpose::New => (Hue::Blue, "start"),
+fn main_button(app: &App, form: &Form) -> (Hue, String) {
+    let (hue, verb) = match form.purpose {
+        Purpose::New => (Hue::Blue, "Start"),
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Fix | Action::Resume | Action::Merge if form.lacks_something() => {
-                    "try again"
+                    "Try again"
                 }
-                Action::Close => "close it",
+                Action::Close => "Close it",
                 Action::Prompt => prompt_form::main_verb(form),
-                Action::NoResume => "do not resume",
-                Action::Fix if form.is_about_closed() => "do it again",
+                Action::NoResume => "Do not resume",
+                Action::Fix if form.is_about_closed() => "Do it again",
                 Action::PullRequest => match &form.pull_request.plan.said {
-                    Some(Err(_)) => "try again",
-                    Some(Ok(plan)) if plan.target.pull_request.is_some() => "push",
-                    _ => "push and open",
+                    Some(Err(_)) => "Try again",
+                    Some(Ok(plan)) if plan.target.pull_request.is_some() => "Push",
+                    _ => "Push and open",
                 },
-                Action::Drop if drop::is_cancelled(app, task) => "cancel it",
+                Action::Drop if drop::is_cancelled(app, task) => "Cancel it",
                 other => other.name(),
             };
             (action.hue(), verb)
         }
-        Purpose::Issue(_) if form.lacks_something() => (Hue::Green, "try again"),
-        Purpose::Issue(_) => (Hue::Green, "open issue"),
-    }
+        Purpose::Issue(_) if form.lacks_something() => (Hue::Green, "Try again"),
+        Purpose::Issue(_) => (Hue::Green, "Open issue"),
+    };
+    (hue, sentence(verb))
 }
 
 /// The keys of the row that has them, after the buttons.
 fn hint(app: &App, form: &Form) -> String {
     let next = if form.rows().len() > 1 {
-        "tab next"
+        "tab Next"
     } else {
         ""
     };
     match form.row {
-        Some(Row::Agent) => format!("← → another agent  {next}"),
-        Some(Row::Project) => format!("← → another project  {next}"),
-        Some(Row::Method) => "← → another way".to_owned(),
-        Some(Row::Priority) => format!("← → another one  {next}"),
-        Some(Row::After) => format!("space lists the tasks  {next}"),
-        Some(Row::Talk | Row::Draft) => format!("space changes it  {next}"),
+        Some(Row::Agent) => format!("← → Another agent  {next}"),
+        Some(Row::Project) => format!("← → Another project  {next}"),
+        Some(Row::Method) => "← → Another way".to_owned(),
+        Some(Row::Priority) => format!("← → Another one  {next}"),
+        Some(Row::After) => format!("space Lists the tasks  {next}"),
+        Some(Row::Talk | Row::Draft) => format!("space Changes it  {next}"),
         Some(Row::Text) if !form.purpose.has_one_line() => {
-            format!("{} new line  {next}", app.keyboard.new_line())
+            format!("{} New line  {next}", app.keyboard.new_line())
         }
         _ => next.to_owned(),
     }
@@ -461,11 +462,11 @@ fn agents(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let names = match &form.agents {
         Some(Ok(names)) => names,
         Some(Err(error)) => {
-            ui.put(area, error, theme.fg(Hue::Red));
+            ui.put(area, &sentence(error), theme.fg(Hue::Red));
             return;
         }
         None => {
-            ui.put(area, "reading nook.toml…", theme.fg(Hue::Dim));
+            ui.put(area, "Reading nook.toml…", theme.fg(Hue::Dim));
             return;
         }
     };

@@ -67,7 +67,7 @@ pub(crate) fn draw(
     let mut place = find;
     place.take_left(FIND_AT);
     ui.hits.push((place, Does::Row(Row::Find)));
-    let hint = "a word of the title, a label, or a number";
+    let hint = "A word of the title, a label, or a number";
     let cursor = find_row(ui, find, Hue::Dim, &mut form.picker.find, hint);
     let is_in_projects = form.row == Some(Row::Project);
     if has_projects {
@@ -78,7 +78,7 @@ pub(crate) fn draw(
             Hue::Dim
         };
         ui.hits.push((row, Does::Row(Row::Project)));
-        ui.put(row, "in", ui.theme().marked(hue, is_in_projects));
+        ui.put(row, "In", ui.theme().marked(hue, is_in_projects));
         row.take_left(FIND_AT);
         app.draw_projects(ui, row);
     }
@@ -87,22 +87,22 @@ pub(crate) fn draw(
     edge(form, ui, finder.frame, finder.listed.into());
 
     let verb = match &form.picker.listing {
-        Some(Listing::Failed(_)) => Some("try again"),
+        Some(Listing::Failed(_)) => Some("Try again"),
         _ => form
             .picker
             .chosen()
             .map(|issue| match app.spaces.shown().live.open_task_of(issue) {
-                Some(_) => "open its task",
-                None => "next",
+                Some(_) => "Open its task",
+                None => "Next",
             }),
     };
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
-    let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+    let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
     let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
     let hint = if is_in_projects {
-        "← → another project"
+        "← → Another project"
     } else {
-        "↑ ↓  choose"
+        "↑ ↓  Choose"
     };
     foot(ui, finder.last, &all, hint);
     cursor.filter(|_| form.row == Some(Row::Find))
@@ -151,7 +151,7 @@ fn list(app: &App, form: &mut Form, ui: &mut Ui<'_>, mut area: Rect) {
         row.take_right(1);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         ui.put(row, &open.issue.title, theme.marked(hue, chosen));
-        let task = task.map_or_default(|task| format!("task {}", task.id));
+        let task = task.map_or_default(|task| format!("Task {}", task.id));
         ui.put_last(&mut right, &task, dim);
         right.take_right(1);
         ui.put(right, &open.labels.join(" "), theme.fg(Hue::Cyan));

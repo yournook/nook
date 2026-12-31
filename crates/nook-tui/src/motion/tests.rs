@@ -135,7 +135,7 @@ fn all_marks_on_the_screen_are_the_same_at_any_time() {
                 assert!(marks.iter().all(|&mark| mark == expected), "{marks:?}");
             }
             let steps = text(&screen(&mut details, millis, size));
-            assert!(steps.contains(&format!("{expected} gates ")), "{steps}");
+            assert!(steps.contains(&format!("{expected} Gates ")), "{steps}");
         }
     }
 }

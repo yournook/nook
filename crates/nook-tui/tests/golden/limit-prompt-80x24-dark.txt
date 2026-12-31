@@ -1,9 +1,9 @@
- app  ? help                                  nothing needs you  0 of 4 running
+ app  ? Help                                  Nothing needs you  0 of 4 running
  Queued 1
  ▌╭─ Add to what task 1 is told when it resumes ───────────────────────── ✕ ─╮m
   │ Sort the search results                                                  │
   │                                                                          │
-  │ Nook resumes the task by itself at 11:01, once the usage limit is over.  │
+  │ nook resumes the task by itself at 11:01, once the usage limit is over.  │
   │ Its agent then gets your text.                                           │
   │ The task does not resume earlier. t does that.                           │
   │ If you resume, retry, or fix the task before that, your text goes with   │
@@ -18,10 +18,10 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │  enter add   esc cancel   ctrl+j new line                                │
+  │  enter Add   esc Cancel   ctrl+j New line                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   i talk…   t resume      claude  ! limit until 11:00
+  space More   enter Open   i Talk…   t Resume      claude  ! limit until 11:00
 --- looks
 ijjjikokkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiieeeeeeeieeeeeieeeiieieeieieeeeeeei
 .dddddd.c.......................................................................

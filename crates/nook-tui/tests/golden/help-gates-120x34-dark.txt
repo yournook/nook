@@ -1,21 +1,21 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-          ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
+          ╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ gate        A command in nook.toml that judges a change, such as the    │
+          │ The columns            │ Gate        A command in nook.toml that judges a change, such as the    │
           │ The projects           │             tests.                                                      │─── 1d ─╮
           │ Groups of projects     │ on_fail     What happens if it does not pass.                           │eature… │
           │ The line on a card     │ "fail"      The task is Failed.                                         │        │
           │ Gates                  │ "review"    You judge the result. It runs after the other gates passed. │·PR ────╯
           │ Approve, reject, drop  │ exclusive   With true, it waits while another such gate runs, in any    │
           │ Talking to the agent   │             project.                                                    │
-          │ Talking to the lead    │ no gate     Nothing was checked: you decide.                            │
+          │ Talking to the lead    │ No gate     Nothing was checked: you decide.                            │
           │ GitHub                 │                                                                         │
-          │ Issues                 │ settings    ~/.nook/nook.toml is for every project. A project with      │
+          │ Issues                 │ Settings    ~/.nook/nook.toml is for every project. A project with      │
           │ Agents                 │             gates of its own uses only those.                           │
           │ Keys                   │                                                                         │
           │                        │                                                                         │
@@ -24,14 +24,14 @@
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/gates.md    │
           │                        │                                                                         │
-          │  enter read more   esc close   j k  topic                                                        │
+          │  enter Read more   esc Close   j k  Topic                                                        │
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 uvvvuwDwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuypyppppypppyujujjujujjjjjjju
 .....................q..................................................................................................

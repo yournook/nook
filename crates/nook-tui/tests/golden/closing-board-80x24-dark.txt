@@ -1,9 +1,9 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  Needs you 2
- ▌? 13 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
-  ? 12 ─ #47 Delete accounts never confi… its pull request was closed, so y… 1m
+ ▌? 13 ─ #47 Delete accounts never confi… Its pull request was closed, so y… 1m
+  ? 12 ─ #47 Delete accounts never confi… Its pull request was closed, so y… 1m
  Working 1
-  ⠋  2  Task number 2                     the agent works · 1 waits for this 1m
+  ⠋  2  Task number 2                     The agent works · 1 waits for this 1m
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ijjjikqkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimfmffffmfffmididdididddddddi
 .ooooo.ooo.c....................................................................

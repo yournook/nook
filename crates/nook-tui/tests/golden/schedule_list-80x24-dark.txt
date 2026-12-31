@@ -1,14 +1,14 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  Needs you 2
   ╭─ The new task starts after ────────────────────────────────────────── ✕ ─╮s
-  │ find  a word of the title, a state, or a number                          │m
+  │ Find  A word of the title, a state, or a number                          │m
  W│                                                                          │
- ▌│ [x]    7 Translate the docs                                 waiting      │m
- Q│ [ ]    6 Use the new parser                                 waiting      │
-  │ [ ]    5 Describe the login                                 queued       │r
-  │ [x]    4 Test the login page                                waiting      │m
-  │ [ ]    3 Log requests to a file                             needs review │m
-  │ [ ]    2 Add a login page                                   running      │
+ ▌│ [x]    7 Translate the docs                                 Waiting      │m
+ Q│ [ ]    6 Use the new parser                                 Waiting      │
+  │ [ ]    5 Describe the login                                 Queued       │r
+  │ [x]    4 Test the login page                                Waiting      │m
+  │ [ ]    3 Log requests to a file                             Needs review │m
+  │ [ ]    2 Add a login page                                   Running      │
   │                                                                          │
   │                                                                          │
   │                                                                          │
@@ -17,11 +17,11 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │  enter done   space choose   esc back   ↑ ↓  move   2 chosen             │
+  │  enter Done   space Choose   esc Back   ↑ ↓  Move   2 chosen             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 lmmmlnsnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .qqqqq.qqq.e....................................................................

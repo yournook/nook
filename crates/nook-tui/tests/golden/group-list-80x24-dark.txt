@@ -1,27 +1,27 @@
- shop group of 2  ? help                             8 need you  5 of 8 running
+ shop group of 2  ? Help                             8 need you  5 of 8 running
                      │
   Projects           │ rate limiting to … Specs are approved by humans +4   12m
                      │te the API client … lint: passed before, exit code 1… 50m
-▌ 1  shop ▾          │ the crash when th… the task changed nothing           1h
-▌    ?8  ▸5  ·1  ✓3  │ete accounts never… high risk: deletes data            2h
-▌                    │ber 1               the task changed nothing          10m
+▌ 1  shop ▾          │ the crash when th… The task changed nothing           1h
+▌    ?8  ▸5  ·1  ✓3  │ete accounts never… High risk: deletes data            2h
+▌                    │ber 1               The task changed nothing          10m
 ▌   11 app           │ort the customer l… test: exit code 101               25m
 ▌      ?6 ▸4 ·1 ✓2   │ber 2               test: exit code 101                5m
 ▌                    │ge uploads to a ba… agent: exit code 1                 1h
 ▌   12 api           │
-▌      ?2  ▸1  ✓1    │ead messages in th… setup                              0s
-                     │he settings page    the agent works                   21m
-  2  website         │ search results by… the agent works                    8m
-     ✓1              │the hand-written d… gate 2 of 4: lint                  1m
-                     │ber 3               the agent works                   20s
+▌      ?2  ▸1  ✓1    │ead messages in th… Setup                              0s
+                     │he settings page    The agent works                   21m
+  2  website         │ search results by… The agent works                    8m
+     ✓1              │the hand-written d… Gate 2 of 4: lint                  1m
+                     │ber 3               The agent works                   20s
   3  docs            │
-     no open tasks   │he changelog for 0… waits for a slot                   1m
+     No open tasks   │he changelog for 0… Waits for a slot                   1m
                      │
-                     │new logger in the … every check passed                 5h
-                     │he unused feature … every check passed                 1d
-                     │ber 4               all checks passed                  1h
-  + add a project    │
-  enter board   i lead   n add   e edit   z fold   D remove   esc back
+                     │new logger in the … Every check passed                 5h
+                     │he unused feature … Every check passed                 1d
+                     │ber 4               All checks passed                  1h
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   z Fold   D Remove   esc Back
 --- looks
 mnnnnmgggggmggmgmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmgmggmgmgggggggm
 mmmmmmmmmmmmmmmmmmmmmr..........................................................

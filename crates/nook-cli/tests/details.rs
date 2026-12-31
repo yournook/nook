@@ -21,7 +21,7 @@ impl Project {
         let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, card);
         terminal.send(b"\r");
-        terminal.wait_for_text(LONG, "asked");
+        terminal.wait_for_text(LONG, "Asked");
         terminal
     }
 }
@@ -66,7 +66,7 @@ fn each_commit_of_a_task_shows_its_own_changes() {
         "[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
     );
     let terminal = fixture.open_details("✓ 1 ");
-    terminal.wait_for_text(LONG, "commits  3");
+    terminal.wait_for_text(LONG, "Commits  3");
 
     // Nothing more is added to the list after this.
     terminal.wait_for_text(LONG, "Nook could not push the task");
@@ -93,7 +93,7 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
         .write("a.txt", "a\n");
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
     let fixture = Project::new(home, &agent, gate);
-    let terminal = fixture.open_details("the agent works");
+    let terminal = fixture.open_details("The agent works");
     terminal.wait_for_text(LONG, "the first line");
     open_gate(&gates[0]);
     terminal.wait_for_text(LONG, "the second line");
@@ -101,7 +101,7 @@ fn the_log_of_the_agent_is_followed_while_it_runs() {
     terminal.send(b"kj");
     open_gate(&gates[1]);
     terminal.wait_for_text(LONG, "the last line");
-    terminal.wait_for_text(LONG, "✓ ready");
+    terminal.wait_for_text(LONG, "✓ Ready");
 
     terminal.send(b"q");
     wait_until_gone(&terminal, "the last line");

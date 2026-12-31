@@ -1,10 +1,10 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ PR          Nook pushes a task that passed, and │m
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ PR          nook pushes a task that passed, and │m
   │ The projects           │             opens one.                          │m
   │ Groups of projects     │ p           Does so by hand, once you confirm.  │h
   │ The line on a card     │ O           Opens the PR or issue on GitHub.    │h
-  │ Gates                  │ review      If it asks for changes, or a check  │m
+  │ Gates                  │ Review      If it asks for changes, or a check  │m
   │ Approve, reject, drop  │             fails, the task needs you. f lets   │h
  W│ Talking to the agent   │             the agent fix it, i talks to it.    │
   │ Talking to the lead    │ c           Runs its failed checks there again. │s
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/pull-requests.md                   │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..

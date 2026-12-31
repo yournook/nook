@@ -10,18 +10,18 @@
   │                                                                          │h
  W│                                                                          │
   │                                                                          │s
-  │ project    app   api                                                     │m
-  │ agent      claude   codex   tests                                        │m
+  │ Project    app   api                                                     │m
+  │ Agent      claude   codex   tests                                        │m
   │ [ ] Talk with the agent instead of letting it work alone                 │m
-  │ branch     nook/<id>, unless you name one                                │s
- Q│ scope      any file, or patterns: src/** docs/*.md                       │
-  │ priority   low   normal   urgent                                         │m
- R│ after      no other task                                                 │
+  │ Branch     nook/<id>, unless you name one                                │s
+ Q│ Scope      Any file, or patterns: src/** docs/*.md                       │
+  │ Priority   low   normal   urgent                                         │m
+ R│ After      No other task                                                 │
   │                                                                          │h
   │                                                                          │d
-  │  enter start   esc cancel   ← → another project  tab next                │h
+  │  enter Start   esc Cancel   ← → Another project  tab Next                │h
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 klbbkccckcccckckccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk
 .obkjiiiiijiijkmmmmmmmmmmmmmmmmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkppppppkb..

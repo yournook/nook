@@ -103,7 +103,7 @@ pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &
             format!("Created task {id} on {}.{but}", task.branch)
         }
         Purpose::Act(Action::Approve, _) if is_pushed => {
-            format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
+            format!("Approved task {id}. nook pushes it to a pull request. Nothing is merged.")
         }
         Purpose::Act(Action::Approve, _) if goes_on => {
             let opens = fill(keys, "<pull_request> opens a pull request.");

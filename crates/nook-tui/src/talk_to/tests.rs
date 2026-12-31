@@ -50,27 +50,27 @@ fn the_last_row_names_who_each_key_talks_to_and_leaves_out_what_is_not_there() {
     check(
         "a project in a group",
         in_app,
-        " talk to  t task 18   p lead of app   esc cancel",
+        " Talk to  t Task 18   p Lead of app   esc Cancel",
     );
     check(
         "a group, where p is the project of the card",
         of_api,
-        " talk to  t task 3   p lead of api   esc cancel",
+        " Talk to  t Task 3   p Lead of api   esc Cancel",
     );
     check(
         "a project without a group",
         project("website"),
-        " talk to  t task 1   p lead of website   esc cancel",
+        " Talk to  t Task 1   p Lead of website   esc Cancel",
     );
     check(
         "an empty project",
         project("docs"),
-        " talk to  p lead of docs   esc cancel",
+        " Talk to  p Lead of docs   esc Cancel",
     );
     check(
         "a group without a task",
         empty_group,
-        " talk to  esc cancel",
+        " Talk to  esc Cancel",
     );
 }
 
@@ -175,7 +175,7 @@ fn another_size_and_what_happens_meanwhile_leave_the_question_there() {
     mouse(&mut app, MouseEventKind::Moved, (3, 3));
     assert!(asks(&app));
     let row = last_row(&mut app, (80, 24));
-    assert!(row.ends_with("esc cancel"), "{row}");
+    assert!(row.ends_with("esc Cancel"), "{row}");
 
     // What is said waits, so that the next key is still the answer.
     app.tell(Bottom::Message("Something else.".to_owned()));
@@ -208,7 +208,7 @@ fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
         click(&mut clicked, (place.x, place.y));
         assert!(clicked.lead.is_none() && !asks(&clicked));
         // The next key is still the answer to it, and not for what is there now.
-        assert_eq!(last_row(&mut app, SIZE).trim(), "talk to  esc cancel");
+        assert_eq!(last_row(&mut app, SIZE).trim(), "Talk to  esc Cancel");
         for key in ['t', 'p'] {
             let mut app = app.clone();
             press(&mut app, KeyCode::Char(key));
@@ -251,7 +251,7 @@ fn long_names_are_cut_so_that_every_key_and_esc_stay_there() {
         render(&mut app, size.0, size.1);
         press(&mut app, KeyCode::Char('i'));
         let row = last_row(&mut app, size);
-        for wanted in ["t task 12345", "p lead of 検", "esc cancel"] {
+        for wanted in ["t Task 12345", "p Lead of 検", "esc Cancel"] {
             assert!(row.contains(wanted), "{wanted}: {row}");
         }
         for key in ['t', 'p'] {
@@ -269,8 +269,8 @@ fn without_hints_the_question_is_in_the_last_row_too() {
     assert!(!app.look().has_hints);
     press(&mut app, KeyCode::Char('i'));
     let row = last_row(&mut app, SIZE);
-    assert!(row.contains("talk to  t task 18"), "{row}");
-    assert!(row.ends_with("esc cancel"), "{row}");
+    assert!(row.contains("Talk to  t Task 18"), "{row}");
+    assert!(row.ends_with("esc Cancel"), "{row}");
 }
 
 #[test]

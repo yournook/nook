@@ -25,13 +25,13 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: row 12 │ priority   low   normal   urgent                     │m [│priority low │]
-  wheel: row 12 │ priority   low   normal   urgent                     │m [│priority low  normal │]
-c click: row 12 │ priority   low   normal   urgent                     │m [│priority urgent │]
-  wheel: row 12 │ priority   low   normal   urgent                     │m [│priority normal  urgent │]
-d click: cursor (10, 3); row 2 ╭─ Task 23 starts after ─────────────────────────── ✕ ─╮m [╭─ Task 23 starts after ─────────────────────────── ✕ ─╮]; row 3 │ find  a word of the title, a state, or a number      │m [││]
+b click: row 12 │ Priority   low   normal   urgent                     │m [│Priority low │]
+  wheel: row 12 │ Priority   low   normal   urgent                     │m [│Priority low  normal │]
+c click: row 12 │ Priority   low   normal   urgent                     │m [│Priority urgent │]
+  wheel: row 12 │ Priority   low   normal   urgent                     │m [│Priority normal  urgent │]
+d click: cursor (10, 3); row 2 ╭─ Task 23 starts after ─────────────────────────── ✕ ─╮m [╭─ Task 23 starts after ─────────────────────────── ✕ ─╮]; row 3 │ Find  A word of the title, a state, or a number      │m [││]
   wheel: 
 e click: row 15 R│ Nothing is changed yet.                              │ [R│Nothing is changed yet.│]
   wheel: 
 f click: form None
-  wheel: row 16 │  enter change   esc cancel   ← → another one  tab n… │h [│ enter change esccancel│]
+  wheel: row 16 │  enter Change   esc Cancel   ← → Another one  tab N… │h [│ enter Change escCancel│]

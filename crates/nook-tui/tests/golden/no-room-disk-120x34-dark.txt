@@ -1,10 +1,10 @@
- app  ? help                                                                          nothing needs you  1 of 4 running
+ app  ? Help                                                                          Nothing needs you  1 of 4 running
                      │
   Projects           │ Queued         2   Working         1   Needs you               0   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 3 ──── 40s ─╮ ┏━ ⠋ 1 ━━━━━━ 1m ━┓
 ▌   ▸1  ·2           ││ Task number 3  │ ┃ Task number 1   ┃
-                     ││ task 1 runs a… │ ┃ the agent works ┃
+                     ││ Task 1 runs a… │ ┃ The agent works ┃
                      │╰────────────────╯ ┗━━━━━━━━━━━━━━━━━┛
                      │
                      │╭─ · 2 ──── 40s ─╮
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 mnnnmosoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmgggggggmgggggmgggmmgmggmgmgggggggm
 .....................k..................................................................................................

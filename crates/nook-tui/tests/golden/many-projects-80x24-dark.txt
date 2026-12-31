@@ -1,8 +1,8 @@
- project-9  ? help                                   0 need you  1 of 4 running
+ project-9  ? Help                                   0 need you  1 of 4 running
                      │
-  Projects           │                    the agent works                    1m
+  Projects           │                    The agent works                    1m
                      │
-  4 project-4        │                    all checks passed                  1h
+  4 project-4        │                    All checks passed                  1h
     ?1  ✓1           │
                      │
   5 a project with a…│
@@ -20,8 +20,8 @@
 ▌ 9 project-9        │
 ▌   ▸1  ✓1           │
   ↑ 3  ↓ 3 more      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 jkkkkkkkkkjlplllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjdjddddjdddjjdjddjdjdddddddj
 jjjjjjjjjjjjjjjjjjjjjo..........................................................

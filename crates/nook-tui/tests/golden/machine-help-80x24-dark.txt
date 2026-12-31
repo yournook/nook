@@ -1,6 +1,6 @@
- on build · app  ? help               6 need you  ●+2 elsewhere  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ gate        A command in nook.toml that judges  │m
+ on build · app  ? Help               6 need you  ●+2 elsewhere  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ Gate        A command in nook.toml that judges  │m
   │ The projects           │             a change, such as the tests.        │m
   │ Groups of projects     │ on_fail     What happens if it does not pass.   │h
   │ The line on a card     │ "fail"      The task is Failed.                 │h
@@ -8,9 +8,9 @@
   │ Approve, reject, drop  │             the other gates passed.             │h
  W│ Talking to the agent   │ exclusive   With true, it waits while another   │
   │ Talking to the lead    │             such gate runs, in any project.     │s
-  │ GitHub                 │ no gate     Nothing was checked: you decide.    │m
+  │ GitHub                 │ No gate     Nothing was checked: you decide.    │m
   │ Issues                 │                                                 │m
-  │ Agents                 │ settings    ~/.nook/nook.toml on build is for   │m
+  │ Agents                 │ Settings    ~/.nook/nook.toml on build is for   │m
  Q│ Keys                   │             every project. A project with gates │
   │                        │             of its own uses only those.         │m
  R│                        │                                                 │
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/gates.md                           │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ohhocccccohopppoqwqqqqqqoooooooooooooslsllllslllsouuuouuuuuuuuuoohohhohohhhhhhho
 .tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..

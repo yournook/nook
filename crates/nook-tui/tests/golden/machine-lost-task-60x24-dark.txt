@@ -1,27 +1,27 @@
- on build ! · app  ? help        6 need you  4 of 4 running
+ on build ! · app  ? Help        6 need you  4 of 4 running
  No connection to build, trying again: ssh: connect to host…
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
- ┃ ? undecided  5 reasons, 4 not looked at                ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                   │┃
+ ┏━ 1 of 6  Add rate limiting … ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
+ ┃ ? Undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                   │┃
  ┃│   #52 Login has no rate limit                 claude │┃
- ┃│ look at  ━━────────  1 of 5                          │┃
- ┃│ ▸ protected file changed  Specs are approved by hum… │┃
+ ┃│ Look at  ━━────────  1 of 5                          │┃
+ ┃│ ▸ Protected file changed  Specs are approved by hum… │┃
  ┃│   docs/spec/auth.md:20                               │┃
- ┃│ ● protected file changed  Tests are not deleted      │┃
+ ┃│ ● Protected file changed  Tests are not deleted      │┃
  ┃╰────────────────────────────────────────── ↓ 25 more ─╯┃
  ┃╭─ docs/spec/auth.md ──────────────────────────────────╮┃
- ┃│ protected file changed: Specs are approved by humans │┃
+ ┃│ Protected file changed: Specs are approved by humans │┃
  ┃│▸+After 10 failed attempts in a minute, further attem │┃
  ┃│ pts are refused for a minute.                        │┃
  ┃│                                                      │┃
  ┃│  The answer never says whether the email address exi │┃
- ┃╰─ next ● protected file changed  …gin.rs ─ 6-8 of 11 ─╯┃
+ ┃╰─ Next ● Protected file changed  …gin.rs ─ 6-8 of 11 ─╯┃
  ┃                                                        ┃
- ┃  then  a approve  r reject   space more   q close      ┃
+ ┃  Then  a Approve  r Reject   space More   q Close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
+  space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 nllndddddndnlnbbbnoeocccconnnnnnpapaaaapaaapnlnllnlnllllllln
 .ww.wwwwwwwwww.ww.wwwwww.wwwwww.wwwwww.wwww.wwwwwww.ww.wwwww

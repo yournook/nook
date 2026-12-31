@@ -79,7 +79,7 @@ fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
     let task = task(1, TaskState::Passed, "approved by the user", 1);
     let approve = crate::form::Purpose::Act(Action::Approve, id(1));
     for (is_pushed, says) in [
-        (true, "Nook pushes it to a pull request."),
+        (true, "nook pushes it to a pull request."),
         (false, "p opens a pull request."),
     ] {
         let task = task.clone();
@@ -115,10 +115,10 @@ fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
     let shown = screen(&mut app, size);
     for line in [
         "Approve task 18 with all 4 reasons?",
-        "● protected file changed  tests/login.rs",
-        "● high risk",
-        "● gate not passed         lint",
-        "● no gate                 The task has no gate",
+        "● Protected file changed  tests/login.rs",
+        "● High risk",
+        "● Gate not passed         lint",
+        "● No gate                 The task has no gate",
         "You have not looked at 4 of 4 (●).",
         "Nothing is merged.",
     ] {
@@ -155,8 +155,8 @@ fn an_approval_from_the_board_waits_until_its_dialog_has_shown_the_reasons() {
     let shown = screen(&mut app, size);
     for line in [
         "The reasons have just been read. Look at them first.",
-        "● protected file changed  tests/login.rs",
-        "● no gate                 The task has no gate",
+        "● Protected file changed  tests/login.rs",
+        "● No gate                 The task has no gate",
     ] {
         assert!(shown.contains(line), "{line}: {shown}");
     }
@@ -207,7 +207,7 @@ fn the_signals_that_were_looked_at_are_marked_in_the_approval() {
 
     let shown = screen(&mut app, (120, 34));
     assert!(
-        shown.contains("○ protected file changed  tests/login.rs"),
+        shown.contains("○ Protected file changed  tests/login.rs"),
         "{shown}"
     );
     assert!(
@@ -234,7 +234,7 @@ fn every_reason_can_be_reached_when_there_are_more_than_rows() {
     let mut seen = std::collections::BTreeSet::new();
     for _ in 0..30 {
         let shown = screen(&mut app, (80, 24));
-        assert!(shown.contains("enter approve"), "{shown}");
+        assert!(shown.contains("enter Approve"), "{shown}");
         assert!(shown.contains("You have not looked at 30 of 30"), "{shown}");
         seen.extend((0..30).filter(|number| shown.contains(&format!("reason {number}."))));
         press(&mut app, KeyCode::Down);

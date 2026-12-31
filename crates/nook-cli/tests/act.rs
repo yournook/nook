@@ -187,7 +187,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
 
     // The details of a dropped task are closed, and it is in the list of `v`.
     terminal.wait_for_text(LONG, "No open tasks.");
-    open(&terminal, "v", "closed  2 tasks");
+    open(&terminal, "v", "Closed  2 tasks");
     terminal.wait_for_text(LONG, "Not worth it");
     terminal.send(b"q");
     terminal.wait_for_text(LONG, "No open tasks.");
@@ -195,7 +195,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     // An active task, from the board this time.
     fixture.nook(&["run", "wait"], 0);
     fixture.wait_for_times(3, TaskState::Running, 1);
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
     open(&terminal, "s", "Stop task 3?");
     confirm(&terminal, "Stopped task 3.");
     fixture.nook(&["run", "wait"], 0);
@@ -217,7 +217,7 @@ fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_say
 
     fixture.nook(&["task", "approve", "1"], 0);
     let before = fixture.events_in_order(1);
-    confirm(&terminal, "task 1 is passed");
+    confirm(&terminal, "Task 1 is passed");
 
     let screen = terminal.screen_text();
     assert!(screen.contains("Reject task 1"), "{screen}");
@@ -229,5 +229,5 @@ fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_say
 fn open_first(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "? 1 ");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "undecided");
+    terminal.wait_for_text(LONG, "Undecided");
 }

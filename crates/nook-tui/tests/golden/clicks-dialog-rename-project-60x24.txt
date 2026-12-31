@@ -25,7 +25,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: project form false
   wheel: 
-b click: cursor (13, 10); row 6 ╭─ Project app ──────────────────────────────────── ✕ ─╮m [╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 7 ●│ name     app                                         │h [●││]
+b click: cursor (13, 10); row 6 ╭─ Project app ──────────────────────────────────── ✕ ─╮m [╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 7 ●│ Name     app                                         │h [●││]
   wheel: 
 c click: project form false
-  wheel: row 15 │  enter save   esc cancel   tab  group                │ [│ enter save esccancel│]
+  wheel: row 15 │  enter Save   esc Cancel   tab  Group                │ [│ enter Save escCancel│]

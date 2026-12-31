@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, all looked at                                                                        ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ result changed: test: exit code 101 before, passed now      │┃  │
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  5 reasons, all looked at                                                                        ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃… │
+    ┃│ Asked  from GitHub                         │ │ Result changed: test: exit code 101 before, passed now      │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ running 3 tests                                             │┃──╯
-    ┃│ look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                │┃
-    ┃│ ○ protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                         │┃ ─╮
+    ┃│ Look at  ━━━━━━━━━━  5 of 5                │ │ test login_is_limited ... ok                                │┃
+    ┃│ ○ Protected file changed  Specs are appro… │ │ test export_has_a_header ... FAILED                         │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │ test login_works ... ok                                     │┃… │
-    ┃│ ○ protected file changed  Tests are not d… │ │                                                             │┃  │
+    ┃│ ○ Protected file changed  Tests are not d… │ │                                                             │┃  │
     ┃│   tests/legacy_login.rs                    │ │ error: test failed, to rerun pass `--lib`                   │┃──╯
-    ┃│ ○ high risk  A dependency changed          │ │ running 3 tests                                             │┃
+    ┃│ ○ High risk  A dependency changed          │ │ running 3 tests                                             │┃
     ┃│   Cargo.lock                               │ │ test login_is_limited ... ok                                │┃
-    ┃│ ○ gate not passed  mutation: exit code 2   │ │ test export_has_a_header ... FAILED                         │┃
+    ┃│ ○ Gate not passed  mutation: exit code 2   │ │ test export_has_a_header ... FAILED                         │┃
     ┃│   mutation                                 │ │ test login_works ... ok                                     │┃
-    ┃│ ▸ result changed  test: exit code 101 bef… │ │                                                             │┃
+    ┃│ ▸ Result changed  test: exit code 101 bef… │ │                                                             │┃
     ┃│   test                                     │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│ gates                                      │ │ running 3 tests                                             │┃
+    ┃│ Gates                                      │ │ running 3 tests                                             │┃
     ┃│   ✓ format                            2.3s │ │ test login_is_limited ... ok                                │┃
     ┃│   ✓ lint                              2.3s │ │ test export_has_a_header ... FAILED                         │┃
     ┃│   ✓ test                              2.3s │ │ test login_works ... ok                                     │┃
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
-    ┃│ commits  3                                 │ │ error: test failed, to rerun pass `--lib`                   │┃
+    ┃│ Commits  3                                 │ │ error: test failed, to rerun pass `--lib`                   │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ all looked at  then  a approve  r reject ──────────────────╯┃
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
+    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ All looked at  Then  a Approve  r Reject ──────────────────╯┃
+    ┃  Then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q back   tab next   t resume   c recheck   o task   D drop         j k scroll  g G first, last ┃
+    ┃  space More   q Back   tab Next   t Resume   c Recheck   o Task   D Drop         j k Scroll  g G First, last ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 wgggwxixhhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywswsswswsssssssw
 .....................b..................................................................................................

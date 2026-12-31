@@ -12,7 +12,7 @@ use ratatui::crossterm::event::KeyCode;
 fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
     let behind = stuck(3, (1, TaskState::Dropped));
     let [_, state] = header(&mut of_pull_request(behind));
-    assert!(state.contains(" stuck  "), "{state}");
+    assert!(state.contains(" Stuck  "), "{state}");
 
     let ahead = Task {
         commit: Some("1a7e".to_owned()),
@@ -20,18 +20,18 @@ fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
     };
     let [steps, _] = header(&mut of_pull_request(ahead));
     assert!(
-        steps.ends_with("next: a push to the pull request"),
+        steps.ends_with("Next: a push to the pull request"),
         "{steps}"
     );
 }
 
 #[test]
 fn no_pull_request_is_announced_for_a_task_that_changed_nothing() {
-    let changed = task(1, TaskState::Passed, "all checks passed", 60);
+    let changed = task(1, TaskState::Passed, "All checks passed", 60);
     assert!(changed.commit.is_some());
     assert_eq!(
         crate::details::status::next_of_ready(&changed),
-        "next: a pull request"
+        "Next: a pull request"
     );
 
     let nothing = Task {
@@ -45,7 +45,7 @@ fn no_pull_request_is_announced_for_a_task_that_changed_nothing() {
 fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     use PullRequestCheckOutcome::{Failed, Running};
     use ReviewVerdict::ChangesRequested;
-    let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
+    let waits = "✓ Agent ─ ✓ Gates ─ - You ─ ? PR";
     let fix = "f gives the agent what is wrong, with the end of the logs";
     let merged_but_open = in_state(github(), PullRequestState::Merged);
     let ahead = |status| Task {
@@ -59,32 +59,32 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
                 with_review(github(), "mika", ChangesRequested, false),
                 60,
             ),
-            "? undecided  PR #40 changes requested",
+            "? Undecided  PR #40 changes requested",
             "f gives the review to the agent",
         ),
         (
             with_status(1, with_check(github(), "test", Failed), 60),
-            "? undecided  PR #40 CI failed: test",
+            "? Undecided  PR #40 CI failed: test",
             fix,
         ),
         (
             with_status(1, conflicting(github(), None), 60),
-            "? undecided  PR #40 conflicts with main",
+            "? Undecided  PR #40 conflicts with main",
             "f lets the agent merge the base branch",
         ),
         (
             with_status(1, in_state(github(), PullRequestState::Closed), 60),
-            "? undecided  PR #40 was closed without a merge",
+            "? Undecided  PR #40 was closed without a merge",
             "f lets the agent do it another way",
         ),
         (
             with_status(1, merged_but_open.clone(), 60),
-            "? undecided  PR #40 was merged, but the task is open",
+            "? Undecided  PR #40 was merged, but the task is open",
             "`nook task clean 1` closes the task and removes its worktree",
         ),
         (
             ahead(merged_but_open),
-            "? undecided  PR #40 was merged, but the task is open",
+            "? Undecided  PR #40 was merged, but the task is open",
             "p opens a new pull request",
         ),
     ];
@@ -106,26 +106,26 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     let mut app = of_pull_request(with_status(1, with_check(github(), "lint", Running), 60));
     let [steps, status] = header(&mut app);
     assert!(
-        status.starts_with("✓ ready  PR #40 ▸ checks run"),
+        status.starts_with("✓ Ready  PR #40 ▸ checks run"),
         "{status}"
     );
     assert!(
-        steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ▸ PR "),
+        steps.starts_with("✓ Agent ─ ✓ Gates ─ - You ─ ▸ PR "),
         "{steps}"
     );
-    assert!(steps.ends_with("  it cannot be merged yet"), "{steps}");
+    assert!(steps.ends_with("  It cannot be merged yet"), "{steps}");
 
     let mut app = of_pull_request(with_status(1, github(), 60));
     let [steps, status] = header(&mut app);
     assert!(
-        status.starts_with("✓ ready  PR #40 ✓ ready to merge"),
+        status.starts_with("✓ Ready  PR #40 ✓ ready to merge"),
         "{status}"
     );
     assert!(steps.ends_with("  m merges it"), "{steps}");
 
     let mut app = of_pull_request(with_status(1, other_commits(), 60));
     let [steps, status] = header(&mut app);
-    let state = "✓ ready  PR #40 has other commits, ✓ checks passed";
+    let state = "✓ Ready  PR #40 has other commits, ✓ checks passed";
     assert!(status.starts_with(state), "{status}");
     let next = "  O opens GitHub, to merge it there";
     assert!(steps.ends_with(next), "{steps}");
@@ -141,7 +141,7 @@ fn the_state_line_offers_no_other_pull_request_while_a_merged_task_cannot_be_clo
     for (not_closed, next) in [
         (&[][..], "p opens a new pull request"),
         // This passes by itself, and nobody has to do anything.
-        (&[(1, None)], "next: Nook tries again to close it"),
+        (&[(1, None)], "Next: nook tries again to close it"),
         (&[(1, Some("a lock"))], clean),
     ] {
         let mut app = of_pull_request(merged_but_open.clone());
@@ -159,9 +159,9 @@ fn the_text_of_a_pull_request_with_other_commits_says_what_to_do_and_what_github
     let mut app = of_pull_request(with_status(1, other_commits(), 60));
     let shown = screen(&mut app);
     for text in [
-        "other commits     no gate checked them, so merge it on GitHub",
-        "checks on GitHub  ✓ test",
-        "review            approved by mika",
+        "Other commits     No gate checked them, so merge it on GitHub",
+        "Checks on GitHub  ✓ test",
+        "Review            Approved by mika",
     ] {
         assert!(shown.contains(text), "{text:?} is not on\n{shown}");
     }
@@ -169,7 +169,7 @@ fn the_text_of_a_pull_request_with_other_commits_says_what_to_do_and_what_github
     let failed = with_check(other_commits(), "lint", PullRequestCheckOutcome::Failed);
     let mut app = of_pull_request(with_status(1, failed, 60));
     let shown = screen(&mut app);
-    let row = |line: &&str| line.contains("other commits     no gate checked them");
+    let row = |line: &&str| line.contains("Other commits     No gate checked them");
     let row = shown.lines().find(row).expect(&shown);
     assert!(!row.contains("merge it"), "{row}");
 }
@@ -190,34 +190,34 @@ fn the_state_line_of_a_merged_task_says_merged() {
     let [steps, status] = header(&mut app);
 
     assert!(
-        steps.starts_with("✓ agent ─ ✓ gates ─ - you ─ ✓ PR"),
+        steps.starts_with("✓ Agent ─ ✓ Gates ─ - You ─ ✓ PR"),
         "{steps}"
     );
-    assert!(status.starts_with("✓ merged  PR #38"), "{status}");
+    assert!(status.starts_with("✓ Merged  PR #38"), "{status}");
 }
 
 #[test]
 fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
-    let look_at = "look at  ━━  1 of 1";
+    let look_at = "Look at  ━━  1 of 1";
     for (status, heading, says) in [
-        (mika_asks_for_changes(), look_at, "the review on PR #40"),
+        (mika_asks_for_changes(), look_at, "The review on PR #40"),
         (test_fails_on_github(), look_at, "CI failed"),
         (
             conflicting(github(), None),
             look_at,
-            "the pull request conflicts",
+            "The pull request conflicts",
         ),
         (
             in_state(github(), PullRequestState::Closed),
             look_at,
-            "the pull request was closed",
+            "The pull request was closed",
         ),
         (
             in_state(github(), PullRequestState::Merged),
             look_at,
-            "the pull request was merged",
+            "The pull request was merged",
         ),
-        (github(), "pull request", "#40 Task number 1"),
+        (github(), "Pull request", "#40 Task number 1"),
     ] {
         let mut app = of_pull_request(with_status(1, status, 60));
 
@@ -230,7 +230,7 @@ fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
         let in_the_window = rows[chosen - 1].split('┃').nth(1).expect(&screen);
         let above = in_the_window.split('│').nth(1).expect(&screen);
         assert_eq!(above.trim(), heading, "{screen}");
-        assert!(screen.contains("╭─ pull request #40 ─"), "{screen}");
+        assert!(screen.contains("╭─ Pull request #40 ─"), "{screen}");
     }
 }
 
@@ -247,11 +247,11 @@ fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comm
 
     for text in [
         "Task number 1",
-        "check failed, nook/1 into main, 1 commit",
-        "closes issue #47",
-        "checks on GitHub  ✓ build  ✗ test  ▸ lint",
-        "log of test  /logs/pull-request/test.log",
-        "review            none yet",
+        "Check failed, nook/1 into main, 1 commit",
+        "Closes issue #47",
+        "Checks on GitHub  ✓ build  ✗ test  ▸ lint",
+        "Log of test  /logs/pull-request/test.log",
+        "Review            None yet",
     ] {
         assert!(shown.contains(text), "{text:?} is not on\n{shown}");
     }
@@ -267,10 +267,10 @@ fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comm
     let shown = text(&render(&mut app, 200, 40));
 
     for text in [
-        "conflict, nook/1 into main",
-        "checks on GitHub  none",
-        "review            changes requested by mika, before the last push; approved by lee",
-        "conflicts with main in",
+        "Conflict, nook/1 into main",
+        "Checks on GitHub  None",
+        "Review            Changes requested by mika, before the last push; approved by lee",
+        "Conflicts with main in",
         "  src/a.rs",
         "lee\n",
         "  Looks right.",
@@ -291,7 +291,7 @@ fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comm
     let mut app = of_pull_request(with_status(1, unknown, 60));
     let shown = screen(&mut app);
     assert!(
-        shown.contains("conflicts with main, but Nook could not find the files"),
+        shown.contains("Conflicts with main, but nook could not find the files"),
         "{shown}"
     );
 }
@@ -307,7 +307,7 @@ fn a_pull_request_that_github_was_not_asked_about_says_so() {
     let shown = screen(&mut app);
 
     assert!(shown.contains("GitHub was not asked yet"), "{shown}");
-    assert!(shown.contains("✓ ready  PR #40"), "{shown}");
+    assert!(shown.contains("✓ Ready  PR #40"), "{shown}");
 }
 
 #[test]
@@ -432,7 +432,7 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
 
     let after = text(&render(&mut app, 100, 30));
     assert!(
-        after.contains("✓ ready  PR #40 ✓ ready to merge"),
+        after.contains("✓ Ready  PR #40 ✓ ready to merge"),
         "{after}"
     );
     assert!(after.contains("Remark 12."), "{after}");
@@ -452,7 +452,7 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
     // The new state is in the text, above the place.
     press_drawn(&mut app, 'g');
     let top = text(&render(&mut app, 100, 30));
-    assert!(top.contains("approved by lee"), "{top}");
+    assert!(top.contains("Approved by lee"), "{top}");
 }
 
 #[test]

@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
-                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Waits for a s… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed         │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
                      │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
-│ task 18                             move                                go                                     │
-│  enter     open                      h l       column                    i         talk to an agent or a l…    │
-│  a         approve all 5 reasons     j k       card                      tab       next that needs you         │
-│  r         reject                    gg G      first, last card          shift+tab the one before              │
-│  c         run the gates again       ctrl+d/u  3 cards down, up          n         new task                    │
-│  D         drop                      0-9       a task by its number      /         find a task                 │
-│  t         resume the conversation                                       :         type a command              │
-│  o         what was asked                                                ?         what it all means           │
-│  O         issue #52 on GitHub                                           v         closed tasks                │
-│                                                                          ctrl+p    projects                    │
-│                                                                          b         hide or show the list       │
-│                                                                          ctrl+j/k  next, previous project      │
-│                                                                          u         usage of your plan          │
-│                                                                          q q       leave nook                  │
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ Task 18                             Move                                Go                                     │
+│  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
+│  a         Approve all 5 reasons     j k       Card                      tab       Next that needs you         │
+│  r         Reject                    gg G      First, last card          shift+tab The one before              │
+│  c         Run the gates again       ctrl+d/u  3 cards down, up          n         New task                    │
+│  D         Drop                      0-9       A task by its number      /         Find a task                 │
+│  t         Resume the conversation                                       :         Type a command              │
+│  o         What was asked                                                ?         What it all means           │
+│  O         Issue #52 on GitHub                                           v         Closed tasks                │
+│                                                                          ctrl+p    Projects                    │
+│                                                                          b         Hide or show the list       │
+│                                                                          ctrl+j/k  Next, previous project      │
+│                                                                          u         Usage of your plan          │
+│                                                                          q q       Leave nook                  │
 │                                                                                                                │
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 pqqqprBrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................

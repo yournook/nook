@@ -13,6 +13,7 @@ use crate::keys::fill;
 use crate::machine::{Machine, ProjectKey};
 use crate::motion::Mark;
 use crate::reader::{Reading, Results, Wanted};
+use crate::text::sentence;
 use crate::ui_settings::Keys;
 
 mod asked;
@@ -340,9 +341,9 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let has_the_signals = needs_you.is_some_and(look_at::has_the_signals);
     let mut all = vec![section(
         if details.issue.is_some() {
-            "asked  from GitHub"
+            "Asked  from GitHub"
         } else {
-            "asked"
+            "Asked"
         },
         Tone::Busy,
         asked_items(details, told.names_accounts),
@@ -358,26 +359,26 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all.extend(look_at::yourself(&details.task));
     if !details.signals.is_empty() && !has_the_signals {
         let items = details.signals.iter().map(|found| signal(details, found));
-        all.push(section("why it needed you", Tone::Waits, items.collect()));
+        all.push(section("Why it needed you", Tone::Waits, items.collect()));
     }
     let ended = match state {
         // It goes on by itself. Otherwise, why it stopped is what there is to look at.
         TaskState::Failed | TaskState::Error if needs_you.is_none() => {
-            Some(("why it stopped", Tone::Bad))
+            Some(("Why it stopped", Tone::Bad))
         }
-        TaskState::Dropped => Some(("why it was dropped", Tone::Busy)),
+        TaskState::Dropped => Some(("Why it was dropped", Tone::Busy)),
         _ => None,
     };
     if let Some((title, tone)) = ended {
-        let reason = &details.task.reason;
+        let reason = sentence(&details.task.reason);
         let item = Item {
             title: title.to_owned(),
-            ..Item::new(ItemId::Reason, reason, Show::Text(reason.clone()))
+            ..Item::new(ItemId::Reason, reason.clone(), Show::Text(reason))
         };
         all.push(section(title, tone, vec![item]));
     }
     let notes = other_notes(details);
-    all.extend(section_of_any("the agent left a note", Tone::Waits, notes));
+    all.extend(section_of_any("The agent left a note", Tone::Waits, notes));
     all.extend(not_pushed(details).filter(|_| !has_the_push));
     all.extend(kept_output::kept(&details.kept_output));
     let fixed = fixed(results);
@@ -388,7 +389,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
             .flat_map(|run| &run.fix)
             .map(|fault| one_line(&fault.to_string()))
             .collect();
-        let title = format!("what the fix changed  {}", what.join(", "));
+        let title = format!("What the fix changed  {}", what.join(", "));
         all.push(section(&title, Tone::Good, commit_items(fixed, details)));
     }
     let open = { details.pull_request.as_ref() }.map(|open| pull_request(results, open));
@@ -403,7 +404,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     }
     let messages = last_messages(details);
     let mut seldom = Vec::new();
-    seldom.extend(section_of_any("what the agent said", Tone::Busy, messages));
+    seldom.extend(section_of_any("What the agent said", Tone::Busy, messages));
     seldom.extend(operations::operations(details));
     seldom.extend(decision(details));
     seldom.extend(history::section(details.stops));
@@ -453,19 +454,19 @@ fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
 fn decision(details: &TaskDetails) -> Option<Section> {
     let decision = details.decision.as_ref()?;
     let (mark, word, reason) = match &decision.verdict {
-        Verdict::Approved { reason } => (("✓", Tone::Good), "approved by you", reason.as_deref()),
-        Verdict::Rejected { reason } => (("✗", Tone::Bad), "rejected by you", Some(&**reason)),
+        Verdict::Approved { reason } => (("✓", Tone::Good), "Approved by you", reason.as_deref()),
+        Verdict::Rejected { reason } => (("✗", Tone::Bad), "Rejected by you", Some(&**reason)),
     };
     let reason = reason.unwrap_or("No reason was given.");
-    let text = format!("{word}\n\n{reason}\n\ncommit {}\n", decision.commit);
+    let text = format!("{word}\n\n{reason}\n\nCommit {}\n", decision.commit);
     let (mark, tone) = mark;
     let item = Item {
         mark: Some((Mark::Still(mark), tone)),
         about: Some(reason.to_owned()),
-        title: "decision".to_owned(),
+        title: "Decision".to_owned(),
         ..Item::new(ItemId::Decision, word, Show::Text(text))
     };
-    Some(section("decision", Tone::Busy, vec![item]))
+    Some(section("Decision", Tone::Busy, vec![item]))
 }
 
 #[cfg(test)]

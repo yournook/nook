@@ -6,6 +6,7 @@ use nook_protocol::task::TaskState;
 
 use super::Screen;
 use crate::fixtures::{LANGUAGES, app, now, task};
+use crate::text::sentence;
 use crate::theme::Scheme;
 use crate::view::draw;
 
@@ -86,7 +87,11 @@ fn the_terminal_gets_every_cluster_that_is_drawn_and_the_borders_in_their_place(
         let at = rows.iter().position(|row| row.contains('┏')).unwrap() + 2;
         // The emulator does not join emoji, and shows a family in parts.
         if language != "a family" {
-            assert!(rows[at].contains(words), "{language}: {}", rows[at]);
+            assert!(
+                rows[at].contains(&sentence(words)),
+                "{language}: {}",
+                rows[at]
+            );
         }
         let cell = |row: usize, column| {
             let row = u16::try_from(row).unwrap();

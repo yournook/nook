@@ -141,11 +141,11 @@ fn what_a_pull_request_lacks_is_shown_and_enter_asks_again() {
     type_keys(&mut app, "p");
     let shown = give_plan(&mut app, Err("the repository has no remote"));
     assert!(shown.contains("The repository has no remote"), "{shown}");
-    assert!(shown.contains("try again"), "{shown}");
+    assert!(shown.contains("Try again"), "{shown}");
 
     press(&mut app, KeyCode::Enter);
     let shown = give_plan(&mut app, Ok(plan(1, None)));
-    assert!(shown.contains("push and open"), "{shown}");
+    assert!(shown.contains("Push and open"), "{shown}");
     nothing_sent(&mut app);
 }
 
@@ -156,10 +156,10 @@ fn after_a_failure_the_text_of_the_user_stays_and_github_is_asked_again() {
     give_plan(&mut app, Ok(plan(1, None)));
     type_keys(&mut app, "!");
     press(&mut app, KeyCode::Enter);
-    refuse(&mut app, "nothing was forced");
+    refuse(&mut app, "Nothing was forced");
 
     let shown = give_plan(&mut app, Ok(plan(1, None)));
-    assert!(shown.contains("nothing was forced"), "{shown}");
+    assert!(shown.contains("Nothing was forced"), "{shown}");
     assert!(shown.contains("in the mailer!"), "{shown}");
 }
 
@@ -200,7 +200,7 @@ fn without_anything_to_push_the_key_says_why() {
         ),
     ] {
         let mut app = app(Scheme::Plain, vec![overview]);
-        assert!(!screen(&mut app, (120, 34)).contains("p pull request"));
+        assert!(!screen(&mut app, (120, 34)).contains("p Pull request"));
         type_keys(&mut app, "p");
         assert!(app.form.is_none());
         let Bottom::Wrong(said) = &app.bottom else {

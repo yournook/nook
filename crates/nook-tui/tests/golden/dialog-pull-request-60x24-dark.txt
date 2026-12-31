@@ -1,9 +1,9 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  N╭─ Open a pull request for task 11? ─────────────── ✕ ─╮
-  │ push      nook/11 to yournook/app, 2 commits         │m
-  │ into      main                                       │m
+  │ Push      nook/11 to yournook/app, 2 commits         │m
+  │ Into      main                                       │m
   │                                                      │h
-  │ Nook writes into it:                                 │h
+  │ nook writes into it:                                 │h
   │   Use the new logger in the mailer.                  │m
   │                                                      │h
  W│   Keep the messages as they are.                     │
@@ -19,9 +19,9 @@
   │ [ ] Open it as a draft                               │
   │                                                      │
   │                                                      │
-  │  enter push and open   esc cancel   tab next         │
+  │  enter Push and open   esc Cancel   tab Next         │
   ╰──────────────────────────────────────────────────────╯
-  space more   enter open   p pull request   i talk…
+  space More   enter Open   p Pull request   i Talk…
 --- looks
 mnnnmosoooooommmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmdmddmdmdddddddm
 .rggmhhhhmhmhhhhmhhhhhhhmhhhmhhhhmhhhmgggggggggggggggopogg..

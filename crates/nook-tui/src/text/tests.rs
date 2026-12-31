@@ -1,7 +1,9 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use super::{fit, fit_end, fit_row, fold, width, word_rows, wrap, wrap_between_words, wrap_words};
+use super::{
+    fit, fit_end, fit_row, fold, sentence, width, word_rows, wrap, wrap_between_words, wrap_words,
+};
 use crate::fixtures::LANGUAGES;
 
 #[test]
@@ -318,4 +320,30 @@ fn forms_of_a_word_that_a_person_takes_for_the_same_fold_to_the_same() {
         assert_eq!(fold(one), fold(other), "{one} {other}");
     }
     assert_ne!(fold("ガード"), fold("カード"));
+}
+
+#[test]
+fn a_sentence_begins_with_a_capital_letter_unless_its_first_word_is_a_name() {
+    let said = [
+        ("waits for a slot", "Waits for a slot"),
+        ("it isn't there", "It isn't there"),
+        ("today, or later", "Today, or later"),
+        ("don't", "Don't"),
+        ("Approve", "Approve"),
+        ("✓ ready to merge", "✓ Ready to merge"),
+        ("6 need you", "6 need you"),
+        ("test: exit code 1", "test: exit code 1"),
+        ("refs/heads/x moved", "refs/heads/x moved"),
+        ("\"mutants\" failed", "\"mutants\" failed"),
+        ("config.toml changed", "config.toml changed"),
+        ("docs/spec/auth.md", "docs/spec/auth.md"),
+        ("`git` is missing", "`git` is missing"),
+        ("nook looks for it", "nook looks for it"),
+        ("nook's own agent", "nook's own agent"),
+        ("検索", "検索"),
+        ("", ""),
+    ];
+    for (text, expected) in said {
+        assert_eq!(sentence(text), expected);
+    }
 }

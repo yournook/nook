@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, all looked at                                      ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  5 reasons, all looked at                                      ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   tests/legacy_login.rs                                                  │┃
- ┃│ ○ high risk  A dependency changed                                        │┃
+ ┃│ ○ High risk  A dependency changed                                        │┃
  ┃│   Cargo.lock                                                             │┃
- ┃│ ○ gate not passed  mutation: exit code 2                                 │┃
+ ┃│ ○ Gate not passed  mutation: exit code 2                                 │┃
  ┃│   mutation                                                               │┃
- ┃│ ▸ result changed  test: exit code 101 before, passed now                 │┃
+ ┃│ ▸ Result changed  test: exit code 101 before, passed now                 │┃
  ┃│   test                                                                   │┃
  ┃╰───────────────────────────────────────────────────────── ↑ 6  ↓ 18 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ result changed: test: exit code 101 before, passed now                   │┃
+ ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
+ ┃│ Result changed: test: exit code 101 before, passed now                   │┃
  ┃│ test export_has_a_header ... FAILED                                      │┃
  ┃│ test login_works ... ok                                                  │┃
  ┃│                                                                          │┃
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
- ┃╰─ all looked at  then  a approve  r reject ───────────────── 15-18 of 18 ─╯┃
+ ┃╰─ All looked at  Then  a Approve  r Reject ───────────────── 15-18 of 18 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space more   q back   tab next   i talk       ┃
+ ┃  Then  a Approve  r Reject   space More   q Back   tab Next   i Talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.hhhh.hh.h.hhh.wsBswstsww.

@@ -346,7 +346,7 @@ fn the_details_of_a_task_are_shown_on_another_machine() {
     terminal.send(b"\r");
 
     terminal.wait_for_text(LONG, "one warning");
-    terminal.wait_for_text(LONG, "commits  2");
+    terminal.wait_for_text(LONG, "Commits  2");
     for (row, text) in [("Add two", "+two"), ("one.txt", "+one")] {
         go_down_to(&terminal, row);
         terminal.wait_for_text(LONG, text);
@@ -445,7 +445,7 @@ fn a_project_is_added_and_renamed_on_another_machine() {
         terminal.send(key.to_string().as_bytes());
     }
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Nook recognized Rust");
+    terminal.wait_for_text(LONG, "nook recognized Rust");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Commit nook.toml");
     assert!(shop.path().join("nook.toml").exists());
@@ -523,7 +523,7 @@ fn a_conversation_goes_only_through_the_connection() {
     terminal.send(b"\x07d");
     terminal.wait_for_text(LONG, "+talked");
     fs::write(fixture.home.path().join("end"), "").expect("the file is written");
-    terminal.wait_for_text(LONG, "the conversation has ended");
+    terminal.wait_for_text(LONG, "The conversation has ended");
 
     // The client has written nothing but what is its own.
     let files = fs::read_dir(fixture.client.nook_dir()).expect("the directory is read");

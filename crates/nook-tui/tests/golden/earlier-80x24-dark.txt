@@ -1,9 +1,9 @@
- app  ? help                                         2 need you  0 of 4 running
+ app  ? Help                                         2 need you  0 of 4 running
  Needs you 2
- ▌? 4   Task number 4                     the last changes of task 1 confli… 1m
-  ? 3   Task number 3                     task 1 has commit c0de0002 now, a… 1m
+ ▌? 4   Task number 4                     The last changes of task 1 confli… 1m
+  ? 3   Task number 3                     Task 1 has commit c0de0002 now, a… 1m
  Ready 1
-  ✓ 2   Task number 2                     it waits for the merge of task 1   1m
+  ✓ 2   Task number 2                     It waits for the merge of task 1   1m
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ghhhgioiiiiiigggggggggggggggggggggggggggggggggggggggkfkffffkfffkgcgccgcgcccccccg
 .mmmmm.mmm.b....................................................................

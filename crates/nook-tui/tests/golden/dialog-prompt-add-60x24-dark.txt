@@ -1,8 +1,8 @@
- app  ? help              nothing needs you  0 of 4 running
+ app  ? Help              Nothing needs you  0 of 4 running
  Q╭─ Add to the next retry of task 1 ──────────────── ✕ ─╮
  ▌│ Sort the search results                              │s
   │                                                      │
-  │ Nook retries the task by itself in 40s. Its agent    │
+  │ nook retries the task by itself in 40s. Its agent    │
   │ then gets your text once, after what you asked       │
   │ before.                                              │
   │ The retry does not start earlier, and it is no extra │
@@ -19,9 +19,9 @@
   │                                                      │
   │                                                      │
   │                                                      │
-  │  enter add   esc cancel   ctrl+j new line            │
+  │  enter Add   esc Cancel   ctrl+j New line            │
   ╰──────────────────────────────────────────────────────╯
-  space more   enter open   f fix   i talk…   t resume
+  space More   enter Open   f Fix   i Talk…   t Resume
 --- looks
 hiiihjmjjjjjjhhhhhhhhhhhhhdddddddhdddddhdddhhdhddhdhdddddddh
 .caahbbbhbbhbbbhbbbbhbbbbbhbbhbbbbhbhaaaaaaaaaaaaaaaajkjaa..

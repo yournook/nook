@@ -1,27 +1,27 @@
- app  ? help                                         7 need you  4 of 4 running
+ app  ? Help                                         7 need you  4 of 4 running
  Needs you 7
   ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
- ▌? 11  Use the new logger in the mailer  note: A retry can hang in the ma…  5h
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
+ ▌? 11  Use the new logger in the mailer  Note: A retry can hang in the ma…  5h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
   ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
  Working 4
-  ⠋ 22  Show unread messages in the side… setup                              0s
-  ⠋ 21  Rework the settings page          the agent works                   21m
-  ⠋ 20  Sort the search results by newes… the agent works                    8m
-  ⠋ 19  Replace the hand-written date pa… gate 2 of 4: lint                  1m
+  ⠋ 22  Show unread messages in the side… Setup                              0s
+  ⠋ 21  Rework the settings page          The agent works                   21m
+  ⠋ 20  Sort the search results by newes… The agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… Gate 2 of 4: lint                  1m
  Queued 1
-  · 23  Update the changelog for 0.4.0    waits for a slot                   1m
+  · 23  Update the changelog for 0.4.0    Waits for a slot                   1m
  Ready 1
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
 
 
 
 
 
-  space more   enter open   a approve   i talk…   r reject   n new
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 klllkmummmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokfkffkfkfffffffk
 .sssss.sss.d....................................................................

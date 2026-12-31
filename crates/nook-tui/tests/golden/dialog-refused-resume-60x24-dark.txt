@@ -13,14 +13,14 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent   claude  has the conversation                 │┃
+ ┃│ Agent   claude  has the conversation                 │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┗│  enter resume   esc cancel   ctrl+j new line         │┛
+ ┗│  enter Resume   esc Cancel   ctrl+j New line         │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 gabbjccccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg

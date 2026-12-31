@@ -19,9 +19,9 @@
   │ Not committed, so the gates cannot start: src/limit.rs, notes.txt        │
   │                                                                          │
   │                                                                          │
-  │  enter recheck   esc cancel                                              │
+  │  enter Recheck   esc Cancel                                              │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   t resume   i talk…   T retry   n new
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 ghaagbbbbbgbbbbgbbgbbgbbbgbbbbbbgbbgbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
 .maghhhhghhhhhhghhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..

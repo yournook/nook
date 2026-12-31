@@ -17,10 +17,10 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent   …                                            │┃
+ ┃│ Agent   …                                            │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┗│  enter resume   esc cancel   ctrl+j new line         │┛
+ ┗│  enter Resume   esc Cancel   ctrl+j New line         │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 gabbicccccciccccicccibbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbklkbbfg

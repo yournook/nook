@@ -1,9 +1,9 @@
- app  ? help                     6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
- ┃ ? undecided  5 reasons, 4 not looked at                ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                   │┃
+ app  ? Help                     6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting … ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
+ ┃ ? Undecided  5 reasons, 4 not looked at                ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                   │┃
  ┃│   #52 Login has no rate limit                 claude │┃
  ┃╭─ Check task 18 again? ─────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
@@ -12,16 +12,16 @@
  ┃│ The agent does not run.                              │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter recheck   esc cancel                          │┃
+ ┃│  enter Recheck   esc Cancel                          │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃│ @@ -1,3 +1,3 @@ fn a                                 │┃
  ┃│  a line                                              │┃
  ┃│ -the old line                                        │┃
- ┃╰─ next ● protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
+ ┃╰─ Next ● Protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
  ┃                                                        ┃
- ┃  then  a approve  r reject   space more   q close      ┃
+ ┃  Then  a Approve  r Reject   space More   q Close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
+  space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqolollololllllllo
 .zz.A.AA.A..AAA.AAAA.AAAAAAAA.A.zz.jjjj.jj.j.jjj.zvCvzvwvzz.

@@ -1,11 +1,11 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-▌ 1 app              │rash when the conf… the task changed nothing           1h
+▌ 1 app              │rash when the conf… The task changed nothing           1h
 ▌ ╭─ Remove app from nook ─────────────────────────────────────────────── ✕ ─╮h
   │ /code/app                                                                │m
- ●│ Nook no longer shows it and runs no tasks in it.                         │h
+ ●│ nook no longer shows it and runs no tasks in it.                         │h
   │                                                                          │
   │ The repository, its branches, its worktrees, nook.toml, and the tasks    │s
   │ stay as they are. A conversation with its lead ends.                     │m
@@ -14,14 +14,14 @@
   │ queued, task 25 is being pushed; wait until every task has ended and     │
   │ every push is done, stop an active task with `nook task stop <task-id>`, │m
   │ or cancel one that has not started with `nook task drop <task-id>`       │
-  │  enter remove   esc cancel                                               │h
+  │  enter Remove   esc Cancel                                               │h
   ╰──────────────────────────────────────────────────────────────────────────╯d
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 ijjjilrlllllliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiingnggggngggnididdididddddddi
 iiiiiiiiiiiiiiiiiiiiiq..........................................................

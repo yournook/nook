@@ -1,27 +1,27 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
- ┃ · agent ─ · gates ─ ? you ─ · PR         reopen the pull request on GitHub ┃
- ┃ ? stuck  its pull request was closed, so you decide                        ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ Task 12 · 1m ━ ? ━ ✕ ━┓
+ ┃ · Agent ─ · Gates ─ ? You ─ · PR         Reopen the pull request on GitHub ┃
+ ┃ ? Stuck  Its pull request was closed, so you decide                        ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the pull request was closed without a merge                            │┃
- ┃│ to do yourself                                                           │┃
- ┃│   reopen the pull request on GitHub                                      │┃
- ┃│ pull request  closed                                                     │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ The pull request was closed without a merge                            │┃
+ ┃│ To do yourself                                                           │┃
+ ┃│   Reopen the pull request on GitHub                                      │┃
+ ┃│ Pull request  closed                                                     │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
- ┃╭─ the pull request was closed without a merge ────────────────────────────╮┃
- ┃│ the pull request was closed without a merge                              │┃
+ ┃╭─ The pull request was closed without a merge ────────────────────────────╮┃
+ ┃│ The pull request was closed without a merge                              │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at ──────────────────────────────────────────────────────────╯┃
+ ┃╰─ All looked at ──────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  reopen the pull request on GitHub   space more   q close            ┃
+ ┃  Then  Reopen the pull request on GitHub   space More   q Close            ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ibbbijdjccccjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiikakaaaakaaakigiggigigggggggi
 .pp.q.qq.q..qqqqqq.qqqqqqqq.qqqqq.qqqqqqqqq.ppppppppppp.ffff.ff.f.ff.pntnpnonpp.

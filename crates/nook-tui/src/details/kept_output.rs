@@ -14,7 +14,7 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
     let first = paths.first()?;
     let item = Item {
         right: paths.len().to_string(),
-        title: "what Nook took out of the worktree and kept".to_owned(),
+        title: "What nook took out of the worktree and kept".to_owned(),
         ..Item::new(
             ItemId::KeptOutput,
             first.clone(),
@@ -22,7 +22,7 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
         )
     };
     Some(section(
-        "taken out of the worktree and kept",
+        "Taken out of the worktree and kept",
         Tone::Waits,
         vec![item],
     ))

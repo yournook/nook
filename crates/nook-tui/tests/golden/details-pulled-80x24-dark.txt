@@ -1,14 +1,14 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  every check passed                                 tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed                                 tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
+ ┃│ Commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
+ ┃│ Changes  1 file                                                          │┃
  ┃│   src/mailer.rs                                                   +12 -5 │┃
- ┃│ pulled while it ran                                                      │┃
+ ┃│ Pulled while it ran                                                      │┃
  ┃│ ▸ main                                                                   │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
  ┃╭─ main was pulled ────────────────────────────────────────────────────────╮┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space More   q Close   tab Next   p Pull request   i Talk   t Resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .hh.i..iii.iii.iii.iiiiii.ii.iii.iiiiii.hhhhhhhhhhhhhhh.gggg.gg.g.gg.hqsqhqrqhh.

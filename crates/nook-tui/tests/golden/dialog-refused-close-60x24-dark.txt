@@ -1,7 +1,7 @@
- app  ? help                     5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
+ app  ? Help                     5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never co… ━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ✓ PR           m merges it ┃
+ ┃ ✓ Ready  PR #40 ✓ ready to merge        tab Next task  ┃
  ┃╭─ Close pull request #40 ───────────────────────── ✕ ─╮┃
  ┃│ Delete accounts never confirmed                      │┃
  ┃│                                                      │┃
@@ -11,17 +11,17 @@
  ┃│ Why, if you want a comment there that says so        │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┃│  enter close it   esc cancel                         │┃
+ ┃│  enter Close it   esc Cancel                         │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
+ ┃  space More   q Close   tab Next   m Merge   i Talk    ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
+  space More   enter Open   m Merge   i Talk…   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .ff.g..gggggg.gggggggg.ggggg.ggg.ff.eeee.ee.e.ee.frvrfrsrff.

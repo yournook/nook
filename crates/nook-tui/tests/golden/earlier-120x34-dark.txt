@@ -1,16 +1,16 @@
- app  ? help                                                                                 2 need you  0 of 4 running
+ app  ? Help                                                                                 2 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                2   Ready                        1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ? 4 ━━━━━━━━━━━━━━━ 1m ━┓ ╭─ ✓ 2 ─────────────────── 1m ─╮
 ▌   ?2  ✓1           │                                    ┃ Task number 4            ┃ │ Task number 2                │
-                     │                                    ┃ the last changes of tas… ┃ │ it waits for the merge of t… │
-                     │                                    ┗ ✓agent ✓gates -you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+                     │                                    ┃ The last changes of tas… ┃ │ It waits for the merge of t… │
+                     │                                    ┗ ✓Agent ✓Gates -You ·PR ━━┛ ╰ ✓Agent ✓Gates -You ·PR ──────╯
                      │
                      │                                    ╭─ ? 3 ─────────────── 1m ─╮
                      │                                    │ Task number 3            │
-                     │                                    │ task 1 has commit c0de0… │
-                     │                                    ╰ ✓agent ✓gates -you ·PR ──╯
+                     │                                    │ Task 1 has commit c0de0… │
+                     │                                    ╰ ✓Agent ✓Gates -You ·PR ──╯
                      │
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 nooonpvppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
 .....................l..................................................................................................

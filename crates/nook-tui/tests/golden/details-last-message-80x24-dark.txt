@@ -1,27 +1,27 @@
- app  ? help                                         7 need you  4 of 4 running
- ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  1 reason, all looked at                                       ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         7 need you  4 of 4 running
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  1 reason, all looked at                                       ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
+ ┃│ Commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
+ ┃│ Changes  1 file                                                          │┃
  ┃│   src/mailer.rs                                                   +12 -5 │┃
- ┃│ what the agent said                                                      │┃
- ┃│ ▸ last message                                                           │┃
+ ┃│ What the agent said                                                      │┃
+ ┃│ ▸ Last message                                                           │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 6  ↓ 3 more ─╯┃
- ┃╭─ last message ───────────────────────────────────────────────────────────╮┃
+ ┃╭─ Last message ───────────────────────────────────────────────────────────╮┃
  ┃│ The mailer uses the new logger now, and every test passes.               │┃
  ┃│                                                                          │┃
  ┃│ <nook-note>                                                              │┃
  ┃│ A retry can hang in the mailer                                           │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  a approve ────────────────────────────── 1-5 of 7 ─╯┃
+ ┃╰─ All looked at  Then  a Approve ────────────────────────────── 1-5 of 7 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
+ ┃  Then  a Approve   space More   q Close   tab Next   i Talk   t Resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject   n new
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .tt.u.uu.u..uuu.uuu.uuu.uuuuuu.uu.uuu.uuuuuu.tttttttttt.hhhh.hh.h.hh.trwrtrsrtt.

@@ -40,7 +40,7 @@ Each key but `i` opens a dialog, and nothing happens before you press `enter` th
 | `shift+tab` | Goes to the previous row |
 | `ctrl+t` | For a new task, switches between writing it and the [open issues](issues.md) |
 | `left`, `right` | Chooses another agent or priority, in its row, or another way of merging |
-| `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row. In the row `after`, lists the tasks to wait for |
+| `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row. In the row `After`, lists the tasks to wait for |
 | `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they do not fit |
 
 A click outside closes a dialog too, but not one in which you wrote something.
@@ -49,10 +49,10 @@ A click outside closes a dialog too, but not one in which you wrote something.
 
 ## What helps first
 
-In the details of a task that needs you, the row of buttons begins with `then`. It has what helps, the best first, in the same order as [`nook status <task-id>`](../status-json/needs-you.md).
+In the details of a task that needs you, the row of buttons begins with `Then`. It has what helps, the best first, in the same order as [`nook status <task-id>`](../status-json/needs-you.md).
 
 ```text
-then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
+Then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
       4 not looked at yet
 ```
 
@@ -60,9 +60,9 @@ then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 - **What would be refused, or does not help,** is not there, and also not in the list behind `space`. Its key still works, or says why it does not.
 - **With the mouse on a button,** the line below says what it does.
 - **`4 not looked at yet`** counts [the reasons that you have not seen](details.md#why-a-task-needs-you). The button to approve is not filled until you have seen all, but it always works.
-- **What you do outside of Nook,** or with another command, is a sentence and has no key, such as `nook task clean 12`. The list has the whole sentence under `to do yourself`, because the row can be too short for it.
+- **What you do outside of Nook,** or with another command, is a sentence and has no key, such as `nook task clean 12`. The list has the whole sentence under `To do yourself`, because the row can be too short for it.
 - **If Nook does not know what helps,** it says so. What the state of the task allows is behind `or`.
-- **With less than 26 rows,** there is no row of buttons. The last row then begins with `then` and the keys of what goes on.
+- **With less than 26 rows,** there is no row of buttons. The last row then begins with `Then` and the keys of what goes on.
 - **What does not fit** is left out from the end. `space` lists everything that has a key.
 - **On the board,** the last row has the main actions that the task allows now, in the same order, as far as there is room. What is done less often, such as `c`, `C`, `E`, `X`, and `D`, is in the list that `space` opens. It leaves out those that could be refused until the daemon has answered what helps. If the daemon cannot say it, they are what the state of the task allows.
 
@@ -70,10 +70,10 @@ then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 
 The dialog for a new task ends with two rows, and `C` shows the same two for a task that is Waiting or Queued. [The order of the tasks](../task-model.md#which-task-is-next) says what they mean.
 
-- **`priority`** is `low`, `normal`, or `urgent`. A new task is `normal`.
-- **`after`** names the tasks that have to be Passed or Merged first. A new task waits for none.
+- **`Priority`** is `low`, `normal`, or `urgent`. A new task is `normal`.
+- **`After`** names the tasks that have to be Passed or Merged first. A new task waits for none.
 
-`space` in the row `after`, or a click on it, lists the open tasks of the project with their number, title, and state, the newest first. A closed task is only listed if this one waits for it already.
+`space` in the row `After`, or a click on it, lists the open tasks of the project with their number, title, and state, the newest first. A closed task is only listed if this one waits for it already.
 
 | Key in the list | What it does |
 |---|---|
@@ -84,5 +84,5 @@ The dialog for a new task ends with two rows, and `C` shows the same two for a t
 | `esc`, or a click outside | Goes back with what was chosen before |
 
 - **Tasks cannot wait for each other in a circle.** The list says which tasks are in it as soon as you choose one that makes a circle, and `enter` does not leave it until you take one of them away.
-- **If a task that it waits for was dropped or cleaned,** the task never starts. The dialog of `C` says so, and has two more keys: `x` takes that task out of `after`, which `enter` then confirms, and `D` opens the dialog that drops this one too.
+- **If a task that it waits for was dropped or cleaned,** the task never starts. The dialog of `C` says so, and has two more keys: `x` takes that task out of `After`, which `enter` then confirms, and `D` opens the dialog that drops this one too.
 - **If the task starts while its dialog is open,** the change is refused. The dialog says so and keeps what you chose.

@@ -161,7 +161,7 @@ fn nothing_is_sent_as_long_as_the_text_is_not_changed() {
 fn what_is_added_for_the_next_retry_starts_empty_and_says_when_it_comes() {
     let mut app = start(waits_for_retry(), "E");
     assert_shows(&mut app, "Add to the next retry of task 1");
-    assert_shows(&mut app, "Nook retries the task by itself in 40s.");
+    assert_shows(&mut app, "nook retries the task by itself in 40s.");
     type_keys(&mut app, "Keep it");
     let new = confirm(&mut app);
     assert_eq!(new.text, "Keep it");
@@ -178,7 +178,7 @@ fn what_is_added_for_the_next_retry_starts_empty_and_says_when_it_comes() {
         state_since: now() - Duration::from_mins(1),
         ..waits_for_retry()
     };
-    assert_shows(&mut start(due, "E"), "Nook retries the task by itself. Its");
+    assert_shows(&mut start(due, "E"), "nook retries the task by itself. Its");
 }
 
 #[test]
@@ -246,7 +246,7 @@ fn a_text_after_the_command_is_in_the_dialog() {
 #[test]
 fn the_menu_offers_a_new_text_only_where_it_changes_something() {
     let failed = task(1, TaskState::Failed, "test: exit code 1", 60);
-    let words = ["change what it is asked", "tell the next retry more"];
+    let words = ["Change what it is asked", "Tell the next retry more"];
     for (overview, word) in [
         (unstarted(TaskState::Queued), Some(words[0])),
         (unstarted(TaskState::Waiting), Some(words[0])),
@@ -283,7 +283,7 @@ fn the_key_says_why_it_does_nothing_and_what_to_do_instead() {
         ),
         (
             task(1, TaskState::Failed, "test: exit code 1", 60),
-            "Nook does not start task 1 again by itself. t resumes it with what you write.",
+            "nook does not start task 1 again by itself. t resumes it with what you write.",
         ),
     ] {
         let app = start(overview, "E");

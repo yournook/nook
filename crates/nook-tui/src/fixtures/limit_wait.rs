@@ -160,7 +160,7 @@ fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
         let mut app = waiting(keys);
         assert_eq!(app.asks.len(), 0, "{keys}");
         assert_shows(&mut app, "Keep task 1 from resuming?");
-        assert_shows(&mut app, "Nook would resume it by itself at 11:01.");
+        assert_shows(&mut app, "nook would resume it by itself at 11:01.");
 
         let request = confirm(&mut app);
         assert!(
@@ -171,9 +171,9 @@ fn s_keeps_a_task_from_resuming_after_a_question_and_says_how_it_goes_on() {
         put(&mut app, declined.clone());
         answers::now_is(&mut app, declined);
         assert!(app.form.is_none());
-        let said = "Nook does not resume task 1 by itself. t resumes it.";
+        let said = "nook does not resume task 1 by itself. t resumes it.";
         assert_shows(&mut app, said);
-        assert_shows(&mut app, "no resume by itself: yo…");
+        assert_shows(&mut app, "No resume by itself: yo…");
     }
 }
 
@@ -184,8 +184,8 @@ fn the_question_says_what_nook_would_do_as_the_task_is_now() {
     assert_shows(&mut start(was_due(Duration::ZERO), "s"), over);
     // The limit is over in this moment, and Nook waits a minute more.
     let mut app = start(resumes_after(Duration::ZERO), "s");
-    assert_shows(&mut app, "Nook would resume it by itself at 08:01.");
-    let failed = "Nook could not resume it yet, and keeps trying.";
+    assert_shows(&mut app, "nook would resume it by itself at 08:01.");
+    let failed = "nook could not resume it yet, and keeps trying.";
     assert_shows(&mut start(could_not_start(), "s"), failed);
     let put_off = with_new_commits(resumes_after(Duration::from_hours(3)));
     let commits = "The new commits in its branch put that off for now.";
@@ -197,7 +197,7 @@ fn the_question_says_what_nook_would_do_as_the_task_is_now() {
         ..task(1, TaskState::Running, "the limit is over", 1)
     };
     put(&mut app, runs);
-    assert_shows(&mut app, "Nook does not plan to resume it anymore.");
+    assert_shows(&mut app, "nook does not plan to resume it anymore.");
     let shown = screen(&mut app);
     assert!(!shown.contains("t resumes it at any time"), "{shown}");
 }
@@ -206,7 +206,7 @@ fn the_question_says_what_nook_would_do_as_the_task_is_now() {
 fn s_says_that_there_is_nothing_to_keep_the_task_from() {
     let mut app = start(never_resumes("declined"), ":no-resume\n");
     assert!(app.form.is_none());
-    let why = "Nook does not plan to resume task 1 by itself.";
+    let why = "nook does not plan to resume task 1 by itself.";
     assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
 
     // On a task that works, it is still the key that stops it.
@@ -229,12 +229,12 @@ fn only_a_task_that_resumes_by_itself_offers_not_to() {
     ] {
         let says = overview.reason.clone();
         let shown = screen(&mut start(overview.clone(), " "));
-        let is_there = shown.contains("keep it from resuming");
+        let is_there = shown.contains("Keep it from resuming");
         assert_eq!(is_there, offers, "{says}\n{shown}");
         let mut app = start(overview.clone(), "");
         open(&mut app, results(&overview), &named);
         let shown = screen(&mut app);
-        assert_eq!(shown.contains("s no resume"), offers, "{says}\n{shown}");
+        assert_eq!(shown.contains("s No resume"), offers, "{says}\n{shown}");
     }
 }
 
@@ -243,33 +243,33 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
     for (overview, says, needs) in [
         (
             resumes_after(Duration::from_hours(3)),
-            "usage limit · resumes at 11:01",
+            "Usage limit · resumes at 11:01",
             false,
         ),
-        (is_due(), "usage limit · resume due at 07:01", false),
+        (is_due(), "Usage limit · resume due at 07:01", false),
         (
             could_not_start(),
-            "no resume yet: the worktree is gone · usage limit",
+            "No resume yet: the worktree is gone · usage limit",
             true,
         ),
         (
             never_resumes("time_unknown"),
-            "no resume by itself: the end of the limit is not known · usage limit",
+            "No resume by itself: the end of the limit is not known · usage limit",
             true,
         ),
         (
             never_resumes("same_limit"),
-            "no resume by itself: it stopped at the same limit again · usage limit",
+            "No resume by itself: it stopped at the same limit again · usage limit",
             true,
         ),
         (
             never_resumes("no_progress"),
-            "no resume by itself: it got no further in 3 starts · usage limit",
+            "No resume by itself: it got no further in 3 starts · usage limit",
             true,
         ),
         (
             tries_again(),
-            "the setup exited with code 3 · resumes at 08:05",
+            "The setup exited with code 3 · resumes at 08:05",
             false,
         ),
     ] {
@@ -286,9 +286,9 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
 fn the_narrowest_card_still_says_when_the_task_resumes() {
     let fitted = |overview: &Task, room| crate::card::fit_reason(overview, here(), room, true);
     let waits = resumes_after(Duration::from_hours(3));
-    assert_eq!(fitted(&waits, 30), "usage limit · resumes at 11:01");
-    assert_eq!(fitted(&waits, 29), "resumes at 11:01");
-    assert_eq!(fitted(&waits, 14), "resumes 11:01");
+    assert_eq!(fitted(&waits, 30), "Usage limit · resumes at 11:01");
+    assert_eq!(fitted(&waits, 29), "Resumes at 11:01");
+    assert_eq!(fitted(&waits, 14), "Resumes 11:01");
     assert_eq!(
         fitted(&resumes_after(Duration::from_hours(27)), 14),
         "Sat 11:01"
@@ -304,7 +304,7 @@ fn the_narrowest_card_still_says_when_the_task_resumes() {
 fn what_is_added_for_the_resume_says_when_the_agent_gets_it() {
     let mut app = waiting("E");
     assert_shows(&mut app, "Add to what task 1 is told when it resumes");
-    let when = "Nook resumes the task by itself at 11:01, once the usage limit is over.";
+    let when = "nook resumes the task by itself at 11:01, once the usage limit is over.";
     assert_shows(&mut app, when);
     assert_shows(&mut app, "The task does not resume earlier. t does that.");
     type_keys(&mut app, "Keep it");
@@ -316,25 +316,25 @@ fn what_is_added_for_the_resume_says_when_the_agent_gets_it() {
         other => panic!("{other:?}"),
     }
     answers::now_is(&mut app, resumes_after(Duration::from_hours(3)));
-    let said = "The agent of task 1 gets your text when Nook resumes it.";
+    let said = "The agent of task 1 gets your text when nook resumes it.";
     assert_shows(&mut app, said);
 
     for due in [is_due(), was_due(Duration::ZERO)] {
         let mut app = start(due, "E");
-        assert_shows(&mut app, "Nook resumes the task by itself. Its agent then");
+        assert_shows(&mut app, "nook resumes the task by itself. Its agent then");
     }
     // The limit is over, and the last start failed.
     let mut app = start(tries_again(), "E");
     assert_shows(
         &mut app,
-        "Nook resumes the task by itself at 08:05. Its agent",
+        "nook resumes the task by itself at 08:05. Its agent",
     );
-    assert_shows(&mut waiting(" "), "add to what it is told");
+    assert_shows(&mut waiting(" "), "Add to what it is told");
 }
 
 #[test]
 fn a_resume_before_the_end_of_the_limit_says_that_nook_does_it_by_itself_later() {
-    let by_itself = "Nook resumes it by itself after that.";
+    let by_itself = "nook resumes it by itself after that.";
     let mut app = waiting("t");
     give_resume(&mut app, None);
     let shown = screen(&mut app).replace(['│', '\n'], " ");
@@ -345,7 +345,7 @@ fn a_resume_before_the_end_of_the_limit_says_that_nook_does_it_by_itself_later()
     give_resume(&mut app, None);
     let shown = screen(&mut app);
     assert!(shown.contains("The usage limit ends"), "{shown}");
-    assert!(!shown.contains("Nook resumes it"), "{shown}");
+    assert!(!shown.contains("nook resumes it"), "{shown}");
 
     // Nobody knows whether it is over, so the dialog cannot say that it is.
     let mut app = start(never_resumes("time_unknown"), "t");

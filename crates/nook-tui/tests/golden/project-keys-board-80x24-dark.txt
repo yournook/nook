@@ -1,27 +1,27 @@
- app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
+ app  ? Help                          6 need you  ●+2 elsewhere  4 of 4 running
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
-╭─ what you can do here ───────────────────────────────────────────────────╮50m
-│ task 18                             go                                   │ 1h
-│  enter     open                      i         talk to an agent or a l…  │ 2h
-│  o         what was asked            tab       next that needs you       │25m
-│  O         issue #52 on GitHub       shift+tab the one before            │ 1h
-│ move                                 n         new task                  │
-│  j k       card                      /         find a task               │ 0s
-│  gg G      first, last card          :         type a command            │21m
-│  ctrl+d/u  3 cards down, up          ?         what it all means         │ 8m
-│  0-9       a task by its number      v         closed tasks              │ 1m
-│                                      ctrl+p    projects                  │
-│                                      h         projects too              │ 1m
-│                                      b         hide or show the list     │
-│                                      ctrl+j/k  next, previous project    │ 5h
-│                                      ctrl+1-9  a project by its number   │ 1d
-│                                      u         usage of your plan        │
-│                                      q q       leave nook                │
+╭─ What you can do here ───────────────────────────────────────────────────╮50m
+│ Task 18                             Go                                   │ 1h
+│  enter     Open                      i         Talk to an agent or a l…  │ 2h
+│  o         What was asked            tab       Next that needs you       │25m
+│  O         Issue #52 on GitHub       shift+tab The one before            │ 1h
+│ Move                                 n         New task                  │
+│  j k       Card                      /         Find a task               │ 0s
+│  gg G      First, last card          :         Type a command            │21m
+│  ctrl+d/u  3 cards down, up          ?         What it all means         │ 8m
+│  0-9       A task by its number      v         Closed tasks              │ 1m
+│                                      ctrl+p    Projects                  │
+│                                      h         Projects too              │ 1m
+│                                      b         Hide or show the list     │
+│                                      ctrl+j/k  Next, previous project    │ 5h
+│                                      ctrl+1-9  A project by its number   │ 1d
+│                                      u         Usage of your plan        │
+│                                      q q       Leave nook                │
 │                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ghhhgipiiiiiiggggggggggggggggggggggggkekeeeekeeekgnnngnnnnnnnnnggcgccgcgcccccccg
 .lllll.lll.b....................................................................

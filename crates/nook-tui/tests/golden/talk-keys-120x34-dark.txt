@@ -1,9 +1,9 @@
- app  ? help                                                                                 5 need you  5 of 4 running
+ app  ? Help                                                                                 5 need you  5 of 4 running
                      │
-  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ? undecided  your turn, 3 files changed                                                     a it is decided  ┃ ─╮
-▌   ┃╭─ the terminal of the agent, i to type ────────────────╮ ╭─ changes so far  3 files ────────────────────────╮┃… │
+  Pr┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓ 2
+    ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                                                             Next: the gates ┃──
+▌ 1 ┃ ? Undecided  Your turn, 3 files changed                                                     a It is decided  ┃ ─╮
+▌   ┃╭─ The terminal of the agent, i to type ────────────────╮ ╭─ Changes so far  3 files ────────────────────────╮┃… │
     ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃  │
     ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
     ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
@@ -20,18 +20,18 @@
     ┃│                                                       │ │ .                                                │┃
     ┃│                                                       │ │      pub fn attempts(&self) -> u32 {             │┃
     ┃│                                                       │ │ -        10                                      │┃
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
-│ task 18                             move                                go                                     ││┃
-│  i         type to the agent         j k       scroll the changes        q         back to the details         ││┃
-│  a         it is decided             gg G      to its start, its end     ctrl+g    send ctrl+g, and type       ││┃
-│  f         end talk, run gates       ctrl+d/u  by half of its height     n         new task                    ││┃
-│  s         stop                      d         scroll the terminal       :         type a command              ││┃
-│  o         what was asked                                                ?         what it all means           │╯┃
-│  O         issue #52 on GitHub                                           ctrl+c x2 leave nook                  │ ┃
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮│┃
+│ Task 18                             Move                                Go                                     ││┃
+│  i         Type to the agent         j k       Scroll the changes        q         Back to the details         ││┃
+│  a         It is decided             gg G      To its start, its end     ctrl+g    Send ctrl+g, and type       ││┃
+│  f         End talk, run gates       ctrl+d/u  By half of its height     n         New task                    ││┃
+│  s         Stop                      d         Scroll the terminal       :         Type a command              ││┃
+│  o         What was asked                                                ?         What it all means           │╯┃
+│  O         Issue #52 on GitHub                                           ctrl+c x2 Leave nook                  │ ┃
 │                                                                                                                │ ┃
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │━┛
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 AgggABiBhhhhBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaCaaaaCaaaCAvAvvAvAvvvvvvvA
 .....................b..................................................................................................

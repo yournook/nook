@@ -1,6 +1,7 @@
 //! What is seldom needed in the details of a task, behind one item.
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
+use crate::text::sentence;
 
 impl Section {
     /// The same, behind [`more`](Details::shown).
@@ -52,6 +53,7 @@ fn more(seldom: &[&Section]) -> Section {
     // What follows the name of a heading counts something.
     let name = |section: &&Section| section.title.split("  ").next().map(str::to_owned);
     let names: Vec<String> = seldom.iter().filter_map(name).collect();
+    let names = sentence(&names.join(", ").to_lowercase());
     let lines = seldom.iter().flat_map(|section| {
         let items = section
             .items
@@ -61,8 +63,8 @@ fn more(seldom: &[&Section]) -> Section {
     });
     let text = lines.collect();
     let item = Item {
-        title: "more".to_owned(),
-        ..Item::new(ItemId::More, names.join(", "), Show::Text(text))
+        title: "More".to_owned(),
+        ..Item::new(ItemId::More, names, Show::Text(text))
     };
-    section("more", Tone::Busy, vec![item])
+    section("More", Tone::Busy, vec![item])
 }

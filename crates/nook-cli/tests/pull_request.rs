@@ -18,10 +18,10 @@ use serde_json::{Value, json};
 const TITLE: &str = "Open a pull request for task 1?";
 
 /// A line of the dialog that is there once GitHub has answered.
-const INTO: &str = "into      main";
+const INTO: &str = "Into      main";
 
 /// Why something cannot be done during a push.
-const PUSHED_NOW: &str = "task 1 is being pushed; try again when that is over";
+const PUSHED_NOW: &str = "1 is being pushed; try again when that is over";
 
 impl GitHubProject {
     /// Nothing is pushed until the user asks.
@@ -187,7 +187,7 @@ fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
     fixture.with_checked_pull_request("SUCCESS");
     let commit = fixture.checked();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "ready to merge");
+    terminal.wait_for_text(LONG, "Ready to merge");
 
     let question = "Merge pull request #1?";
     terminal.send(b"m");
@@ -343,7 +343,7 @@ fn a_commit_from_elsewhere_is_said_everywhere_and_not_merged() {
     assert!(status.contains(facts), "{status}");
 
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "has other commits");
+    terminal.wait_for_text(LONG, "Has other commits");
     terminal.send(b"m");
     terminal.wait_for_text(LONG, says);
     fixture.assert_nothing_merged();
@@ -390,7 +390,7 @@ fn a_confirmed_task_is_pushed_and_gets_a_pull_request() {
     open(&terminal, INTO);
     for line in [
         TITLE,
-        "push      nook/1 to yournook/app, 1 commit",
+        "Push      nook/1 to yournook/app, 1 commit",
         "It is \"empty\".",
         "- gates: ✓ test",
         "- approved: nothing needed a person",
@@ -482,7 +482,7 @@ fn a_commit_that_the_gates_did_not_see_is_not_pushed() {
     fixture.assert_nothing_happened();
 
     terminal.esc_until_gone(LONG, TITLE);
-    open(&terminal, "try again");
+    open(&terminal, "Try again");
     let screen = terminal.screen_text();
     assert!(screen.contains("so the task was not pushed"), "{screen}");
     fixture.assert_nothing_happened();
@@ -496,7 +496,7 @@ fn what_is_missing_is_shown_and_enter_tries_again() {
     let origin = |url: &str| fixture.repo.git(&["remote", "set-url", "origin", url]);
 
     fixture.github.log_out(true);
-    let screen = open(&terminal, "try again");
+    let screen = open(&terminal, "Try again");
     assert!(screen.contains("gh auth login"), "{screen}");
     assert!(screen.contains("Nothing was pushed."), "{screen}");
     fixture.github.log_out(false);
@@ -704,7 +704,7 @@ fn a_task_that_needs_one_that_is_not_merged_is_pushed_only_if_the_user_insists()
     assert!(why.contains(says), "{why}");
     fixture.assert_nothing_happened();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "it waits for the merge of");
+    terminal.wait_for_text(LONG, "It waits for the merge of");
 
     let printed = fixture.prints(&["task", "pr", "2", "--early"]);
 
@@ -902,7 +902,7 @@ fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
     assert!(why.contains("only a passed task"), "{why}");
 
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "note: A retry can hang.");
+    terminal.wait_for_text(LONG, "Note: A retry can hang.");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "It needs an issue of its own.");
     terminal.send(b"a");
@@ -910,7 +910,7 @@ fn a_task_with_a_note_gets_a_pull_request_once_the_user_has_read_the_note() {
     assert!(!fixture.github.a_push_arrived());
     assert_eq!(fixture.github.pull_requests(), Vec::<String>::new());
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Nook pushes it to a pull request.");
+    terminal.wait_for_text(LONG, "nook pushes it to a pull request.");
 
     let open = fixture.wait_for_pull_request();
     assert_eq!(fixture.github.branch("nook/1"), Some(open.commit));
@@ -963,7 +963,7 @@ fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     assert!(why.contains("so the task was not pushed"), "{why}");
     fixture.assert_nothing_happened();
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "no PR: the branch");
+    terminal.wait_for_text(LONG, "No PR: the branch");
     terminal.send(b"\r");
     // The reason wraps after these words in the details. A frame drawn before they
     // were laid out could show it in one line, but a busy machine may never draw it.
@@ -995,7 +995,7 @@ fn after_a_rejected_push_the_card_says_why_and_p_pushes_once() {
         "{status}"
     );
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "no PR: nook/1 was not");
+    terminal.wait_for_text(LONG, "No PR: nook/1 was not");
 
     let remote = fixture.github.repository();
     git(&remote, &["update-ref", "-d", "refs/heads/nook/1"]);
@@ -1024,7 +1024,7 @@ fn after_only_the_opening_failed_p_opens_it_and_pushes_nothing() {
     assert_eq!(fixture.recorded(), []);
     assert_eq!(fixture.github.pushes().len(), 1);
     let terminal = fixture.terminal();
-    terminal.wait_for_text(LONG, "no PR: nook/1 was pushed");
+    terminal.wait_for_text(LONG, "No PR: nook/1 was pushed");
 
     fixture.github.refuse(None);
     open(&terminal, INTO);

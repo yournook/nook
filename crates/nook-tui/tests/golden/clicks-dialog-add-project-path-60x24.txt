@@ -30,4 +30,4 @@ b click: project form false
 c click: asks for ["Project"]; cursor (0, 0); row 18 │ Adding the project…                                  │ [│Adding the project…│]
   wheel: 
 d click: project form false
-  wheel: row 18 │  enter add   esc cancel   ↑ ↓  choose                │ [│ enter add esccancel│]
+  wheel: row 18 │  enter Add   esc Cancel   ↑ ↓  Choose                │ [│ enter Add escCancel│]

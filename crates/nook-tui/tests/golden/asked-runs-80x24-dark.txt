@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  every check passed                                 tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed                                 tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│ ▸ Log the address of the receiver too                      claude-poteto │┃
- ┃│   the whole text for the agent                                           │┃
- ┃│ gates  run 1 of 2                                                        │┃
+ ┃│   The whole text for the agent                                           │┃
+ ┃│ Gates  run 1 of 2                                                        │┃
  ┃│   ✓ test                                                            2.3s │┃
- ┃│ commits  1                                                               │┃
+ ┃│ Commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 4 more ─╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ 2 runs, last one first · Nook added text after the prompt                │┃
- ┃│ run 2, the last one  claude-poteto                                       │┃
- ┃│ Nook added before the prompt, see the whole text: /pstack:poteto-mode T… │┃
+ ┃╭─ What was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ 2 runs, last one first · nook added text after the prompt                │┃
+ ┃│ Run 2, the last one  claude-poteto                                       │┃
+ ┃│ nook added before the prompt, see the whole text: /pstack:poteto-mode T… │┃
  ┃│                                                                          │┃
  ┃│ Log the address of the receiver too                                      │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 22 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space More   q Close   tab Next   p Pull request   i Talk   t Resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjj.jjj.jjj.jjjjjj.jj.jjj.jjjjjj.iiiiiiiiiiiiiii.gggg.gg.g.gg.irtrirsrii.

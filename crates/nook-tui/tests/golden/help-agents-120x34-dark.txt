@@ -1,20 +1,20 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-          ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
+          ╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ agent       A command with a name in nook.toml, such as claude.         │
-          │ The projects           │ first one   Is used unless you choose another.                          │─── 1d ─╮
-          │ Groups of projects     │ run 2       The task went back to an agent or to the gates.             │eature… │
-          │ The line on a card     │ note        The agent has to tell you something. The task goes on once  │        │
+          │ The columns            │ Agent       A command with a name in nook.toml, such as claude.         │
+          │ The projects           │ First one   Is used unless you choose another.                          │─── 1d ─╮
+          │ Groups of projects     │ Run 2       The task went back to an agent or to the gates.             │eature… │
+          │ The line on a card     │ Note        The agent has to tell you something. The task goes on once  │        │
           │ Gates                  │             you approve it.                                             │·PR ────╯
           │ Approve, reject, drop  │                                                                         │
           │ Talking to the agent   │ {task}      Stands for what you write, in the prompt there.             │
           │ Talking to the lead    │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ GitHub                 │ to talk     An agent needs interactive_args.                            │
+          │ GitHub                 │ To talk     An agent needs interactive_args.                            │
           │ Issues                 │                                                                         │
           │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
@@ -24,14 +24,14 @@
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/agents.md   │
           │                        │                                                                         │
-          │  enter read more   esc close   j k  topic                                                        │
+          │  enter Read more   esc Close   j k  Topic                                                        │
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 uvvvuwDwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuypyppppypppyujujjujujjjjjjju
 .....................q..................................................................................................

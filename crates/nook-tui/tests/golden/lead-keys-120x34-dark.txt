@@ -1,7 +1,7 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
-    ┃                                                                                             the lead goes on ┃──
+  Pr┏━ ◆  The lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
+    ┃                                                                                             The lead goes on ┃──
   1 ┃> make it a task                                                                                              ┃ ─╮
     ┃                                                                                                              ┃… │
     ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it                                                ┃  │
@@ -22,16 +22,16 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
-│ the lead                            move                                go                                     │ ┃
-│  i         type to the lead          j k       scroll the terminal       q         back, and the lead goes…    │ ┃
-│  c         clear the conversation    gg G      to its start, its end     ctrl+g    send ctrl+g, and type       │ ┃
-│                                      ctrl+d/u  by half of its height     ?         what it all means           │ ┃
-│                                                                          ctrl+c x2 leave nook                  │ ┃
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
+│ The lead                            Move                                Go                                     │ ┃
+│  i         Type to the lead          j k       Scroll the terminal       q         Back, and the lead goes…    │ ┃
+│  c         Clear the conversation    gg G      To its start, its end     ctrl+g    Send ctrl+g, and type       │ ┃
+│                                      ctrl+d/u  By half of its height     ?         What it all means           │ ┃
+│                                                                          ctrl+c x2 Leave nook                  │ ┃
 │                                                                                                                │ ┃
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │━┛
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 vgggvwjwhhhhwvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvxaxaaaaxaaaxvrvrrvrvrrrrrrrv
 .....................b..................................................................................................

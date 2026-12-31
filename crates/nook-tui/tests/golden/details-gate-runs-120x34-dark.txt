@@ -1,22 +1,22 @@
- app  ? help                                                                                 3 need you  4 of 4 running
+ app  ? Help                                                                                 3 need you  4 of 4 running
                      │
-  Pr┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 19 · 2m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ ⠋ the gates run  gate 3 of 4: test                                                            tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ the output in /logs/check-3.stdout                          │┃  │
+  Pr┏━ ⠋  Replace the hand-written date parser ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 19 · 2m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ⠋ Gates ─ · You ─ · PR                                             Next: you, if anything is found ┃──
+▌ 1 ┃ ⠋ The gates run  Gate 3 of 4: test                                                            tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ the output in /logs/check-3.stdout                          │┃  │
     ┃│   Replace the hand-written date p…  claude │ │                                                             │┃──╯
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│ ▸ ⠋ test                            1m 20s │ │                                                             │┃
     ┃│   · mutants                                │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use a library for dates          │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/date.rs                     +31 -112 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   e stderr   o task                  j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   e stderr   o Task                  j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 zfffzAhAggggAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzvzvvzvzvvvvvvvz
 .....................b..................................................................................................

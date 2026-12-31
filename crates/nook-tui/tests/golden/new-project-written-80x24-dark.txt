@@ -1,4 +1,4 @@
- shop  ? help                              0 need you  ●+8 elsewhere  0 running
+ shop  ? Help                              0 need you  ●+8 elsewhere  0 running
 
 
 
@@ -8,12 +8,12 @@
   ╭─ Commit nook.toml ─────────────────────────────────────────────────── ✕ ─╮
   │ Added shop.                                                              │
   │                                                                          │
-  │ Review nook.toml, then commit it to the default branch. Nook reads it    │
+  │ Review nook.toml, then commit it to the default branch. nook reads it    │
   │ only from there.                                                         │
   │ In ~/shop/api:                                                           │
   │   git add :/nook.toml && git commit -m "Add nook.toml" -- :/nook.toml    │
   │                                                                          │
-  │  enter close                                                             │
+  │  enter Close                                                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   i talk…   n new
+  space More   i Talk…   n New
 --- looks
 fggggfhkhhhhhhfffffffffffffffffffffffffffffcfccccfcccffjjjfjjjjjjjjjffcfcccccccf
 ................................................................................

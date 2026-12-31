@@ -137,7 +137,7 @@ fn a_task_that_can_only_be_retried_says_why_and_proposes_what_a_retry_does() {
         "What the agent changed so far is kept.",
         "it remembers nothing",
         REJECTED,
-        "enter retry",
+        "enter Retry",
         // Another agent can be chosen for a new conversation.
         "codex",
     ] {
@@ -178,8 +178,8 @@ fn a_task_without_any_way_says_what_the_user_can_do_and_offers_nothing() {
         let shown = screen(&mut app, SIZE);
         assert!(shown.contains("Task 1 cannot be resumed"), "{shown}");
         assert!(shown.contains(way_out), "{shown}");
-        assert!(!shown.contains("enter resume"), "{shown}");
-        assert!(!shown.contains("enter retry"), "{shown}");
+        assert!(!shown.contains("enter Resume"), "{shown}");
+        assert!(!shown.contains("enter Retry"), "{shown}");
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.asks.len(), 0);
         press(&mut app, KeyCode::Esc);
@@ -229,7 +229,7 @@ fn an_answer_that_is_an_error_is_said_and_enter_asks_again() {
     answers::refuse_last(&mut app, "the daemon does not answer");
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("he daemon does not answer"), "{shown}");
-    assert!(shown.contains("enter try again"), "{shown}");
+    assert!(shown.contains("enter Try again"), "{shown}");
 
     press(&mut app, KeyCode::Enter);
     let asked = answers::all(&app.asks);
@@ -331,18 +331,18 @@ fn the_agent_that_has_the_conversation_is_named_as_far_as_there_is_room() {
         };
         give(&mut app, does);
         let shown = screen(&mut app, (60, 24));
-        let row = shown.lines().find(|row| row.contains("│ agent   "));
+        let row = shown.lines().find(|row| row.contains("│ Agent   "));
         row.unwrap_or_else(|| panic!("{shown}")).to_owned()
     };
     let row = shown("codex");
     assert!(
-        row.contains("│ agent   codex  has the conversation "),
+        row.contains("│ Agent   codex  has the conversation "),
         "{row}"
     );
     let long = "claude-for-everything-in-the-shop";
     let row = shown(long);
     assert!(
-        row.contains(&format!("│ agent   {long}  has the … │")),
+        row.contains(&format!("│ Agent   {long}  has the … │")),
         "{row}"
     );
 }

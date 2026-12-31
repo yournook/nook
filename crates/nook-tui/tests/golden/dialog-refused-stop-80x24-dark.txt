@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… high risk: deletes data            2h
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
   ╭─ Stop task 20? ────────────────────────────────────────────────────── ✕ ─╮m
   │ Sort the search results by newest first                                  │h
  W│                                                                          │
   │ Every process of the task is stopped. The worktree stays.                │s
   │                                                                          │m
- ▌│ the task was changed by another client while this dialog was open, so no │m
+ ▌│ The task was changed by another client while this dialog was open, so no │m
   │ thing was done; close it with esc, look at the task again in its details │m
  Q│ , and then decide whether you still want to do this, because the answer  │
   │ may be another one                                                       │m
- R│  enter stop   esc cancel                                                 │
+ R│  enter Stop   esc Cancel                                                 │
   ╰──────────────────────────────────────────────────────────────────────────╯h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
 
 
 
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 lmmmlovoooooolllllllllllllllllllllllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
 .uuuuu.uuu.d....................................................................

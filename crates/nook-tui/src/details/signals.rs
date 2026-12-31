@@ -13,7 +13,7 @@ use super::item::{Item, ItemId, Show, Tone};
 use super::notes::{above_note, beside_note};
 use super::text::TextState;
 use super::{Details, Reason, Section, of_run, section};
-use crate::text::{fit, fit_end};
+use crate::text::{fit, fit_end, sentence};
 
 /// The reasons that the user has seen, each with the task, the run, and the
 /// commit that it was found in.
@@ -67,7 +67,7 @@ pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
 
 /// The name of the kind of a signal.
 pub(crate) fn kind_of(signal: &Signal) -> String {
-    signal.kind.as_str().replace('_', " ")
+    sentence(&signal.kind.as_str().replace('_', " "))
 }
 
 impl Details {
@@ -112,8 +112,8 @@ impl Details {
         match self.verdict() {
             Some(Verdict::Approved {
                 reason: Some(reason),
-            }) => format!("approved by you: {reason}"),
-            _ => "approved by you".to_owned(),
+            }) => format!("Approved by you: {reason}"),
+            _ => "Approved by you".to_owned(),
         }
     }
 }
@@ -130,7 +130,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         && let Some((note, issue)) = left(run)
     {
         return Item {
-            title: of_run(details, "note of the agent", run),
+            title: of_run(details, "Note of the agent", run),
             about: about_of(signal),
             note: Some(above_note(note, issue)),
             right: beside_note(issue, ""),
@@ -155,26 +155,26 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             (path.clone(), patch_of(details, path))
         }
         Some(Subject::Check { name }) if checked(name).is_some() => (
-            format!("log of {name}"),
+            format!("Log of {name}"),
             checked(name).map_or(Show::Text(String::new()), |check| {
                 log_of(details, &check.step)
             }),
         ),
         Some(Subject::Ref { name, old, new }) => {
             let held = |value: &Option<String>| value.clone().unwrap_or("nothing".to_owned());
-            let text = format!("{name}\n\nbefore  {}\nafter   {}\n", held(old), held(new));
+            let text = format!("{name}\n\nBefore  {}\nAfter   {}\n", held(old), held(new));
             (name.clone(), Show::Text(text))
         }
         Some(Subject::Refs { refs }) => {
             let lines: Vec<_> = refs.iter().map(ToString::to_string).collect();
-            let title = "changed branches and tags".to_owned();
+            let title = "Changed branches and tags".to_owned();
             (title, Show::Text(lines.join("\n\n")))
         }
         Some(Subject::MovedTests { tests }) => {
-            let why = "Nook cannot tell whether the files that they are in now are compiled.";
+            let why = "nook cannot tell whether the files that they are in now are compiled.";
             let tests = tests.iter().map(ToString::to_string);
             let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
-            ("moved tests".to_owned(), Show::Text(lines.join("\n\n")))
+            ("Moved tests".to_owned(), Show::Text(lines.join("\n\n")))
         }
         Some(
             Subject::File { .. }
@@ -208,7 +208,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
 
 pub(super) fn risk(risk: &Risk) -> Section {
     let rules = risk.rules.iter().enumerate().map(|(at, rule)| {
-        let level = rule.level.to_string();
+        let level = sentence(&rule.level.to_string());
         let files = rule.files.join("\n");
         let text = format!(
             "{level} risk: {}\n\nThese files changed:\n\n{files}\n",
@@ -221,9 +221,9 @@ pub(super) fn risk(risk: &Risk) -> Section {
         }
     });
     let title = if risk.rules.is_empty() {
-        format!("risk  {}, no rule matches", risk.level)
+        format!("Risk  {}, no rule matches", risk.level)
     } else {
-        format!("risk  {}", risk.level)
+        format!("Risk  {}", risk.level)
     };
     section(&title, Tone::Busy, rules.collect())
 }

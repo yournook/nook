@@ -13,14 +13,14 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent    claude   codex   tests                      │┃
+ ┃│ Agent    claude   codex   tests                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┗│  enter retry   esc cancel   ctrl+j new line  tab ne… │┛
+ ┗│  enter Retry   esc Cancel   ctrl+j New line  tab Ne… │┛
   ╰──────────────────────────────────────────────────────╯
 --- looks
 gabbjcccccjccccjcccjbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbblmlbbeg

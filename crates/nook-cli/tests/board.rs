@@ -86,7 +86,7 @@ fn wait_for_tasks(terminal: &Terminal) {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let last = text.trim_end().lines().next_back()?;
-        (last.contains("enter open") && last.contains("n new")).then_some(())
+        (last.contains("enter Open") && last.contains("n New")).then_some(())
     });
 }
 
@@ -164,7 +164,7 @@ fn the_board_shows_the_tasks_with_the_states_and_the_reasons_of_status_json() {
             "queued" | "needs_review" | "passed" | "failed" | "error"
         ) {
             assert!(
-                screen.contains(reason),
+                screen.to_lowercase().contains(&reason.to_lowercase()),
                 "{reason:?} is not on the board:\n{screen}"
             );
         }
@@ -303,7 +303,7 @@ fn a_task_goes_on_after_the_board_is_left_and_ends_passed() {
     fixture.nook(&["daemon", "start"], 0);
     fixture.nook(&["run", "wait at the gate"], 0);
     let mut terminal = fixture.board(&size(30, 120));
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
 
     leave(&terminal);
     terminal.wait_for_exit(LONG);
@@ -329,7 +329,7 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let (list, board) = (text.contains("1 app"), text.contains("the task of app"));
-        let others = text.contains("2 other") && text.contains("no open tasks");
+        let others = text.contains("2 other") && text.contains("No open tasks");
         (list && board && others && text.contains("✓1")).then_some(())
     });
 
@@ -548,10 +548,10 @@ fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
 /// The screen with the list of the keys, which is closed again.
 fn keys_of_space(terminal: &Terminal) -> String {
     terminal.send(b" ");
-    terminal.wait_for_text(LONG, "what you can do here");
-    terminal.wait_for_text(LONG, "press a key");
+    terminal.wait_for_text(LONG, "What you can do here");
+    terminal.wait_for_text(LONG, "Press a key");
     let shown = terminal.screen_text();
-    terminal.esc_until_gone(LONG, "what you can do here");
+    terminal.esc_until_gone(LONG, "What you can do here");
     shown
 }
 
@@ -571,7 +571,7 @@ fn a_terminal_that_reports_ctrl_with_a_digit_goes_to_the_project_with_that_numbe
     terminal.send(b"\x1b[51;5u");
     terminal.wait_for_text(LONG, "Nothing has the number 3.");
     terminal.send(b"\x1b[112;5u");
-    terminal.wait_for_text(LONG, "enter board   i lead");
+    terminal.wait_for_text(LONG, "enter Board   i Lead");
     terminal.send(b"1");
     wait_for_board_of(&terminal, "app");
     leave_and_wait(terminal);
@@ -596,7 +596,7 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctr
     wait_for_board_of(&terminal, "app");
 
     terminal.send(b"\x10");
-    terminal.wait_for_text(LONG, "enter board   i lead");
+    terminal.wait_for_text(LONG, "enter Board   i Lead");
     terminal.send(b"2");
     wait_for_board_of(&terminal, "other");
     leave_and_wait(terminal);
@@ -848,7 +848,7 @@ fn the_unregistered_repository_is_offered_first_and_enter_adds_it() {
         (first < second).then_some(())
     });
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Nook recognized no known kind");
+    terminal.wait_for_text(LONG, "nook recognized no known kind");
     assert_eq!(registry_of(&home), None, "nothing is confirmed yet");
     assert!(!repo.path().join("nook.toml").exists());
     terminal.send(b"\r");
@@ -1016,7 +1016,7 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
     fixture.nook(&["daemon", "start"], 0);
     fixture.nook(&["run", "wait at the gate"], 0);
     let mut terminal = fixture.board(&size(40, 140));
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
 
     terminal.send(b"\x10");
     terminal.send(b"D");
@@ -1049,7 +1049,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     fixture.nook(&["daemon", "start"], 0);
     fixture.nook(&["run", "first"], 0);
     let mut terminal = fixture.board(&size(40, 140));
-    terminal.wait_for_text(LONG, "the agent works");
+    terminal.wait_for_text(LONG, "The agent works");
 
     terminal.send(b"n");
     terminal.wait_for_text(LONG, "What should the agent do?");
@@ -1059,7 +1059,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     terminal.send(b" ");
     terminal.wait_for_text(LONG, "1 chosen");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "task 1  first");
+    terminal.wait_for_text(LONG, "Task 1  first");
     terminal.send(b"\r");
     wait_until(LONG, || {
         let listed = fixture.listed();
@@ -1086,7 +1086,7 @@ fn a_task_waits_for_the_one_that_was_chosen_and_cannot_be_changed_once_it_has_st
     terminal.wait_for_text(LONG, "only a waiting or queued task can be changed");
     let screen = terminal.screen_text();
     assert!(screen.contains("Change when task 2 starts"), "{screen}");
-    assert!(screen.contains("task 1  first"), "{screen}");
+    assert!(screen.contains("Task 1  first"), "{screen}");
     assert_eq!(fixture.listed()[1]["priority"], "normal");
 
     terminal.esc_until_gone(LONG, "Change when task 2 starts");

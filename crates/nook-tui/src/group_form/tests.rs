@@ -70,22 +70,22 @@ fn existing(id: &str) -> ToGroup {
 #[test]
 fn the_list_has_every_group_and_none_with_a_check_on_the_current_one() {
     let mut app = choosing();
-    assert_eq!(listed(&app), ["shop", "Shoes", "検索", ">✓no group"]);
+    assert_eq!(listed(&app), ["shop", "Shoes", "検索", ">✓No group"]);
 
     tell_groups(&mut app, &[("shop", "shop", &["website"])]);
-    assert_eq!(listed(&app), [">✓shop", "no group"]);
+    assert_eq!(listed(&app), [">✓shop", "No group"]);
 }
 
 #[test]
 fn typing_filters_the_list_and_offers_a_new_group_unless_one_looks_like_it() {
     for (typed, rows) in [
-        ("sh", &[">shop", "Shoes", "new group “sh”", "✓no group"][..]),
-        ("SHOP", &[">shop", "✓no group"]),
-        (" shop ", &[">shop", "✓no group"]),
-        ("ｓｈｏｐ", &[">shop", "✓no group"]),
-        ("検", &[">検索", "new group “検”", "✓no group"]),
-        ("tools", &[">new group “tools”", "✓no group"]),
-        ("  ", &["shop", "Shoes", "検索", ">✓no group"]),
+        ("sh", &[">shop", "Shoes", "New group “sh”", "✓No group"][..]),
+        ("SHOP", &[">shop", "✓No group"]),
+        (" shop ", &[">shop", "✓No group"]),
+        ("ｓｈｏｐ", &[">shop", "✓No group"]),
+        ("検", &[">検索", "New group “検”", "✓No group"]),
+        ("tools", &[">New group “tools”", "✓No group"]),
+        ("  ", &["shop", "Shoes", "検索", ">✓No group"]),
     ] {
         let mut app = choosing();
         type_keys(&mut app, typed);
@@ -97,7 +97,7 @@ fn typing_filters_the_list_and_offers_a_new_group_unless_one_looks_like_it() {
 fn a_name_that_no_group_can_have_is_not_offered() {
     let mut app = choosing();
     type_keys(&mut app, "no group");
-    assert_eq!(listed(&app), [">✓no group"]);
+    assert_eq!(listed(&app), [">✓No group"]);
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn a_group_that_was_typed_exactly_is_chosen_also_if_another_one_is_before_it() {
         &[("long", "shopping", &["app"]), ("shop", "shop", &["api"])],
     );
     type_keys(&mut app, "shop");
-    assert_eq!(listed(&app), ["shopping", ">shop", "✓no group"]);
+    assert_eq!(listed(&app), ["shopping", ">shop", "✓No group"]);
     assert_eq!(saved(&mut app).2, Some(existing("shop")));
 }
 
@@ -116,20 +116,20 @@ fn a_group_that_was_typed_exactly_is_chosen_also_if_another_one_is_before_it() {
 fn the_choice_stops_at_the_ends_and_typing_begins_again() {
     let mut app = choosing();
     press(&mut app, KeyCode::Down);
-    assert_eq!(listed(&app), ["shop", "Shoes", "検索", ">✓no group"]);
+    assert_eq!(listed(&app), ["shop", "Shoes", "検索", ">✓No group"]);
     press(&mut app, KeyCode::Up);
-    assert_eq!(listed(&app), ["shop", "Shoes", ">検索", "✓no group"]);
+    assert_eq!(listed(&app), ["shop", "Shoes", ">検索", "✓No group"]);
     for _ in 0..5 {
         press(&mut app, KeyCode::Up);
     }
-    assert_eq!(listed(&app), [">shop", "Shoes", "検索", "✓no group"]);
+    assert_eq!(listed(&app), [">shop", "Shoes", "検索", "✓No group"]);
 
     // Not the choice of before, which is still in the list.
     press(&mut app, KeyCode::Down);
     type_keys(&mut app, "s");
     assert_eq!(
         listed(&app),
-        [">shop", "Shoes", "new group “s”", "✓no group"]
+        [">shop", "Shoes", "New group “s”", "✓No group"]
     );
 }
 
@@ -189,7 +189,7 @@ fn a_choice_holds_while_another_client_changes_the_groups() {
     let mut app = choosing();
     press(&mut app, KeyCode::Up);
     press(&mut app, KeyCode::Up);
-    assert_eq!(listed(&app), ["shop", ">Shoes", "検索", "✓no group"]);
+    assert_eq!(listed(&app), ["shop", ">Shoes", "検索", "✓No group"]);
 
     tell_groups(
         &mut app,
@@ -203,7 +203,7 @@ fn a_choice_holds_while_another_client_changes_the_groups() {
 
     // It is gone, so nothing is chosen.
     tell_groups(&mut app, &[("a", "a", &["app"])]);
-    assert_eq!(listed(&app), ["a", ">✓no group"]);
+    assert_eq!(listed(&app), ["a", ">✓No group"]);
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn a_group_that_another_client_made_meanwhile_is_taken_in_place_of_a_new_one() {
     let mut app = choosing();
     type_keys(&mut app, "tools");
     tell_groups(&mut app, &[("tools", "Tools", &["app"])]);
-    assert_eq!(listed(&app), [">Tools", "✓no group"]);
+    assert_eq!(listed(&app), [">Tools", "✓No group"]);
     assert_eq!(saved(&mut app).2, Some(existing("tools")));
 }
 
@@ -235,7 +235,7 @@ fn a_click_chooses_a_group_and_does_not_save_it() {
     let at = app.hits.place(&Does::Pick(1)).unwrap();
     click(&mut app, (at.x + 3, at.y));
 
-    assert_eq!(listed(&app), ["shop", ">Shoes", "検索", "✓no group"]);
+    assert_eq!(listed(&app), ["shop", ">Shoes", "検索", "✓No group"]);
     assert!(app.asks.is_empty());
 }
 
@@ -277,13 +277,13 @@ fn pasted_text_and_the_wheel_are_for_the_row_with_the_keys() {
     app.event(ratatui::crossterm::event::Event::Paste("sho".to_owned()));
     assert_eq!(
         listed(&app),
-        [">shop", "Shoes", "new group “sho”", "✓no group"]
+        [">shop", "Shoes", "New group “sho”", "✓No group"]
     );
     screen(&mut app, SIZE);
     mouse(&mut app, MouseEventKind::ScrollDown, (60, 20));
     assert_eq!(
         listed(&app),
-        ["shop", ">Shoes", "new group “sho”", "✓no group"]
+        ["shop", ">Shoes", "New group “sho”", "✓No group"]
     );
 
     // The list is closed, so the arrows and the wheel choose nothing.
@@ -314,13 +314,13 @@ fn with_many_groups_the_chosen_one_is_in_view_and_the_edge_says_how_many_are_not
 
     for size in [SIZE, (80, 24)] {
         let last = screen(&mut app, size);
-        assert!(last.contains("✓ no group"), "{last}");
+        assert!(last.contains("✓ No group"), "{last}");
         assert!(last.contains("group-12"), "{last}");
         assert!(!last.contains("group-1 "), "{last}");
         assert!(last.contains("↑ 5"), "{last}");
         // The text and the keys below the list are still there.
         assert!(last.contains("projects together."), "{last}");
-        assert!(last.contains("enter save"), "{last}");
+        assert!(last.contains("enter Save"), "{last}");
     }
 
     for _ in 0..12 {
@@ -328,7 +328,7 @@ fn with_many_groups_the_chosen_one_is_in_view_and_the_edge_says_how_many_are_not
     }
     let first = screen(&mut app, SIZE);
     assert!(first.contains("group-1 "), "{first}");
-    assert!(!first.contains("✓ no group"), "{first}");
+    assert!(!first.contains("✓ No group"), "{first}");
 }
 
 #[test]

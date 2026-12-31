@@ -4,9 +4,9 @@ While no agent works on a task, you can write what its agent gets next. What hap
 
 | The task | In the terminal UI | In the command line | What happens |
 |---|---|---|---|
-| Has not started: it is Waiting or Queued | `E`, with the word `edit` | `nook task prompt 1 "..."` | The agent is asked your text instead of the one before |
-| Failed, and Nook will [retry it by itself](../resume.md#automatic-retries) | `E`, with the word `add` | `nook task prompt 1 "..."` | The next automatic retry gets your text, after what you asked for before |
-| Stopped at a usage limit, and Nook will [resume it by itself](usage.md#a-task-that-waits-for-its-limit) | `E`, with the word `add` | `nook task prompt 1 "..."` | The agent gets your text when it goes on |
+| Has not started: it is Waiting or Queued | `E`, with the word `Edit` | `nook task prompt 1 "..."` | The agent is asked your text instead of the one before |
+| Failed, and Nook will [retry it by itself](../resume.md#automatic-retries) | `E`, with the word `Add` | `nook task prompt 1 "..."` | The next automatic retry gets your text, after what you asked for before |
+| Stopped at a usage limit, and Nook will [resume it by itself](usage.md#a-task-that-waits-for-its-limit) | `E`, with the word `Add` | `nook task prompt 1 "..."` | The agent gets your text when it goes on |
 | Stopped for another reason | [`t`](resume.md) | `nook task resume 1 "..." --or-retry` | The agent goes on at once with your text, or starts a new conversation if it cannot go on |
 
 In all of them, the agent works alone, and every gate runs after it ends. You can leave. To talk with the agent instead, press [`i`](talking.md#a-conversation-about-a-task-that-has-stopped) in the details, or `i` and then `t` on the board.

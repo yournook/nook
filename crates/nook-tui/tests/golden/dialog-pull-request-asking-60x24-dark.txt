@@ -1,9 +1,9 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
+  ? 14 ─ #55 Fix the crash whe… The task changed nothi…  1h
+  ? 12 ─ #47 Delete accounts n… High risk: deletes data  2h
   ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
   ! 15  Move image uploads to … agent: exit code 1       1h
  Working 4
@@ -11,17 +11,17 @@
   │ Asking GitHub…                                       │m
   │                                                      │m
   │                                                      │m
- Q│  enter push and open   esc cancel                    │
+ Q│  enter Push and open   esc Cancel                    │
   ╰──────────────────────────────────────────────────────╯m
  Ready 2
- ▌✓ 11  Use the new logger in … every check passed       5h
-  ✓ 10  Remove the unused feat… every check passed       1d
+ ▌✓ 11  Use the new logger in … Every check passed       5h
+  ✓ 10  Remove the unused feat… Every check passed       1d
 
 
 
 
 
-  space more   enter open   p pull request   i talk…
+  space More   enter Open   p Pull request   i Talk…
 --- looks
 pqqqpryrrrrrrppppppppppppppppppptmtmmmmtmmmtpepeepepeeeeeeep
 .xxxxx.xxx.c................................................

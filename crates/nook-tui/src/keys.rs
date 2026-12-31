@@ -172,7 +172,7 @@ pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
 pub(crate) fn with_find(keys: &Keys, moves: &[String]) -> String {
     let find = match label(keys, KeyAction::Find) {
         key if key.is_empty() => key,
-        key => format!("{key} find"),
+        key => format!("{key} Find"),
     };
     let mut all = moves.to_vec();
     all.push(find);

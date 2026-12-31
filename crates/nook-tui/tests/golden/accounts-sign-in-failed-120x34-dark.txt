@@ -1,5 +1,5 @@
- app  ? help                                                                                 6 need you  4 of 4 running
-╭─ sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                                                                 6 need you  4 of 4 running
+╭─ Sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
 │The code is not valid.                                                                                                │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -27,11 +27,11 @@
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
-│claude auth login ended with exit status 1, so there is no new account.                                               │
-│ esc back                                                                                                             │
+│No account was added: `claude auth login` exited with code 1                                                          │
+│ esc Back                                                                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  + add a project    │
-  space more   enter open   a approve   r reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
 ghhhginiiiiiigggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggkekeeeekeeekgdgddgdgdddddddg
 aagbbbbgbbgbbgbbbbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaa
@@ -62,7 +62,7 @@ a...............................................................................
 a......................................................................................................................a
 a......................................................................................................................a
 a......................................................................................................................a
-allllllgllllglllllglllllgllllgllllgllllllgllgllglllllgllgllglllgllllllllggggggggggggggggggggggggggggggggggggggggggggggga
+allglllllllglllgllllllglllllllgllllgllllllgllllllgllllgllllglgggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
 ainnniiiiiigggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ..c.ccc.c.ccccccc....f..................................................................................................

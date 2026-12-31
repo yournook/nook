@@ -1,27 +1,27 @@
- app  ? help                                  nothing needs you  1 of 4 running
- ┏━ ⠋  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ⠋ working  the agent works                                                 ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                  Nothing needs you  1 of 4 running
+ ┏━ ⠋  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5m ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ⠋ Working  The agent works                                                 ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Fix it                                                          claude │┃
- ┃│ what the agent did  0 refused, 60 others                                 │┃
- ┃│ ▸ every operation                                                     60 │┃
- ┃│ logs                                                                     │┃
- ┃│   setup                                                                  │┃
- ┃│   agent                                                                  │┃
+ ┃│ What the agent did  0 refused, 60 others                                 │┃
+ ┃│ ▸ Every operation                                                     60 │┃
+ ┃│ Logs                                                                     │┃
+ ┃│   Setup                                                                  │┃
+ ┃│   Agent                                                                  │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ every operation ────────────────────────────────────────────────────────╮┃
- ┃│ The agent said this before each operation. Nook cannot see what a script │┃
+ ┃╭─ Every operation ────────────────────────────────────────────────────────╮┃
+ ┃│ The agent said this before each operation. nook cannot see what a script │┃
  ┃│ does that the agent started.                                             │┃
- ┃│   edit      src/part_58.rs                                               │┃
- ┃│   command   cargo test --workspace 2>&1 | tail -40                       │┃
- ┃│   web       https://docs.rs/tracing                                      │┃
+ ┃│   Edit      src/part_58.rs                                               │┃
+ ┃│   Command   cargo test --workspace 2>&1 | tail -40                       │┃
+ ┃│   Web       https://docs.rs/tracing                                      │┃
  ┃╰──────────────────────────────────────────────────────────── 58-60 of 60 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   s stop   o task     j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space More   q Close   s Stop   o Task     j k Move  ctrl+d ctrl+u Scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 maaamncnbbbbnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
 .dd.e..eeee.eeeeee.ee.ddddddddddddddddddddddddddddddddd.hhhh.hh.h.hh.dqtqdqrqdd.

@@ -1,16 +1,16 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ agent       It works on a branch of its own.    │m
-  │ The projects           │ gates       Your commands judge the change.     │m
-  │ Groups of projects     │ you         You decide, if something was found. │h
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ Agent       It works on a branch of its own.    │m
+  │ The projects           │ Gates       Your commands judge the change.     │m
+  │ Groups of projects     │ You         You decide, if something was found. │h
   │ The line on a card     │ PR          ✓ once it can be merged now.        │h
   │ Gates                  │                                                 │m
-  │ Approve, reject, drop  │ ⠹ ▸         runs now; it turns if nook runs it  │h
- W│ Talking to the agent   │ ?           waits for you                       │
-  │ Talking to the lead    │ ✓           done                                │s
-  │ GitHub                 │ ✗ !         did not pass, or had an error       │m
-  │ Issues                 │ · -         not yet, or not needed              │m
-  │ Agents                 │ ·           no merge: a rule, or other commits  │m
+  │ Approve, reject, drop  │ ⠹ ▸         Runs now; it turns if nook runs it  │h
+ W│ Talking to the agent   │ ?           Waits for you                       │
+  │ Talking to the lead    │ ✓           Done                                │s
+  │ GitHub                 │ ✗ !         Did not pass, or had an error       │m
+  │ Issues                 │ · -         Not yet, or not needed              │m
+  │ Agents                 │ ·           No merge: a rule, or other commits  │m
  Q│ Keys                   │                                                 │
   │                        │ ▌ ▸         In front of a row: it is chosen.    │m
  R│                        │ ↑ ↓ …       There is more than fits.            │
@@ -18,10 +18,10 @@
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/board.md#the-marks-on-a-card       │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 qrrrqszssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqununnnnunnnuqhqhhqhqhhhhhhhq
 .wbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..

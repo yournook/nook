@@ -6,6 +6,7 @@ use super::*;
 use crate::input::LETTER_HINT;
 use crate::machine::ProjectKey;
 use crate::select::Place;
+use crate::text::sentence;
 
 use ratatui::crossterm::event::MouseEventKind;
 
@@ -36,7 +37,7 @@ fn waiting() -> App {
 #[test]
 fn the_row_names_what_can_follow_and_both_ways_do_it() {
     let mut app = waiting();
-    assert_eq!(last_row(&mut app), " x  a approve   r reject   esc cancel");
+    assert_eq!(last_row(&mut app), " x  a Approve   r Reject   esc Cancel");
     let purpose = |app: App| app.form.map(|form| form.purpose);
     for (key, action) in [('a', Action::Approve), ('r', Action::Reject)] {
         let expected = Some(Purpose::Act(action, id(2)));
@@ -52,7 +53,7 @@ fn the_row_names_what_can_follow_and_both_ways_do_it() {
     let mut alone = board();
     set(&mut alone, "approve = \"x a\"");
     type_keys(&mut alone, "x");
-    assert_eq!(last_row(&mut alone), " x  a approve   esc cancel");
+    assert_eq!(last_row(&mut alone), " x  a Approve   esc Cancel");
     let approve = Does::Action(KeyAction::Approve);
     let place = alone.hits.place(&approve).unwrap();
     click(&mut alone, (place.x, place.y));
@@ -61,10 +62,10 @@ fn the_row_names_what_can_follow_and_both_ways_do_it() {
     // The other places name both keys.
     press(&mut app, KeyCode::Esc);
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" x a approve "), "{row}");
+    assert!(row.contains(" x a Approve "), "{row}");
     type_keys(&mut app, " ");
     let list = screen(&mut app, SIZE);
-    assert!(list.contains(" x a       approve"), "{list}");
+    assert!(list.contains(" x a       Approve"), "{list}");
     // From the list of keys, the first one closes it and waits.
     type_keys(&mut app, "x");
     assert!(app.menu.is_none() && waits(&app));
@@ -89,7 +90,8 @@ fn it_waits_in_every_window() {
         );
         type_keys(&mut app, "x");
         let shown = screen(&mut app, SIZE);
-        let row = format!(" x  y {}   esc cancel", verb.replace('_', " "));
+        let name = sentence(&verb.replace('_', " "));
+        let row = format!(" x  y {name}   esc Cancel");
         assert!(shown.contains(&row), "{window:?}: {shown}");
         type_keys(&mut app, "y");
         assert_eq!(seen(&app), seen(&by_default), "{window:?}");
@@ -134,7 +136,7 @@ fn it_waits_as_long_as_the_row_says_so() {
     let mut app = waiting();
     app.clock += Duration::from_hours(24);
     app.tell(Bottom::Message("Something else.".to_owned()));
-    assert!(last_row(&mut app).starts_with(" x  a approve"));
+    assert!(last_row(&mut app).starts_with(" x  a Approve"));
     let mut other = app.clone();
     type_keys(&mut app, "a");
     assert!(app.form.is_some());
@@ -147,7 +149,7 @@ fn it_waits_as_long_as_the_row_says_so() {
 fn a_change_of_the_file_counts_for_the_second_key() {
     let mut app = waiting();
     save(&mut app, "[keys.board]\napprove = \"x y\"\n");
-    assert_eq!(last_row(&mut app), " x  y approve   esc cancel");
+    assert_eq!(last_row(&mut app), " x  y Approve   esc Cancel");
     for (key, opens) in [("a", false), ("y", true)] {
         let mut app = app.clone();
         type_keys(&mut app, key);
@@ -156,7 +158,7 @@ fn a_change_of_the_file_counts_for_the_second_key() {
     // Nothing begins with it anymore, and `a` approves alone. It still does nothing now.
     save(&mut app, "");
     save(&mut app, "# nothing\n");
-    assert_eq!(last_row(&mut app), " x  esc cancel");
+    assert_eq!(last_row(&mut app), " x  esc Cancel");
     type_keys(&mut app, "a");
     assert!(app.form.is_none() && !waits(&app));
     type_keys(&mut app, "a");
@@ -170,7 +172,7 @@ fn what_is_gone_or_another_one_meanwhile_gets_no_second_key() {
     let mut app = waiting();
     let other = card_in(&app, "app", 1);
     app.spaces.select(other);
-    assert_eq!(last_row(&mut app), " x  esc cancel");
+    assert_eq!(last_row(&mut app), " x  esc Cancel");
     type_keys(&mut app, "a");
     assert!(app.form.is_none() && !waits(&app));
 
@@ -179,7 +181,7 @@ fn what_is_gone_or_another_one_meanwhile_gets_no_second_key() {
     set(&mut app, "approve = \"x a\"");
     type_keys(&mut app, "x");
     app.details = None;
-    assert_eq!(last_row(&mut app), " x  esc cancel");
+    assert_eq!(last_row(&mut app), " x  esc Cancel");
     type_keys(&mut app, "a");
     assert!(app.form.is_none() && !waits(&app));
     type_keys(&mut app, "xa");
@@ -189,7 +191,7 @@ fn what_is_gone_or_another_one_meanwhile_gets_no_second_key() {
     let mut app = waiting();
     app.help = Some(Topic::Keys);
     let shown = screen(&mut app, SIZE);
-    assert!(!shown.contains(" x  a approve"), "{shown}");
+    assert!(!shown.contains(" x  a Approve"), "{shown}");
     press(&mut app, KeyCode::Tab);
     assert_ne!(app.help, Some(Topic::Keys));
     press(&mut app, KeyCode::Esc);
@@ -351,15 +353,15 @@ fn the_row_is_there_without_hints_and_keeps_esc_if_it_is_narrow() {
     type_keys(&mut app, "x");
     let row = last_row(&mut app);
     assert!(
-        row.ends_with(" x  a approve   r reject   esc cancel"),
+        row.ends_with(" x  a Approve   r Reject   esc Cancel"),
         "{row}"
     );
     for (width, expected) in [
-        (38, " x  a approve   r reject   esc cancel"),
-        (37, " x  a approve   esc cancel"),
-        (27, " x  a approve   esc cancel"),
-        (26, " x  r reject   esc cancel"),
-        (25, " x  esc cancel"),
+        (38, " x  a Approve   r Reject   esc Cancel"),
+        (37, " x  a Approve   esc Cancel"),
+        (27, " x  a Approve   esc Cancel"),
+        (26, " x  r Reject   esc Cancel"),
+        (25, " x  esc Cancel"),
     ] {
         let mut app = waiting();
         let shown = screen(&mut app, (width, 20));
@@ -382,8 +384,8 @@ fn in_a_conversation_its_own_keys_come_before_those_of_the_result() {
     };
     let after = |app: &mut App| {
         let shown = screen(app, SIZE);
-        let row = shown.lines().find(|row| row.contains("esc cancel"));
-        row.map(|row| row.contains("y finish"))
+        let row = shown.lines().find(|row| row.contains("esc Cancel"));
+        row.map(|row| row.contains("y Finish"))
     };
     let lines = "finish = \"x y\"\nfix = \"x\"";
     assert_eq!(after(&mut begins(lines, "x")), Some(true));
@@ -415,7 +417,7 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     // Who has another key than one after `talk` can still be clicked.
     type_keys(&mut app, "w");
     let row = last_row(&mut app);
-    let expected = " talk to  r task 18   lead of app   o waiting issues   esc cancel";
+    let expected = " Talk to  r Task 18   Lead of app   o Waiting issues   esc Cancel";
     assert_eq!(row, expected);
     let mut clicked = app.clone();
     let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
@@ -433,26 +435,26 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     set(&mut app, "waiting_issues = \"i w\"\nread_issues = \"i r\"");
     type_keys(&mut app, "i");
-    let talks = " talk to  t task 18   p lead of app";
+    let talks = " Talk to  t Task 18   p Lead of app";
     for (width, others) in [
-        (84, "   w waiting issues   r read issues"),
-        (83, "   w waiting issues"),
-        (68, "   w waiting issues"),
+        (84, "   w Waiting issues   r Read issues"),
+        (83, "   w Waiting issues"),
+        (68, "   w Waiting issues"),
         // The shorter one still fits.
-        (67, "   r read issues"),
+        (67, "   r Read issues"),
         (64, ""),
         (49, ""),
     ] {
         let shown = screen(&mut app, (width, 24));
         let row = shown.lines().last().unwrap().trim_end();
-        assert_eq!(row, format!("{talks}{others}   esc cancel"), "{width}");
+        assert_eq!(row, format!("{talks}{others}   esc Cancel"), "{width}");
     }
 
     // Another beginning than `talk` names only who follows it.
     let mut app = shop_board(Scheme::Plain, SIZE);
     set(&mut app, "talk_to_project = \"x r\"");
     type_keys(&mut app, "x");
-    assert_eq!(last_row(&mut app), " x  r lead of app   esc cancel");
+    assert_eq!(last_row(&mut app), " x  r Lead of app   esc Cancel");
 }
 
 #[test]
@@ -461,7 +463,7 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
     set(&mut app, "talk = []");
     app.press(Press::Do(KeyAction::Talk));
     let row = last_row(&mut app);
-    let expected = " talk to  task 18   lead of app   esc cancel";
+    let expected = " Talk to  Task 18   Lead of app   esc Cancel";
     assert_eq!(row, expected);
     let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
     let place = place.unwrap();
@@ -474,10 +476,10 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
 
     let talks = |app: &App| {
         let mut all = chosen_from(app);
-        all.retain(|(_, name)| name.starts_with("talk to"));
+        all.retain(|(_, name)| name.starts_with("Talk to"));
         all
     };
-    let entry = |key: &str, name: &str| (key.to_owned(), format!("talk to {name}"));
+    let entry = |key: &str, name: &str| (key.to_owned(), format!("Talk to {name}"));
     let anybody = |key| entry(key, "an agent or a lead");
     let expected = ["an agent or a lead", "task 18", "the lead of app"];
     assert_eq!(talks(&app), expected.map(|it| entry("", it)));

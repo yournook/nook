@@ -74,7 +74,7 @@ fn begin(terminal: &Terminal) {
     terminal.send(b"\t\t ");
     terminal.wait_for_text(LONG, "[x] Talk with the agent");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "other keys go to the agent");
+    terminal.wait_for_text(LONG, "Other keys go to the agent");
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
     fixture.release("end");
-    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+    terminal.wait_for_text(LONG, "✓ Ready  Every check passed");
 
     terminal.send(b"i");
 
@@ -101,9 +101,9 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     // before the second one is waited for.
     fs::remove_file(fixture.record("checked")).expect("the record is there");
     terminal.send(b"two\r");
-    terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
+    terminal.wait_for_text(LONG, "The gates run  Gate 1 of 1: test");
     fixture.release("checked");
-    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+    terminal.wait_for_text(LONG, "✓ Ready  Every check passed");
     let show = ["show", "nook/1:added"];
     assert_eq!(fixture.repo.git(&show).trim(), "two");
 }
@@ -160,12 +160,12 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
     fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
     terminal.wait_for_text(LONG, "first from ");
-    terminal.wait_for_text(LONG, "your turn, 1 file changed");
+    terminal.wait_for_text(LONG, "Your turn, 1 file changed");
 
     terminal.send(b"\x07q");
     terminal.wait_for_text(LONG, "The agent of task 1 is still there.");
     terminal.send(b"q");
-    terminal.wait_for_text(LONG, "enter open");
+    terminal.wait_for_text(LONG, "enter Open");
     assert_eq!(fixture.task(1).state, TaskState::Running);
     fixture.release("left");
     terminal.send(b"it");
@@ -228,7 +228,7 @@ fn each_change_of_the_agent_is_shown_without_a_key() {
     terminal.wait_for_text(LONG, "Nothing has changed yet.");
 
     fixture.release("write");
-    terminal.wait_for_text(LONG, "changes so far  2 files");
+    terminal.wait_for_text(LONG, "Changes so far  2 files");
     terminal.wait_for_text(LONG, "A added  +1 -0");
     terminal.wait_for_text(LONG, "+hello");
     terminal.wait_for_text(LONG, "A short  +1 -0");
@@ -248,7 +248,7 @@ fn each_change_of_the_agent_is_shown_without_a_key() {
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let shown = [
-            "changes so far  2 files",
+            "Changes so far  2 files",
             "A added  +2 -0",
             "D nook.toml  +0 -",
         ];
@@ -275,7 +275,7 @@ fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() 
     terminal.wait_for_text(LONG, "+small");
     terminal.wait_for_text(LONG, "Files that Git ignores are not shown.");
     let screen = terminal.screen_text();
-    assert!(screen.contains("changes so far  2 files"), "{screen}");
+    assert!(screen.contains("Changes so far  2 files"), "{screen}");
     assert!(
         !screen.contains("ignored") && !screen.contains("out/"),
         "{screen}"
@@ -298,11 +298,11 @@ fn after_the_agent_exits_or_is_finished_the_checks_and_the_result_are_shown() {
         } else {
             fixture.release("exit");
         }
-        terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
-        terminal.wait_for_text(LONG, "the conversation has ended");
+        terminal.wait_for_text(LONG, "The gates run  Gate 1 of 1: test");
+        terminal.wait_for_text(LONG, "The conversation has ended");
         assert_eq!(fixture.task(1).state, TaskState::Verifying);
         fixture.release("checked");
-        terminal.wait_for_text(LONG, "✓ ready");
+        terminal.wait_for_text(LONG, "✓ Ready");
         assert_eq!(fixture.task(1).state, TaskState::Passed);
     }
 }
@@ -323,8 +323,8 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
 
     // In its raw mode, only this ends a line.
     terminal.send(b"\x0a");
-    terminal.wait_for_text(LONG, "the conversation has ended");
-    terminal.wait_for_text(LONG, "! stopped");
+    terminal.wait_for_text(LONG, "The conversation has ended");
+    terminal.wait_for_text(LONG, "! Stopped");
     terminal.send(b"\x03\x03");
     terminal.wait_for_exit(LONG);
 

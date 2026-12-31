@@ -17,10 +17,11 @@ use super::{
 };
 use crate::issues::GITHUB;
 use crate::reader::{Results, Source};
+use crate::text::sentence;
 use crate::then;
 
 /// The heading of the reasons.
-pub(crate) const LOOK_AT: &str = "look at";
+pub(crate) const LOOK_AT: &str = "Look at";
 
 /// Why the task needs a person, as it is remembered once it was seen.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -92,18 +93,24 @@ fn whole(cause: &Cause, nth: usize) -> Option<Item> {
     let detail = cause.detail.as_ref()?;
     let is_long = detail.trim().contains('\n') || cause.describe().chars().count() > SHORT;
     let id = ItemId::Whole(cause.kind, nth);
-    is_long.then(|| Item::new(id, "the whole reason", Show::Text(detail.clone())))
+    is_long.then(|| {
+        Item::new(
+            id,
+            "The whole reason",
+            Show::Text(capital(cause.kind, detail)),
+        )
+    })
 }
 
 /// What the user does without a key, which can be too long for the rows of the buttons.
 pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
     let sentences = then::sentences(task).into_iter().enumerate();
     let items = sentences.map(|(at, does)| Item {
-        title: "to do yourself".to_owned(),
+        title: "To do yourself".to_owned(),
         ..Item::new(ItemId::Yourself(at), does.clone(), Show::Text(does))
     });
     let items: Vec<Item> = items.collect();
-    (!items.is_empty()).then(|| section("to do yourself", Tone::Waits, items))
+    (!items.is_empty()).then(|| section("To do yourself", Tone::Waits, items))
 }
 
 /// Which jobs or reviews on GitHub a cause of this `kind` is from.
@@ -127,6 +134,14 @@ fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
     }
 }
 
+/// A `text` about a cause of this `kind`, which can begin with the name of a check or a person.
+fn capital(kind: CauseKind, text: &str) -> String {
+    match kind {
+        CauseKind::CiFailed | CauseKind::ChangesRequested => text.to_owned(),
+        _ => sentence(text),
+    }
+}
+
 /// The reason for `cause`, which shows its `first` place, or else what was recorded.
 fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -> Item {
     let id = ItemId::Cause(cause.kind, nth);
@@ -134,28 +149,28 @@ fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -
         Item {
             id,
             about: Some(first.title.clone()),
-            note: Some(one_line(&cause.describe())),
+            note: Some(sentence(&one_line(&cause.describe()))),
             ..first
         }
     } else {
         let text = cause.detail.as_ref().unwrap_or(&cause.text);
         Item {
-            title: cause.text.clone(),
-            ..Item::new(id, "", Show::Text(text.clone()))
+            title: sentence(&cause.text),
+            ..Item::new(id, "", Show::Text(capital(cause.kind, text)))
         }
     };
-    item.text.clone_from(&cause.text);
+    item.text = sentence(&cause.text);
     if cause.kind == CauseKind::ChangesRequested
         && let Some(open) = &results.details.pull_request
     {
-        item.text = format!("the review on PR #{}", open.number);
+        item.text = format!("The review on PR #{}", open.number);
         item.about = None;
     }
     let detail = cause.detail.clone();
     let said = detail.as_deref().map(one_line);
     // Without a place, there is a line of its own for it.
     match item.about {
-        None if !item.is_pull_request => item.about = said,
+        None if !item.is_pull_request => item.about = said.map(|it| capital(cause.kind, &it)),
         _ => item.beside = said.unwrap_or_default(),
     }
     let from = on_github(&results.details, cause.kind);
@@ -172,7 +187,8 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
     let says = |title: String, text: String| (item(title, Show::Text(text)), false);
     match place {
         Place::Log { name, run, files } => {
-            let title = format!("log of {}", step_name(&one_line(name), run.unwrap_or(1)));
+            let log = format!("log of {}", step_name(&one_line(name), run.unwrap_or(1)));
+            let title = sentence(&log);
             let mut logs = details.logs.iter();
             if let Some(log) = logs.find(|log| files.first() == Some(&log.stdout)) {
                 let step = log.step.clone();
@@ -180,7 +196,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             }
             let files = files.iter().map(|file| one_line(&file.to_string_lossy()));
             let files = files.collect::<Vec<_>>().join("\n");
-            let text = format!("The {title} is in this file{on}:\n\n{files}");
+            let text = format!("The {log} is in this file{on}:\n\n{files}");
             says(title, text)
         }
         Place::File { path, .. } => (item(path.clone(), patch_of(details, path)), true),
@@ -190,19 +206,19 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             let note = report.and_then(|it| it.note.as_ref());
             let message = report.and_then(|it| it.last_message.as_ref());
             let (name, text) = match (note, message) {
-                (Some(note), _) => ("note of the agent", &note.text),
-                (None, Some(message)) => ("last message", &message.text),
+                (Some(note), _) => ("Note of the agent", &note.text),
+                (None, Some(message)) => ("Last message", &message.text),
                 (None, None) => {
                     let text = "The agent left no message.".to_owned();
-                    return says(step_name("last message", *run), text);
+                    return says(step_name("Last message", *run), text);
                 }
             };
             let title = step_name(name, *run);
             (item(title, Show::Text(text.clone())), true)
         }
         Place::Diff => {
-            let title = "what the task changed".to_owned();
-            says(title, "Each file is under changes in the list.".to_owned())
+            let title = "What the task changed".to_owned();
+            says(title, "Each file is under Changes in the list.".to_owned())
         }
         Place::Page { url } => {
             let open = details.pull_request.as_ref();
@@ -213,7 +229,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
                 }
             }
             let text = format!("It is on this page:\n\n{}", one_line(url));
-            let (item, is_shown) = says("page of the check".to_owned(), text);
+            let (item, is_shown) = says("Page of the check".to_owned(), text);
             // How to open it is said where the keys in use are known.
             let page = url.starts_with(GITHUB).then(|| url.clone());
             (Item { page, ..item }, is_shown)
@@ -221,7 +237,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
         Place::Worktree { path } => {
             let path = one_line(&path.to_string_lossy());
             let text = format!("The worktree is in this directory{on}:\n\n{path}");
-            says("worktree".to_owned(), text)
+            says("Worktree".to_owned(), text)
         }
     }
 }

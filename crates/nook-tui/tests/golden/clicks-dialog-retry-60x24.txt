@@ -27,13 +27,13 @@ a click: row 19 ┃│ Still open, to keep what you wrote. esc closes it.   │�
   wheel: 
 b click: form None
   wheel: 
-c click: cursor (0, 0); row 17 ┃│ agent    claude   codex   tests                      │┃ [┃│agent claude │┃]; row 20 ┃│  enter retry   esc cancel   ← → another agent  tab … │┃ [┃│ enter retry esc│┃]
+c click: cursor (0, 0); row 17 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent claude │┃]; row 20 ┃│  enter Retry   esc Cancel   ← → Another agent  tab … │┃ [┃│ enter Retry esc│┃]
   wheel: 
-d click: cursor (0, 0); row 17 ┃│ agent    claude   codex   tests                      │┃ [┃│agent codex │┃]; row 20 ┃│  enter retry   esc cancel   ← → another agent  tab … │┃ [┃│ enter retry esc│┃]
-  wheel: row 17 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
-e click: cursor (0, 0); row 17 ┃│ agent    claude   codex   tests                      │┃ [┃│agent tests │┃]; row 20 ┃│  enter retry   esc cancel   ← → another agent  tab … │┃ [┃│ enter retry esc│┃]
-  wheel: row 17 ┃│ agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
+d click: cursor (0, 0); row 17 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent codex │┃]; row 20 ┃│  enter Retry   esc Cancel   ← → Another agent  tab … │┃ [┃│ enter Retry esc│┃]
+  wheel: row 17 ┃│ Agent    claude   codex   tests                      │┃ [┃│ claude  codex │┃]
+e click: cursor (0, 0); row 17 ┃│ Agent    claude   codex   tests                      │┃ [┃│Agent tests │┃]; row 20 ┃│  enter Retry   esc Cancel   ← → Another agent  tab … │┃ [┃│ enter Retry esc│┃]
+  wheel: row 17 ┃│ Agent    claude   codex   tests                      │┃ [┃│ claude  tests │┃]
 f click: asks for ["Do"]; cursor (0, 0); row 20 ┃│ Asking the daemon…                                   │┃ [┃│Asking the daemon…│┃]
   wheel: 
 g click: form None
-  wheel: row 20 ┃│  enter retry   esc cancel   ctrl+j new line  tab ne… │┃ [┃│ enter retry esccancel│┃]
+  wheel: row 20 ┃│  enter Retry   esc Cancel   ctrl+j New line  tab Ne… │┃ [┃│ enter Retry escCancel│┃]

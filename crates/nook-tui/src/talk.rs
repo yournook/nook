@@ -50,7 +50,7 @@ const WHEEL_ROWS: usize = 3;
 pub(crate) const COPIES_WITHIN: Duration = Duration::from_secs(1);
 
 /// What `f` does: what ends, and what follows. The same happens when the agent exits.
-pub(crate) const END: &str = "end talk, run gates";
+pub(crate) const END: &str = "End talk, run gates";
 
 /// The conversations that the user marked as decided, each with the task and the
 /// time at which its agent started.
@@ -146,9 +146,9 @@ pub(crate) fn is_possible(overview: &Task) -> bool {
 /// A small button that opens the conversation of the task or starts one.
 pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     let name = if overview.has_open_talk() {
-        "go on talking"
+        "Go on talking"
     } else {
-        "talk"
+        "Talk"
     };
     is_possible(overview).then(|| Button::of(keys, KeyAction::Talk, name))
 }
@@ -156,7 +156,7 @@ pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
 /// The small button on the board, where the key asks who to talk to. So it is there for each task, and
 /// without one.
 pub(crate) fn on_the_board(keys: &Keys) -> Button {
-    Button::of(keys, KeyAction::Talk, "talk…")
+    Button::of(keys, KeyAction::Talk, "Talk…")
 }
 
 /// The `button` of a task as the board has it.

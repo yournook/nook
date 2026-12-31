@@ -223,10 +223,10 @@ fn operations_are_read_in_pieces_and_a_line_only_once_it_is_whole() {
         rows
     };
 
-    assert_eq!(read(), piece(false, "  command   one\n"));
+    assert_eq!(read(), piece(false, "  Command   one\n"));
     assert_eq!(read(), piece(false, ""));
     files.lock().unwrap().operations += end;
-    assert_eq!(read(), piece(false, "  command   two\n"));
+    assert_eq!(read(), piece(false, "  Command   two\n"));
     assert_eq!(read(), piece(false, ""));
 }
 
@@ -312,7 +312,7 @@ fn approval_after(change: fn(&mut Files)) -> String {
     app.read(next(&told));
     let seen = screen(&mut app, size);
     assert!(
-        seen.contains("protected file changed  tests/login.rs"),
+        seen.contains("Protected file changed  tests/login.rs"),
         "{seen}"
     );
 
@@ -339,7 +339,7 @@ fn an_approval_shows_no_newer_reasons_before_the_task_has_an_event() {
     });
 
     assert!(
-        shown.contains("protected file changed  tests/login.rs"),
+        shown.contains("Protected file changed  tests/login.rs"),
         "{shown}"
     );
 }
@@ -349,7 +349,7 @@ fn an_approval_keeps_its_reasons_when_the_daemon_refuses_to_read_again() {
     let shown = approval_after(|files| files.refuses = Some(|_| true));
 
     assert!(
-        shown.contains("protected file changed  tests/login.rs"),
+        shown.contains("Protected file changed  tests/login.rs"),
         "{shown}"
     );
     assert!(!shown.contains("could not be read"), "{shown}");
@@ -718,7 +718,7 @@ fn the_operations_of_an_agent_that_works_are_counted_and_read_again_as_they_come
         _ => (second, first),
     };
     assert_eq!(counted(count), (5, false));
-    assert_eq!(text(row), Ok("  command   more\n".to_owned()));
+    assert_eq!(text(row), Ok("  Command   more\n".to_owned()));
 
     drop(want);
     thread.join().unwrap();

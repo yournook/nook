@@ -26,4 +26,4 @@ aa........................................................aa
 a click: form None
   wheel: 
 b click: form None
-  wheel: row 22 ┗│  esc close                                           │┛ [┗│escclose│┛]
+  wheel: row 22 ┗│  esc Close                                           │┛ [┗│escClose│┛]

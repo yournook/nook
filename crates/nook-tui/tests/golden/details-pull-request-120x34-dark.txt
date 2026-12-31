@@ -1,19 +1,19 @@
- app  ? help                                                                                 3 need you  3 of 4 running
+ app  ? Help                                                                                 3 need you  3 of 4 running
                      │
-  Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
-▌ 1 ┃ ✓ ready  PR #40 ▸ waits for GitHub                                                            tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃  ┃
-    ┃│ asked                                      │ │ Task number 11                                              │┃  ┃
+  Pr┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ▸ PR                                                     It cannot be merged yet ┃──
+▌ 1 ┃ ✓ Ready  PR #40 ▸ waits for GitHub                                                            tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃  ┃
+    ┃│ Asked                                      │ │ Task number 11                                              │┃  ┃
     ┃│   Task number 11                    claude │ │                                                             │┃━━┛
-    ┃│ pull request                               │ │ GitHub was not asked yet                                    │┃
+    ┃│ Pull request                               │ │ GitHub was not asked yet                                    │┃
     ┃│ ▸ #40 Task number 11                       │ │                                                             │┃ ─╮
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃  │
-    ┃│   ccccccc Use the new logger               │ │ pushed  c0de                                                │┃  │
-    ┃│ changes  1 file                            │ │                                                             │┃──╯
+    ┃│ Commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃  │
+    ┃│   ccccccc Use the new logger               │ │ Pushed  c0de                                                │┃  │
+    ┃│ Changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  m Merge, not yet    i Talk to the agent                                                                     ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
+    ┃  space More   q Close   tab Next   X Close PR   t Resume   O GitHub   o Task   D Drop               j k Move ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 xgggxyiyhhhhyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzazaaaazaaazxtxttxtxtttttttx
 .....................b..................................................................................................

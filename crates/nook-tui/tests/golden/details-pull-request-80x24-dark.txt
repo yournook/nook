@@ -1,17 +1,17 @@
- app  ? help                                         3 need you  3 of 4 running
- ┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                   it cannot be merged yet ┃
- ┃ ✓ ready  PR #40 ▸ waits for GitHub                          tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         3 need you  3 of 4 running
+ ┏━ ✓  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ▸ PR                   It cannot be merged yet ┃
+ ┃ ✓ Ready  PR #40 ▸ waits for GitHub                          tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Task number 11                                                  claude │┃
- ┃│ pull request                                                             │┃
+ ┃│ Pull request                                                             │┃
  ┃│ ▸ #40 Task number 11                                                     │┃
- ┃│ commits  1                                                               │┃
+ ┃│ Commits  1                                                               │┃
  ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
+ ┃│ Changes  1 file                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
- ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Task number 11                                                           │┃
  ┃│                                                                          │┃
  ┃│ GitHub was not asked yet                                                 │┃
@@ -19,9 +19,9 @@
  ┃│ https://github.com/yournook/app/pull/40                                  │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
+ ┃  space More   q Close   tab Next   i Talk   m No merge   X Close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 obbbopdpccccpoooooooooooooooooooooooooooooooooooooooqaqaaaaqaaaqomommomommmmmmmo
 .jj.k..kkkk.kkkkkk.kk.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.hhhh.hh.h.hh.jsusjstsjj.

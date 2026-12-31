@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮1… 50m
-  ? 14│ Claude Code                                     updated 12m ago │    1h
-  ? 12│ › ● default  5h    5% 3h41m     week ! 85% 1d8h                 │    2h
+  ? 14│ Claude Code                                     Updated 12m ago │    1h
+  ? 12│ › ● default  5h    5% 3h41m     Week ! 85% 1d8h                 │    2h
   ✗ 17│       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │   25m
-  ! 15│       week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00         │    1h
- Worki│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │
-  ⠋ 22│       credits          off                                      │    0s
+  ! 15│       Week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00         │    1h
+ Worki│       Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │
+  ⠋ 22│       Credits          Off                                      │    0s
   ⠋ 21│                                                                 │   21m
-  ⠋ 20│     last try failed 0s ago                                      │    8m
+  ⠋ 20│     Last try failed 0s ago                                      │    8m
   ⠋ 19│     Claude Code did not answer within 120s.                     │    1m
- Queue│     + add an account                                            │
+ Queue│     + Add an account                                            │
   · 23│                                                                 │    1m
  Ready│ New tasks use default.                                          │
   ✓ 11│                                                                 │    5h
   ✓ 10│                                                                 │    1d
-      │  r ask again   esc close                                        │
+      │  r Ask again   esc Close                                        │
       ╰─────────────────────────────────────────────────────────────────╯
 
 
 
-  space more   enter open   a approve   r reject   i talk…   claude  ! 85% 1d8h
+  space More   enter Open   a Approve   r Reject   i Talk…   claude  ! 85% 1d8h
 --- looks
 opppoqAqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 .wwwww.www.f....................................................................

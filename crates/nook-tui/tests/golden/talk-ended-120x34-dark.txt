@@ -1,9 +1,9 @@
- app  ? help                                                                                 5 need you  5 of 4 running
+ app  ? Help                                                                                 5 need you  5 of 4 running
                      │
-  Pr┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ ⠋ the gates run  gate 2 of 4: lint                                                                           ┃ ─╮
-▌   ┃╭─ the conversation has ended ──────────────────────────╮ ╭─ changes  3 files ───────────────────────────────╮┃… │
+  Pr┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 4s ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ⠋ Gates ─ · You ─ · PR                                             Next: you, if anything is found ┃──
+▌ 1 ┃ ⠋ The gates run  Gate 2 of 4: lint                                                                           ┃ ─╮
+▌   ┃╭─ The conversation has ended ──────────────────────────╮ ╭─ Changes  3 files ───────────────────────────────╮┃… │
     ┃│> Keep the limit at 5 attempts, as the spec says.      │ │ M docs/spec/auth.md  +2 -0                       │┃  │
     ┃│                                                       │ │ @@ -41,3 +41,5 @@                                │┃──╯
     ┃│● Done. The limit is 5, as the spec says. I restored   │ │  ## Failed logins                                │┃
@@ -28,10 +28,10 @@
     ┃│                                                       │ │ A tests/legacy_login.rs  +9 -0                   │┃
     ┃╰───────────────────────────────────────────────────────╯ ╰───────────────────────────────────── 1-19 of 31 ─╯┃
     ┃                                                                                                              ┃
-    ┃  space more   q back   d terminal   s stop                                            j k scroll the changes ┃
+    ┃  space More   q Back   d terminal   s Stop                                            j k Scroll the changes ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 CgggCDiDhhhhDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEaEaaaaEaaaECyCyyCyCyyyyyyyC
 .....................b..................................................................................................

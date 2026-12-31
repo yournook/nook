@@ -1,27 +1,27 @@
- app  ? help                     5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never co… ━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ✓ PR           m merges it ┃
- ┃ ✓ ready  PR #40 ✓ ready to merge        tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                   │┃
+ app  ? Help                     5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never co… ━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ✓ PR           m merges it ┃
+ ┃ ✓ Ready  PR #40 ✓ ready to merge        tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                   │┃
  ┃│   #47 Delete accounts that were never confi…  claude │┃
- ┃│ pull request                                         │┃
+ ┃│ Pull request                                         │┃
  ┃│ ▸ #40 Delete accounts never confirmed                │┃
  ┃╭─ Merge the pull request of task 12? ───────────── ✕ ─╮┃
  ┃│ Asking GitHub…                                       │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter merge   esc cancel                            │┃
+ ┃│  enter Merge   esc Cancel                            │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃│ ✓ ready to merge, nook/12 into main, 1 commit        │┃
- ┃│ closes issue #47                                     │┃
+ ┃│ ✓ Ready to merge, nook/12 into main, 1 commit        │┃
+ ┃│ Closes issue #47                                     │┃
  ┃│                                                      │┃
- ┃│ checks on GitHub  none                               │┃
+ ┃│ Checks on GitHub  None                               │┃
  ┃╰─────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                        ┃
- ┃  space more   q close   tab next   m merge   i talk    ┃
+ ┃  space More   q Close   tab Next   m Merge   i Talk    ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
+  space More   enter Open   m Merge   i Talk…   n New
 --- looks
 pbbbpqdqccccqpppppppppppppppppppraraaaaraaarpmpmmpmpmmmmmmmp
 .ii.j..jjjjjj.jjjjjjjj.jjjjj.jjj.ii.gggg.gg.g.gg.iuwuiuvuii.

@@ -1,27 +1,27 @@
- shop group of 2  ? help                             8 need you  5 of 8 running
+ shop group of 2  ? Help                             8 need you  5 of 8 running
  Needs you 8
  ▌? 18 · app ─ #52 Add rate limiting to … Specs are approved by humans +4   12m
   ? 16 · app  Regenerate the API client … lint: passed before, exit code 1… 50m
-  ? 14 · app ─ #55 Fix the crash when th… the task changed nothing           1h
-  ? 12 · app ─ #47 Delete accounts never… high risk: deletes data            2h
-  ?  1 · api  Task number 1               the task changed nothing          10m
+  ? 14 · app ─ #55 Fix the crash when th… The task changed nothing           1h
+  ? 12 · app ─ #47 Delete accounts never… High risk: deletes data            2h
+  ?  1 · api  Task number 1               The task changed nothing          10m
   ✗ 17 · app ─ #49 Export the customer l… test: exit code 101               25m
   ✗  2 · api  Task number 2               test: exit code 101                5m
   ! 15 · app  Move image uploads to a ba… agent: exit code 1                 1h
  Working 5
-  ⠋ 22 · app  Show unread messages in th… setup                              0s
-  ⠋ 21 · app  Rework the settings page    the agent works                   21m
-  ⠋ 20 · app  Sort the search results by… the agent works                    8m
-  ⠋ 19 · app  Replace the hand-written d… gate 2 of 4: lint                  1m
-  ⠋  3 · api  Task number 3               the agent works                   20s
+  ⠋ 22 · app  Show unread messages in th… Setup                              0s
+  ⠋ 21 · app  Rework the settings page    The agent works                   21m
+  ⠋ 20 · app  Sort the search results by… The agent works                    8m
+  ⠋ 19 · app  Replace the hand-written d… Gate 2 of 4: lint                  1m
+  ⠋  3 · api  Task number 3               The agent works                   20s
  Queued 1
-  · 23 · app  Update the changelog for 0… waits for a slot                   1m
+  · 23 · app  Update the changelog for 0… Waits for a slot                   1m
  Ready 3
-  ✓ 11 · app  Use the new logger in the … every check passed                 5h
-  ✓ 10 · app  Remove the unused feature … every check passed                 1d
-  ✓  4 · api  Task number 4               all checks passed                  1h
+  ✓ 11 · app  Use the new logger in the … Every check passed                 5h
+  ✓ 10 · app  Remove the unused feature … Every check passed                 1d
+  ✓  4 · api  Task number 4               All checks passed                  1h
 
- talk to  t task 18   p lead of app   esc cancel
+ Talk to  t Task 18   p Lead of app   esc Cancel
 --- looks
 lmmmmlffffflfflflnvnnnnnnlllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
 .ttttt.ttt.d....................................................................

@@ -1,9 +1,9 @@
- app  ? help                                                                          nothing needs you  1 of 4 running
+ app  ? Help                                                                          Nothing needs you  1 of 4 running
                      │
-  Pr┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 8m ━ ? ━ ✕ ━┓ 0
-    ┃ ⠋ agent ─ · gates ─ · you ─ · PR                                                             next: the gates ┃──
-▌ 1 ┃ ? undecided  your turn                                                               ctrl+g a it is decided  ┃
-▌   ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ changes so far ─────────────────────────────────╮┃
+  Pr┏━ ⠋  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 3 · 8m ━ ? ━ ✕ ━┓ 0
+    ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                                                             Next: the gates ┃──
+▌ 1 ┃ ? Undecided  Your turn                                                               ctrl+g a It is decided  ┃
+▌   ┃┏━ The terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━┓ ╭─ Changes so far ─────────────────────────────────╮┃
     ┃┃red bright orange exact                                ┃ │ Reading the changes…                             │┃
     ┃┃bold dim italic under reversed                         ┃ │                                                  │┃
     ┃┃    検索結果, 한국어 and ｶﾞ                            ┃ │                                                  │┃
@@ -28,10 +28,10 @@
     ┃┃                                                       ┃ │                                                  │┃
     ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰──────────────────────────────────────────────────╯┃
     ┃                                                                                                              ┃
-    ┃  ctrl+g stop typing   type /exit end talk, run gates                              other keys go to the agent ┃
+    ┃  ctrl+g Stop typing   type /exit End talk, run gates                              Other keys go to the agent ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 wfffwxhxggggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwqqqqqqqwqqqqqwqqqwwqwqqwqwqqqqqqqw
 .....................b..................................................................................................

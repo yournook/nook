@@ -168,7 +168,7 @@ fn branch_asked_for(app: &mut App) -> Option<String> {
 #[test]
 fn a_branch_named_after_the_title_is_shown_and_left_to_the_daemon_to_be_free() {
     let mut app = from_the_issue("accents");
-    shows(&mut app, "branch     search-ignores-accents ");
+    shows(&mut app, "Branch     search-ignores-accents ");
     assert_eq!(branch_asked_for(&mut app), None);
 
     // Also for a conversation.
@@ -209,7 +209,7 @@ fn a_branch_from_a_title_goes_with_its_issue_and_one_that_the_user_typed_stays()
     clear_branch(&mut app);
     type_keys(&mut app, "mine");
     choose_another(&mut app, "receipt");
-    shows(&mut app, "branch     mine ");
+    shows(&mut app, "Branch     mine ");
     assert_eq!(branch_asked_for(&mut app).as_deref(), Some("mine"));
 }
 
@@ -268,7 +268,7 @@ fn an_issue_is_found_by_its_number_its_title_and_its_label() {
         assert_eq!(picker.chosen().map(|it| it.number), found.first().copied());
         shows(
             &mut app,
-            found.first().map_or("No open issue matches.", |_| "next"),
+            found.first().map_or("No open issue matches.", |_| "Next"),
         );
     }
 }
@@ -428,8 +428,8 @@ fn a_click_outside_keeps_a_text_that_is_not_on_the_screen() {
 fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
     let mut app = picking(Ok(issues()));
     type_keys(&mut app, "rate limit");
-    shows(&mut app, "task 2");
-    shows(&mut app, "open its task");
+    shows(&mut app, "Task 2");
+    shows(&mut app, "Open its task");
     press(&mut app, KeyCode::Enter);
     assert!(app.form.is_none());
     let open = app.details.as_ref().map(|details| details.task);
@@ -591,10 +591,10 @@ fn what_was_asked_is_shown_from_every_screen() {
     ];
     for mut app in apps {
         for line in [
-            "asked  from GitHub",
+            "Asked  from GitHub",
             "#52 Login has no rate limit",
             "https://github.com/yournook/app/issues/52",
-            "│ the prompt",
+            "│ The prompt",
             "Keep it short.",
         ] {
             shows(&mut app, line);

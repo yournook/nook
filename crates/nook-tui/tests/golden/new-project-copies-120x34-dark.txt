@@ -1,18 +1,18 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮
   Projects           ││ ~/shop/api/nook.toml                                                     │                   2
-                     ││ Nook recognized Go and JavaScript or TypeScript, from the files in the   │────────────────────
+                     ││ nook recognized Go and JavaScript or TypeScript, from the files in the   │────────────────────
 ▌ 1 app              ││ top directory only.                                                      │─────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ [ ] rust  [x] go  [ ] ruby  [ ] python  [x] javascript                   │ new logger in the… │
                      ││                                                                          │heck passed         │
- ●2 api              ││ # How nook works on this project. It reads the file from the default     │✓gates -you ·PR ────╯
+ ●2 api              ││ # How nook works on this project. It reads the file from the default     │✓Gates -You ·PR ────╯
     ?2  ▸1  ✓1       ││ branch, so commit it.                                                    │
                      ││                                                                          │─────────────── 1d ─╮
   3 website          ││ [[agent]]                                                                │the unused feature… │
     ✓1               ││ name = "main"                                                            │heck passed         │
-                     ││ kind = "claude-code"                                                     │✓gates -you ·PR ────╯
+                     ││ kind = "claude-code"                                                     │✓Gates -You ·PR ────╯
   4 docs             ││ model = "opus"                                                           │
-    no open tasks    ││                                                                          │
+    No open tasks    ││                                                                          │
                      ││ [[gate]]                                                                 │
                      ││ name = "go-test"                                                         │
                      ││ command = "scripts/test-go.sh --all"                                     │
@@ -29,9 +29,9 @@
                      ││ Git does not have .env. The worktree of each task gets a copy, which the │
                      ││ agent can read.                                                          │
                      ││                                                                          │
-                     ││  enter create   n no file   esc cancel   ← → space  choose kinds         │
-  + add a project    │╰────────────────────────────────────────────────────────── ↑ 0  ↓ 4 more ─╯
-  enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
+                     ││  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
+  + Add a project    │╰────────────────────────────────────────────────────────── ↑ 0  ↓ 4 more ─╯
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back   b Hide
 --- looks
 stttsuzuuuuuussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssswpwppppwpppwskskkskskkkkkkks
 .....................xggshhhhhhshhhhhhhhhsggggggggggggggggggggggggggggggggggggggggggggggggggguvugg......................

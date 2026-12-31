@@ -1,14 +1,14 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
-  ? 16│ Claude Code                                      updated 0s ago │1… 50m
-  ? 14│    default   ! limit until 11:41  week   61% 1d8h               │    1h
-  ? 12│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │    2h
-  ✗ 17│     + add an account                                            │   25m
+  ? 16│ Claude Code                                      Updated 0s ago │1… 50m
+  ? 14│    default   ! Limit until 11:41  Week   61% 1d8h               │    1h
+  ? 12│ › ● work     5h    5% 3h41m     Week   49% 1d8h                 │    2h
+  ✗ 17│     + Add an account                                            │   25m
   ! 15│                                                                 │    1h
- Worki│ Codex                                            updated 0s ago │
-  ⠋ 22│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    0s
-  ⠋ 21│     + add an account                                            │   21m
+ Worki│ Codex                                            Updated 0s ago │
+  ⠋ 22│   ● default  5h   30% 2h10m     Week   12% 4d3h                 │    0s
+  ⠋ 21│     + Add an account                                            │   21m
   ⠋ 20│                                                                 │    8m
   ⠋ 19│ New tasks use work.                                             │    1m
  Queue│ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │
@@ -17,11 +17,11 @@
   ✓ 11│ there through claude-of-work, which may choose the login        │    5h
   ✓ 10│ itself.                                                         │    1d
       │                                                                 │
-      │  e rename   D remove   r ask again   esc close                  │
-      ╰──────────────────────────────────── a larger window shows more ─╯
+      │  e Rename   D Remove   r Ask again   esc Close                  │
+      ╰──────────────────────────────────── A larger window shows more ─╯
 
 
-  space more   enter open   a approve   r reject          claude work  49% 1d8h
+  space More   enter Open   a Approve   r Reject          claude work  49% 1d8h
 --- looks
 nooonpxppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrmrmmmmrmmmrnhnhhnhnhhhhhhhn
 .uuuuu.uuu.f....................................................................

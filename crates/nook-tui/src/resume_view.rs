@@ -87,7 +87,7 @@ impl Drawn<'_> {
         }
         let mut says = self.before_the_end(stop);
         if self.overview.next_start().is_some() {
-            says += " Nook resumes it by itself after that.";
+            says += " nook resumes it by itself after that.";
         }
         (says, self.theme.bold(Hue::Yellow))
     }
@@ -253,7 +253,7 @@ pub(crate) fn agent(form: &Form, ui: &mut Ui<'_>, mut area: Rect) {
         _ => ("…", ""),
     };
     let (text, dim) = (ui.theme().fg(Hue::Text), ui.theme().fg(Hue::Dim));
-    ui.put(area, "agent", dim);
+    ui.put(area, "Agent", dim);
     area.take_left(VALUE_AT);
     ui.put_next(&mut area, name, text);
     ui.put(area, about, dim);

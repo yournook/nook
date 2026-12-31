@@ -1,37 +1,37 @@
- app  ? help                                                                                 4 need you  3 of 4 running
+ app  ? Help                                                                                 4 need you  3 of 4 running
                      │
-  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃  │
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 25m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
+▌ 1 ┃ ✗ Failed  test: exit code 101                                                                 tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of lint, standard output ──────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ A gate did not pass: test: exit code 101                    │┃  │
     ┃│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                          │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ a gate did not pass  test: exit code 101 │ │                                                             │┃
-    ┃│   log of lint                              │ │                                                             │┃
-    ┃│   log of test                              │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ A gate did not pass  test: exit code 101 │ │                                                             │┃
+    ┃│   Log of lint                              │ │                                                             │┃
+    ┃│   Log of test                              │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
     ┃│   ✗ test  exit code 101               2.3s │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃
-    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  f Fix ────────────────────────────────╯┃
+    ┃  Then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   c Recheck   e stderr   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  + Add a project    │
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................

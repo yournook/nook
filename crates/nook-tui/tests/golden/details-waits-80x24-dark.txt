@@ -1,27 +1,27 @@
- app  ? help                                         4 need you  4 of 4 running
- ┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓
- ┃ ? agent ─ · gates ─ · you ─ · PR                                           ┃
- ┃ ? waits for you  quiet 4m                                   tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         4 need you  4 of 4 running
+ ┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 10m ━ ? ━ ✕ ━┓
+ ┃ ? Agent ─ · Gates ─ · You ─ · PR                                           ┃
+ ┃ ? Waits for you  Quiet 4m                                   tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Task number 21                                                  claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the agent waits for your answer                                        │┃
- ┃│ more                                                                     │┃
- ┃│   logs                                                                   │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ The agent waits for your answer                                        │┃
+ ┃│ More                                                                     │┃
+ ┃│   Logs                                                                   │┃
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ the agent waits for your answer ────────────────────────────────────────╮┃
- ┃│ the agent waits for your answer                                          │┃
+ ┃╭─ The agent waits for your answer ────────────────────────────────────────╮┃
+ ┃│ The agent waits for your answer                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  i go on talking ───────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  i Go on talking ───────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  i go on talking   space more   q close   tab next   s stop          ┃
+ ┃  Then  i Go on talking   space More   q Close   tab Next   s Stop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .qq.r.rr.r..rrrr.rrrrrr.rr.qqqqqqqqqqqqqqqqqqqqqqqqqqq.gggg.gg.g.ggg.qouoqopoqq.

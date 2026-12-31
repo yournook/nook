@@ -13,16 +13,16 @@ use crate::app::{App, Bottom};
 use crate::asked::all_lines;
 use crate::asker::{Ask, Got, Then};
 use crate::doc::{Doc, LineKind, Pager};
-use crate::form::sentence;
 use crate::input::{LETTER_HINT, WHEEL_ROWS};
 use crate::machine::{Machine, ProjectKey};
 use crate::space::Space;
+use crate::text::sentence;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use similar::{ChangeTag, TextDiff};
 
 /// What is said about the keys of the sync while Nook does not read the issues.
-const IS_OFF: &str = "Nook does not read the issues of this project. \
+const IS_OFF: &str = "nook does not read the issues of this project. \
                       sync = true in [github.issues] turns it on.";
 
 /// What an answer about the sync is for. `ask` is the number of the request.

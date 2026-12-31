@@ -1,10 +1,10 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
   ╭─ Add a project ────────────────────────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or write its path.           │h
 ▌ │                                                                          │h
-  │ find                                                                     │m
+  │ Find                                                                     │m
  ●│                                                                          │h
   │ The branch nook/11 cannot be pushed, because the repository has no remo… │
   │ A path begins with / or ~.                                               │s
@@ -16,12 +16,12 @@
   │                                                                          │
   │                                                                          │h
   │                                                                          │d
-  │  esc cancel   ↑ ↓  choose                                                │
+  │  esc Cancel   ↑ ↓  Choose                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 ijjjikpkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmififfififffffffi
 iiiiiiiiiiiiiiiiiiiiio..........................................................

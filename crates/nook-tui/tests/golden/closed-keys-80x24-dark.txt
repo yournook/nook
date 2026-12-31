@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ Closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ Their worktrees are gone. A dropped task can run again from its branch.    ┃
  ┃                                                                            ┃
- ┃ ▌- 9  Try another HTML sanitizer      dropped  superseded by task 18    1d ┃
- ┃  - 8  Cache the rendered Markdown     dropped  measured it, not worth … 2d ┃
- ┃  - 7  Add a health check for the wor… cleaned  removed the worktree an… 3d ┃
+ ┃ ▌- 9  Try another HTML sanitizer      Dropped  superseded by task 18    1d ┃
+ ┃  - 8  Cache the rendered Markdown     Dropped  measured it, not worth … 2d ┃
+ ┃  - 7  Add a health check for the wor… Cleaned  Removed the worktree an… 3d ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
-╭─ what you can do here ───────────────────────────────────────────────────╮  ┃
-│ task 9                              go                                   │  ┃
-│  enter     open                      q         back to the board         │  ┃
-│  t         resume the conversation   n         new task                  │  ┃
-│  T         retry in a new one        /         find a task               │  ┃
-│  o         what was asked            :         type a command            │  ┃
-│ move                                 ?         what it all means         │  ┃
-│  j k       task                      ctrl+c x2 leave nook                │  ┃
-│  gg G      first, last task                                              │  ┃
-│  ctrl+d/u  by half of the list                                           │  ┃
+╭─ What you can do here ───────────────────────────────────────────────────╮  ┃
+│ Task 9                              Go                                   │  ┃
+│  enter     Open                      q         Back to the board         │  ┃
+│  t         Resume the conversation   n         New task                  │  ┃
+│  T         Retry in a new one        /         Find a task               │  ┃
+│  o         What was asked            :         Type a command            │  ┃
+│ Move                                 ?         What it all means         │  ┃
+│  j k       Task                      ctrl+c x2 Leave nook                │  ┃
+│  gg G      First, last task                                              │  ┃
+│  ctrl+d/u  By half of the list                                           │  ┃
 │                                                                          │  ┃
-│  press a key, or ↑ ↓ and enter    esc  close                             │d ┃
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │d ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanlklkklklkkkkkkkl
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeptpepqpee.

@@ -25,11 +25,11 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how merge commit │┃]
-  wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  merge commit │┃]
-c click: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how rebase │┃]
-  wheel: row 15 ┃│ how      squash   merge commit   rebase              │┃ [┃│how squash  rebase │┃]
+b click: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How merge commit │┃]
+  wheel: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How squash  merge commit │┃]
+c click: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How rebase │┃]
+  wheel: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How squash  rebase │┃]
 d click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
   wheel: 
 e click: form None; selects Some(Text)
-  wheel: row 18 ┃│  enter merge   esc cancel   ← → another way          │┃ [┃│ enter merge esccancel│┃]
+  wheel: row 18 ┃│  enter Merge   esc Cancel   ← → Another way          │┃ [┃│ enter Merge escCancel│┃]

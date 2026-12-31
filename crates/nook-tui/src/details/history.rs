@@ -26,8 +26,8 @@ pub(super) fn section(stops: u32) -> Option<Section> {
         _ => format!("{stops} times"),
     };
     let show = Show::Read(Source::History);
-    let item = Item::new(ItemId::History, "every stop and start", show);
-    let title = format!("history  stopped {times}");
+    let item = Item::new(ItemId::History, "Every stop and start", show);
+    let title = format!("History  stopped {times}");
     Some(super::section(&title, Tone::Busy, vec![item]))
 }
 

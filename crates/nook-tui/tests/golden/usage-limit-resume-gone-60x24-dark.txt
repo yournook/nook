@@ -17,10 +17,10 @@
   │                                                      │
   │                                                      │
   │                                                      │
-  │ agent    claude   codex   tests                      │
+  │ Agent    claude   codex   tests                      │
   │                                                      │
   │                                                      │
-  │  enter retry   esc cancel   ctrl+j new line  tab ne… │
+  │  enter Retry   esc Cancel   ctrl+j New line  tab Ne… │
   ╰──────────────────────────────────────────────────────╯m
 --- looks
 ghaagbbbbbgbbbbgbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg

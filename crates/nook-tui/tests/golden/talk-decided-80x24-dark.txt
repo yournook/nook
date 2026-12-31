@@ -1,8 +1,8 @@
- app  ? help                                         5 need you  5 of 4 running
- ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ✓ decided  3 files changed                          f end talk, run gates  ┃
- ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
+ app  ? Help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ✓ Decided  3 files changed                          f End talk, run gates  ┃
+ ┃╭─ The terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
  ┃│                                                                          │┃
  ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   i type   f end talk, run gates   q back   d changes          ┃
+ ┃  space More   i Type   f End talk, run gates   q Back   d changes          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqmqmmqmqmmmmmmmq
 .oo.p..ppp.pppp.pppppppp.pp.ppp.ppppp.pppppp.oo.kkkk.kk.k.kkk.k.k.kk.ouwuouvuoo.

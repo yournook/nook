@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                             f gives the review to the agent ┃──
-▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ changes were requested on the pull request: by mika         │┃  │
+  Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR                                             f gives the review to the agent ┃──
+▌ 1 ┃ ? Undecided  PR #40 changes requested                                                         tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃… │
+    ┃│ Asked  from GitHub                         │ │ Changes were requested on the pull request: by mika         │┃  │
     ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ changes requested, nook/12 into main, 1 commit              │┃
-    ┃│ ▸ the review on PR #40  by mika            │ │ closes issue #47                                            │┃ ─╮
-    ┃│ gates                                      │ │                                                             │┃… │
-    ┃│   ✓ test                              2.3s │ │ checks on GitHub  ✓ build  ✓ test                           │┃  │
-    ┃│   ✓ mutation                          2.3s │ │ review            changes requested by mika                 │┃──╯
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │ Changes requested, nook/12 into main, 1 commit              │┃
+    ┃│ ▸ The review on PR #40  by mika            │ │ Closes issue #47                                            │┃ ─╮
+    ┃│ Gates                                      │ │                                                             │┃… │
+    ┃│   ✓ test                              2.3s │ │ Checks on GitHub  ✓ build  ✓ test                           │┃  │
+    ┃│   ✓ mutation                          2.3s │ │ Review            Changes requested by mika                 │┃──╯
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │ mika                                                        │┃
-    ┃│ changes  2 files                           │ │   Two things before this can go in.                         │┃
+    ┃│ Changes  2 files                           │ │   Two things before this can go in.                         │┃
     ┃│   src/export.ts                      +4 -1 │ │                                                             │┃
     ┃│   src/main.ts                        +1 -0 │ │ mika  src/export.ts:73                                      │┃
-    ┃│ more                                       │ │   trim() also removes spaces that belong to the name.       │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │   trim() also removes spaces that belong to the name.       │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │ mika  src/main.ts:15                                        │┃
     ┃│                                            │ │   Please add a line to the help text.                       │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ https://github.com/yournook/app/pull/40                     │┃
-    ┃│                                            │ │ pushed  c0de                                                │┃
+    ┃│                                            │ │ Pushed  c0de                                                │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃
-    ┃  then  f Fix   or   i Talk to the agent    m Merge, not yet    O Open on GitHub                              ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  f Fix ────────────────────────────────╯┃
+    ┃  Then  f Fix   or   i Talk to the agent    m Merge, not yet    O Open on GitHub                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   t Resume   X Close PR   o Task   D Drop  j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   f fix   i talk…   n new
+  + Add a project    │
+  space More   enter Open   f Fix   i Talk…   n New
 --- looks
 wgggwxixhhhhxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyayaaaayaaaywrwrrwrwrrrrrrrw
 .....................b..................................................................................................

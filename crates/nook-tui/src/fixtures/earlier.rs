@@ -7,6 +7,7 @@ use nook_protocol::task::{Task, TaskId, TaskState};
 use super::*;
 use crate::action::Action;
 use crate::app::{App, Bottom};
+use crate::text::sentence;
 use crate::theme::Scheme;
 
 use ratatui::crossterm::event::{Event, KeyCode};
@@ -119,7 +120,7 @@ fn the_details_say_what_comes_next_for_a_later_task() {
     for (task, next) in [
         (
             later(2, "c0de0001", None),
-            "next: a pull request, after the merge",
+            "Next: a pull request, after the merge",
         ),
         (behind(), "U brings the changes in and runs the gates again"),
         (failed, "U brings the changes in and runs the gates again"),
@@ -137,12 +138,15 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
     for (state, says) in [
         (
             TaskState::NeedsReview,
-            format!("undecided  1 reason, all looked at · {change}"),
+            format!("Undecided  1 reason, all looked at · {change}"),
         ),
-        (TaskState::Passed, format!("undecided  {change}")),
+        (
+            TaskState::Passed,
+            format!("Undecided  {}", sentence(change)),
+        ),
         (
             TaskState::Failed,
-            format!("failed  every gate passed · {change}"),
+            format!("Failed  Every gate passed · {change}"),
         ),
     ] {
         let conflict = "the last changes of main conflict in src/lib.rs";
@@ -158,7 +162,11 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
             let mut rows = screen.lines();
             let row = rows.find(|row| row.contains(&says));
             let row = row.unwrap_or_else(|| panic!("{state}: {says}\n{screen}"));
-            assert_eq!(row.matches(about).count(), 1, "{state}\n{screen}");
+            assert_eq!(
+                row.to_lowercase().matches(about).count(),
+                1,
+                "{state}\n{screen}"
+            );
         }
     }
 }

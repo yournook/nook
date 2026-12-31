@@ -1,10 +1,10 @@
- app  ? help                                                                          nothing needs you  1 of 4 running
+ app  ? Help                                                                          Nothing needs you  1 of 4 running
                      │
   Projects           │ Queued 0   Working              1   Needs you                0   Ready                        0
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │           ┏━ ⠋ 19 ━━━━━━━━━━ 2m ━┓
 ▌   ▸1               │           ┃ Replace the hand-wr… ┃
-                     │           ┃ gate 3 of 4: test    ┃
+                     │           ┃ Gate 3 of 4: test    ┃
                      │           ┗━━━━━━━━━━━━━━━━━━━━━━┛
                      │
                      │
@@ -30,8 +30,8 @@
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 nooonptppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnhhhhhhhnhhhhhnhhhnnhnhhnhnhhhhhhhn
 .....................l..................................................................................................

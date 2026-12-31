@@ -7,24 +7,24 @@ A project is in one group at most, and a group holds no other groups. A group ne
 The board of the group `shop`, with the projects `app` and `api` under it in the list:
 
 ```text
- shop group of 2  ? help                                                                     8 need you  5 of 8 running
+ shop group of 2  ? Help                                                                     8 need you  5 of 8 running
                      │
   Projects           │ Queued         1   Working         5   Needs you               8   Ready                      3
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 · app ━ #52 ━━━━━━┓ ╭─ ✓ 11 · app ────────── 5h ─╮
 ▌    ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-▌                    ││ waits for a s… │ │ setup           │ ┃ Specs are approved … +4 ┃ │ every check passed         │
-▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+▌                    ││ Waits for a s… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed         │
+▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
 ▌                    │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
 ▌   12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-▌      ?2  ▸1  ✓1    │                   │ the agent works │ │ lint: passed before, e… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+▌      ?2  ▸1  ✓1    │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
   2  website         │
      ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
                      │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
-  3  docs            │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
-     no open tasks   │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+  3  docs            │                   │ The agent works │ │ The task changed nothi… │ │ All checks passed          │
+     No open tasks   │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
 ```
 
 ## In the list
@@ -62,23 +62,23 @@ Here `sh` was typed for the project `docs`, which is in no group:
 
 ```text
 ╭─ Project docs ─────────────────────────────────────────── ✕ ─╮
-│ name     docs                                                │
-│ folder   /code/docs                                          │
+│ Name     docs                                                │
+│ Folder   /code/docs                                          │
 │                                                              │
-│ group    sh                                                  │
+│ Group    sh                                                  │
 │            shop                                              │
-│            new group “sh”                                    │
-│          ✓ no group                                          │
+│            New group “sh”                                    │
+│          ✓ No group                                          │
 │ A project is in one group at most. Its board shows the tasks │
 │ of its projects together.                                    │
 │                                                              │
-│  enter save   esc cancel   ↑ ↓  choose    tab  name          │
+│  enter Save   esc Cancel   ↑ ↓  Choose    tab  Name          │
 ╰──────────────────────────────────────────────────────────────╯
 ```
 
 - Typing filters the list. `up` and `down` choose, and so does a click.
-- If no group has the name that you typed, `new group “name”` makes one.
-- `no group` takes the project out.
+- If no group has the name that you typed, `New group “name”` makes one.
+- `No group` takes the project out.
 - `enter` saves the name of the project and its group together.
 
 A group whose last project leaves is removed, and a message says so. Two groups cannot have names that look the same, such as `shop`, `Shop`, and `ＳＨＯＰ`.

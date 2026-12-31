@@ -88,7 +88,7 @@ pub(crate) fn history_chosen(scheme: Scheme, size: (u16, u16), stops: u32) -> Ap
     app.zone = TimeZone::posix("<+05>-5").unwrap();
     render(&mut app, size.0, size.1);
     open(&mut app, results, &named);
-    go_down_to(&mut app, "every stop and start");
+    go_down_to(&mut app, "Every stop and start");
     app
 }
 

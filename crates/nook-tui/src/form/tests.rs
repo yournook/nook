@@ -183,7 +183,7 @@ fn a_cancelled_dialog_sends_nothing() {
                 let before = screen(&mut app, size);
                 type_keys(&mut app, &key.to_string());
                 let shown = screen(&mut app, size);
-                assert!(shown.contains("esc cancel"), "{key}: {shown}");
+                assert!(shown.contains("esc Cancel"), "{key}: {shown}");
 
                 let (frame, cross) = app.hits.window();
                 match way_out {
@@ -526,10 +526,10 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
     // A second enter and more text do not count while the daemon is asked.
     press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "x");
-    refuse(&mut app, "task 1 is passed");
+    refuse(&mut app, "Task 1 is passed");
 
     let shown = screen(&mut app, (120, 34));
-    assert!(shown.contains("task 1 is passed"), "{shown}");
+    assert!(shown.contains("Task 1 is passed"), "{shown}");
     assert!(shown.contains(" Too slow "), "{shown}");
     assert_eq!(app.spaces.shown().selected, Some(id(1)));
     nothing_sent(&mut app);
@@ -685,7 +685,7 @@ fn after_an_action_the_board_goes_to_the_next_task_and_the_details_stay() {
         };
         decide(&mut app, "T", &queued, event_first);
         assert_eq!(app.details.as_ref().unwrap().task, id(2));
-        assert!(screen(&mut app, (120, 34)).contains("· queued"));
+        assert!(screen(&mut app, (120, 34)).contains("· Queued"));
     }
 }
 
@@ -1211,7 +1211,7 @@ fn an_answer_of_another_kind_than_was_asked_for_is_said_as_an_error() {
         panic!("{:?}", app.bottom);
     };
     assert!(
-        said.starts_with("Nook got another answer than it asked for"),
+        said.starts_with("nook got another answer than it asked for"),
         "{said}"
     );
 }

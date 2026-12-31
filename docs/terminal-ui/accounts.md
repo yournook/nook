@@ -11,7 +11,7 @@ The login that the agent has without Nook is the account `default`. It is always
 | Key | What it does |
 |---|---|
 | `j`, `k`, `down`, `up`, a click | Chooses a row |
-| `enter`, a second click | Lets new agents use the account, or adds one in the row `+ add an account` |
+| `enter`, a second click | Lets new agents use the account, or adds one in the row `+ Add an account` |
 | `e` | Gives the account another name |
 | `D` | Removes the account, after a question |
 | `r` | Asks every account for its usage |
@@ -23,7 +23,7 @@ In a window of 80 columns, the dialog covers most of the board, and the last row
 
 ## Add an account
 
-1. Choose `+ add an account` below the agent, and press `enter`.
+1. Choose `+ Add an account` below the agent, and press `enter`.
 2. Type a name with at most 20 characters. You can change it later.
 3. Sign in. The agent does this itself, with `claude auth login`, `codex login`, or `opencode auth login --standalone`, in a terminal inside the dialog. If no browser opens, for example over SSH, open the address that the agent prints on any machine. A drag over it copies it.
 4. Press `enter` to let new agents use the account, or `esc` to leave the choice as it is.
@@ -71,7 +71,7 @@ A conversation that began in another account than `default` cannot be resumed wh
 - If the agent cannot sign out, the account stays, and the dialog says why. `nook account remove --without-sign-out` deletes it all the same. The login may stay valid then, so end it on the website of the account.
 - A task whose conversation began in the account cannot be resumed anymore. The dialog of `t` says so and offers a new conversation. No other account takes over the old one.
 - An agent that needs the account while it is being removed waits until that is over, at most about 30 seconds. If the account stays, the agent starts with it.
-- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out. A resume that needs it fails until then and says why.
+- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `Left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out. A resume that needs it fails until then and says why.
 
 ## What the accounts share
 

@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-  1  shop ▾          │rash when the conf… the task changed nothing           1h
-╭─ what you can do here ───────────────────────────────────────────────────╮ 2h
-│ projects                            go                                   │25m
-│  enter     go to the board           u         usage of your plan        │ 1h
-│  esc       back to the project fro…  ?         what it all means         │
-│  i         talk to its lead          q q       leave nook                │ 0s
-│  n         add a project                                                 │21m
-│  e         its name and its group                                        │ 8m
-│  s         stop it                                                       │ 1m
-│  D         remove it from nook                                           │
-│  z         fold the group                                                │ 1m
-│  1-9       choose by its number                                          │
-│  ctrl+1-9  also from the board                                           │ 5h
-│  j k       choose a project                                              │ 1d
-│  ctrl+j/k  the same, from anywhere                                       │
-│  gg G      first, last project                                           │
+  1  shop ▾          │rash when the conf… The task changed nothing           1h
+╭─ What you can do here ───────────────────────────────────────────────────╮ 2h
+│ Projects                            Go                                   │25m
+│  enter     Go to the board           u         Usage of your plan        │ 1h
+│  esc       Back to the project fro…  ?         What it all means         │
+│  i         Talk to its lead          q q       Leave nook                │ 0s
+│  n         Add a project                                                 │21m
+│  e         Its name and its group                                        │ 8m
+│  s         Stop it                                                       │ 1m
+│  D         Remove it from nook                                           │
+│  z         Fold the group                                                │ 1m
+│  1-9       Choose by its number                                          │
+│  ctrl+1-9  Also from the board                                           │ 5h
+│  j k       Choose a project                                              │ 1d
+│  ctrl+j/k  The same, from anywhere                                       │
+│  gg G      First, last project                                           │
 │                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 hiiihjojjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflheheeheheeeeeeeh
 hhhhhhhhhhhhhhhhhhhhhn..........................................................

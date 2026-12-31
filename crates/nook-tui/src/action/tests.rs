@@ -197,8 +197,8 @@ fn a_passed_task_says_that_it_cannot_be_checked_again_because_it_passed() {
 fn a_task_whose_conversation_is_gone_says_whether_the_user_rejected_it() {
     use TaskState::{Failed, NeedsReview, Passed, Verifying};
     for (state, previous, name) in [
-        (Failed, NeedsReview, "rejected by you"),
-        (Passed, Verifying, "failed"),
+        (Failed, NeedsReview, "Rejected by you"),
+        (Passed, Verifying, "Failed"),
     ] {
         let overview = lost(state, previous);
         let mut app = app(Scheme::Plain, vec![overview.clone()]);

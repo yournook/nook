@@ -1,6 +1,6 @@
- app  ? help                                  nothing needs you  1 of 4 running
+ app  ? Help                                  Nothing needs you  1 of 4 running
  Working 1
- ▌⠋ 36  Rework the settings page          the agent works                    3m
+ ▌⠋ 36  Rework the settings page          The agent works                    3m
  Ready 7
   ✓ 37  Export the audit log              PR #217 has other commits, ✓ che… 20m
   ✓ 35  Add rate limiting                 PR #216 ✓ checks passed, needs a… 20m
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 hiiihjljjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhheeeeeeeheeeeeheeehheheeheheeeeeeeh
 .aaaaaaa.d......................................................................

@@ -1,6 +1,6 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR    f lets the agent merge the base branch ┃
  ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Conflict with main                                                       │┃
  ┃│ CI failed: test                                                          │┃
@@ -14,14 +14,14 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
+ ┃│ Agent    claude   codex   tests                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│  enter fix   esc cancel   ctrl+j new line  tab next                      │┃
+ ┃│  enter Fix   esc Cancel   ctrl+j New line  tab Next                      │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space more   q close   tab next   i talk   t resume         ┃
+ ┃  Then  f Fix   space More   q Close   tab Next   i Talk   t Resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   n new
+  space More   enter Open   f Fix   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuuuuuuuu.gggg.gg.g.gg.usxsustsuu.

@@ -1,9 +1,9 @@
- app  ? help                     1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
- ┃ ✗ failed  checks failed: "mutants" did not finish in … ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
- ┃│ asked                                                │┃
+ app  ? Help                     1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━ Task 21 · 50m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
+ ┃ ✗ Failed  Checks failed: "mutants" did not finish in … ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
+ ┃│ Asked                                                │┃
  ┃│   Task number 21                              claude │┃
  ┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃
  ┃│ Gate did not pass: test                              │┃
@@ -13,15 +13,15 @@
  ┃│ Then all gates run.                                  │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter fix   e edit   i talk   f run as asked        │┃
+ ┃│  enter Fix   e Edit   i Talk   f Run as asked        │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃╰─ all looked at  then  f fix ─────────────────────────╯┃
+ ┃╰─ All looked at  Then  f Fix ─────────────────────────╯┃
  ┃                                                        ┃
- ┃  then  f fix   space more   q close   i talk           ┃
+ ┃  Then  f Fix   space More   q Close   i Talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
+  space More   enter Open   f Fix   i Talk…   t Resume
 --- looks
 obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqolollololllllllo
 .ww.x.xx.x..xxxx.xxxxxx.xx.wwwwwww.iiii.ii.i.iii.wuBuwuvuww.

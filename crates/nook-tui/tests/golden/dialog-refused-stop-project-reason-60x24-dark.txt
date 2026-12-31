@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
+▌ 1 app              │rash whe… The task changed nothi…  1h
 ▌ ╭─ Stop app ─────────────────────────────────────── ✕ ─╮h
   │ No agent and no gate starts in it until you start it │m
  ●│ again. A step that runs goes on to its end, and the  │h
   │ queue stays as it is.                                │
   │                                                      │s
-  │ why      The disk is full                            │m
+  │ Why      The disk is full                            │m
   │ The task was changed by another client while this    │m
   │ dialog was open, so nothing was done; close it with  │m
   │ esc, look at the task again in its details, and then │
   │ decide whether you still want to do this, because    │m
   │ the answer may be another one                        │
-  │  enter stop   esc cancel                             │h
+  │  enter Stop   esc Cancel                             │h
   ╰──────────────────────────────────────────────────────╯d
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 hiiihjpjjjjjjhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
 hhhhhhhhhhhhhhhhhhhhho......................................

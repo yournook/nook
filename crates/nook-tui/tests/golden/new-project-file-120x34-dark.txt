@@ -1,18 +1,18 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮────────────────────
 ▌ 1 app              ││ ~/shop/api/nook.toml                                                     │─────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Nook recognized Rust, from the files in the top directory only.          │ new logger in the… │
+▌   ?6  ▸4  ·1  ✓2   ││ nook recognized Rust, from the files in the top directory only.          │ new logger in the… │
                      ││ [x] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │heck passed         │
- ●2 api              ││                                                                          │✓gates -you ·PR ────╯
+ ●2 api              ││                                                                          │✓Gates -You ·PR ────╯
     ?2  ▸1  ✓1       ││ # How nook works on this project. It reads the file from the default     │
                      ││ branch, so commit it.                                                    │─────────────── 1d ─╮
   3 website          ││                                                                          │the unused feature… │
     ✓1               ││ [[agent]]                                                                │heck passed         │
-                     ││ name = "main"                                                            │✓gates -you ·PR ────╯
+                     ││ name = "main"                                                            │✓Gates -You ·PR ────╯
   4 docs             ││ kind = "claude-code"                                                     │
-    no open tasks    ││ model = "opus"                                                           │
+    No open tasks    ││ model = "opus"                                                           │
                      ││                                                                          │
                      ││ [[gate]]                                                                 │
                      ││ name = "rust-test"                                                       │
@@ -27,11 +27,11 @@
                      ││ # paths = ["docs/spec/**"]                                               │
                      ││ # reason = "Specs are approved by humans"                                │
                      ││                                                                          │
-                     ││  enter create   n no file   esc cancel   ← → space  choose kinds         │
+                     ││  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
                      │╰──────────────────────────────────────────────────────────────────────────╯
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back   b Hide
 --- looks
 vwwwvxBxxxxxxvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvzszsssszssszvnvnnvnvnnnnnnnv
 .....................A..................................................................................................

@@ -1,19 +1,19 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ · agent ─ · gates ─ ? you ─ · PR                                           reopen the pull request on GitHub ┃──
-▌ 1 ┃ ? stuck  its pull request was closed, so you decide                                                          ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
-    ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃
+  Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ · Agent ─ · Gates ─ ? You ─ · PR                                           Reopen the pull request on GitHub ┃──
+▌ 1 ┃ ? Stuck  Its pull request was closed, so you decide                                                          ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ The pull request was closed without a merge ───────────────╮┃
+    ┃│ Asked  from GitHub                         │ │ The pull request was closed without a merge                 │┃
     ┃│   #47 Delete accounts that were n…  claude │ │                                                             │┃
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ the pull request was closed without a m… │ │                                                             │┃
-    ┃│ to do yourself                             │ │                                                             │┃
-    ┃│   reopen the pull request on GitHub        │ │                                                             │┃
-    ┃│ pull request  closed                       │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ The pull request was closed without a m… │ │                                                             │┃
+    ┃│ To do yourself                             │ │                                                             │┃
+    ┃│   Reopen the pull request on GitHub        │ │                                                             │┃
+    ┃│ Pull request  closed                       │ │                                                             │┃
     ┃│   #40 Task number 12                       │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃
-    ┃  then  reopen the pull request on GitHub  or   O Open on GitHub                                              ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at ─────────────────────────────────────────────╯┃
+    ┃  Then  Reopen the pull request on GitHub  or   O Open on GitHub                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   C change   E edit   o task   D drop         j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   C Change   E Edit   o Task   D Drop         j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 qfffqrhrggggrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqnqnnqnqnnnnnnnq
 .....................b..................................................................................................

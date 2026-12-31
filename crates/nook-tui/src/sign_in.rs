@@ -17,7 +17,7 @@ use crate::select::{Place, Selection};
 use crate::session::{Command, Update, What};
 use crate::talk::size_of;
 use crate::talk_view::draw_screen;
-use crate::text::wrap_words;
+use crate::text::{sentence, wrap_words};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
@@ -147,7 +147,7 @@ impl App {
                 self.tell(Bottom::Message(text));
             }
             What::Message(_) => {}
-            What::Lost(why) => sign_in.failure = Some(why),
+            What::Lost(why) => sign_in.failure = Some(sentence(&why)),
         }
         None
     }
@@ -188,14 +188,14 @@ pub(crate) fn draw(
     let mut below = screen;
     let above = below.take_top(1);
     let frame = below.take_top(screen.height.saturating_sub(FREE_ROWS));
-    let title = format!("sign in to {}", sign_in.name.as_str());
+    let title = format!("Sign in to {}", sign_in.name.as_str());
     let mut inner = ui.dialog(screen, frame, (&title, Hue::Blue));
     // A click beside another dialog closes it, which would cancel the sign-in.
     ui.hits.push((above, Does::Nothing));
     ui.hits.push((below, Does::Nothing));
     let foot = inner.take_bottom(1);
     let Some(failure) = &sign_in.failure else {
-        let used = ui.buttons(foot, &[Button::new(control('g'), "ctrl+g", "cancel")]);
+        let used = ui.buttons(foot, &[Button::new(control('g'), "ctrl+g", "Cancel")]);
         let mut rest = foot;
         rest.take_left(used + 1);
         let says = format!("Every other key goes to {}.", sign_in.kind.title());
@@ -208,7 +208,7 @@ pub(crate) fn draw(
         let at = (inner.x + column, inner.y + row);
         return Some(at).filter(|&at| !agent.hide_cursor() && inner.contains(at.into()));
     };
-    ui.buttons(foot, &[Button::new(KeyCode::Esc, "esc", "back")]);
+    ui.buttons(foot, &[Button::new(KeyCode::Esc, "esc", "Back")]);
     let rows = wrap_words(failure, inner.width.into(), FAILURE_ROWS);
     let below = inner.take_bottom(u16::try_from(rows.len()).unwrap_or(0));
     for (text, row) in rows.iter().zip(below.rows()) {

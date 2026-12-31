@@ -13,7 +13,7 @@ use crate::form_view::chips;
 use crate::form_view::says::{MISSING_ROWS, Says};
 use crate::machine::ProjectKey;
 use crate::preview::Preview;
-use crate::text::{fit, wrap_words};
+use crate::text::{fit, sentence, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
 
@@ -66,7 +66,7 @@ impl App {
         let goes_there = status.has_merge_queue() && task.state != TaskState::Merged;
         goes_there.then(|| {
             Bottom::Message(format!(
-                "Put the pull request of task {} into the merge queue. Nook closes the task once \
+                "Put the pull request of task {} into the merge queue. nook closes the task once \
                  GitHub has merged it.",
                 task.id
             ))
@@ -126,15 +126,15 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
         ""
     };
     line(
-        &format!("into    {queue}{} of {}", target.base, target.repository),
+        &format!("Into    {queue}{} of {}", target.base, target.repository),
         text,
     );
-    line(&format!("commit  {commit}"), text);
-    line(&format!("checks  {}", plan.checks_said()), text);
-    let reviews = one_line(&reviews_said(&plan.reviews));
-    line(&format!("review  {reviews}"), text);
+    line(&format!("Commit  {commit}"), text);
+    line(&format!("Checks  {}", plan.checks_said()), text);
+    let reviews = sentence(&one_line(&reviews_said(&plan.reviews)));
+    line(&format!("Review  {reviews}"), text);
     if let [only] = plan.methods[..] {
-        line(&format!("how     {}", method_name(only)), text);
+        line(&format!("How     {}", method_name(only)), text);
     }
     line("", text);
     if target.into_queue {
@@ -143,7 +143,7 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
     }
     line("A merge cannot be undone.", theme.bold(Hue::Text));
     line(
-        &format!("Nook then closes task {task}. It removes the worktree"),
+        &format!("nook then closes task {task}. It removes the worktree"),
         text,
     );
     line("and deletes the branch here. The logs are kept.", text);

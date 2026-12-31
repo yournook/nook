@@ -1,17 +1,17 @@
- app  ? help                                                                          nothing needs you  0 of 4 running
+ app  ? Help                                                                          Nothing needs you  0 of 4 running
                      │
-  Pr┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                                                  next: the agent, by itself ┃──
-▌ 1 ┃ ✗ failed  test: exit code 1 · retry in 40s                                                                   ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ the output in /logs/check-1.stdout                          │┃
+  Pr┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 20s ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ Agent ─ ✗ Gates ─ · You ─ · PR                                                  Next: the agent, by itself ┃──
+▌ 1 ┃ ✗ Failed  test: exit code 1 · retry in 40s                                                                   ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃
+    ┃│ Asked                                      │ │ the output in /logs/check-1.stdout                          │┃
     ┃│   Keep ties in the order of their…  claude │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
+    ┃│ Why it stopped                             │ │                                                             │┃
     ┃│   test: exit code 1                        │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│ ▸ ✗ test  exit code 1                 2.3s │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  f Fix    t Resume    T Retry    i Talk to the agent                                                         ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   E add   c recheck   e stderr   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   E Add   c Recheck   e stderr   o Task   D Drop        j k Move  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  + Add a project    │
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 teeetuguffffutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttoooooootoooootooottotoototooooooot
 .....................a..................................................................................................

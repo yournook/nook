@@ -54,7 +54,7 @@ impl GitHubProject {
     #[track_caller]
     fn push(&self, terminal: &Terminal) {
         terminal.send(b"p");
-        terminal.wait_for_text(LONG, "into      ");
+        terminal.wait_for_text(LONG, "Into      ");
         terminal.send(b"\r");
         terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
         terminal.esc_until_gone(LONG, "Task 1 is in pull request #1.");
@@ -145,7 +145,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
 
     fixture.github.set_checks(1, &[("build", Some("FAILURE"))]);
     terminal.wait_for_text(LONG, "✗ build");
-    terminal.esc_until_gone(LONG, "checks on GitHub");
+    terminal.esc_until_gone(LONG, "Checks on GitHub");
     terminal.wait_for_text(LONG, "CI failed: build");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task(1).state, TaskState::Passed);
@@ -157,13 +157,13 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
     terminal.wait_for_text(LONG, "✓ build");
 
     fixture.github.set_reviews(1, &[("R1", "mika", "APPROVED")]);
-    terminal.wait_for_text(LONG, "approved by mika");
+    terminal.wait_for_text(LONG, "Approved by mika");
 
     fixture
         .github
         .set_reviews(1, &[("R2", "mika", "CHANGES_REQUESTED")]);
-    terminal.wait_for_text(LONG, "changes requested by mika");
-    terminal.esc_until_gone(LONG, "checks on GitHub");
+    terminal.wait_for_text(LONG, "Changes requested by mika");
+    terminal.esc_until_gone(LONG, "Checks on GitHub");
     terminal.wait_for_text(LONG, "PR changes requested");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task(1).state, TaskState::Passed);
@@ -193,6 +193,6 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
 
     fixture.github.merge(1, Merge::Squash);
     // The details that were open say how it ended.
-    terminal.wait_for_text(LONG, "✓ merged  PR #1");
+    terminal.wait_for_text(LONG, "✓ Merged  PR #1");
     assert_eq!(fixture.task(1).state, TaskState::Merged);
 }

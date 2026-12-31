@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ ·╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮ 11 ──────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      updated 0s ago │e the new logger in the… │
-                     ││ wa│   ● default  ! limit until 11:41  week   61% 1d8h               │ery check passed         │
-                     │╰───│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │gent ✓gates -you ·PR ────╯
-                     │    │       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │
-                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │ 10 ──────────────── 1d ─╮
-                     │    │       credits          off                                      │move the unused feature… │
-                     │    │     + add an account                                            │ery check passed         │
-                     │    │                                                                 │gent ✓gates -you ·PR ────╯
-                     │    │ Codex                                            updated 0s ago │
-                     │    │   ● default  5h   30% 2h10m     week   12% 4d3h                 │
+▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      Updated 0s ago │e the new logger in the… │
+                     ││ Wa│   ● default  ! Limit until 11:41  Week   61% 1d8h               │ery check passed         │
+                     │╰───│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │gent ✓Gates -You ·PR ────╯
+                     │    │       Week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │
+                     │    │       Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │ 10 ──────────────── 1d ─╮
+                     │    │       Credits          Off                                      │move the unused feature… │
+                     │    │     + Add an account                                            │ery check passed         │
+                     │    │                                                                 │gent ✓Gates -You ·PR ────╯
+                     │    │ Codex                                            Updated 0s ago │
+                     │    │   ● default  5h   30% 2h10m     Week   12% 4d3h                 │
                      │    │       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
-                     │    │       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
-                     │    │     + add an account                                            │
+                     │    │       Week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
+                     │    │     + Add an account                                            │
                      │    │                                                                 │
-                     │    │ OpenCode                           Nook does not know its usage │
+                     │    │ OpenCode                           nook does not know its usage │
                      │    │   ● default                                                     │
                      │    │ ›  private                                                      │
-                     │    │     + add an account                                            │
+                     │    │     + Add an account                                            │
                      │    │ No agent of Claude Code can work until 11:41.                   │
                      │    │                                                                 │
                      │    │ New tasks will use private.                                     │
                      │    │                                                                 │
                      │    │                                                                 │
-                     │    │  enter use   e rename   D remove   r ask again   esc close      │
+                     │    │  enter Use   e Rename   D Remove   r Ask again   esc Close      │
                      │    ╰─────────────────────────────────────────────────────────────────╯
                      │
                      │
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…    claude  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…    claude  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
 --- looks
 stttsuBuuuuuussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssswowoooowooowsisiisisiiiiiiis
 .....................p..................................................................................................

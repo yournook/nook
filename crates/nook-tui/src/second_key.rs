@@ -11,6 +11,7 @@ use crate::machine::ProjectKey;
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::talk_to::TalkTo;
+use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{Key, KeyAction, Screen};
@@ -19,7 +20,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
 /// What is before the names of those who can be talked to.
-const ASKS: &str = " talk to ";
+const ASKS: &str = " Talk to ";
 
 /// What the first of two keys was pressed for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +169,7 @@ impl App {
             let found = all.find(|(_, it)| *it == action);
             found.map(|(key, _)| key.to_string())
         };
-        let cancel = Button::new(KeyCode::Esc, "esc", "cancel");
+        let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
         // Each has an empty cell after it, and that of the last one can hang over the edge.
         let room = row.width + 1;
         let there = self.is_where_it_was(first);
@@ -181,7 +182,7 @@ impl App {
         let mut left = room.saturating_sub(taken.map(|it| it.width() + 1).sum());
         for (key, action) in &follows {
             if TalkTo::has(first.to.as_ref(), *action).is_none() {
-                let name = action.verb().replace('_', " ");
+                let name = sentence(&action.verb().replace('_', " "));
                 let button = Button::new(Press::Do(*action), key.to_string(), name);
                 if button.width() < left {
                     left -= button.width() + 1;

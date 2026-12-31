@@ -1,4 +1,4 @@
- app  ? help                                  nothing needs you  0 of 4 running
+ app  ? Help                                  Nothing needs you  0 of 4 running
 
 
 
@@ -12,7 +12,7 @@
 
                                  No open tasks.
 
-                                   n new task
+                                   n New task
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   i talk…   n new
+  space More   i Talk…   n New
 --- looks
 cdddcefeeeeeecccccccccccccccccccccccccccccccccbbbbbbbcbbbbbcbbbccbcbbcbcbbbbbbbc
 ................................................................................

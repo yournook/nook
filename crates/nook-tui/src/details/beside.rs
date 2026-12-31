@@ -4,17 +4,22 @@ use nook_client::text::{MADE_ADVICE, NOT_FOUND, left_command, made_rule, one_lin
 use nook_protocol::event::{MadeEntry, RefChange};
 use nook_protocol::status::{LeftRunning, TaskDetails};
 
-use super::gates::step_name;
+use super::gates::{listed, step_name};
 use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
+use crate::text::sentence;
 
 /// What happened beside the work of the task and does not count for its state.
 pub(super) fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
-    let left = details.left_running.iter().rev().map(left_running);
+    let left = details
+        .left_running
+        .iter()
+        .rev()
+        .map(|left| left_running(details, left));
     let pulled = details.pulled.iter().map(pulled);
     [
-        section("still ran afterwards", Tone::Busy, left.collect()),
-        section("pulled while it ran", Tone::Busy, pulled.collect()),
+        section("Still ran afterwards", Tone::Busy, left.collect()),
+        section("Pulled while it ran", Tone::Busy, pulled.collect()),
     ]
     .into_iter()
     .filter(|section| !section.items.is_empty())
@@ -22,10 +27,11 @@ pub(super) fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
 }
 
 /// The item of what a step left running.
-fn left_running(left: &LeftRunning) -> Item {
+fn left_running(details: &TaskDetails, left: &LeftRunning) -> Item {
     let name = step_name(&left.name, left.run);
+    let log = details.logs.iter().find(|log| log.step == left.step);
     let (right, processes) = match left.processes.len() {
-        0 => (String::new(), format!("{NOT_FOUND}\n")),
+        0 => (String::new(), sentence(NOT_FOUND) + "\n"),
         count => {
             let lines = left.processes.iter().map(|process| {
                 // A command can have several lines.
@@ -37,18 +43,18 @@ fn left_running(left: &LeftRunning) -> Item {
     };
     let is_known = left.processes.iter().all(|it| it.started.is_some());
     let why = if is_known {
-        "Nook did not stop this, because build tools leave some processes on purpose. It can have \
+        "nook did not stop this, because build tools leave some processes on purpose. It can have \
          ended since. If you do not need it, stop it yourself."
     } else {
-        "Nook cannot tell whether what may be another program is still of this step, so it does \
+        "nook cannot tell whether what may be another program is still of this step, so it does \
          not stop it. It can have ended since. Look what it is before you stop it yourself."
     };
     Item {
         right,
-        title: format!("what {name} left running"),
+        title: format!("What {name} left running"),
         ..Item::new(
             ItemId::Left(left.step.clone()),
-            name,
+            log.map_or(name, listed),
             Show::Text(format!("{processes}\n{why}\n")),
         )
     }
@@ -78,17 +84,17 @@ pub(super) fn made_by_setup(made: &[MadeEntry]) -> Option<Section> {
     }
     let lines = made.iter().map(|made| {
         let ignore = one_line(&made.ignore);
-        format!("{ignore}\n  {}\n", made_rule(made))
+        format!("{ignore}\n  {}\n", sentence(made_rule(made)))
     });
     let lines: String = lines.collect();
     let item = Item {
         right: made.len().to_string(),
-        title: "what the setup made and Git does not ignore".to_owned(),
+        title: "What the setup made and Git does not ignore".to_owned(),
         ..Item::new(
             ItemId::Made,
-            "left out of the change".to_owned(),
+            "Left out of the change".to_owned(),
             Show::Text(format!("{lines}\n{MADE_ADVICE}\n")),
         )
     };
-    Some(section("made by the setup", Tone::Busy, vec![item]))
+    Some(section("Made by the setup", Tone::Busy, vec![item]))
 }

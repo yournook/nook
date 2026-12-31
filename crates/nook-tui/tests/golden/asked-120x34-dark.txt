@@ -1,20 +1,20 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ Nook added text after the prompt. See below.                │┃  ┃
-    ┃│ ▸ Use the new logger in th…  claude-poteto │ │ Nook added before the prompt: /pstack:poteto-mode           │┃━━┛
-    ┃│   the whole text for the agent             │ │                                                             │┃
-    ┃│ gates                                      │ │ Use the new logger in the mailer                            │┃ ─╮
+  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Every check passed                                                                   tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What was asked ────────────────────────────────────────────╮┃… ┃
+    ┃│ Asked                                      │ │ nook added text after the prompt. See below.                │┃  ┃
+    ┃│ ▸ Use the new logger in th…  claude-poteto │ │ nook added before the prompt: /pstack:poteto-mode           │┃━━┛
+    ┃│   The whole text for the agent             │ │                                                             │┃
+    ┃│ Gates                                      │ │ Use the new logger in the mailer                            │┃ ─╮
     ┃│   ✓ test                              2.3s │ │                                                             │┃… │
-    ┃│ commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃  │
+    ┃│ Commits  1                                 │ │ The old one writes to a file that nobody reads.             │┃  │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃──╯
-    ┃│ changes  1 file                            │ │ Nook added after the prompt:                                │┃
+    ┃│ Changes  1 file                            │ │ nook added after the prompt:                                │┃
     ┃│   src/mailer.rs                     +12 -5 │ │ Nook, which started you, adds this: nobody can answer you   │┃
-    ┃│ more                                       │ │ while you work. If you found something outside this task    │┃
-    ┃│   logs                                     │ │ that a person has to deal with, or could not make a         │┃
+    ┃│ More                                       │ │ while you work. If you found something outside this task    │┃
+    ┃│   Logs                                     │ │ that a person has to deal with, or could not make a         │┃
     ┃│                                            │ │ decision that is theirs, end your last message with a note: │┃
     ┃│                                            │ │ a line with <nook-note>, then what they have to know, then  │┃
     ┃│                                            │ │ a line with </nook-note>. A report of what you did is no    │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop         j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 zhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzuzuuzuzuuuuuuuz
 .....................b..................................................................................................

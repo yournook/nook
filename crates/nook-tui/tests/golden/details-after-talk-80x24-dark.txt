@@ -1,17 +1,17 @@
- app  ? help                                         3 need you  3 of 4 running
- ┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ - you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  approved by you                                    tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         3 need you  3 of 4 running
+ ┏━ ✓  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Approved by you                                    tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│ ▸ Task number 18                                                  claude │┃
- ┃│ why it needed you                                                        │┃
- ┃│ ● protected file changed  The tests are protected                        │┃
+ ┃│ Why it needed you                                                        │┃
+ ┃│ ● Protected file changed  The tests are protected                        │┃
  ┃│   tests/login.rs                                                         │┃
- ┃│ ● high risk  Signing in                                                  │┃
+ ┃│ ● High risk  Signing in                                                  │┃
  ┃│   crates/server/src/authentication/session/login.rs                      │┃
  ┃╰────────────────────────────────────────────────────────────── ↓ 18 more ─╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃╭─ What was asked ─────────────────────────────────────────────────────────╮┃
  ┃│ Task number 18                                                           │┃
  ┃│ with a second line                                                       │┃
  ┃│                                                                          │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space More   q Close   tab Next   p Pull request   i Talk   t Resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjjj.jjjjjj.jj.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.gggg.gg.g.ggg.irwrirsrii.

@@ -18,13 +18,12 @@ use nook_protocol::stop::Stop;
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, File, Then, Want, Work};
 use crate::field::Field;
-use crate::form::sentence;
 use crate::group_form::GroupRow;
 use crate::keys::{fill, in_the_list};
 use crate::machine::{Machine, MachineGroup, MachineId, ProjectKey};
 use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
-use crate::text::{fit, fold};
+use crate::text::{fit, fold, sentence};
 use crate::ui_settings::KeyAction;
 
 pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How};
@@ -797,7 +796,7 @@ fn said_about_adding(added: &Added, start: &str, machine: &Machine) -> Bottom {
         }
         Ok(NookToml::Created(_)) => Bottom::Message(format!(
             "{start} Review nook.toml and commit it to the default branch. \
-             Nook reads it only from there."
+             nook reads it only from there."
         )),
         Ok(_) if !added.kind_hints.is_empty() => {
             Bottom::Message(format!("{start} Note: {}.", added.kind_hints.join("; ")))

@@ -6,7 +6,7 @@ use nook_protocol::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGr
 use crate::field::Field;
 use crate::machine::ProjectKey;
 use crate::space::Spaces;
-use crate::text::fold;
+use crate::text::{fold, sentence};
 
 /// Where a project can go.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,8 +134,8 @@ impl GroupRow {
                 let found = self.groups.iter().find(|(other, _)| other == id);
                 found.map_or_else(String::new, |(_, name)| one_line(name.as_str()))
             }
-            Choice::New(name) => format!("new group “{}”", one_line(name.as_str())),
-            Choice::None => NO_GROUP.to_owned(),
+            Choice::New(name) => format!("New group “{}”", one_line(name.as_str())),
+            Choice::None => sentence(NO_GROUP),
         }
     }
 

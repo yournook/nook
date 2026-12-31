@@ -1,23 +1,23 @@
- app  ? help                                                                                 5 need you  4 of 4 running
+ app  ? Help                                                                                 5 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 3
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ▸ PR                                                     it cannot be merged yet ┃──
-▌ 1 ┃ ✓ ready  PR #40 ▸ checks run                                                                  tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… ┃
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
-    ┃│   #47 Delete accounts that were n…  claude │ │ ▸ checks run, nook/12 into main, 1 commit                   │┃━━┛
-    ┃│ pull request                               │ │ closes issue #47                                            │┃
+  Pr┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓ 3
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ▸ PR                                                     It cannot be merged yet ┃──
+▌ 1 ┃ ✓ Ready  PR #40 ▸ checks run                                                                  tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃… ┃
+    ┃│ Asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  ┃
+    ┃│   #47 Delete accounts that were n…  claude │ │ ▸ Checks run, nook/12 into main, 1 commit                   │┃━━┛
+    ┃│ Pull request                               │ │ Closes issue #47                                            │┃
     ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
-    ┃│ gates                                      │ │ checks on GitHub  ▸ lint                                    │┃… │
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃  │
+    ┃│ Gates                                      │ │ Checks on GitHub  ▸ lint                                    │┃… │
+    ┃│   ✓ test                              2.3s │ │ Review            None yet                                  │┃  │
     ┃│   ✓ mutation                          2.3s │ │                                                             │┃──╯
-    ┃│ commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
-    ┃│   ccccccc Delete accounts never confirmed  │ │ pushed  c0de                                                │┃ ─╮
-    ┃│ changes  2 files                           │ │                                                             │┃… │
+    ┃│ Commits  1                                 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│   ccccccc Delete accounts never confirmed  │ │ Pushed  c0de                                                │┃ ─╮
+    ┃│ Changes  2 files                           │ │                                                             │┃… │
     ┃│   src/export.ts                      +4 -1 │ │                                                             │┃  │
     ┃│   src/main.ts                        +1 -0 │ │                                                             │┃──╯
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  m Merge, not yet    i Talk to the agent                                                                     ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   X close PR   t resume   O GitHub   o task   D drop               j k move ┃
+    ┃  space More   q Close   tab Next   X Close PR   t Resume   O GitHub   o Task   D Drop               j k Move ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 zhhhzAkAiiiiAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzBaBaaaaBaaaBzvzvvzvzvvvvvvvz
 .....................b..................................................................................................

@@ -27,6 +27,7 @@ use crate::project_form::Change;
 use crate::reader::Results;
 use crate::select::Place;
 use crate::session::What;
+use crate::text::sentence;
 use crate::theme::{Depth, Hue, Scheme, Theme};
 use crate::ui::Does;
 
@@ -1100,7 +1101,7 @@ fn a_long_error_has_rows_of_the_list_of_issues() {
             .find(|(name, _)| *name == "new-task-issues")
             .unwrap();
         let mut app = make(size);
-        app.form.as_mut().unwrap().error = Some(REFUSED.to_owned());
+        app.form.as_mut().unwrap().error = Some(sentence(REFUSED));
         app
     });
 }

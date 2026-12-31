@@ -1,22 +1,22 @@
- app  ? help                                                                                 3 need you  4 of 4 running
+ app  ? Help                                                                                 3 need you  4 of 4 running
                      │
-  Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ · the gates wait  mutants waits for task 19 of web                                            tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ Sort the results by date                                    │┃  │
+  Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 2m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ · Gates ─ · You ─ · PR                                             Next: you, if anything is found ┃──
+▌ 1 ┃ · The gates wait  mutants waits for task 19 of web                                            tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ What was asked ────────────────────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ Sort the results by date                                    │┃  │
     ┃│ ▸ Sort the results by date          claude │ │                                                             │┃──╯
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   · mutants waits for task 19 of web       │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   o Task                             j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 yfffyzhzggggzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyuyuuyuyuuuuuuuy
 .....................b..................................................................................................

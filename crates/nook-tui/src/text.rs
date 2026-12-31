@@ -229,6 +229,29 @@ fn with_ellipsis(line: &str, columns: usize) -> String {
     room.map_or(String::new(), |room| fit_row(line, room) + ELLIPSIS)
 }
 
+/// `said` as it begins a text of the screen: with a capital letter, whatever marks go before it.
+/// It stays as it is if its first word is a name, which has a character that no word has, as in
+/// `test:`, `config.toml`, or `refs/heads/x`. The product is always `nook`.
+pub(crate) fn sentence(said: &str) -> String {
+    let mut words = said.split_whitespace();
+    let first = words.find(|word| word.contains(char::is_alphanumeric));
+    let is_word = |word: &&str| {
+        word.starts_with(char::is_alphabetic)
+            && word
+                .chars()
+                .all(|it| it.is_alphabetic() || matches!(it, '\'' | ','))
+            && !word.starts_with("nook")
+    };
+    let Some(at) = first.filter(is_word).and_then(|word| said.find(word)) else {
+        return said.to_owned();
+    };
+    let (before, word) = said.split_at(at);
+    let mut rest = word.chars();
+    let capital = rest.next().map(|first| first.to_ascii_uppercase());
+    let capital = capital.map_or_else(String::new, String::from);
+    format!("{before}{capital}{}", rest.as_str())
+}
+
 /// How many characters of a text are looked at to fill `columns`.
 fn looked_at(columns: usize) -> usize {
     columns.saturating_add(1).saturating_mul(CHARS_PER_COLUMN)

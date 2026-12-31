@@ -18,6 +18,7 @@ use crate::fixtures::*;
 use crate::parts::control;
 use crate::reader::{Piece, Read, Results, Source};
 use crate::select::Place;
+use crate::text::sentence;
 use crate::theme::Scheme;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
@@ -76,15 +77,15 @@ fn tests_that_moved_are_one_reason_that_shows_each_of_them() {
 
     let shown = screen(&mut app);
     for says in [
-        "▸ test weakened",
-        "╭─ moved tests ─",
+        "▸ Test weakened",
+        "╭─ Moved tests ─",
         "adds from src/store.rs:12 to src/add.rs:8",
         "reads from src/store.rs:20 to src/read.rs:8",
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
     // The row of the kind does not repeat the line below it.
-    let row = shown.lines().find(|line| line.contains("▸ test weakened"));
+    let row = shown.lines().find(|line| line.contains("▸ Test weakened"));
     assert!(!row.unwrap().contains("2 tests"), "{shown}");
     let below = shown
         .lines()
@@ -93,7 +94,7 @@ fn tests_that_moved_are_one_reason_that_shows_each_of_them() {
 
     press(&mut app, KeyCode::Char('a'));
     let shown = screen(&mut app);
-    assert!(shown.contains("test weakened  2 tests moved to"), "{shown}");
+    assert!(shown.contains("Test weakened  2 tests moved to"), "{shown}");
 }
 
 #[test]
@@ -104,22 +105,22 @@ fn branches_that_changed_are_one_reason_that_shows_each_of_them() {
 
     let shown = screen(&mut app);
     for says in [
-        "▸ ref changed",
-        "╭─ changed branches and tags ─",
+        "▸ Ref changed",
+        "╭─ Changed branches and tags ─",
         "refs/heads/a was created at c0ffee",
         "refs/heads/b was deleted at ba5e",
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
     // The row of the kind does not repeat the line below it.
-    let row = shown.lines().find(|line| line.contains("▸ ref changed"));
+    let row = shown.lines().find(|line| line.contains("▸ Ref changed"));
     assert!(!row.unwrap().contains("2 branches"), "{shown}");
     let below = { shown.lines() }.any(|line| line.contains("   2 branches or tags"));
     assert!(below, "{shown}");
 
     press(&mut app, KeyCode::Char('a'));
     let shown = screen(&mut app);
-    assert!(shown.contains("ref changed  2 branches or tags"), "{shown}");
+    assert!(shown.contains("Ref changed  2 branches or tags"), "{shown}");
 }
 
 #[test]
@@ -129,12 +130,12 @@ fn a_focused_test_is_on_the_card_and_in_the_details() {
     screen(&mut app);
     give_results(&mut app, results.clone());
     let shown = screen(&mut app);
-    let says = "only focused tests run";
+    let says = "Only focused tests run";
     assert!(shown.contains(says), "no {says:?} on:\n{shown}");
 
     open(&mut app, results, &named);
     let shown = screen(&mut app);
-    for says in ["▸ test focused", "only focused tests run, because \"Cart::"] {
+    for says in ["▸ Test focused", "only focused tests run, because \"Cart::"] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
 }
@@ -273,8 +274,8 @@ fn a_text_that_arrives_after_another_was_chosen_is_not_shown() {
 
 #[test]
 fn a_commit_shows_only_what_it_changed() {
-    let overview = task(1, TaskState::Passed, "all checks passed", 60);
-    let messages = ["Add a", "Change b", "Drop c"];
+    let overview = task(1, TaskState::Passed, "All checks passed", 60);
+    let messages = ["Write a", "Change b", "Drop c"];
     let results = changed(results(&overview), &messages, &[("a", Some((1, 0)))]);
     let mut app = opened(overview, results.clone(), &named);
     for message in messages {
@@ -361,7 +362,7 @@ fn escape_sequences_and_bytes_that_are_no_text_leave_the_screen_intact() {
 
 #[test]
 fn a_binary_file_a_deleted_file_and_no_change_at_all_are_said_in_words() {
-    let overview = task(1, TaskState::Passed, "all checks passed", 60);
+    let overview = task(1, TaskState::Passed, "All checks passed", 60);
     let files = [("logo.png", None), ("old.rs", Some((0, 9)))];
     let with_files = changed(results(&overview), &["Change them"], &files);
     let read = |source: &Source| {
@@ -391,8 +392,8 @@ fn a_binary_file_a_deleted_file_and_no_change_at_all_are_said_in_words() {
     let nothing = changed(results(&overview), &[], &[]);
     let mut app = opened(overview, nothing, &named);
     let screen = screen(&mut app);
-    assert!(screen.contains("changes  none"), "{screen}");
-    assert!(screen.contains("commits  none"), "{screen}");
+    assert!(screen.contains("Changes  none"), "{screen}");
+    assert!(screen.contains("Commits  none"), "{screen}");
 }
 
 #[test]
@@ -407,7 +408,7 @@ fn after_a_retry_the_logs_of_the_agent_say_which_run_they_are_of() {
     let mut app = opened(overview, results, &named);
     open_more(&mut app);
 
-    assert!(screen(&mut app).contains("agent  run 2"));
+    assert!(screen(&mut app).contains("Agent  run 2"));
 }
 
 #[test]
@@ -432,7 +433,7 @@ fn a_click_on_the_chosen_card_opens_it_and_the_wheel_moves_what_it_is_over() {
     mouse(
         &mut app,
         MouseEventKind::ScrollDown,
-        place(&shown, "look at"),
+        place(&shown, "Look at"),
     );
     answer(&mut app, &long);
     assert!(screen(&mut app).contains("2 not looked at"));
@@ -489,14 +490,14 @@ fn why_a_task_stopped_is_what_to_look_at_unless_it_goes_on_by_itself() {
     let stopped = task(1, TaskState::Error, "remove the variable", 60);
     let goes_on = resumes_after(Duration::from_hours(3));
     for (overview, heading, other) in [
-        (stopped, "look at  ━", "why it stopped"),
-        (goes_on, "why it stopped", "look at"),
+        (stopped, "Look at  ━", "Why it stopped"),
+        (goes_on, "Why it stopped", "Look at"),
     ] {
         let results = results(&overview);
         let shown = screen(&mut opened(overview.clone(), results, &named));
         assert!(shown.contains(heading), "{shown}");
         assert!(!shown.contains(other), "{shown}");
-        assert!(shown.contains(&overview.reason), "{shown}");
+        assert!(shown.contains(&sentence(&overview.reason)), "{shown}");
     }
 }
 
@@ -683,7 +684,7 @@ fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
         let status = super::Status::of(&overview, details, looked, here(), keys);
         (status.more, status.next)
     };
-    let by_itself = "next: the agent, by itself";
+    let by_itself = "Next: the agent, by itself";
     let failed = "test: exit code 1";
     let (more, next) = status(failed_with_retries(0, None));
     assert_eq!(more, format!("{failed} · retry in 40s"));
@@ -705,15 +706,15 @@ fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
         ..failed_with_retries(2, None)
     });
     assert_eq!(more, failed);
-    assert_eq!(next, "next: the agent");
+    assert_eq!(next, "Next: the agent");
 }
 
 #[test]
 fn of_a_conversation_and_of_an_agent_that_waits_only_how_long_it_is_quiet_is_said() {
     for (interactive, waits_for_user, more) in [
-        (true, false, "quiet 4m"),
-        (false, true, "quiet 4m"),
-        (false, false, "the agent works · quiet 4m"),
+        (true, false, "Quiet 4m"),
+        (false, true, "Quiet 4m"),
+        (false, false, "The agent works · quiet 4m"),
     ] {
         let mut overview = task(1, TaskState::Running, "ready", 600);
         overview.interactive = interactive;
@@ -775,13 +776,13 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
     for (overview, below, title) in [
         (
             task(1, TaskState::Passed, "recorded", 60),
-            "the remote said no",
+            "The remote said no",
             "Nook could not push",
         ),
         (
             with_status(1, github(), 60),
-            "pull request #40",
-            "pull request #40",
+            "Pull request #40",
+            "Pull request #40",
         ),
     ] {
         let overview = Task {
@@ -805,7 +806,7 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
         assert!(screen.contains(&format!("╭─ {title}")), "{screen}");
         assert!(screen.contains("the remote said "), "{screen}");
         // It is not said a second time below that.
-        for heading in ["│ not pushed", "│ no pull request"] {
+        for heading in ["│ not pushed", "│ No pull request"] {
             assert!(!screen.contains(heading), "{screen}");
         }
     }
@@ -824,7 +825,7 @@ fn an_issue_that_changed_is_shown() {
         };
         let mut app = of_pull_request(overview);
         let shown = screen(&mut app);
-        for text in ["the issue changed", "it lost the label"] {
+        for text in ["The issue changed", "It lost the label"] {
             assert_eq!(shown.contains(text), lost_label, "{text:?}\n{shown}");
         }
 
@@ -832,7 +833,7 @@ fn an_issue_that_changed_is_shown() {
         press(&mut app, KeyCode::Char('g'));
         press(&mut app, KeyCode::Char('j'));
         let chosen = screen(&mut app);
-        let is_beside = chosen.contains("╭─ the issue changed ─");
+        let is_beside = chosen.contains("╭─ The issue changed ─");
         assert_eq!(is_beside, lost_label, "{chosen}");
     }
 }
@@ -852,7 +853,7 @@ fn an_issue_that_could_not_be_written_to_is_shown() {
         press(&mut app, KeyCode::Char('j'));
         let shown = screen(&mut app);
 
-        for text in ["▸ it is locked", "╭─ the issue does not have this state ─"] {
+        for text in ["▸ It is locked", "╭─ The issue does not have this state ─"] {
             assert_eq!(shown.contains(text), has_failed, "{text:?}\n{shown}");
         }
     }
@@ -866,7 +867,7 @@ fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_ne
         ..stuck(2, (1, TaskState::Running))
     };
     let free = "C does not let it wait for what was given up";
-    let next = "next: the agent, once they are done";
+    let next = "Next: the agent, once they are done";
     let correct = ", and this one starts by itself";
     let issue = IssueRef {
         repository: None,
@@ -910,9 +911,9 @@ fn with_much_beside_it() -> App {
 fn what_is_seldom_needed_is_behind_one_item_that_enter_and_a_click_open() {
     let mut by_key = with_much_beside_it();
     let folded = titles(&by_key);
-    assert_eq!(folded.last().unwrap(), "more");
+    assert_eq!(folded.last().unwrap(), "More");
     let shown = screen(&mut by_key);
-    assert!(shown.contains("what the agent said, "), "{shown}");
+    assert!(shown.contains("What the agent said, "), "{shown}");
     let mut by_mouse = by_key.clone();
 
     press_keys(&mut by_key, "G");
@@ -920,18 +921,18 @@ fn what_is_seldom_needed_is_behind_one_item_that_enter_and_a_click_open() {
     let says = "enter in the list shows all of this there.";
     assert!(shown.contains(says), "{shown}");
     press(&mut by_key, KeyCode::Enter);
-    let at = place(&screen(&mut by_mouse), "what the agent said, ");
+    let at = place(&screen(&mut by_mouse), "What the agent said, ");
     click(&mut by_mouse, at);
     for app in [&by_key, &by_mouse] {
         let opened = titles(app);
         let kept = folded.len() - 1;
         assert_eq!(opened[..kept], folded[..kept], "nothing else moves");
-        assert_eq!(opened[kept], "what the agent said");
-        assert!(opened.contains(&"history  stopped 1 time".to_owned()));
+        assert_eq!(opened[kept], "What the agent said");
+        assert!(opened.contains(&"History  stopped 1 time".to_owned()));
         assert!(!opened.contains(&"more".to_owned()));
         // The first of it is chosen.
         let chosen = app.details.as_ref().unwrap().current().unwrap();
-        assert_eq!(chosen.title, "last message  run 2");
+        assert_eq!(chosen.title, "Last message  run 2");
     }
 }
 
@@ -954,8 +955,8 @@ fn what_decides_about_a_task_is_never_behind_more() {
     );
     let mut app = opened(overview, results, &named);
     let shown = screen(&mut app);
-    assert_eq!(titles(&app).last().unwrap(), "more", "{shown}");
-    for says in ["look at  ", "by you", "no pull request", "✗ lint"] {
+    assert_eq!(titles(&app).last().unwrap(), "More", "{shown}");
+    for says in ["Look at  ", "by you", "No pull request", "✗ lint"] {
         assert!(shown.contains(says), "{says:?} is not in\n{shown}");
     }
 }
@@ -978,7 +979,7 @@ fn a_conflict_is_never_behind_more() {
 
         let shown = screen(&mut app);
 
-        assert_eq!(titles(&app).last().unwrap(), "more", "{shown}");
+        assert_eq!(titles(&app).last().unwrap(), "More", "{shown}");
         let has = |part: &str| shown.contains(part);
         assert!(has("onflict") && has("src/lib.rs"), "{shown}");
     }
@@ -1007,11 +1008,11 @@ fn a_log_that_somebody_reads_does_not_go_behind_more_when_it_ends() {
             .clone()
     };
     let log = chosen(&app);
-    assert_eq!(log, "log of agent");
+    assert_eq!(log, "Log of agent");
 
     let mut unread = app.clone();
     give_results(&mut unread, ended.clone());
-    assert_eq!(titles(&unread).last().unwrap(), "more");
+    assert_eq!(titles(&unread).last().unwrap(), "More");
 
     press_keys(&mut app, "kj");
     give_results(&mut app, ended);

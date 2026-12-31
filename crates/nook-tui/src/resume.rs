@@ -10,8 +10,9 @@ use nook_protocol::transition::{Trigger, allows};
 
 use crate::action::Action;
 use crate::app::App;
-use crate::form::{Form, Purpose, sentence};
+use crate::form::{Form, Purpose};
 use crate::preview::Preview;
+use crate::text::sentence;
 
 /// What is possible for a task that a person wants to resume.
 #[derive(Debug, Clone, PartialEq, Eq)]

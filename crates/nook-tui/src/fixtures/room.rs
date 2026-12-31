@@ -75,7 +75,7 @@ fn a_narrow_board_still_says_what_is_short_until_there_is_room() {
         assert_eq!(screen.matches(says).count(), 1, "{screen}");
         let screen = text(&render(&mut memory, width, 24));
         assert!(screen.contains(" waits for memory"), "{screen}");
-        assert!(screen.contains("memory is short"), "{screen}");
+        assert!(screen.contains("Memory is short"), "{screen}");
 
         tell_room(&mut disk, None);
         let screen = text(&render(&mut disk, width, 24));

@@ -206,8 +206,8 @@ impl Machine {
     /// The same in the list of projects.
     pub(crate) fn not_followed(&self) -> &'static str {
         match self.0 {
-            None => "connection lost",
-            Some(_) => "not followed",
+            None => "Connection lost",
+            Some(_) => "Not followed",
         }
     }
 

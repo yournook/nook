@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
- ┃ ✓ ready  every check passed                                 tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed                                 tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ccccccc Use the new logger                                             │┃
- ┃│ changes  1 file                                                          │┃
+ ┃│ Changes  1 file                                                          │┃
  ┃│   src/mailer.rs                                                   +12 -5 │┃
- ┃│ still ran afterwards                                                     │┃
+ ┃│ Still ran afterwards                                                     │┃
  ┃│   teardown                                                     1 process │┃
  ┃│   test                                                       2 processes │┃
- ┃│ ▸ setup                                                                  │┃
+ ┃│ ▸ Setup                                                                  │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 5  ↓ 3 more ─╯┃
- ┃╭─ what setup left running ────────────────────────────────────────────────╮┃
- ┃│ something that Nook could not find                                       │┃
+ ┃╭─ What setup left running ────────────────────────────────────────────────╮┃
+ ┃│ Something that Nook could not find                                       │┃
  ┃│                                                                          │┃
- ┃│ Nook did not stop this, because build tools leave some processes on      │┃
+ ┃│ nook did not stop this, because build tools leave some processes on      │┃
  ┃│ purpose. It can have ended since. If you do not need it, stop it         │┃
  ┃│ yourself.                                                                │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   p pull request   i talk   t resume      ┃
+ ┃  space More   q Close   tab Next   p Pull request   i Talk   t Resume      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…   n new
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .hh.i..iii.iii.iii.iiiiii.ii.iii.iiiiii.hhhhhhhhhhhhhhh.gggg.gg.g.gg.hqsqhqrqhh.

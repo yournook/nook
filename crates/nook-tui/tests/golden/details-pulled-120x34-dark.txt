@@ -1,22 +1,22 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃──
-▌ 1 ┃ ✓ ready  every check passed                                                                   tab next task  ┃ ━┓
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ main was pulled ───────────────────────────────────────────╮┃… ┃
-    ┃│ asked                                      │ │ refs/heads/main moved from ba5e to c0ffee                   │┃  ┃
+  Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Every check passed                                                                   tab Next task  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ main was pulled ───────────────────────────────────────────╮┃… ┃
+    ┃│ Asked                                      │ │ refs/heads/main moved from ba5e to c0ffee                   │┃  ┃
     ┃│   Use the new logger in the mailer  claude │ │                                                             │┃━━┛
-    ┃│ gates                                      │ │ The remote has this commit on the same branch, so it is no  │┃
+    ┃│ Gates                                      │ │ The remote has this commit on the same branch, so it is no  │┃
     ┃│   ✓ test                              2.3s │ │ reason to look at the task.                                 │┃ ─╮
-    ┃│ commits  1                                 │ │                                                             │┃… │
+    ┃│ Commits  1                                 │ │                                                             │┃… │
     ┃│   ccccccc Use the new logger               │ │                                                             │┃  │
-    ┃│ changes  1 file                            │ │                                                             │┃──╯
+    ┃│ Changes  1 file                            │ │                                                             │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ pulled while it ran                        │ │                                                             │┃
+    ┃│ Pulled while it ran                        │ │                                                             │┃
     ┃│ ▸ main                                     │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│ Logs                                       │ │                                                             │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│   Agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  p Open a pull request    i Talk to the agent                                                                ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   o task   D drop         j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   tab Next   t Resume   o Task   D Drop         j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   p pull request   i talk…   n new
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 yhhhyzkziiiizyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAytyttytyttttttty
 .....................b..................................................................................................

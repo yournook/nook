@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-╭─ what you can do here ───────────────────────────────────────────────────╮ 1h
-│ task 18                             go                                   │ 2h
-│  enter     open                      i         talk to an agent or a l…  │25m
-│  a         approve all 5 reasons     tab       next that needs you       │ 1h
-│  r         reject                    shift+tab the one before            │
-│  c         run the gates again       n         new task                  │ 0s
-│  D         drop                      /         find a task               │21m
-│  t         resume the conversation   :         type a command            │ 8m
-│  o         what was asked            ?         what it all means         │ 1m
-│  O         issue #52 on GitHub       v         closed tasks              │
-│ move                                 ctrl+p    projects                  │ 1m
-│  j k       card                      h         projects too              │
-│  gg G      first, last card          b         hide or show the list     │ 5h
-│  ctrl+d/u  3 cards down, up          ctrl+j/k  next, previous project    │ 1d
-│  0-9       a task by its number      u         usage of your plan        │
-│                                      q q       leave nook                │
+╭─ What you can do here ───────────────────────────────────────────────────╮ 1h
+│ Task 18                             Go                                   │ 2h
+│  enter     Open                      i         Talk to an agent or a l…  │25m
+│  a         Approve all 5 reasons     tab       Next that needs you       │ 1h
+│  r         Reject                    shift+tab The one before            │
+│  c         Run the gates again       n         New task                  │ 0s
+│  D         Drop                      /         Find a task               │21m
+│  t         Resume the conversation   :         Type a command            │ 8m
+│  o         What was asked            ?         What it all means         │ 1m
+│  O         Issue #52 on GitHub       v         Closed tasks              │
+│ Move                                 ctrl+p    Projects                  │ 1m
+│  j k       Card                      h         Projects too              │
+│  gg G      First, last card          b         Hide or show the list     │ 5h
+│  ctrl+d/u  3 cards down, up          ctrl+j/k  Next, previous project    │ 1d
+│  0-9       A task by its number      u         Usage of your plan        │
+│                                      q q       Leave nook                │
 │                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 hiiihjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
 .nnnnn.nnn.c....................................................................

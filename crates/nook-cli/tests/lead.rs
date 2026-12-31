@@ -135,7 +135,7 @@ fn a_person_talks_with_the_lead_in_the_terminal_ui_and_clears_it() {
     let mut screen = Terminal::spawn(fixture.command(&[]), &options);
     screen.wait_for_text(LONG, "No open tasks.");
     screen.send(b"i");
-    screen.wait_for_text(LONG, "talk to  p lead of app   esc cancel");
+    screen.wait_for_text(LONG, "Talk to  p Lead of app   esc Cancel");
     screen.send(b"p");
     screen.wait_for_text(LONG, "is new");
     asks(&screen, "hello");

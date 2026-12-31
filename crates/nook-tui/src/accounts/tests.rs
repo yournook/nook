@@ -107,7 +107,7 @@ fn a_kind_that_cannot_tell_its_usage_is_there_without_numbers_and_says_so() {
         .position(|row| row.contains("OpenCode"))
         .unwrap();
     assert!(
-        rows[head].contains("Nook does not know its usage"),
+        rows[head].contains("nook does not know its usage"),
         "{shown}"
     );
     for (row, name) in rows[head + 1..].iter().zip(["default", "private"]) {
@@ -158,7 +158,7 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
         account.is_left_over = account.name == "private";
     }
     let shown = screen(&mut app, SIZE);
-    for says in ["what is left of private?", "Nook deletes its logins and"] {
+    for says in ["what is left of private?", "nook deletes its logins and"] {
         assert!(shown.contains(says), "{says}: {shown}");
     }
     assert!(!shown.contains("sign out of it"), "{shown}");
@@ -174,10 +174,10 @@ fn an_account_that_is_left_over_can_only_be_deleted() {
     let why = "Adding or removing work did not come to its end, so no agent uses it. D deletes \
                what is left.";
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("! left over"), "{shown}");
+    assert!(shown.contains("! Left over"), "{shown}");
     assert!(shown.contains("Adding or removing work did not"), "{shown}");
     assert!(
-        shown.contains("│  D delete   r ask again   esc close "),
+        shown.contains("│  D Delete   r Ask again   esc Close "),
         "{shown}"
     );
     for key in ["\n", "e"] {
@@ -280,7 +280,7 @@ fn a_click_chooses_a_row_and_a_second_one_uses_it() {
 fn removing_asks_first_and_is_not_possible_for_the_default_or_while_an_agent_runs() {
     let mut app = after(default(), "ujD");
     assert_eq!(requests(&mut app), []);
-    assert!(screen(&mut app, SIZE).contains("Remove work? Nook signs out of it"));
+    assert!(screen(&mut app, SIZE).contains("Remove work? nook signs out of it"));
     type_keys(&mut app, "x");
     assert!(app.account_dialog.question.is_some());
     type_keys(&mut app, "\n");
@@ -301,7 +301,7 @@ fn removing_asks_first_and_is_not_possible_for_the_default_or_while_an_agent_run
     }
 
     let app = after(default(), "uD");
-    let why = "default is your login without Nook, so it cannot be removed.";
+    let why = "default is your login without nook, so it cannot be removed.";
     assert_eq!(wrong(&app), why);
     assert!(app.account_dialog.question.is_none());
 
@@ -494,9 +494,9 @@ fn rows_about_scripts(shown: &str) -> (usize, bool) {
 #[test]
 fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
     let small = (80, 24);
-    let buttons = " enter use   e rename   D remove   r ask again   esc close ";
+    let buttons = " enter Use   e Rename   D Remove   r Ask again   esc Close ";
     let has_all = |shown: &str, added: usize| {
-        let adds = shown.matches("+ add an account").count();
+        let adds = shown.matches("+ Add an account").count();
         assert_eq!(adds, 2, "{shown}");
         assert_eq!(shown.matches("● default  ").count(), 2, "{shown}");
         for name in (0..added).map(|nr| format!("  added-{nr}  ")) {
@@ -554,15 +554,15 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
     let of_work = &mut app.here().usage.as_mut().unwrap()[1];
     of_work.answer.as_mut().unwrap().finding = failed;
     let shown = screen(&mut app, small);
-    assert!(shown.contains("usage unavailable"), "{shown}");
+    assert!(shown.contains("Usage unavailable"), "{shown}");
     assert!(shown.contains("Claude Code did not answer."), "{shown}");
     assert!(shown.contains("`nook account list` tells the rest."));
-    assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+    assert_eq!(shown.matches("+ Add an account").count(), 2, "{shown}");
     assert!(shown.contains(buttons), "{shown}");
 
     for (keys, question, buttons) in [
-        ("D", "Remove work?", " enter remove   esc back "),
-        ("e", "Another name of work:", " enter rename   esc back "),
+        ("D", "Remove work?", " enter Remove   esc Back "),
+        ("e", "Another name of work:", " enter Rename   esc Back "),
     ] {
         let mut app = after(default(), "uj");
         with_scripts(&mut app, 40);
@@ -570,7 +570,7 @@ fn many_warnings_leave_room_for_the_accounts_and_say_where_the_rest_is() {
         let shown = screen(&mut app, small);
         assert!(shown.contains(question), "{shown}");
         assert!(shown.contains(buttons), "{shown}");
-        assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+        assert_eq!(shown.matches("+ Add an account").count(), 2, "{shown}");
     }
 }
 
@@ -589,7 +589,7 @@ fn the_command_that_tells_the_rest_of_the_warnings_is_for_the_same_machine() {
         let shown = screen(&mut app, (80, 24));
         assert!(shown.contains(command), "{shown}");
         assert!(shown.contains(&format!("--host {host}")), "{shown}");
-        assert_eq!(shown.matches("+ add an account").count(), 2, "{shown}");
+        assert_eq!(shown.matches("+ Add an account").count(), 2, "{shown}");
     }
 }
 
@@ -642,28 +642,28 @@ fn why_an_account_has_no_numbers_is_said_once() {
         type_keys(&mut app, keys);
         let shown = screen(&mut app, SIZE);
         assert_eq!(shown.matches(reason).count(), count, "{keys}\n{shown}");
-        assert!(shown.contains("usage unavailable"), "{shown}");
+        assert!(shown.contains("Usage unavailable"), "{shown}");
     }
 }
 
 #[test]
 fn the_buttons_are_those_that_the_row_has() {
     for (keys, expected) in [
-        ("u", " r ask again   esc close  "),
+        ("u", " r Ask again   esc Close  "),
         (
             "uj",
-            " enter use   e rename   D remove   r ask again   esc close ",
+            " enter Use   e Rename   D Remove   r Ask again   esc Close ",
         ),
-        ("ujj", " enter add   r ask again   esc close "),
-        ("ujD", " enter remove   esc back "),
-        ("uje", " enter rename   esc back "),
-        ("ujj\n", " enter sign in   esc back "),
+        ("ujj", " enter Add   r Ask again   esc Close "),
+        ("ujD", " enter Remove   esc Back "),
+        ("uje", " enter Rename   esc Back "),
+        ("ujj\n", " enter Sign in   esc Back "),
     ] {
         let shown = screen(&mut after(default(), keys), SIZE);
         assert!(shown.contains(expected), "{keys}\n{shown}");
     }
     let shown = screen(&mut after(work(), "u"), SIZE);
-    assert!(shown.contains("│  e rename   D remove "), "{shown}");
+    assert!(shown.contains("│  e Rename   D Remove "), "{shown}");
 }
 
 /// The sign-in to the new account `private` with `output` on its terminal, and its number.
@@ -775,7 +775,7 @@ fn place_of(app: &mut App, size: (u16, u16), text: &str) -> (u16, u16) {
 #[test]
 fn a_click_on_cancel_cancels_the_sign_in() {
     let (mut app, _) = signing_in("");
-    let at = place_of(&mut app, SIZE, "ctrl+g cancel");
+    let at = place_of(&mut app, SIZE, "ctrl+g Cancel");
     click(&mut app, at);
     assert!(app.sign_in.is_none() && is_cancelled(&app) && app.shows_usage.is_some());
 }
@@ -884,7 +884,7 @@ fn a_sign_in_that_failed_says_why_until_a_key_closes_it() {
         app.to_sign_in.clear();
         let shown = screen(&mut app, SIZE);
         assert!(shown.contains("The code is not valid."), "{shown}");
-        assert!(shown.contains("it failed"), "{shown}");
+        assert!(shown.contains("It failed"), "{shown}");
         app.settle_sign_in();
 
         type_keys(&mut app, "x");
@@ -918,23 +918,23 @@ fn an_account_has_no_summary_only_until_it_is_asked() {
         ..Usage::unknown(work())
     };
     for (of_work, expected) in [
-        (Usage::unknown(work()), "work      not asked yet "),
+        (Usage::unknown(work()), "work      Not asked yet "),
         (
             Usage {
                 asking: true,
                 ..Usage::unknown(work())
             },
-            "work      asking… ",
+            "work      Asking… ",
         ),
         (too_old, "work                    "),
         (not_used, "work                    "),
         (
             usage_of_work([85, 49]),
-            "work      5h ! 85% 3h41m     week   49% 1d8h ",
+            "work      5h ! 85% 3h41m     Week   49% 1d8h ",
         ),
         (
             usage_of_work([5, 100]),
-            "work      ! limit until Sat 16:00  ",
+            "work      ! Limit until Sat 16:00  ",
         ),
     ] {
         let mut app = after(default(), "u");
@@ -968,11 +968,11 @@ fn a_kind_with_several_accounts_is_there_also_if_no_project_uses_it() {
 fn a_small_window_shows_the_details_only_of_the_kind_with_the_keys_and_then_none() {
     let details = |app: &mut App, rows| {
         let shown = screen(app, (80, rows));
-        let claude_code = shown.contains("credits ");
+        let claude_code = shown.contains("Credits ");
         (claude_code, shown.contains("10:10"), shown)
     };
     let mut app = after(default(), "u");
-    let larger = "a larger window shows more";
+    let larger = "A larger window shows more";
     let (claude_code, codex, shown) = details(&mut app, 34);
     assert!(claude_code && codex && !shown.contains(larger), "{shown}");
     let (claude_code, codex, shown) = details(&mut app, 23);
@@ -990,6 +990,6 @@ fn a_file_with_the_accounts_that_cannot_be_read_says_so() {
     let mut app = after(default(), "u");
     app.here().accounts.problem = Some("line 3 is wrong".to_owned());
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains(" accounts unavailable "), "{shown}");
+    assert!(shown.contains(" Accounts unavailable "), "{shown}");
     assert!(shown.contains(" line 3 is wrong "), "{shown}");
 }

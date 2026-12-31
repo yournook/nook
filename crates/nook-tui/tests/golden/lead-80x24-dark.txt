@@ -1,6 +1,6 @@
- app  ? help                          6 need you  ●+2 elsewhere  4 of 4 running
- ┏━ ◆  the lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
- ┃                                                             you type to it ┃
+ app  ? Help                          6 need you  ●+2 elsewhere  4 of 4 running
+ ┏━ ◆  The lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                             You type to it ┃
  ┃> make it a task                                                            ┃
  ┃                                                                            ┃
  ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it              ┃
@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  ctrl+g stop typing   enter send                 other keys go to the lead ┃
+ ┃  ctrl+g Stop typing   enter Send                 Other keys go to the lead ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 nbbbnoeocccconnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapndddndddddddddnnknkknknkkkkkkkn
 .ll.m..mmm.mmmm.mm.mmm.lllllllllllllllllllllllllllllllllllllllllllllllrtrlrsrll.

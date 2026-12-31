@@ -1,19 +1,19 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓ 0
-    ┃ ! agent ─ · gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  agent: exit code 1                                                                                ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ not known, it has no kind ─────────────────────────────────╮┃
-    ┃│ asked                                      │ │ Nook does not know what the agent claude did, because it    │┃
-    ┃│   Fix it                            claude │ │ has no `kind` in nook.toml. Nook can ask only an agent      │┃
-    ┃│ look at  ━━  1 of 1                        │ │ whose kind it knows.                                        │┃
+  Pr┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 11 · 5m ━ ? ━ ✕ ━┓ 0
+    ┃ ! Agent ─ · Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
+▌ 1 ┃ ! Stopped  agent: exit code 1                                                                                ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Not known, it has no kind ─────────────────────────────────╮┃
+    ┃│ Asked                                      │ │ nook does not know what the agent claude did, because it    │┃
+    ┃│   Fix it                            claude │ │ has no `kind` in nook.toml. nook can ask only an agent      │┃
+    ┃│ Look at  ━━  1 of 1                        │ │ whose kind it knows.                                        │┃
     ┃│ ○ Nook does not know for sure what stoppe… │ │                                                             │┃
-    ┃│   log of agent                             │ │                                                             │┃
-    ┃│ what the agent did  not known              │ │                                                             │┃
-    ┃│ ▸ not known, it has no kind                │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│   Log of agent                             │ │                                                             │┃
+    ┃│ What the agent did  not known              │ │                                                             │┃
+    ┃│ ▸ Not known, it has no kind                │ │                                                             │┃
+    ┃│ Logs                                       │ │                                                             │┃
+    ┃│   Setup                                    │ │                                                             │┃
+    ┃│   Agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  t Resume ─────────────────────────────╯┃
+    ┃  Then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   c Recheck   o Task   D Drop                 j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   t resume   i talk…   T retry   n new
+  + Add a project    │
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 sfffsthtggggtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
 .....................b..................................................................................................

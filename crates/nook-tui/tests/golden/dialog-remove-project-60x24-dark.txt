@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
+▌ 1 app              │rash whe… The task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… High risk: deletes data  2h
   ╭─ Remove app from nook ─────────────────────────── ✕ ─╮m
  ●│ /code/app                                            │h
-  │ Nook no longer shows it and runs no tasks in it.     │
+  │ nook no longer shows it and runs no tasks in it.     │
   │                                                      │s
   │ The repository, its branches, its worktrees,         │m
   │ nook.toml, and the tasks stay as they are. A         │m
   │ conversation with its lead ends.                     │m
   │ Add it again with n, and its tasks are back.         │
   │                                                      │m
-  │  enter remove   esc cancel                           │
+  │  enter Remove   esc Cancel                           │
   ╰──────────────────────────────────────────────────────╯h
-                     │sed feat… every check passed       1d
+                     │sed feat… Every check passed       1d
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 lmmmlouoooooolllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
 lllllllllllllllllllllt......................................

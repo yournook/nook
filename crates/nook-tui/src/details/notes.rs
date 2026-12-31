@@ -9,6 +9,7 @@ use nook_protocol::status::TaskDetails;
 use super::item::{Item, ItemId, Show};
 use super::{Details, of_run};
 use crate::dialog::silence;
+use crate::text::sentence;
 
 impl Details {
     /// What is said above the text of the chosen item: what it says itself, and that GitHub
@@ -56,7 +57,7 @@ pub(super) fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String 
 /// What is at the right end of the line of a note.
 pub(super) fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
     let issue = issue.map_or_else(String::new, |issue| format!("issue #{}", issue.number));
-    format!("{issue}  {run}").trim().to_owned()
+    sentence(format!("{issue}  {run}").trim())
 }
 
 /// The notes that are not among the signals, because the task did not get that far or is
@@ -71,7 +72,7 @@ pub(super) fn other_notes(details: &TaskDetails) -> Vec<Item> {
         .filter_map(|report| {
             let note = report.note.as_ref()?;
             Some(Item {
-                title: of_run(details, "note of the agent", report.run),
+                title: of_run(details, "Note of the agent", report.run),
                 note: Some(above_note(note, report.issue.as_ref())),
                 right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
@@ -94,7 +95,7 @@ pub(super) fn last_messages(details: &TaskDetails) -> Vec<Item> {
             note: message.is_cut.then(|| more.to_owned()),
             ..Item::new(
                 ItemId::Message(report.run),
-                of_run(details, "last message", report.run),
+                of_run(details, "Last message", report.run),
                 Show::Text(message.text.clone()),
             )
         })

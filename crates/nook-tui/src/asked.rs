@@ -57,7 +57,7 @@ impl<'a> Added<'a> {
     /// before the prompt needs no words there if it `is_in_view` anyway. In a run that `resumes`,
     /// all that Nook adds is what the agent did not know yet.
     fn summary(&self, is_in_view: bool, resumes: bool) -> Option<&'static str> {
-        const MORE: Option<&str> = Some("Nook told it more");
+        const MORE: Option<&str> = Some("nook told it more");
         let (before, after) = match *self {
             Self::Nothing => return None,
             Self::Unclear(_) if resumes => return MORE,
@@ -67,9 +67,9 @@ impl<'a> Added<'a> {
         match (!before.is_empty() && !is_in_view, !after.is_empty()) {
             (false, false) => None,
             _ if resumes => MORE,
-            (true, false) => Some("Nook added text before the prompt"),
-            (false, true) => Some("Nook added text after the prompt"),
-            (true, true) => Some("Nook added text before and after the prompt"),
+            (true, false) => Some("nook added text before the prompt"),
+            (false, true) => Some("nook added text after the prompt"),
+            (true, true) => Some("nook added text before and after the prompt"),
         }
     }
 
@@ -80,7 +80,7 @@ impl<'a> Added<'a> {
             return Vec::new();
         };
         if is_last && resumes && !before.is_empty() {
-            return vec![quiet("Before this, Nook told it how the task stands.")];
+            return vec![quiet("Before this, nook told it how the task stands.")];
         }
         let lines = added_lines("before", before);
         if !is_last || lines.len() < 2 {
@@ -88,7 +88,7 @@ impl<'a> Added<'a> {
         }
         let words: Vec<&str> = before.split_whitespace().collect();
         // The item of the list with that name has all of it.
-        let heading = "Nook added before the prompt, see the whole text:";
+        let heading = "nook added before the prompt, see the whole text:";
         let row = format!("{heading} {}", words.join(" "));
         vec![quiet(fit(&row, ROW))]
     }
@@ -114,7 +114,7 @@ fn added_lines(place: &str, text: &str) -> Vec<Line> {
     if text.is_empty() {
         return Vec::new();
     }
-    let heading = format!("Nook added {place} the prompt:");
+    let heading = format!("nook added {place} the prompt:");
     let row = format!("{heading} {text}");
     if !text.contains('\n') && width(&one_line(&row)) <= ROW {
         return vec![quiet(row)];
@@ -140,7 +140,7 @@ pub(crate) fn all_lines(kind: LineKind, text: &str) -> impl Iterator<Item = Line
 /// What is wrong that the agent of `run` was to fix, or `None` if it was no fix.
 fn fix_of(run: &AgentReport) -> Option<String> {
     let faults: Vec<String> = run.fix.iter().map(ToString::to_string).collect();
-    (!faults.is_empty()).then(|| format!("fix: {}", faults.join(", ")))
+    (!faults.is_empty()).then(|| faults.join(", "))
 }
 
 /// What was asked last in the fewest words. The user can resume a task without a word.
@@ -149,12 +149,13 @@ pub(crate) fn name(details: &TaskDetails) -> String {
     let added = parts::added_last(details);
     let waits = details.asked.last().is_some_and(|part| part.run.is_none());
     let fix = runs.last().and_then(fix_of).filter(|_| !waits);
-    fix.unwrap_or_else(|| {
+    let own = || {
         let asked = || runs.iter().rev().find_map(AgentReport::asked);
-        let prompt = added.or_else(asked).unwrap_or("not recorded");
+        let prompt = added.or_else(asked).unwrap_or("Not recorded");
         let first = prompt.lines().map(str::trim).find(|line| !line.is_empty());
-        first.unwrap_or("nothing").to_owned()
-    })
+        first.unwrap_or("Nothing").to_owned()
+    };
+    fix.map_or_else(own, |faults| format!("Fix: {faults}"))
 }
 
 /// The whole text that the agent of the last run got, if it is more than the prompt.
@@ -214,14 +215,14 @@ pub(crate) fn lines(details: &TaskDetails, names_accounts: bool) -> Vec<Line> {
             let resumed = if run.resumed { "  resumed" } else { "" };
             let account = run.account_name().filter(|_| names_accounts);
             let account = account.map_or_default(|name| format!("  account {name}"));
-            let heading = format!("run {}{last}  {}{account}{resumed}", run.run, run.agent);
+            let heading = format!("Run {}{last}  {}{account}{resumed}", run.run, run.agent);
             lines.push((LineKind::File, heading));
         } else if issue.is_some() {
-            lines.push((LineKind::File, "the prompt".to_owned()));
+            lines.push((LineKind::File, "The prompt".to_owned()));
         }
         let added = Added::to(run);
         let above = added.above(is_last, run.resumed);
-        let fix = fix_of(run).map(|faults| format!("Nook wrote this prompt to {faults}"));
+        let fix = fix_of(run).map(|faults| format!("nook wrote this prompt to fix: {faults}"));
         // The row about a fix is enough between the prompt and the one row above that.
         let is_apart = above.is_empty() || (is_last && fix.is_some());
         lines.extend(above);
@@ -247,7 +248,7 @@ fn start_lines(run: &AgentReport) -> Vec<Line> {
     if run.added.is_empty() {
         return Vec::new();
     }
-    let mut lines = vec![blank(), quiet("Nook added to the start of the agent:")];
+    let mut lines = vec![blank(), quiet("nook added to the start of the agent:")];
     for added in run.added.describe() {
         lines.extend(all_lines(LineKind::Quiet, &added));
     }

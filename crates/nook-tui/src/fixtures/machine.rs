@@ -200,7 +200,7 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
     let row = first_row("price-importer-app", 39);
     assert_eq!(row, " on build · price-importe…  6 need you");
     let row = first_row("price-importer-app", 38);
-    assert_eq!(row, " on build · price-importer-…  ? help");
+    assert_eq!(row, " on build · price-importer-…  ? Help");
     // Without room for it beside twelve columns of the name, there is no help.
     let row = first_row("price-importer-app", 37);
     assert_eq!(row, " on build · price-importer-app");
@@ -208,7 +208,7 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
     let row = first_row("app", 30);
     assert_eq!(row, " on build · app    6 need you");
     let row = first_row("app", 29);
-    assert_eq!(row, " on build · app  ? help");
+    assert_eq!(row, " on build · app  ? Help");
 }
 
 #[test]
@@ -291,7 +291,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     let there = refuse(on("build", blank_app(Scheme::Plain)));
     let says = "The daemon on build says: no project named \"app\" is registered. Tasks may be";
     assert!(there.contains(says), "{there}");
-    assert!(there.contains("not followed"), "{there}");
+    assert!(there.contains("Not followed"), "{there}");
     assert!(there.starts_with(" on build · "), "{there}");
     assert!(!there.to_lowercase().contains("connection"), "{there}");
     assert!(!there.contains("No open tasks."), "{there}");
@@ -299,7 +299,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     let here = refuse(blank_app(Scheme::Plain));
     let says = "Connection lost: no project named \"app\" is registered. Tasks may be";
     assert!(here.contains(says), "{here}");
-    assert!(here.contains("connection lost"), "{here}");
+    assert!(here.contains("Connection lost"), "{here}");
 
     // The tasks that were there can be old, which the list of projects marks.
     let mut app = on("build", managing(Scheme::Plain));
@@ -308,7 +308,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     press_keys(&mut app, "\u{10}");
     let screen = text(&render(&mut app, 118, 34));
     assert!(screen.contains("1 app !"), "{screen}");
-    assert!(!screen.contains("not followed"), "{screen}");
+    assert!(!screen.contains("Not followed"), "{screen}");
 }
 
 #[test]

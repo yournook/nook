@@ -1,6 +1,6 @@
 # What a step leaves running
 
-When the setup, the agent, a gate, or the teardown ends, Nook stops every process in its process group. A process that moved to another group or session goes on. If there is one, the details of the task have a section `still ran afterwards` under `more`, with one item for each step that left something. The item shows the process IDs and the commands:
+When the setup, the agent, a gate, or the teardown ends, Nook stops every process in its process group. A process that moved to another group or session goes on. If there is one, the details of the task have a section `Still ran afterwards` under `More`, with one item for each step that left something. The item shows the process IDs and the commands:
 
 ```
 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon
@@ -12,6 +12,6 @@ When the setup, the agent, a gate, or the teardown ends, Nook stops every proces
 - **If you do not want a process,** stop it with `kill <pid>`, and change the gate so that it stops what it starts. Processes that pile up slow every other task down.
 - **It is what Nook saw when the step ended.** Nook does not look again, so a process can have ended since.
 - **`(may be another program)`** is there after a crash of the daemon. The process has the ID of the process group of the step, but the process that Nook started for the step has ended, and nothing else tells whose it is, or the system still did not say it [after 5 minutes](../resume.md#after-the-daemon-stopped-unexpectedly). For a teardown, and for a task that you stopped in these 5 minutes, Nook lists it at once, and still stops it if the system says by then that it is of the step, unless Nook could not note when that step started. So it can be a rest of the step, or for example a shell that got the ID later. Nook lets it go on, also when the worktree goes, unless its environment names the task by then. So look what it is before you stop it. The temporary files of the task [stay until the computer starts again](../security-model.md#what-nook-protects), because it may need them. A process that an old version of Nook recorded says the same.
-- **`something that Nook could not find`** means that something still ran, but not which process, for example because it runs as another user. The temporary files of the task then [stay until the computer starts again](../security-model.md#what-nook-protects), because it may still need them.
+- **`Something that Nook could not find`** means that something still ran, but not which process, for example because it runs as another user. The temporary files of the task then [stay until the computer starts again](../security-model.md#what-nook-protects), because it may still need them.
 - **Nook does not notice every process.** A program that closes the files that it inherits, as many daemons do when they start, is not listed. The [platform notes](../platform-behavior.md#16-what-a-step-leaves-running-258) say why.
 - There is no setting for programs that may stay.

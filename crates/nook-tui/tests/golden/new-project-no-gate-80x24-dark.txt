@@ -1,6 +1,6 @@
  a╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮g
   │ ~/shop/api/nook.toml                                                     │
-  │ Nook recognized no known kind, from the files in the top directory only. │m
+  │ nook recognized no known kind, from the files in the top directory only. │m
   │ [ ] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │m
 ▌ │                                                                          │h
 ▌ │ # How nook works on this project. It reads the file from the default     │h
@@ -20,7 +20,7 @@
   │ It has no gate, so a person has to look at every task until you write    │
   │ one.                                                                     │
   │                                                                          │
-  │  enter create   n no file   esc cancel   ← → space  choose kinds         │
+  │  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
 ghbbgccccccgcccccccccgbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbijibbdg

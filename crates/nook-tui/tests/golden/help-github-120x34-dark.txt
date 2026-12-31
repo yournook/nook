@@ -1,15 +1,15 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-          ╭─ help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
+          ╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ PR          Nook pushes a task that passed, and opens one.              │
+          │ The columns            │ PR          nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ Groups of projects     │ O           Opens the PR or issue on GitHub.                            │eature… │
-          │ The line on a card     │ review      If it asks for changes, or a check fails, the task needs    │        │
+          │ The line on a card     │ Review      If it asks for changes, or a check fails, the task needs    │        │
           │ Gates                  │             you. f lets the agent fix it, i talks to it.                │·PR ────╯
           │ Approve, reject, drop  │ c           Runs its failed checks there again.                         │
           │ Talking to the agent   │ m           Merges it, once you confirm.                                │
@@ -24,14 +24,14 @@
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui             │
           │                        │ /pull-requests.md                                                       │
           │                        │                                                                         │
-          │  enter read more   esc close   j k  topic                                                        │
+          │  enter Read more   esc Close   j k  Topic                                                        │
           ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
                      │                                         ↓ 1 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   a approve   r reject   i talk…   n new
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 uvvvuwDwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuypyppppypppyujujjujujjjjjjju
 .....................q..................................................................................................

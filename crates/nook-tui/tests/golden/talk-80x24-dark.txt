@@ -1,8 +1,8 @@
- app  ? help                                         5 need you  5 of 4 running
- ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ? undecided  your turn, 3 files changed            ctrl+g a it is decided  ┃
- ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
+ app  ? Help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ? Undecided  Your turn, 3 files changed            ctrl+g a It is decided  ┃
+ ┃┏━ The terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃
  ┃┃> Keep the limit at 5 attempts, as the spec says.                         ┃┃
  ┃┃                                                                          ┃┃
  ┃┃● Done. The limit is 5, as the spec says. I restored                      ┃┃
@@ -19,9 +19,9 @@
  ┃┃                                                                          ┃┃
  ┃┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┃
  ┃                                                                            ┃
- ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
+ ┃  ctrl+g Stop typing   type /exit End talk, run gates  Keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqmqmmqmqmmmmmmmq
 .oo.p..ppp.pppp.pppppppp.pp.ppp.ppppp.pppppp.oo.kkkk.kk.k.kkk.k.k.kk.ouxuouvuoo.

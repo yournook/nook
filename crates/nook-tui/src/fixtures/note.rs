@@ -99,7 +99,7 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         app
     };
     let mut said = details("");
-    go_down_to(&mut said, "last message");
+    go_down_to(&mut said, "Last message");
     let (mut card, results) = board();
     give_results(&mut card, results);
     vec![

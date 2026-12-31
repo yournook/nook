@@ -41,7 +41,7 @@ const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
 const RECENT: Duration = Duration::from_mins(5);
 
 /// What the question about removing an account says if its agent [cannot sign out](signs_out).
-const ONLY_DELETES: &str = "Nook deletes its logins and conversations, but cannot sign out, so the \
+const ONLY_DELETES: &str = "nook deletes its logins and conversations, but cannot sign out, so the \
                             logins may stay valid at the providers.";
 
 /// Whether the agent of `kind` signs out before the home of an account is deleted.
@@ -272,7 +272,7 @@ impl App {
     fn own_account(&mut self, key: AccountKey, changed: &str) -> Option<AccountReport> {
         let account = self.accounts().find(key).cloned();
         if key.id.is_none() {
-            let why = "is your login without Nook, so it cannot be";
+            let why = "is your login without nook, so it cannot be";
             self.bottom = Bottom::Wrong(format!("default {why} {changed}."));
             return None;
         }
@@ -409,7 +409,7 @@ impl App {
             Question::Rename(key, _) => format!("Another name of {}:", name(*key)),
             Question::Remove(key) if self.is_left_over(*key) => {
                 let what = if signs_out(key.kind) {
-                    "Its login may stay valid if Nook cannot sign out of it."
+                    "Its login may stay valid if nook cannot sign out of it."
                 } else {
                     ONLY_DELETES
                 };
@@ -423,7 +423,7 @@ impl App {
                     ""
                 };
                 let what = if signs_out(key.kind) {
-                    "Nook signs out of it and deletes its folder. A task whose conversation began \
+                    "nook signs out of it and deletes its folder. A task whose conversation began \
                      in it cannot be resumed then."
                 } else {
                     ONLY_DELETES
@@ -442,23 +442,23 @@ impl App {
     pub(crate) fn buttons_of_choice(&self, choice: Option<Choice>) -> Vec<Button> {
         let mut all = Vec::new();
         match choice {
-            Some(Choice::Add(_)) => all.push(Button::new(KeyCode::Enter, "enter", "add")),
+            Some(Choice::Add(_)) => all.push(Button::new(KeyCode::Enter, "enter", "Add")),
             Some(Choice::Account(key)) if self.is_left_over(key) => {
-                all.push(Button::new(KeyCode::Char('D'), "D", "delete"));
+                all.push(Button::new(KeyCode::Char('D'), "D", "Delete"));
             }
             Some(Choice::Account(key)) => {
                 if self.accounts().chosen(key.kind) != key {
-                    all.push(Button::new(KeyCode::Enter, "enter", "use"));
+                    all.push(Button::new(KeyCode::Enter, "enter", "Use"));
                 }
                 if key.id.is_some() {
-                    all.push(Button::new(KeyCode::Char('e'), "e", "rename"));
-                    all.push(Button::new(KeyCode::Char('D'), "D", "remove"));
+                    all.push(Button::new(KeyCode::Char('e'), "e", "Rename"));
+                    all.push(Button::new(KeyCode::Char('D'), "D", "Remove"));
                 }
             }
             None => {}
         }
-        all.push(Button::new(KeyCode::Char('r'), "r", "ask again"));
-        all.push(Button::new(KeyCode::Esc, "esc", "close"));
+        all.push(Button::new(KeyCode::Char('r'), "r", "Ask again"));
+        all.push(Button::new(KeyCode::Esc, "esc", "Close"));
         all
     }
 }
@@ -472,11 +472,11 @@ impl Question {
     pub(crate) fn buttons(&self) -> [Button; 2] {
         let enter = |name| Button::new(KeyCode::Enter, "enter", name);
         let enter = match self {
-            Self::Add(..) => enter("sign in"),
-            Self::Rename(..) => enter("rename"),
-            Self::Remove(_) => enter("remove").filled(Hue::Red),
+            Self::Add(..) => enter("Sign in"),
+            Self::Rename(..) => enter("Rename"),
+            Self::Remove(_) => enter("Remove").filled(Hue::Red),
         };
-        [enter, Button::new(KeyCode::Esc, "esc", "back")]
+        [enter, Button::new(KeyCode::Esc, "esc", "Back")]
     }
 
     /// Draws the field in the first row of `area`. Returns where its cursor is.

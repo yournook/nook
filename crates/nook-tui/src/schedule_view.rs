@@ -8,6 +8,7 @@ use crate::form::{Form, Purpose};
 use crate::form_view::{chips, find_row, finder, foot};
 use crate::parts::{Button, out_of_view, scrolled};
 use crate::schedule::PRIORITIES;
+use crate::text::sentence;
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area as _, Does, Ui};
 
@@ -51,14 +52,14 @@ pub(crate) fn earlier(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let chosen: Vec<TaskId> = form.schedule.after.iter().copied().collect();
     let live = &app.spaces.shown().live;
     let (said, hue) = match chosen[..] {
-        [] => ("no other task".to_owned(), Hue::Dim),
+        [] => ("No other task".to_owned(), Hue::Dim),
         [only] => {
             let title = live.task(only).map_or_else(String::new, Task::title);
-            (format!("task {only}  {title}"), Hue::Text)
+            (format!("Task {only}  {title}"), Hue::Text)
         }
         _ => {
             let ids: Vec<String> = chosen.iter().map(ToString::to_string).collect();
-            (format!("tasks {}", ids.join(", ")), Hue::Text)
+            (format!("Tasks {}", ids.join(", ")), Hue::Text)
         }
     };
     ui.fill(area, Hue::Surface);
@@ -87,7 +88,7 @@ pub(crate) fn draw(
     let ui = &mut finder.ui;
     let dim = ui.theme().fg(Hue::Dim);
     let list = form.schedule.list.as_mut()?;
-    let hint = "a word of the title, a state, or a number";
+    let hint = "A word of the title, a state, or a number";
     let cursor = find_row(ui, finder.rest.row(0), Hue::Dim, &mut list.find, hint);
     let visible = usize::from(finder.listed);
     list.first = scrolled(list.first, Some(at..=at), visible, tasks.len());
@@ -110,12 +111,12 @@ pub(crate) fn draw(
     }
     ui.hint(finder.frame, &out_of_view(first, visible, tasks.len()));
     let all = [
-        Button::new(KeyCode::Enter, "enter", "done").filled(Hue::Blue),
-        Button::new(KeyCode::Char(' '), "space", "choose"),
-        Button::new(KeyCode::Esc, "esc", "back"),
+        Button::new(KeyCode::Enter, "enter", "Done").filled(Hue::Blue),
+        Button::new(KeyCode::Char(' '), "space", "Choose"),
+        Button::new(KeyCode::Esc, "esc", "Back"),
     ];
     let count = form.schedule.after.len();
-    let hint = format!("↑ ↓  move   {count} chosen");
+    let hint = format!("↑ ↓  Move   {count} chosen");
     foot(ui, finder.last, &all, &hint);
     cursor
 }
@@ -132,7 +133,7 @@ fn draw_task(task: &Task, is_chosen: bool, is_marked: bool, ui: &mut Ui<'_>, mut
     ui.put_next(&mut row, &number, theme.marked(Hue::Yellow, is_marked));
     row.take_left(1);
     if !row.is_empty() {
-        ui.put(state, &task.state.words(), theme.fg(Hue::Dim));
+        ui.put(state, &sentence(&task.state.words()), theme.fg(Hue::Dim));
     }
     row.take_right(1);
     ui.put(row, &task.title(), theme.marked(Hue::Text, is_marked));

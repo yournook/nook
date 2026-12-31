@@ -24,7 +24,7 @@ pub(super) fn for_the_next_run(asked: &[AskedPart]) -> Vec<Line> {
     let waits = asked.iter().filter(|part| part.run.is_none());
     let mut lines = Vec::new();
     for part in waits {
-        lines.push((LineKind::File, format!("from {}", part.origin())));
+        lines.push((LineKind::File, format!("From {}", part.origin())));
         lines.extend(all_lines(LineKind::Plain, &part.text));
         lines.push(blank());
     }
@@ -52,7 +52,7 @@ pub(super) fn in_order(asked: &[AskedPart]) -> Vec<Line> {
     }
     let mut lines = vec![
         blank(),
-        (LineKind::File, "in the order it was asked".to_owned()),
+        (LineKind::File, "In the order it was asked".to_owned()),
     ];
     for (number, part) in (1..).zip(asked) {
         let first = part.text.trim_start().lines().next().unwrap_or_default();

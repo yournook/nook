@@ -1,27 +1,27 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  no resume by itself: the end of the limit is not known · usage… ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━ Task 1 · 1m ━ ? ━ ✕ ━┓
+ ┃ ! Agent ─ · Gates ─ ? You ─ · PR                                           ┃
+ ┃ ! Stopped  No resume by itself: the end of the limit is not known · usage… ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Sort the search results                                         claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the agent reached a limit of its plan  usage limit                     │┃
- ┃│   log of agent                                                           │┃
- ┃│ more                                                                     │┃
- ┃│   logs                                                                   │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ The agent reached a limit of its plan  usage limit                     │┃
+ ┃│   Log of agent                                                           │┃
+ ┃│ More                                                                     │┃
+ ┃│   Logs                                                                   │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ log of agent, standard output ──────────────────────────────────────────╮┃
- ┃│ the agent reached a limit of its plan: usage limit                       │┃
+ ┃╭─ Log of agent, standard output ──────────────────────────────────────────╮┃
+ ┃│ The agent reached a limit of its plan: usage limit                       │┃
  ┃│ the output in /logs/agent.stdout                                         │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  t Resume ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
+ ┃  Then  t Resume   space More   q Close   i Talk   T Retry   c Recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.ttt.tttttt.ttttttt.ssssssssssssssssssss.gggg.g.g.gg.sqAqsqrqss.

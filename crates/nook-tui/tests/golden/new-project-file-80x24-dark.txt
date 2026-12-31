@@ -1,6 +1,6 @@
  a╭─ Create nook.toml ─────────────────────────────────────────────────── ✕ ─╮g
   │ ~/shop/api/nook.toml                                                     │
-  │ Nook recognized Rust, from the files in the top directory only.          │m
+  │ nook recognized Rust, from the files in the top directory only.          │m
   │ [x] rust  [ ] go  [ ] ruby  [ ] python  [ ] javascript                   │m
 ▌ │                                                                          │h
 ▌ │ # How nook works on this project. It reads the file from the default     │h
@@ -20,7 +20,7 @@
   │ # setup = "npm ci"                                                       │
   │ # copy = [".env"]                                                        │
   │                                                                          │
-  │  enter create   n no file   esc cancel   ← → space  choose kinds         │
+  │  enter Create   n No file   esc Cancel   ← → space  Choose kinds         │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 4 more ─╯
 --- looks
 ghbbgccccccgcccccccccgbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbijibbdg

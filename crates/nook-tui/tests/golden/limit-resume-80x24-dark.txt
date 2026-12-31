@@ -1,7 +1,7 @@
  a╭─ Resume task 1? ───────────────────────────────────────────────────── ✕ ─╮g
  Q│ Sort the search results                                                  │
  ▌│                                                                          │m
-  │ The usage limit ends 11:00. A run before that stops again. Nook resumes  │
+  │ The usage limit ends 11:00. A run before that stops again. nook resumes  │
   │ it by itself after that.                                                 │
   │ What the agent changed so far is kept.                                   │
   │ The conversation goes on: the agent remembers it.                        │
@@ -17,10 +17,10 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │ agent   claude  has the conversation                                     │
+  │ Agent   claude  has the conversation                                     │
   │                                                                          │
   │                                                                          │
-  │  enter resume   esc cancel   ctrl+j new line                             │
+  │  enter Resume   esc Cancel   ctrl+j New line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯0
 --- looks
 hiaahbbbbbbhbbbbhbbhaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaajkjaadh

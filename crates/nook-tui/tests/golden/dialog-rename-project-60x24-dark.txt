@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
-▌   ?6  ▸4  ·1  ✓2   │counts n… high risk: deletes data  2h
+▌ 1 app              │rash whe… The task changed nothi…  1h
+▌   ?6  ▸4  ·1  ✓2   │counts n… High risk: deletes data  2h
                      │e custom… test: exit code 101     25m
  ●╭─ Project app ──────────────────────────────────── ✕ ─╮h
-  │ name     app                                         │
-  │ folder   /code/app                                   │s
+  │ Name     app                                         │
+  │ Folder   /code/app                                   │s
   │                                                      │m
-  │ group    no group                                    │m
+  │ Group    No group                                    │m
   │ A project is in one group at most. Its board shows   │m
   │ the tasks of its projects together.                  │
   │                                                      │m
-  │  enter save   esc cancel   tab  group                │
+  │  enter Save   esc Cancel   tab  Group                │
   ╰──────────────────────────────────────────────────────╯h
-                     │sed feat… every check passed       1d
+                     │sed feat… Every check passed       1d
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 pqqqprvrrrrrrppppppppppppppppppptmtmmmmtmmmtpipiipipiiiiiiip
 pppppppppppppppppppppu......................................

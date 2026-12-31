@@ -1,9 +1,9 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
- ┃ ✗ failed  checks failed: "test" exited with code 1 · task 1 has commit c0… ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 3 · 1m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                           ┃
+ ┃ ✗ Failed  Checks failed: "test" exited with code 1 · task 1 has commit c0… ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Task number 3                                                   claude │┃
  ┃╭─ Bring the new changes into task 3? ───────────────────────────────── ✕ ─╮┃
  ┃│ Task number 3                                                            │┃
@@ -13,15 +13,15 @@
  ┃│ The agent does not run.                                                  │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│  enter update   esc cancel                                               │┃
+ ┃│  enter Update   esc Cancel                                               │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  f Fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  f fix   space more   q close   i talk   t resume   T retry          ┃
+ ┃  Then  f Fix   space More   q Close   i Talk   t Resume   T Retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   U update
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   U Update
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
 .vv.w.ww.w..wwww.wwwwww.w.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.iiii.i.i.ii.vtAtvtutvv.

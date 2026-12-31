@@ -1,17 +1,17 @@
- app  ? help              nothing needs you  0 of 4 running
- ┏━ ✓  Task number 24 ━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR  next: a pull request ┃
- ┃ ✓ ready  approved by you                               ┃
- ┃╭─ task ───────────────────────────────────────────────╮┃
+ app  ? Help              Nothing needs you  0 of 4 running
+ ┏━ ✓  Task number 24 ━━━━━━━━━━━━━ Task 24 · 5m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ ✓ You ─ · PR  Next: a pull request ┃
+ ┃ ✓ Ready  Approved by you                               ┃
+ ┃╭─ Task ───────────────────────────────────────────────╮┃
  ┃│   ✓ test                                        2.3s │┃
- ┃│ commits  1                                           │┃
+ ┃│ Commits  1                                           │┃
  ┃│   ccccccc Add the limit                              │┃
- ┃│ changes  1 file                                      │┃
+ ┃│ Changes  1 file                                      │┃
  ┃│   src/limit.rs                                +12 -5 │┃
- ┃│ history  stopped 30 times                            │┃
- ┃│ ▸ every stop and start                               │┃
+ ┃│ History  stopped 30 times                            │┃
+ ┃│ ▸ Every stop and start                               │┃
  ┃╰────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
- ┃╭─ every stop and start ───────────────────────────────╮┃
+ ┃╭─ Every stop and start ───────────────────────────────╮┃
  ┃│        to end on Linux: did not finish in 45m        │┃
  ┃│ 11:01  ↻ rechecked                                   │┃
  ┃│        by you                                        │┃
@@ -19,9 +19,9 @@
  ┃│        test: exit code 101, lint: exit code 1, end   │┃
  ┃╰───────────────────────────────────── 116-120 of 122 ─╯┃
  ┃                                                        ┃
- ┃  space more   q back   p pull request   i talk         ┃
+ ┃  space More   q Back   p Pull request   i Talk         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   p pull request   i talk…
+  space More   enter Open   p Pull request   i Talk…
 --- looks
 maaamncnbbbbnmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
 .hh.i..iiii.iiiiii.ii.hhhhhhhhhhhhh.gggg.gg.g.gg.hpsphpqphh.

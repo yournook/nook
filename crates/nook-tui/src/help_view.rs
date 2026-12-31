@@ -49,7 +49,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let height = wanted.min(screen.height.saturating_sub(FREE_ROWS));
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    let mut inside = ui.dialog(screen, frame, ("help", Hue::Blue));
+    let mut inside = ui.dialog(screen, frame, ("Help", Hue::Blue));
     let mut rule = inside;
     rule.take_left(LIST_WIDTH - 1);
     for row in rule.rows() {
@@ -58,11 +58,11 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
 
     let mut foot = inside.take_bottom(1).inset();
     let all = [
-        Button::new(KeyCode::Enter, "enter", "read more").filled(Hue::Blue),
-        Button::new(KeyCode::Esc, "esc", "close"),
+        Button::new(KeyCode::Enter, "enter", "Read more").filled(Hue::Blue),
+        Button::new(KeyCode::Esc, "esc", "Close"),
     ];
     let used = ui.buttons(foot, &all);
-    let hint = "j k  topic";
+    let hint = "j k  Topic";
     if used + columns(hint) < foot.width {
         foot.take_left(used + 1);
         ui.put(foot, hint, theme.fg(Hue::Dim));
@@ -84,7 +84,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
         ui.canvas.put(text_at, row.y, text, theme.fg(Hue::Text));
     }
     if meanings.len() > usize::from(inside.height) {
-        ui.hint(frame, "a larger window shows more");
+        ui.hint(frame, "A larger window shows more");
     }
 }
 

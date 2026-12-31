@@ -1,14 +1,14 @@
- app  ? help                                         1 need you  1 of 4 running
+ app  ? Help                                         1 need you  1 of 4 running
  Needs you 1
-  ✗ 6   Sort the export                   checks failed · 1 waits for this   5m
+  ✗ 6   Sort the export                   Checks failed · 1 waits for this   5m
  Working 1
-  ⠋ 2   Parse the new config              the agent works · 2 wait       before
+  ⠋ 2   Parse the new config              The agent works · 2 wait       Before
  Queued 5
- ▌· 3   Move the settings                 after task 2 · urgent · 1 waits   40s
-  · 5   Drop the old settings             after task 3                    after
-  · 4   Write the manual                  after task 2 · low                40s
-  · 7   Send the export                   task 6 failed                     40s
-  · 8 ─ #52 Translate the menu            after #9                          40s
+ ▌· 3   Move the settings                 After task 2 · urgent · 1 waits   40s
+  · 5   Drop the old settings             After task 3                    After
+  · 4   Write the manual                  After task 2 · low                40s
+  · 7   Send the export                   Task 6 failed                     40s
+  · 8 ─ #52 Translate the menu            After #9                          40s
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 jkkkjlrlllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjnhnhhhhnhhhnjejeejejeeeeeeej
 .qqqqq.qqq.c....................................................................

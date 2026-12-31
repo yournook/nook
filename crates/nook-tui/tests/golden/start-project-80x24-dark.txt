@@ -1,27 +1,27 @@
- api  ? help                                         2 need you  1 of 4 running
-                     │ ■ Nook stopped the project: while t…. s starts it again.
+ api  ? Help                                         2 need you  1 of 4 running
+                     │ ■ nook stopped the project: while t…. s starts it again.
   Projects           │
-                     │                    the task changed nothing          10m
+                     │                    The task changed nothing          10m
   1 app ■            │                    test: exit code 101                5m
-    stopped 07:12    │
-    ?6  ▸4  ·1  ✓2   │                    the agent works                   20s
+    Stopped 07:12    │
+    ?6  ▸4  ·1  ✓2   │                    The agent works                   20s
                      │
 ▌●╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
-▌ │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
+▌ │ nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
 ▌ │ which every later task would run with                                    │
   │                                                                          │
   │ Its tasks go on in the order of the queue.                               │
   │                                                                          │
-  │  enter start   esc cancel                                                │
+  │  enter Start   esc Cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
-    stopped Jan 14   │
-    no open tasks    │
+    Stopped Jan 14   │
+    No open tasks    │
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s start   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Start   D Remove   esc Back
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
 llllllllllllllllllllls.q.qqqq.qqqqqqq.qqq.qqqqqqqq.qqqqq.qqq.q.qqqqqq.qq.qqqqqq.

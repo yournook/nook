@@ -1,17 +1,17 @@
- app  ? help                                  nothing needs you  0 of 4 running
- ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                next: the agent, by itself ┃
- ┃ ✗ failed  test: exit code 1 · retry in 40s                                 ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 20s ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ · You ─ · PR                Next: the agent, by itself ┃
+ ┃ ✗ Failed  test: exit code 1 · retry in 40s                                 ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Keep ties in the order of their names.                          claude │┃
- ┃│ why it stopped                                                           │┃
+ ┃│ Why it stopped                                                           │┃
  ┃│   test: exit code 1                                                      │┃
- ┃│ gates                                                                    │┃
+ ┃│ Gates                                                                    │┃
  ┃│ ▸ ✗ test  exit code 1                                               2.3s │┃
- ┃│ more                                                                     │┃
+ ┃│ More                                                                     │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
  ┃│ the output in /logs/check-1.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   f fix   i talk   t resume   T retry   E add        ┃
+ ┃  space More   q Close   f Fix   i Talk   t Resume   T Retry   E Add        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 kaaaklclbbbblkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkiiiiiiikiiiiikiiikkikiikikiiiiiiik
 .pp.q..qqqq.qqq.qqqqqq.qqqqqqq.pppppppppppppppppppppppp.ffff.f.f.fff.pntnpnonpp.

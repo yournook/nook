@@ -282,7 +282,7 @@ fn a_project_without_a_task_for_the_user_says_0_need_you_while_others_wait() {
     type_keys(&mut app, "\u{10}1\n");
     becomes(&mut app, WEB, 1, Passed);
     let head = row_with(&mut app, (80, 24), " running");
-    assert!(head.contains("nothing needs you"), "{head}");
+    assert!(head.contains("Nothing needs you"), "{head}");
     assert!(!head.contains("elsewhere"), "{head}");
 }
 
@@ -550,10 +550,10 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
     let mut app = two(Scheme::Plain);
     type_keys(&mut app, "\u{10} ");
     let screen = text(&render(&mut app, 132, 40));
-    assert!(screen.contains("go to the board"), "{screen}");
-    assert!(screen.contains("choose a project"), "{screen}");
-    assert!(!screen.contains("approve"), "{screen}");
-    assert!(!screen.contains("new task"), "{screen}");
+    assert!(screen.contains("Go to the board"), "{screen}");
+    assert!(screen.contains("Choose a project"), "{screen}");
+    assert!(!screen.contains("Approve"), "{screen}");
+    assert!(!screen.contains("New task"), "{screen}");
     // The entries that can be chosen work.
     for entry in app.sections() {
         for entry in entry.entries.iter().filter(|entry| entry.key.is_some()) {
@@ -897,12 +897,12 @@ fn a_project_that_is_connecting_or_has_lost_its_connection_does_not_say_it_has_n
     let docs = row_with(&mut app, (132, 40), "docs");
     assert!(docs.contains("docs"));
     let screen = text(&render(&mut app, 132, 40));
-    assert!(screen.contains("connecting…"), "{screen}");
-    assert!(!screen.contains("no open tasks"), "{screen}");
+    assert!(screen.contains("Connecting…"), "{screen}");
+    assert!(!screen.contains("No open tasks"), "{screen}");
 
     app.daemon(4, Update::Lost("gone".to_owned()));
     let screen = text(&render(&mut app, 132, 40));
-    assert!(screen.contains("connection lost"), "{screen}");
+    assert!(screen.contains("Connection lost"), "{screen}");
 
     // With counts, they stay.
     app.daemon(3, Update::Lost("gone".to_owned()));

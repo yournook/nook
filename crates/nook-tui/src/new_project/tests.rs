@@ -51,10 +51,10 @@ fn the_file_for_the_recognized_kind_is_shown_and_enter_creates_just_that_one() {
     let shown = screen(&mut app);
     for part in [
         "~/shop/api/nook.toml",
-        "Nook recognized Rust",
+        "nook recognized Rust",
         "[x] rust  [ ] go",
         "name = \"rust-test\"",
-        "choose kinds",
+        "Choose kinds",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
@@ -64,7 +64,7 @@ fn the_file_for_the_recognized_kind_is_shown_and_enter_creates_just_that_one() {
     assert_eq!(file, File::Write(offer(&["rust"]).draft));
     let shown = screen(&mut app);
     assert!(shown.contains("Adding the project…"), "{shown}");
-    assert!(!shown.contains("choose kinds"), "it is too late: {shown}");
+    assert!(!shown.contains("Choose kinds"), "it is too late: {shown}");
     press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "n ");
     assert!(app.asks.is_empty(), "it is asked for only once");
@@ -82,7 +82,7 @@ fn the_user_can_choose_another_kind_and_several_of_them() {
     let shown = screen(&mut app);
     assert!(shown.contains("[ ] rust  [x] go"), "{shown}");
     assert!(shown.contains("go-test"), "{shown}");
-    assert!(shown.contains("Nook recognized Rust"), "{shown}");
+    assert!(shown.contains("nook recognized Rust"), "{shown}");
     type_keys(&mut app, "lllllll ");
     assert_eq!(shows_other_kinds(&mut app), ["go", "javascript"]);
     press(&mut app, KeyCode::Left);

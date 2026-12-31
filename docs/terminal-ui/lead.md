@@ -13,7 +13,7 @@
 After `i` on the board, the last row names who each key talks to. Whoever is not there is left out, for example `t` on a board without a task:
 
 ```text
- talk to  t task 18   p lead of app   esc cancel
+ Talk to  t Task 18   p Lead of app   esc Cancel
 ```
 
 `esc`, a click beside the names, and every other key but `i` take the question back. [Both can have another key](keys.md#who-to-talk-to), also one that does not come after `i`.

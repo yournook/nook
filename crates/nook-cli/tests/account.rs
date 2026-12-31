@@ -768,13 +768,13 @@ fn an_account_is_added_and_chosen_in_the_terminal_ui() {
     let terminal = fixture.open(&[], 40, 140);
     terminal.wait_for_text(LONG, "claude  -");
     terminal.send(b"u");
-    terminal.wait_for_text(LONG, "+ add an account");
+    terminal.wait_for_text(LONG, "+ Add an account");
     terminal.send(b"j\r");
     terminal.wait_for_text(LONG, "The name of the new account of Claude Code:");
     terminal.send(b"work\r");
     terminal.wait_for_text(LONG, "Paste code here >");
     terminal.send(b"no\r");
-    terminal.wait_for_text(LONG, "no account was added: ");
+    terminal.wait_for_text(LONG, "No account was added: ");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Usage and accounts");
     terminal.send(b"\r");

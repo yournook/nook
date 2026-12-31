@@ -1,37 +1,37 @@
- app  ? help                                                                                 4 need you  3 of 4 running
+ app  ? Help                                                                                 4 need you  3 of 4 running
                      │
-  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                      tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃  │
-    ┃│ asked                                      │ │ a gate ran out of time: checks failed: "mutants" did not    │┃  │
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 50m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
+▌ 1 ┃ ✗ Failed  Checks failed: "mutants" did not finish in 45m                                      tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of mutants, standard output ───────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ A gate ran out of time: checks failed: "mutants" did not    │┃  │
     ┃│   Task number 21                    claude │ │ finish in 45m                                               │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/check-2.stdout                          │┃
-    ┃│ ▸ a gate ran out of time  checks failed: … │ │                                                             │┃
-    ┃│   log of mutants                           │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │ the output in /logs/check-2.stdout                          │┃
+    ┃│ ▸ A gate ran out of time  checks failed: … │ │                                                             │┃
+    ┃│   Log of mutants                           │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✗ mutants  did not finish in 45m         │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃
-    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  f Fix ────────────────────────────────╯┃
+    ┃  Then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   c Recheck   e stderr   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  + Add a project    │
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 ufffuvhvggggvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawuquqququqqqqqqqu
 .....................b..................................................................................................

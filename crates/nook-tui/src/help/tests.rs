@@ -92,7 +92,7 @@ fn it_opens_at_the_topic_of_the_screen_and_each_way_out_leaves_the_screen_as_it_
                 press(&mut app, KeyCode::Char('?'));
                 let shown = text(&render(&mut app, size.0, size.1));
                 assert_eq!(app.help, Some(topic), "{name}");
-                assert!(shown.contains("─ help ─"), "{name}: {shown}");
+                assert!(shown.contains("─ Help ─"), "{name}: {shown}");
                 let (frame, cross) = app.hits.window();
                 match way {
                     "esc" => press(&mut app, KeyCode::Esc),
@@ -226,13 +226,13 @@ fn nothing_that_it_says_is_cut_off() {
                 assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
             }
             assert!(rows.concat().contains(&topic.url()), "{size:?}: {screen}");
-            assert!(!screen.contains("a larger window"), "{size:?}: {screen}");
+            assert!(!screen.contains("A larger window"), "{size:?}: {screen}");
         }
     }
     let mut app = app(Scheme::Plain, vec![]);
     app.help = Some(Topic::Keys);
     let screen = text(&render(&mut app, 80, 18));
-    assert!(screen.contains("a larger window shows more"), "{screen}");
+    assert!(screen.contains("A larger window shows more"), "{screen}");
     for (width, height) in [(1, 1), (5, 3), (30, 8), (40, 24)] {
         render(&mut app, width, height);
     }
@@ -426,7 +426,7 @@ fn it_says_at_once_when_no_browser_could_be_opened_and_hides_nothing_for_it() {
 
     let screen = text(&render(&mut app, size.0, size.1));
     assert!(screen.contains("No browser could be opened."), "{screen}");
-    assert!(screen.contains("enter read more"), "{screen}");
+    assert!(screen.contains("enter Read more"), "{screen}");
     assert!(screen.contains('╰'), "the frame is whole: {screen}");
 }
 

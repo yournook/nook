@@ -1,5 +1,5 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ Closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃╭─ Retry task 9? ────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Try another HTML sanitizer                                               │┃
  ┃│                                                                          │┃
@@ -15,13 +15,13 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
+ ┃│ Agent    claude   codex   tests                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
+ ┃│  enter Retry   esc Cancel   ctrl+j New line  tab Next                    │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .ee.ffffff..f.fffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeertrersree.

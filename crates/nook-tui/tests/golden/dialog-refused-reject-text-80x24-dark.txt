@@ -1,8 +1,8 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint                                  │┃
  ┃│                                                                          │┃
@@ -11,17 +11,17 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│ the task was changed by another client while this dialog was open, so no │┃
+ ┃│ The task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
  ┃│ , and then decide whether you still want to do this, because the answer  │┃
  ┃│ may be another one                                                       │┃
- ┃│  enter reject   esc cancel   ctrl+j new line                             │┃
+ ┃│  enter Reject   esc Cancel   ctrl+j New line                             │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╰─ next ● protected file changed  tests/legacy_login.rs ──────── 1-4 of 5 ─╯┃
+ ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ──────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  then  a approve  r reject   space more   q close   tab next   i talk      ┃
+ ┃  Then  a Approve  r Reject   space More   q Close   tab Next   i Talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanliliililiiiiiiil
 .ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.ffff.ff.f.fff.wrzrwrsrww.

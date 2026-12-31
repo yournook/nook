@@ -1,27 +1,27 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
- ┃ · agent ─ · gates ─ ? you ─ · PR                                           ┃
- ┃ ? stuck  its pull request was closed, so you decide                        ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ Task 12 · 1m ━ ? ━ ✕ ━┓
+ ┃ · Agent ─ · Gates ─ ? You ─ · PR                                           ┃
+ ┃ ? Stuck  Its pull request was closed, so you decide                        ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ the pull request was closed without a merge                            │┃
- ┃│ pull request  closed                                                     │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ The pull request was closed without a merge                            │┃
+ ┃│ Pull request  closed                                                     │┃
  ┃│   #40 Task number 12                                                     │┃
- ┃│ more                                                                     │┃
+ ┃│ More                                                                     │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
- ┃╭─ the pull request was closed without a merge ────────────────────────────╮┃
- ┃│ the pull request was closed without a merge                              │┃
+ ┃╭─ The pull request was closed without a merge ────────────────────────────╮┃
+ ┃│ The pull request was closed without a merge                              │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  D drop ────────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  D Drop ────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  D drop   space more   q close   C change   E edit   O GitHub        ┃
+ ┃  Then  D Drop   space More   q Close   C Change   E Edit   O GitHub        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   D drop   n new
+  space More   enter Open   i Talk…   D Drop   n New
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .qq.r.rr.r..rrrrrr.rrrrrrrr.rrrrr.rrrrrrrrr.qqqqqqqqqqq.gggg.gg.g.gg.qouoqopoqq.

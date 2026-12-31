@@ -15,7 +15,7 @@ A gate is a command that judges a change, such as the tests of your project. You
 
 ## Gates that ran no test
 
-`cargo test logn` passes although the name has a typo, because no test matches it. Nook reads what a gate printed when it passes. If a test runner says there that it ran no test, and none says that it ran one, the task is Needs review: `the gate "test" ran no test`. A run that skipped every test counts too.
+`cargo test logn` passes although the name has a typo, because no test matches it. Nook reads what a gate printed when it passes. If a test runner says there that it ran no test, and none says that it ran one, the task is Needs review: `The gate "test" ran no test`. A run that skipped every test counts too.
 
 - **Nook knows the words of** `cargo test`, `go test`, pytest, `unittest`, Django, RSpec, Minitest, Rails, test-unit, Jest, Vitest, Mocha, and the test runner of Node. Other gates, such as a linter, never get this signal.
 - **Some runners fail by themselves** if they find no test, such as nextest, pytest, Jest, and Vitest. If you tell one to pass then, such as with `--passWithNoTests`, Nook says nothing.
@@ -41,7 +41,7 @@ From the moment when the gates begin, the details and `nook status <id>` name al
 |---|---|
 | `· mutants` | It has not run yet |
 | `· mutants waits for task 12` | It is its turn, but it [waits for another task](#exclusive-gates) |
-| `- mutants`, `did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
+| `- mutants`, `Did not run` | It will not run in this run, because a gate before it failed the task, or because the run was stopped |
 
 - **The names are those of the run.** If you change `nook.toml` while the gates run, only a later run has the new ones.
 

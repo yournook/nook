@@ -30,7 +30,7 @@ fn shown(app: &mut App) -> String {
 fn progress(app: &mut App) -> (String, String) {
     let shown = shown(app);
     let mut lines = shown.lines();
-    let heading = lines.find_map(|line| line.split_once("look at  "));
+    let heading = lines.find_map(|line| line.split_once("Look at  "));
     let (_, heading) = heading.unwrap_or_else(|| panic!("no reasons on:\n{shown}"));
     let heading = heading.split('│').next().unwrap().trim();
     let edge = lines.find_map(|line| line.split_once("╯ ╰─"));
@@ -78,7 +78,7 @@ fn with_files(count: usize) -> App {
 #[test]
 fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
     let mut app = with_files(3);
-    let next = |mark: &str, at| format!("{mark}next ● protected file changed  file-{at}");
+    let next = |mark: &str, at| format!("{mark}Next ● Protected file changed  file-{at}");
     let is = |progress: (String, String), bar: &str, edge: String| {
         assert_eq!(progress, (bar.to_owned(), edge));
     };
@@ -91,7 +91,7 @@ fn enter_in_the_text_goes_through_the_reasons_and_then_says_what_comes_next() {
     is(progress(&mut app), "━━━━──  2 of 3", next("enter ", 3));
     press(&mut app, KeyCode::Enter);
     read(&mut app);
-    let all = "all looked at  then  a approve  r reject";
+    let all = "All looked at  Then  a Approve  r Reject";
     is(progress(&mut app), "━━━━━━  3 of 3", all.to_owned());
 
     // Then it has nowhere to go, and does nothing.
@@ -112,7 +112,7 @@ fn after_the_last_reason_the_first_one_that_was_not_seen_is_next() {
     read(&mut app);
     let (bar, next) = progress(&mut app);
     assert_eq!(bar, "━━━━──━━  3 of 4");
-    assert_eq!(next, "next ● protected file changed  file-3");
+    assert_eq!(next, "Next ● Protected file changed  file-3");
 }
 
 #[test]
@@ -229,10 +229,10 @@ fn a_review_with_requested_changes_is_what_to_look_at() {
     let results = results(&overview);
     let mut app = details_of(Scheme::Dark, overview, results);
     let shown = shown(&mut app);
-    assert!(shown.contains("▸ the review on PR #40"), "{shown}");
+    assert!(shown.contains("▸ The review on PR #40"), "{shown}");
     assert_eq!(progress(&mut app).0, "━━  1 of 1");
     // The pull request is not listed a second time.
-    assert!(!shown.contains("│ pull request"), "{shown}");
+    assert!(!shown.contains("│ Pull request"), "{shown}");
 }
 
 /// The title of `place`, its text, the page that it opens, and whether the text shows what is
@@ -278,9 +278,9 @@ fn of_a_run_the_note_or_the_last_message_is_shown() {
     ];
     let nothing = "The agent left no message.";
     for (run, title, text, is_shown) in [
-        (1, "note of the agent", "Look at this", true),
-        (2, "last message  run 2", "I am done again", true),
-        (3, "last message  run 3", nothing, false),
+        (1, "Note of the agent", "Look at this", true),
+        (2, "Last message  run 2", "I am done again", true),
+        (3, "Last message  run 3", nothing, false),
     ] {
         let expected = (title.to_owned(), text.to_owned(), None, is_shown);
         assert_eq!(says(&results, &Place::Message { run }, ""), expected);
@@ -309,49 +309,49 @@ fn a_place_is_shown_or_the_text_says_where_it_is() {
         (
             &failed,
             "build",
-            "log of test",
+            "Log of test",
             "reads the log of check-1",
             true,
         ),
         (
             &on_github,
             "",
-            "log of Mu tants",
+            "Log of Mu tants",
             "The log of Mu tants is in this file:\n\n/logs/ci/9.log",
             false,
         ),
         (
             &on_github,
             "build",
-            "log of Mu tants",
+            "Log of Mu tants",
             "The log of Mu tants is in this file on build:\n\n/logs/ci/9.log",
             false,
         ),
         (
             &log("test", Some(2), &["/gone"]),
             "",
-            "log of test  run 2",
+            "Log of test  run 2",
             "The log of test  run 2 is in this file:\n\n/gone",
             false,
         ),
         (
             &Place::Diff,
             "",
-            "what the task changed",
-            "Each file is under changes in the list.",
+            "What the task changed",
+            "Each file is under Changes in the list.",
             false,
         ),
         (
             &worktree,
             "",
-            "worktree",
+            "Worktree",
             "The worktree is in this directory:\n\n/work/1",
             false,
         ),
         (
             &worktree,
             "build",
-            "worktree",
+            "Worktree",
             "The worktree is in this directory on build:\n\n/work/1",
             false,
         ),
@@ -371,7 +371,7 @@ fn only_a_page_on_github_is_opened_and_that_of_the_pull_request_is_shown() {
     let job = "https://github.com/yournook/app/actions/runs/1/job/2";
     let there = format!("It is on this page:\n\n{job}");
     let expected = (
-        "page of the check".to_owned(),
+        "Page of the check".to_owned(),
         there,
         Some(job.to_owned()),
         false,
@@ -379,11 +379,11 @@ fn only_a_page_on_github_is_opened_and_that_of_the_pull_request_is_shown() {
     assert_eq!(page(job), expected);
     let elsewhere = "https://ci.example.com/2";
     let there = format!("It is on this page:\n\n{elsewhere}");
-    let expected = ("page of the check".to_owned(), there, None, false);
+    let expected = ("Page of the check".to_owned(), there, None, false);
     assert_eq!(page(elsewhere), expected);
     let open = results.details.pull_request.as_ref().unwrap();
     let (title, text, opens, is_shown) = page(&open.url);
-    assert_eq!((&*title, opens, is_shown), ("pull request #40", None, true));
+    assert_eq!((&*title, opens, is_shown), ("Pull request #40", None, true));
     assert_eq!(text, "the pull request");
 }
 
@@ -404,7 +404,7 @@ fn enter_and_a_click_open_the_page_of_a_check_in_the_browser() {
     let mut app = with_a_page();
     let shown = shown(&mut app);
     // The pull request can be shown, so it comes first.
-    assert!(shown.contains("╭─ pull request #40"), "{shown}");
+    assert!(shown.contains("╭─ Pull request #40"), "{shown}");
     let is_open = |app: &App| {
         let mut asks = all(&app.asks).into_iter();
         asks.any(|(_, asked)| asked == Asked::Open(opens.to_owned()))
@@ -419,7 +419,7 @@ fn enter_and_a_click_open_the_page_of_a_check_in_the_browser() {
     let shown = screen(&mut app, SIZE);
     let row = shown
         .lines()
-        .position(|line| line.contains("page of the check"));
+        .position(|line| line.contains("Page of the check"));
     let row = u16::try_from(row.unwrap()).unwrap();
     click(&mut app, (10, row));
     assert!(is_open(&app));
@@ -455,11 +455,11 @@ fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
 
     press(&mut app, KeyCode::Char('l'));
     let (_, edge) = progress(&mut app);
-    assert!(edge.starts_with("enter next ● "), "{edge}");
+    assert!(edge.starts_with("enter Next ● "), "{edge}");
     // Both say the key in use, and without one the edge says only what is next.
     for (keys, next, opens) in [
-        ("[\"y\"]", "y next ● ", "y in the list opens it"),
-        ("[]", "next ● ", "an entry after space in the list opens it"),
+        ("[\"y\"]", "y Next ● ", "y in the list opens it"),
+        ("[]", "Next ● ", "an entry after space in the list opens it"),
     ] {
         let mut app = app.clone();
         let file = Look::Text(format!("[keys.details]\nopen = {keys}\n"));
@@ -547,13 +547,13 @@ fn a_reason_that_is_too_long_for_the_lines_above_a_log_has_an_item_with_all_of_i
         let results = checked(results(&overview), "test", 101, OnFail::Fail);
         let mut app = details_of(Scheme::Dark, overview, results);
         let screen = shown(&mut app);
-        assert_eq!(screen.contains("the whole reason"), is_long, "{screen}");
+        assert_eq!(screen.contains("The whole reason"), is_long, "{screen}");
         // It is no reason of its own.
         assert_eq!(progress(&mut app).0, "━━  1 of 1");
         if is_long {
             press(&mut app, KeyCode::Char('j'));
             let screen = shown(&mut app);
-            assert!(screen.contains("╭─ the whole reason"), "{screen}");
+            assert!(screen.contains("╭─ The whole reason"), "{screen}");
             assert!(screen.contains("the end of it"), "{screen}");
         }
     }
@@ -620,7 +620,7 @@ fn nothing_says_that_all_was_looked_at_while_the_last_text_is_read() {
     press(&mut app, KeyCode::Enter);
     let screen = shown(&mut app);
     assert!(screen.contains("1 of 2"), "{screen}");
-    assert!(!screen.contains("all looked at"), "{screen}");
+    assert!(!screen.to_lowercase().contains("all looked at"), "{screen}");
     read(&mut app);
     let screen = shown(&mut app);
     assert!(screen.contains("all looked at"), "{screen}");
@@ -635,7 +635,7 @@ fn what_has_no_key_is_whole_in_the_list_also_in_a_small_terminal() {
     assert!(!shown.contains(whole), "{shown}");
     let is_there = |app: &App| {
         let details = app.details.as_ref().unwrap();
-        details.current().unwrap().title == "to do yourself"
+        details.current().unwrap().title == "To do yourself"
     };
     for _ in 0..9 {
         if !is_there(&app) {
@@ -653,9 +653,9 @@ fn a_task_that_needs_nobody_has_nothing_to_look_at() {
     let results = results(&overview);
     let mut app = details_of(Scheme::Dark, overview, results);
     let shown = shown(&mut app);
-    assert!(!shown.contains("look at"), "{shown}");
-    assert!(!shown.contains("  then  "), "{shown}");
-    assert!(shown.contains("j k move"), "{shown}");
+    assert!(!shown.contains("Look at"), "{shown}");
+    assert!(!shown.contains("  Then  "), "{shown}");
+    assert!(shown.contains("j k Move"), "{shown}");
 }
 
 /// A client can have read a task before the daemon said what changed, or after it.
@@ -690,7 +690,7 @@ fn signals_that_no_reason_is_about_are_listed_on_their_own() {
         let details = app.details.unwrap();
         assert!(details.has_reasons());
         let mut titles = details.sections.iter().map(|section| &*section.title);
-        titles.any(|title| title == "why it needed you")
+        titles.any(|title| title == "Why it needed you")
     };
     let (overview, results) = of_files(&names(1));
     assert!(!has_them(overview, results.clone()));

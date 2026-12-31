@@ -1,4 +1,4 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  N╭─ New task ─────────────────────────────────────── ✕ ─╮
   │  Write it   From a GitHub issue               ctrl+t │m
   │                                                      │m
@@ -11,17 +11,17 @@
   │                                                      │m
   │                                                      │m
   │                                                      │m
- Q│ agent      claude   codex   tests                    │
+ Q│ Agent      claude   codex   tests                    │
   │ [ ] Talk with the agent instead of letting it work … │m
- R│ branch     nook/<id>, unless you name one            │
-  │ scope      any file, or patterns: src/** docs/*.md   │h
-  │ priority   low   normal   urgent                     │d
-  │ after      no other task                             │
+ R│ Branch     nook/<id>, unless you name one            │
+  │ Scope      Any file, or patterns: src/** docs/*.md   │h
+  │ Priority   low   normal   urgent                     │d
+  │ After      No other task                             │
   │                                                      │
   │                                                      │
-  │  enter start   esc cancel   ctrl+j new line  tab ne… │
+  │  enter Start   esc Cancel   ctrl+j New line  tab Ne… │
   ╰──────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..

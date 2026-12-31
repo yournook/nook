@@ -28,4 +28,4 @@ a click: project form false
 b click: asks for ["Project"]; row 15 │ Asking the daemon…                                   │ [│Asking the daemon…│]
   wheel: 
 c click: project form false
-  wheel: row 15 │  enter remove   esc cancel                           │ [│ enter remove esccancel│]
+  wheel: row 15 │  enter Remove   esc Cancel                           │ [│ enter Remove escCancel│]

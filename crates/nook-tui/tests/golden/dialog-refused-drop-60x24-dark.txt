@@ -1,6 +1,6 @@
- app  ? help                     6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting … ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
+ app  ? Help                     6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting … ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
  ┃╭─ Drop task 18? ────────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
@@ -12,16 +12,16 @@
  ┃│ Why, if you want to keep a note                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ the task was changed by another client while this di │┃
+ ┃│ The task was changed by another client while this di │┃
  ┃│ alog was open, so nothing was done; close it with es │┃
  ┃│ c, look at the task again in its details, and then d │┃
  ┃│ ecide whether you still want to do this, because the │┃
  ┃│  answer may be another one                           │┃
- ┃│  enter drop   esc cancel                             │┃
+ ┃│  enter Drop   esc Cancel                             │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃  then  a approve  r reject   space more   q close      ┃
+ ┃  Then  a Approve  r Reject   space More   q Close      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…
+  space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 kbbbkldlcccclkkkkkkkkkkkkkkkkkkkmamaaaamaaamkhkhhkhkhhhhhhhk
 .vv.w.ww.w..www.wwww.wwwwwwww.w.vv.eeee.ee.e.eee.vqyqvqrqvv.

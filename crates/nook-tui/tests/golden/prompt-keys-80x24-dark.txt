@@ -1,27 +1,27 @@
- app  ? help                                  nothing needs you  0 of 4 running
+ app  ? Help                                  Nothing needs you  0 of 4 running
  Queued 1
  ▌✗ 1   Sort the search results           test: exit code 1 · retry in 40s  20s
 
 
-╭─ what you can do here ───────────────────────────────────────────────────╮
-│ task 1                              go                                   │
-│  enter     open                      i         talk to an agent or a l…  │
-│  f         let the agent fix it      n         new task                  │
-│  t         resume the conversation   /         find a task               │
-│  T         retry in a new one        :         type a command            │
-│  E         tell the next retry more  ?         what it all means         │
-│  c         run the gates again       v         closed tasks              │
-│  D         drop                      ctrl+p    projects                  │
-│  o         what was asked            h         projects too              │
-│ move                                 b         hide or show the list     │
-│  j k       card                      ctrl+j/k  next, previous project    │
-│  gg G      first, last card          u         usage of your plan        │
-│  ctrl+d/u  3 cards down, up          q q       leave nook                │
-│  0-9       a task by its number                                          │
+╭─ What you can do here ───────────────────────────────────────────────────╮
+│ Task 1                              Go                                   │
+│  enter     Open                      i         Talk to an agent or a l…  │
+│  f         Let the agent fix it      n         New task                  │
+│  t         Resume the conversation   /         Find a task               │
+│  T         Retry in a new one        :         Type a command            │
+│  E         Tell the next retry more  ?         What it all means         │
+│  c         Run the gates again       v         Closed tasks              │
+│  D         Drop                      ctrl+p    Projects                  │
+│  o         What was asked            h         Projects too              │
+│ Move                                 b         Hide or show the list     │
+│  j k       Card                      ctrl+j/k  Next, previous project    │
+│  gg G      First, last card          u         Usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       Leave nook                │
+│  0-9       A task by its number                                          │
 │                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 fgggfhnhhhhhhfffffffffffffffffffffffffffffffffdddddddfdddddfdddffdfddfdfdddddddf
 .cccccc.b.......................................................................

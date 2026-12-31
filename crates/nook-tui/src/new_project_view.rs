@@ -91,7 +91,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     if matches!(&open.step, Step::File(choice) if !choice.sending) {
         let mut rest = last;
         rest.take_left(used + 1);
-        ui.put(rest, "← → space  choose kinds", ui.theme().fg(Hue::Dim));
+        ui.put(rest, "← → space  Choose kinds", ui.theme().fg(Hue::Dim));
     }
     let head = inside.take_top(len(says.head.rows.len())).inset();
     says.head.draw(&mut ui, head, 0);
@@ -153,13 +153,13 @@ fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says
                 foot.say(error, theme.bold(Hue::Red));
             }
             let mut buttons = vec![
-                Button::new(KeyCode::Enter, "enter", "create").filled(Hue::Blue),
-                Button::new(KeyCode::Char('n'), "n", "no file"),
-                Button::new(KeyCode::Esc, "esc", "cancel"),
+                Button::new(KeyCode::Enter, "enter", "Create").filled(Hue::Blue),
+                Button::new(KeyCode::Char('n'), "n", "No file"),
+                Button::new(KeyCode::Esc, "esc", "Cancel"),
             ];
             if choice.sending {
                 foot.say("Adding the project…", theme.bold(Hue::Blue));
-                buttons = vec![Button::new(KeyCode::Esc, "esc", "close")];
+                buttons = vec![Button::new(KeyCode::Esc, "esc", "Close")];
             }
             let file = file(&choice.draft.text, room, text);
             ("Create nook.toml", Some(file), buttons)
@@ -170,7 +170,7 @@ fn says(open: &NewProject, machine: &Machine, theme: Theme, room: usize) -> Says
                 head.say(NO_GATE, theme.fg(Hue::Yellow));
             }
             how_to_commit(open, machine, &mut foot, theme);
-            let close = Button::new(KeyCode::Enter, "enter", "close").filled(Hue::Blue);
+            let close = Button::new(KeyCode::Enter, "enter", "Close").filled(Hue::Blue);
             ("Commit nook.toml", None, vec![close])
         }
     };
@@ -191,7 +191,7 @@ fn recognized(found: &[&Preset]) -> String {
     } else {
         titles.join(" and ")
     };
-    format!("Nook recognized {kinds}, from the files in the top directory only.")
+    format!("nook recognized {kinds}, from the files in the top directory only.")
 }
 
 fn file(content: &str, room: usize, style: Style) -> Rows {
@@ -206,7 +206,7 @@ fn file(content: &str, room: usize, style: Style) -> Rows {
 fn how_to_commit(open: &NewProject, machine: &Machine, rows: &mut Rows, theme: Theme) {
     let text = theme.fg(Hue::Text);
     rows.say(
-        "Review nook.toml, then commit it to the default branch. Nook reads it only from there.",
+        "Review nook.toml, then commit it to the default branch. nook reads it only from there.",
         text,
     );
     rows.say(&machine.in_folder(&open.shown_folder), text);

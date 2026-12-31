@@ -18,6 +18,7 @@ use crate::preview::Answer;
 use crate::reader::Reading;
 use crate::resume::ForResume;
 use crate::schedule::Schedule;
+use crate::text::sentence;
 use crate::ui_settings::Keys;
 use crate::{no_resume, prompt_form};
 
@@ -510,13 +511,6 @@ fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
     } else {
         format!("Task {id} is {state}, so it cannot be {done}.")
     }
-}
-
-/// `text` with a capital letter at its start.
-pub(crate) fn sentence(text: &str) -> String {
-    let mut chars = text.chars();
-    let first = chars.next().map(|first| first.to_ascii_uppercase());
-    first.into_iter().chain(chars).collect()
 }
 
 #[cfg(test)]

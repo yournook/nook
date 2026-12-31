@@ -23,7 +23,7 @@ fn the_signal_of_a_file_shows_its_diff_and_that_of_a_gate_its_log() {
 
     press_and_read(&mut app, KeyCode::Char('j'));
     let gate = press_and_read(&mut app, KeyCode::Char('j'));
-    assert!(gate.contains("log of lint, standard output"), "{gate}");
+    assert!(gate.contains("Log of lint, standard output"), "{gate}");
     assert!(
         gate.contains("the output in /logs/check-2.stdout"),
         "{gate}"
@@ -63,8 +63,8 @@ fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
     overview.activity = None;
     let mut app = opened(overview.clone(), results(&overview), &named);
     let talks = screen(&mut app);
-    assert!(talks.contains("talking with you"), "{talks}");
-    assert!(talks.contains("next: the gates"), "{talks}");
+    assert!(talks.contains("Talking with you"), "{talks}");
+    assert!(talks.contains("Next: the gates"), "{talks}");
 
     // No event says that it waits, or that it goes on, so the details are read again then.
     let mut is_read_again = |waits| {
@@ -80,7 +80,7 @@ fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
     let waiting = app.spaces.shown().live.task(overview.id).unwrap().clone();
     give_results(&mut app, results(&waiting));
     let waits = screen(&mut app);
-    assert!(waits.contains("waits for you  quiet 4m"), "{waits}");
+    assert!(waits.contains("Waits for you  Quiet 4m"), "{waits}");
     let next = "i shows the agent, so that you can answer it";
     assert!(waits.contains(next), "{waits}");
     // Another task that waits is none of its business.
@@ -99,10 +99,10 @@ fn an_agent_that_solves_a_conflict_before_the_gates_says_with_what() {
         screen(&mut opened(overview.clone(), results(&overview), &named))
     };
     let solves = shown(TaskState::Verifying);
-    let says = "working  the agent solves the conflict with main";
+    let says = "Working  The agent solves the conflict with main";
     assert!(solves.contains(says), "{solves}");
     let works = shown(TaskState::Preparing);
-    assert!(works.contains("working  the agent works"), "{works}");
+    assert!(works.contains("Working  The agent works"), "{works}");
 }
 
 #[test]
@@ -159,9 +159,9 @@ fn the_teardown_is_among_the_logs_and_is_no_gate() {
 
     // It is the end of a row only in the list. Above that, it is what there is to look at.
     let rows: Vec<_> = shown.lines().collect();
-    let logs = rows.iter().position(|row| row.contains("│ logs ")).unwrap();
-    assert!(rows[logs + 1].contains(" teardown "), "{shown}");
-    assert!(!shown.contains("│ gates"), "{shown}");
+    let logs = rows.iter().position(|row| row.contains("│ Logs ")).unwrap();
+    assert!(rows[logs + 1].contains(" Teardown "), "{shown}");
+    assert!(!shown.contains("│ Gates"), "{shown}");
 }
 
 #[test]
@@ -184,19 +184,19 @@ fn the_log_of_a_step_has_its_name_as_heading_and_a_mark_until_the_step_ended() {
 
     // The `▸` of a row says that it is chosen, the mark after it that the step runs.
     let running = screen(&mut app);
-    assert!(running.contains("▸ ⠋ agent  run 2 "), "{running}");
-    assert!(running.contains(" log of agent  run 2, "), "{running}");
+    assert!(running.contains("▸ ⠋ Agent  run 2 "), "{running}");
+    assert!(running.contains(" Log of agent  run 2, "), "{running}");
 
     let ended = press_and_read(&mut app, KeyCode::Char('k'));
-    assert!(ended.contains("▸ setup  run 2 "), "{ended}");
+    assert!(ended.contains("▸ Setup  run 2 "), "{ended}");
     assert!(!ended.contains("▸ ⠋"), "{ended}");
-    assert!(ended.contains("  ⠋ agent  run 2 "), "{ended}");
-    assert!(ended.contains(" log of setup  run 2, "), "{ended}");
+    assert!(ended.contains("  ⠋ Agent  run 2 "), "{ended}");
+    assert!(ended.contains(" Log of setup  run 2, "), "{ended}");
 
     let first = press_and_read(&mut app, KeyCode::Char('k'));
-    assert!(first.contains("▸ agent   "), "{first}");
+    assert!(first.contains("▸ Agent   "), "{first}");
     assert!(!first.contains("▸ ⠋"), "{first}");
-    assert!(first.contains(" log of agent, "), "{first}");
+    assert!(first.contains(" Log of agent, "), "{first}");
 }
 
 /// The marks and the names of the gates in the list, from the top to the bottom.
@@ -247,7 +247,7 @@ fn a_gate_that_did_not_run_says_so_in_the_list_and_when_it_is_chosen() {
     assert_eq!(listed(&shown, &gates), gates, "{shown}");
     for gate in ["- mutants", "- coverage"] {
         let row = shown.lines().find(|row| row.contains(gate)).unwrap();
-        assert!(row.contains("  did not run"), "{row}");
+        assert!(row.contains("  Did not run"), "{row}");
     }
 
     click(&mut app, place(&shown, "- mutants"));
@@ -272,9 +272,9 @@ fn the_gates_that_have_not_run_are_listed_with_those_of_their_run() {
     let shown = screen(&mut app);
 
     let rows = [
-        "gates  run 2 of 2",
+        "Gates  run 2 of 2",
         "· fresh",
-        "gates  run 1 of 2",
+        "Gates  run 1 of 2",
         "✗ lint",
         "- mutants",
     ];

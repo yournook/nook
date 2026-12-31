@@ -128,7 +128,7 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     terminal.wait_for_text(LONG, "New task for issue #52");
     terminal.send(b" Keep it short.");
     terminal.wait_for_text(LONG, "fixes #7. Keep it short.");
-    terminal.wait_for_text(LONG, "branch     limit-the-login ");
+    terminal.wait_for_text(LONG, "Branch     limit-the-login ");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Created task 1 on limit-the-login.");
     let task = fixture.store().task(id()).unwrap();
@@ -159,14 +159,14 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     // keys until then.
     terminal.wait_for_text(LONG, "✓ 1 ");
     terminal.send(b"o");
-    terminal.wait_for_text(LONG, "asked  from GitHub");
-    terminal.wait_for_text(LONG, "│ the prompt ");
+    terminal.wait_for_text(LONG, "Asked  from GitHub");
+    terminal.wait_for_text(LONG, "│ The prompt ");
     terminal.wait_for_text(LONG, "│ See @someone, fixes #7. Keep it short. ");
     let screen = terminal.screen_text();
     assert!(!screen.contains("Something else"), "{screen}");
     // The agent got nothing but the prompt and how to leave a note.
     assert!(
-        screen.contains("Nook added text after the prompt"),
+        screen.contains("nook added text after the prompt"),
         "{screen}"
     );
 
@@ -180,7 +180,7 @@ fn a_task_keeps_the_issue_that_it_was_started_from_and_its_pull_request_closes_i
     });
 
     terminal.send(b"p");
-    terminal.wait_for_text(LONG, "into      main");
+    terminal.wait_for_text(LONG, "Into      main");
     terminal.wait_for_text(LONG, "Closes #52.");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Task 1 is in pull request #1.");
@@ -596,7 +596,7 @@ fn an_issue_like_an_option_with_escape_sequences_arrives_as_one_text() {
     }
     // The user changes the name of the branch.
     terminal.send(b"\t\t\t-x");
-    terminal.wait_for_text(LONG, "branch     dangerously-skip-x ");
+    terminal.wait_for_text(LONG, "Branch     dangerously-skip-x ");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "Created task 1 on dangerously-skip-x.");
     let task = fixture.store().task(id()).unwrap();

@@ -1,4 +1,4 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ╭─ Change what task 23 is asked ─────────────────── ✕ ─╮m
@@ -16,12 +16,12 @@
  R│                                                      │
   │                                                      │h
   │                                                      │d
-  │  enter change   esc cancel   ctrl+j new line         │
+  │  enter Change   esc Cancel   ctrl+j New line         │
   ╰──────────────────────────────────────────────────────╯
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 nooonpuppppppnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrngnggngngggggggn
 .ttttt.ttt.e................................................

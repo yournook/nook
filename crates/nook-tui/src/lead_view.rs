@@ -27,7 +27,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let keys = &app.settings.keys().on(Window::Lead);
     let label = one_line(&lead.label);
     // The mark, the line of the frame, the help, and the cross keep their places.
-    let title = format!("◆  the lead of {label}");
+    let title = format!("◆  The lead of {label}");
     let title = fit(&title, usize::from(frame.width).saturating_sub(16));
     let mut body = outer.window(screen, frame, (&title, Hue::Mauve));
     let last = body.row(body.height - 1);
@@ -75,12 +75,12 @@ fn draw_terminal(
 /// How the conversation stands.
 fn stands(lead: &LeadTalk) -> (&'static str, Hue) {
     match lead.phase {
-        _ if lead.is_clearing => ("clearing the conversation…", Hue::Yellow),
-        Phase::Ended => ("its program has ended", Hue::Yellow),
-        _ if lead.is_lost() => ("no way to the lead, trying again", Hue::Red),
-        Phase::Starting | Phase::Attaching => ("the lead starts…", Hue::Dim),
-        Phase::Typing => ("you type to it", Hue::Mauve),
-        Phase::Beside => ("the lead goes on", Hue::Dim),
+        _ if lead.is_clearing => ("Clearing the conversation…", Hue::Yellow),
+        Phase::Ended => ("Its program has ended", Hue::Yellow),
+        _ if lead.is_lost() => ("No way to the lead, trying again", Hue::Red),
+        Phase::Starting | Phase::Attaching => ("The lead starts…", Hue::Dim),
+        Phase::Typing => ("You type to it", Hue::Mauve),
+        Phase::Beside => ("The lead goes on", Hue::Dim),
     }
 }
 
@@ -88,22 +88,22 @@ fn stands(lead: &LeadTalk) -> (&'static str, Hue) {
 fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
     if lead.phase == Phase::Typing {
         let all = vec![
-            Button::new(control('g'), "ctrl+g", "stop typing"),
-            Button::new(KeyCode::Enter, "enter", "send"),
+            Button::new(control('g'), "ctrl+g", "Stop typing"),
+            Button::new(KeyCode::Enter, "enter", "Send"),
         ];
-        let says = "other keys go to the lead";
+        let says = "Other keys go to the lead";
         return (all, says.to_owned());
     }
     if lead.is_starting() {
         return (
-            vec![Button::new(KeyCode::Esc, "esc", "back")],
+            vec![Button::new(KeyCode::Esc, "esc", "Back")],
             String::new(),
         );
     }
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "more")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
     all.extend(can_do(lead, keys));
-    all.push(Button::of(keys, KeyAction::Back, "back"));
-    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], "scroll");
+    all.push(Button::of(keys, KeyAction::Back, "Back"));
+    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], "Scroll");
     (all, moves)
 }
 
@@ -112,13 +112,13 @@ fn can_do(lead: &LeadTalk, keys: &Keys) -> Vec<Button> {
     let goes_on = match lead.phase {
         _ if lead.is_clearing => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
-        Phase::Beside => Some("type"),
-        Phase::Ended => Some("start again"),
+        Phase::Beside => Some("Type"),
+        Phase::Ended => Some("Start again"),
     };
     let mut all = Vec::new();
     all.extend(goes_on.map(|name| Button::of(keys, KeyAction::Talk, name)));
     if lead.can_be_cleared() {
-        all.push(Button::of(keys, KeyAction::Clear, "clear"));
+        all.push(Button::of(keys, KeyAction::Clear, "Clear"));
     }
     all
 }

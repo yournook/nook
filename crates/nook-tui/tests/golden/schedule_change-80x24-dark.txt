@@ -1,27 +1,27 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  Needs you 2
-  ? 6   Use the new parser                task 1 was dropped                40s
-  ? 3   Log requests to a file            why                                1m
+  ? 6   Use the new parser                Task 1 was dropped                40s
+  ? 3   Log requests to a file            Why                                1m
  Working 1
-  ⠋ 2   Add a login page                  the agent works                before
+  ⠋ 2   Add a login page                  The agent works                Before
  Q╭─ Change when task 4 starts ────────────────────────────────────────── ✕ ─╮
  ▌│ Test the login page                                                      │m
   │                                                                          │m
   │ It starts once the tasks below are done.                                 │m
   │ The highest priority starts first.                                       │
   │                                                                          │
-  │ priority   low   normal   urgent                                         │
-  │ after      task 2  Add a login page                                      │
+  │ Priority   low   normal   urgent                                         │
+  │ After      Task 2  Add a login page                                      │
   │                                                                          │
   │                                                                          │
-  │  enter change   esc cancel   ← → another one  tab next                   │
+  │  enter Change   esc Cancel   ← → Another one  tab Next                   │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .rrrrr.rrr.e....................................................................

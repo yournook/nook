@@ -98,8 +98,8 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     app.open_lead(name("app"));
 
     let screen = shown(&mut app);
-    assert!(screen.contains("◆  the lead of app"), "{screen}");
-    assert!(screen.contains("the lead starts…"), "{screen}");
+    assert!(screen.contains("◆  The lead of app"), "{screen}");
+    assert!(screen.contains("The lead starts…"), "{screen}");
     // Before the program runs, there is nothing to attach to.
     assert_eq!(app.to_session, []);
     let asked: Vec<Request> = app.asks.iter().map(request).collect();
@@ -551,10 +551,10 @@ fn listed_ways(app: &App) -> [Option<String>; 2] {
 
 #[test]
 fn space_lists_what_is_true_of_the_conversation() {
-    let goes_on = "back, and the lead goes on";
+    let goes_on = "Back, and the lead goes on";
     let cases = [
-        (Phase::Beside, "type to the lead", goes_on),
-        (Phase::Ended, "start the lead again", "back"),
+        (Phase::Beside, "Type to the lead", goes_on),
+        (Phase::Ended, "Start the lead again", "Back"),
     ];
     let mut app = beside();
     for (stands, i, q) in cases {
@@ -697,7 +697,7 @@ fn what_comes_from_an_earlier_start_does_not_count() {
     });
     assert_eq!(phase(&app), &Phase::Starting);
     let screen = shown(&mut app);
-    assert!(!screen.contains("no way"), "{screen}");
+    assert!(!screen.contains("No way"), "{screen}");
 }
 
 #[test]
@@ -742,7 +742,7 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
     tell_lead(&mut app, ended());
     app.asks.clear();
     let screen = shown(&mut app);
-    for word in ["the last words", "its program has ended", "i start again"] {
+    for word in ["the last words", "Its program has ended", "i Start again"] {
         assert!(screen.contains(word), "{word}: {screen}");
     }
     // The keys are not for a program that is gone.
@@ -767,7 +767,7 @@ fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back_and_said_once() {
     let mut app = talking();
     tell_lead(&mut app, lost());
     assert_eq!(said(&app), "No way to the lead: the daemon stopped");
-    assert!(shown(&mut app).contains("no way to the lead, trying again"));
+    assert!(shown(&mut app).contains("No way to the lead, trying again"));
     // What is typed does not get lost without a word.
     press(&mut app, KeyCode::Char('x'));
     assert_eq!(typed(&mut app), b"");
@@ -827,7 +827,7 @@ fn c_clears_the_conversation_and_what_could_not_be_cleared_goes_on() {
     let mut app = beside();
     app.asks.clear();
     press(&mut app, KeyCode::Char('c'));
-    assert!(shown(&mut app).contains("clearing the conversation"));
+    assert!(shown(&mut app).contains("Clearing the conversation"));
     // What the answer says is said only once.
     press(&mut app, KeyCode::Char('q'));
     assert!(app.lead.is_some());
@@ -865,8 +865,8 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
         assert_eq!(said(&app), expected);
         app.event(Event::Paste("q".to_owned()));
         let screen = shown(&mut app);
-        assert!(screen.contains("esc back"), "{screen}");
-        assert!(!screen.contains("q back"), "{screen}");
+        assert!(screen.contains("esc Back"), "{screen}");
+        assert!(!screen.contains("q Back"), "{screen}");
         app
     };
     // It is there in the middle of the text, and gets the rest of it.
@@ -917,7 +917,7 @@ fn only_the_project_that_leaves_nook_closes_the_conversation_with_its_lead() {
     let projects = ["app", "api", "website", "docs"];
     tell_projects(&mut app, &projects, &[("shop", "The shop", &["app"])]);
     let screen = shown(&mut app);
-    let title = "the lead of api";
+    let title = "The lead of api";
     assert!(
         screen.contains(title) && screen.contains("ready"),
         "{screen}"
@@ -965,10 +965,10 @@ fn a_long_name_leaves_the_buttons_in_view() {
     app.lead.as_mut().unwrap().label = label.to_owned();
     let screen = screen(&mut app, size);
     for wanted in [
-        "◆  the lead of 検索結果",
+        "◆  The lead of 検索結果",
         " ✕ ",
         " ? ",
-        "ctrl+g stop typing",
+        "ctrl+g Stop typing",
     ] {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
     }

@@ -1,4 +1,4 @@
- app  ? help                                  nothing needs you  0 of 4 running
+ app  ? Help                                  Nothing needs you  0 of 4 running
  Queued 1
  ▌╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮s
   │ Login has no rate limit                                                  │
@@ -17,11 +17,11 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │  enter change   esc cancel   ctrl+j new line                             │
+  │  enter Change   esc Cancel   ctrl+j New line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 ijjjikmkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiieeeeeeeieeeeeieeeiieieeieieeeeeeei
 .dddddd.c.......................................................................

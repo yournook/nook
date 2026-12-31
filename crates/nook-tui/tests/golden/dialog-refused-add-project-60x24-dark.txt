@@ -1,10 +1,10 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
   ╭─ Add a project ────────────────────────────────── ✕ ─╮m
 ▌ │ A Git repository on this computer. Find it, or writ… │h
 ▌ │                                                      │h
-  │ find                                                 │m
+  │ Find                                                 │m
  ●│                                                      │h
   │ api               ~/shop/api                         │
   │ api               ~/blog/api                         │s
@@ -16,12 +16,12 @@
   │ c, look at the task again in its details, and then d │
   │ ecide whether you still want to do this, because the │h
   │  answer may be another one                           │d
-  │  enter add   esc cancel   ↑ ↓  choose                │
+  │  enter Add   esc Cancel   ↑ ↓  Choose                │
   ╰────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 klllkmrmmmmmmkkkkkkkkkkkkkkkkkkkohohhhhohhhokfkffkfkfffffffk
 kkkkkkkkkkkkkkkkkkkkkq......................................

@@ -13,15 +13,15 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│ agent    claude   codex   tests                                          │┃
+ ┃│ Agent    claude   codex   tests                                          │┃
  ┃│                                                                          │┃
- ┃│ the task was changed by another client while this dialog was open, so no │┃
+ ┃│ The task was changed by another client while this dialog was open, so no │┃
  ┃│ thing was done; close it with esc, look at the task again in its details │┃
  ┃│ , and then decide whether you still want to do this, because the answer  │┃
  ┃│ may be another one                                                       │┃
- ┃│  enter retry   esc cancel   ctrl+j new line  tab next                    │┃
+ ┃│  enter Retry   esc Cancel   ctrl+j New line  tab Next                    │┃
  ┗╰──────────────────────────────────────────────────────────────────────────╯┛
-  space more   enter open   f fix   i talk…   t resume   T retry   n new
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
 --- looks
 iaddleeeeeleeeeleeeldddddddddddddddddddddddddddddddddddddddddddddddddddddnonddgi
 .pdlmmmmlmmmmmmlmmllllllllllllllllllllllllllllllllllllllllllllllllllllllllllldp.

@@ -28,4 +28,4 @@ a click: row 21 ┃│ Still open, to keep what you wrote. esc closes it.   │�
 b click: form None
   wheel: 
 c click: form None
-  wheel: row 22 ┗│  enter resume   esc cancel   ctrl+j new line         │┛ [┗│esccancel│┛]
+  wheel: row 22 ┗│  enter Resume   esc Cancel   ctrl+j New line         │┛ [┗│escCancel│┛]

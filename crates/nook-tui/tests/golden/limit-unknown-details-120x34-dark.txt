@@ -1,16 +1,16 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ ! agent ─ · gates ─ ? you ─ · PR          t once the limit is over, lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  no resume by itself: the end of the limit is not known · usage limit                              ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ─────────────────────────────╮┃
-    ┃│ asked                                      │ │ the agent reached a limit of its plan: usage limit          │┃
+  Pr┏━ 1 of 1  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 1m ━ ? ━ ✕ ━┓ 0
+    ┃ ! Agent ─ · Gates ─ ? You ─ · PR          t once the limit is over, lets the agent go on in its conversation ┃──
+▌ 1 ┃ ! Stopped  No resume by itself: the end of the limit is not known · usage limit                              ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of agent, standard output ─────────────────────────────╮┃
+    ┃│ Asked                                      │ │ The agent reached a limit of its plan: usage limit          │┃
     ┃│   Sort the search results           claude │ │ the output in /logs/agent.stdout                            │┃
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ the agent reached a limit of its plan  … │ │                                                             │┃
-    ┃│   log of agent                             │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ The agent reached a limit of its plan  … │ │                                                             │┃
+    ┃│   Log of agent                             │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  t Resume ─────────────────────────────╯┃
+    ┃  Then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   c Recheck   e stderr   o Task   D Drop      j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   t resume   i talk…   T retry   n new
+  + Add a project    │
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 sfffsthtggggtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaausosoososooooooos
 .....................b..................................................................................................

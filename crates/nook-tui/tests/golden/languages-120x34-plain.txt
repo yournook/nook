@@ -1,37 +1,37 @@
- app  ? help                                                                                 9 need you  0 of 4 running
+ app  ? Help                                                                                 9 need you  0 of 4 running
                      │
   Projects           │ Queued 0   Working              0   Needs you                9   Ready                        0
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
 ▌ 1 app              │                                    ┏━ ✗ 9 ━━━━━━━━━━━━━━━ 1m ━┓
 ▌   ?9               │                                    ┃ 🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷 … ┃
-                     │                                    ┃ 🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷   ┃
-                     │                                    ┗ ✓agent ✗gates ?you ·PR ━━┛
+                     │                                    ┃ 🇯🇵🇰🇷🇹🇭🇮🇳 From 🇯🇵 to 🇫🇷   ┃
+                     │                                    ┗ ✓Agent ✗Gates ?You ·PR ━━┛
                      │
                      │                                    ╭─ ✗ 8 ─────────────── 1m ─╮
                      │                                    │ 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽 👨‍👩‍👧 and …  │
-                     │                                    │ 👨‍👩‍👧 and 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽           │
-                     │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+                     │                                    │ 👨‍👩‍👧 And 👩‍👩‍👦‍👦👨‍👩‍👧 👍🏽           │
+                     │                                    ╰ ✓Agent ✗Gates ?You ·PR ──╯
                      │
                      │                                    ╭─ ✗ 7 ─────────────── 1m ─╮
                      │                                    │ Café à crème brûlée, ガ… │
                      │                                    │ Café à crème brûlée, ガ… │
-                     │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+                     │                                    ╰ ✓Agent ✗Gates ?You ·PR ──╯
                      │
                      │                                    ╭─ ✗ 6 ─────────────── 1m ─╮
                      │                                    │ खोज के परिणामों को नए क्रम… │
                      │                                    │ खोज के परिणामों को नए क्रम… │
-                     │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+                     │                                    ╰ ✓Agent ✗Gates ?You ·PR ──╯
                      │
                      │                                    ╭─ ✗ 5 ─────────────── 1m ─╮
                      │                                    │ เรียงผลการค้นหาที่ใหม่ที่สุดไว้ก่… │
                      │                                    │ เรียงผลการค้นหาที่ใหม่ที่สุดไว้ก่… │
-                     │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+                     │                                    ╰ ✓Agent ✗Gates ?You ·PR ──╯
                      │                                      ↓ 4 more
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   i talk…   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
 --- looks
 .aaa..a.....................................................................................ececccceccce.d.dd.d.ddddddd.
 .....................d..................................................................................................

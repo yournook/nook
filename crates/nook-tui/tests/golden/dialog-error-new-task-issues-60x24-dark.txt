@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ╭─ New task ─────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue               ctrl+t │m
   │                                                      │h
- ▌│ find  a word of the title, a label, or a number      │h
+ ▌│ Find  A word of the title, a label, or a number      │h
   │                                                      │m
   │ #63   CSV files show broken c… bug                   │h
  W│ #61   Search ignores accents   bug                   │
   │ #60   Send a receipt after a … feature               │s
   │ #58   The sidebar jumps when … bug                   │m
   │ #57   Support login with a pa… feature               │m
-  │ #55   Crash when the config f… bug           task 14 │m
+  │ #55   Crash when the config f… bug           Task 14 │m
  Q│                                                      │
-  │ the task was changed by another client while this di │m
+  │ The task was changed by another client while this di │m
  R│ alog was open, so nothing was done; close it with es │
   │ c, look at the task again in its details, and then d │h
   │ ecide whether you still want to do this, because the │d
   │  answer may be another one                           │
-  │  enter next   esc cancel   ↑ ↓  choose               │
+  │  enter Next   esc Cancel   ↑ ↓  Choose               │
   ╰────────────────────────────────────── ↑ 0  ↓ 3 more ─╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 nooonpxppppppnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .ttttt.ttt.f................................................

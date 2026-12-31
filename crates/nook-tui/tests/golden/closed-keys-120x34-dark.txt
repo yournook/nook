@@ -1,11 +1,11 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
+  Pr┏━ Closed  3 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 2
     ┃ Their worktrees are gone. A dropped task can run again from its branch.                                      ┃──
 ▌ 1 ┃                                                                                                              ┃ ─╮
-▌   ┃ ▌- 9  Try another HTML sanitizer                       dropped  superseded by task 18                     1d ┃… │
-    ┃  - 8  Cache the rendered Markdown                      dropped  measured it, not worth the extra state    2d ┃  │
-    ┃  - 7  Add a health check for the worker                cleaned  removed the worktree and deleted the mer… 3d ┃──╯
+▌   ┃ ▌- 9  Try another HTML sanitizer                       Dropped  superseded by task 18                     1d ┃… │
+    ┃  - 8  Cache the rendered Markdown                      Dropped  measured it, not worth the extra state    2d ┃  │
+    ┃  - 7  Add a health check for the worker                Cleaned  Removed the worktree and deleted the mer… 3d ┃──╯
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃ ─╮
     ┃                                                                                                              ┃… │
@@ -20,18 +20,18 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
-│ task 9                              move                                go                                     │ ┃
-│  enter     open                      j k       task                      q         back to the board           │ ┃
-│  t         resume the conversation   gg G      first, last task          n         new task                    │ ┃
-│  T         retry in a new one        ctrl+d/u  by half of the list       /         find a task                 │ ┃
-│  o         what was asked                                                :         type a command              │ ┃
-│                                                                          ?         what it all means           │ ┃
-│                                                                          ctrl+c x2 leave nook                  │ ┃
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
+│ Task 9                              Move                                Go                                     │ ┃
+│  enter     Open                      j k       Task                      q         Back to the board           │ ┃
+│  t         Resume the conversation   gg G      First, last task          n         New task                    │ ┃
+│  T         Retry in a new one        ctrl+d/u  By half of the list       /         Find a task                 │ ┃
+│  o         What was asked                                                :         Type a command              │ ┃
+│                                                                          ?         What it all means           │ ┃
+│                                                                          ctrl+c x2 Leave nook                  │ ┃
 │                                                                                                                │ ┃
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │━┛
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │━┛
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 rgggrsishhhhsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrprpprprpppppppr
 .....................b..................................................................................................

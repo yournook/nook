@@ -1,27 +1,27 @@
- app  ? help                                         4 need you  3 of 4 running
- ┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  agent: exit code 1                               tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         4 need you  3 of 4 running
+ ┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 22 · 1h ━ ? ━ ✕ ━┓
+ ┃ ! Agent ─ · Gates ─ ? You ─ · PR                                           ┃
+ ┃ ! Stopped  agent: exit code 1                               tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Task number 22                                                  claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
  ┃│ ▸ Nook does not know for sure what stopped it  agent: exit code 1        │┃
- ┃│   log of agent                                                           │┃
- ┃│ more                                                                     │┃
- ┃│   logs                                                                   │┃
+ ┃│   Log of agent                                                           │┃
+ ┃│ More                                                                     │┃
+ ┃│   Logs                                                                   │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ log of agent, standard output ──────────────────────────────────────────╮┃
+ ┃╭─ Log of agent, standard output ──────────────────────────────────────────╮┃
  ┃│ Nook does not know for sure what stopped it: agent: exit code 1          │┃
  ┃│ the output in /logs/agent.stdout                                         │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  t resume ──────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  t Resume ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  t resume   space more   q close   tab next   i talk   T retry       ┃
+ ┃  Then  t Resume   space More   q Close   tab Next   i Talk   T Retry       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
 .ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.gggg.gg.g.gg.sqAqsqrqss.

@@ -6,14 +6,14 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::task::TaskId;
 
-use super::{Form, Row, sentence};
+use super::{Form, Row};
 use crate::action::Action;
 use crate::app::App;
 use crate::field::Field;
 use crate::form_view::says::Says;
 use crate::parts::Button;
 use crate::preview::Preview;
-use crate::text::{fit, wrap_words};
+use crate::text::{fit, sentence, wrap_words};
 use crate::theme::{Hue, Theme};
 
 use ratatui::crossterm::event::KeyCode;
@@ -205,14 +205,14 @@ fn evidence(plan: &FixPlan) -> String {
 pub(crate) fn buttons(app: &App, form: &Form) -> Vec<Button> {
     let mut all = Vec::new();
     if form.fix.plan.plan().is_some() {
-        all.push(Button::new(KeyCode::Char('e'), "e", "edit"));
+        all.push(Button::new(KeyCode::Char('e'), "e", "Edit"));
     }
-    all.push(Button::new(KeyCode::Char('i'), "i", "talk"));
+    all.push(Button::new(KeyCode::Char('i'), "i", "Talk"));
     if app.can_run_as_asked(form) {
-        all.push(Button::new(KeyCode::Char('f'), "f", "run as asked"));
+        all.push(Button::new(KeyCode::Char('f'), "f", "Run as asked"));
     }
     if form.is_about_closed() {
-        all.push(Button::new(KeyCode::Char('D'), "D", "drop"));
+        all.push(Button::new(KeyCode::Char('D'), "D", "Drop"));
     }
     all
 }

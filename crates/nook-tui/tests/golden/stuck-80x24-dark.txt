@@ -1,8 +1,8 @@
- app  ? help                                         3 need you  0 of 4 running
+ app  ? Help                                         3 need you  0 of 4 running
  Needs you 3
- ▌? 3   Task number 3                     task 1 was dropped · after task 2 40s
-  ? 2   Task number 2                     task 1 was dropped · 1 waits      40s
-  ! 4   Task number 4                     setup exited with code 1          25m
+ ▌? 3   Task number 3                     Task 1 was dropped · after task 2 40s
+  ? 2   Task number 2                     Task 1 was dropped · 1 waits      40s
+  ! 4   Task number 4                     Setup exited with code 1          25m
 
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 fgggfhphhhhhhfffffffffffffffffffffffffffffffffffffffjejeeeejeeejfcfccfcfcccccccf
 .nnnnn.nnn.b....................................................................

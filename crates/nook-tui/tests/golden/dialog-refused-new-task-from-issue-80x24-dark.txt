@@ -9,18 +9,18 @@
  W│  Add a BOM, or let the user choose the encoding.                         │
   │                                                                          │s
   │                                                                          │m
-  │ agent      claude   codex   tests                                        │m
+  │ Agent      claude   codex   tests                                        │m
   │ [ ] Talk with the agent instead of letting it work alone                 │m
- Q│ branch     csv-files-show-broken-characters-in-excel                     │
-  │ scope      any file, or patterns: src/** docs/*.md                       │m
- R│ priority   low   normal   urgent                                         │
-  │ after      no other task                                                 │h
+ Q│ Branch     csv-files-show-broken-characters-in-excel                     │
+  │ Scope      Any file, or patterns: src/** docs/*.md                       │m
+ R│ Priority   low   normal   urgent                                         │
+  │ After      No other task                                                 │h
   │                                                                          │d
-  │ the task was changed by another client while this dialog was open, so no │
+  │ The task was changed by another client while this dialog was open, so no │
   │ thing was done; close it with esc, look at the task again in its details │
   │ , and then decide whether you still want to do this, because the answer  │
   │ may be another one                                                       │
-  │  enter start   esc cancel   ctrl+j new line  tab next                    │
+  │  enter Start   esc Cancel   ctrl+j New line  tab Next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
 --- looks
 klbbkccckcccckccckccccckccckbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmnmbbfk

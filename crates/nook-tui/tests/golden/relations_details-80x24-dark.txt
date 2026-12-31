@@ -1,17 +1,17 @@
- app  ? help                                         1 need you  1 of 4 running
- ┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 40s ━ ? ━ ✕ ━┓
- ┃ · agent ─ · gates ─ · you ─ · PR       next: the agent, once they are done ┃
- ┃ · waiting  waits for task 2 (running)                       tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         1 need you  1 of 4 running
+ ┏━ ·  Move the settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 3 · 40s ━ ? ━ ✕ ━┓
+ ┃ · Agent ─ · Gates ─ · You ─ · PR       Next: the agent, once they are done ┃
+ ┃ · Waiting  Waits for task 2 (running)                       tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│ ▸ Move the settings                                               claude │┃
  ┃│ Depends on                                                               │┃
- ┃│   ▸ task 2  Parse the new config                                 running │┃
+ ┃│   ▸ Task 2  Parse the new config                                 Running │┃
  ┃│ Needed by                                                                │┃
- ┃│   · task 5  Drop the old settings                                waiting │┃
+ ┃│   · Task 5  Drop the old settings                                Waiting │┃
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃╭─ What was asked ─────────────────────────────────────────────────────────╮┃
  ┃│ Move the settings                                                        │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   C change   E edit   o task   D drop     ┃
+ ┃  space More   q Close   tab Next   C Change   E Edit   o Task   D Drop     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .gg.h..hhhh.hhh.hhhhhhhh.gggggggggggggggggggggggggggggg.gggg.g.g.ggg.gqsqgqrqgg.

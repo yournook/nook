@@ -1,13 +1,13 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  Needs you 2
   ╭─ Task 5 starts after ──────────────────────────────────────────────── ✕ ─╮s
-  │ find  a word of the title, a state, or a number                          │m
+  │ Find  A word of the title, a state, or a number                          │m
  W│                                                                          │
-  │ [x]    7 Translate the docs                                 waiting      │m
- Q│ [ ]    6 Use the new parser                                 waiting      │
-  │ [ ]    4 Test the login page                                waiting      │m
- ▌│ [ ]    3 Log requests to a file                             needs review │m
-  │ [ ]    2 Add a login page                                   running      │r
+  │ [x]    7 Translate the docs                                 Waiting      │m
+ Q│ [ ]    6 Use the new parser                                 Waiting      │
+  │ [ ]    4 Test the login page                                Waiting      │m
+ ▌│ [ ]    3 Log requests to a file                             Needs review │m
+  │ [ ]    2 Add a login page                                   Running      │r
   │                                                                          │
   │                                                                          │
   │                                                                          │
@@ -17,11 +17,11 @@
   │                                                                          │
   │ The tasks would wait for each other in a circle: task 5 needs task 7 nee │
   │ ds task 5.                                                               │
-  │  enter done   space choose   esc back   ↑ ↓  move   1 chosen             │
+  │  enter Done   space Choose   esc Back   ↑ ↓  Move   1 chosen             │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 klllkmsmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkoioiiiioiiiokfkffkfkfffffffk
 .qqqqq.qqq.d....................................................................

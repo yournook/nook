@@ -1,22 +1,22 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ ·╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮ 11 ──────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      updated 0s ago │e the new logger in the… │
-                     ││ wa│    default   ! limit until 11:41  week   61% 1d8h               │ery check passed         │
-                     │╰───│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │gent ✓gates -you ·PR ────╯
+▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      Updated 0s ago │e the new logger in the… │
+                     ││ Wa│    default   ! Limit until 11:41  Week   61% 1d8h               │ery check passed         │
+                     │╰───│ › ● work     5h    5% 3h41m     Week   49% 1d8h                 │gent ✓Gates -You ·PR ────╯
                      │    │       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │
-                     │    │       week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │ 10 ──────────────── 1d ─╮
-                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │move the unused feature… │
-                     │    │       credits          off                                      │ery check passed         │
-                     │    │     + add an account                                            │gent ✓gates -you ·PR ────╯
+                     │    │       Week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │ 10 ──────────────── 1d ─╮
+                     │    │       Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │move the unused feature… │
+                     │    │       Credits          Off                                      │ery check passed         │
+                     │    │     + Add an account                                            │gent ✓Gates -You ·PR ────╯
                      │    │                                                                 │
-                     │    │ Codex                                            updated 0s ago │
-                     │    │   ● default  5h   30% 2h10m     week   12% 4d3h                 │
+                     │    │ Codex                                            Updated 0s ago │
+                     │    │   ● default  5h   30% 2h10m     Week   12% 4d3h                 │
                      │    │       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
-                     │    │       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
-                     │    │     + add an account                                            │
+                     │    │       Week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
+                     │    │     + Add an account                                            │
                      │    │                                                                 │
                      │    │ New tasks use work.                                             │
                      │    │ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │
@@ -25,13 +25,13 @@
                      │    │ there through claude-of-work, which may choose the login        │
                      │    │ itself.                                                         │
                      │    │                                                                 │
-                     │    │  e rename   D remove   r ask again   esc close                  │
+                     │    │  e Rename   D Remove   r Ask again   esc Close                  │
                      │    ╰─────────────────────────────────────────────────────────────────╯
                      │
                      │
                      │
-  + add a project    │
-  space more   enter open   a approve   r reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
 --- looks
 stttsuAuuuuuussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssswowoooowooowsisiisisiiiiiiis
 .....................p..................................................................................................

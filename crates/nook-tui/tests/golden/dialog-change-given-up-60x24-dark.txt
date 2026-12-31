@@ -1,7 +1,7 @@
- app  ? help                     2 need you  1 of 4 running
+ app  ? Help                     2 need you  1 of 4 running
  Needs you 2
- ▌? 6   Use the new parser      task 1 was dropped      40s
-  ? 3   Log requests to a file  why                      1m
+ ▌? 6   Use the new parser      Task 1 was dropped      40s
+  ? 3   Log requests to a file  Why                      1m
  Working 1
   ╭─ Change when task 6 starts ────────────────────── ✕ ─╮m
  Q│ Use the new parser                                   │
@@ -10,18 +10,18 @@
   │ It starts once the tasks below are done.             │m
   │ The highest priority starts first.                   │
   │                                                      │
-  │ priority   low   normal   urgent                     │
-  │ after      task 1  Try another parser                │
+  │ Priority   low   normal   urgent                     │
+  │ After      Task 1  Try another parser                │
   │                                                      │
   │                                                      │
-  │  enter change   x do not wait   D drop this too   ←… │
+  │  enter Change   x Do not wait   D Drop this too   ←… │
   ╰──────────────────────────────────────────────────────╯
 
 
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlnunnnnnnlllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .rrrrr.rrr.e................................................

@@ -1,4 +1,4 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
@@ -10,18 +10,18 @@
   │ Why, if you want to keep a note                      │s
   │                                                      │m
   │                                                      │m
-  │ the task was changed by another client while this di │m
+  │ The task was changed by another client while this di │m
  Q│ alog was open, so nothing was done; close it with es │
  ▌│ c, look at the task again in its details, and then d │m
  R│ ecide whether you still want to do this, because the │
   │  answer may be another one                           │h
-  │  enter cancel it   esc cancel                        │d
+  │  enter Cancel it   esc Cancel                        │d
   ╰──────────────────────────────────────────────────────╯
 
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 klllknunnnnnnkkkkkkkkkkkkkkkkkkkpipiiiipiiipkekeekekeeeeeeek
 .ttttt.ttt.c................................................

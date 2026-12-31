@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ? 3 issues wait for you                                                A look
+ app  ? Help                                         6 need you  4 of 4 running
+ ? 3 issues wait for you                                                A Look
  Needs you 6
- ▌? 18 ─ sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
+ ▌? 18 ─ Sync #52 Add rate limiting to t… Specs are app… +4 · issue: closed 12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ sync #47 Delete accounts never … high risk: deletes data            2h
-  ╭─ waits for you on GitHub ──────────────────────────────────────────── ✕ ─╮m
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ Sync #47 Delete accounts never … High risk: deletes data            2h
+  ╭─ Waits for you on GitHub ──────────────────────────────────────────── ✕ ─╮m
   │▌#53 Let me log in with my phone number                                   │h
  W│#58 The sidebar jumps when a message arrives                              │
-  │? in a circle: #7 needs #9 needs #7                                       │s
+  │? In a circle: #7 needs #9 needs #7                                       │s
   │                                                                          │m
   │ mallory, who wrote it, is no member of the repository                    │m
   │                                                                          │m
  Q│                                                                          │
-  │  enter read it   S read GitHub now   esc close                j k choose │m
+  │  enter Read it   S Read GitHub now   esc Close                j k Choose │m
  R╰──────────────────────────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+  ✓ 11  Use the new logger in the mailer  Every check passed                 5h
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
 
 
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 opppoqxqqqqqqoooooooooooooooooooooooooooooooooooooooskskkkkskkksogoggogogggggggo
 .u.u.uuuuuu.uuuu.uuu.uuu...............................................qxqqqqqq.

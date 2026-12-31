@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
- ┃ ? undecided  PR #40 was taken out of the merge queue: fai…  tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR                                           ┃
+ ┃ ? Undecided  PR #40 was taken out of the merge queue: fai…  tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
  ┃│ ▸ GitHub took it out of the merge queue  failed checks                   │┃
- ┃│   pull request #40                                                       │┃
- ┃│ gates                                                                    │┃
+ ┃│   Pull request #40                                                       │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
- ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ GitHub took it out of the merge queue: failed checks                     │┃
  ┃│ Delete accounts never confirmed                                          │┃
- ┃│ taken out of the merge queue, nook/12 into main, 1 commit                │┃
- ┃│ closes issue #47                                                         │┃
+ ┃│ Taken out of the merge queue, nook/12 into main, 1 commit                │┃
+ ┃│ Closes issue #47                                                         │┃
  ┃│                                                                          │┃
- ┃╰─ all looked at  then  m merge ──────────────────────────────── 1-4 of 9 ─╯┃
+ ┃╰─ All looked at  Then  m Merge ──────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  then  m merge   space more   q close   tab next   i talk   t resume       ┃
+ ┃  Then  m Merge   space More   q Close   tab Next   i Talk   t Resume       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   m merge   i talk…   n new
+  space More   enter Open   m Merge   i Talk…   n New
 --- looks
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
 .uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuuuuuuuu.gggg.gg.g.gg.uszsustsuu.

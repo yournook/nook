@@ -185,7 +185,7 @@ fn a_failed_check_is_fixed_with_enter_and_the_details_show_what_changed() {
     assert_eq!(fixture.github.pull_requests().len(), 1);
 
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "what the fix changed  CI failed: test");
+    terminal.wait_for_text(LONG, "What the fix changed  CI failed: test");
     terminal.wait_for_text(LONG, "+fixed");
     let status = fixture.output(&["status", "1"]);
     let status = stdout_of(&status);
@@ -230,7 +230,7 @@ fn a_fix_that_does_not_pass_or_removes_a_test_is_not_pushed() {
         (
             "git rm -q tests/login.rs",
             TaskState::NeedsReview,
-            "test weakened",
+            "Test weakened",
         ),
     ] {
         let fixture = GitHubProject::new("echo mine > code", fix);
@@ -256,7 +256,7 @@ fn a_fix_that_does_not_pass_or_removes_a_test_is_not_pushed() {
 fn the_agent_gets_the_prompt_as_the_user_changed_it() {
     let fixture = GitHubProject::new("echo broken > code", "echo fixed > code");
     let terminal = fixture.run();
-    terminal.wait_for_text(LONG, "checks failed: \"unit\" exited");
+    terminal.wait_for_text(LONG, "Checks failed: \"unit\" exited");
 
     offer(&terminal, &["Gate did not pass: unit"]);
     terminal.send(b"e");

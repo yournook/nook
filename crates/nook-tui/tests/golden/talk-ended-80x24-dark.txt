@@ -1,8 +1,8 @@
- app  ? help                                         5 need you  5 of 4 running
- ┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ⠋ gates ─ · you ─ · PR           next: you, if anything is found ┃
- ┃ ⠋ the gates run  gate 2 of 4: lint                                         ┃
- ┃╭─ the conversation has ended ─────────────────────────────────────────────╮┃
+ app  ? Help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 4s ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ⠋ Gates ─ · You ─ · PR           Next: you, if anything is found ┃
+ ┃ ⠋ The gates run  Gate 2 of 4: lint                                         ┃
+ ┃╭─ The conversation has ended ─────────────────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
  ┃│                                                                          │┃
  ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
@@ -19,9 +19,9 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space more   q back   d changes   s stop                       j k scroll ┃
+ ┃  space More   q Back   d changes   s Stop                       j k Scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 tbbbtuduccccutttttttttttttttttttttttttttttttttttttttvavaaaavaaavtqtqqtqtqqqqqqqt
 .kk.l..llll.llllll.ll.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.nnnn.nn.n.nn.kxzxkxyxkk.

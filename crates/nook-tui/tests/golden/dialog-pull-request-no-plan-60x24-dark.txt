@@ -1,9 +1,9 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
-  ? 14 ─ #55 Fix the crash whe… the task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… high risk: deletes data  2h
+  ? 14 ─ #55 Fix the crash whe… The task changed nothi…  1h
+  ? 12 ─ #47 Delete accounts n… High risk: deletes data  2h
   ╭─ Open a pull request for task 11? ─────────────── ✕ ─╮m
   │ The branch nook/11 cannot be pushed, because the rep │h
  W│ ository has no remote that git may push to; add one  │
@@ -11,17 +11,17 @@
   │ th `git config remote.pushDefault <name>`, log in wi │m
   │ th `gh auth login` if it is on GitHub, and then open │m
   │  this dialog again                                   │m
- Q│ Nothing was pushed. Everything else in Nook works w… │
+ Q│ Nothing was pushed. Everything else in nook works w… │
   │                                                      │m
  R│                                                      │
- ▌│  enter try again   esc cancel                        │h
+ ▌│  enter Try again   esc Cancel                        │h
   ╰──────────────────────────────────────────────────────╯d
 
 
 
 
 
-  space more   enter open   p pull request   i talk…
+  space More   enter Open   p Pull request   i Talk…
 --- looks
 opppoqwqqqqqqoooooooooooooooooooslsllllslllsoeoeeoeoeeeeeeeo
 .vvvvv.vvv.c................................................

@@ -1,12 +1,12 @@
- app  ? help                                         7 need you  4 of 4 running
- ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  1 reason, all looked at                                       ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ app  ? Help                                         7 need you  4 of 4 running
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  1 reason, all looked at                                       ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃╭─ Approve task 11? ─────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Use the new logger in the mailer                                         │┃
  ┃│                                                                          │┃
- ┃│ ○ note left  A retry can hang in the mailer                              │┃
+ ┃│ ○ Note left  A retry can hang in the mailer                              │┃
  ┃│ You have looked at every reason.                                         │┃
  ┃│ This says that you have read the note of the agent.                      │┃
  ┃│ Nothing is merged. Merging stays with you.                               │┃
@@ -15,13 +15,13 @@
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│  enter approve   esc cancel                                              │┃
+ ┃│  enter Approve   esc Cancel                                              │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╰─ all looked at  then  a approve ─────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  a Approve ─────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
+ ┃  Then  a Approve   space More   q Close   tab Next   i Talk   t Resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject   n new
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
 .vv.w.ww.w..www.www.www.wwwwww.ww.www.wwwwww.vvvvvvvvvv.ffff.ff.f.ff.vtytvtutvv.

@@ -1,6 +1,6 @@
- app  ? help              nothing needs you  0 of 4 running
+ app  ? Help              Nothing needs you  0 of 4 running
  Queued 1
- ▌! 1   Sort the search results resumes at 11:01         1m
+ ▌! 1   Sort the search results Resumes at 11:01         1m
 
 
 
@@ -8,11 +8,11 @@
   ╭─ Keep task 1 from resuming? ───────────────────── ✕ ─╮
   │ Sort the search results                              │
   │                                                      │
-  │ Nook would resume it by itself at 11:01.             │
+  │ nook would resume it by itself at 11:01.             │
   │ It waits for you then. t resumes it at any time.     │
   │                                                      │
   │                                                      │
-  │  enter do not resume   esc cancel                    │
+  │  enter Do not resume   esc Cancel                    │
   ╰──────────────────────────────────────────────────────╯
 
 
@@ -21,7 +21,7 @@
 
 
 
-  space more   enter open   i talk…    claude  ! limit 3h0m
+  space More   enter Open   i Talk…    claude  ! limit 3h0m
 --- looks
 fgggfipiiiiiifffffffffffffcccccccfcccccfcccffcfccfcfcccccccf
 .bbbbbb.a...................................................

@@ -7,13 +7,14 @@ use nook_protocol::status::TaskReport;
 use nook_protocol::task::Task;
 
 use super::said::{but_short, said};
-use super::{Form, Purpose, sentence};
+use super::{Form, Purpose};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Got, Then};
 use crate::machine::ProjectKey;
 use crate::project_group::{Card, Entry};
 use crate::prompt_form;
+use crate::text::sentence;
 
 impl App {
     /// The dialog `number`, if it is open.
@@ -137,7 +138,7 @@ impl App {
     fn was_refused(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, error: &str) {
         if let Some(mut open) = self.form.take_if(|open| open.number == form) {
             open.sending = false;
-            open.error = Some(one_line(error));
+            open.error = Some(sentence(&one_line(error)));
             // A part of it may be done, such as the push, or something else may be
             // wrong by now.
             self.ask_for_plan(&mut open);

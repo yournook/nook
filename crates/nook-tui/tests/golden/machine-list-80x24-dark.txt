@@ -1,27 +1,27 @@
- on build · app  ? help                              6 need you  4 of 4 running
+ on build · app  ? Help                              6 need you  4 of 4 running
   build              │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-▌ 1 app              │rash when the conf… the task changed nothing           1h
-▌   ?6  ▸4  ·1  ✓2   │counts never confi… high risk: deletes data            2h
+▌ 1 app              │rash when the conf… The task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… High risk: deletes data            2h
                      │e customer list as… test: exit code 101               25m
  ●2 api              │oads to a backgrou… agent: exit code 1                 1h
     ?2  ▸1  ✓1       │
-                     │ssages in the side… setup                              0s
-  3 website          │tings page          the agent works                   21m
-    ✓1               │h results by newes… the agent works                    8m
-                     │nd-written date pa… gate 2 of 4: lint                  1m
+                     │ssages in the side… Setup                              0s
+  3 website          │tings page          The agent works                   21m
+    ✓1               │h results by newes… The agent works                    8m
+                     │nd-written date pa… Gate 2 of 4: lint                  1m
   4 docs             │
-    no open tasks    │ngelog for 0.4.0    waits for a slot                   1m
+    No open tasks    │ngelog for 0.4.0    Waits for a slot                   1m
                      │
-                     │gger in the mailer  every check passed                 5h
-                     │sed feature flags   every check passed                 1d
-                     │
-                     │
+                     │gger in the mailer  Every check passed                 5h
+                     │sed feature flags   Every check passed                 1d
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+                     │
+                     │
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 oiiogggggoiopppoquqqqqqqoooooooooooooooooooooooooooosmsmmmmsmmmsoioiioioiiiiiiio
 oogggggoooooooooooooot..........................................................

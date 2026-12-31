@@ -1,27 +1,27 @@
- app  ? help                                         5 need you  4 of 4 running
- ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR         O opens GitHub, to merge it there ┃
- ┃ ✓ ready  PR #40 has other commits, ✓ checks passed          tab next task  ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
+ app  ? Help                                         5 need you  4 of 4 running
+ ┏━ ✓  Delete accounts never confirmed ━━━━━━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR         O opens GitHub, to merge it there ┃
+ ┃ ✓ Ready  PR #40 has other commits, ✓ checks passed          tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ pull request                                                             │┃
+ ┃│ Pull request                                                             │┃
  ┃│ ▸ #40 Delete accounts never confirmed                                    │┃
- ┃│ gates                                                                    │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│   ✓ mutation                                                        2.3s │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
- ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Delete accounts never confirmed                                          │┃
- ┃│ has other commits, ✓ checks passed, nook/12 into main, 1 commit          │┃
- ┃│ closes issue #47                                                         │┃
+ ┃│ Has other commits, ✓ checks passed, nook/12 into main, 1 commit          │┃
+ ┃│ Closes issue #47                                                         │┃
  ┃│                                                                          │┃
- ┃│ other commits     no gate checked them, so merge it on GitHub            │┃
+ ┃│ Other commits     No gate checked them, so merge it on GitHub            │┃
  ┃╰────────────────────────────────────────────────────────────── 1-5 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   i talk   m no merge   X close PR        ┃
+ ┃  space More   q Close   tab Next   i Talk   m No merge   X Close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .ii.j..jjjjjj.jjjjjjjj.jjjjj.jjjjjjjjj.iiiiiiiiiiiiiiii.gggg.gg.g.gg.irurirsrii.

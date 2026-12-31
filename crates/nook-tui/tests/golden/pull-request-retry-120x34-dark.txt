@@ -1,16 +1,16 @@
- app  ? help          ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮d you  4 of 4 running
-                     ││ push      nook/11 to yournook/app, 2 commits                             │
-  Projects           ││ into      main                                                           │                   2
+ app  ? Help          ╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮d you  4 of 4 running
+                     ││ Push      nook/11 to yournook/app, 2 commits                             │
+  Projects           ││ Into      main                                                           │                   2
                      ││                                                                          │────────────────────
-▌ 1 app              ││ Nook writes into it:                                                     │━━━━━━━━━━━━━━━ 5h ━┓
+▌ 1 app              ││ nook writes into it:                                                     │━━━━━━━━━━━━━━━ 5h ━┓
 ▌   ?6  ▸4  ·1  ✓2   ││   Checked by Nook:                                                       │ new logger in the… ┃
                      ││                                                                          │heck passed         ┃
-                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │✓gates -you ·PR ━━━━┛
+                     ││   - gates: ✓ format ✓ lint ✓ test ✓ mutation                             │✓Gates -You ·PR ━━━━┛
                      ││   - approved: nothing needed a person                                    │
                      ││   - runs: 2                                                              │─────────────── 1d ─╮
                      ││                                                                          │the unused feature… │
                      ││   <details>                                                              │heck passed         │
-                     ││   <summary>Prompt of run 2</summary>                                     │✓gates -you ·PR ────╯
+                     ││   <summary>Prompt of run 2</summary>                                     │✓Gates -You ·PR ────╯
                      ││                                                                          │
                      ││   > Log the address of the receiver too                                  │
                      ││                                                                          │
@@ -29,9 +29,9 @@
                      ││ [ ] Open it as a draft                                                   │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter push and open   esc cancel   tab next                             │
-  + add a project    │╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   p pull request   i talk…   n new
+                     ││  enter Push and open   esc Cancel   tab Next                             │
+  + Add a project    │╰──────────────────────────────────────────────────────────────────────────╯
+  space More   enter Open   p Pull request   i Talk…   n New
 --- looks
 opppoqtqqqqqqoooooooooggohhhhohohhhhohhhhhhhohhhohhhhohhhogggggggggggggggggggggggggggggggggggqrqggkskkksococcococcccccco
 .....................lgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooog......................

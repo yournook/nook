@@ -86,9 +86,9 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     // The last item opens what is seldom needed. Past what the agent did and where it started is
     // the gate, the last step that left something.
     terminal.send(b"G\r");
-    terminal.wait_for_text(LONG, "still ran afterwards");
+    terminal.wait_for_text(LONG, "Still ran afterwards");
     terminal.send(b"jj");
-    terminal.wait_for_text(LONG, "what test left running");
+    terminal.wait_for_text(LONG, "What test left running");
     terminal.wait_for_text(LONG, &format!("{}  ", left[2].0.as_raw_nonzero()));
 
     assert!(text.starts_with("task 1 passed\n"), "{text}");

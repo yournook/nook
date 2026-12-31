@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮   12m
-  ? 16│ Claude Code                                      updated 0s ago │1… 50m
-  ? 14│   ● default  ! limit until 11:41  week   61% 1d8h               │    1h
-  ? 12│     + add an account                                            │    2h
+  ? 16│ Claude Code                                      Updated 0s ago │1… 50m
+  ? 14│   ● default  ! Limit until 11:41  Week   61% 1d8h               │    1h
+  ? 12│     + Add an account                                            │    2h
   ✗ 17│                                                                 │   25m
-  ! 15│ Codex                                            updated 0s ago │    1h
- Worki│   ● default  5h   30% 2h10m     week   12% 4d3h                 │
-  ⠋ 22│     + add an account                                            │    0s
+  ! 15│ Codex                                            Updated 0s ago │    1h
+ Worki│   ● default  5h   30% 2h10m     Week   12% 4d3h                 │
+  ⠋ 22│     + Add an account                                            │    0s
   ⠋ 21│                                                                 │   21m
-  ⠋ 20│ OpenCode                           Nook does not know its usage │    8m
+  ⠋ 20│ OpenCode                           nook does not know its usage │    8m
   ⠋ 19│   ● default                                                     │    1m
  Queue│ ›  private                                                      │
-  · 23│     + add an account                                            │    1m
+  · 23│     + Add an account                                            │    1m
  Ready│ No agent of Claude Code can work until 11:41.                   │
   ✓ 11│                                                                 │    5h
   ✓ 10│ New tasks will use private.                                     │    1d
       │                                                                 │
       │                                                                 │
-      │  enter use   e rename   D remove   r ask again   esc close      │
-      ╰──────────────────────────────────── a larger window shows more ─╯
+      │  enter Use   e Rename   D Remove   r Ask again   esc Close      │
+      ╰──────────────────────────────────── A larger window shows more ─╯
 
-  space more   enter open   a approve   r reject    claude  ! limit until 11:41
+  space More   enter Open   a Approve   r Reject    claude  ! limit until 11:41
 --- looks
 mnnnmowoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqlqllllqlllqmhmhhmhmhhhhhhhm
 .ttttt.ttt.f....................................................................

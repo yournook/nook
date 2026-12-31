@@ -163,12 +163,12 @@ fn a_new_task_waits_for_the_two_tasks_that_were_chosen() {
     let at = |title: &str| list.find(title);
     assert!(at("Translate the docs") < at("Add a login page"), "{list}");
     assert_eq!(at("Try another parser"), None, "{list}");
-    assert!(list.contains("needs review"), "{list}");
+    assert!(list.contains("Needs review"), "{list}");
 
     press_keys(&mut app, " \u{19}\u{19} ");
     assert_shows(&mut app, "2 chosen");
     press(&mut app, KeyCode::Enter);
-    assert_shows(&mut app, "tasks 5, 7");
+    assert_shows(&mut app, "Tasks 5, 7");
     press(&mut app, KeyCode::BackTab);
     press(&mut app, KeyCode::Right);
     let sent = confirm_new(&mut app);
@@ -217,12 +217,12 @@ fn a_circle_is_named_in_the_list_which_stays_until_it_is_solved() {
 #[test]
 fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
     let mut app = start(4, &["C"]);
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     press(&mut app, KeyCode::Left);
     // The mark goes from task 7 to task 3 and then to task 2.
     press_keys(&mut app, "\t \u{19}\u{19}\u{19} \u{19} ");
     press(&mut app, KeyCode::Enter);
-    assert_shows(&mut app, "task 3  Log requests");
+    assert_shows(&mut app, "Task 3  Log requests");
     let change = confirm_change(&mut app, 4);
     let expected = Reschedule {
         priority: Some(Priority::Low),
@@ -273,11 +273,11 @@ fn the_keys_turn_the_priority_both_ways() {
 fn esc_and_a_click_beside_the_list_bring_the_earlier_choice_back() {
     let mut app = start(4, &["C", "\t ", " "]);
     press(&mut app, KeyCode::Esc);
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     press_keys(&mut app, "  ");
     assert_shows(&mut app, "2 chosen");
     super::click(&mut app, (0, 12));
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     assert_shows(&mut app, "Change when task 4 starts");
 }
 
@@ -324,7 +324,7 @@ fn a_task_behind_a_dropped_one_is_freed_with_x() {
     assert_shows(&mut app, "Task 1 was dropped, so this one never starts.");
     press_keys(&mut app, "x");
     assert!(!screen(&mut app).contains("never starts"));
-    assert_shows(&mut app, "no other task");
+    assert_shows(&mut app, "No other task");
     let expected = Reschedule {
         not_after: [id(1)].into(),
         ..Reschedule::default()
@@ -354,7 +354,7 @@ fn the_ways_out_are_there_after_a_cleaned_task_and_not_after_an_open_one() {
 
     let mut app = start(4, &["C", "xD"]);
     assert_shows(&mut app, "Change when task 4 starts");
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn a_task_that_starts_while_its_dialog_is_open_says_so_and_keeps_the_choices() {
     let shown = screen(&mut app);
     assert!(shown.contains("ask 4 is running"), "{shown}");
     assert!(shown.contains("Change when task 4 starts"), "{shown}");
-    assert!(shown.contains("tasks 2, 5"), "{shown}");
+    assert!(shown.contains("Tasks 2, 5"), "{shown}");
     let form = app.form.as_ref().unwrap();
     assert_eq!(form.schedule.priority, Priority::Urgent);
 }
@@ -421,7 +421,7 @@ fn the_list_shows_the_state_of_a_task_only_where_it_does_not_cover_its_number() 
         (is_there, screen)
     };
     let (is_there, screen) = list(30);
-    assert!(is_there && screen.contains("needs review"), "{screen}");
+    assert!(is_there && screen.contains("Needs review"), "{screen}");
     let (is_there, screen) = list(29);
     assert!(is_there && !screen.contains("needs review"), "{screen}");
 
@@ -486,7 +486,7 @@ fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
         let mut lines = screen.lines().enumerate();
         lines.find_map(|(row, line)| Some((row, line.split_once(text)?.0.chars().count())))
     };
-    let (row, column) = place("find  zebra").expect(&screen);
+    let (row, column) = place("Find  zebra").expect(&screen);
     let says = place("No open task matches.");
     assert_eq!(says, Some((row + 2, column)), "{screen}");
 }

@@ -1,4 +1,4 @@
- nook  ? help
+ nook  ? Help
                      │
   Projects           │
                      │
@@ -20,8 +20,8 @@
                      │
                      │
                      │
-  + add a project    │
-  n add   space keys
+  + Add a project    │
+  n Add   space Keys
 --- looks
 deeeedfhffffffdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 dddddddddddddddddddddg..........................................................

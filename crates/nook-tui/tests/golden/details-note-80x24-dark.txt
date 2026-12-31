@@ -1,27 +1,27 @@
- app  ? help                                         7 need you  4 of 4 running
- ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  1 reason, all looked at                                       ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
+ app  ? Help                                         7 need you  4 of 4 running
+ ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  1 reason, all looked at                                       ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
  ┃│   Use the new logger in the mailer                                claude │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ note left                                                              │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ Note left                                                              │┃
  ┃│   A retry can hang in the mailer                                         │┃
- ┃│ gates                                                                    │┃
+ ┃│ Gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 6 more ─╯┃
- ┃╭─ note of the agent ──────────────────────────────────────────────────────╮┃
+ ┃╭─ Note of the agent ──────────────────────────────────────────────────────╮┃
  ┃│ The agent wrote this, and it can be wrong.                               │┃
  ┃│ A retry can hang in the mailer                                           │┃
  ┃│                                                                          │┃
  ┃│ If the server closes the connection while send() waits, the loop in      │┃
  ┃│ src/mailer.rs never ends. I did not change it, because the task is about │┃
- ┃╰─ all looked at  then  a approve ─────────────────────────────────────────╯┃
+ ┃╰─ All looked at  Then  a Approve ─────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  a approve   space more   q close   tab next   i talk   t resume     ┃
+ ┃  Then  a Approve   space More   q Close   tab Next   i Talk   t Resume     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   i talk…   r reject   n new
+  space More   enter Open   a Approve   i Talk…   r Reject   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .tt.u.uu.u..uuu.uuu.uuu.uuuuuu.uu.uuu.uuuuuu.tttttttttt.gggg.gg.g.gg.tryrtrsrtt.

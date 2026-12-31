@@ -54,7 +54,7 @@ fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
         let (overview, results) = with_processes_left();
         let mut app = beside_the_design(scheme, size, overview);
         open(&mut app, results, &text_like_the_design);
-        go_down_to(&mut app, &format!("what {step} left running"));
+        go_down_to(&mut app, &format!("What {step} left running"));
         app
     };
     vec![

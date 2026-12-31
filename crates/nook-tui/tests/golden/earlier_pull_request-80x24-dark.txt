@@ -1,11 +1,11 @@
  a╭─ Open a pull request for task 3 all the same? ─────────────────────── ✕ ─╮g
- ┏│ push      nook/3 to yournook/app, 2 commits                              │┓
- ┃│ into      main                                                           │┃
+ ┏│ Push      nook/3 to yournook/app, 2 commits                              │┓
+ ┃│ Into      main                                                           │┃
  ┃│                                                                          │┃
  ┃│ It is too early: task 1 has commit c0de0002 now, and this one has its    │┃
  ┃│ commit c0de0001.                                                         │┃
  ┃│                                                                          │┃
- ┃│ Nook writes into it:                                                     │┃
+ ┃│ nook writes into it:                                                     │┃
  ┃│   Use the new logger in the mailer.                                      │┃
  ┃│                                                                          │┃
  ┃│   Keep the messages as they are.                                         │┃
@@ -20,7 +20,7 @@
  ┃│ [ ] Open it as a draft                                                   │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┗│  enter push and open   esc cancel   tab next                             │┛
+ ┗│  enter Push and open   esc Cancel   tab Next                             │┛
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
 gaccjddddjdjddddjdddddddjdddjddddjdjdddjdddjdddddjcccccccccccccccccccccccklkcceg

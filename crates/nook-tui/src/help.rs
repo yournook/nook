@@ -116,8 +116,8 @@ const COLUMNS: Page = Page {
             says("Needs you", "Waits for you to decide or answer."),
             colored("Ready", "Passed. Its pull request is left.", Hue::Green),
             colored("4 of 4", "Slots in use, of all slots.", Hue::Dim),
-            colored("before", "The chosen task needs this one.", Hue::Blue),
-            colored("after", "This one needs the chosen task.", Hue::Blue),
+            colored("Before", "The chosen task needs this one.", Hue::Blue),
+            colored("After", "This one needs the chosen task.", Hue::Blue),
         ],
         &[
             says("<next_needing>", "The next task that needs you."),
@@ -165,7 +165,7 @@ const GROUPS: Page = Page {
     address: "terminal-ui/groups.md",
     groups: &[
         &[
-            says("group", "Has a board with all their tasks."),
+            says("Group", "Has a board with all their tasks."),
             says("11", "The first project of group 1."),
             says("<fold> ▾ ▸", "In the list: hides or shows them."),
             says(
@@ -195,18 +195,18 @@ const CARD: Page = Page {
     address: "terminal-ui/board.md#the-marks-on-a-card",
     groups: &[
         &[
-            says("agent", "It works on a branch of its own."),
-            says("gates", "Your commands judge the change."),
-            says("you", "You decide, if something was found."),
+            says("Agent", "It works on a branch of its own."),
+            says("Gates", "Your commands judge the change."),
+            says("You", "You decide, if something was found."),
             says("PR", "✓ once it can be merged now."),
         ],
         &[
-            colored("⠹ ▸", "runs now; it turns if nook runs it", Hue::Blue),
-            says("?", "waits for you"),
-            colored("✓", "done", Hue::Green),
-            colored("✗ !", "did not pass, or had an error", Hue::Red),
-            colored("· -", "not yet, or not needed", Hue::Dim),
-            colored("·", "no merge: a rule, or other commits", Hue::Yellow),
+            colored("⠹ ▸", "Runs now; it turns if nook runs it", Hue::Blue),
+            says("?", "Waits for you"),
+            colored("✓", "Done", Hue::Green),
+            colored("✗ !", "Did not pass, or had an error", Hue::Red),
+            colored("· -", "Not yet, or not needed", Hue::Dim),
+            colored("·", "No merge: a rule, or other commits", Hue::Yellow),
         ],
         &[
             says("▌ ▸", "In front of a row: it is chosen."),
@@ -221,7 +221,7 @@ const GATES: Page = Page {
     groups: &[
         &[
             says(
-                "gate",
+                "Gate",
                 "A command in nook.toml that judges a change, such as the tests.",
             ),
             says("on_fail", "What happens if it does not pass."),
@@ -234,10 +234,10 @@ const GATES: Page = Page {
                 "exclusive",
                 "With true, it waits while another such gate runs, in any project.",
             ),
-            says("no gate", "Nothing was checked: you decide."),
+            says("No gate", "Nothing was checked: you decide."),
         ],
         &[says(
-            "settings",
+            "Settings",
             "~/.nook/nook.toml is for every project. A project with gates of \
                          its own uses only those.",
         )],
@@ -250,44 +250,44 @@ const DECISIONS: Page = Page {
     groups: &[&[
         says("● ○", "A reason not seen yet, a seen one."),
         colored(
-            "<approve> approve",
+            "<approve> Approve",
             "Accepts every reason. Its branch is then pushed, never merged.",
             Hue::Green,
         ),
         colored(
-            "<reject> reject",
+            "<reject> Reject",
             "Says what is wrong. The task stays.",
             Hue::Red,
         ),
-        colored("<fix> fix", "The agent fixes what is wrong.", Hue::Blue),
+        colored("<fix> Fix", "The agent fixes what is wrong.", Hue::Blue),
         colored(
-            "<resume> resume",
+            "<resume> Resume",
             "The agent goes on and remembers.",
             Hue::Blue,
         ),
         colored(
-            "<retry> retry",
+            "<retry> Retry",
             "It starts over, on the same files.",
             Hue::Blue,
         ),
         colored(
-            "<recheck> recheck",
+            "<recheck> Recheck",
             "Gates only, also on your commits.",
             Hue::Blue,
         ),
         colored(
-            "<change> change",
+            "<change> Change",
             "Its priority and earlier tasks.",
             Hue::Blue,
         ),
         colored(
-            "<prompt> edit, add",
+            "<prompt> Edit, add",
             "What it or its next retry is told.",
             Hue::Blue,
         ),
-        colored("<stop> stop", "Stops a run, or a planned resume.", Hue::Red),
+        colored("<stop> Stop", "Stops a run, or a planned resume.", Hue::Red),
         colored(
-            "<drop> drop",
+            "<drop> Drop",
             "Ends it. Keeps its branch and logs.",
             Hue::Red,
         ),
@@ -318,9 +318,9 @@ const TALKING: Page = Page {
             says("<talk.back>", "Only leaves. The agent goes on."),
         ],
         &[
-            colored("⠹ working", "The agent is busy.", Hue::Mauve),
-            says("? undecided", "The agent is quiet: your turn."),
-            colored("✓ decided", "You pressed <decided>.", Hue::Green),
+            colored("⠹ Working", "The agent is busy.", Hue::Mauve),
+            says("? Undecided", "The agent is quiet: your turn."),
+            colored("✓ Decided", "You pressed <decided>.", Hue::Green),
         ],
     ],
 };
@@ -330,7 +330,7 @@ const LEAD: Page = Page {
     address: "terminal-ui/lead.md",
     groups: &[
         &[
-            colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
+            colored("◆ Lead", "An agent that belongs to no task.", Hue::Mauve),
             says("<projects.talk>", "In the list: talks to it."),
             says("<talk_to_project>", "On the board: the same."),
         ],
@@ -341,10 +341,10 @@ const LEAD: Page = Page {
         ],
         &[
             says(
-                "its rights",
+                "Its rights",
                 "It may do what you may, in the project itself.",
             ),
-            says("a task", "Ask for one: it runs nook, as you do."),
+            says("A task", "Ask for one: it runs nook, as you do."),
         ],
     ],
 };
@@ -353,11 +353,11 @@ const GITHUB: Page = Page {
     title: "GitHub",
     address: "terminal-ui/pull-requests.md",
     groups: &[&[
-        says("PR", "Nook pushes a task that passed, and opens one."),
+        says("PR", "nook pushes a task that passed, and opens one."),
         says("<pull_request>", "Does so by hand, once you confirm."),
         says("<page>", "Opens the PR or issue on GitHub."),
         says(
-            "review",
+            "Review",
             "If it asks for changes, or a check fails, the task needs you. \
                  <details.fix> lets the agent fix it, <details.talk> talks to it.",
         ),
@@ -373,13 +373,13 @@ const ISSUES: Page = Page {
     address: "terminal-ui/issues.md",
     groups: &[
         &[
-            says("issue", "<new>, ctrl+t lists the open issues."),
+            says("Issue", "<new>, ctrl+t lists the open issues."),
             says("<issue_from_note>", "Opens an issue from a note."),
         ],
         &[
-            says("sync #7", "Nook made the task: #7 has the label."),
+            says("Sync #7", "nook made the task: #7 has the label."),
             says(
-                "issue:",
+                "Issue:",
                 "What changed there since the task started, such as closed.",
             ),
             says("<waiting_issues>", "Lists the issues that wait for you."),
@@ -395,13 +395,13 @@ const AGENTS: Page = Page {
     groups: &[
         &[
             says(
-                "agent",
+                "Agent",
                 "A command with a name in nook.toml, such as claude.",
             ),
-            says("first one", "Is used unless you choose another."),
-            says("run 2", "The task went back to an agent or to the gates."),
+            says("First one", "Is used unless you choose another."),
+            says("Run 2", "The task went back to an agent or to the gates."),
             says(
-                "note",
+                "Note",
                 "The agent has to tell you something. The task goes on once you \
                          approve it.",
             ),
@@ -412,7 +412,7 @@ const AGENTS: Page = Page {
                 "{prompt}",
                 "Stands for the whole text, in the arguments there.",
             ),
-            says("to talk", "An agent needs interactive_args."),
+            says("To talk", "An agent needs interactive_args."),
         ],
     ],
 };

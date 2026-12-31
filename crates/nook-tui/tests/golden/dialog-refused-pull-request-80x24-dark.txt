@@ -1,8 +1,8 @@
  a╭─ Open a pull request for task 11? ─────────────────────────────────── ✕ ─╮g
- N│ push      nook/11 to yournook/app, 2 commits                             │
-  │ into      main                                                           │m
+ N│ Push      nook/11 to yournook/app, 2 commits                             │
+  │ Into      main                                                           │m
   │                                                                          │m
-  │ Nook writes into it:                                                     │h
+  │ nook writes into it:                                                     │h
   │   Use the new logger in the mailer.                                      │h
   │                                                                          │m
   │   Keep the messages as they are.                                         │h
@@ -16,11 +16,11 @@
  R│                                                                          │
  ▌│ [ ] Open it as a draft                                                   │h
   │                                                                          │d
-  │ the task was changed by another client while this dialog was open, so no │
+  │ The task was changed by another client while this dialog was open, so no │
   │ thing was done; close it with esc, look at the task again in its details │
   │ , and then decide whether you still want to do this, because the answer  │
   │ may be another one                                                       │
-  │  enter push and open   esc cancel   tab next                             │
+  │  enter Push and open   esc Cancel   tab Next                             │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 --- looks
 lmgglhhhhlhlhhhhlhhhhhhhlhhhlhhhhlhhhlgggggggggggggggggggggggggggggggggggnonggdl

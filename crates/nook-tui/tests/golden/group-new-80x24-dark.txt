@@ -1,27 +1,27 @@
- docs  ? help                                        0 need you  0 of 4 running
+ docs  ? Help                                        0 need you  0 of 4 running
                      │
   Projects           │
                      │
   1  shop ▾          │
      ?8 ╭─ Project docs ─────────────────────────────────────────── ✕ ─╮
-        │ name     docs                                                │
-    11 a│ folder   /code/docs                                          │
+        │ Name     docs                                                │
+    11 a│ Folder   /code/docs                                          │
        ?│                                                              │
-        │ group    sh                                                  │
+        │ Group    sh                                                  │
    ●12 a│            shop                                              │
-       ?│            new group “sh”                                    │
-        │          ✓ no group                                          │
+       ?│            New group “sh”                                    │
+        │          ✓ No group                                          │
   2  web│ A project is in one group at most. Its board shows the tasks │
      ✓1 │ of its projects together.                                    │
         │                                                              │
-▌ 3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │
-▌    no ╰──────────────────────────────────────────────────────────────╯
+▌ 3  doc│  enter Save   esc Cancel   ↑ ↓  Choose    tab  Name          │
+▌    No ╰──────────────────────────────────────────────────────────────╯
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop   D remove   esc back
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop   D Remove   esc Back
 --- looks
 kllllkmqmmmmmmkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkckcccckccckkckcckckccccccck
 kkkkkkkkkkkkkkkkkkkkkp..........................................................

@@ -1,27 +1,27 @@
- app  ? help                                         1 need you  0 of 4 running
- ┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                           ┃
- ┃ ! stopped  the branch was rewritten · the check "test" was interrupted by… ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ the branch was rewritten                                                 │┃
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 3m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ! Gates ─ ? You ─ · PR                                           ┃
+ ┃ ! Stopped  The branch was rewritten · the check "test" was interrupted by… ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ The branch was rewritten                                                 │┃
  ┃│   0f3c5a7 Keep the limit of the user (Ada)                               │┃
- ┃│ not in the branch anymore                                                │┃
+ ┃│ Not in the branch anymore                                                │┃
  ┃│   6f3c5a7 Keep the limit of the user (Ada)                               │┃
- ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
  ┃│ ▸ Nook does not know for sure what stopped it  the check "test" was int… │┃
- ┃│   log of test                                                            │┃
+ ┃│   Log of test                                                            │┃
  ┃╰────────────────────────────────────────────────────────── ↑ 2  ↓ 9 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
+ ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
  ┃│ Nook does not know for sure what stopped it: the check "test" was        │┃
  ┃│ interrupted by the user                                                  │┃
  ┃│ test login_works ... ok                                                  │┃
  ┃│                                                                          │┃
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
- ┃╰─ all looked at  then  t resume ─────────────────────────────── 4-6 of 6 ─╯┃
+ ┃╰─ All looked at  Then  t Resume ─────────────────────────────── 4-6 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  then  t resume   space more   q close   i talk   T retry   c recheck      ┃
+ ┃  Then  t Resume   space More   q Close   i Talk   T Retry   c Recheck      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   t resume   i talk…   T retry   n new
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
 .tt.u.uu.u..uuuu.uuuuuu.uu.tttttttttttttttttttttttttttt.gggg.gg.g.gg.trBrtrsrtt.

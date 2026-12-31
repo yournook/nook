@@ -1,10 +1,10 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
 ▌ ╭─ Remove app from nook ─────────────────────────── ✕ ─╮h
 ▌ │ /code/app                                            │h
-  │ Nook no longer shows it and runs no tasks in it.     │m
+  │ nook no longer shows it and runs no tasks in it.     │m
  ●│                                                      │h
   │ The repository, its branches, its worktrees,         │
   │ nook.toml, and the tasks stay as they are. A         │s
@@ -15,13 +15,13 @@
   │ esc, look at the task again in its details, and then │m
   │ decide whether you still want to do this, because    │
   │ the answer may be another one                        │h
-  │  enter remove   esc cancel                           │d
+  │  enter Remove   esc Cancel                           │d
   ╰──────────────────────────────────────────────────────╯
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 hiiihkqkkkkkkhhhhhhhhhhhhhhhhhhhmfmffffmfffmhdhddhdhdddddddh
 hhhhhhhhhhhhhhhhhhhhhp......................................

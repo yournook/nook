@@ -1,4 +1,4 @@
- app  ? help                     1 need you  0 of 4 running
+ app  ? Help                     1 need you  0 of 4 running
  ┏╭─ Retry task 21? ───────────────────────────────── ✕ ─╮┓
  ┃│ Task number 21                                       │┃
  ┃│                                                      │┃
@@ -15,13 +15,13 @@
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│ agent    claude   codex   tests                      │┃
+ ┃│ Agent    claude   codex   tests                      │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
- ┃│  enter retry   esc cancel   ctrl+j new line  tab ne… │┃
+ ┃│  enter Retry   esc Cancel   ctrl+j New line  tab Ne… │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   f fix   i talk…   t resume
+  space More   enter Open   f Fix   i Talk…   t Resume
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
 .reenfffffnffffnfffneeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeepqpeer.

@@ -127,7 +127,7 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
         return says;
     };
     let repository = &draft.repository;
-    says.line(&format!("in        {repository}"), text);
+    says.line(&format!("In        {repository}"), text);
     let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
     says.wrapped(&public, 2, dim);
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());

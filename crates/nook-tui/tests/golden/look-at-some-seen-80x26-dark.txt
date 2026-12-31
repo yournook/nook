@@ -1,29 +1,29 @@
- app  ? help                                         6 need you  4 of 4 running
- ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ task 18 · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR           approve goes on, talk goes back ┃
- ┃ ? undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked  from GitHub                                                       │┃
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  5 reasons, 4 not looked at                                    ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
  ┃│   #52 Login has no rate limit                                     claude │┃
- ┃│ look at  ━━────────  1 of 5                                              │┃
- ┃│ ▸ protected file changed  Specs are approved by humans                   │┃
+ ┃│ Look at  ━━────────  1 of 5                                              │┃
+ ┃│ ▸ Protected file changed  Specs are approved by humans                   │┃
  ┃│   docs/spec/auth.md:20                                                   │┃
- ┃│ ● protected file changed  Tests are not deleted                          │┃
+ ┃│ ● Protected file changed  Tests are not deleted                          │┃
  ┃│   tests/legacy_login.rs                                                  │┃
  ┃╰────────────────────────────────────────────────────────────── ↓ 24 more ─╯┃
  ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
- ┃│ protected file changed: Specs are approved by humans                     │┃
+ ┃│ Protected file changed: Specs are approved by humans                     │┃
  ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
  ┃│ a minute.                                                                │┃
  ┃│                                                                          │┃
  ┃│  The answer never says whether the email address exists.                 │┃
- ┃╰─ next ● protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
- ┃  then  a Approve all 5    r Reject   or   i Talk to the agent              ┃
+ ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
+ ┃  Then  a Approve all 5    r Reject   or   i Talk to the agent              ┃
  ┃        4 not looked at yet                                                 ┃
  ┃                                                                            ┃
- ┃  space more   q close   tab next   t resume   c recheck   o task   D drop  ┃
+ ┃  space More   q Close   tab Next   t Resume   c Recheck   o Task   D Drop  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnlnllnlnllllllln
 .xx.y.yy.y..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yyyyyyyy.xx.gggg.gg.g.ggg.xtCtxtutxx.

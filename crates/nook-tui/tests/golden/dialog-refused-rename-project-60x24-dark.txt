@@ -1,13 +1,13 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
                      │
   Projects           │limiting… Specs are approved … +4 12m
                      │ API cli… lint: passed before, e… 50m
-▌ 1 app              │rash whe… the task changed nothi…  1h
+▌ 1 app              │rash whe… The task changed nothi…  1h
 ▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h
-  │ name     app 2                                       │m
- ●│ folder   /code/app                                   │h
+  │ Name     app 2                                       │m
+ ●│ Folder   /code/app                                   │h
   │                                                      │
-  │ group    no group                                    │s
+  │ Group    No group                                    │s
   │ A project is in one group at most. Its board shows   │m
   │ the tasks of its projects together.                  │m
   │ The task was changed by another client while this    │m
@@ -15,13 +15,13 @@
   │ esc, look at the task again in its details, and then │m
   │ decide whether you still want to do this, because    │
   │ the answer may be another one                        │h
-  │  enter save   esc cancel   tab  group                │d
+  │  enter Save   esc Cancel   tab  Group                │d
   ╰──────────────────────────────────────────────────────╯
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s stop
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Stop
 --- looks
 lmmmlnsnnnnnnlllllllllllllllllllpipiiiipiiiplflfflflfffffffl
 lllllllllllllllllllllr......................................

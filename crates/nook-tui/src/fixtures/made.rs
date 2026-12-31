@@ -35,7 +35,7 @@ fn made_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_made_by_setup();
     let mut app = beside_the_design(scheme, size, overview);
     open(&mut app, results, &text_like_the_design);
-    go_down_to(&mut app, "what the setup made and Git does not ignore");
+    go_down_to(&mut app, "What the setup made and Git does not ignore");
     vec![("details-made-by-setup", app)]
 }
 

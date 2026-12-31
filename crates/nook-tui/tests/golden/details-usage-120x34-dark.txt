@@ -1,37 +1,37 @@
- app  ? help                                                                                 6 need you  4 of 4 running
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
-  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 18 · 12m ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                             approve goes on, talk goes back ┃──
-▌ 1 ┃ ? undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ protected file changed: Specs are approved by humans        │┃  │
+  Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
+▌ 1 ┃ ? Undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
+    ┃│ Asked  from GitHub                         │ │ Protected file changed: Specs are approved by humans        │┃  │
     ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
-    ┃│ look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
-    ┃│ ▸ protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
+    ┃│ Look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
+    ┃│ ▸ Protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
     ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
-    ┃│ ● protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
+    ┃│ ● Protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
     ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
-    ┃│ ● high risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
+    ┃│ ● High risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
     ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
-    ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
+    ┃│ ● Gate not passed  mutation: exit code 2   │ │                                                             │┃
     ┃│   mutation                                 │ │  The answer never says whether the email address exists.    │┃
-    ┃│ ● result changed  test: exit code 101 bef… │ │                                                             │┃
+    ┃│ ● Result changed  test: exit code 101 bef… │ │                                                             │┃
     ┃│   test                                     │ │ -Example: the sixth attempt with a correct password is refu │┃
-    ┃│ gates                                      │ │ sed.                                                        │┃
+    ┃│ Gates                                      │ │ sed.                                                        │┃
     ┃│   ✓ format                            2.3s │ │ +Example: the eleventh attempt within a minute is refused.  │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
-    ┃│ commits  3                                 │ │                                                             │┃
+    ┃│ Commits  3                                 │ │                                                             │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃
-    ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
+    ┃╰──────────────────────────────── ↓ 11 more ─╯ ╰─ Next ● Protected file changed  tests/legacy_login.rs ──────╯┃
+    ┃  Then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃
     ┃        4 not looked at yet                                                                                   ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   t Resume   c Recheck   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   a approve   r reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
 --- looks
 ygggyzizhhhhzyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyAaAaaaaAaaaAyvyvvyvyvvvvvvvy
 .....................b..................................................................................................

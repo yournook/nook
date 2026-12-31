@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
   ╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue                                   ctrl+t │m
   │                                                                          │h
- ▌│ find  a word of the title, a label, or a number                          │h
+ ▌│ Find  A word of the title, a label, or a number                          │h
   │                                                                          │m
   │ #63   CSV files show broken characters in Excel    bug                   │h
  W│ #61   Search ignores accents                       bug                   │
   │ #60   Send a receipt after a payment               feature               │s
   │ #58   The sidebar jumps when a message arrives     bug                   │m
   │ #57   Support login with a passkey                 feature               │m
-  │ #55   Crash when the config file is empty          bug           task 14 │m
- Q│ #52   Login has no rate limit                      security      task 18 │
+  │ #55   Crash when the config file is empty          bug           Task 14 │m
+ Q│ #52   Login has no rate limit                      security      Task 18 │
   │                                                                          │m
- R│ the task was changed by another client while this dialog was open, so no │
+ R│ The task was changed by another client while this dialog was open, so no │
   │ thing was done; close it with esc, look at the task again in its details │h
   │ , and then decide whether you still want to do this, because the answer  │d
   │ may be another one                                                       │
-  │  enter next   esc cancel   ↑ ↓  choose                                   │
+  │  enter Next   esc Cancel   ↑ ↓  Choose                                   │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 2 more ─╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 nooonpxppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
 .ttttt.ttt.f....................................................................

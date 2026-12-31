@@ -18,6 +18,7 @@ use crate::dialog::name_of;
 use crate::parts::{Button, columns};
 use crate::reader::{Reading, Results};
 use crate::talk;
+use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
 use crate::ui_settings::{KeyAction, Keys};
@@ -25,7 +26,7 @@ use crate::ui_settings::{KeyAction, Keys};
 use ratatui::layout::Rect;
 
 /// What is said if the core knows nothing that helps.
-const NOTHING: &str = "Nook does not know what helps";
+const NOTHING: &str = "nook does not know what helps";
 
 /// What does it here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,11 +86,11 @@ impl By {
                 ((large, action.button(overview, keys)), action.hue())
             }
             Self::Talk if overview.has_open_talk() => (
-                both(KeyAction::Talk, "Go on talking", "go on talking"),
+                both(KeyAction::Talk, "Go on talking", "Go on talking"),
                 Hue::Mauve,
             ),
             Self::Talk => (
-                both(KeyAction::Talk, "Talk to the agent", "talk"),
+                both(KeyAction::Talk, "Talk to the agent", "Talk"),
                 Hue::Mauve,
             ),
             Self::NoMerge => {
@@ -264,12 +265,12 @@ impl<'a> Then<'a> {
         let first = self.goes_on().next();
         first.map_or_else(String::new, |first| match self.button(first) {
             _ if first.by == By::Act(Action::Approve) && talks => {
-                "approve goes on, talk goes back".to_owned()
+                "Approve goes on, talk goes back".to_owned()
             }
             Some((button, ..)) if !button.label().is_empty() => {
                 format!("{} {}", button.label(), first.does)
             }
-            _ => first.does.clone(),
+            _ => sentence(&first.does),
         })
     }
 
@@ -279,7 +280,7 @@ impl<'a> Then<'a> {
         let mut area = area.inset();
         area.take_left(1);
         let mut row = area.take_top(1);
-        ui.put_next(&mut row, "then", theme.bold(Hue::Text));
+        ui.put_next(&mut row, "Then", theme.bold(Hue::Text));
         row.take_left(1);
         let mut said: Vec<&str> = Vec::new();
         let mut under_the_mouse = None;
@@ -329,7 +330,7 @@ impl<'a> Then<'a> {
             area.take_left(2);
         }
         let below = under_the_mouse.map_or_else(|| said.join("  "), str::to_owned);
-        ui.put(area, &below, theme.fg(Hue::Dim));
+        ui.put(area, &sentence(&below), theme.fg(Hue::Dim));
     }
 
     /// Writes what `step` says into `row`, in at most half of it if something comes after it.
@@ -338,7 +339,7 @@ impl<'a> Then<'a> {
         let style = ui.theme().fg(Hue::Text);
         let mut part = row.take_left(self.room_of_a_sentence(row.width));
         let left = part.width;
-        ui.put_next(&mut part, &step.does, style);
+        ui.put_next(&mut part, &sentence(&step.does), style);
         let used = left - part.width;
         // What was not needed is there for what comes next.
         row.x -= part.width;
@@ -356,7 +357,7 @@ impl<'a> Then<'a> {
 
     /// Whether [`Self::keys`] has room in `width` for all of the first thing that goes on.
     pub(crate) fn fits(&self, width: u16) -> bool {
-        let room = width.saturating_sub(columns("then") + 2);
+        let room = width.saturating_sub(columns("Then") + 2);
         self.goes_on()
             .next()
             .is_some_and(|step| match self.button(step) {
@@ -368,7 +369,7 @@ impl<'a> Then<'a> {
     /// `then` with the keys of what goes on, from the left of `row` as far as there is room.
     pub(crate) fn keys(&self, ui: &mut Ui<'_>, row: &mut Rect) {
         let theme = ui.theme();
-        ui.put_next(row, "then", theme.bold(Hue::Text));
+        ui.put_next(row, "Then", theme.bold(Hue::Text));
         for step in self.goes_on() {
             let Some((_, small, _)) = self.button(step) else {
                 row.take_left(2);
@@ -528,7 +529,7 @@ pub(crate) fn sentences(task: &TaskReport) -> Vec<String> {
         return Vec::new();
     };
     let by_hand = { needs_you.actions.iter() }.filter(|it| By::of(it.kind) == By::Hand);
-    by_hand.map(said).collect()
+    by_hand.map(|it| sentence(&said(it))).collect()
 }
 
 #[cfg(test)]

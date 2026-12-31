@@ -1,27 +1,27 @@
- app  ? help                                         6 need you  4 of 4 running
+ app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
   ╭─ The new task starts after ────────────────────────────────────────── ✕ ─╮m
-  │ find  a word of the title, a state, or a number                          │m
+  │ Find  A word of the title, a state, or a number                          │m
   │                                                                          │h
- ▌│ [x]   23 Update the changelog for 0.4.0                     queued       │h
-  │ [ ]   22 Show unread messages in the sidebar                preparing    │m
-  │ [ ]   21 Rework the settings page                           running      │h
- W│ [ ]   20 Sort the search results by newest first            running      │
-  │ [ ]   19 Replace the hand-written date parser               verifying    │s
-  │ [ ]   18 Add rate limiting to the login endpoint            needs review │m
-  │ [ ]   17 Export the customer list as CSV                    failed       │m
-  │ [ ]   16 Regenerate the API client from the schema          needs review │m
- Q│ [ ]   15 Move image uploads to a background job             error        │
-  │ [ ]   14 Fix the crash when the config file is empty        needs review │m
- R│ [ ]   12 Delete accounts never confirmed                    needs review │
-  │ [ ]   11 Use the new logger in the mailer                   passed       │h
+ ▌│ [x]   23 Update the changelog for 0.4.0                     Queued       │h
+  │ [ ]   22 Show unread messages in the sidebar                Preparing    │m
+  │ [ ]   21 Rework the settings page                           Running      │h
+ W│ [ ]   20 Sort the search results by newest first            Running      │
+  │ [ ]   19 Replace the hand-written date parser               Verifying    │s
+  │ [ ]   18 Add rate limiting to the login endpoint            Needs review │m
+  │ [ ]   17 Export the customer list as CSV                    Failed       │m
+  │ [ ]   16 Regenerate the API client from the schema          Needs review │m
+ Q│ [ ]   15 Move image uploads to a background job             Error        │
+  │ [ ]   14 Fix the crash when the config file is empty        Needs review │m
+ R│ [ ]   12 Delete accounts never confirmed                    Needs review │
+  │ [ ]   11 Use the new logger in the mailer                   Passed       │h
   │                                                                          │d
   │                                                                          │
-  │  enter done   space choose   esc back   ↑ ↓  move   1 chosen             │
+  │  enter Done   space Choose   esc Back   ↑ ↓  Move   1 chosen             │
   ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qqqqq.qqq.d....................................................................

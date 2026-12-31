@@ -1,16 +1,16 @@
- app  ? help                                                                                 4 need you  3 of 4 running
+ app  ? Help                                                                                 4 need you  3 of 4 running
                      │
-  Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 22 · 1h ━ ? ━ ✕ ━┓ 1
-    ┃ ! agent ─ · gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  agent: exit code 1                                                                 tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of agent, standard output ─────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: agent: exit    │┃  │
+  Pr┏━ 3 of 4  Task number 22 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 22 · 1h ━ ? ━ ✕ ━┓ 1
+    ┃ ! Agent ─ · Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
+▌ 1 ┃ ! Stopped  agent: exit code 1                                                                 tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of agent, standard output ─────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ Nook does not know for sure what stopped it: agent: exit    │┃  │
     ┃│   Task number 22                    claude │ │ code 1                                                      │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/agent.stdout                            │┃
+    ┃│ Look at  ━━  1 of 1                        │ │ the output in /logs/agent.stdout                            │┃
     ┃│ ▸ Nook does not know for sure what stoppe… │ │                                                             │┃
-    ┃│   log of agent                             │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│   Log of agent                             │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  t Resume ─────────────────────────────╯┃
+    ┃  Then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃
+    ┃  space More   q Close   tab Next   c Recheck   e stderr   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   t resume   i talk…   T retry   n new
+  + Add a project    │
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 rfffrshsggggsrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtataaaataaatrnrnnrnrnnnnnnnr
 .....................b..................................................................................................

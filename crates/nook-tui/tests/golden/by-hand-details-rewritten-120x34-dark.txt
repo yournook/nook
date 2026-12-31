@@ -1,37 +1,37 @@
- app  ? help                                                                                 1 need you  0 of 4 running
+ app  ? Help                                                                                 1 need you  0 of 4 running
                      │
-  Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
-▌ 1 ┃ ! stopped  the branch was rewritten · the check "test" was interrupted by the user                           ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
-    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
+  Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 12 · 3m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ Agent ─ ! Gates ─ ? You ─ · PR                                  t lets the agent go on in its conversation ┃──
+▌ 1 ┃ ! Stopped  The branch was rewritten · the check "test" was interrupted by the user                           ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of test, standard output ──────────────────────────────╮┃
+    ┃│ Asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
     ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
-    ┃│ the branch was rewritten                   │ │ running 3 tests                                             │┃
+    ┃│ The branch was rewritten                   │ │ running 3 tests                                             │┃
     ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
-    ┃│ not in the branch anymore                  │ │ test export_has_a_header ... FAILED                         │┃
+    ┃│ Not in the branch anymore                  │ │ test export_has_a_header ... FAILED                         │┃
     ┃│   6f3c5a7 Keep the limit of the user (Ada) │ │ test login_works ... ok                                     │┃
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
     ┃│ ▸ Nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                   │┃
-    ┃│   log of test                              │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│   Log of test                              │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
-    ┃│ commits  2                                 │ │                                                             │┃
-    ┃│   ccccccc Add the limit       by the agent │ │                                                             │┃
-    ┃│   ccccccc Correct the limit         by you │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Commits  2                                 │ │                                                             │┃
+    ┃│   ccccccc Add the limit       By the agent │ │                                                             │┃
+    ┃│   ccccccc Correct the limit         By you │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/limit.rs                      +12 -5 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  t Resume ─────────────────────────────╯┃
+    ┃  Then  t Resume   or   i Talk to the agent    T Retry                                                        ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   c Recheck   o Task   D Drop                 j k Reason  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   t resume   i talk…   T retry   n new
+  + Add a project    │
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
 --- looks
 tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
 .....................b..................................................................................................

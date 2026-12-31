@@ -1,22 +1,22 @@
- app  ? help                                                                          nothing needs you  1 of 4 running
+ app  ? Help                                                                          Nothing needs you  1 of 4 running
                      │
-  Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 2m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ · gates ─ · you ─ · PR                                             next: you, if anything is found ┃──
-▌ 1 ┃ · the gates wait  mutants waits for memory                                                                   ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ mutants waits for memory ──────────────────────────────────╮┃
-    ┃│ asked                                      │ │ mutants waits for memory                                    │┃
+  Pr┏━ ·  Sort the results by date ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 2m ━ ? ━ ✕ ━┓ 0
+    ┃ ✓ Agent ─ · Gates ─ · You ─ · PR                                             Next: you, if anything is found ┃──
+▌ 1 ┃ · The gates wait  mutants waits for memory                                                                   ┃
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ mutants waits for memory ──────────────────────────────────╮┃
+    ┃│ Asked                                      │ │ mutants waits for memory                                    │┃
     ┃│   Sort the results by date          claude │ │                                                             │┃
-    ┃│ gates                                      │ │ Memory is short. The gate starts when there is enough       │┃
+    ┃│ Gates                                      │ │ Memory is short. The gate starts when there is enough       │┃
     ┃│   ✓ format                            2.3s │ │ again,                                                      │┃
-    ┃│   ✓ lint                              2.3s │ │ or when nothing else of Nook works.                         │┃
+    ┃│   ✓ lint                              2.3s │ │ or when nothing else of nook works.                         │┃
     ┃│   ✓ test                              2.3s │ │ Its time limit counts from its start.                       │┃
     ┃│ ▸ · mutants waits for memory               │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ more                                       │ │                                                             │┃
-    ┃│   logs                                     │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -28,10 +28,10 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
     ┃  s Stop                                                                                                      ┃
     ┃                                                                                                              ┃
-    ┃  space more   q close   o task                                        j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space More   q Close   o Task                                        j k Move  ctrl+d ctrl+u Scroll  / Find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  + add a project    │
-  space more   enter open   i talk…   s stop   n new
+  + Add a project    │
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 weeewxgxffffxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwssssssswssssswssswwswsswswsssssssw
 .....................a..................................................................................................

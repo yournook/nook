@@ -42,16 +42,16 @@ fn a_stopped_project_says_since_when_under_its_name_only_while_it_is_stopped() {
         before,
         [
             "▌ 1 a",
-            "▌   no open tasks",
+            "▌   No open tasks",
             "",
             "  2 b",
-            "    no open tasks"
+            "    No open tasks"
         ]
     );
     for (hours, since) in [(1, "07:00"), (9, "Jan 14"), (15 * 24, "2026")] {
         tell_stop(&mut app, "a", Some(hours));
-        let stopped = format!("▌   stopped {since}");
-        let expected = ["▌ 1 a ■", &stopped, "▌   no open tasks", "", "  2 b"];
+        let stopped = format!("▌   Stopped {since}");
+        let expected = ["▌ 1 a ■", &stopped, "▌   No open tasks", "", "  2 b"];
         assert_eq!(listed(&mut app, 5), expected);
         // Each row of it is one of the project, and the next one begins below.
         let place = |app: &App, project| {
@@ -71,14 +71,14 @@ fn a_group_does_not_say_it_and_no_text_of_its_project_touches_the_line_beside_th
     tell_stop(&mut app, "web", Some(1));
     let rows = |app: &mut App| listed(app, 9)[4..].join("\n");
     let shown = listed(&mut app, 3).join("\n");
-    assert!(!shown.contains("stopped"), "{shown}");
-    assert!(rows(&mut app).contains("\n▌      stopped 07:00\n"));
+    assert!(!shown.contains("Stopped"), "{shown}");
+    assert!(rows(&mut app).contains("\n▌      Stopped 07:00\n"));
     // A day has a column more, so it begins one before.
     tell_stop(&mut app, "web", Some(9));
-    assert!(rows(&mut app).contains("\n▌     stopped Jan 14\n"));
+    assert!(rows(&mut app).contains("\n▌     Stopped Jan 14\n"));
     app.spaces.fold(&"shop".parse().unwrap(), true);
     let shown = listed(&mut app, 9).join("\n");
-    assert!(shown.contains('■') && !shown.contains("stopped"), "{shown}");
+    assert!(shown.contains('■') && !shown.contains("Stopped"), "{shown}");
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn how_many_projects_are_out_of_view_is_never_written_over_a_project() {
         })
         .collect()
     };
-    let project = ["▌ 1 a ■", "▌   stopped 07:00", "▌   no open tasks"];
+    let project = ["▌ 1 a ■", "▌   Stopped 07:00", "▌   No open tasks"];
     assert_eq!(rows(9), project);
     let higher = rows(10);
     assert_eq!(higher[..3], project);

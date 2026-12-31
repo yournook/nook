@@ -17,11 +17,11 @@ If the project is [stopped](projects.md#stopping), the second row says so after 
 
 A task that was started with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).
 
-Its card says what it waits for, such as `after task 12`. If that does not go on by itself, the card says so first: `task 12 failed · after task 13`. `task 12` is always a task of Nook, and `#12` an issue or a pull request. The details say the same with the state of each task, such as `waits for task 12 (failed), task 13 (running)`.
+Its card says what it waits for, such as `After task 12`. If that does not go on by itself, the card says so first: `Task 12 failed · after task 13`. `task 12` is always a task of Nook, and `#12` an issue or a pull request. The details say the same with the state of each task, such as `Waits for task 12 (failed), task 13 (running)`.
 
 The card of a task that holds others back says how many: `2 wait for this`. In the list, that is `2 wait` after the reason. It counts only the tasks that wait for it directly.
 
-If you choose a task, the tasks directly before and after it say `before` or `after` in place of their age. The chosen task needs the one `before` it, and the one `after` it needs the chosen task. [The details](details.md#what-a-task-depends-on) list them, and lead from one to the next.
+If you choose a task, the tasks directly before and after it say `Before` or `After` in place of their age. The chosen task needs the one `Before` it, and the one `After` it needs the chosen task. [The details](details.md#what-a-task-depends-on) list them, and lead from one to the next.
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
@@ -35,23 +35,23 @@ The tasks in Queued are in the order in which they will start, if each one passe
 
 A card says `urgent` or `low` if [the priority](../task-model.md#which-task-is-next) of its task is not the usual one. `urgent for task 5` means that the task has it only because task 5 waits for it. `nook status` shows the same order, and why the next task does not start yet.
 
-If the tasks wait for [space on the disk or for memory](../task-model.md#space-and-memory), each card in Queued says so, as it is at the moment. Where there is little room, that is `3.1 GB free on ~/.nook`, and the details have the whole reason. A task that still waits once there is room says `waiting for its turn`.
+If the tasks wait for [space on the disk or for memory](../task-model.md#space-and-memory), each card in Queued says so, as it is at the moment. Where there is little room, that is `3.1 GB free on ~/.nook`, and the details have the whole reason. A task that still waits once there is room says `Waiting for its turn`.
 
 ## The marks on a card
 
-A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is. If a task needs review for several reasons, the card has the first one and how many others there are: `the gate "mutants" exited with code 2 +3`. The details have all of them.
+A card shows the mark and the number of the task, how long it has been in its state, the first line of its prompt, what it is doing or why it stopped, and how far it is. If a task needs review for several reasons, the card has the first one and how many others there are: `The gate "mutants" exited with code 2 +3`. The details have all of them.
 
-For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
+For a task [from an issue](issues.md), the issue follows the number of the task: `4 ─ Issue #176`. A narrow card and the list show only `4 ─ #176`. A pull request is always written `PR #191`, so `#176` alone is the issue. A very narrow card leaves out the age before the issue.
 
-If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
+If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `Sync`, as in `4 ─ Sync #176`. The list shows it too. If the issue has changed since the task started, the card says what is different: `Issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
 
 If somebody added commits to the branch of a task that has stopped, its card says so before the reason: `2 commits by you · the check "test" was interrupted by the user`. The reason is about the older commit, so it is what a narrow card cuts off. `c` [runs the gates on them](by-hand.md).
 
-If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
+If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ Issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
-While the agent [solves a conflict with the base branch](../task-model.md#a-conflict-with-the-base-branch) that Nook found before the gates, the card says `the agent solves the conflict with main`. That is a run of its own too.
+While the agent [solves a conflict with the base branch](../task-model.md#a-conflict-with-the-base-branch) that Nook found before the gates, the card says `The agent solves the conflict with main`. That is a run of its own too.
 
-| Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
+| Mark | Of a task | Of a step in `✓Agent ✓Gates ?You ·PR` |
 |---|---|---|
 | `·` | Queued, waiting for other tasks, or its gate [waits for another task](gates.md#exclusive-gates) | Not yet |
 | `⠹`, which turns | Working | Runs now |
@@ -77,10 +77,10 @@ While the agent [solves a conflict with the base branch](../task-model.md#a-conf
 A card that is wide enough has the number of the pull request in the step, such as `✓PR #213`, and then its reason leaves the number out:
 
 ```
-╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮
+╭─ ✓ 8 ─ Issue #199 ─────── 3m ─╮
 │ Show the issue of a task on … │
-│ ✓ ready to merge              │
-╰ ✓agent ✓gates ✓you ✓PR #213 ──╯
+│ ✓ Ready to merge              │
+╰ ✓Agent ✓Gates ✓You ✓PR #213 ──╯
 ```
 
 A narrower card has `✓PR`, and its reason begins with the number: `PR #213 ✓ ready to merge`.
@@ -90,8 +90,8 @@ The priority of a task and how many wait for it are at the end of the same line.
 ```
 ╭─ · 3 ─────────────────── 40s ─╮
 │ Move the settings             │
-│ after task 2                  │
-╰ urgent · 1 waits for this ────╯
+│ After task 2                  │
+╰ Urgent · 1 waits for this ────╯
 ```
 
 ## Quiet, or waiting for you
@@ -99,14 +99,14 @@ The priority of a task and how many wait for it are at the end of the same line.
 A card in Working says how long the agent or the gate has given no sign, once that is a minute. The details and `nook status` say it too:
 
 ```
-│ the agent works               │
-│ the agent works · quiet 4m    │   no sign for a while
-│ waits for you                 │   a conversation where it is your turn, with ? as its mark
+│ The agent works               │
+│ The agent works · quiet 4m    │   no sign for a while
+│ Waits for you                 │   a conversation where it is your turn, with ? as its mark
 ```
 
 - **What counts as a sign.** Everything that the agent or the gate prints, and each operation that the agent tells Nook about, when it starts and when it has ended. An operation that Nook refuses counts too. Only an agent with a kind [tells Nook about its operations](agents.md#what-an-agent-did). In a conversation, only what the agent draws on its screen counts.
 - **Quiet is not stuck.** A long build gives no sign either, also if it is an operation that Nook knows to be running. With the next sign, the words go away.
-- **An agent that has given no sign yet** is not called quiet. `claude --print` prints only at its end, so without an operation its silence says nothing, and the card says `the agent works`. The same goes for a gate without any output, and nothing is said about the setup.
+- **An agent that has given no sign yet** is not called quiet. `claude --print` prints only at its end, so without an operation its silence says nothing, and the card says `The agent works`. The same goes for a gate without any output, and nothing is said about the setup.
 - **Nothing of this is recorded.** The daemon knows it only while the step runs.
 
 ### Whose turn it is
@@ -115,7 +115,7 @@ If the agent of a conversation waits for you, the task moves to Needs you with t
 
 - **When it counts as waiting.** The agent has been quiet for 10 seconds. It is back in Working as soon as you send something with `enter`, or once its screen has moved on its own for 2 seconds. This is slower than [the line in the conversation](talking.md#the-keys), so that a card does not jump back and forth.
 - **A question or a permission** counts too. Nook does not read which one it is. No agent tells Nook that it asks, but a dialog that waits for an answer stands still.
-- **Which agents it works for.** Those that move their screen while they work, such as with a mark that turns or a clock. Nook believes the silence of an agent only after its screen has moved for 2 seconds since the conversation began, or if it was given nothing to do yet. Of an agent that works without any sign, the card never says that it waits, only `talking with you · quiet 4m`.
+- **Which agents it works for.** Those that move their screen while they work, such as with a mark that turns or a clock. Nook believes the silence of an agent only after its screen has moved for 2 seconds since the conversation began, or if it was given nothing to do yet. Of an agent that works without any sign, the card never says that it waits, only `Talking with you · quiet 4m`.
 - **It is a guess.** An agent that stops moving its screen for 10 seconds in the middle of its work looks as if it waited.
 
 ## The mark that turns

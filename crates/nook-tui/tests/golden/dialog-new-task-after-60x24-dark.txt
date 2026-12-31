@@ -1,27 +1,27 @@
- app  ? help                     6 need you  4 of 4 running
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ╭─ The new task starts after ────────────────────── ✕ ─╮m
-  │ find  a word of the title, a state, or a number      │m
+  │ Find  A word of the title, a state, or a number      │m
   │                                                      │h
- ▌│ [x]   23 Update the changelog for 0.4.0 queued       │h
-  │ [ ]   22 Show unread messages in the s… preparing    │m
-  │ [ ]   21 Rework the settings page       running      │h
- W│ [ ]   20 Sort the search results by ne… running      │
-  │ [ ]   19 Replace the hand-written date… verifying    │s
-  │ [ ]   18 Add rate limiting to the logi… needs review │m
-  │ [ ]   17 Export the customer list as C… failed       │m
-  │ [ ]   16 Regenerate the API client fro… needs review │m
- Q│ [ ]   15 Move image uploads to a backg… error        │
-  │ [ ]   14 Fix the crash when the config… needs review │m
- R│ [ ]   12 Delete accounts never confirm… needs review │
-  │ [ ]   11 Use the new logger in the mai… passed       │h
+ ▌│ [x]   23 Update the changelog for 0.4.0 Queued       │h
+  │ [ ]   22 Show unread messages in the s… Preparing    │m
+  │ [ ]   21 Rework the settings page       Running      │h
+ W│ [ ]   20 Sort the search results by ne… Running      │
+  │ [ ]   19 Replace the hand-written date… Verifying    │s
+  │ [ ]   18 Add rate limiting to the logi… Needs review │m
+  │ [ ]   17 Export the customer list as C… Failed       │m
+  │ [ ]   16 Regenerate the API client fro… Needs review │m
+ Q│ [ ]   15 Move image uploads to a backg… Error        │
+  │ [ ]   14 Fix the crash when the config… Needs review │m
+ R│ [ ]   12 Delete accounts never confirm… Needs review │
+  │ [ ]   11 Use the new logger in the mai… Passed       │h
   │                                                      │d
   │                                                      │
-  │  enter done   space choose   esc back   ↑ ↓  move  … │
+  │  enter Done   space Choose   esc Back   ↑ ↓  Move  … │
   ╰────────────────────────────────────── ↑ 0  ↓ 1 more ─╯
 
 
-  space more   enter open   i talk…   n new
+  space More   enter Open   i Talk…   n New
 --- looks
 lmmmlntnnnnnnlllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
 .qqqqq.qqq.d................................................

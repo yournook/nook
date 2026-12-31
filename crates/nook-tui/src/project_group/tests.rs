@@ -827,10 +827,10 @@ fn a_folded_group_has_the_marks_of_its_projects_and_an_open_one_leaves_them_to_t
 #[test]
 fn the_row_of_a_group_without_counts_says_why_there_are_none() {
     let mut app = shop_of_two();
-    assert!(row(&mut app, 5).contains("no open tasks"));
+    assert!(row(&mut app, 5).contains("No open tasks"));
     let b = app.spaces.by_project(&name("b")).unwrap().number;
     app.daemon(b, Update::Lost("gone".to_owned()));
-    assert!(row(&mut app, 5).contains("connection lost"));
+    assert!(row(&mut app, 5).contains("Connection lost"));
     // The counts of the others are worth more.
     let a = app.spaces.by_project(&name("a")).unwrap().number;
     has_now(&mut app, a, &[(1, Running)]);
@@ -866,7 +866,7 @@ fn the_card_beside_another_project_is_not_said_to_be_before_or_after_the_chosen_
     let says_after = |project: &str| {
         let card = format!("2 · {project}");
         let row = screen.lines().find(|row| row.contains(&card)).unwrap();
-        row.trim_end().ends_with("after")
+        row.trim_end().ends_with("After")
     };
     assert!(says_after("api"), "{screen}");
     assert!(!says_after("web"), "{screen}");
@@ -882,7 +882,7 @@ fn a_reason_is_left_out_of_a_list_if_a_title_beside_a_project_has_too_little_roo
         let screen = screen(&mut app, (width, 24));
         let mut rows = screen.lines().filter(|row| row.contains("1 · "));
         let row = rows.next().unwrap();
-        assert_eq!(row.contains("why"), has_reason, "{width}: {screen}");
+        assert_eq!(row.contains("Why"), has_reason, "{width}: {screen}");
     }
 }
 
@@ -1115,7 +1115,7 @@ fn the_row_of_the_projects_in_a_new_task_takes_one_from_the_issues() {
     let rows: Vec<_> = screen.lines().collect();
     let last = rows.iter().position(|row| row.contains("#47")).unwrap();
     // Two empty rows are between the issues and the buttons.
-    assert!(rows[last + 3].contains("esc cancel"), "{screen}");
+    assert!(rows[last + 3].contains("esc Cancel"), "{screen}");
     assert!(screen.contains("↑ 3  ↓ 0 more"), "{screen}");
 }
 

@@ -1,4 +1,4 @@
- app  ? help                                         2 need you  1 of 4 running
+ app  ? Help                                         2 need you  1 of 4 running
  N╭─ New task ─────────────────────────────────────────────────────────── ✕ ─╮
   │  Write it   From a GitHub issue                                   ctrl+t │s
   │                                                                          │m
@@ -11,17 +11,17 @@
   │                                                                          │
   │                                                                          │
   │                                                                          │
-  │ agent      claude   codex   tests                                        │
+  │ Agent      claude   codex   tests                                        │
   │ [ ] Talk with the agent instead of letting it work alone                 │
-  │ branch     nook/<id>, unless you name one                                │
-  │ scope      any file, or patterns: src/** docs/*.md                       │
-  │ priority   low   normal   urgent                                         │
-  │ after      tasks 4, 7                                                    │
+  │ Branch     nook/<id>, unless you name one                                │
+  │ Scope      Any file, or patterns: src/** docs/*.md                       │
+  │ Priority   low   normal   urgent                                         │
+  │ After      Tasks 4, 7                                                    │
   │                                                                          │
   │                                                                          │
-  │  enter start   esc cancel   space lists the tasks  tab next              │
+  │  enter Start   esc Cancel   space Lists the tasks  tab Next              │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space more   enter open   i talk…   s stop   n new
+  space More   enter Open   i Talk…   s Stop   n New
 --- looks
 lmmmlnsnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplglgglglgggggggl
 .qbblccclcccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..

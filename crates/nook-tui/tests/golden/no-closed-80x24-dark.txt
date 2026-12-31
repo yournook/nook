@@ -1,5 +1,5 @@
- app  ? help                                  nothing needs you  0 of 4 running
- ┏━ closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ ┏━ Closed  0 tasks ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
  ┃ No task is closed yet.                                                     ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
@@ -19,9 +19,9 @@
  ┃                                                                            ┃
  ┃                                                                            ┃
  ┃                                                                            ┃
- ┃  space more   q close                                                      ┃
+ ┃  space More   q Close                                                      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space more   i talk…   n new
+  space More   i Talk…   n New
 --- looks
 haaahicibbbbihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhggggggghggggghggghhghgghghgggggggh
 .dd.eeeeee..e.eeeee.ddddddddddddddddddddddddddddddddddddddddddddddddddkmkdklkdd.

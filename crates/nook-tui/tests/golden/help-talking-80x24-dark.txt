@@ -1,5 +1,5 @@
- app  ? help                                         6 need you  4 of 4 running
- N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ i           Opens it (board: i t), or types.    │m
   │ The projects           │ ctrl+g      Stops typing, so nook has the keys. │m
   │ Groups of projects     │             Until then the agent gets them all. │h
@@ -11,17 +11,17 @@
   │ GitHub                 │             nothing changed, all is as before.  │m
   │ Issues                 │ q           Only leaves. The agent goes on.     │m
   │ Agents                 │                                                 │m
- Q│ Keys                   │ ⠹ working   The agent is busy.                  │
-  │                        │ ? undecided The agent is quiet: your turn.      │m
- R│                        │ ✓ decided   You pressed a.                      │
+ Q│ Keys                   │ ⠹ Working   The agent is busy.                  │
+  │                        │ ? Undecided The agent is quiet: your turn.      │m
+ R│                        │ ✓ Decided   You pressed a.                      │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/talking.md                         │
   │                        │                                                 │
-  │  enter read more   esc close   j k  topic                                │
+  │  enter Read more   esc Close   j k  Topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space more   enter open   a approve   r reject   i talk…   n new
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
 qrrrqsyssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqumummmmummmuqhqhhqhqhhhhhhhq
 .vbbqccccqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbstsbb..

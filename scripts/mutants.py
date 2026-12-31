@@ -48,10 +48,12 @@ ENOUGH = int(os.environ.get("NOOK_TEST_ENOUGH", 240))
 DANGEROUS = [
     r"replace ProcessGroup::(has|reaches) -> bool with true",
     r"replace == with != in ProcessGroup::(has|reaches)",
+    # These two take every group of the user for one of a session that nook ends. One has ended a runner.
+    r"(replace == with !=|delete !) in groups_in",
 ]
 # Kinds of mutants that were missed again and again and never showed a fault (54,106 tried for the
-# pull requests of Phase 4): another text, no text, another sum, and a field that is left out. The code around a limit has a
-# test at the limit instead, because `<` and `<=` are still tried.
+# pull requests of Phase 4): another text, no text, another sum, and a field that is left out. The code
+# around a limit has a test at the limit instead, because `<` and `<=` are still tried.
 USELESS = [
     r'with (String::new\(\)|"xyzzy"\.into\(\)|""|"xyzzy")',
     r"impl (fmt::)?(Display|Debug) for",

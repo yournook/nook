@@ -233,7 +233,7 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     ));
     let (scheduler, project) = (&app.scheduler, &app.project);
     let store = app.open_store();
-    let mut recorded = scheduler.0.stores.subscribe();
+    let mut recorded = scheduler.0.stores.subscribe(project);
     let id = app.request().await;
     // Nothing else is recorded before the step ends. That an agent runs comes after its group.
     let is_last = |event: &Event| match during {
@@ -261,7 +261,7 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     let holder = spawn_blocking({
         let (scheduler, project) = (scheduler.clone(), project.clone());
         move || {
-            let recorded = scheduler.0.stores.subscribe();
+            let recorded = scheduler.0.stores.subscribe(&project);
             let signal = recorded.borrow();
             holds.send(()).unwrap();
             // The signal of any other event would hold the run before Error.

@@ -86,7 +86,7 @@ impl Scheduler {
         let interruption = self.blocking(move |this| this.interrupt_active(name, id));
         let interruption = interruption.await?;
         // Each record says that something is new, but the end of a run only that it is over.
-        let recorded = self.0.stores.subscribe();
+        let recorded = self.0.stores.subscribe(project);
         tokio::select! {
             // First, because the checks can have ended by the time that this looks at the task.
             biased;

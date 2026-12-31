@@ -21,6 +21,7 @@ use crate::records::issue::event::samples::sample_blockers;
 use crate::records::queue::{Priority, Reschedule};
 use crate::records::stop::StoppedBy;
 use crate::records::task::{TaskId, TaskState};
+use crate::repository::project::ProjectName;
 use crate::system::error::describe;
 
 const ONE_SLOT: &Limits = &Limits::new(NonZeroUsize::MIN);
@@ -727,7 +728,7 @@ fn a_snapshot_has_the_last_event_and_the_tasks_as_of_it() {
 fn every_committed_event_signals_and_a_failed_change_does_not() {
     let fixture = Fixture::new();
     let stores = Stores::new(fixture.nook.clone());
-    let mut recorded = stores.subscribe();
+    let mut recorded = stores.subscribe(&fixture.project);
     let mut store = stores.create(&fixture.project).unwrap();
     assert!(!recorded.has_changed().unwrap(), "opening records nothing");
     let signalled = |recorded: &mut watch::Receiver<()>| {
@@ -758,6 +759,43 @@ fn every_committed_event_signals_and_a_failed_change_does_not() {
     assert!(!signalled(&mut recorded), "a refused change");
     assert_eq!(store.start_next(ONE_SLOT).unwrap(), None);
     assert!(!signalled(&mut recorded), "no task to start");
+}
+
+#[test]
+fn only_those_who_follow_the_project_are_signalled_whenever_its_database_was_made() {
+    let fixture = Fixture::new();
+    let stores = Stores::new(fixture.nook.clone());
+    let [app, web]: [ProjectName; 2] = ["app", "web"].map(|name| name.parse().unwrap());
+    // Many other projects come and go.
+    let others = || {
+        for n in 0..100 {
+            stores.open(&format!("other-{n}").parse().unwrap()).unwrap();
+        }
+    };
+    let [mut of_app, of_web] = [&app, &web].map(|project| stores.subscribe(project));
+    others();
+
+    let mut store = stores.create(&app).unwrap();
+    store.create_task(|_| created("nook/1")).unwrap();
+    assert!(of_app.has_changed().unwrap());
+    assert!(!of_web.has_changed().unwrap(), "nothing happened in it");
+
+    of_app.borrow_and_update();
+    drop(store);
+    others();
+    let mut store = stores.open(&app).unwrap();
+    store.create_task(|_| created("nook/2")).unwrap();
+    assert!(of_app.has_changed().unwrap(), "from a later store");
+
+    // Nobody follows it for a while, but the store is still open.
+    drop(of_app);
+    others();
+    let of_app = stores.subscribe(&app);
+    store.create_task(|_| created("nook/3")).unwrap();
+    assert!(of_app.has_changed().unwrap(), "from an earlier store");
+
+    let kept = super::lock(&stores.recorded).len();
+    assert!(kept <= 3, "{kept} channels for two projects in use");
 }
 
 #[test]

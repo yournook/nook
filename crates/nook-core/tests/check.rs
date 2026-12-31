@@ -485,7 +485,7 @@ async fn a_task_does_not_pass_if_somebody_commits_right_before_the_verdict() {
     let (holds, held) = tokio::sync::oneshot::channel();
     let person = move || {
         let store = stores.open(&project).unwrap();
-        let recorded = stores.subscribe();
+        let recorded = stores.subscribe(&project);
         let signal = recorded.borrow();
         holds.send(()).unwrap();
         wait_until(LONG, || {

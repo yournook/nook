@@ -22,6 +22,11 @@ use crate::waits::{Rest, Waits};
 /// How long to wait before the daemon is tried again. No test looks at how long that is.
 const RETRY: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 500 });
 
+/// How many threads at most do a handshake with another machine at the same time. Each can be a
+/// login of its own, and OpenSSH begins to refuse some while 10 are not through, if its
+/// `MaxStartups` is not set. That leaves two for other commands.
+const AT_ONCE: usize = 8;
+
 /// The way to the daemon of each machine. What happens to one says nothing about the others.
 pub(crate) type Accesses = BTreeMap<MachineId, Access>;
 
@@ -49,16 +54,30 @@ pub(crate) struct Access {
     handshakes: Arc<Mutex<Handshakes>>,
 }
 
-/// Only one thread at a time does a handshake, so that none begins after one that found a
-/// daemon of another version.
+/// The handshakes of all threads.
 #[derive(Debug, Default)]
-enum Handshakes {
+struct Handshakes {
+    next: Next,
+    /// How many threads do one now.
+    running: usize,
+    /// These wait for what one of them finds. They hear nothing if that says nothing about their
+    /// own, and look again.
+    waiting: Vec<Sender<Heard>>,
+}
+
+/// Who may begin a handshake.
+#[derive(Debug, Default, PartialEq, Eq)]
+enum Next {
+    /// One thread, for all.
     #[default]
-    None,
-    /// A thread does one, and these wait for what it finds. They hear nothing after the
-    /// timeout of a thread that had only a part of its time left, and look again.
-    One(Vec<Sender<Heard>>),
-    /// The daemon belongs to another version of nook.
+    One,
+    /// Nobody, until the one that does it for all is done. So none begins after one that found a
+    /// daemon of another version.
+    Nobody,
+    /// Up to [`AT_ONCE`] threads. Only for another machine, where a handshake never stops a
+    /// daemon, and only once it has answered: after a loss there is one login and not many.
+    Several,
+    /// Nobody anymore, because the daemon belongs to another version of nook.
     NoMore,
 }
 
@@ -76,14 +95,20 @@ enum Heard {
 impl Access {
     pub(crate) fn new(id: MachineId, daemon: impl Into<Address>) -> Self {
         let daemon = daemon.into();
+        let is_far = matches!(daemon, Address::Ssh(_));
+        let handshakes = Handshakes {
+            // The UI opens with a connection, so the daemon has answered.
+            next: if is_far { Next::Several } else { Next::One },
+            ..Handshakes::default()
+        };
         Self {
             id,
             waits: Waits::default(),
-            rest: matches!(daemon, Address::Ssh(_)).then(Arc::default),
+            rest: is_far.then(Arc::default),
             machine: (&daemon).into(),
             daemon,
             patience: START_TIMEOUT,
-            handshakes: Arc::default(),
+            handshakes: Arc::new(Mutex::new(handshakes)),
         }
     }
 
@@ -102,6 +127,7 @@ impl Access {
         // Since when this thread waits for a daemon that says nothing. That uses up its
         // patience.
         let mut silent_since = None::<Instant>;
+        let mut may_try_again = true;
         loop {
             let left = silent_since.map_or(self.patience, |since| {
                 self.patience.saturating_sub(since.elapsed())
@@ -110,22 +136,32 @@ impl Access {
                 bail!(self.machine.no_answer());
             }
             let mut handshakes = self.handshakes();
-            let found = match &mut *handshakes {
-                Handshakes::NoMore => return Ok(Tried::OtherVersion),
-                Handshakes::One(waiting) => {
-                    let (sender, found) = channel();
-                    waiting.push(sender);
-                    found
+            if handshakes.next == Next::NoMore {
+                return Ok(Tried::OtherVersion);
+            }
+            if handshakes.next != Next::Nobody && handshakes.running < AT_ONCE {
+                if let Some(failure) = self.rest().and_then(|it| it.failure(Instant::now())) {
+                    return failure.map(|()| Tried::Nothing).map_err(Error::msg);
                 }
-                Handshakes::None => {
-                    if let Some(failure) = self.rest().and_then(|it| it.failure(Instant::now())) {
-                        return failure.map(|()| Tried::Nothing).map_err(Error::msg);
-                    }
-                    *handshakes = Handshakes::One(Vec::new());
-                    drop(handshakes);
-                    return self.shake_hands(left);
+                let for_all = handshakes.next == Next::One;
+                if for_all {
+                    handshakes.next = Next::Nobody;
                 }
-            };
+                handshakes.running += 1;
+                drop(handshakes);
+                let tried = self.shake_hands(left, for_all);
+                let is_known = match &tried {
+                    Ok(tried) => !matches!(tried, Tried::Nothing),
+                    Err(error) => is_timeout(error),
+                };
+                if for_all || is_known || !mem::take(&mut may_try_again) {
+                    return tried;
+                }
+                // Maybe the connection was lost. The next try finds that out for all.
+                continue;
+            }
+            let (sender, found) = channel();
+            handshakes.waiting.push(sender);
             drop(handshakes);
             silent_since.get_or_insert_with(Instant::now);
             match found.recv_timeout(left) {
@@ -137,10 +173,11 @@ impl Access {
         }
     }
 
-    /// Does the handshake for which this thread has made the others wait. If the daemon does
-    /// not answer within `limit`, that says something to them only if this thread had not
-    /// lost a part of its time before.
-    fn shake_hands(&self, limit: Duration) -> anyhow::Result<Tried> {
+    /// Does a handshake that this thread has counted as running. What it finds holds `for_all`, or
+    /// a failure is only its own and makes the next one for all. If the daemon does not answer
+    /// within `limit`, that says something to those that wait only if this thread had not lost a
+    /// part of its time before.
+    fn shake_hands(&self, limit: Duration, for_all: bool) -> anyhow::Result<Tried> {
         #[expect(clippy::disallowed_methods, reason = "this is the only way")]
         let attempt = nook_client::attempt_within(&self.daemon, limit);
         let tried = attempt.map(|attempt| match attempt {
@@ -148,11 +185,7 @@ impl Access {
             Attempt::NotRunning | Attempt::Stopping => Tried::Nothing,
             Attempt::OtherVersion { .. } => Tried::OtherVersion,
         });
-        let next = match tried {
-            Ok(Tried::OtherVersion) => Handshakes::NoMore,
-            _ => Handshakes::None,
-        };
-        if let Some(mut rest) = self.rest() {
+        if for_all && let Some(mut rest) = self.rest() {
             let failure = match &tried {
                 Ok(Tried::Ready(_) | Tried::OtherVersion) => None,
                 Ok(Tried::Nothing) => Some(Ok(())),
@@ -160,20 +193,43 @@ impl Access {
             };
             rest.after(failure, Instant::now());
         }
-        let gave_up_early = limit < self.patience && tried.as_ref().is_err_and(is_timeout);
-        let before = mem::replace(&mut *self.handshakes(), next);
-        if let Handshakes::One(waiting) = before {
-            for thread in waiting {
-                // A thread that has waited long enough is gone.
-                let _ = match &tried {
-                    Ok(Tried::Ready(_) | Tried::OtherVersion) => thread.send(Heard::Answered),
-                    Ok(Tried::Nothing) => thread.send(Heard::Nothing),
-                    Err(_) if gave_up_early => Ok(()),
-                    Err(error) => thread.send(Heard::Failed(format!("{error:#}"))),
-                };
-            }
+        let is_late = tried.as_ref().is_err_and(is_timeout);
+        // All places were taken by handshakes without an answer if somebody still waits then.
+        let is_shared = if is_late {
+            limit >= self.patience
+        } else {
+            for_all
+        };
+        let mut handshakes = self.handshakes();
+        handshakes.running -= 1;
+        handshakes.next = match (&tried, &handshakes.next) {
+            (Ok(Tried::OtherVersion), _) | (_, Next::NoMore) => Next::NoMore,
+            // Another thread does one for all.
+            (_, Next::Nobody) if !for_all => Next::Nobody,
+            (Ok(Tried::Ready(_)), _) if for_all && self.rest.is_some() => Next::Several,
+            (Ok(Tried::Ready(_)), Next::Several) => Next::Several,
+            _ => Next::One,
+        };
+        let waiting = mem::take(&mut handshakes.waiting);
+        drop(handshakes);
+        for thread in waiting {
+            // A thread that has waited long enough is gone.
+            let _ = match &tried {
+                Ok(Tried::Ready(_) | Tried::OtherVersion) => thread.send(Heard::Answered),
+                _ if !is_shared => Ok(()),
+                Ok(Tried::Nothing) => thread.send(Heard::Nothing),
+                Err(error) => thread.send(Heard::Failed(format!("{error:#}"))),
+            };
         }
         tried
+    }
+
+    /// Takes in that a connection was lost. The daemon may be gone, so one thread looks for all.
+    fn lost(&self) {
+        let mut handshakes = self.handshakes();
+        if handshakes.next == Next::Several {
+            handshakes.next = Next::One;
+        }
     }
 
     fn handshakes(&self) -> MutexGuard<'_, Handshakes> {
@@ -239,6 +295,9 @@ pub(crate) fn follow(
             };
             told = None;
             let is_lost = matches!(end, Update::Lost(_));
+            if is_lost {
+                access.lost();
+            }
             if !tell(end) {
                 return;
             }

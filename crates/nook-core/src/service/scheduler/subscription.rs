@@ -1,5 +1,5 @@
 //! A client can also follow the events of a project. Every event store that the
-//! scheduler opens signals one channel after each commit, and a
+//! scheduler opens signals the channel of its project after each commit, and a
 //! [`Subscription`] reads what is new from the store when that happens. The
 //! scheduler keeps nothing for it.
 
@@ -32,7 +32,7 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         // Taken before anything is read, so that no event is missed between
         // what the subscription reads and the signal that wakes it.
-        let recorded = self.0.stores.subscribe();
+        let recorded = self.0.stores.subscribe(&project);
         if let Some(seq) = after {
             let last = self.with_store(&project, EventStore::last_seq).await?;
             if seq > last {

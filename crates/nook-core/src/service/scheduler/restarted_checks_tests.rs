@@ -44,7 +44,7 @@ pub(super) fn app_in(home: TempHome, nook_toml: &str) -> App {
 
 /// Waits until `slow` of the task runs.
 async fn slow_runs(app: &App, id: TaskId) {
-    let mut recorded = app.scheduler.0.stores.subscribe();
+    let mut recorded = app.scheduler.0.stores.subscribe(&app.project);
     let store = app.open_store();
     let slow_runs = async {
         while { store.task(id).unwrap().running_check }.is_none_or(|check| check.name != "slow") {

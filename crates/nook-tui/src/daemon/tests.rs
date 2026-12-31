@@ -10,7 +10,7 @@ use nook_protocol::paths::NookDir;
 use nook_protocol::protocol::{ErrorCode, ListedProject, Place, ProjectList, Request, Response};
 use nook_test_support::TempHome;
 
-use super::{Access, Handshakes, Heard, follow, is_removed};
+use super::{Access, Handshakes, Heard, Next, follow, is_removed};
 use crate::Message;
 use crate::app::Update;
 use crate::fixtures::{FakeDaemon, greet, machine, name, of_another_version, project, welcome};
@@ -52,23 +52,28 @@ fn hold_up(listener: &UnixListener, access: &Access, others: usize) -> (UnixStre
     let mut came = vec![connect(access)];
     let (stream, _) = listener.accept().unwrap();
     came.extend((0..others).map(|_| connect(access)));
-    let waiting = || match &*access.handshakes() {
-        Handshakes::One(waiting) => waiting.len(),
-        other => panic!("nobody does a handshake: {other:?}"),
-    };
-    while waiting() < others {
+    until_wait(access, others);
+    (stream, came)
+}
+
+/// Until so many threads wait for the handshakes of others.
+fn until_wait(access: &Access, threads: usize) {
+    let end = Instant::now() + LONG;
+    while access.handshakes().waiting.len() < threads {
+        assert!(Instant::now() < end, "{:?}", access.handshakes());
         thread::yield_now();
     }
-    (stream, came)
 }
 
 /// Connects in a thread that waits for a handshake, which the test does then.
 fn wait_for_the_test(access: &Access) -> Came {
-    *access.handshakes() = Handshakes::One(Vec::new());
+    *access.handshakes() = Handshakes {
+        next: Next::Nobody,
+        running: 1,
+        waiting: Vec::new(),
+    };
     let came = connect(access);
-    while !matches!(&*access.handshakes(), Handshakes::One(waiting) if !waiting.is_empty()) {
-        thread::yield_now();
-    }
+    until_wait(access, 1);
     came
 }
 
@@ -173,10 +178,181 @@ fn another_machine_gets_a_rest_after_a_failure_and_none_after_a_success() {
         assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
     }
     let came = connect(&access);
-    drop(listener.accept().unwrap());
+    // The first failure can be that of its own connection.
+    for _ in 0..2 {
+        drop(listener.accept().unwrap());
+    }
     let gone = "the daemon does not run";
     assert_eq!(came.recv_timeout(LONG).unwrap(), Err(gone.to_owned()));
     assert!(access.rest().unwrap().failure(Instant::now()).is_some());
+}
+
+/// The next connection. Fails if none comes.
+fn accept(listener: &UnixListener) -> UnixStream {
+    listener.set_nonblocking(true).unwrap();
+    let end = Instant::now() + LONG;
+    loop {
+        if let Ok((stream, _)) = listener.accept() {
+            stream.set_nonblocking(false).unwrap();
+            return stream;
+        }
+        assert!(Instant::now() < end, "nobody connects");
+        thread::yield_now();
+    }
+}
+
+/// A daemon on another machine that has answered, and does nothing by itself.
+fn silent_daemon_far_away() -> (TempHome, UnixListener, Access) {
+    let (home, listener, local) = silent_daemon();
+    let access = Access {
+        rest: Some(Arc::default()),
+        ..local
+    };
+    access.handshakes().next = Next::Several;
+    (home, listener, access)
+}
+
+#[test]
+fn eight_threads_connect_to_another_machine_at_once_and_one_that_hangs_holds_up_nobody() {
+    let (_home, listener, access) = silent_daemon_far_away();
+    let mut came: Vec<_> = (0..12).map(|_| connect(&access)).collect();
+    let mut streams: Vec<_> = (0..8).map(|_| accept(&listener)).collect();
+    until_wait(&access, 4);
+    assert_nobody_else_connected(&listener);
+
+    let hangs = streams.remove(0);
+    // Each one that is done makes room for one that waits.
+    for _ in 0..4 {
+        greet(streams.remove(0), &welcome());
+        streams.push(accept(&listener));
+    }
+    for stream in streams {
+        greet(stream, &welcome());
+    }
+
+    let end = Instant::now() + LONG;
+    while came.len() > 1 {
+        assert!(Instant::now() < end, "{} hang", came.len());
+        came.retain(|came| match came.try_recv() {
+            Ok(connected) => {
+                assert_eq!(connected, Ok(()));
+                false
+            }
+            Err(_) => true,
+        });
+        thread::yield_now();
+    }
+    greet(hangs, &welcome());
+    assert_eq!(came[0].recv_timeout(LONG).unwrap(), Ok(()));
+    assert_nobody_else_connected(&listener);
+}
+
+#[test]
+fn a_failure_among_several_is_not_that_of_the_others_and_one_thread_looks_again_for_all() {
+    let (_home, listener, access) = silent_daemon_far_away();
+    let mut came = vec![connect(&access), connect(&access)];
+    let [first, second] = [(); 2].map(|()| accept(&listener));
+
+    drop(first);
+    let again = accept(&listener);
+    // This one waits for what the second try finds.
+    came.push(connect(&access));
+    until_wait(&access, 1);
+    assert_nobody_else_connected(&listener);
+    greet(second, &welcome());
+    drop(again);
+
+    let mut found: Vec<_> = { came.iter() }
+        .map(|came| came.recv_timeout(LONG).unwrap())
+        .collect();
+    found.sort();
+    let gone = Err("the daemon does not run".to_owned());
+    assert_eq!(found, [Ok(()), gone.clone(), gone]);
+    assert_nobody_else_connected(&listener);
+}
+
+/// Otherwise it would go on without a pause while others connect, for example if the machine
+/// allows only so many connections.
+#[test]
+fn a_thread_whose_second_try_fails_too_stops_although_others_connect() {
+    let (_home, listener, access) = silent_daemon_far_away();
+    let refused = connect(&access);
+    let first = accept(&listener);
+    access.lost();
+    let other = connect(&access);
+    let for_all = accept(&listener);
+
+    drop(first);
+    until_wait(&access, 1);
+    greet(for_all, &welcome());
+    assert_eq!(other.recv_timeout(LONG).unwrap(), Ok(()));
+    drop(accept(&listener));
+
+    let gone = Err("the daemon does not run".to_owned());
+    assert_eq!(refused.recv_timeout(LONG).unwrap(), gone);
+    assert_nobody_else_connected(&listener);
+}
+
+#[test]
+fn nobody_connects_after_one_of_several_found_another_version() {
+    let (_home, listener, access) = silent_daemon_far_away();
+    let came = [connect(&access), connect(&access)];
+    let [first, second] = [(); 2].map(|()| accept(&listener));
+
+    greet(first, &of_another_version());
+    let other = Err(Machine::default().other_version());
+    let end = Instant::now() + LONG;
+    while access.handshakes().next != Next::NoMore {
+        assert!(Instant::now() < end, "{:?}", access.handshakes());
+        thread::yield_now();
+    }
+    // The daemon was replaced in between.
+    greet(second, &welcome());
+
+    let mut found = came.map(|came| came.recv_timeout(LONG).unwrap());
+    found.sort();
+    assert_eq!(found, [Ok(()), other.clone()]);
+    assert_eq!(connect(&access).recv_timeout(LONG).unwrap(), other);
+    assert_nobody_else_connected(&listener);
+}
+
+#[test]
+fn after_a_lost_connection_one_thread_connects_to_another_machine_before_the_others() {
+    let (_home, listener, access) = silent_daemon_far_away();
+    let opening = thread::spawn({
+        let access = access.clone();
+        move || access.connect().unwrap()
+    });
+    let mut stream = accept(&listener);
+    writeln!(stream, "{}", serde_json::to_string(&welcome()).unwrap()).unwrap();
+    let first = opening.join().unwrap();
+    let gone = Arc::new(AtomicBool::new(false));
+    let space = ToFollow {
+        number: 7,
+        project: name("app"),
+        gone: Arc::clone(&gone),
+    };
+    let (sender, _updates) = mpsc::channel();
+    let follower = access.clone();
+    thread::spawn(move || follow(&follower, &space, Some(first), &sender));
+
+    drop(stream);
+    let one = accept(&listener);
+    let others = [connect(&access), connect(&access)];
+    until_wait(&access, 2);
+    assert_nobody_else_connected(&listener);
+
+    gone.store(true, Ordering::Release);
+    greet(one, &welcome());
+    // Both connect before one has an answer.
+    let streams = [(); 2].map(|()| accept(&listener));
+    for stream in streams {
+        greet(stream, &welcome());
+    }
+    for came in others {
+        assert_eq!(came.recv_timeout(LONG).unwrap(), Ok(()));
+    }
+    assert_nobody_else_connected(&listener);
 }
 
 #[test]
@@ -203,7 +379,9 @@ fn a_thread_tries_by_itself_after_the_timeout_of_one_that_had_less_time_left() {
     let (_home, listener, access) = silent_daemon();
     let came = wait_for_the_test(&access);
 
-    access.shake_hands(Duration::from_millis(1)).unwrap_err();
+    access
+        .shake_hands(Duration::from_millis(1), true)
+        .unwrap_err();
 
     let _too_late = listener.accept().unwrap();
     let stream = accept_from(&listener, &came);
@@ -222,7 +400,7 @@ fn a_thread_shares_an_answer_that_came_to_one_that_had_less_time_left() {
         let (stream, _) = of_daemon.accept().unwrap();
         greet(stream, &Response::Pong);
     });
-    access.shake_hands(LONG / 2).unwrap_err();
+    access.shake_hands(LONG / 2, true).unwrap_err();
 
     let why = "the daemon answered the handshake with Pong";
     assert_eq!(came.recv_timeout(LONG).unwrap(), Err(why.to_owned()));
@@ -242,11 +420,13 @@ fn a_thread_shares_the_timeout_of_one_that_had_all_its_time() {
     let found = 'waits: loop {
         let first = connect(&brief);
         while let Err(TryRecvError::Empty) = first.try_recv() {
-            if let Handshakes::One(waiting) = &mut *access.handshakes() {
+            let mut handshakes = access.handshakes();
+            if handshakes.next == Next::Nobody {
                 let (sender, found) = mpsc::channel();
-                waiting.push(sender);
+                handshakes.waiting.push(sender);
                 break 'waits found;
             }
+            drop(handshakes);
             thread::yield_now();
         }
     };
@@ -272,11 +452,13 @@ fn has_all_its_time_after(other: impl Fn(&Access, &UnixListener)) -> bool {
         let came = wait_for_the_test(&brief);
         other(&access, &listener);
         while let Err(TryRecvError::Empty) = came.try_recv() {
-            if let Handshakes::One(waiting) = &mut *access.handshakes() {
+            let mut handshakes = access.handshakes();
+            if handshakes.next == Next::Nobody {
                 let (sender, found) = mpsc::channel();
-                waiting.push(sender);
+                handshakes.waiting.push(sender);
                 break 'waits (found, (home, listener));
             }
+            drop(handshakes);
             thread::yield_now();
         }
     };
@@ -292,13 +474,15 @@ fn only_a_daemon_that_says_nothing_uses_up_the_patience_of_a_thread() {
     let answered = has_all_its_time_after(|access, listener| {
         thread::scope(|scope| {
             scope.spawn(|| greet(listener.accept().unwrap().0, &welcome()));
-            access.shake_hands(LONG).unwrap();
+            access.shake_hands(LONG, true).unwrap();
         });
     });
     assert!(answered, "the daemon answered the other thread");
 
     let silent = has_all_its_time_after(|access, _| {
-        access.shake_hands(Duration::from_millis(1)).unwrap_err();
+        access
+            .shake_hands(Duration::from_millis(1), true)
+            .unwrap_err();
     });
     assert!(!silent, "the daemon said nothing to the other thread");
 }

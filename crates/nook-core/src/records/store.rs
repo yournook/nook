@@ -98,12 +98,12 @@ const EVENTS_UP_TO: &str = "SELECT seq, task_id, kind, data, recorded_at FROM ev
                             WHERE seq <= ?1 ORDER BY seq";
 
 /// Opens the event stores of the projects of one daemon. They know together what the tasks
-/// are, and signal the same channel.
+/// are, and those of one project signal the same channel.
 #[derive(Debug, Clone)]
 pub struct Stores {
     nook: NookDir,
-    /// Signaled after every commit that appended an event.
-    recorded: watch::Sender<()>,
+    /// For each project, signaled after every commit that appended an event.
+    recorded: Arc<Mutex<HashMap<ProjectName, watch::Sender<()>>>>,
     tasks: Arc<Mutex<HashMap<ProjectName, Arc<Mutex<Folded>>>>>,
 }
 
@@ -113,7 +113,7 @@ impl Stores {
     pub fn new(nook: NookDir) -> Self {
         Self {
             nook,
-            recorded: watch::Sender::new(()),
+            recorded: Arc::default(),
             tasks: Arc::default(),
         }
     }
@@ -123,11 +123,23 @@ impl Stores {
         &self.nook
     }
 
-    /// A channel that is signaled after every commit that appends an event, never before
-    /// it. The receivers can then read what is new from the store.
+    /// A channel that is signaled after every commit that appends an event of `project`, never
+    /// before it. The receivers can then read what is new from the store. It goes by the name,
+    /// so the database can also come later.
     #[must_use]
-    pub fn subscribe(&self) -> watch::Receiver<()> {
-        self.recorded.subscribe()
+    pub fn subscribe(&self, project: &ProjectName) -> watch::Receiver<()> {
+        self.signal(project).subscribe()
+    }
+
+    /// The only sender of `project` that there is, or a clone of it.
+    fn signal(&self, project: &ProjectName) -> watch::Sender<()> {
+        let mut recorded = lock(&self.recorded);
+        if !recorded.contains_key(project) {
+            // Those that no store and no receiver has, such as of a removed project. The stores
+            // are counted first, because one can still give out a receiver until it is closed.
+            recorded.retain(|_, signal| signal.sender_count() > 1 || signal.receiver_count() > 0);
+        }
+        recorded.entry(project.clone()).or_default().clone()
     }
 
     /// Opens the database of `project` and never makes one. If it has none yet, the store is
@@ -148,7 +160,7 @@ impl Stores {
         let mut store = EventStore {
             conn: SharedConnection::open(&path, || Ok::<_, Error>(conn))?,
             path,
-            recorded: self.recorded.clone(),
+            recorded: self.signal(project),
             // What is known of the tasks is about the database.
             folded: Arc::default(),
         };
@@ -226,7 +238,7 @@ impl Stores {
         let mut store = EventStore {
             conn,
             path,
-            recorded: self.recorded.clone(),
+            recorded: self.signal(project),
             folded,
         };
         store.create_schema()?;

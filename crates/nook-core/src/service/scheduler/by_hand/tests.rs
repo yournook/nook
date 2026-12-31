@@ -8,8 +8,8 @@ use std::time::Duration;
 use nook_protocol::event::{
     CommitsFound, Event, ProcessGroupStarted, PullRequest, StateChanged, Verdict,
 };
-use nook_test_support::git;
-use rustix::process::{Signal, kill_process, test_kill_process};
+use nook_test_support::{fakes, git};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
@@ -19,7 +19,7 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use crate::repository::branch::BranchName;
 use crate::repository::project::{Project, Registry};
-use crate::run::by_hand::{ByHand, CommitBy, WorktreeNow};
+use crate::run::by_hand::{ByHand, CommitBy, WorktreeNow, left};
 use crate::service::protocol::{Request, Response};
 use crate::service::scheduler::fixture::{App, DEADLINE, HOLD, asked, that_leaves, until};
 use crate::service::scheduler::restarted_checks_tests::{kill, restart};
@@ -468,6 +468,63 @@ async fn nook_cannot_tell_whose_a_commit_is_if_the_last_step_still_runs() {
     assert_eq!(app.found(task.id).await.describe(), "1 newer commit");
     drop(step.stdin.take());
     step.wait().unwrap();
+}
+
+/// The agent of a conversation leads a session, in which a group of its own can go on after it.
+#[tokio::test]
+async fn the_branch_is_quiet_once_nothing_of_the_last_step_runs() {
+    let app = app("");
+    let id = app.run("echo x > code").await.id;
+    let mut store = app.open_store();
+    let repo = app.repo.path().join(".git");
+    for (first, had_terminal) in [("", false), ("", true), ("setsid fork group", true)] {
+        for runs in [true, false] {
+            let file = app.home.path().join("pid");
+            let mut leader = Command::new(fakes());
+            leader.args(["stay", &std::process::id().to_string()]);
+            leader.args(first.split_whitespace()).arg("pid").arg(&file);
+            if first.is_empty() {
+                leader.process_group(0);
+            }
+            let mut leader = spawn::spawn_blocking(&mut leader).unwrap();
+            let written = || fs::read_to_string(&file).ok()?.parse().ok();
+            until("it stays", || written().is_some()).await;
+            let process = Pid::from_raw(written().unwrap()).unwrap();
+            fs::remove_file(&file).unwrap();
+            if !runs {
+                kill_process(process, Signal::KILL).unwrap();
+            }
+            if !runs || !first.is_empty() {
+                leader.wait().unwrap();
+            }
+            if !runs {
+                until("it has ended", || test_kill_process(process).is_err()).await;
+            }
+
+            let state = store.task(id).unwrap().state;
+            let begins = StateChanged::new(state, Trigger::Talk, "again".to_owned());
+            store.change_state(id, begins.unwrap()).unwrap();
+            let started = ProcessGroupStarted {
+                pgid: leader.id(),
+                boot_id: boot_id().unwrap(),
+                leader_started: group::started(leader.id()).await,
+                mark: None,
+            };
+            store.record_process_group(id, started).unwrap();
+            let looks = left::look_within(DEADLINE, &store, &repo, id, had_terminal);
+            looks.record(&mut store).await;
+            let fails =
+                StateChanged::new(TaskState::Running, Trigger::AgentFailed, "no".to_owned());
+            store.change_state(id, fails.unwrap()).unwrap();
+
+            let left = store.history(id).unwrap().left.unwrap();
+            assert_eq!(left.is_quiet, !runs, "{first:?}, {had_terminal}");
+            if runs {
+                kill_process(process, Signal::KILL).unwrap();
+            }
+            leader.wait().unwrap();
+        }
+    }
 }
 
 #[tokio::test]

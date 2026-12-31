@@ -31,19 +31,17 @@ async fn whoever_waits_for_a_shutdown_shares_each_list_of_the_processes() {
         Err(io::Error::other("no list")),
         Ok(vec![7, 8]),
         Ok(vec![8, 10]),
-        // The process 9 was started while the last list was made, and by one that ended then.
-        Ok(vec![9, 10]),
+        Ok(vec![8, 10]),
         Ok(vec![10]),
         Ok(vec![10]),
     ]);
     let start = Instant::now();
-    let waited = async |ids: &[i32]| {
-        runs.until_none_of(ids, list.clone()).await;
+    let waited = async |id| {
+        runs.until_gone(id, list.clone()).await;
         start.elapsed()
     };
 
-    // One for each task, and one of them has two groups.
-    let (first, second, third) = tokio::join!(waited(&[7]), waited(&[8, 9]), waited(&[11]));
+    let (first, second, third) = tokio::join!(waited(7), waited(8), waited(11));
 
     // A list that fails says nothing about any of them, and it takes two in a row without one.
     assert_eq!(third, 2 * LIST_INTERVAL);
@@ -57,7 +55,7 @@ async fn whoever_waits_for_a_shutdown_shares_each_list_of_the_processes() {
 async fn only_two_lists_in_a_row_show_that_a_group_has_ended() {
     for between in [Ok(vec![7]), Err(io::Error::other("no list"))] {
         let (list, left) = lists([Ok(vec![]), between, Ok(vec![]), Ok(vec![])]);
-        StillRuns::default().until_none_of(&[7], list).await;
+        StillRuns::default().until_gone(7, list).await;
         assert_eq!(left(), 0);
     }
 }

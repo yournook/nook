@@ -93,17 +93,6 @@ impl Found {
     }
 }
 
-/// How long to wait after a `pause`, if `now` is known, and `before` was known earlier. The file
-/// comes soon after the ID, and without it the ID is of no use.
-fn next_pause(pause: Duration, before: &Found, now: &Found) -> Duration {
-    let (first, longest) = PAUSES;
-    if before == now {
-        longest.min(pause.saturating_mul(2))
-    } else {
-        first
-    }
-}
-
 /// The first line of an output.
 enum Line {
     /// It is not there yet, or not all of it.
@@ -150,18 +139,21 @@ impl Search<'_> {
 
     /// Looks again and again until there is nothing else to find.
     async fn look_until_all(&mut self) {
-        let (mut pause, _) = PAUSES;
-        loop {
-            if self.asking.is_heard() {
-                return;
-            }
+        let (first, longest) = PAUSES;
+        let mut pause = first;
+        while !self.asking.is_heard() {
             sleep(pause).await;
             let before = self.found.clone();
             self.look().await;
-            pause = next_pause(pause, &before, &self.found);
             if let Found::All(_) = self.found {
                 return;
             }
+            pause = if self.found == before {
+                longest.min(pause * 2)
+            } else {
+                // The file comes soon after the ID, and without it the ID is of no use.
+                first
+            };
         }
     }
 }

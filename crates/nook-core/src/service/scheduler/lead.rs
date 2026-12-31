@@ -384,9 +384,8 @@ impl Scheduler {
             stopped = supervisor.stop(pgid) => stopped,
             never = screen.forever() => match never {},
         };
-        let groups = [pgid];
         tokio::select! {
-            () = supervisor.left_to_shutdown(&groups) => {}
+            () = supervisor.left_to_shutdown(pgid) => {}
             never = screen.forever() => match never {},
         }
         if let Err(error) = screen.finish() {

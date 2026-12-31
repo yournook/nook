@@ -134,11 +134,9 @@ impl Stores {
     /// The only sender of `project` that there is, or a clone of it.
     fn signal(&self, project: &ProjectName) -> watch::Sender<()> {
         let mut recorded = lock(&self.recorded);
-        if !recorded.contains_key(project) {
-            // Those that no store and no receiver has, such as of a removed project. The stores
-            // are counted first, because one can still give out a receiver until it is closed.
-            recorded.retain(|_, signal| signal.sender_count() > 1 || signal.receiver_count() > 0);
-        }
+        // Without those that no store and no receiver has, such as of a removed project. The stores
+        // are counted first, because one can still give out a receiver until it is closed.
+        recorded.retain(|_, signal| signal.sender_count() > 1 || signal.receiver_count() > 0);
         recorded.entry(project.clone()).or_default().clone()
     }
 

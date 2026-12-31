@@ -330,7 +330,7 @@ pub(crate) fn may_run(pgid: u32) -> bool {
         // If nobody knows, it can be there.
         groups_and_sessions().map_or(true, |ids| ids.contains(&pgid.cast_signed()))
     };
-    // One list is no proof, see `StillRuns::until_none_of`.
+    // One list is no proof, see `StillRuns::until_gone`.
     ProcessGroup::orphan(pgid).is_some_and(|group| !group.is_gone())
         && iter::repeat_with(is_listed)
             .take(2)
@@ -886,24 +886,25 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Waits until no process of the groups `pgids`, or of the sessions that their leaders led, can do
-    /// anything anymore. A shutdown has taken them over from [`Supervisor::stop`]. If it cannot stop
-    /// them, or nobody can find out whether it did, this never completes. Without a shutdown, it does
+    /// Waits until no process of the group `pgid`, or of the session that its leader led, can do
+    /// anything anymore. A shutdown has taken it over from [`Supervisor::stop`]. If it cannot stop
+    /// it, or nobody can find out whether it did, this never completes. Without a shutdown, it does
     /// at once.
-    pub(crate) async fn left_to_shutdown(&self, pgids: &[u32]) {
-        self.left_to_shutdown_in(pgids, groups_and_sessions).await;
+    pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
+        self.left_to_shutdown_in(pgid, groups_and_sessions).await;
     }
 
     /// Does what [`left_to_shutdown`](Self::left_to_shutdown) says, with what `list` returns.
     async fn left_to_shutdown_in(
         &self,
-        pgids: &[u32],
+        pgid: u32,
         list: impl Fn() -> io::Result<HashSet<i32>> + Clone + Send + 'static,
     ) {
-        let groups = pgids.iter().filter_map(|&pgid| ProcessGroup::orphan(pgid));
-        let ids: Vec<_> = groups.map(|group| group.pgid.as_raw_pid()).collect();
-        if self.is_stopping() {
-            self.still_runs.until_none_of(&ids, list).await;
+        if self.is_stopping()
+            && let Some(group) = ProcessGroup::orphan(pgid)
+        {
+            let id = group.pgid.as_raw_pid();
+            self.still_runs.until_gone(id, list).await;
         }
     }
 

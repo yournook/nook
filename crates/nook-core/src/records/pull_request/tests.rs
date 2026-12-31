@@ -3,11 +3,13 @@ use std::time::Duration;
 
 use nook_protocol::event::{CheckOutcome, CheckResult};
 use nook_protocol::requests::{AskedBy, AskedPart};
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{FETCH_PAUSES, added_to, body_for, fetch, fetch_with, push_failure};
+use super::{
+    Error, FETCH_PAUSES, added_to, body_for, fetch, fetch_with, fetch_within, push_failure,
+};
 use crate::records::config::OnFail;
 use crate::records::issue::Issue;
 use crate::records::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
@@ -75,6 +77,27 @@ fn the_reason_of_a_failed_fetch_is_one_line_and_has_no_login() {
         "{error}"
     );
     assert!(!error.contains(['\n', '\r', '\u{1b}']), "{error:?}");
+}
+
+/// Like one without a connection, so that nook asks again later.
+#[test]
+fn a_fetch_that_takes_too_long_got_no_answer() {
+    let dir = TempHome::new();
+    let repo = TestRepo::init(dir.path().join("repo"));
+    repo.git(&["remote", "add", "origin", "ssh://git@github.com/a/b.git"]);
+    // Without the arguments that Git adds.
+    let stays = format!("{} #", run_until_stopped());
+    repo.git(&["config", "core.sshCommand", &stays]);
+    let environment = Environment::from_iter([("PATH", std::env::var_os("PATH").unwrap())]);
+    let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+    let repo = repo.path().to_owned();
+    let limit = Duration::from_millis(100);
+    let work = move || fetch_within(limit, &repo, &environment, &"c0".repeat(20));
+
+    let fetched = runtime.block_on(async { spawn_blocking(work).await });
+
+    let error = fetched.unwrap().unwrap_err();
+    assert!(matches!(error, Error::NoAnswer { .. }), "{error:?}");
 }
 
 /// Git writes zeros into the `HEAD` of a worktree before it writes the branch.

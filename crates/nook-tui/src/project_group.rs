@@ -532,8 +532,8 @@ impl App {
         }
     }
 
-    /// Makes the spaces and the groups fit what the registry of `machine` has. A space that is new gets a
-    /// thread that follows its project. If what was shown is gone, what was open for it is
+    /// Makes the spaces and the groups fit what the registry of `machine` has. A space that is new
+    /// gets a thread that follows its project. If what was shown is gone, what was open for it is
     /// gone too, and what takes its place is shown. Returns the name of the group whose board
     /// was shown, if the group is gone.
     pub(crate) fn fit_spaces(
@@ -578,8 +578,8 @@ impl App {
         gone
     }
 
-    /// Takes in the projects and the groups of `machine` that a client changed. Says so if that took away
-    /// what was shown.
+    /// Takes in the projects and the groups of `machine` that a client changed. Says so if that took
+    /// away what was shown.
     pub(crate) fn projects_told(&mut self, machine: MachineId, list: &ProjectList) {
         let (project, label) = {
             let shown = self.spaces.shown();

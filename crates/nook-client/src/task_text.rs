@@ -1,6 +1,5 @@
 //! Reading a long text of a task, which comes from the daemon in pieces.
 
-use std::fmt;
 use std::io::{self, BufRead as _, BufReader, Read};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -59,7 +58,7 @@ impl Connection {
                 piece,
                 taken: 0,
                 read: 0,
-                goes_on: GoesOn(goes_on),
+                goes_on,
             }),
             other => Err(unexpected(other)),
         }
@@ -88,7 +87,6 @@ impl Connection {
 
 /// A text that comes from the daemon. Only one piece of it is in memory. A read fails if the
 /// daemon could not read on, or is gone before the end.
-#[derive(Debug)]
 pub struct TextReader<'a> {
     daemon: &'a mut BufReader<UnixStream>,
     /// Whether the text begins again, because it is shorter now than what was read of it
@@ -99,26 +97,18 @@ pub struct TextReader<'a> {
     taken: usize,
     /// How many bytes of the text were read so far.
     pub read: u64,
-    goes_on: GoesOn<'a>,
-}
-
-/// Says whether the text is still wanted.
-struct GoesOn<'a>(Box<dyn FnMut() -> bool + 'a>);
-
-impl fmt::Debug for GoesOn<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("GoesOn")
-    }
+    /// Says whether the text is still wanted.
+    goes_on: Box<dyn FnMut() -> bool + 'a>,
 }
 
 impl Read for TextReader<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         while self.taken == self.piece.bytes.len() && !self.piece.is_last {
             // Pieces that come one right after the other leave no time to look in between.
-            if !(self.goes_on.0)() {
+            if !(self.goes_on)() {
                 return Err(io::Error::other(NotWanted));
             }
-            let next = Patience::BETWEEN_PIECES.receive(self.daemon, &mut self.goes_on.0);
+            let next = Patience::BETWEEN_PIECES.receive(self.daemon, &mut self.goes_on);
             self.piece = match next {
                 Ok(Response::TaskText(piece)) => piece,
                 Ok(other) => return Err(io::Error::other(Refusal::from(other))),

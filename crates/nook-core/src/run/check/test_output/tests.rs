@@ -36,6 +36,7 @@ fn cargo_ran_no_test_if_every_test_binary_says_so() {
         (&[nextest, DOC, EMPTY], false),
         // A harness that Nook does not know.
         (&[UNIT, EMPTY, cucumber], false),
+        (&[UNIT, EMPTY, cucumber, DOC, EMPTY], false),
         (&["    Finished `dev` profile in 0.06s\n"], false),
         (&[], false),
     ] {
@@ -110,6 +111,8 @@ fn every_other_runner_says_in_its_own_words_that_it_ran_no_test() {
         ),
     ] {
         assert!(says_no_test_ran(none), "{none}");
+        // As a script says it.
+        assert!(says_no_test_ran(&["Running the tests\n", none].concat()));
         assert!(!says_no_test_ran(some), "{some}");
         assert!(!says_no_test_ran(&[none, some].concat()), "{some}");
         assert!(!says_no_test_ran(&[none, UNIT, ONE].concat()), "{none}");

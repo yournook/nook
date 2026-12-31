@@ -364,39 +364,25 @@ impl Spaces {
         number
     }
 
-    /// Removes the space of `project`, which ends the thread that follows it. If it
-    /// was shown, the one that takes its place is. Returns whether it was shown.
-    pub(crate) fn remove(&mut self, project: &ProjectKey) -> bool {
-        let Some(at) = self.all.iter().position(|space| space.project == *project) else {
-            return false;
-        };
-        self.all.remove(at);
-        let was_shown = at == self.shown;
-        if at < self.shown {
-            self.shown -= 1;
-        }
-        self.shown = self.shown.min(self.all.len().saturating_sub(1));
-        was_shown
-    }
-
     /// Makes the spaces of `machine` fit `projects`, which have their labels and are in their
     /// order: the label of a project that stays is made again, because it changes
     /// when another project with the same name comes or goes, a project that is
-    /// not here yet is inserted at its place, and one that is gone is removed. What
-    /// stays keeps its state and its number.
+    /// not here yet is inserted at its place, and one that is gone is removed, which ends the
+    /// thread that follows it. If that was shown, the one that takes its place is. What stays
+    /// keeps its state and its number.
     pub(crate) fn fit(&mut self, machine: MachineId, projects: &[(Project, String)]) -> Fitted {
-        let is_listed =
-            |name: &ProjectName| projects.iter().any(|(project, _)| project.name == *name);
-        let gone: Vec<ProjectKey> = self
-            .all
-            .iter()
-            .map(|space| space.project.clone())
-            .filter(|key| key.machine == machine && !is_listed(&key.name))
-            .collect();
-        let mut fitted = Fitted::default();
-        for key in &gone {
-            fitted.shown_is_gone |= self.remove(key);
-        }
+        let stays = |space: &Space| {
+            let ProjectKey { machine: of, name } = &space.project;
+            *of != machine || projects.iter().any(|(project, _)| project.name == *name)
+        };
+        let mut fitted = Fitted {
+            shown_is_gone: self.all.get(self.shown).is_some_and(|space| !stays(space)),
+            ..Fitted::default()
+        };
+        let before = self.all.iter().take(self.shown);
+        let before = before.filter(|space| stays(space)).count();
+        self.all.retain(stays);
+        self.shown = before.min(self.all.len().saturating_sub(1));
         if fitted.shown_is_gone {
             // The board of another project can be shown now, without having been gone to.
             self.choose_what_was_put_aside();

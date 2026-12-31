@@ -230,8 +230,7 @@ async fn a_process_that_nobody_reaps_does_not_hold_up_what_is_left_to_the_shutdo
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut exited = crate::system::spawn::spawn_blocking(&mut command).unwrap();
 
-    let own = [exited.id()];
-    let wait = supervisor.left_to_shutdown(&own);
+    let wait = supervisor.left_to_shutdown(exited.id());
     let waited = tokio::time::timeout(Duration::from_secs(30), wait).await;
 
     assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
@@ -277,11 +276,9 @@ async fn a_job_of_a_session_whose_leader_has_ended_is_waited_for_in_a_shutdown()
 
     let supervisor = Supervisor::new();
     // Without a shutdown, there is nothing to wait for.
-    supervisor.left_to_shutdown(&[id]).await;
+    supervisor.left_to_shutdown(id).await;
     supervisor.shutdown().await.unwrap();
-    // No process has an ID as high as this.
-    let ids = [i32::MAX.unsigned_abs(), id];
-    let mut wait = std::pin::pin!(supervisor.left_to_shutdown(&ids));
+    let mut wait = std::pin::pin!(supervisor.left_to_shutdown(id));
     // It looks at the processes before it waits, so one that finds none ends by then.
     let early = tokio::time::timeout(Duration::from_millis(300), wait.as_mut()).await;
     early.expect_err("the job still runs");
@@ -324,8 +321,7 @@ async fn a_job_of_an_agent_that_ends_while_the_shutdown_begins_is_killed() {
     supervisor.shutdown_after(first).await.unwrap();
 
     assert_eq!(live_processes_in_group(job.0), Vec::<u32>::new());
-    let own = [pgid];
-    let wait = tokio::time::timeout(LONG, supervisor.left_to_shutdown(&own)).await;
+    let wait = tokio::time::timeout(LONG, supervisor.left_to_shutdown(pgid)).await;
     wait.expect("nothing of the agent is left");
 }
 
@@ -367,7 +363,6 @@ async fn a_shutdown_goes_on_while_the_list_of_the_processes_hangs() {
         let waited = waits.recv_timeout(LONG);
         waited.map(|()| HashSet::new()).map_err(io::Error::other)
     };
-    let own = [pgid];
     let begun = async {
         while !supervisor.is_stopping() {
             tokio::task::yield_now().await;
@@ -375,7 +370,7 @@ async fn a_shutdown_goes_on_while_the_list_of_the_processes_hangs() {
     };
     let wait = async {
         begun.await;
-        let waits = || supervisor.left_to_shutdown_in(&own, list.clone());
+        let waits = || supervisor.left_to_shutdown_in(pgid, list.clone());
         tokio::join!(waits(), waits());
     };
     let mut wait = std::pin::pin!(wait);

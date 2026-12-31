@@ -11,6 +11,7 @@ use nook_protocol::task::{TaskId, TaskState};
 use super::{GATHER, Notifier, is_tmux, why};
 use crate::app::{App, Update};
 use crate::fixtures::{self, *};
+use crate::machine::MachineId;
 use crate::theme::{Depth, Scheme, Theme};
 
 use ratatui::crossterm::event::Event as Input;
@@ -238,7 +239,8 @@ fn a_task_that_needs_nobody_anymore_or_whose_project_is_gone_is_left_out() {
     assert_eq!(sent(&mut app), ONE);
 
     change(&mut app, WEB, 2, to(TaskState::Failed));
-    app.spaces.remove(&"web".parse().unwrap());
+    app.spaces
+        .fit(MachineId::FIRST, &[(project("api"), "api".to_owned())]);
     assert_eq!(sent(&mut app), "");
 }
 

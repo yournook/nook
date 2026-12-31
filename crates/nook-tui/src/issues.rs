@@ -87,15 +87,13 @@ impl Picker {
 
     /// The chosen issue.
     pub(crate) fn chosen(&self) -> Option<&Issue> {
-        let found = self.matches();
-        let at = self.at.min(found.len().checked_sub(1)?);
-        Some(&found[at].issue)
+        self.matches().get(self.at).map(|open| &open.issue)
     }
 
     /// Moves the choice by `steps`. It stops at the ends.
     pub(crate) fn step(&mut self, steps: isize) {
         let last = self.matches().len().saturating_sub(1);
-        self.at = self.at.min(last).saturating_add_signed(steps).min(last);
+        self.at = self.at.saturating_add_signed(steps).min(last);
     }
 
     /// Takes in what GitHub says.

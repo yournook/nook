@@ -1,5 +1,5 @@
 //! What deleting a directory needs from macOS. Linux does not compile this, so
-//! `scripts/mutants.sh` leaves it out there.
+//! `scripts/mutants.py` leaves it out there.
 
 use std::os::fd::AsFd;
 

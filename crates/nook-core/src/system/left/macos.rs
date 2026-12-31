@@ -1,7 +1,7 @@
 //! What `ps` and `lsof` say about processes, on a system without `/proc`.
 //!
 //! The mutation tests of CI run on Linux, which does not compile this file, so
-//! `scripts/mutants.sh` leaves it out there. Its tests run on macOS.
+//! `scripts/mutants.py` leaves it out there. Its tests run on macOS.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File};

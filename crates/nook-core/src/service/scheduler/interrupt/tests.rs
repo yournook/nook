@@ -131,7 +131,8 @@ async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task
     let app = App::new(DO_NOTHING);
     let earlier = app.run("one").await;
     let [hangs, hung, filter] = ["hangs", "hung", "filter"].map(|name| app.home.path().join(name));
-    let script = format!("#!/bin/sh\nmv {hangs:?} {hung:?} && exec sleep 600\ncat\n");
+    let stays = run_until_stopped();
+    let script = format!("#!/bin/sh\nmv {hangs:?} {hung:?} && exec {stays}\ncat\n");
     write_executable(&filter, &script);
     app.repo.write(".gitattributes", "code filter=slow\n");
     app.repo.write("code", "x\n").commit("a filter");

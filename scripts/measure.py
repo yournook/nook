@@ -18,10 +18,10 @@ median and the range of the runs. Without a GROUP it runs all but `mutants` and 
     phase3    What Phase 3 added: the hook of an agent, the daemon while 3 agents ask for
               each operation, from the end of a task to the agent of the one that waits
               for it, reading 100 issues, and the proofs in Lean if `lake` is there
-    mutants   scripts/mutants.sh on what changed since --base, on this machine alone
+    mutants   scripts/mutants.py on what changed since --base, on this machine alone
     ci        The last runs of CI for pull requests, from GitHub
 
-Needs Python 3.9, git, and cargo. `mutants` needs what scripts/mutants.sh needs, and `ci`
+Needs Python 3.9, git, and cargo. `mutants` needs what scripts/mutants.py needs, and `ci`
 needs `gh`. nook runs with a HOME of its own, a fake agent, and a fake GitHub, so nothing
 leaves the machine and ~/.nook is not touched. That HOME is in /tmp, or in $NOOK_TEST_TMP.
 Close other programs first: they make everything slower.
@@ -305,11 +305,11 @@ def mutants(options):
     base = output_of(["git", "merge-base", options.base, "HEAD"], REPO)
     copy = copy_of_head(options.tmp / "mutants")
     env = build_env(copy)
-    listed = output_of(["scripts/mutants.sh", base, "--list"], copy, env)
-    report("mutation tests: mutants", [len(listed.splitlines())], "mutants")
-    # It ends with 2 if it missed a mutant, and with 3 if one timed out.
-    command = ["scripts/mutants.sh", base, "--jobs", "2"]
-    report_timed("mutation tests", [timed(command, copy, env, ok=(0, 2, 3)) for _ in range(options.runs)])
+    # It ends with 1 if it missed a mutant.
+    seconds = [timed(["scripts/mutants.py", base], copy, env, ok=(0, 1)) for _ in range(options.runs)]
+    listed = json.loads((copy / "target/mutants/code/mutants.out/mutants.json").read_text())
+    report("mutation tests: mutants", [len(listed)], "mutants")
+    report_timed("mutation tests", seconds)
 
 
 def ci(options):
@@ -324,7 +324,7 @@ def ci(options):
     report("CI of a pull request", minutes, "min")
 
 
-# Running Nook
+# Running nook
 
 AGENTS = {
     # Changes a file, and leaves two files whose times tell when it began and ended.
@@ -335,7 +335,7 @@ AGENTS = {
     "waits": "sleep 600",
 }
 
-# Answers what Nook asks to open a pull request, and refuses everything else.
+# Answers what nook asks to open a pull request, and refuses everything else.
 GH = """#!/bin/sh
 case "$4 $5 $6" in
 "repos/yournook/app/pulls?"*) echo '[]' ;;
@@ -420,7 +420,7 @@ class Nook:
         subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True)
 
     def run(self, *args):
-        """Runs a command of Nook, and returns its seconds and what it printed."""
+        """Runs a command of nook, and returns its seconds and what it printed."""
         start = time.monotonic()
         ended = subprocess.run([self.nook, *args], cwd=self.repo, env=self.env, capture_output=True, text=True)
         seconds = time.monotonic() - start
@@ -477,7 +477,7 @@ class Board:
         part = os.read(self.master, 1 << 16)
         self.output += part
         if b"\x1b[c" in part:
-            # A question that every terminal answers, and that Nook waits for.
+            # A question that every terminal answers, and that nook waits for.
             os.write(self.master, b"\x1b[?62c")
         return True
 
@@ -706,7 +706,7 @@ wait_for("over")
 '''
 )
 
-# Answers what Nook asks to read the issues with a label: with the whole list, and with the
+# Answers what nook asks to read the issues with a label: with the whole list, and with the
 # texts of the issues that it names. "$MEASURE/named" has one of them in each line.
 GH_ISSUES = """#!/bin/sh
 [ "$4" = graphql ] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
@@ -740,7 +740,7 @@ def states(nook):
 
 
 def passed_at(nook, task):
-    """Waits until a task has passed, and returns when Nook recorded that, in seconds since 1970."""
+    """Waits until a task has passed, and returns when nook recorded that, in seconds since 1970."""
     (database,) = (nook.home / ".nook/projects").glob("*/nook.db")
     query = "SELECT data, recorded_at FROM events WHERE task_id = ? AND kind = 'state_changed' ORDER BY seq"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks from end to end that the parts of Nook work together:
+# Checks from end to end that the parts of nook work together:
 #
 #     scripts/e2e.sh [--nook PATH] [--fakes PATH] [--sshd PATH] [--all] [--keep] [--claude] [CASE ...]
 #
@@ -26,7 +26,7 @@
 # Each case has a home, a daemon, and repositories of its own, so no case can disturb
 # another one, and nothing touches ~/.nook or this repository. All files are in the
 # directory $run. A process belongs to the run if it has $run/alive open, as descriptor 9,
-# which every process inherits, as in scripts/mutants.sh.
+# which every process inherits, as in scripts/mutants.py.
 set -Eeuo pipefail
 
 cases=(
@@ -109,7 +109,7 @@ if [[ -n "$real_claude" ]]; then
     real_home="$HOME"
 fi
 
-# What the shell, or an agent of Nook that runs this script, has set for its own Git and
+# What the shell, or an agent of nook that runs this script, has set for its own Git and
 # its own daemon.
 tmp="${NOOK_TEST_TMP:-/tmp}"
 for name in $(compgen -e); do
@@ -240,7 +240,7 @@ remembers() { jq -e "$1" "$HOME/agent/remembered.json"; }
 # How often each line is on stdin.
 counted() { sort | uniq -c | sed 's/^ *//'; }
 
-# write_whole <file>: gives stdin this name once it is whole, because Nook or the fake GitHub can
+# write_whole <file>: gives stdin this name once it is whole, because nook or the fake GitHub can
 # read it at any moment.
 write_whole() {
     cat >"$1.part"
@@ -539,7 +539,7 @@ EOF
 case_push() {
     local options='["--", "{prompt}"]'
     if [[ -n "$real_claude" ]]; then
-        # `git push` is allowed, so that only Nook refuses it.
+        # `git push` is allowed, so that only nook refuses it.
         options='["--print", "--restricted", "--tools", "Read,Edit,Write,Bash",
     "--permission-mode", "acceptEdits", "--allowedTools", "Bash(git push *)", "--", "{prompt}"]'
     fi
@@ -711,7 +711,7 @@ case_issues() {
     issue 8 "Use the table" "" 9
     issue 9 "Add the table" "" null
     issue 10 "Repair the login" "priority: high" null
-    # It answers what Nook asks to read issues: for the list, for single ones, and for the
+    # It answers what nook asks to read issues: for the list, for single ones, and for the
     # head of the default branch.
     cat >"$HOME/bin/gh" <<'EOF'
 #!/bin/sh
@@ -759,7 +759,7 @@ EOF
         $'repair-the-login:\nadd-the-table:\nuse-the-table: add-the-table\nwrite-the-guide:'
 }
 
-# Nook only reads the test, so Go does not have to be installed.
+# nook only reads the test, so Go does not have to be installed.
 case_skipped_go_test() {
     mkdir "$HOME/files"
     cat >"$HOME/files/add_test.go" <<'EOF'
@@ -866,7 +866,7 @@ EOF
         '.runs == 3 and .auto_retries.had == 1'
 }
 
-# The real clock passes the end of the limit. Nothing outside of Nook can move the one of Nook.
+# The real clock passes the end of the limit. Nothing outside of nook can move the one of nook.
 case_limit() {
     local end at_ms
     ln -s "$fakes" "$HOME/bin/nook-fakes"
@@ -892,7 +892,7 @@ EOF
     wait_for test -s "$HOME/started"
     # A stopped project resumes nothing, so the plan can be looked at however long that takes.
     nook project stop
-    # Nook resumes one minute after the end, which is in some seconds.
+    # nook resumes one minute after the end, which is in some seconds.
     end=$(($(date +%s) - 55))
     reach_limit "$end"
     rm "$HOME/hold"
@@ -1142,7 +1142,7 @@ start_following() { NOOK_FOLLOW_EVERY_MS=50 nook daemon start; }
 on_github() { git -C "$HOME/github/app.git" "$@"; }
 
 # merge_pull <task and number>: a check of the pull request passes on GitHub, and then a person lets
-# Nook merge it. The task has the same number.
+# nook merge it. The task has the same number.
 merge_pull() {
     jq -n -c '{ state: "SUCCESS", contexts: {
         pageInfo: { hasNextPage: false, hasPreviousPage: false },
@@ -1219,7 +1219,7 @@ write_labels = true
 EOF
     fake_github
     github_issue
-    # The issue has one comment all the time, and Nook changes it.
+    # The issue has one comment all the time, and nook changes it.
     says() { [[ "$(ls "$on_issue" | wc -l)" -eq 1 ]] && jq -e "$1" "$on_issue"/*.body; }
     has_labels() { [[ "$(ls "$labels")" = "$1" ]]; }
 
@@ -1336,7 +1336,7 @@ EOF
 }
 
 case_space() {
-    # It has the free bytes of the disk, which Nook believes.
+    # It has the free bytes of the disk, which nook believes.
     export NOOK_ROOM_FILE="$HOME/room"
     mkdir "$HOME/files"
     echo /out/ >"$HOME/files/.gitignore"
@@ -1361,12 +1361,12 @@ EOF
     nook status >"$HOME/status"
     expect "so does nook status" \
         grep -F "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB" "$HOME/status"
-    # Nook makes room with the output of the task that has ended.
+    # nook makes room with the output of the task that has ended.
     wait_for test ! -e "$worktree/out"
     look 1
     expect_json "the task whose output went is as before" '.state == "passed"'
     expect "with its files" test -e "$worktree/added-nook-1"
-    # Another number shows that Nook has measured again since. It also does so after a change.
+    # Another number shows that nook has measured again since. It also does so after a change.
     echo "4200000000 enough" | write_whole "$NOOK_ROOM_FILE"
     nook task change 2 --priority urgent
     has_measured() { nook status --json | jq -e '.next.reason | contains("has 4.2 GB free")'; }
@@ -1391,7 +1391,7 @@ case_ssh() {
     ssh-keygen -q -t ed25519 -N "" -f "$there/host-key"
     # ssh and sshd close every other descriptor, and the daemon there belongs to the run.
     printf '#!/bin/sh\nexec %q "$@" 9>>%q\n' "$nook" "$run/alive" >"$there/.local/bin/nook"
-    # Nook also looks for itself where the one of the user can be, which must not answer. The shell
+    # nook also looks for itself where the one of the user can be, which must not answer. The shell
     # with which the user logs in runs this, and gives it a home and variables.
     cat >"$there/shell" <<EOF
 #!/bin/sh
@@ -1598,7 +1598,7 @@ correct() {
     commit="$(git -C "$worktree" rev-parse HEAD)"
 }
 
-# commits_again <count>: a person makes one more commit, which changes nothing. Waits until Nook knows
+# commits_again <count>: a person makes one more commit, which changes nothing. Waits until nook knows
 # of so many that are not pushed. So it has looked at the branch once more after whatever it did before.
 commits_again() {
     git -C "$worktree" commit --quiet --allow-empty --message "Say why"

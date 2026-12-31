@@ -68,10 +68,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          key: tools-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install cargo-nextest
-        run: cargo install "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+          # The job that builds the mutants takes it too, so it also holds cargo-mutants.
+          shared-key: tests-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --partition "slice:$PART/3"
 
@@ -89,9 +90,10 @@ jobs:
           TEST: ${{ needs.test.result }}
         run: test "$LINT $TEST" = "success success"
 
-  # Only every night, on main: it takes half an hour, and no pull request waits for it.
-  macos:
-    name: Check (macos-latest)
+  # Only every night, on main: GitHub runs at most five jobs with macOS at the same time, and no
+  # pull request waits for them.
+  macos-lint:
+    name: Lint and try end to end (macOS)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
@@ -108,8 +110,6 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
-      - name: Test with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh
       - name: Doctests with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --doc
       - name: Check the features from end to end
@@ -117,23 +117,40 @@ jobs:
       - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
-  # The mutation tests of a pull request. One job lists the mutants in the lines that it
-  # changes, up to 12 jobs share them, and two more run the tests on the unchanged code for
-  # all of these. The job "Mutants" judges the result. All of them run the code of the pull
-  # request, so they get no secrets.
-  list-mutants:
-    name: List mutants
-    # Also after a push to main, to keep the installed tools and the built dependencies in the
-    # cache of main, which the jobs of a pull request read. One that changes the version of a
-    # tool installs it in each job.
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+  macos-test:
+    name: Test (macOS, ${{ matrix.part }} of 4)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: tests-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test with an unwritable HOME
+        run: scripts/test-with-unwritable-home.sh --partition "slice:$PART/4"
+
+  # The mutation tests of a pull request, see scripts/mutants.py: one job puts all mutants into one
+  # build of the tests, some run each test without a mutant to see what it reaches, and then some try
+  # the mutants with these tests. The job "Mutants" judges the result. All of them run the code of the
+  # pull request, so they get no secrets.
+  build-mutants:
+    name: Build the mutants
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # To get what an earlier run of the pull request found.
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 15
     outputs:
-      shards: ${{ steps.shards.outputs.shards }}
+      # Whether there is something to try.
+      any: ${{ steps.build.outputs.any }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -143,145 +160,95 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Install cargo-mutants and cargo-nextest
-        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
-      - name: List the mutants
-        env:
-          # The colors would be in the file.
-          CARGO_TERM_COLOR: never
-        run: mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt
-      # With the settings of mutants.sh, which are not those of the other jobs.
-      - name: Build the dependencies for the cache of main
-        if: github.event_name == 'push'
-        run: scripts/mutants.sh 'HEAD^1' --skip-unchanged --list
-      # The newest run that left something. If there is none, all mutants are tried, and also if
-      # somebody runs the jobs again: a mutant can have been caught by chance.
-      - name: Get what an earlier run found
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.head_ref }}
-          FROM: ${{ github.event.pull_request.head.repo.full_name }}
-        run: bash scripts/mutants-ci.sh earlier before
-      - name: Choose the mutants to try
-        run: bash scripts/mutants-ci.sh keep mutants-list before
-      - name: Choose the number of shards
-        id: shards
-        run: bash scripts/mutants-ci.sh shards mutants-list/to-try.txt >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: mutants-list
-          path: mutants-list
-
-  # A test that fails on the unchanged code seems to catch every mutant. So "Mutants" passes
-  # only if this job did. The jobs that try the mutants do not wait for it.
-  test-unchanged:
-    name: Test the unchanged code (${{ matrix.part }} of 2)
-    needs: list-mutants
-    if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      matrix:
-        part: [1, 2]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          shared-key: tests-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
           save-if: false
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
-      - name: Test as for a mutant
-        env:
-          PART: ${{ matrix.part }}
-        run: scripts/mutants.sh 'HEAD^1' --only-unchanged --partition "slice:$PART/2"
+      - name: Build the tests with all mutants
+        id: build
+        run: scripts/mutants.py build 'HEAD^1'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mutants-build
+          path: mutants.out
+          # What is large in it is compressed already.
+          compression-level: 0
 
-  try-mutants:
-    name: Try mutants (${{ matrix.shard }})
-    needs: list-mutants
-    if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
+  # A test that fails without a mutant seems to catch every mutant. So "Mutants" passes only if
+  # these jobs did.
+  reach-mutants:
+    name: Test without a mutant (${{ matrix.part }} of 6)
+    needs: build-mutants
+    if: needs.build-mutants.outputs.any == 'true'
     runs-on: ubuntu-latest
-    # A pull request with 700 mutants takes about 45 minutes, and some runners are slower.
-    timeout-minutes: 90
+    timeout-minutes: 15
     strategy:
-      # The summary names the missed mutants of all shards.
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.list-mutants.outputs.shards) }}
+        part: [1, 2, 3, 4, 5, 6]
+    env:
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
-          save-if: false
-      - name: Install cargo-mutants and cargo-nextest
-        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - uses: actions/download-artifact@v7
         with:
-          name: mutants-list
-          path: ${{ runner.temp }}/mutants-list
-      - name: Try the mutants
-        env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bash scripts/mutants-ci.sh try 'HEAD^1' "$RUNNER_TEMP/mutants-list" "$SHARD"
-      - name: Name the test that noticed each mutant
-        if: ${{ !cancelled() }}
-        run: bash scripts/mutants-ci.sh caught-by mutants.out > mutants.out/caught-by.txt
+          name: mutants-build
+          path: mutants.out
+      - name: See what each test reaches
+        run: scripts/mutants.py reach "$PART/6"
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: mutants-shard-${{ matrix.shard }}
-          path: mutants.out/*.txt
+          name: mutants-reached-${{ matrix.part }}
+          path: mutants.out/reached-*.json
 
-  # Branch protection can require this job by its name. It has to run whatever happened
-  # to the others, because a required job that is skipped counts as passed. In the merge queue,
-  # it is skipped for that: it has passed for each pull request before that one gets in.
+  try-mutants:
+    name: Try mutants (${{ matrix.part }} of 6)
+    needs: reach-mutants
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # The summary names the missed mutants of all parts.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mutants-*
+          path: mutants.out
+          merge-multiple: true
+      - name: Try the mutants
+        run: scripts/mutants.py try "$PART/6"
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: mutants-tried-${{ matrix.part }}
+          path: mutants.out/tried-*.json
+
+  # Branch protection requires this job by its name. It has to run whatever happened to the
+  # others, because a required job that is skipped counts as passed. In the merge queue, it is
+  # skipped for that: it has passed for each pull request before that one gets in.
   mutants:
     name: Mutants
-    needs: [list-mutants, test-unchanged, try-mutants]
+    needs: [build-mutants, reach-mutants, try-mutants]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # This action puts each artifact into a directory with its name, but not if it
-      # downloads only one. So the list, which is alone if there are no mutants, has a step
-      # of its own, and the step for the shards always gets the list too.
-      - uses: actions/download-artifact@v7
-        if: needs.list-mutants.result == 'success'
-        with:
-          name: mutants-list
-          path: results/mutants-list
+      # What a job did not leave is missing in the result.
       - uses: actions/download-artifact@v7
         with:
           pattern: mutants-*
-          path: results
+          path: mutants.out
+          merge-multiple: true
       - name: Judge the result
         # Named, so that GitHub sets `pipefail` and `tee` does not hide a failure.
         shell: bash
-        env:
-          LISTED: ${{ needs.list-mutants.result }}
-          UNCHANGED: ${{ needs.test-unchanged.result }}
-          TRIED: ${{ needs.try-mutants.result }}
-        run: bash scripts/mutants-ci.sh report results "$LISTED" "$UNCHANGED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
-        # It only makes the next run shorter.
-        continue-on-error: true
-        with:
-          name: mutants-result
-          path: results/mutants-result
-          if-no-files-found: ignore
-          overwrite: true
+        run: scripts/mutants.py report | tee "$GITHUB_STEP_SUMMARY"
 
   msrv:
     name: MSRV
@@ -297,7 +264,7 @@ jobs:
         run: cargo check --workspace --all-targets --locked
 
   # Only after a merge and every night, because it runs most tests once more.
-  # The oldest Git that Nook supports, see docs/install.md, which Ubuntu 24.04 has. All tests
+  # The oldest Git that nook supports, see docs/install.md, which Ubuntu 24.04 has. All tests
   # of the crates that start Git, also only in a test, run here, so that nobody has to name a
   # new one. A test in crates/nook-core/tests/repository_config.rs finds a missing crate.
   oldest-git:
@@ -332,11 +299,11 @@ jobs:
           BASE: ${{ github.event_name == 'push' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
         run: bash formal/ci.sh "$BASE"
 
-  # Nobody waits for the nightly run, so its failure becomes an issue. Nook makes a task of it
+  # Nobody waits for the nightly run, so its failure becomes an issue. nook makes a task of it
   # only after a person agreed, because the author is no member of the repository.
   nightly-failure:
     name: Report a nightly failure
-    needs: [lint, test, macos, msrv, oldest-git]
+    needs: [lint, test, macos-lint, macos-test, msrv, oldest-git]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:

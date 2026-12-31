@@ -8,24 +8,16 @@ use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 20] = [
+const ONLY_IN_CI: [&str; 13] = [
     // Starts a daemon for each case, and would slow down every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
-    // The gate "test" in three parts at the same time. The nightly run on macOS has it whole.
-    "cargo install \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
-    "scripts/test-with-unwritable-home.sh --partition \"slice:$PART/3\"",
     "test \"$LINT $TEST\" = \"success success\"",
     // The mutation tests, which are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
-    "mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt",
-    "bash scripts/mutants-ci.sh earlier before",
-    "bash scripts/mutants-ci.sh keep mutants-list before",
-    "bash scripts/mutants-ci.sh shards mutants-list/to-try.txt >> \"$GITHUB_OUTPUT\"",
-    "scripts/mutants.sh 'HEAD^1' --skip-unchanged --list",
-    "scripts/mutants.sh 'HEAD^1' --only-unchanged --partition \"slice:$PART/2\"",
-    "bash scripts/mutants-ci.sh try 'HEAD^1' \"$RUNNER_TEMP/mutants-list\" \"$SHARD\"",
-    "bash scripts/mutants-ci.sh caught-by mutants.out > mutants.out/caught-by.txt",
-    "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$UNCHANGED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
+    "scripts/mutants.py build 'HEAD^1'",
+    "scripts/mutants.py reach \"$PART/6\"",
+    "scripts/mutants.py try \"$PART/6\"",
+    "scripts/mutants.py report | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
@@ -103,6 +95,12 @@ fn the_gates_are_the_commands_of_ci() {
                 .trim_start_matches("- ")
                 .strip_prefix("run: ")
         })
+        // CI runs the parts of a gate at the same time.
+        .map(|command| {
+            command
+                .split_once(" --partition ")
+                .map_or(command, |it| it.0)
+        })
         .collect();
     let config = config();
     let mut expected: Vec<&str> = config
@@ -112,7 +110,7 @@ fn the_gates_are_the_commands_of_ci() {
         .chain(ONLY_IN_CI)
         .collect();
     in_ci.sort_unstable();
-    // The jobs for Linux and macOS run the same commands.
+    // Some jobs run the same commands.
     in_ci.dedup();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
@@ -162,19 +160,17 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
 #[test]
 fn the_mutation_tests_leave_out_only_what_is_decided() {
     let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
-    let script = read(Path::new("scripts/mutants.sh"));
-    let words: Vec<_> = script.split_whitespace().collect();
-    let left_out = words.windows(2).filter(|pair| pair[0] == "--exclude");
-    let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
-    assert_ne!(left_out.len(), 0, "the script leaves out nothing");
-    assert!(!script.contains("--exclude="), "{script}");
+    let script = read(Path::new("scripts/mutants.py"));
+    let list = |name: &str| -> Vec<&str> {
+        let (_, list) = script
+            .split_once(&format!("\n{name} = [\n"))
+            .expect("the list is there");
+        let (list, _) = list.split_once("\n]").expect("the list ends");
+        let paths = list.lines().map(|line| line.trim().trim_end_matches(','));
+        paths.map(|path| path.trim_matches('"')).collect()
+    };
     // What decides about a task, a process, a file, or a request is tried.
-    let shown = script
-        .split_once("\nshown=(\n")
-        .expect("the list is there")
-        .1;
-    let shown = shown.split_once("\n)").expect("the list ends").0;
-    for path in shown.lines().map(|line| line.trim().trim_matches('\'')) {
+    for path in list("SHOWN") {
         let name = path.trim_end_matches("/**");
         assert!(root().join(name).exists(), "{path}");
         assert!(!name.ends_with("/src"), "{path} is too wide");
@@ -190,10 +186,8 @@ fn the_mutation_tests_leave_out_only_what_is_decided() {
         ];
         assert!(!decides.iter().any(|word| name.contains(word)), "{path}");
     }
-    for file in left_out
-        .into_iter()
-        .filter(|file| file.starts_with("crates"))
-    {
+    for file in list("ONLY_MACOS") {
+        let file = Path::new(file);
         assert!(root().join(file).is_file(), "{}", file.display());
         // `system/left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");

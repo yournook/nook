@@ -11,7 +11,7 @@ fn temp_home_path_is_at_most_40_bytes() {
     assert!(length <= 40, "{length} bytes: {}", home.path().display());
 }
 
-/// `scripts/mutants.sh` finds what killed tests left in the directory that it names.
+/// `scripts/mutants.py` finds what killed tests left in the directory that it names.
 #[test]
 fn temp_home_is_in_the_directory_that_nook_test_tmp_names() {
     if let Some(parent) = std::env::var_os("NOOK_TEST_TMP_INNER") {

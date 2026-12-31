@@ -1,7 +1,7 @@
 //! Room on a machine with macOS.
 //!
 //! The mutation tests of CI run on Linux, which does not compile this file, so
-//! `scripts/mutants.sh` leaves it out there. Its tests run on macOS.
+//! `scripts/mutants.py` leaves it out there. Its tests run on macOS.
 
 use std::path::Path;
 use std::process::Command;

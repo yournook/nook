@@ -37,7 +37,7 @@ pub struct TempHome {
 
 impl TempHome {
     /// Creates a directory under `/tmp`, or under the directory that the variable
-    /// `NOOK_TEST_TMP` names. `scripts/mutants.sh` sets it, to find and delete what
+    /// `NOOK_TEST_TMP` names. `scripts/mutants.py` sets it, to find and delete what
     /// the tests that it killed have left.
     ///
     /// # Panics

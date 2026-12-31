@@ -1,15 +1,16 @@
 //! The gate for mutation testing that `nook init` writes as a comment for a Rust
-//! project, and the scripts with which CI tests this repository, with the real
+//! project, and the script that runs the mutation tests of this repository, with the real
 //! `cargo mutants`.
 //!
-//! The tests are ignored unless they are asked for, because they need `cargo-mutants`,
-//! and the scripts also `cargo-nextest`. CI installs a pinned version of both.
+//! The tests are ignored unless they are asked for, because they need `cargo-mutants`. CI installs a
+//! pinned version of it.
 
 #[path = "common/cargo.rs"]
 mod cargo;
 mod common;
 
 use std::env;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::process::Output;
@@ -90,23 +91,10 @@ fn a_function_without_a_test_needs_review_and_one_with_a_test_passes() {
     }
 }
 
-/// The packages whose tests `scripts/mutants.sh` runs.
-const PACKAGES: [&str; 10] = [
-    "nook-agent",
-    "nook-cli",
-    "nook-client",
-    "nook-core",
-    "nook-presets",
-    "nook-protocol",
-    "nook-shell",
-    "nook-test-reader",
-    "nook-test-support",
-    "nook-tui",
-];
-
-/// What a change adds to nook-core. Only a test in nook-cli notices a wrong `triple`, and
-/// none a wrong `forgotten`.
+/// What a change adds to nook-core. `forgotten` is what no test notices.
 const CORE: &str = "\
+pub mod other;
+
 pub fn double(x: i32) -> i32 {
     x * 2
 }
@@ -119,318 +107,247 @@ pub fn forgotten(x: i32) -> bool {
     x > 7
 }
 
+pub fn small(all: &[i32]) -> impl Iterator<Item = i32> {
+    all.iter().copied().filter(|x| *x < 3)
+}
+
+pub struct Opaque(i32);
+
+pub fn opaque() -> Opaque {
+    Opaque(4)
+}
+
+pub const fn four() -> bool {
+    2 > 1
+}
+
+#[cfg(target_os = \"none\")]
+pub fn elsewhere() -> bool {
+    true
+}
+
 #[test]
 fn doubles() {
     assert_eq!(double(3), 6);
+    assert!(four());
+    assert_eq!(opaque().0, 4);
+}
+
+#[test]
+fn keeps_the_small() {
+    assert_eq!(small(&[1, 2, 3, 4]).collect::<Vec<_>>(), [1, 2]);
 }
 ";
-const CLI: &str = "\
+
+/// A second file, whose lines move once those of the mutants are in it.
+const OTHER: &str = "\
+pub fn is_one(x: i32) -> bool {
+    x == 1
+}
+
+#[test]
+fn knows_one() {
+    assert!(is_one(1) && !is_one(0));
+}
+";
+
+/// A program that only runs `triple`, and its test, which starts it as nook starts its daemon: with
+/// no environment and in a group of its own.
+const CLI: &str = "fn main() {\n    println!(\"{}\", nook_core::triple(2));\n}\n";
+const CLI_TEST: &str = "\
+use std::os::unix::process::CommandExt as _;
+
 #[test]
 fn triples() {
-    assert_eq!(nook_core::triple(2), 6);
+    let mut program = std::process::Command::new(env!(\"CARGO_BIN_EXE_nook\"));
+    let output = program.env_clear().process_group(0).output().unwrap();
+    assert_eq!(output.stdout, b\"6\\n\");
 }
 ";
 
-/// The lists of cargo-mutants that each shard uploads.
-const LISTS: [&str; 4] = ["caught.txt", "missed.txt", "timeout.txt", "unviable.txt"];
-
-/// A workspace with small packages that have the names of those in this repository. The
-/// branch `change` is checked out and adds [`CORE`] and [`CLI`] to `main`.
+/// A workspace with two small packages that have the names of those in this repository. The branch
+/// `change` is checked out and adds the code above to `main`.
 fn small_workspace(home: &TempHome) -> TestRepo {
     let repo = TestRepo::init(home.path().join("repo"));
-    repo.write(
-        "Cargo.toml",
-        "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n",
-    );
-    repo.write(".gitignore", "target\nmutants.out*\nCargo.lock\n");
-    for package in PACKAGES {
-        let mut manifest =
-            format!("[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n");
-        if package == "nook-cli" {
-            manifest.push_str("[dependencies]\nnook-core = { path = \"../nook-core\" }\n");
-        }
+    let workspace = "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n\
+         [workspace.lints.rust]\nunsafe_code = \"deny\"\n";
+    repo.write("Cargo.toml", workspace);
+    repo.write(".gitignore", "target\nmutants.out\n");
+    for (package, more) in [
+        ("nook-core", ""),
+        (
+            "nook-cli",
+            "[[bin]]\nname = \"nook\"\npath = \"src/main.rs\"\n\
+             [dependencies]\nnook-core = { path = \"../nook-core\" }\n",
+        ),
+    ] {
+        let manifest = format!(
+            "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\
+             [lints]\nworkspace = true\n{more}"
+        );
         repo.write(format!("crates/{package}/Cargo.toml"), manifest);
-        repo.write(format!("crates/{package}/src/lib.rs"), "");
     }
+    let lock = "version = 4\n\n\
+         [[package]]\nname = \"nook-cli\"\nversion = \"0.1.0\"\n\
+         dependencies = [\n \"nook-core\",\n]\n\n\
+         [[package]]\nname = \"nook-core\"\nversion = \"0.1.0\"\n";
+    repo.write("Cargo.lock", lock);
+    repo.write("crates/nook-core/src/lib.rs", "");
+    repo.write("crates/nook-cli/src/main.rs", "fn main() {}\n");
     repo.commit("initial commit");
     repo.git(&["checkout", "-q", "-b", "change"]);
     repo.write("crates/nook-core/src/lib.rs", CORE);
-    repo.write("crates/nook-cli/src/lib.rs", CLI);
+    repo.write("crates/nook-core/src/other.rs", OTHER);
+    repo.write("crates/nook-cli/src/main.rs", CLI);
+    repo.write("crates/nook-cli/tests/program.rs", CLI_TEST);
     repo.commit("a change");
     repo
 }
 
-/// Runs a script of this repository in `repo`, with the Cargo of this machine.
-fn run_script(home: &TempHome, repo: &TestRepo, name: &str, arguments: &[&str]) -> Output {
+/// Runs `scripts/mutants.py` in `repo`, with the Cargo of this machine.
+fn try_mutants(home: &TempHome, repo: &TestRepo) -> Output {
     let real_home = env::home_dir().expect("there is a home directory");
     let directory = |name: &str, default: &str| {
         env::var_os(name).map_or_else(|| real_home.join(default), Into::into)
     };
-    let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
-    home.command("bash")
-        .arg(scripts.join(name))
-        .args(arguments)
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/mutants.py");
+    home.command(script)
+        .args(["main", "--jobs", "2"])
         .env("CARGO_HOME", directory("CARGO_HOME", ".cargo"))
         .env("RUSTUP_HOME", directory("RUSTUP_HOME", ".rustup"))
-        .env("CARGO_TERM_COLOR", "never")
         .env("NOOK_TEST_TMP", home.path())
-        // One after the other, so that the test that starts first is also the first to fail.
-        .env("NEXTEST_TEST_THREADS", "1")
+        .env("PYTHONDONTWRITEBYTECODE", "1")
         .current_dir(repo.path())
         .output()
         .expect("the script should run")
 }
 
-/// What the jobs of CI did for a change.
-struct Ci {
-    /// The mutants that the first job listed.
-    listed: Vec<String>,
-    /// The mutants that each shard tried.
-    tried: Vec<Vec<String>>,
-    /// The job "Mutants".
-    report: Output,
-}
-
-/// Does what the jobs of CI do for the change since `base`, after what an earlier run left.
-fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
-    let results = home.path().join("results");
-    let before = home.path().join("before");
-    if results.exists() {
-        fs::rename(results.join("mutants-result"), &before).expect("the run left something");
-        fs::remove_dir_all(&results).expect("the directory should be deleted");
-    }
-    let list = results.join("mutants-list/mutants.txt");
-    let listed = run_script(home, repo, "mutants.sh", &[base, "--list"]);
-    assert!(listed.status.success(), "{}", stderr_of(&listed));
-    fs::create_dir_all(results.join("mutants-list")).expect("the directory should be created");
-    fs::write(&list, &listed.stdout).expect("the list should be written");
-
-    let now = results.join("mutants-list");
-    let now = now.to_str().expect("the path is UTF-8");
-    if before.exists() {
-        // A run for a pull request has the merge of its head checked out.
-        let head = repo.git(&["rev-parse", "HEAD~2"]);
-        fs::write(before.join("head.txt"), head).expect("the head should be written");
-    }
-    let before = before.to_str().expect("the path is UTF-8");
-    let keeps = run_script(home, repo, "mutants-ci.sh", &["keep", now, before]);
-    assert!(keeps.status.success(), "{}", stderr_of(&keeps));
-    let list = &format!("{now}/to-try.txt");
-    let output = stdout_of(&run_script(home, repo, "mutants-ci.sh", &["shards", list]));
-    let shards = output.strip_prefix("shards=").expect("it is the output");
-    let shards: Vec<usize> = serde_json::from_str(shards).expect("the shards are JSON");
-    let mut result = if shards.is_empty() {
-        "skipped"
-    } else {
-        "success"
-    };
-    let unchanged = if shards.is_empty() {
-        "skipped"
-    } else {
-        let run = run_script(home, repo, "mutants.sh", &[base, "--only-unchanged"]);
-        if run.status.success() {
-            "success"
-        } else {
-            // Any other code than that of a failed test is a fault of the script.
-            let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
-            assert_eq!(run.status.code(), Some(100), "{shown}");
-            "failure"
-        }
-    };
-    let mut tried = Vec::new();
-    for shard in &shards {
-        let number = format!("{shard}/{}", shards.len());
-        let run = run_script(home, repo, "mutants-ci.sh", &["try", base, now, &number]);
-        if !run.status.success() {
-            // Any other code than that of a missed mutant is a fault of the script.
-            let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
-            assert_eq!(run.status.code(), Some(2), "{shown}");
-            result = "failure";
-        }
-        let artifact = results.join(format!("mutants-shard-{shard}"));
-        fs::create_dir(&artifact).expect("the directory should be created");
-        let mut mutants = Vec::new();
-        for name in LISTS {
-            let text = fs::read_to_string(repo.path().join("mutants.out").join(name))
-                .expect("cargo-mutants wrote the list");
-            mutants.extend(text.lines().map(str::to_owned));
-            fs::write(artifact.join(name), text).expect("the list should be written");
-        }
-        tried.push(mutants);
-    }
-    let results = results.to_str().expect("the path is UTF-8");
-    Ci {
-        listed: stdout_of(&listed).lines().map(str::to_owned).collect(),
-        tried,
-        report: run_script(
-            home,
-            repo,
-            "mutants-ci.sh",
-            &["report", results, "success", unchanged, result],
-        ),
-    }
-}
-
 #[test]
-#[ignore = "needs cargo-mutants and cargo-nextest"]
-fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices() {
+#[ignore = "needs cargo-mutants: cargo install cargo-mutants --locked"]
+fn one_build_tells_which_mutants_the_tests_notice() {
     let home = TempHome::new();
     let repo = small_workspace(&home);
 
-    let ci = run_ci(&home, &repo, "main");
+    let output = try_mutants(&home, &repo);
 
-    let report = stdout_of(&ci.report);
-    assert!(ci.tried.len() > 1, "{:#?}", ci.listed);
-    for mutants in &ci.tried {
-        assert_ne!(mutants.len(), 0, "{:#?}", ci.tried);
+    let shown = format!("{}{}", stdout_of(&output), stderr_of(&output));
+    assert_eq!(output.status.code(), Some(1), "{shown}");
+    let lines = |start: &str| -> Vec<&str> {
+        let lines = shown.lines();
+        lines.filter(|line| line.starts_with(start)).collect()
+    };
+    let caught = lines("caught ").join("\n");
+    // The last one is only noticed by the test of another package, in a process that it starts.
+    for name in ["double", "small", "is_one", "triple"] {
+        assert!(caught.contains(name), "{name}: {shown}");
     }
-    let mut listed = ci.listed;
-    let mut tried = ci.tried.concat();
-    listed.sort();
-    tried.sort();
-    assert_eq!(tried, listed);
-
-    assert_eq!(ci.report.status.code(), Some(1), "{report}");
-    let named: Vec<&str> = report
+    let missed = lines("- `");
+    let (forgotten, others): (Vec<&str>, Vec<&str>) = missed
+        .into_iter()
+        .partition(|line| line.contains("forgotten"));
+    assert_ne!(forgotten.len(), 0, "{shown}");
+    for (name, why) in [
+        ("four", "the function is const"),
+        ("elsewhere", "this system does not compile it"),
+    ] {
+        let mut of = others.iter().filter(|line| line.contains(name));
+        assert!(of.next().is_some_and(|line| line.ends_with(why)), "{shown}");
+    }
+    let table = shown
         .lines()
-        .filter_map(|line| line.strip_prefix("- `")?.strip_suffix('`'))
-        .collect();
-    let forgotten: Vec<&str> = listed
-        .iter()
-        .map(String::as_str)
-        .filter(|mutant| mutant.contains("forgotten"))
-        .collect();
-    assert_ne!(forgotten.len(), 0, "{listed:#?}");
-    assert_eq!(named, forgotten, "{report}");
-    for mutant in named {
-        assert!(
-            mutant.starts_with("crates/nook-core/src/lib.rs:10:")
-                || mutant.starts_with("crates/nook-core/src/lib.rs:9:"),
-            "{mutant}"
-        );
-    }
+        .find(|line| line.starts_with("| ") && line.contains('1'));
+    let table: Vec<_> = table.expect("there is a table").split(" | ").collect();
+    let [_, _, missed_count, unviable, left_out, _] = table[..] else {
+        panic!("{shown}");
+    };
+    assert_eq!(missed_count, forgotten.len().to_string(), "{shown}");
+    assert_eq!(unviable, "1", "`Opaque` has no `Default`: {shown}");
+    assert_eq!(left_out, others.len().to_string(), "{shown}");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
 
-    let output = repo.path().join("mutants.out");
-    let output = output.to_str().expect("the path is UTF-8");
-    let by = stdout_of(&run_script(
-        &home,
-        &repo,
-        "mutants-ci.sh",
-        &["caught-by", output],
-    ));
-    let by: Vec<_> = by
-        .lines()
-        .filter_map(|line| line.split_once('\t'))
-        .collect();
-    assert_ne!(by.len(), 0);
-    for (test, mutant) in by {
-        let expected = if mutant.contains("triple") {
-            "nook-cli triples"
-        } else {
-            "nook-core doubles"
-        };
-        assert_eq!(test, expected, "{mutant}");
-    }
-
-    // Only a test is added, so nothing else is tried again.
+    // The next run builds only what has changed since.
     repo.write(
         "crates/nook-cli/tests/forgotten.rs",
         "#[test]\nfn is_above_7() {\n    \
-         assert_eq!([7, 8].map(nook_core::forgotten), [false, true]);\n}\n",
+         assert_eq!([6, 7, 8].map(nook_core::forgotten), [false, false, true]);\n}\n",
     );
-    repo.commit("a test");
-    let ci = run_ci(&home, &repo, "main");
-    let report = stdout_of(&ci.report);
-    assert!(ci.report.status.success(), "{report}");
-    let mut tried = ci.tried.concat();
-    tried.sort();
-    assert_eq!(tried, forgotten, "{report}");
-    assert!(
-        report.contains("were noticed in an earlier run"),
-        "{report}"
-    );
+    let output = try_mutants(&home, &repo);
+    let shown = format!("{}{}", stdout_of(&output), stderr_of(&output));
+    assert!(output.status.success(), "{shown}");
 }
 
-/// Every test notices every mutant, so the one that starts first catches it.
-#[test]
-#[ignore = "needs cargo-mutants and cargo-nextest"]
-fn the_tests_in_the_file_of_a_mutant_run_before_all_others() {
-    let home = TempHome::new();
-    let repo = small_workspace(&home);
-    repo.write(
-        "crates/nook-core/src/lib.rs",
-        "pub mod first;\npub mod last;\n",
-    );
-    for (module, number) in [("first", 1), ("last", 2)] {
-        let code = format!(
-            "pub fn is_{number}(x: i32) -> bool {{\n    x == {number}\n}}\n\n\
-             #[test]\nfn notices() {{\n    \
-             assert!(crate::first::is_1(1) && !crate::first::is_1(0));\n    \
-             assert!(crate::last::is_2(2) && !crate::last::is_2(0));\n}}\n"
-        );
-        repo.write(format!("crates/nook-core/src/{module}.rs"), code);
+/// Code in which few tests get to each place.
+const PLACES: &str = "\
+pub fn place(x: Option<i32>, loud: bool) -> i32 {
+    let Some(x) = x else {
+        return 0;
+    };
+    if x > 100 && x < 200 {
+        return 1;
     }
-    repo.write("crates/nook-cli/src/lib.rs", "");
-    repo.commit("two modules");
-
-    let run = run_script(&home, &repo, "mutants.sh", &["main", "--in-place"]);
-    let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
-    assert!(run.status.success(), "{shown}");
-
-    let output = repo.path().join("mutants.out");
-    let output = output.to_str().expect("the path is UTF-8");
-    let arguments = ["caught-by", output];
-    let by = stdout_of(&run_script(&home, &repo, "mutants-ci.sh", &arguments));
-    assert_eq!(by.lines().count(), 6, "{by}{shown}");
-    for line in by.lines() {
-        let (test, mutant) = line.split_once('\t').expect("a test and a mutant");
-        let module = if mutant.contains("/first.rs:") {
-            "first"
-        } else {
-            "last"
-        };
-        assert_eq!(test, format!("nook-core {module}::notices"), "{mutant}");
+    match x {
+        7 => 2,
+        n if n > 50 => 3,
+        _ if !loud => 4,
+        _ => 5,
     }
 }
 
-/// The test is in a package without a mutant, and seems to catch the mutants of the other one.
-#[test]
-#[ignore = "needs cargo-mutants and cargo-nextest"]
-fn the_report_fails_if_a_test_of_any_package_fails_on_the_unchanged_code() {
-    let home = TempHome::new();
-    let repo = small_workspace(&home);
-    repo.write(
-        "crates/nook-tui/src/lib.rs",
-        "#[test]\nfn fails() {\n    panic!(\"it fails\");\n}\n",
-    );
-    repo.commit("a test that fails");
-
-    let ci = run_ci(&home, &repo, "main");
-
-    let report = stdout_of(&ci.report);
-    assert_eq!(ci.report.status.code(), Some(1), "{report}");
-    assert!(
-        report.contains("The tests did not pass on the unchanged code"),
-        "{report}"
-    );
-    // Without the job for the unchanged code, nobody would know.
-    assert!(!report.contains("### Missed"), "{report}");
+pub fn turned(x: i32) -> i32 {
+    let turned = !x;
+    turned
 }
 
 #[test]
-#[ignore = "needs cargo-mutants and cargo-nextest"]
-fn a_change_of_documentation_passes_without_a_shard() {
+fn gets_there() {
+    assert_eq!(turned(4), -5);
+}
+";
+
+#[test]
+#[ignore = "needs cargo-mutants: cargo install cargo-mutants --locked"]
+fn a_mutant_is_tried_only_with_the_tests_that_get_to_its_place() {
     let home = TempHome::new();
     let repo = small_workspace(&home);
-    let base = repo.head();
-    repo.write("README.md", "# Documentation\n");
-    repo.commit("a change of documentation");
+    let mut code = PLACES.to_owned();
+    for (name, x, loud, result) in [
+        ("nothing", "None", true, 0),
+        ("large", "Some(150)", true, 1),
+        ("seven", "Some(7)", true, 2),
+        ("sixty", "Some(60)", true, 3),
+        ("quiet", "Some(1)", false, 4),
+        ("loud", "Some(1)", true, 5),
+    ] {
+        let checks = format!("assert_eq!(place({x}, {loud}), {result});");
+        writeln!(code, "#[test]\nfn {name}() {{\n    {checks}\n}}").expect("a text takes it");
+    }
+    repo.write("crates/nook-core/src/lib.rs", code);
+    repo.write("crates/nook-cli/src/main.rs", "fn main() {}\n");
+    repo.write("crates/nook-cli/tests/program.rs", "");
 
-    let ci = run_ci(&home, &repo, &base);
+    let output = try_mutants(&home, &repo);
 
-    assert_eq!(ci.listed, [""; 0]);
-    assert_eq!(ci.tried.len(), 0);
-    let report = stdout_of(&ci.report);
-    assert!(ci.report.status.success(), "{report}");
-    assert!(report.contains("The change has no mutants."), "{report}");
+    let shown = format!("{}{}", stdout_of(&output), stderr_of(&output));
+    // A number of tests for each mutant, such as in "caught NAME: TEST (2 of 5 tests, 0.1 s)".
+    let tests_of = |mutant: &str| -> Vec<&str> {
+        let lines = shown.lines().filter(|line| line.contains(mutant));
+        let ends = lines.filter_map(|line| line.rsplit_once(" of ")?.1.split_once(" tests, "));
+        ends.map(|(count, _)| count).collect()
+    };
+    for (mutant, count) in [
+        (":2:5: replace place -> i32 with 1", "6"),
+        ("5:10: replace > with <", "5"),
+        ("5:16: replace && with ||", "5"),
+        ("5:21: replace < with ==", "1"),
+        ("delete match arm 7 in place", "1"),
+        ("replace match guard n > 50 with true", "3"),
+        ("replace match guard !loud with false", "2"),
+        ("delete ! in place", "2"),
+        // `false | !x` does not compile for a number, so there it is any test of the function.
+        ("delete ! in turned", "1"),
+    ] {
+        assert_eq!(tests_of(mutant), [count], "{mutant}: {shown}");
+    }
+    assert!(shown.contains(", 1 functions are one place"), "{shown}");
+    assert!(!shown.contains("Failed without a mutant"), "{shown}");
 }

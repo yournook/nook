@@ -81,7 +81,7 @@ impl FakeCli {
         let start = match cli {
             Cli::ClaudeCode => format!("exec {} claude", quote(fakes())),
             Cli::Codex => format!("exec {} codex", quote(fakes())),
-            // `scripts/mutants.sh` limits the memory, and `node` reserves more than that when
+            // `scripts/mutants.py` limits the memory, and `node` reserves more than that when
             // it starts.
             Cli::OpenCode => format!(
                 "ulimit -S -v unlimited 2>/dev/null\nexec {} {}",

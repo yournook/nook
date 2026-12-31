@@ -118,9 +118,9 @@ Every night, CI runs all tests on `main`, also on macOS and with the oldest Git,
 
 ## The mutation tests
 
-For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of the packages that make up `nook` have to notice it. No gate does this, because it would slow down every task on your machine.
+For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of all packages have to notice it. No gate does this, because it would slow down every task on your machine.
 
-The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried, or if the tests did not pass on the unchanged code. It passes if the change has no mutants, as one of the documentation alone.
+The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed or was not tried, or if a test did not pass without a mutant. It passes if the change has no mutants, as one of the documentation alone.
 
 If a mutant was missed, a test is not always what is missing. Let the agent ask for each one, in this order:
 
@@ -132,28 +132,30 @@ Nothing in the workflow leaves out a mutant that no test can notice, or whose te
 
 These are left out on purpose:
 
-- **Code that only shows something,** such as `nook-tui` and the texts of `nook status`. Its golden files are compared instead. `scripts/mutants.sh` names these files, and every other file is tried, also a new one.
+- **Code that only shows something,** such as `nook-tui` and the texts of `nook status`. Its golden files are compared instead. `scripts/mutants.py` names these files, and every other file is tried, also a new one.
 - **Another text, no text, another sum, and a field that is left out.** Of 54,106 mutants that the pull requests of Phase 4 tried, these were missed again and again and never showed a fault. So a limit, such as a number of retries or a size, needs a test right at the limit.
-- **What cannot be tried.** The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `system/left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
+- **What cannot be tried.** The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `system/left/macos.rs`, which `scripts/mutants.py` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen. The third is a mutant in a `const fn`, which the compiler runs, and in a few functions that return `impl Trait`. The summary lists them under "Left out".
 
-If you add a test for a missed mutant, the next run is short. A mutant that was noticed in an earlier run of the pull request is not tried again if lines were added to files with tests since, and nothing else has changed. These are the files in a directory `tests` and those with the name `tests.rs`. All mutants are tried after any other change, such as a line of a test that is changed or deleted, a test in a file with other code, or a merge of `main`, and also if you run all jobs again. So do not add a line to a test that makes it notice less, because the short run does not show that.
+`scripts/mutants.py` does this in three steps, and each step has its jobs in CI:
 
-Up to 12 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs), and `caught-by.txt` in its artifact names the test that noticed each mutant. A test that has nothing to do with the mutant failed by chance, and then perhaps no test notices the mutant. Two more jobs, "Test the unchanged code", run the tests once without a mutant, in the same way as for each mutant. A test that fails there would seem to notice every mutant, so "Mutants" then fails too, whatever the others found. Look in the logs of these jobs for the test. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
+1. **Build.** All mutants go into one build of the tests. Each one is an arm of a `match` in its function, and a number that a test gets when it starts says which one is on. So the code is built once, and not once for each mutant. [`cargo-mutants`](https://mutants.rs) only lists the mutants. Those that do not compile are left out and counted as "Unviable".
+2. **Reach.** Each test runs once without a mutant and notes which places with mutants it gets to. A place is a function, or the statements, the arm of a `match`, or the part of a condition in it that has the mutant. A test that fails here would seem to notice every mutant, so "Mutants" fails then, whatever the others found. The log of the job "Test without a mutant" has its output.
+3. **Try.** Each mutant runs with the tests that get to its place: first those of its own module and the ones outside with the name of a module around it, then those that noticed another mutant of the file, and then the fastest ones in turn with those that get to the most of the file, until they have taken four minutes together, and longer while the job has not. The first test that fails has noticed it, and the log of "Try mutants" names it. If that test has nothing to do with the mutant, it failed by chance, and then perhaps no test notices the mutant. A test that takes 20 seconds and 10 times longer than without a mutant is stopped, and has noticed the mutant too.
 
 To run them on your own machine:
 
-1. Install the tools, in the versions that `CARGO_MUTANTS_VERSION` and `CARGO_NEXTEST_VERSION` name in [ci.yml](../.github/workflows/ci.yml).
+1. Install the tool, in the version that `CARGO_MUTANTS_VERSION` names in [ci.yml](../.github/workflows/ci.yml).
 
    ```sh
-   cargo install cargo-mutants@<version> cargo-nextest@<version> --locked
+   cargo install cargo-mutants@<version> --locked
    ```
 
 2. Run the script on the branch, with the branch that it started from.
 
    ```sh
-   scripts/mutants.sh main --jobs 2
+   scripts/mutants.py main --jobs 4
    ```
 
-On your own machine, the script itself first runs the tests of the packages with mutants on the unchanged code. It also tries what you have not committed, but a new file only after `git add`. The lists are in `mutants.out`. Other arguments go to `cargo mutants`, such as `--list`, which only prints the mutants. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.
+It works in a copy of the code, in `target/mutants`, so you can go on working. It also tries what you have not committed, but a new file only after `git add`. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.
 
 A test that fails now and then costs a run of CI later. `scripts/new-tests.sh main` runs only the tests that are new on the branch, three times each.

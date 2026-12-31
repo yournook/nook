@@ -1,7 +1,9 @@
 use std::fs;
+use std::time::Duration;
 
 use nook_protocol::event::{Event, Unused};
 use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
+use tokio::time::{advance, pause, resume};
 
 use crate::records::task::TaskState;
 use crate::service::scheduler::fixture::{App, DO_NOTHING, until};
@@ -156,4 +158,76 @@ async fn a_filter_that_hangs_while_a_worktree_is_made_holds_up_only_its_own_task
     let retried = app.scheduler.retry(app.project.clone(), id, None, None);
     retried.await.unwrap();
     assert!(app.end(id).await.worktree.join("code").exists());
+}
+
+/// nook cannot do the rest of a worktree, but one in which only a hook failed has everything.
+#[tokio::test]
+async fn a_worktree_stays_after_a_hook_that_fails_and_not_after_a_filter_that_fails() {
+    let app = App::new(DO_NOTHING);
+    app.repo.write(".gitattributes", "code filter=strict\n");
+    app.repo.write("code", "x\n").commit("a filter");
+    let filter = |key: &str, value: &str| {
+        let key = format!("filter.strict.{key}");
+        app.repo.git(&["config", &key, value]);
+    };
+    filter("required", "true");
+    filter("clean", "cat");
+    filter("smudge", "false");
+    let hooks = app.repo.path().join(".git/hooks");
+    fs::create_dir_all(&hooks).unwrap();
+    let fails = "#!/bin/sh\necho 'the hook fails' >&2\nexit 1\n";
+    write_executable(&hooks.join("post-checkout"), fails);
+    let again = async |id| {
+        let retried = app.scheduler.retry(app.project.clone(), id, None, None);
+        retried.await.unwrap();
+        app.end(id).await
+    };
+
+    let task = app.run("a prompt").await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "smudge filter strict failed";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    assert!(!task.worktree.exists());
+    let branch = ["for-each-ref", &format!("refs/heads/{}", task.branch)];
+    assert_eq!(app.repo.git(&branch), "");
+
+    filter("smudge", "cat");
+    let task = again(task.id).await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(task.reason.contains("the hook fails"), "{}", task.reason);
+    let code = fs::read_to_string(task.worktree.join("code")).unwrap();
+    assert_eq!(code, "x\n");
+
+    // It changes nothing.
+    let task = again(task.id).await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+}
+
+/// Until there is a branch, no other task can change the repository.
+#[tokio::test]
+async fn a_hook_that_hangs_before_there_is_a_branch_is_stopped_after_a_minute() {
+    let app = App::new(DO_NOTHING);
+    let [hangs, hung] = ["hangs", "hung"].map(|name| app.home.path().join(name));
+    let hooks = app.repo.path().join(".git/hooks");
+    fs::create_dir_all(&hooks).unwrap();
+    let script = format!(
+        "#!/bin/sh\ntest \"$1\" = prepared && grep -q refs/heads/nook/ && mv {hangs:?} {hung:?} \
+         && exec {}\nexit 0\n",
+        run_until_stopped()
+    );
+    write_executable(&hooks.join("reference-transaction"), &script);
+    fs::write(&hangs, "").unwrap();
+    let id = app.request().await;
+    until("the hook hangs", || hung.exists()).await;
+
+    pause();
+    advance(Duration::from_secs(61)).await;
+    resume();
+
+    let task = app.end(id).await;
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "Git did not make the worktree in 1m, so nook stopped it";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    // There is no branch that a person would have to delete.
+    assert!(!task.reason.contains("still there"), "{}", task.reason);
 }

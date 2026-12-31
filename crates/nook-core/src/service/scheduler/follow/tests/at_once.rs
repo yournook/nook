@@ -135,6 +135,35 @@ async fn an_older_answer_that_arrives_while_the_log_is_read_changes_nothing() {
     assert_eq!(fixture.problems(), [CI_FAILED]);
 }
 
+/// The log of the first task is on its way then, and that of the second one would be next.
+#[tokio::test]
+async fn tasks_that_are_dropped_while_a_log_is_read_stay_as_they_are_and_need_no_other_log() {
+    let fixture = Fixture::with_two().await;
+    for number in [1, 2] {
+        fixture.push(id(number)).await;
+        fixture.github.set_checks(number, FAILED);
+        fixture.github.set_job_log(100 * number, "it broke\n");
+    }
+    let round = fixture.hold("statuses", fixture.another_round()).await;
+    fixture.github.hold_next_answer("log");
+    fixture.github.hand_out("statuses");
+    let held = fixture.github.held("log");
+    fixture.wait_for(move || held.exists()).await;
+    assert_eq!(fixture.problems(), [CI_FAILED]);
+    for number in [1, 2] {
+        let dropped = fixture.scheduler.drop_task(project(), id(number), None);
+        assert_eq!(dropped.await.unwrap().task.state, TaskState::Dropped);
+    }
+    let dropped = fixture.store().tasks().unwrap();
+
+    fixture.hand_out("log", round).await;
+
+    assert_eq!(fixture.store().tasks().unwrap(), dropped);
+    let requests = fixture.github.requests();
+    let is_for_second = |request: &String| request.contains("/actions/jobs/200/logs");
+    assert!(!requests.iter().any(is_for_second), "{requests:?}");
+}
+
 #[tokio::test]
 async fn an_older_answer_that_arrives_last_does_not_replace_the_newer_one() {
     // The newer answer says what was known before, or something else.

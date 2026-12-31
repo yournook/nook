@@ -30,6 +30,10 @@ fn the_tools_that_are_chosen_now_have_the_git() {
     install(&xcode);
     assert_eq!(of(None), Some(git_in(&xcode)));
 
+    fs::write(&link, "").unwrap();
+    assert_eq!(of(None), None, "nobody can tell what is chosen");
+    fs::remove_file(&link).unwrap();
+
     install(&other);
     symlink(&other, &link).unwrap();
     assert_eq!(of(None), Some(git_in(&other)), "somebody has switched");

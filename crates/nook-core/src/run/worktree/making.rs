@@ -164,8 +164,8 @@ impl Making<'_> {
         };
         let undone = undo(repo, task, self.keeper).and_then(|()| {
             // Not if somebody made a commit on it.
-            let is_unused = new.is_some() && branch_commit(repo, &task.branch)?.as_deref() == new;
-            new.filter(|_| is_unused)
+            let now = branch_commit(repo, &task.branch)?;
+            new.filter(|_| now.as_deref() == new)
                 .map_or(Ok(()), |commit| delete_branch(repo, &task.branch, commit))
         });
         match undone {

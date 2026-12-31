@@ -2,6 +2,7 @@
 
 use nook_protocol::cause::CauseKind;
 use nook_protocol::event::PushFailed;
+use tokio::runtime::Builder;
 
 use super::no_answer::until;
 use super::*;
@@ -16,7 +17,7 @@ exit 255";
 
 impl Fixture {
     /// Lets `script` be the connection to GitHub for Git.
-    fn connect_with(&self, script: &str) {
+    pub(super) fn connect_with(&self, script: &str) {
         let ssh = self.home.path().join("github/bin/ssh");
         let app = self.github.repository();
         let app = app.display();
@@ -58,11 +59,37 @@ async fn a_push_without_a_connection_is_done_again_by_the_next_daemon_once_githu
     );
     assert!(failed.detail.contains("Connection refused"), "{failed:?}");
     assert_eq!(fixture.task().causes(), []);
+    // Only an answer of GitHub is a reason to try again, or nook would do nothing else.
+    let to_push = fixture.scheduler.tasks_to_push_of(&project()).unwrap();
+    assert_eq!(to_push, []);
     fixture.connect();
     let home = NookDir::new(fixture.home.nook_dir());
     let environment = environment(fixture.home.path());
     fixture.scheduler = Scheduler::new(home, Arc::new(Supervisor::new()), environment);
     fixture.is_pushed_after_a_round().await;
+}
+
+/// It would fail for another reason than the connection then, which leaves it to the user for good.
+#[test]
+fn a_push_is_not_done_again_while_github_only_fails() {
+    // With one thread, what a round has begun is over before anything else begins.
+    let mut runtime = Builder::new_current_thread();
+    let runtime = runtime.enable_all().max_blocking_threads(1).build();
+    runtime.unwrap().block_on(async {
+        let mut fixture = Fixture::with_first().await;
+        fixture.connect_with(OFFLINE);
+        let failed = fixture.fail_to_push().await;
+        fixture.connect();
+        fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
+
+        fixture.round().await;
+
+        spawn_blocking(|| ()).await.unwrap();
+        assert_eq!(fixture.task().push_failed, Some(failed));
+        fixture.github.fail(None);
+        fixture.memory = Some(Memory::default());
+        fixture.is_pushed_after_a_round().await;
+    });
 }
 
 #[tokio::test]
@@ -78,7 +105,7 @@ async fn a_push_that_arrived_although_its_answer_was_lost_leads_to_one_pull_requ
     fixture.is_pushed_after_a_round().await;
 }
 
-/// Whoever closed it did not want one, also if Nook never heard that it was there.
+/// Whoever closed it did not want one, also if nook never heard that it was there.
 #[tokio::test]
 async fn another_pull_request_is_not_opened_if_the_answer_was_lost_and_a_person_closed_it() {
     let mut fixture = Fixture::with_first().await;

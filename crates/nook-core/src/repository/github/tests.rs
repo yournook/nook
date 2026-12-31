@@ -197,4 +197,18 @@ fn only_what_is_surely_about_the_connection_counts_as_that() {
     ] {
         assert!(!is_lost(refused), "{refused}");
     }
+
+    // `gh` prints what GitHub answered or names its status, whatever GitHub says there.
+    for (printed, said, is_away) in [
+        ("", "error connecting to api.github.com", true),
+        ("", "gh: The query timed out (HTTP 504)", false),
+        ("{}", "gh: The query timed out", false),
+    ] {
+        let script = format!("printf '{printed}'\necho '{said}' >&2\nexit 1");
+        let found = from_gh(&script, |github| {
+            let error = github.get::<Value>("pulls/1").unwrap_err();
+            Ok(json!(error.is_no_answer()))
+        });
+        assert_eq!(found, Ok(json!(is_away)), "{printed:?}, {said}");
+    }
 }

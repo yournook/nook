@@ -266,21 +266,27 @@ async fn a_failed_answer_loses_nothing_also_over_a_restart() {
 
 /// The rounds are called one after the other, so no time passes.
 #[tokio::test]
-async fn github_is_asked_less_often_while_it_does_not_answer() {
-    let mut fixture = Fixture::with_settings(SYNC);
-    fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
-    for _ in 0..30 {
-        fixture.round().await;
-    }
-    // After 1, 3, 7, and then 9 rounds without a question.
-    assert_eq!(fixture.questions(), 5);
+async fn github_is_asked_less_often_while_it_does_not_answer_all() {
+    let fails: fn(&FakeGitHub, bool) =
+        |github, fails| github.fail(fails.then_some("gh: Bad Gateway (HTTP 502)"));
+    let lacks_issues: fn(&FakeGitHub, bool) =
+        |github, lacks| github.break_issue_page(lacks.then_some(1));
+    for (case, set) in [("no answer", fails), ("only a part", lacks_issues)] {
+        let mut fixture = Fixture::with_settings(SYNC);
+        set(&fixture.github, true);
+        for _ in 0..30 {
+            fixture.round().await;
+        }
+        // After 1, 3, 7, and then 9 rounds without a question.
+        assert_eq!(fixture.questions(), 5, "{case}");
 
-    // It is one more when it is asked next, and then one in each round.
-    fixture.github.fail(None);
-    for _ in 0..10 {
-        fixture.round().await;
+        // It is one more when it is asked next, and then one in each round.
+        set(&fixture.github, false);
+        for _ in 0..10 {
+            fixture.round().await;
+        }
+        assert_eq!(fixture.questions(), 11, "{case}");
     }
-    assert_eq!(fixture.questions(), 11);
 }
 
 #[tokio::test]

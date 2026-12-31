@@ -141,6 +141,36 @@ async fn after_a_log_that_does_not_come_in_time_the_next_one_waits_for_the_next_
     assert!(tasks.iter().all(has_log));
 }
 
+/// Each try can take minutes. What GitHub refuses can be about one of the conflicts alone.
+#[tokio::test]
+async fn without_a_connection_a_round_looks_into_one_conflict_only() {
+    let mut fixture = Fixture::with_two().await;
+    fixture.push(id(1)).await;
+    fixture.push(id(2)).await;
+    fixture.commit_on_github(|main| {
+        main.write("code", "theirs\n");
+        main.write("two", "theirs\n");
+    });
+    let asked = fixture.home.path().join("fetches");
+    for (said, expected) in [
+        (
+            "ssh: connect to host github.com port 22: Connection refused",
+            1,
+        ),
+        ("git@github.com: Permission denied (publickey).", 2),
+    ] {
+        fs::write(&asked, "").unwrap();
+        fixture.connect_with(&format!(
+            "echo one >> {asked:?}\necho '{said}' >&2\nexit 255"
+        ));
+
+        fixture.round().await;
+
+        let fetches = fs::read_to_string(&asked).unwrap();
+        assert_eq!(fetches.lines().count(), expected, "{said}");
+    }
+}
+
 /// The pull requests of the tasks are in two repositories, so they need two questions.
 #[tokio::test]
 async fn without_a_connection_a_round_asks_once_and_the_next_one_comes_as_soon_as_ever() {

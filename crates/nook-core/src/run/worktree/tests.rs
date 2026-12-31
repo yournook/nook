@@ -2,9 +2,13 @@ use std::fs;
 use std::thread;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, run_until_stopped};
+use tokio::task::spawn_blocking;
+use tokio::time::{advance, pause, resume, sleep};
 
 use super::*;
+use crate::records::store::fixture::{Fixture, created};
+use crate::system::supervisor::Supervisor;
 
 #[test]
 fn what_git_does_not_remove_on_purpose_stays() {
@@ -21,6 +25,45 @@ fn what_git_does_not_remove_on_purpose_stays() {
     for worktree in [locked, unknown] {
         remove_listed(repo.path(), &["--force"], &worktree, None).unwrap_err();
         assert!(worktree.join("file").exists(), "{}", worktree.display());
+    }
+}
+
+/// The project has to wait meanwhile. Usually the files were moved away, so only the entry is left.
+#[tokio::test]
+async fn git_has_more_than_a_minute_to_remove_a_worktree_only_if_its_files_are_there() {
+    for (has_files, limit) in [(false, "1m"), (true, "1h")] {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let repo = TestRepo::init(home.path().join("repo"));
+        let created = fixture.open().create_task(|_| created("nook/1"));
+        let id = created.unwrap().id;
+        let [worktree, hangs] = ["worktree", "hangs"].map(|name| home.path().join(name));
+        if has_files {
+            fs::create_dir(&worktree).unwrap();
+        }
+        let alias = format!("alias.hangs=!touch {hangs:?}; exec {}", run_until_stopped());
+        let removal = git(repo.path(), ["-c", &alias, "hangs"]);
+        let (nook, project) = (fixture.nook.clone(), fixture.project.clone());
+        let removed = spawn_blocking(move || {
+            let keeper = Keeper {
+                nook: &nook,
+                project: &project,
+                id,
+                runs: 1,
+                supervisor: &Supervisor::new(),
+            };
+            remove_within(&worktree, keeper, move || removal.run())
+        });
+        while !hangs.exists() {
+            sleep(Duration::from_millis(10)).await;
+        }
+
+        pause();
+        advance(Duration::from_hours(1)).await;
+        resume();
+
+        let error = removed.await.unwrap().unwrap_err().to_string();
+        let says = format!(" in {limit}, so nook stopped it");
+        assert!(error.ends_with(&says), "{error}");
     }
 }
 

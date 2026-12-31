@@ -515,3 +515,6 @@ fn value_of(path: &Path) -> Result<Option<String>, Error> {
 pub(crate) fn hash(content: &[u8]) -> String {
     format!("sha256:{:x}", Sha256::digest(content))
 }
+
+#[cfg(test)]
+mod tests;

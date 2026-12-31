@@ -10,6 +10,7 @@
 //! A teardown is recorded at the start as something that may still run, because its temporary files
 //! can go at any moment.
 
+use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -126,8 +127,9 @@ fn each_look() -> ToStop {
 }
 
 impl OpenTask {
-    pub(crate) fn groups(&self) -> usize {
-        self.groups.len()
+    /// A number for each process group that is to be recorded.
+    pub(crate) fn groups(&self) -> Range<usize> {
+        0..self.groups.len()
     }
 
     /// Has to come before the task ends, so that the next daemon does it again if this one is

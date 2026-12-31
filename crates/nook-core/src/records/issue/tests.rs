@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
+use super::known::{IssueRef, KnownIssue, KnownIssues};
 use super::{Issue, NamedIssue, OpenIssues, named_issue, open_issues};
 use crate::records::store::fixture::{Fixture, created};
 use crate::system::environment::Environment;
@@ -176,4 +177,23 @@ fn the_issue_of_a_task_is_kept() {
     assert_eq!(tasks[0].issue, Some(issue));
     assert_eq!(tasks[1].issue, None);
     assert_eq!(fixture.open().tasks().unwrap(), tasks);
+}
+
+#[test]
+fn an_issue_is_open_if_the_last_list_with_the_label_had_it() {
+    let known = |is_missing| {
+        KnownIssues::new(vec![KnownIssue {
+            is_missing,
+            ..KnownIssue::unread(&issue("Fix it", ""), "nook")
+        }])
+    };
+    let of = |repository: Option<&str>, number| IssueRef {
+        repository: repository.map(str::to_owned),
+        number,
+    };
+    assert!(known(false).is_open(&of(None, 52), "nook"));
+    assert!(!known(true).is_open(&of(None, 52), "nook"));
+    assert!(!known(false).is_open(&of(None, 52), "other"));
+    assert!(!known(false).is_open(&of(None, 53), "nook"));
+    assert!(!known(false).is_open(&of(Some("yournook/other"), 52), "nook"));
 }

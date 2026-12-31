@@ -99,7 +99,7 @@ impl Scheduler {
     async fn settle_open(&self, open: OpenTask, stop: &Interruption) -> Result<bool, Error> {
         let (project, id) = (open.project.clone(), open.task.id);
         let open = Arc::new(open);
-        for number in 0..open.groups() {
+        for number in open.groups() {
             let open = Arc::clone(&open);
             let record =
                 move |this: &Self| open.record_left(number, &mut this.open_store(&open.project)?);

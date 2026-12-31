@@ -89,6 +89,7 @@ SHOWN = [
 # macOS do, and a run on macOS tries them. crates/nook-core/tests/repository_config.rs checks that
 # each one is only for other systems. Name whole files and nothing else.
 ONLY_MACOS = [
+    "crates/nook-core/src/repository/git/program/macos.rs",
     "crates/nook-core/src/system/delete/macos.rs",
     "crates/nook-core/src/system/left/macos.rs",
     "crates/nook-core/src/system/room/macos.rs",

@@ -126,3 +126,20 @@ fn an_end_belongs_to_the_operation_with_its_call_and_a_broken_line_to_none() {
     assert_eq!(logged.operations, [failed, operation("b")]);
     assert!(!logged.is_cut);
 }
+
+#[test]
+fn what_fits_exactly_is_kept() {
+    let home = TempHome::new();
+    let logs = home.path().join("logs");
+    let cut = super::text(&Line::Cut {
+        message: super::CUT.to_owned(),
+    });
+    let line = Line::Operation(operation("a"));
+    let length = super::text(&line).unwrap().len() + cut.unwrap().len();
+    for missing in [0, 1] {
+        let mut log = OperationLog::create(&logs).unwrap();
+        log.limit = (length - missing) as u64;
+        log.add(&line).unwrap();
+        assert_eq!(read(&path(&logs)).unwrap().is_cut, missing == 1);
+    }
+}

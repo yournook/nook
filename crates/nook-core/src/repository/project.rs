@@ -282,7 +282,7 @@ fn register_with(
     mut suffix: impl FnMut() -> String,
 ) -> Result<Registration, Error> {
     let git_dir = find_repository(dir)?;
-    utf8(&git_dir)?;
+    ensure_utf8(&git_dir)?;
     let folder = match dot_git_parent(&git_dir) {
         Some(folder) => folder.to_path_buf(),
         None => worktree_root(dir)?,
@@ -412,7 +412,7 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
                 other.name
             )));
         }
-        utf8(&git_dir)?;
+        ensure_utf8(&git_dir)?;
         registry.update(name, |entry| entry.git_dir.clone_from(&git_dir))?;
         // Before the registry is written, so that a run that stops in between can be repeated.
         if !project.git_dir.try_exists().unwrap_or(false) {
@@ -437,14 +437,12 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
             },
         ))
     })?;
-    if from != git_dir {
-        tracing::info!(
-            project = %name,
-            from = %from.display(),
-            to = %git_dir.display(),
-            "re-pointed project"
-        );
-    }
+    tracing::info!(
+        project = %name,
+        from = %from.display(),
+        to = %git_dir.display(),
+        "re-pointed project"
+    );
     Ok(relocation)
 }
 
@@ -460,8 +458,9 @@ fn is_same_dir(a: &Path, b: &Path) -> bool {
     matches!((id(a), id(b)), (Ok(a), Ok(b)) if a == b)
 }
 
-fn utf8(path: &Path) -> Result<&str, Error> {
-    path.to_str().ok_or_else(|| Error::non_utf8_path(path))
+fn ensure_utf8(path: &Path) -> Result<(), Error> {
+    let text = path.to_str().ok_or_else(|| Error::non_utf8_path(path));
+    text.map(|_| ())
 }
 
 pub(crate) fn dot_git_parent(git_dir: &Path) -> Option<&Path> {

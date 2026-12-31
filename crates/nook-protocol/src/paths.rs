@@ -284,3 +284,6 @@ impl NookDir {
         self.worktrees(project).join(branch.dir_name())
     }
 }
+
+#[cfg(test)]
+mod tests;

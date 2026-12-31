@@ -4,9 +4,7 @@ use std::path::Path;
 
 use nook_test_support::TempHome;
 
-#[cfg(target_os = "macos")]
-use super::behind_apples;
-use super::of_tools;
+use super::{behind_apples, of_tools};
 
 #[test]
 fn the_tools_that_are_chosen_now_have_the_git() {
@@ -46,7 +44,6 @@ fn the_tools_that_are_chosen_now_have_the_git() {
     assert_eq!(of(None), None);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn only_the_git_of_apple_is_replaced_by_the_one_that_it_starts() {
     use std::process::Command;

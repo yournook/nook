@@ -1057,3 +1057,14 @@ fn invalid_registry_is_rejected() {
         assert!(reason.contains(expected), "{text:?}: {reason}");
     }
 }
+
+/// The next change of a project would write a list without the others.
+#[test]
+fn a_list_of_projects_that_cannot_be_read_is_an_error_and_not_an_empty_one() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    assert!(Registry::load(&nook).is_ok());
+    std::fs::create_dir_all(nook.projects_file()).unwrap();
+    let error = Registry::load(&nook).unwrap_err().to_string();
+    assert!(error.starts_with("could not read "), "{error}");
+}

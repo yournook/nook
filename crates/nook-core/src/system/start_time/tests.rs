@@ -8,6 +8,10 @@ fn shares(time: StartTime) -> [u128; 3] {
 #[tokio::test(start_paused = true)]
 async fn there_is_time_to_stop_processes_also_if_the_start_was_slow() {
     let time = StartTime::begin();
+    assert_eq!(
+        time.left_after(ROOM),
+        START_TIMEOUT.saturating_sub(ROOM * 2)
+    );
     for late in [7, 60] {
         tokio::time::advance(Duration::from_secs(late)).await;
         assert_eq!(shares(time), [1000, 1250, 2000]);

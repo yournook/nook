@@ -110,3 +110,10 @@ fn what_cannot_be_deleted_is_not_taken_and_what_gets_so_later_is_logged_and_trie
     delete();
     assert!(!fixture.path("7.gone").exists());
 }
+
+/// The directories in `/usr` belong to root.
+#[test]
+fn a_directory_of_another_user_cannot_be_deleted() {
+    let is_root = rustix::process::geteuid().is_root();
+    assert!(is_root || !can_be_deleted(Path::new("/usr")).unwrap());
+}

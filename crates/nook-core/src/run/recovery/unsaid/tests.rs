@@ -345,7 +345,7 @@ async fn look_again(app: &App, unsaid: Unsaid) -> Vec<TaskState> {
     let mut store = EventStore::open(&app.nook, &project).unwrap();
     let mut states = Vec::new();
     for open in settled.into_inner() {
-        for number in 0..open.groups() {
+        for number in open.groups() {
             open.record_left(number, &mut store).unwrap();
         }
         let settled = open.settle(&app.nook, &mut store, &Environment::default());

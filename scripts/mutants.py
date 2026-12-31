@@ -784,15 +784,12 @@ def module_of(file):
 
 def in_order(mutant, some, ways):
     """The tests `some` in the order in which `mutant` is tried with them, because the first failure ends
-    the search, and not all of them run. Those in its own module, and the ones from outside that have the
-    name of a module around it, come first. Then the fastest ones take
+    the search, and not all of them run. The near ones come first: those with the name of its module, or of
+    the one around that, in their own, in whatever crate or layer they are. Then the fastest ones take
     turns with those that know the file best: of all that get to the same places in it, which `ways` has
     for each file, one at a time, and first the one that gets to the most."""
-    module = module_of(mutant["file"])
-    above = module.rpartition("::")[0]
-    own = [f"{mutant['package']} {name}::" for name in (module, f"{above}::tests" if above else "tests")]
-    own = (*own, *(f"{mutant['package']}::all {name}::" for name in module.split("::")))
-    is_far = {test["name"]: not test["name"].startswith(own) for test in some}
+    names = set(module_of(mutant["file"]).split("::")[-2:])
+    is_far = {test["name"]: names.isdisjoint(test["name"].split(" ")[-1].split("::")[:-1]) for test in some}
     fast = sorted(some, key=lambda test: (is_far[test["name"]], test["seconds"]))
     turns, before = {}, collections.Counter()
     for test in sorted(some, key=lambda test: test["seconds"]):

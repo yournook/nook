@@ -89,7 +89,7 @@ A change on the command line, or in another terminal UI, shows at once. If the g
 
 The board has the tasks of all projects of the group, and each card names its project: `18 · app`. A narrow card leaves the name out. The first row says how many projects there are: `shop group of 2`.
 
-- **A task is known by its project and its number.** Two projects can both have a task 3. If you type `3`, the next one from the chosen card is chosen, and a message says of which project it is. `/3` finds the others.
+- **A task is known by its project and its number.** Two projects can both have a task 3. If you type `3`, task 3 of the project of the chosen card is chosen. For a task of another project, go to that project first, for example with `ctrl` and its number, and then type the number of the task. Or choose a card of it with the arrows. `/3` finds the tasks 3 of all projects of the group.
 - **What you do to a card goes to its project.** The title of each dialog names it.
 - **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen card. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If the project does not have the agent that you marked, the dialog says which one is taken instead before anything starts. After that, you see the task that you started, or your conversation with it.
 - `tab`, the search, the closed tasks, and the numbers in the first row are about all projects of the group.

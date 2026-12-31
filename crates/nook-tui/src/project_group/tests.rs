@@ -462,21 +462,32 @@ fn a_number_that_no_task_has_chooses_nothing_also_with_the_digits_after_it() {
 }
 
 #[test]
-fn a_number_of_two_projects_chooses_one_and_typing_it_again_the_other() {
+fn on_the_board_of_a_group_a_number_is_one_of_the_project_of_the_chosen_card() {
     let mut app = all_in_shop(&[
-        ("api", tasks(&[(3, NeedsReview), (4, Running)])),
-        ("web", tasks(&[(3, NeedsReview)])),
+        (
+            "api",
+            tasks(&[(3, NeedsReview), (4, Running), (5, Dropped)]),
+        ),
+        (
+            "web",
+            tasks(&[(3, NeedsReview), (6, Running), (41, Queued)]),
+        ),
     ]);
+    app.choose(card_in(&app, "web", 6));
     type_keys(&mut app, "3");
-    assert_eq!(chosen_card(&app), "web 3");
-    assert_eq!(
-        said(&app),
-        "2 projects have a task 3. This is the one of web. /3 finds the others."
-    );
+    assert_eq!((chosen_card(&app).as_str(), said(&app)), ("web 3", ""));
     type_keys(&mut app, "x3");
-    assert_eq!(chosen_card(&app), "api 3");
+    assert_eq!(chosen_card(&app), "web 3", "also if it is typed again");
+    // What only the other project has is not here.
     type_keys(&mut app, "x4");
-    assert_eq!((chosen_card(&app).as_str(), said(&app)), ("api 4", ""));
+    assert_eq!(said(&app), "No task 4 is here. Type on for 41.");
+    type_keys(&mut app, "x5");
+    assert_eq!(app.bottom, wrong("web has no task 5."));
+    assert_eq!(chosen_card(&app), "web 3");
+
+    app.choose(card_in(&app, "api", 3));
+    type_keys(&mut app, "x4");
+    assert_eq!(chosen_card(&app), "api 4");
 }
 
 #[test]

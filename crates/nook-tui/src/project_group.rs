@@ -9,13 +9,11 @@ use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_protocol::task::{Task, TaskId};
 
-use crate::app::choice::around;
 use crate::app::{App, Bottom};
-use crate::keys::{fill, label as key_of};
+use crate::keys::fill;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
-use crate::ui_settings::KeyAction;
 
 /// How long a digit that was typed can still get another one after it. Later, a digit begins a
 /// new number.
@@ -674,43 +672,35 @@ impl App {
 
     /// Chooses the task whose number `digit` ends, after the digits `typed` that came just
     /// before. It does not wait: `1` chooses task 1, and an `8` after that task 18. If no
-    /// task has the number, the choice stays, so that `18` never ends on task 8.
+    /// task has the number, the choice stays, so that `18` never ends on task 8. On the board
+    /// of a group, only the tasks of the project of the chosen card count.
     pub(crate) fn number_on_the_board(&mut self, typed: Option<Digits>, digit: char) {
         let typed = self.number_typed(typed, digit, false);
         let number = &typed.number;
-        let cards = around(self.board().in_list_order(), self.spaces.selected(), true);
-        let begins: Vec<Card> = { cards.into_iter() }
-            .filter(|card| card.task.to_string().starts_with(number))
+        let space = self.spaces.shown();
+        let has_number = |task: TaskId| task.to_string() == *number;
+        let cards = self.board().in_list_order().into_iter();
+        let begins: Vec<Card> = cards
+            .filter(|card| card.space == space.number && card.task.to_string().starts_with(number))
             .collect();
-        let is_it = |card: &&Card| card.task.to_string() == *number;
-        let count = begins.iter().filter(is_it).count();
-        if let Some(&card) = begins.iter().find(is_it) {
+        if let Some(&card) = begins.iter().find(|card| has_number(card.task)) {
             self.choose(card);
-            if count > 1 {
-                let label = &self.spaces.shown().label;
-                let others = match key_of(self.settings.keys(), KeyAction::Find) {
-                    find if find.is_empty() => String::new(),
-                    find if find.len() == 1 => format!(" {find}{number} finds the others."),
-                    find => format!(" {find} and then {number} finds the others."),
-                };
-                self.bottom = Bottom::Message(format!(
-                    "{count} projects have a task {number}. This is the one of {label}.{others}"
-                ));
-            }
-        } else if begins.is_empty() {
-            let mut closed = self.spaces.closed().into_iter();
-            let is_closed = closed.any(|(card, _)| card.task.to_string() == *number);
+        } else if let Some(longer) = begins.first() {
+            let more = format!("No task {number} is here. Type on for {}.", longer.task);
+            self.bottom = Bottom::Message(more);
+        } else {
+            let is_closed =
+                { space.live.tasks() }.any(|it| it.state.is_closed() && has_number(it.id));
             self.bottom = Bottom::Wrong(if is_closed {
                 let lists = fill(self.settings.keys(), "<closed> lists the closed tasks.");
                 format!("Task {number} is closed. {lists}")
+            } else if self.spaces.shown_group().is_some() {
+                format!("{} has no task {number}.", space.label)
             } else {
                 format!("There is no task {number} on this board.")
             });
             self.digits = Some(typed);
             return;
-        } else {
-            let more = format!("No task {number} is here. Type on for {}.", begins[0].task);
-            self.bottom = Bottom::Message(more);
         }
         let at = self.clock;
         self.digits = Some(Digits { at, ..typed });

@@ -1084,29 +1084,6 @@ fn a_message_names_the_keys_in_use() {
     assert!(declined.ends_with(" :resume resumes it."), "{declined}");
 }
 
-/// The number of a task that two projects of a group have.
-#[test]
-fn how_the_others_are_found_is_said_with_the_key_in_use() {
-    for (lines, says) in [
-        ("", "This is the one of b. /1 finds the others."),
-        (
-            "find = \"f3\"",
-            "This is the one of b. f3 and then 1 finds the others.",
-        ),
-        ("find = []", "This is the one of b."),
-    ] {
-        let one = |name| (name, vec![task(1, TaskState::NeedsReview, "why", 60)]);
-        let mut app = all_in_shop(&[one("a"), one("b")]);
-        render(&mut app, SIZE.0, SIZE.1);
-        set(&mut app, lines);
-        type_keys(&mut app, "1");
-        let Bottom::Message(said) = &app.bottom else {
-            panic!("{:?}", app.bottom);
-        };
-        assert!(said.ends_with(says), "{said}");
-    }
-}
-
 /// The list of projects can have a key of its own for the lead, and `:talk` is never about one.
 #[test]
 fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {

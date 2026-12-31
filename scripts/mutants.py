@@ -621,6 +621,8 @@ class Runner:
         for name, directory in (("CARGO_HOME", ".cargo"), ("RUSTUP_HOME", ".rustup")):
             environment.setdefault(name, str(Path.home() / directory))
         environment["HOME"] = self.no_home
+        # A function with many mutants needs so much of the stack that a test could fail without any.
+        environment.setdefault("RUST_MIN_STACK", str(16 << 20))
         with tempfile.TemporaryFile() as output:
             # In a session of its own, so that a Ctrl-C reaches only this script.
             process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=output, env=environment,

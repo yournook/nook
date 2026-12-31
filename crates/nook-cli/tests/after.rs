@@ -23,8 +23,9 @@ impl Project {
         let home = TempHome::new();
         write_agent(&home, "");
         let wait = wait_until_exists("\"{home}/go-$NOOK_TASK_ID\"");
+        let setup = format!("touch \"{{home}}/at-$NOOK_TASK_ID\"\n{wait}");
         let settings = format!(
-            "max_parallel = {slots}\n{FAKE}[worktree]\nsetup = '''{wait}'''\n\
+            "max_parallel = {slots}\n{FAKE}[worktree]\nsetup = '''{setup}'''\n\
              [[gate]]\nname = \"test\"\n\
              command = '''test $NOOK_TASK_ID != 1 || test -e fixed'''\n"
         );
@@ -150,6 +151,9 @@ fn a_task_that_needs_two_starts_after_the_second_also_with_another_daemon() {
         created.starts_with("created task 3 on the branch nook/3, which waits for task 2 ("),
         "{created}"
     );
+    // Until then, the daemon could cut Git off while it makes the worktree, and a person would have
+    // to remove that.
+    fixture.wait_for_file("at-2");
 
     fixture.nook(&["daemon", "stop"], 0);
     fixture.nook(&["daemon", "start"], 0);

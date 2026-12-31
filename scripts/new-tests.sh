@@ -39,6 +39,6 @@ fi
 echo "runs $(wc -l <<<"$names" | tr -d ' ') new tests $times times"
 filter="$(awk '
     { names[$1] = names[$1] (names[$1] ? "|" : "") $2 }
-    END { for (crate in names) { printf "%s(package(=%s) & test(/(^|::)(%s)$/))", or, crate, names[crate]; or = " | " } }' <<<"$names")"
+    END { for (crate in names) { printf "%s(package(=%s) & test(/(^|::)(%s)$/))", more, crate, names[crate]; more = " | " } }' <<<"$names")"
 exec cargo nextest run --workspace --locked --no-fail-fast --stress-count "$times" \
     --status-level fail --final-status-level fail -E "$filter"

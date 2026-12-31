@@ -268,8 +268,8 @@ fn a_hook_of_the_user_that_does_not_read_its_input_blocks_nothing() {
         let home = TempHome::new();
         let cli = FakeCli::write_to(&home.path().join("cli"), kind);
         let options = cli.configure(home.path(), "true", Path::new("/nook"), true);
-        // More than fits into a pipe.
-        let command = format!("true {}", "x".repeat(200_000));
+        // More than fits into a pipe, and less than Linux allows in one argument.
+        let command = format!("true {}", "x".repeat(100_000));
         cli.will_call(&[("Bash", serde_json::json!({ "command": command }))]);
 
         let status = home.command(cli.path()).args(options).status().unwrap();

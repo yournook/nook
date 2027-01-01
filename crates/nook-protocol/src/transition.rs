@@ -108,8 +108,8 @@ pub enum Trigger {
     /// The base branch conflicts with what the agent has just made. Nook asks that agent once to
     /// solve it, in its conversation and in the slot that the task has.
     ConflictToSolve,
-    /// Everything that there is is committed. So the gates run on that, and whether the conflict is
-    /// solved is read from the commits.
+    /// The agent that was to solve the conflict failed, but everything is committed. So the gates
+    /// run on the commits, which also show whether the conflict is solved.
     SolvingFailed,
 }
 

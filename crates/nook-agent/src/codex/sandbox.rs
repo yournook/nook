@@ -170,7 +170,7 @@ fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
             return Err(format!(
                 "`{key}` in {shown} chooses a sandbox in another way than nook does here, and \
                  only one of them may choose it: take it out, or set sandbox = false in its \
-                 [[agent]]"
+                 [[agent]] and take `--sandbox` out of its args"
             ));
         }
     }

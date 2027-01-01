@@ -133,8 +133,8 @@ Some settings of Codex and OpenCode 2 have a condition. If it isn't met, nook re
 | Codex | `sandbox_hosts` | `--sandbox workspace-write`, and the full name of each host, without a `*`. You can [retry](../resume.md) such a task, which starts a new conversation, but not resume it |
 | Codex | `sandbox_write` | `--sandbox workspace-write`, and no `sandbox_hosts` |
 | Codex | `sandbox_localhost` | Left out or `false`, because nook opens no server on your machine in the sandbox of Codex |
-| Codex | `sandbox_mode` in a `config.toml` of Codex | No `sandbox_hosts`, or `sandbox = false` |
-| Codex | `default_permissions` in a `config.toml` of Codex | `sandbox_hosts`, or `sandbox = false` |
+| Codex | `sandbox_mode` in a `config.toml` of Codex | No `sandbox_hosts`, or `sandbox = false` and no `--sandbox` in the `args` |
+| Codex | `default_permissions` in a `config.toml` of Codex | `sandbox_hosts`, or `sandbox = false` and no `--sandbox` in the `args` |
 | OpenCode 2 | `sandbox` | Left out or `false`, because [OpenCode has no sandbox](#opencode) |
 | OpenCode 2 | `args` and `interactive_args` | [`--standalone`](#opencode) in both |
 | OpenCode 2 | A conversation with a text, or about a task that has already run | `interactive_args` has `"--prompt={prompt}"`, as one argument |

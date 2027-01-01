@@ -253,6 +253,9 @@ fn a_configuration_that_chooses_the_sandbox_in_the_other_way_is_an_error() {
         assert!(start(&["crates.io"]).is_ok());
         let error = start(&[]).unwrap_err();
         assert!(error.starts_with("`default_permissions` in "), "{error}");
+        // With only one of the two, both would still choose a sandbox.
+        let advice = "set sandbox = false in its [[agent]] and take `--sandbox` out of its args";
+        assert!(error.ends_with(advice), "{error}");
 
         fs::write(&path, "x").unwrap();
         assert!(start(&[]).unwrap_err().contains("are not TOML: "));

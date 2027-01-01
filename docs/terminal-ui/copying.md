@@ -23,7 +23,7 @@ nook asks your terminal to write the clipboard (`OSC 52`), so it also works over
 | Terminal | What to turn on | The longest text |
 |---|---|---|
 | Ghostty | Nothing. `clipboard-write` is `allow` unless you changed it | 64 MiB, according to its configuration |
-| Orca | Not measured yet. It has a setting that lets programs write the clipboard | |
+| Orca | The setting that lets programs write the clipboard | |
 | tmux | `set -g allow-passthrough on` | Less than 1 MB |
 | herdr | Nothing | Less than 200 KB |
 

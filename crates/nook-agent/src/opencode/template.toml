@@ -19,9 +19,9 @@ command = "opencode"
 #     { "action": "shell", "resource": "npm test", "effect": "allow" } ] }
 args = ["run", "--standalone", "--auto", "--", "{prompt}"]
 # The arguments for `nook run --interactive`, where you talk to the agent in your
-# terminal. Here OpenCode asks you for permission. It is not known how it takes a first
-# prompt there, so start it without one and type it yourself. A conversation about a
-# task that has run needs a first prompt, and is refused until {prompt} is in here.
+# terminal. Here OpenCode asks you for permission. Start it without a prompt and type
+# it yourself. A conversation with a prompt, or about a task that has run, is refused
+# until {prompt} is in here.
 interactive_args = ["--standalone"]
 # How long the agent may run. While you talk to it, only the time without any
 # input or output counts.

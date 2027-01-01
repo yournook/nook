@@ -50,18 +50,23 @@
 //! │   ├── lead.json                 # what the next daemon has to know of it
 //! │   ├── agent.stdout              # what was on the screen, as in the log of a task
 //! │   └── agent.files/              # what Nook adds to its settings
+//! ├── group-leads/<group>/          # the same for the lead of a group
+//! ├── groups/<group>/               # where the lead of the group runs, with what it put there
+//! │   └── CLAUDE.md, AGENTS.md      # what Nook tells it, written again at each start
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 //!
-//! `<project>` is the internal name of a project, the key in `projects.toml`.
-//! It never changes, so these paths stay where they are when the name that
+//! `<project>` is the internal name of a project, and `<group>` the ID of a
+//! group. Both are keys in `projects.toml`. They never change, so these paths stay where they are when the name that
 //! people see is changed.
 
 use std::path::{Path, PathBuf};
 
 use crate::account::AccountId;
 use crate::branch::BranchName;
+use crate::lead::LeadOf;
 use crate::project::ProjectName;
+use crate::project::group::GroupId;
 use crate::task::TaskId;
 
 /// The environment variable with the absolute path of the data directory, if it is not `~/.nook`.
@@ -254,13 +259,28 @@ impl NookDir {
     }
 
     #[must_use]
-    pub fn lead(&self, project: &ProjectName) -> PathBuf {
-        self.root.join("leads").join(project.as_str())
+    pub fn lead(&self, of: &LeadOf) -> PathBuf {
+        match of {
+            LeadOf::Project(name) => self.root.join("leads").join(name.as_str()),
+            LeadOf::Group(id) => self.group_leads().join(id.as_str()),
+        }
+    }
+
+    /// Not in `leads/`, because a project can be named like the ID of a group.
+    #[must_use]
+    pub fn group_leads(&self) -> PathBuf {
+        self.root.join("group-leads")
+    }
+
+    /// Where the lead of the group runs.
+    #[must_use]
+    pub fn group_dir(&self, group: &GroupId) -> PathBuf {
+        self.root.join("groups").join(group.as_str())
     }
 
     #[must_use]
-    pub fn lead_record(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("lead.json")
+    pub fn lead_record(&self, of: &LeadOf) -> PathBuf {
+        self.lead(of).join("lead.json")
     }
 
     #[must_use]

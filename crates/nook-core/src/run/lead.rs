@@ -11,6 +11,7 @@ use std::time::SystemTime;
 
 use nook_agent::Kind;
 use nook_protocol::event::{AccountUsed, ProcessGroupStarted};
+use nook_protocol::lead::LeadOf;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
@@ -98,14 +99,17 @@ impl Record {
 #[derive(Debug)]
 pub(crate) struct Program {
     pub(crate) terminal: Terminal,
+    /// See [`Response::LeadStarted`](crate::service::protocol::Response::LeadStarted).
+    pub(crate) projects: Vec<ProjectName>,
     ends: AtomicBool,
     over: watch::Sender<bool>,
 }
 
 impl Program {
-    pub(crate) fn new(terminal: Terminal) -> Arc<Self> {
+    pub(crate) fn new(terminal: Terminal, projects: Vec<ProjectName>) -> Arc<Self> {
         Arc::new(Self {
             terminal,
+            projects,
             ends: AtomicBool::new(false),
             over: watch::Sender::new(false),
         })
@@ -178,16 +182,16 @@ pub(crate) struct Leads(Mutex<State>);
 
 #[derive(Debug, Default)]
 struct State {
-    seats: HashMap<ProjectName, Arc<Seat>>,
+    seats: HashMap<LeadOf, Arc<Seat>>,
     /// The end of the daemon waits for them.
     runners: JoinSet<()>,
     is_closed: bool,
 }
 
 impl Leads {
-    pub(crate) fn seat(&self, project: &ProjectName) -> Arc<Seat> {
+    pub(crate) fn seat(&self, of: &LeadOf) -> Arc<Seat> {
         let mut state = lock(&self.0);
-        Arc::clone(state.seats.entry(project.clone()).or_default())
+        Arc::clone(state.seats.entry(of.clone()).or_default())
     }
 
     /// Also if the client is gone that wanted it.

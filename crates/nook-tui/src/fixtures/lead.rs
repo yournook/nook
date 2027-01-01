@@ -77,7 +77,13 @@ pub(crate) fn talk_to_lead(
     app.asks.clear();
     app.clock = now();
     app.open_lead(of);
-    answer_lead(app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     render(app, size.0, size.1);
     let given = attached(app).expect("nobody attached");
     tell_lead(app, What::Message(Response::SessionResized(given)));

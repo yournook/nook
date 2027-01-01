@@ -52,10 +52,14 @@ impl Talks {
         Self::new("kind = \"claude-code\"\n")
     }
 
+    fn of(&self) -> LeadOf {
+        LeadOf::Project(self.app.project.clone())
+    }
+
     async fn try_start(&self) -> Result<(), String> {
-        let starts = self.app.scheduler.start_lead(self.app.project.clone());
+        let starts = self.app.scheduler.start_lead(self.of());
         let started = timeout(DEADLINE, starts).await.expect("it answers");
-        started.map_err(|error| describe(&error))
+        started.map(drop).map_err(|error| describe(&error))
     }
 
     async fn start(&self, run: usize) {
@@ -80,23 +84,23 @@ impl Talks {
 
     async fn types(&self, line: &str) {
         let (scheduler, size) = (&self.app.scheduler, TerminalSize::DEFAULT);
-        let attached = scheduler.attach_lead(self.app.project.clone(), size).await;
+        let attached = scheduler.attach_lead(self.of(), size).await;
         let keyboard = attached.unwrap().keyboard;
         keyboard.send(format!("{line}\r").into_bytes()).await;
     }
 
     async fn until_over(&self) {
-        let seat = self.app.scheduler.0.leads.seat(&self.app.project);
+        let seat = self.app.scheduler.0.leads.seat(&self.of());
         until("the program is over", || seat.program().is_none()).await;
     }
 
     async fn clear(&self) -> bool {
-        let clears = self.app.scheduler.clear_lead(self.app.project.clone());
+        let clears = self.app.scheduler.clear_lead(self.of());
         timeout(DEADLINE, clears).await.expect("it ends").unwrap()
     }
 
     fn record(&self, record: &Record) {
-        let file = self.app.nook.lead_record(&self.app.project);
+        let file = self.app.nook.lead_record(&self.of());
         record.write(&file).unwrap();
     }
 
@@ -205,8 +209,8 @@ async fn a_conversation_goes_on_only_with_the_agent_that_began_it() {
             session: Some("6f1c2a5e-0b7d-4c3e-9a48-1d2e3f405162".to_owned()),
             ..Record::default()
         });
-        let name = talks.app.project.clone();
-        let plan = talks.app.scheduler.blocking(move |it| it.plan_lead(&name));
+        let of = talks.of();
+        let plan = talks.app.scheduler.blocking(move |it| it.plan_lead(&of));
         let conversation = plan.await.unwrap().conversation;
         assert_eq!(conversation.is_some(), goes_on, "{agent} {kind}");
     }
@@ -317,7 +321,7 @@ async fn a_project_is_removed_with_its_lead_unless_that_works() {
     };
     talks.types(&keep_printing("x", 1000)).await;
     until("it works", || {
-        let seat = talks.app.scheduler.0.leads.seat(&talks.app.project);
+        let seat = talks.app.scheduler.0.leads.seat(&talks.of());
         seat.works()
     })
     .await;
@@ -326,19 +330,13 @@ async fn a_project_is_removed_with_its_lead_unless_that_works() {
 
     assert!(talks.clear().await);
     talks.start(2).await;
-    let program = talks
-        .app
-        .scheduler
-        .0
-        .leads
-        .seat(&talks.app.project)
-        .program();
+    let program = talks.app.scheduler.0.leads.seat(&talks.of()).program();
     program.unwrap().terminal.watch.in_session(|session, now| {
         *session = Session::new(now - Duration::from_mins(2), false);
     });
     remove().await.unwrap();
     assert_eq!(talks.roles(), []);
-    assert!(!talks.app.nook.lead(&talks.app.project).exists());
+    assert!(!talks.app.nook.lead(&talks.of()).exists());
 }
 
 #[tokio::test]
@@ -347,7 +345,7 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     let leads = &talks.app.scheduler.0.leads;
     talks.start(1).await;
     talks.types(&keep_printing("x", 1000)).await;
-    let seat = leads.seat(&talks.app.project);
+    let seat = leads.seat(&talks.of());
     until("it works", || seat.works()).await;
     assert_eq!(talks.app.scheduler.active_tasks(), 1);
     assert!(!leads.close_unless_busy());
@@ -368,12 +366,12 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
 async fn a_lead_ends_with_the_daemon() {
     let talks = Talks::claude();
     talks.start(1).await;
-    let (scheduler, project) = (&talks.app.scheduler, &talks.app.project);
+    let scheduler = &talks.app.scheduler;
     let mut running = scheduler.close();
-    let refused = scheduler.clear_lead(project.clone()).await.unwrap_err();
+    let refused = scheduler.clear_lead(talks.of()).await.unwrap_err();
     assert!(refused.to_string().contains("stop"), "{refused}");
     scheduler.supervisor().shutdown().await.unwrap();
     let ended = async { while running.join_next().await.is_some() {} };
     timeout(DEADLINE, ended).await.expect("it ends");
-    assert!(scheduler.0.leads.seat(project).program().is_none());
+    assert!(scheduler.0.leads.seat(&talks.of()).program().is_none());
 }

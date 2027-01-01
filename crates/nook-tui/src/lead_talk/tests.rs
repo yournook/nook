@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use nook_protocol::lead::LeadOf;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::terminal::TerminalSize;
 
@@ -104,11 +105,17 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     assert_eq!(
         asked,
         [Request::StartLead {
-            project: project.name.clone()
+            of: LeadOf::Project(project.name.clone())
         }]
     );
 
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
     let size = terminal(area.height, area.width);
@@ -163,7 +170,13 @@ fn who_left_before_the_start_was_refused_is_told_why() {
 
     app.open_lead(name("app"));
     press(&mut app, KeyCode::Esc);
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     assert!(app.lead.is_none(), "nobody is there anymore");
     assert_eq!(app.to_session.last(), Some(&Command::Close));
 }
@@ -566,7 +579,13 @@ fn an_ended_conversation_can_be_cleared_and_one_that_starts_cannot() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
     app.open_lead(name("app"));
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     tell_lead(&mut app, lost());
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "The lead has not started yet.");
@@ -740,7 +759,13 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
 
     pauses(&mut app);
     press(&mut app, KeyCode::Char('i'));
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     shown(&mut app);
     app.settle_lead();
     assert!(attached(&mut app).is_some());
@@ -853,7 +878,13 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
         app
     };
     let mut app = opens();
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     type_keys(&mut app, "cq");
     tell_lead(&mut app, resized(20, 80));
     assert_eq!(typed(&mut app), b"");

@@ -2,6 +2,7 @@ use clap::{Args, Subcommand};
 use nook_client::text::one_line;
 use nook_client::{Address, unexpected};
 use nook_core::service::protocol::{Request, Response};
+use nook_protocol::lead::LeadOf;
 
 use crate::session::{self, Left};
 use crate::{Here, host};
@@ -37,12 +38,10 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
 fn talk(daemon: &Address) -> anyhow::Result<()> {
     session::ensure_terminal()?;
     let mut here = Here::open(daemon)?;
-    let project = here.name();
-    let start = Request::StartLead {
-        project: project.clone(),
-    };
+    let of = LeadOf::Project(here.name());
+    let start = Request::StartLead { of: of.clone() };
     match here.connection.request(&start)? {
-        Response::LeadStarted => {}
+        Response::LeadStarted { .. } => {}
         other => return Err(unexpected(other)),
     }
     let again = host::command_for(daemon, "lead");
@@ -52,7 +51,7 @@ fn talk(daemon: &Address) -> anyhow::Result<()> {
          ctrl+g ctrl+g sends ctrl+g\n\
          `{again}` comes back to it"
     );
-    let session = { here.connection }.attach_lead(project, session::window_size())?;
+    let session = { here.connection }.attach_lead(of, session::window_size())?;
     // Only its last screen says why it ended.
     match session::show(session, true)? {
         Left::Detached => println!("left the lead of {label}, which goes on"),
@@ -62,9 +61,9 @@ fn talk(daemon: &Address) -> anyhow::Result<()> {
 }
 
 fn clear(mut here: Here) -> anyhow::Result<()> {
-    let project = here.name();
+    let of = LeadOf::Project(here.name());
     let label = one_line(&here.label);
-    match here.connection.request(&Request::ClearLead { project })? {
+    match here.connection.request(&Request::ClearLead { of })? {
         Response::LeadCleared { was_there: true } => {
             println!("ended the conversation with the lead of {label}; the next one is new");
         }

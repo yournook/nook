@@ -1,6 +1,7 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
+use nook_protocol::lead::LeadOf;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
 
@@ -198,7 +199,7 @@ impl App {
         lead.parser = empty_terminal();
         lead.size = None;
         let request = Request::StartLead {
-            project: lead.of.name.clone(),
+            of: LeadOf::Project(lead.of.name.clone()),
         };
         let then = lead.about(Asked::Start);
         self.asks.push(Ask::daemon(lead.of.machine, request, then));
@@ -231,7 +232,7 @@ impl App {
             return;
         };
         match (what, got) {
-            (Asked::Start, Ok(Response::LeadStarted)) => {
+            (Asked::Start, Ok(Response::LeadStarted { .. })) => {
                 (lead.phase, lead.way) = (Phase::Attaching, Way::ToOpen(Try::First));
             }
             (Asked::Start, got) => {
@@ -569,7 +570,7 @@ impl App {
         }
         lead.is_clearing = true;
         let request = Request::ClearLead {
-            project: lead.of.name.clone(),
+            of: LeadOf::Project(lead.of.name.clone()),
         };
         let then = lead.about(Asked::Clear);
         self.asks.push(Ask::daemon(lead.of.machine, request, then));

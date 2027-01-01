@@ -101,7 +101,7 @@ fn a_value_has_the_number_0_outside_of_any_task() {
     let database = ("DATABASE", "nook-$NOOK_TASK_ID-$NOOK_PROJECT");
     let environment: Environment = [database].into_iter().collect();
     let mut command = std::process::Command::new("true");
-    environment.apply_outside_tasks(&mut command, &"app".parse().unwrap());
+    environment.apply_outside_tasks(&mut command, "app");
     let mut set = command
         .get_envs()
         .filter_map(|(name, value)| Some((name, value?)));

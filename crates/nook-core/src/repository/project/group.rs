@@ -50,7 +50,7 @@ impl Registry {
         groups
     }
 
-    pub(super) fn find_group(&self, key: &GroupKey) -> Result<ProjectGroup, Error> {
+    pub(crate) fn find_group(&self, key: &GroupKey) -> Result<ProjectGroup, Error> {
         let groups = self.groups();
         match key {
             GroupKey::Id(id) => {

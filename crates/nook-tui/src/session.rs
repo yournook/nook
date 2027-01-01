@@ -6,6 +6,7 @@ use std::thread;
 use nook_client::{Connection, SessionWriter, Subscription, unexpected};
 use nook_protocol::account::AccountName;
 use nook_protocol::config::Kind;
+use nook_protocol::lead::LeadOf;
 use nook_protocol::protocol::Response;
 use nook_protocol::task::TaskId;
 use nook_protocol::terminal::TerminalSize;
@@ -109,7 +110,7 @@ impl Sessions {
             ) => {
                 let ProjectKey { machine, name } = project;
                 self.open(number, machine, move |daemon| {
-                    daemon.attach_lead(name, size)
+                    daemon.attach_lead(LeadOf::Project(name), size)
                 });
             }
             (

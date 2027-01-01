@@ -13,7 +13,28 @@
   "project": "app"
 }
 {
+  "type": "start_lead",
+  "group": "group-x4f2k9"
+}
+{
+  "type": "attach_lead",
+  "group": "group-x4f2k9",
+  "rows": 40,
+  "cols": 120
+}
+{
+  "type": "clear_lead",
+  "group": "group-x4f2k9"
+}
+{
   "type": "lead_started"
+}
+{
+  "type": "lead_started",
+  "projects": [
+    "app",
+    "api"
+  ]
 }
 {
   "type": "lead_cleared",

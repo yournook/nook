@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use nook_protocol::lead::LeadOf;
+
 use super::Scheduler;
 use crate::Error;
 use crate::repository::project::group::GroupName;
@@ -12,14 +14,15 @@ impl Scheduler {
     /// works. The conversation with a lead that waits for the person ends. Returns the name of the
     /// group if that is gone too.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
-        let seat = self.seat_of(&project).await?;
+        let of = LeadOf::Project(project.clone());
+        let seat = self.seat_of(&of).await?;
         self.lead_goes_on(async move |this| {
             let _alone = seat.alone().await;
             let (name, of_seat) = (project.clone(), Arc::clone(&seat));
             let group = this.blocking(move |this| this.remove_project_now(&name, &of_seat));
             let group = group.await?;
             // A lead that cannot be stopped keeps nothing of the project.
-            if let Err(error) = this.end_lead(&project, &seat).await {
+            if let Err(error) = this.end_lead(&of, &seat).await {
                 let error = describe(&error);
                 tracing::warn!(%project, error, "something of a lead is left");
             }

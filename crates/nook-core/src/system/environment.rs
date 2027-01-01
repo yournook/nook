@@ -278,7 +278,7 @@ impl Environment {
     /// written, because it must not differ between tasks.
     pub(crate) fn of_task(&self, id: TaskId, project: &ProjectName) -> Self {
         let number = id.to_string();
-        let values = self.values_of(&number, project);
+        let values = self.values_of(&number, project.as_str());
         Self {
             variables: values.map(|(name, value)| (name.clone(), value)).collect(),
             ..self.clone()
@@ -288,13 +288,13 @@ impl Environment {
     fn values_of(
         &self,
         number: &str,
-        project: &ProjectName,
+        project: &str,
     ) -> impl Iterator<Item = (&OsString, OsString)> {
         self.variables.iter().map(move |(name, value)| {
             let value = match value.to_str() {
                 Some(text) => text
                     .replace("$NOOK_TASK_ID", number)
-                    .replace("$NOOK_PROJECT", project.as_str())
+                    .replace("$NOOK_PROJECT", project)
                     .into(),
                 None => value.clone(),
             };
@@ -312,11 +312,7 @@ impl Environment {
 
     /// For a command outside of any task. A value gets the number 0 where one for a task has its
     /// own, so a database that is named after it is never that of a task.
-    pub(crate) fn apply_outside_tasks(
-        &self,
-        command: &mut std::process::Command,
-        project: &ProjectName,
-    ) {
+    pub(crate) fn apply_outside_tasks(&self, command: &mut std::process::Command, project: &str) {
         command.env_clear().envs(self.values_of("0", project));
         for name in TASK_VARIABLES {
             command.env_remove(name);
@@ -331,7 +327,7 @@ impl Environment {
         let number = task.id.to_string();
         command
             .env_clear()
-            .envs(self.values_of(&number, task.project))
+            .envs(self.values_of(&number, task.project.as_str()))
             .envs(self.temporary().map(|dir| (TEMPORARY, dir)))
             .env(id, &number)
             .env(worktree, task.worktree)

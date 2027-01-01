@@ -76,6 +76,7 @@ use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
+use crate::lead::LeadOf;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
@@ -566,18 +567,21 @@ pub enum Request {
     /// Starts the program of the lead unless it runs, in the last conversation if it can. It
     /// answers [`Response::LeadStarted`] once a client can attach.
     StartLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        of: LeadOf,
     },
-    /// Like [`Request::Attach`], for the lead of a project. It is refused if the program does not run.
+    /// Like [`Request::Attach`], for a lead. It is refused if the program does not run.
     AttachLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        of: LeadOf,
         #[serde(flatten)]
         size: TerminalSize,
     },
     /// Ends the conversation with the lead, also if it works. The next talk begins a new one. It
     /// answers [`Response::LeadCleared`].
     ClearLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        of: LeadOf,
     },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
@@ -854,7 +858,12 @@ pub enum Response {
     ProjectStop {
         stop: Option<Stop>,
     },
-    LeadStarted,
+    LeadStarted {
+        /// Those of the group that the running program was told of when it started. A project that
+        /// came or went since then counts from the next start. Empty for the lead of a project.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        projects: Vec<ProjectName>,
+    },
     LeadCleared {
         was_there: bool,
     },

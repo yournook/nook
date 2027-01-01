@@ -2,6 +2,7 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Child, Command, Stdio};
 
 use nook_protocol::event::ProcessGroupStarted;
+use nook_protocol::lead::LeadOf;
 use nook_test_support::{TempHome, TestRepo, run_until_stopped};
 
 use crate::run::lead::Record;
@@ -63,7 +64,7 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
             ..Record::default()
         };
         record
-            .write(&nook.lead_record(&name.parse().unwrap()))
+            .write(&nook.lead_record(&LeadOf::Project(name.parse().unwrap())))
             .unwrap();
     }
 
@@ -71,6 +72,6 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
 
     processes[0].0.wait().unwrap();
     assert!(processes[1..].iter_mut().all(Runs::is_there));
-    let own = Record::read(&nook.lead_record(&"own".parse().unwrap()));
+    let own = Record::read(&nook.lead_record(&LeadOf::Project("own".parse().unwrap())));
     assert!(own.unwrap().unwrap().conversation().is_some());
 }

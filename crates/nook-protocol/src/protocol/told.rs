@@ -56,10 +56,10 @@ impl Request {
             | Self::ListAgents { project, .. }
             | Self::RemoveProject { project, .. }
             | Self::StopProject { project, .. }
-            | Self::StartProject { project, .. }
-            | Self::StartLead { project, .. }
-            | Self::AttachLead { project, .. }
-            | Self::ClearLead { project, .. } => Some(project),
+            | Self::StartProject { project, .. } => Some(project),
+            Self::StartLead { of } | Self::AttachLead { of, .. } | Self::ClearLead { of } => {
+                of.project()
+            }
             _ => None,
         }
     }

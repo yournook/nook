@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use nook_agent::{Arg, LeadContext, LeadStart};
 use nook_protocol::event::ProcessGroupStarted;
+use nook_protocol::lead::LeadOf;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
@@ -17,6 +18,7 @@ use crate::records::config::{self, PROMPT, load_project};
 use crate::records::note::read_end;
 use crate::records::task::conversations::Conversation;
 use crate::records::task_log::{self, Trimmer};
+use crate::repository::project::group::GroupKey;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::account::{InUse, Wanted};
 use crate::run::lead::{ABOUT, ASKS_BEFORE, Alone, Program, Record, Seat};
@@ -57,41 +59,37 @@ struct Plan {
 
 impl Scheduler {
     /// Of two that come at once, the second one finds the program of the first.
-    pub async fn start_lead(&self, project: ProjectName) -> Result<(), Error> {
-        let seat = self.seat_of(&project).await?;
+    ///
+    /// Returns what [`Program::projects`] has.
+    pub async fn start_lead(&self, of: LeadOf) -> Result<Vec<ProjectName>, Error> {
+        let seat = self.seat_of(&of).await?;
         let alone = seat.alone().await;
         if let Some(program) = seat.program() {
             if !program.is_ending() {
-                return Ok(());
+                return Ok(program.projects.clone());
             }
             program.until_over().await;
         }
         let (tell, told) = oneshot::channel();
-        let runs = self.clone().run_lead(project, seat, alone, tell);
+        let runs = self.clone().run_lead(of, seat, alone, tell);
         self.0.leads.run(runs)?;
         // Without an answer, the daemon has ended it.
         told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
 
-    pub async fn attach_lead(
-        &self,
-        project: ProjectName,
-        size: TerminalSize,
-    ) -> Result<Attachment, Error> {
-        let program = self.seat_of(&project).await?.program();
+    pub async fn attach_lead(&self, of: LeadOf, size: TerminalSize) -> Result<Attachment, Error> {
+        let program = self.seat_of(&of).await?.program();
         let attached = program.and_then(|program| program.attach(size));
-        attached.ok_or_else(|| {
-            Error::other("the lead of this project does not run; `nook lead` starts it")
-        })
+        attached.ok_or_else(|| Error::other("this lead does not run; `nook lead` starts it"))
     }
 
     /// Ends the conversation for good, and its program, whatever it does. Returns whether there was
     /// something to end.
-    pub async fn clear_lead(&self, project: ProjectName) -> Result<bool, Error> {
-        let seat = self.seat_of(&project).await?;
+    pub async fn clear_lead(&self, of: LeadOf) -> Result<bool, Error> {
+        let seat = self.seat_of(&of).await?;
         self.lead_goes_on(async move |this| {
             let _alone = seat.alone().await;
-            this.end_lead(&project, &seat).await
+            this.end_lead(&of, &seat).await
         })
         .await
     }
@@ -112,34 +110,40 @@ impl Scheduler {
         told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()))
     }
 
-    pub(super) async fn end_lead(&self, project: &ProjectName, seat: &Seat) -> Result<bool, Error> {
+    pub(super) async fn end_lead(&self, of: &LeadOf, seat: &Seat) -> Result<bool, Error> {
         if let Some(program) = seat.program() {
             program.stop();
             program.until_over().await;
         }
-        self.stop_left(project).await?;
-        let dir = self.0.nook.lead(project);
+        self.stop_left(of).await?;
+        let dir = self.0.nook.lead(of);
         self.blocking(move |_| task_log::delete(&dir)).await
     }
 
-    pub(super) async fn seat_of(&self, project: &ProjectName) -> Result<Arc<Seat>, Error> {
-        let name = project.clone();
-        self.blocking(move |this| Registry::load(&this.0.nook)?.find_by_name(&name).map(drop))
-            .await?;
-        Ok(self.0.leads.seat(project))
+    pub(super) async fn seat_of(&self, of: &LeadOf) -> Result<Arc<Seat>, Error> {
+        let wanted = of.clone();
+        let is_there = self.blocking(move |this| {
+            let registry = Registry::load(&this.0.nook)?;
+            match wanted {
+                LeadOf::Project(name) => registry.find_by_name(&name).map(drop),
+                LeadOf::Group(id) => registry.find_group(&GroupKey::Id(id)).map(drop),
+            }
+        });
+        is_there.await?;
+        Ok(self.0.leads.seat(of))
     }
 
     async fn run_lead(
         self,
-        project: ProjectName,
+        of: LeadOf,
         seat: Arc<Seat>,
         alone: Alone,
-        tell: oneshot::Sender<Result<(), Error>>,
+        tell: oneshot::Sender<Result<Vec<ProjectName>, Error>>,
     ) {
         // Dropped last, because the session is over for the clients then.
         let (mut host, terminal) = terminal::channel();
         // The futures of a start and of a run are large.
-        let started = Box::pin(self.start_program(&project, &seat, (&mut host, terminal))).await;
+        let started = Box::pin(self.start_program(&of, &seat, (&mut host, terminal))).await;
         let running = match started {
             Ok(running) => running,
             Err(error) => {
@@ -150,23 +154,24 @@ impl Scheduler {
                 return;
             }
         };
-        let _ = tell.send(Ok(()));
+        let _ = tell.send(Ok(running.program.projects.clone()));
         drop(alone);
         let program = Arc::clone(&running.program);
-        Box::pin(self.run_to_its_end(&project, running)).await;
+        Box::pin(self.run_to_its_end(&of, running)).await;
         seat.set_program(None);
         program.set_over();
     }
 
     async fn start_program<'h>(
         &self,
-        project: &ProjectName,
+        of: &LeadOf,
         seat: &Seat,
         (host, terminal): (&'h mut Host, Terminal),
     ) -> Result<Running<'h>, Error> {
-        self.stop_left(project).await?;
-        let name = project.clone();
-        let plan = self.blocking(move |this| this.plan_lead(&name)).await?;
+        self.stop_left(of).await?;
+        let wanted = of.clone();
+        let plan = self.blocking(move |this| this.plan_lead(&wanted));
+        let plan = plan.await?;
         let Plan {
             dir,
             agent,
@@ -180,7 +185,7 @@ impl Scheduler {
             Some(account) => environment.with_overrides(&account.variables),
             None => environment,
         };
-        let logs = self.0.nook.lead(project);
+        let logs = self.0.nook.lead(of);
         let start = lead_start(&agent, conversation.as_ref(), &dir, &logs)?;
         let mut record = Record {
             agent: agent.name.clone(),
@@ -196,7 +201,7 @@ impl Scheduler {
             task_log::create(&of_logs, "agent")
         });
         let ([log, _], trimmer) = created.await?;
-        let command = command_of(&agent, start.args, &environment, project, &dir);
+        let command = command_of(&agent, start.args, &environment, of, &dir);
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
         let (pts, screen) = host.open(&logs, log)?;
@@ -211,8 +216,8 @@ impl Scheduler {
             mark: trace.as_ref().and_then(Trace::mark),
         };
         record.process = Some(ProcessGroupStarted::new(leader, boot_id));
-        let program = Program::new(terminal);
-        let launched = match self.write_lead(project, &record).await {
+        let program = Program::new(terminal, Vec::new());
+        let launched = match self.write_lead(of, &record).await {
             Ok(()) => {
                 program.terminal.watch.begin_session(false);
                 seat.set_program(Some(Arc::clone(&program)));
@@ -226,7 +231,7 @@ impl Scheduler {
         };
         let error = match launched {
             Ok(Launched::Runs) => {
-                tracing::info!(%project, pgid, "started a lead");
+                tracing::info!(%of, pgid, "started a lead");
                 return Ok(Running {
                     program,
                     process,
@@ -258,7 +263,7 @@ impl Scheduler {
         if conversation.is_none() {
             record.session = None;
         }
-        let _ = self.write_lead(project, &record).await;
+        let _ = self.write_lead(of, &record).await;
         Err(error)
     }
 
@@ -280,7 +285,10 @@ impl Scheduler {
         }
     }
 
-    fn plan_lead(&self, name: &ProjectName) -> Result<Plan, Error> {
+    fn plan_lead(&self, of: &LeadOf) -> Result<Plan, Error> {
+        let LeadOf::Project(name) = of else {
+            return Err(Error::other("a group has no lead yet"));
+        };
         let nook = &self.0.nook;
         let (project, loaded) = load_project(nook, name)?;
         if let Some(stop) = self.open_store(name)?.stop()? {
@@ -299,7 +307,7 @@ impl Scheduler {
                 ));
             }
         };
-        let conversation = Record::read(&nook.lead_record(name))?
+        let conversation = Record::read(&nook.lead_record(of))?
             .and_then(|record| record.conversation())
             .filter(|it| it.agent == agent.name && it.kind == agent.kind)
             .filter(|it| {
@@ -316,7 +324,7 @@ impl Scheduler {
     }
 
     /// Nothing of the program runs after this, unless it left its process group and its session.
-    async fn run_to_its_end(&self, project: &ProjectName, running: Running<'_>) {
+    async fn run_to_its_end(&self, of: &LeadOf, running: Running<'_>) {
         let Running {
             program,
             process,
@@ -334,7 +342,7 @@ impl Scheduler {
             exit = process.wait() => !exit.is_ok_and(|status| status.success()),
             end = screen.until_over(Duration::MAX) => {
                 if let Err(error) = end {
-                    tracing::error!(%project, %error, "ending a lead");
+                    tracing::error!(%of, %error, "ending a lead");
                 }
                 false
             }
@@ -351,17 +359,17 @@ impl Scheduler {
             never = screen.forever() => match never {},
         }
         if let Err(error) = screen.finish() {
-            tracing::error!(%project, %error, "could not record the end of a session");
+            tracing::error!(%of, %error, "could not record the end of a session");
         }
         trimmer.finish().await;
         match stopped {
             Ok(()) => record.process = None,
             // The next start stops it or is refused.
-            Err(error) => tracing::error!(%project, %error, "the program of a lead may still run"),
+            Err(error) => tracing::error!(%of, %error, "the program of a lead may still run"),
         }
         let is_known = match resumed {
             Some(conversation) => {
-                let logs = self.0.nook.lead(project);
+                let logs = self.0.nook.lead(of);
                 let says = self.blocking(move |_| says_it_is_lost(&conversation, &logs));
                 !(has_failed && says.await)
             }
@@ -371,28 +379,28 @@ impl Scheduler {
         if !is_known {
             record.session = None;
         }
-        if let Err(error) = self.write_lead(project, &record).await {
+        if let Err(error) = self.write_lead(of, &record).await {
             let error = describe(&error);
-            tracing::error!(%project, error, "could not record the end of a lead");
+            tracing::error!(%of, error, "could not record the end of a lead");
         }
     }
 
-    async fn write_lead(&self, project: &ProjectName, record: &Record) -> Result<(), Error> {
-        let (file, record) = (self.0.nook.lead_record(project), record.clone());
+    async fn write_lead(&self, of: &LeadOf, record: &Record) -> Result<(), Error> {
+        let (file, record) = (self.0.nook.lead_record(of), record.clone());
         self.blocking(move |_| record.write(&file)).await
     }
 
     /// The caller holds the seat, and no program runs that this daemon has started for it.
     ///
     /// Fails if an earlier one can still run, because two would be in one conversation.
-    async fn stop_left(&self, project: &ProjectName) -> Result<(), Error> {
-        let project = project.clone();
+    async fn stop_left(&self, of: &LeadOf) -> Result<(), Error> {
+        let of = of.clone();
         let stopping = self.blocking(move |this| {
             let nook = &this.0.nook;
-            let record = Record::read(&nook.lead_record(&project))?;
+            let record = Record::read(&nook.lead_record(&of))?;
             let ran = record.and_then(|record| record.process);
             Ok::<_, Error>(ran.and_then(|ran| {
-                Handle::current().block_on(recovery::lead::stop_left(nook, &project, &ran))
+                Handle::current().block_on(recovery::lead::stop_left(nook, &of, &ran))
             }))
         });
         match stopping.await? {
@@ -449,7 +457,7 @@ fn command_of(
     agent: &config::Agent,
     args: Vec<Arg>,
     environment: &Environment,
-    project: &ProjectName,
+    of: &LeadOf,
     dir: &Path,
 ) -> Command {
     let mut command = std::process::Command::new(&agent.command);
@@ -457,7 +465,7 @@ fn command_of(
         Arg::Nook(arg) => Some(arg),
         Arg::User(arg) => (!arg.contains(PROMPT)).then_some(arg),
     });
-    environment.apply_outside_tasks(&mut command, project);
+    environment.apply_outside_tasks(&mut command, of.as_str());
     command.args(args).env("TERM", TERM).current_dir(dir);
     command.into()
 }

@@ -15,7 +15,7 @@ use crate::Problem;
 use crate::act::{Action, StepView};
 use crate::board::{CardView, Tone, count};
 use crate::computer::Computer;
-use crate::rights::{allows, explain};
+use crate::rights::allows;
 use crate::shown::{self, Shown, Side};
 
 /// Everything that a screen shows of one task, and what was done on it.
@@ -65,6 +65,8 @@ pub struct TaskView {
     pub then: Option<ThenView>,
     /// What this device may not do, if something that helps is left out because of it.
     pub may_not: Option<String>,
+    /// What was asked beyond the title, which is above it.
+    pub asked_more: Option<String>,
     /// What was asked is first.
     pub sections: Vec<SectionView>,
     pub notes: Vec<NoteView>,
@@ -184,9 +186,16 @@ impl TaskScreen {
         let sections = read.map_or_else(Vec::new, |read| {
             details::sections(task, &read.details, &read.commits)
         });
+        let card = self.computer.card(project, task, false);
+        let asked = sections.first().and_then(|section| section.items.first());
+        let asked_more = asked.and_then(|item| match &item.look {
+            details::Look::Text(text) => details::beyond_title(text, &card.title),
+            _ => None,
+        });
+        let asked_more = asked_more.map(str::to_owned);
         let rejects = task.allows(nook_app_model::nook_protocol::cause::ActionKind::Reject);
         let mut view = TaskView {
-            card: self.computer.card(project, task, false),
+            card,
             place: at.map(|at| format!("{} of {}", at + 1, waiting.len())),
             next_waiting: next.map(|key| TaskPlace {
                 project: key.project.to_string(),
@@ -210,6 +219,7 @@ impl TaskScreen {
             steps: Vec::new(),
             then: None,
             may_not: None,
+            asked_more,
             sections: { sections.into_iter() }
                 .map(|section| section_view(section, &notes))
                 .collect(),
@@ -410,10 +420,8 @@ impl TaskScreen {
             .map(|step| StepView::of(step, lead))
             .collect();
         view.may_not = may_not.iter().any(|step| step.goes_on).then(|| {
-            let explanation = explain(rights);
-            format!(
-                "This device may only do this: {explanation} You can change that on the computer."
-            )
+            let name = rights.name();
+            format!("The rights of this device are `{name}`. You can change them on the computer.")
         });
     }
 }

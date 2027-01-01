@@ -141,6 +141,10 @@ impl TaskScreen {
             && let Some(field) = &mut question.field
         {
             field.text = self.notes(details.runs).reason();
+            if !field.text.is_empty() {
+                // What the person writes is no part of the last note.
+                field.text += "\n\n";
+            }
         }
         let view = view(&question);
         self.state().question = Some(question);
@@ -149,11 +153,11 @@ impl TaskScreen {
 
     /// Does what was asked last, with what the person wrote and chose. Returns what to say. It
     /// blocks.
-    pub fn answer(&self, text: String, chosen: &[u32]) -> Result<String, Problem> {
+    pub fn answer(&self, text: &str, chosen: &[u32]) -> Result<String, Problem> {
         let question = self.state().question.clone();
         let question = question.ok_or_else(|| Problem::new("Nothing was asked."))?;
         let given = Given {
-            text,
+            text: text.trim_end().to_owned(),
             chosen: chosen.iter().map(|&at| at as usize).collect(),
         };
         let run = self.known().map(|(_, details)| details.runs);

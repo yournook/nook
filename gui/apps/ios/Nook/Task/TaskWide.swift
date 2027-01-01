@@ -127,7 +127,7 @@ struct TaskWide: View {
                 EvidenceBlock(task: task, view: view, reason: current) {}.id(current)
             } else if view.isRead || view.problem != nil {
                 StatusBlock(status: view.status)
-                if let asked = view.sections.first { AskedView(section: asked) }
+                if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(48)
             }

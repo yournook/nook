@@ -167,6 +167,19 @@ fn of_run(name: &str, run: u32) -> String {
     }
 }
 
+/// What a person asked beyond the title, which is the first line of it. `None` if that is all.
+#[must_use]
+pub fn beyond_title<'a>(asked: &'a str, title: &str) -> Option<&'a str> {
+    let asked = asked.trim_start();
+    let (first, rest) = asked.split_once('\n').unwrap_or((asked, ""));
+    let text = if one_line(first) == title {
+        rest.trim_start()
+    } else {
+        asked
+    };
+    (!text.is_empty()).then_some(text)
+}
+
 fn asked(details: &TaskDetails) -> Vec<Item> {
     let parts = details.asked.iter().map(|part| {
         let by = match (part.by, &details.issue) {

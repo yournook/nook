@@ -156,6 +156,33 @@ struct Notice: View {
 }
 
 /// Something that grows with its text, for a person who writes more than a line.
+/// A sheet that is as high as what it has, with the buttons always in sight.
+struct FittedSheet<Content: View, Buttons: View>: View {
+    @ViewBuilder let content: Content
+    @ViewBuilder let buttons: Buttons
+    @State private var contentHeight: CGFloat = 240
+    @State private var buttonsHeight: CGFloat = 70
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            HStack(spacing: 10) { buttons }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonsHeight = $0 }
+        }
+        .background(Palette.background)
+        .presentationDetents([.height(contentHeight + buttonsHeight)])
+        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+    }
+}
+
 struct WritingField: View {
     let prompt: String
     @Binding var text: String

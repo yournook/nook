@@ -1,6 +1,7 @@
 //! The side of the computer, to try the app in the simulator: lets devices reach a daemon from this
 //! computer only, and prints a new code for each line that it reads. `off` and `on` are the lines that
-//! stop it and start it again, as if the network was gone.
+//! stop it and start it again, as if the network was gone. `look`, `decide`, and `everything` give
+//! these rights to every device, and to the codes from then on.
 //!
 //! `cargo run -p nook-app-ffi --example host -- DIR SOCKET [look|decide|everything]`
 
@@ -15,11 +16,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let [dir, daemon, rest @ ..] = &args[..] else {
         return Err("name a directory for the devices and the socket of a daemon".into());
     };
-    let rights = match rest.first().map(String::as_str) {
-        Some("look") => Rights::Look,
-        Some("decide") => Rights::Decide,
-        _ => Rights::Everything,
-    };
+    let mut rights = rest.first().map_or(Rights::Everything, |name| named(name));
     let settings = HostSettings {
         dir: PathBuf::from(dir),
         daemon: PathBuf::from(daemon),
@@ -34,8 +31,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         match line?.as_str() {
             "off" => host.stop()?,
             "on" => host.start()?,
-            _ => println!("{}", host.make_code(rights)?.link()),
+            "" => println!("{}", host.make_code(rights)?.link()),
+            name => {
+                rights = named(name);
+                for device in host.devices() {
+                    host.set_rights(device.id, rights)?;
+                }
+            }
         }
     }
     Ok(())
+}
+
+fn named(name: &str) -> Rights {
+    match name {
+        "look" => Rights::Look,
+        "decide" => Rights::Decide,
+        _ => Rights::Everything,
+    }
 }

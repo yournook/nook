@@ -196,9 +196,8 @@ private struct ChangesView: View {
                 ForEach(rows, id: \.self) { at in
                     DiffRow(row: file.rows[at], isAbout: file.about.map(Int.init) == at)
                         .onTapGesture { write(file.path, file.rows[at]) }
-                        .accessibilityAction(named: "Write a note") {
-                            write(file.path, file.rows[at])
-                        }
+                        .accessibilityAddTraits(notes == nil ? [] : .isButton)
+                        .accessibilityHint(notes == nil ? "" : "Writes a note")
                     if let note = notes?.note(file.path, file.rows[at]) {
                         NoteLine(note: note) { write(file.path, file.rows[at]) }
                     }
@@ -384,7 +383,7 @@ private struct NoteSheet: View {
     @State private var problem: String?
 
     var body: some View {
-        ScrollView {
+        FittedSheet {
             VStack(alignment: .leading, spacing: 14) {
                 SheetHead(title: "Note on line \(target.line)") { dismiss() }
                 Text(target.code)
@@ -397,19 +396,16 @@ private struct NoteSheet: View {
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
                 if let problem { Notice(text: problem, tone: .stopped) }
-                HStack(spacing: 10) {
-                    if !target.before.isEmpty {
-                        Button("Remove") { write("") }.buttonStyle(WideButton())
-                    }
-                    Button("Keep the note") { write(text) }
-                        .buttonStyle(WideButton(weight: .strong))
-                        .disabled(text.allSatisfy(\.isWhitespace))
-                }
             }
-            .padding(20)
+        } buttons: {
+            if !target.before.isEmpty {
+                Button("Remove") { write("") }.buttonStyle(WideButton())
+            }
+            Button("Keep the note") { write(text) }
+                .buttonStyle(WideButton(weight: .strong))
+                .disabled(text.allSatisfy(\.isWhitespace))
         }
-        .background(Palette.background)
-        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(text != target.before)
         .onAppear {
             text = target.before
             isWriting = true

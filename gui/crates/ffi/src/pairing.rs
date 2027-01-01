@@ -1,7 +1,6 @@
 use nook_app_link::{Invitation, PrivateKey, Rights, pair};
 
 use crate::Problem;
-use crate::rights::explain;
 
 /// The key of this device. Whoever has it can do what this device may do, so the app keeps it in
 /// the Keychain and nowhere else.
@@ -27,7 +26,7 @@ pub fn read_code(link: &str) -> Result<Invite, Problem> {
     Ok(Invite {
         computer: invitation.computer_name().to_owned(),
         rights: rights.name().to_owned(),
-        explanation: explain(rights),
+        explanation: rights.in_full().to_owned(),
     })
 }
 

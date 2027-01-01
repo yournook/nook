@@ -48,13 +48,6 @@ private struct TaskQuestions: ViewModifier {
                     goOn(after: asked.action)
                 }
             }
-            // On a phone, the page covers the one of the board.
-            .overlay(alignment: .top) {
-                if let toast = computer.toast, acting.asked == nil {
-                    Notice(text: toast, tone: .quiet).padding(12)
-                        .onTapGesture { computer.toast = nil }
-                }
-            }
     }
 
     /// Once it is decided, there is nothing more to do here.
@@ -93,59 +86,52 @@ private struct QuestionSheet: View {
     private var question: QuestionView { asked.question }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(question.title)
-                        .face(.semibold, 20)
-                        .foregroundStyle(Palette.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    if let title = task.view?.card.title {
-                        Text(title).face(.semibold, 15).foregroundStyle(Palette.ink)
-                    }
-                    ForEach(question.facts, id: \.name) { fact in
-                        Flow(gap: 10) {
-                            Text(fact.name).face(.regular, 14).foregroundStyle(Palette.dim)
-                            Text(fact.value).face(.mono, 14).foregroundStyle(Palette.body)
-                        }
-                    }
-                    ForEach(question.says, id: \.self) { said in
-                        Text(said).face(.regular, 15).foregroundStyle(Palette.body)
-                    }
-                    ForEach(question.warns, id: \.self) { warning in
-                        Notice(text: warning)
-                    }
-                    ForEach(Array(question.choices.enumerated()), id: \.offset) { at, choice in
-                        choiceView(at, choice)
-                    }
-                    if let field = question.field {
-                        VStack(alignment: .leading, spacing: 6) {
-                            if !question.says.contains(where: { $0.hasPrefix(field.label) }) {
-                                Text(field.label)
-                                    .face(.regular, 14)
-                                    .foregroundStyle(Palette.muted)
-                            }
-                            WritingField(prompt: "", text: $text, lines: 4, isOneLine: field.isOneLine)
-                                .focused($isWriting)
-                                .accessibilityLabel(field.label)
-                        }
-                    }
-                    if let problem { Notice(text: problem, tone: .stopped) }
+        FittedSheet {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(question.title)
+                    .face(.semibold, 20)
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if let title = task.view?.card.title {
+                    Text(title).face(.semibold, 15).foregroundStyle(Palette.ink)
                 }
-                .padding(20)
+                ForEach(question.facts, id: \.name) { fact in
+                    Flow(gap: 10) {
+                        Text(fact.name).face(.regular, 14).foregroundStyle(Palette.dim)
+                        Text(fact.value).face(.mono, 14).foregroundStyle(Palette.body)
+                    }
+                }
+                ForEach(question.says, id: \.self) { said in
+                    Text(said).face(.regular, 15).foregroundStyle(Palette.body)
+                }
+                ForEach(question.warns, id: \.self) { warning in
+                    Notice(text: warning)
+                }
+                ForEach(Array(question.choices.enumerated()), id: \.offset) { at, choice in
+                    choiceView(at, choice)
+                }
+                if let field = question.field {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !question.says.contains(where: { $0.hasPrefix(field.label) }) {
+                            Text(field.label)
+                                .face(.regular, 14)
+                                .foregroundStyle(Palette.muted)
+                        }
+                        WritingField(prompt: "", text: $text, lines: 4, isOneLine: field.isOneLine)
+                            .focused($isWriting)
+                            .accessibilityLabel(field.label)
+                    }
+                }
+                if let problem { Notice(text: problem, tone: .stopped) }
             }
-            HStack(spacing: 10) {
-                Button("Cancel") { dismiss() }.buttonStyle(WideButton())
-                Button(question.button, action: answer)
-                    .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
-                    .disabled(isWaiting || lacksText)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+        } buttons: {
+            Button("Cancel") { dismiss() }.buttonStyle(WideButton())
+            Button(question.button, action: answer)
+                .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
+                .disabled(isWaiting || lacksText)
         }
-        .background(Palette.background)
-        .presentationDetents([.medium, .large])
-        .interactiveDismissDisabled(isWaiting)
+        // A swipe by mistake does not throw away what was written.
+        .interactiveDismissDisabled(isWaiting || text != question.field?.text ?? "")
         .onAppear { isWriting = question.field?.isNeeded == true }
     }
 
@@ -226,6 +212,7 @@ struct TaskButtons: View {
                     ForEach(large.reversed(), id: \.action) { choice in
                         button(choice)
                     }
+                    if large.isEmpty { Spacer(minLength: 0) }
                 }
             }
             .padding(.horizontal, 12)

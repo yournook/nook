@@ -24,8 +24,9 @@ struct PhoneBoard: View {
                 Spacer()
             } else if isAll {
                 ColumnPage(computer: computer, column: board.columns[2], isNeedsYou: true)
+                    .opacity(board.isOnline ? 1 : 0.6)
             } else {
-                tabs
+                tabs.opacity(board.isOnline ? 1 : 0.6)
                 TabView(selection: Binding(get: { column }, set: { chosen = $0 })) {
                     ForEach(Array(board.columns.enumerated()), id: \.offset) { at, column in
                         ColumnPage(computer: computer, column: column, isNeedsYou: at == 2)
@@ -33,9 +34,9 @@ struct PhoneBoard: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .opacity(board.isOnline ? 1 : 0.6)
             }
         }
-        .opacity(board.isOnline || board.isConnecting ? 1 : 0.6)
         .background(Palette.background)
         .onChange(of: board.place) { chosen = nil }
     }

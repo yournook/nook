@@ -74,7 +74,7 @@ struct InviteView: View {
     @State private var problem: String?
 
     var body: some View {
-        ScrollView {
+        FittedSheet {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Connect to \(pending.invite.computer)?")
                     .face(.semibold, 22)
@@ -99,18 +99,14 @@ struct InviteView: View {
                 if let problem {
                     Notice(text: problem, tone: .stopped)
                 }
-                HStack(spacing: 10) {
-                    Button("Cancel") { dismiss() }
-                        .buttonStyle(WideButton())
-                    Button(isConnecting ? "Connecting" : "Connect", action: connect)
-                        .buttonStyle(WideButton(weight: .strong))
-                        .disabled(isConnecting)
-                }
             }
-            .padding(20)
+        } buttons: {
+            Button("Cancel") { dismiss() }
+                .buttonStyle(WideButton())
+            Button(isConnecting ? "Connecting" : "Connect", action: connect)
+                .buttonStyle(WideButton(weight: .strong))
+                .disabled(isConnecting)
         }
-        .background(Palette.background)
-        .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(isConnecting)
     }
 

@@ -87,3 +87,13 @@ fn the_daemon_gets_exactly_what_is_allowed() {
         }
     }
 }
+
+#[test]
+fn whoever_can_send_an_agent_to_work_reads_that_it_can_run_anything() {
+    for rights in Rights::ALL {
+        let has_warning = rights.in_full().contains("An agent can run anything");
+        assert_eq!(has_warning, rights >= Rights::Decide, "{rights:?}");
+        // One sentence says it all, so nothing in it is an addition to another one.
+        assert!(!rights.in_full().contains("Also"), "{rights:?}");
+    }
+}

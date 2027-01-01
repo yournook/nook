@@ -183,7 +183,13 @@ fn file_view(file: &FileDiff, line: Option<u32>) -> FileView {
 }
 
 fn rows(hunk: &Hunk) -> Vec<RowView> {
-    let text = format!("Line {}  {}", hunk.new_start, hunk.heading);
+    // Nothing is left of a deleted file, so its lines are the old ones.
+    let first = if hunk.new_start == 0 {
+        hunk.old_start
+    } else {
+        hunk.new_start
+    };
+    let text = format!("Line {first}  {}", hunk.heading);
     let place = RowView {
         kind: RowKind::Place,
         old: None,

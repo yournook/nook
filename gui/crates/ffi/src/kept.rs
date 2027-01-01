@@ -63,3 +63,55 @@ impl Kept {
         let _ = self.seen.write(&self.dir.join("seen.json"));
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use nook_app_model::notes::Side;
+
+    use super::*;
+
+    pub(crate) fn key(task: u64) -> TaskKey {
+        serde_json::from_value(serde_json::json!({
+            "machine": "studio", "project": "app", "task": task,
+        }))
+        .unwrap()
+    }
+
+    fn note(text: &str) -> Notes {
+        let mut notes = Notes::default();
+        notes.write("src/login.ts", (Side::New, 12), text);
+        notes
+    }
+
+    #[test]
+    fn notes_are_there_again_after_a_restart_but_only_for_the_run_that_they_are_about() {
+        let dir = tempfile::tempdir().unwrap();
+        // The directory is made with the first note.
+        let dir = dir.path().join("studio");
+        let mut kept = Kept::read(dir.clone());
+        kept.set_notes(&key(1), 2, note("five")).unwrap();
+        kept.set_notes(&key(3), 1, note("six")).unwrap();
+
+        let mut kept = Kept::read(dir.clone());
+        assert_eq!(kept.notes(&key(1), 2), note("five"));
+        assert!(kept.notes(&key(1), 3).is_empty());
+        assert!(kept.notes(&key(2), 2).is_empty());
+
+        // They are sent, or a person removes the last one.
+        kept.set_notes(&key(1), 2, Notes::default()).unwrap();
+        let kept = Kept::read(dir);
+        assert!(kept.notes(&key(1), 2).is_empty());
+        assert_eq!(kept.notes(&key(3), 1), note("six"));
+    }
+
+    #[test]
+    fn the_oldest_notes_are_forgotten_if_there_are_too_many() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        for task in 1..=MOST_DRAFTS as u64 + 1 {
+            kept.set_notes(&key(task), 1, note("five")).unwrap();
+        }
+        assert!(kept.notes(&key(1), 1).is_empty());
+        assert_eq!(kept.notes(&key(2), 1), note("five"));
+    }
+}

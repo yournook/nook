@@ -6,14 +6,6 @@ use nook_app_model::nook_protocol::prompt::NewPrompt;
 use nook_app_model::nook_protocol::protocol::Request;
 use nook_app_model::nook_protocol::queue::Reschedule;
 
-/// All that a device may do with these rights. Each of them is explained by what it adds to the one
-/// before it, and as it is said on the computer.
-pub(crate) fn explain(rights: Rights) -> String {
-    let all = Rights::ALL.iter().filter(|&&it| it <= rights);
-    let all: Vec<&str> = all.map(|it| it.explanation()).collect();
-    all.join(" ").replace("on this computer", "on the computer")
-}
-
 /// Whether the computer would accept the first request that `by` sends. The list of what a device
 /// may do is that of the computer.
 pub(crate) fn allows(rights: Rights, key: &TaskKey, by: Do) -> bool {
@@ -90,16 +82,28 @@ pub(crate) fn allows(rights: Rights, key: &TaskKey, by: Do) -> bool {
 #[cfg(test)]
 mod tests {
     use nook_app_link::Rights;
+    use nook_app_model::action::Do;
 
-    use super::explain;
+    use super::allows;
+    use crate::kept::tests::key;
 
     #[test]
-    fn the_most_rights_say_everything_that_the_least_say() {
-        let [look, decide, everything] = Rights::ALL.map(explain);
-        assert!(decide.starts_with(&look) && everything.starts_with(&decide));
-        assert!(
-            everything.contains("run anything on the computer"),
-            "{everything}"
-        );
+    fn a_device_that_only_looks_has_no_button_and_one_that_decides_has_all_but_the_conversation() {
+        let decisions = [
+            Do::Approve,
+            Do::Reject,
+            Do::Fix,
+            Do::Resume,
+            Do::Retry,
+            Do::Merge,
+            Do::Drop,
+        ];
+        for by in decisions {
+            assert!(!allows(Rights::Look, &key(1), by), "{by:?}");
+            assert!(allows(Rights::Decide, &key(1), by), "{by:?}");
+            assert!(allows(Rights::Everything, &key(1), by), "{by:?}");
+        }
+        assert!(!allows(Rights::Decide, &key(1), Do::Talk));
+        assert!(allows(Rights::Everything, &key(1), Do::Talk));
     }
 }

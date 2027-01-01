@@ -41,6 +41,22 @@ impl Rights {
         }
     }
 
+    /// Everything that a device may do, for a place where the other rights are not beside it.
+    #[must_use]
+    pub fn in_full(self) -> &'static str {
+        match self {
+            Self::Look => self.explanation(),
+            Self::Decide => {
+                "See the tasks, the reasons, and the changes, approve, reject, merge, and drop, and \
+                 send an agent back to work. An agent can run anything on the computer."
+            }
+            Self::Everything => {
+                "See the tasks, the reasons, and the changes, approve, reject, merge, and drop, \
+                 start tasks, and talk to agents. An agent can run anything on the computer."
+            }
+        }
+    }
+
     /// The computer asks this for every request. An app can ask it too, to show no button that the
     /// computer would refuse.
     #[must_use]

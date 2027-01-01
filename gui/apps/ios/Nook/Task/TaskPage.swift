@@ -70,7 +70,7 @@ struct TaskPage: View {
             Notice(text: problem, tone: .stopped)
             Button("Try again") { task.read() }.buttonStyle(WideButton(fills: false))
         }
-        if let asked = view.sections.first { AskedView(section: asked) }
+        if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
         if view.reasons.isEmpty {
             StatusBlock(status: view.status)
         } else {
@@ -140,13 +140,14 @@ struct StatusBlock: View {
     }
 }
 
-/// What was asked comes first, because everything else is judged by it.
+/// What was asked comes first, because everything else is judged by it. The title is its first line.
 struct AskedView: View {
     let section: SectionView
+    let more: String?
     @State private var isWhole = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(section.items.enumerated()), id: \.offset) { at, item in
                 if at == 0 || isWhole, case .text(let text) = item.look {
                     Flow(gap: 8) {
@@ -157,11 +158,13 @@ struct AskedView: View {
                             Text(item.name).face(.regular, 14).foregroundStyle(Palette.dim)
                         }
                     }
-                    Text(text)
-                        .face(.regular, 15)
-                        .foregroundStyle(Palette.body)
-                        .lineLimit(isWhole ? nil : 6)
-                        .textSelection(.enabled)
+                    if let shown = isWhole ? text : more {
+                        Text(shown)
+                            .face(.regular, 15)
+                            .foregroundStyle(Palette.body)
+                            .lineLimit(isWhole ? nil : 2)
+                            .textSelection(.enabled)
+                    }
                 }
             }
             if isLong {
@@ -176,10 +179,8 @@ struct AskedView: View {
     }
 
     private var isLong: Bool {
-        guard section.items.count == 1, case .text(let text) = section.items[0].look else {
-            return true
-        }
-        return text.count > 240 || text.filter { $0 == "\n" }.count > 5
+        guard let more else { return section.items.count > 1 }
+        return section.items.count > 1 || more.count > 80 || more.contains("\n")
     }
 }
 
@@ -337,21 +338,28 @@ struct EvidenceBlock: View {
             task.open(reason: next)
             onNext()
         } label: {
-            HStack(spacing: 8) {
-                Text("Next to look at").face(.regular, 14).lineLimit(1).fixedSize()
-                Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
-                Text(reason.title).face(.semibold, 15).lineLimit(1).layoutPriority(1)
-                if let about = reason.about {
-                    Text(about)
-                        .face(reason.aboutIsPath ? .mono : .regular, 13)
-                        .lineLimit(1)
-                        .truncationMode(.head)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Flow(gap: 8) {
+                        Text("Next to look at").face(.regular, 14)
+                        HStack(spacing: 8) {
+                            Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
+                            Text(reason.title).face(.semibold, 15)
+                        }
+                    }
+                    if let about = reason.about {
+                        Text(about)
+                            .face(reason.aboutIsPath ? .mono : .regular, 13)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
             }
             .foregroundStyle(Palette.onInk)
             .padding(.horizontal, 14)
+            .padding(.vertical, 8)
             .frame(minHeight: 48)
             .background(Palette.ink)
             .contentShape(.rect)
@@ -406,12 +414,21 @@ private struct ItemRow: View {
                 .multilineTextAlignment(.leading)
                 .layoutPriority(1)
             if let more = item.more {
-                Text(more).face(.regular, 14).foregroundStyle(moreColor).lineLimit(1)
+                Text(more)
+                    .face(.regular, 14)
+                    .foregroundStyle(moreColor)
+                    .lineLimit(1)
+                    // A hash says nothing without its end.
+                    .fixedSize(horizontal: more.count < 9, vertical: false)
             }
             Spacer(minLength: 0)
             if let file = item.file { counts(file) }
             if let right = item.right {
-                Text(right).face(.mono, 12).foregroundStyle(Palette.dim).lineLimit(1)
+                Text(right)
+                    .face(.mono, 12)
+                    .foregroundStyle(Palette.dim)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .padding(.horizontal, 10)

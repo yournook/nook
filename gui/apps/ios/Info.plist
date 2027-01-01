@@ -15,8 +15,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>To scan the code that nook on your computer shows.</string>
 	<key>NSLocalNetworkUsageDescription</key>

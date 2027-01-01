@@ -4,7 +4,7 @@ use nook_protocol::protocol::samples::status::all;
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
 
-use super::{Look, sections};
+use super::{Look, beyond_title, sections};
 use crate::card::Mark;
 
 #[test]
@@ -53,4 +53,17 @@ fn what_is_known_is_listed_with_what_to_show_of_it() {
     // What is seldom needed is after everything else.
     let is_seldom: Vec<bool> = sections.iter().map(|it| it.is_seldom).collect();
     assert!(is_seldom.is_sorted(), "{is_seldom:?}");
+}
+
+#[test]
+fn what_was_asked_does_not_repeat_the_title() {
+    let more = |asked| beyond_title(asked, "Add a limit");
+    assert_eq!(more("Add a limit"), None);
+    assert_eq!(more("\nAdd a limit  \n\n"), None);
+    assert_eq!(
+        more("Add a limit\n\nAfter 5 times."),
+        Some("After 5 times.")
+    );
+    // The title of an issue, or a title that was cut, is not what the person wrote.
+    assert_eq!(more("Add a limit of 5"), Some("Add a limit of 5"));
 }

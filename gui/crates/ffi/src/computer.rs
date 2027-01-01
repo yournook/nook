@@ -9,7 +9,6 @@ use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
 
 use crate::Problem;
 use crate::kept::Kept;
-use crate::rights::explain;
 use crate::task::TaskScreen;
 
 /// Called from threads of its own.
@@ -91,7 +90,7 @@ impl Computer {
         let rights = self.may();
         RightsView {
             name: rights.name().to_owned(),
-            explanation: explain(rights),
+            explanation: rights.in_full().to_owned(),
             can_start_tasks: rights == Rights::Everything,
         }
     }

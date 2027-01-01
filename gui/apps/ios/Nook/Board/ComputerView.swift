@@ -26,11 +26,13 @@ struct ComputerView: View {
             } else {
                 PhoneBoard(computer: computer, extra: $extra)
                     .fullScreenCover(item: $computer.task) { task in
+                        // It covers the board and what that says.
                         TaskPage(computer: computer, task: task).id(task.id)
+                            .toast(of: computer, above: 130)
                     }
             }
         }
-        .overlay(alignment: .top) { toast }
+        .toast(of: computer, above: 20)
         .sheet(item: $extra) { extra in
             switch extra {
             case .places: PlacesView(computer: computer)
@@ -69,22 +71,31 @@ struct ComputerView: View {
             .accessibilityAddTraits(.isModal)
         }
     }
+}
 
-    @ViewBuilder private var toast: some View {
-        if let text = computer.toast {
-            Text(text)
-                .face(.medium, 15)
-                .foregroundStyle(Palette.onInk)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(Palette.ink, in: .rect(cornerRadius: 10))
-                .padding(16)
-                .onTapGesture { computer.toast = nil }
-                .task(id: text) {
-                    AccessibilityNotification.Announcement(text).post()
-                    try? await Task.sleep(for: .seconds(5))
-                    if !Task.isCancelled { computer.toast = nil }
-                }
+private extension View {
+    /// What was said about the last action, for a moment. It leaves the buttons free, which are at
+    /// the top and, in a task, at the bottom.
+    func toast(of computer: OpenComputer, above: CGFloat) -> some View {
+        overlay(alignment: .bottom) {
+            if let text = computer.toast {
+                Text(text)
+                    .face(.medium, 15)
+                    .foregroundStyle(Palette.onInk)
+                    .frame(maxWidth: 440, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(Palette.ink, in: .rect(cornerRadius: 10))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, above)
+                    .onTapGesture { computer.toast = nil }
+                    .task(id: text) {
+                        AccessibilityNotification.Announcement(text).post()
+                        try? await Task.sleep(for: .seconds(5))
+                        if !Task.isCancelled { computer.toast = nil }
+                    }
+            }
         }
     }
 }

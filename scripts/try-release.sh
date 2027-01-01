@@ -104,11 +104,11 @@ if [ -n "$newer" ]; then
     step "Update and go back"
     as_user NOOK_DOWNLOAD_URL="file://$newer" nook self update
     is_version "$(version "$newer")"
-    output="$(as_user nook status)"
+    output="$(as_user nook status 1)"
     says "Greet the world" "$output"
     as_user nook self rollback
     is_version "$(version "$files")"
-    output="$(as_user nook status)"
+    output="$(as_user nook status 1)"
     says "Greet the world" "$output"
 fi
 

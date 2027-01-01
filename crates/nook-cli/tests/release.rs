@@ -93,10 +93,14 @@ impl Machine {
         machine
     }
 
-    fn try_release(&self) -> Output {
+    fn trial(&self) -> Command {
         let mut script = self.command("bash");
         script.args([TRY, "files"]);
-        script.output().expect("the script should run")
+        script
+    }
+
+    fn try_release(&self) -> Output {
+        self.trial().output().expect("the script should run")
     }
 
     fn without_files() -> Self {
@@ -685,9 +689,34 @@ fn a_wrong_call_prints_the_usage() {
 
 #[test]
 fn a_trial_goes_the_way_of_a_new_user_with_the_nook_of_this_build() {
-    let text = succeeded(&Machine::with_this_build().try_release());
+    // The later version is this build too, and only says another number. It goes back by itself,
+    // because the program that it starts is at another place.
+    let newer = Machine::without_files();
+    let nook = env!("CARGO_BIN_EXE_nook");
+    let program = format!(
+        "#!/bin/sh\n\
+         case \"$*\" in\n\
+         --version) echo nook 99.0.0 ;;\n\
+         'self rollback') exec mv \"$HOME/.nook/replaced-nook\" \"$HOME/.local/bin/nook\" ;;\n\
+         *) exec '{nook}' \"$@\" ;;\n\
+         esac\n"
+    );
+    for target in TARGETS {
+        newer.package(target, &program);
+    }
+    newer.assemble();
+    let formula = newer.path("files/nook.rb");
+    let text = fs::read_to_string(&formula).expect("the formula should be read");
+    let text = text.replace(&format!("version \"{VERSION}\""), "version \"99.0.0\"");
+    fs::write(&formula, text).expect("the formula should be written");
+
+    let machine = Machine::with_this_build();
+    let mut trial = machine.trial();
+    let text = succeeded(&trial.arg(newer.path("files")).output().expect("it runs"));
+
     let end = format!("The release {VERSION} works.\n");
     assert!(text.ends_with(&end), "{text}");
+    assert!(text.contains("to 99.0.0."), "{text}");
 }
 
 #[test]

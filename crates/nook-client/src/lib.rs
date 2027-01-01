@@ -66,6 +66,9 @@ pub struct Connection {
     reader: BufReader<UnixStream>,
     /// The machine of the daemon, if it is another one.
     host: Option<Host>,
+    /// Whether something else carries it to the daemon, see [`attempt_over`]. That can break while
+    /// the daemon goes on.
+    is_carried: bool,
     pub protocol: u32,
     pub version: String,
 }
@@ -83,7 +86,7 @@ impl Connection {
     ) -> anyhow::Result<Response> {
         let answer = Patience::for_answer(request).exchange(&mut self.reader, request, goes_on);
         let answer = answer.map_err(|error| {
-            let what = no_answer(self.host.as_ref(), &error);
+            let what = no_answer(self.host.as_ref(), self.is_carried, &error);
             anyhow::Error::new(error).context(what)
         })?;
         Ok(for_machine(self.host.as_ref(), answer))
@@ -396,11 +399,12 @@ fn for_machine(host: Option<&Host>, response: Response) -> Response {
 }
 
 /// The request is not sent again, because the daemon may have done it.
-fn no_answer(host: Option<&Host>, error: &io::Error) -> String {
+fn no_answer(host: Option<&Host>, is_carried: bool, error: &io::Error) -> String {
     let what = if has_hung_up(error) {
         match host {
             // From here, a daemon that stopped looks like a network that did.
             Some(host) => format!("the connection to {host} ended before the answer came"),
+            None if is_carried => "the connection ended before the answer came".to_owned(),
             None => "the daemon stopped before it answered".to_owned(),
         }
     } else if is_late(error) {
@@ -492,7 +496,13 @@ pub fn attempt_over(stream: UnixStream, limit: Duration) -> anyhow::Result<Attem
         Ok(Response::Error {
             code: ErrorCode::VersionMismatch { .. },
             ..
-        }) => handshake(reader.into_inner(), limit),
+        }) => Ok(match handshake(reader.into_inner(), limit)? {
+            Attempt::Ready(connection) => Attempt::Ready(Connection {
+                is_carried: true,
+                ..connection
+            }),
+            other => other,
+        }),
         Ok(other) => Err(anyhow!("the daemon answered the handshake with {other:?}")),
         Err(error) if has_hung_up(&error) => Ok(Attempt::Stopping),
         Err(error) => Err(error).context("the handshake with the daemon failed"),
@@ -527,6 +537,7 @@ fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
         Response::Welcome { protocol, version } => Ok(Attempt::Ready(Connection {
             reader,
             host: None,
+            is_carried: false,
             protocol,
             version,
         })),

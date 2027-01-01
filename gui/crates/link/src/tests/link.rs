@@ -5,7 +5,8 @@ use nook_protocol::task::TaskId;
 use nook_protocol::task_text::TaskText;
 
 use super::*;
-use crate::host::MOST_UNKNOWN;
+use crate::host::serve::write_line;
+use crate::host::{MOST_UNKNOWN, MOST_UNKNOWN_OF_ONE, has_place, source_of};
 use crate::noise::{Greeting, Kind, Opener, Sealer, greet};
 use crate::pump::{Aside, send_all};
 
@@ -140,14 +141,15 @@ fn two_large_answers_at_once_arrive_whole() {
 }
 
 #[test]
-fn strangers_cannot_hold_more_than_a_few_connections() {
+fn one_stranger_cannot_take_every_place() {
     let fake = Fake::new();
     let host = fake.host();
     let computer = remote(&host, Rights::Look);
     // They are accepted in their order.
-    let strangers: Vec<_> = (0..MOST_UNKNOWN).map(|_| tcp(&host)).collect();
+    let strangers: Vec<_> = (0..MOST_UNKNOWN_OF_ONE).map(|_| tcp(&host)).collect();
     assert_eq!(tcp(&host).read(&mut [0]).unwrap(), 0);
-    assert_eq!(count(&host), MOST_UNKNOWN);
+    assert_eq!(count(&host), MOST_UNKNOWN_OF_ONE);
+    // It has the same address here.
     assert!(computer.connect().is_err());
 
     drop(strangers);
@@ -155,6 +157,68 @@ fn strangers_cannot_hold_more_than_a_few_connections() {
     while computer.connect().is_err() {
         assert!(Instant::now() < deadline);
     }
+}
+
+#[test]
+fn another_address_still_has_a_place() {
+    let source = |address: &str| source_of(address.parse().unwrap());
+    let stranger = source("192.168.1.7");
+    let taken = [stranger; MOST_UNKNOWN_OF_ONE];
+    let is_free = |address| has_place(taken.iter().copied(), source(address));
+    assert!(!is_free("192.168.1.7") && !is_free("::ffff:192.168.1.7"));
+    assert!(is_free("192.168.1.8") && is_free("::ffff:192.168.1.8"));
+    assert!(!has_place(
+        taken[1..].iter().copied().chain([stranger]),
+        stranger
+    ));
+    assert!(has_place(taken[1..].iter().copied(), stranger));
+
+    // One machine can have any address of its network, and the next network is another one.
+    assert_eq!(source("2001:db8:1:2::1"), source("2001:db8:1:2:ffff::9"));
+    assert_ne!(source("2001:db8:1:2::1"), source("2001:db8:1:3::1"));
+
+    let many = (0..16).map(|last| source(&format!("10.0.0.{last}")));
+    assert!(!has_place(many.clone(), stranger));
+    assert!(has_place(many.take(MOST_UNKNOWN - 1), stranger));
+}
+
+/// An app opens several at once when it starts.
+#[test]
+fn a_device_that_opens_many_at_once_gets_them_all() {
+    let fake = Fake::new();
+    let host = fake.host();
+    let computer = remote(&host, Rights::Look);
+    thread::scope(|scope| {
+        for _ in 0..12 {
+            scope.spawn(|| drop(ready(computer.connect().unwrap())));
+        }
+    });
+}
+
+#[test]
+fn a_device_that_is_gone_is_not_waited_for_when_the_daemon_takes_nothing() {
+    let line = vec![b'x'; 4 * 1024 * 1024];
+    let [mut device, computer] = connected();
+    let (mut daemon, from) = UnixStream::pair().unwrap();
+    let look = Some(Duration::from_millis(10));
+    from.set_write_timeout(look).unwrap();
+    let error = write_line(&from, &computer, &line, Duration::from_millis(50)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
+
+    // One that still says that it is there is waited for, past the silence.
+    let silence = Duration::from_secs(1);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let start = Instant::now();
+            while start.elapsed() < silence + silence / 2 {
+                device.write_all(&[0]).unwrap();
+                thread::sleep(Duration::from_millis(20));
+            }
+            let mut taken = vec![0; line.len()];
+            daemon.read_exact(&mut taken).unwrap();
+        });
+        write_line(&from, &computer, &line, silence).unwrap();
+    });
 }
 
 #[test]

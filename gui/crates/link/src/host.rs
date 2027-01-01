@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::net::{Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,7 +20,7 @@ use crate::store::{Kept, KeptDevice, Store, seconds, time};
 use crate::words::clean_name;
 use crate::{Error, PrivateKey, PublicKey, Result, Rights, here};
 
-mod serve;
+pub(crate) mod serve;
 
 const FIRST_PORT: u16 = 47600;
 /// How many ports are tried.
@@ -28,6 +28,8 @@ const PORTS: u16 = 100;
 const CODE_IS_VALID: Duration = Duration::from_mins(5);
 /// Connections of which nobody knows yet whose they are.
 pub(crate) const MOST_UNKNOWN: usize = 16;
+/// Of these from one address, so that one machine cannot keep all devices out.
+pub(crate) const MOST_UNKNOWN_OF_ONE: usize = 4;
 /// Each needs several open files, and an app of the Mac has only 256.
 const MOST_OF_A_DEVICE: usize = 16;
 /// A device that connects often does not write the file each time.
@@ -35,7 +37,8 @@ const SEEN_EVERY: u64 = 60;
 
 #[derive(Debug, Clone)]
 pub struct HostSettings {
-    /// For the key of the computer and the list of devices, and for nothing else.
+    /// For the key of the computer and the list of devices, and for nothing else. Who can write
+    /// there can add a device.
     pub dir: PathBuf,
     /// The Unix socket of the daemon.
     pub daemon: PathBuf,
@@ -83,6 +86,9 @@ pub(crate) struct Shared {
 
 pub(crate) struct Inner {
     kept: Kept,
+    /// Why what is in `kept` is not in the file.
+    unsaved: Option<String>,
+    newly_paired: Vec<KeptDevice>,
     listening: Option<Listening>,
     failed: Option<String>,
     pub(crate) code: Option<Code>,
@@ -114,6 +120,7 @@ impl Code {
 }
 
 pub(crate) struct Entry {
+    source: IpAddr,
     /// Who the device says it is.
     device: Option<PublicKey>,
     /// Whether that is proved.
@@ -175,6 +182,8 @@ impl Host {
         let is_on = kept.is_on;
         let inner = Inner {
             kept,
+            unsaved: None,
+            newly_paired: Vec::new(),
             listening: None,
             failed: None,
             code: None,
@@ -230,7 +239,7 @@ impl Host {
         let port = listener.local_addr().map_err(failed())?.port();
         listener.set_nonblocking(true).map_err(failed())?;
         inner.kept.port = Some(port);
-        self.shared.store.save(&inner.kept)?;
+        self.shared.save(inner)?;
         let (wake, woken) = UnixStream::pair().map_err(failed())?;
         inner.next += 1;
         let id = inner.next;
@@ -270,7 +279,7 @@ impl Host {
             inner.kept.is_on = false;
             inner.failed = None;
             let listening = inner.close_all();
-            (listening, self.shared.store.save(&inner.kept))
+            (listening, self.shared.save_change(&mut inner))
         };
         end(listening);
         (self.shared.on_change)();
@@ -344,15 +353,23 @@ impl Host {
     #[must_use]
     pub fn devices(&self) -> Vec<Device> {
         let inner = lock(&self.shared.inner);
-        let devices = inner.kept.devices.iter().map(|device| Device {
-            id: device.key,
-            name: device.name.clone(),
-            rights: device.rights,
-            paired_at: time(device.paired_at),
-            last_seen: device.last_seen.map(time),
-            is_connected: inner.of_device(device.key).any(|entry| entry.is_proved),
-        });
-        devices.collect()
+        inner.shown(&inner.kept.devices)
+    }
+
+    /// The devices that were paired since the last call, as they were then, also if one was in the
+    /// list before. `on_change` is called for each, so an app can tell the person every time.
+    #[must_use]
+    pub fn take_newly_paired(&self) -> Vec<Device> {
+        let mut inner = lock(&self.shared.inner);
+        let paired = std::mem::take(&mut inner.newly_paired);
+        inner.shown(&paired)
+    }
+
+    /// Why the last change holds only until the app is closed, if it does. An app shows it as long
+    /// as it is there. [`Host::revoke`] and every other change try to save again.
+    #[must_use]
+    pub fn unsaved(&self) -> Option<String> {
+        lock(&self.shared.inner).unsaved.clone()
     }
 
     pub fn rename(&self, device: PublicKey, name: &str) -> Result<()> {
@@ -377,21 +394,23 @@ impl Host {
     }
 
     /// Every connection of the device is closed when this returns. It can come back only with a new
-    /// code.
+    /// code. After [`Error::NotSaved`], the same call again saves it.
     pub fn revoke(&self, device: PublicKey) -> Result<()> {
         self.change(|inner| {
-            inner.device(device).ok_or(Error::UnknownDevice)?;
+            if inner.device(device).is_none() && inner.unsaved.is_none() {
+                return Err(Error::UnknownDevice);
+            }
             inner.kept.devices.retain(|it| it.key != device);
             inner.close(device);
             Ok(())
         })
     }
 
-    /// What was taken away stays so while this app runs, also if it could not be written down.
+    /// What was taken away stays so while this app runs, also if it could not be saved.
     fn change(&self, change: impl FnOnce(&mut Inner) -> Result<()>) -> Result<()> {
         let changed = {
             let mut inner = lock(&self.shared.inner);
-            change(&mut inner).and_then(|()| self.shared.store.save(&inner.kept))
+            change(&mut inner).and_then(|()| self.shared.save_change(&mut inner))
         };
         (self.shared.on_change)();
         changed
@@ -400,8 +419,33 @@ impl Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
-        let listening = lock(&self.shared.inner).close_all();
+        let listening = {
+            let mut inner = lock(&self.shared.inner);
+            let listening = inner.close_all();
+            if inner.unsaved.is_some() {
+                // Nobody is left to hear it.
+                let _ = self.shared.save(&mut inner);
+            }
+            listening
+        };
         end(listening);
+        // The threads of connections can take a moment to end, but without an entry they save
+        // nothing anymore.
+        self.shared.store.unlock();
+    }
+}
+
+impl Shared {
+    fn save(&self, inner: &mut Inner) -> Result<()> {
+        let saved = self.store.save(&inner.kept);
+        inner.unsaved = saved.as_ref().err().map(ToString::to_string);
+        saved
+    }
+
+    fn save_change(&self, inner: &mut Inner) -> Result<()> {
+        self.save(inner).map_err(|error| Error::NotSaved {
+            source: Box::new(error),
+        })
     }
 }
 
@@ -422,6 +466,23 @@ fn end(listening: Option<Listening>) {
 }
 
 impl Inner {
+    fn shown(&self, devices: &[KeptDevice]) -> Vec<Device> {
+        let devices = devices.iter().map(|device| Device {
+            id: device.key,
+            name: device.name.clone(),
+            rights: device.rights,
+            paired_at: time(device.paired_at),
+            last_seen: device.last_seen.map(time),
+            is_connected: self.of_device(device.key).any(|entry| entry.is_proved),
+        });
+        devices.collect()
+    }
+
+    fn has_place_for(&self, source: IpAddr) -> bool {
+        let unknown = { self.connections.values() }.filter(|entry| !entry.is_proved);
+        has_place(unknown.map(|entry| entry.source), source)
+    }
+
     fn device(&mut self, key: PublicKey) -> Option<&mut KeptDevice> {
         self.kept.devices.iter_mut().find(|it| it.key == key)
     }
@@ -459,6 +520,25 @@ impl Inner {
     }
 }
 
+/// `taken` are the sources of the connections that are not proved.
+pub(crate) fn has_place(taken: impl Iterator<Item = IpAddr>, source: IpAddr) -> bool {
+    let (mut all, mut of_one) = (0, 0);
+    for other in taken {
+        all += 1;
+        of_one += usize::from(other == source);
+    }
+    all < MOST_UNKNOWN && of_one < MOST_UNKNOWN_OF_ONE
+}
+
+/// One machine can have every address of a /64, so they count as one.
+pub(crate) fn source_of(address: IpAddr) -> IpAddr {
+    // The listener is for IPv6 and sees those of IPv4 as a part of it.
+    match address.to_canonical() {
+        IpAddr::V6(address) => Ipv6Addr::from_bits(address.to_bits() >> 64 << 64).into(),
+        address @ IpAddr::V4(_) => address,
+    }
+}
+
 /// Every network that the computer is in, because nobody can know which one the device is in too.
 fn listen_on(port: u16, only_this_computer: bool) -> io::Result<TcpListener> {
     if only_this_computer {
@@ -493,7 +573,7 @@ fn accept_all(shared: &Arc<Shared>, listener: &TcpListener, id: u64, woken: &Uni
             continue;
         }
         match listener.accept() {
-            Ok((stream, _)) => serve::begin(shared, id, stream),
+            Ok((stream, from)) => serve::begin(shared, id, stream, source_of(from.ip())),
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
             // Such as too many open files. The connection still waits, so this would spin.
             Err(_) => thread::sleep(Duration::from_millis(100)),

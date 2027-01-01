@@ -1,7 +1,7 @@
 //! One connection of a device, from its first byte to its end.
 
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
-use std::net::{Shutdown, TcpStream};
+use std::net::{IpAddr, Shutdown, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::thread;
@@ -9,14 +9,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_protocol::start_time::START_TIMEOUT;
+use rustix::io::ioctl_fionread;
 
-use super::{
-    Connection, Entry, KeptDevice, MOST_OF_A_DEVICE, MOST_UNKNOWN, SEEN_EVERY, Shared, ToDaemon,
-    lock,
-};
+use super::{Connection, Entry, KeptDevice, MOST_OF_A_DEVICE, SEEN_EVERY, Shared, ToDaemon, lock};
 use crate::gate::{Gate, Step};
 use crate::key::KEY;
-use crate::noise::{Greeting, HANDSHAKE_LIMIT, Kind, Opener, Purpose, SILENCE, Sealer};
+use crate::noise::{Greeting, HANDSHAKE_LIMIT, Kind, Opener, PING_EVERY, Purpose, SILENCE, Sealer};
 use crate::pump::{Aside, send_all};
 use crate::store::seconds;
 use crate::words::{FromComputer, FromDevice, Why, clean_name};
@@ -26,7 +24,7 @@ use crate::{PublicKey, Rights, here};
 const LAST_ANSWERS: Duration = Duration::from_secs(10);
 
 /// `listening` is the time of listening in which it came in.
-pub(super) fn begin(shared: &Arc<Shared>, listening: u64, stream: TcpStream) {
+pub(super) fn begin(shared: &Arc<Shared>, listening: u64, stream: TcpStream, source: IpAddr) {
     // On macOS, it is nonblocking like the listener. A connection that fails here has ended.
     let is_ready = stream.set_nonblocking(false).is_ok() && stream.set_nodelay(true).is_ok();
     if !is_ready {
@@ -39,13 +37,13 @@ pub(super) fn begin(shared: &Arc<Shared>, listening: u64, stream: TcpStream) {
     let id = {
         let mut inner = lock(&shared.inner);
         let is_on = { inner.listening.as_ref() }.is_some_and(|it| it.id == listening);
-        let unknown = { inner.connections.values() }.filter(|it| !it.is_proved);
-        if !is_on || unknown.count() >= MOST_UNKNOWN {
+        if !is_on || !inner.has_place_for(source) {
             return;
         }
         inner.next += 1;
         let id = inner.next;
         let entry = Entry {
+            source,
             device: None,
             is_proved: false,
             connection: Arc::clone(&connection),
@@ -139,10 +137,12 @@ impl Registered {
             paired_at: seconds(SystemTime::now()),
             last_seen: None,
         });
-        if self.shared.store.save(&inner.kept).is_err() {
+        if self.shared.save(&mut inner).is_err() {
             inner.kept.devices = before;
             return Ok(FromComputer::Refused(Why::NotKept));
         }
+        let paired = inner.kept.devices.last().cloned();
+        inner.newly_paired.extend(paired);
         let name = self.shared.settings.name.clone();
         Ok(FromComputer::Paired { name, rights })
     }
@@ -190,6 +190,8 @@ impl Registered {
         // From here on, a device that reads slowly is waited for. That it is gone is noticed by
         // what does not come from it.
         stream.set_write_timeout(None)?;
+        // So often it looks whether the device is still there while the daemon takes nothing.
+        daemon.set_write_timeout(Some(PING_EVERY))?;
         self.join(&daemon, sealer, opener, Gate::new(rights, active_tasks))
     }
 
@@ -213,7 +215,7 @@ impl Registered {
         let now = seconds(SystemTime::now());
         if before.is_none_or(|before| now.saturating_sub(before) >= SEEN_EVERY) {
             // Only the time would be wrong.
-            let _ = self.shared.store.save(&inner.kept);
+            let _ = self.shared.save(&mut inner);
         }
         true
     }
@@ -247,7 +249,7 @@ impl Registered {
 /// Until the device is gone.
 fn ask_all(
     device: &TcpStream,
-    mut daemon: &UnixStream,
+    daemon: &UnixStream,
     opener: &mut Opener,
     gate: &mut Gate,
     aside: &Aside,
@@ -266,10 +268,17 @@ fn ask_all(
                 Step::Answer(line) => aside.add(&line),
                 Step::Pass(line) => {
                     // The last answers can still be on their way to the device.
-                    if daemon_closed.is_none() && daemon.write_all(&line).is_err() {
-                        daemon_closed = Some(Instant::now());
+                    if daemon_closed.is_some() {
+                        return Ok(());
                     }
-                    Ok(())
+                    match write_line(daemon, device, &line, SILENCE) {
+                        Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(error),
+                        Err(_) => {
+                            daemon_closed = Some(Instant::now());
+                            Ok(())
+                        }
+                        Ok(()) => Ok(()),
+                    }
                 }
             })?,
             Kind::End => {
@@ -281,6 +290,46 @@ fn ask_all(
             Kind::Word => return Err(closed()),
         }
     }
+}
+
+/// The daemon takes nothing while an agent does not read what was typed, which can last. Nothing
+/// is read from the device in the meantime, so that it is there is seen from what piles up. Without
+/// that for the time of `silence`, this fails with [`io::ErrorKind::TimedOut`].
+///
+/// The daemon's socket has a write timeout that is shorter than that.
+pub(crate) fn write_line(
+    mut daemon: &UnixStream,
+    device: &TcpStream,
+    mut line: &[u8],
+    silence: Duration,
+) -> io::Result<()> {
+    let mut piled = ioctl_fionread(device)?;
+    let mut heard = Instant::now();
+    while !line.is_empty() {
+        match daemon.write(line) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(written) => line = &line[written..],
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) if is_late(&error) => {
+                let now = ioctl_fionread(device)?;
+                if now != piled {
+                    (piled, heard) = (now, Instant::now());
+                } else if heard.elapsed() >= silence {
+                    return Err(io::ErrorKind::TimedOut.into());
+                }
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// It depends on the system which of the two it is.
+fn is_late(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+    )
 }
 
 /// The protocol of the daemon and how many tasks are active. No daemon stops because of this

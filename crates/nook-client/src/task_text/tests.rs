@@ -20,6 +20,7 @@ fn connection(answers: &[Response]) -> Connection {
     Connection {
         reader: BufReader::new(client),
         host: None,
+        is_carried: false,
         protocol: 0,
         version: String::new(),
     }
@@ -98,6 +99,7 @@ fn a_refusal_is_told_from_a_lost_connection_wherever_the_text_breaks_off() {
     let mut connection = Connection {
         reader: BufReader::new(client),
         host: None,
+        is_carried: false,
         protocol: 0,
         version: String::new(),
     };
@@ -129,6 +131,7 @@ fn an_answer_in_a_text_that_cannot_be_understood_is_not_taken_for_a_lost_connect
     let mut connection = Connection {
         reader: BufReader::new(client),
         host: None,
+        is_carried: false,
         protocol: 0,
         version: String::new(),
     };

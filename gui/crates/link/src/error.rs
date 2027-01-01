@@ -39,6 +39,13 @@ pub enum Error {
     NotKept { computer: String },
     #[error("devices are turned off; turn them on first")]
     Off,
+    /// It holds now, but not after the app was closed. What changes or closes the devices next tries
+    /// to save it again.
+    #[error(
+        "this holds only until the app is closed, because it could not be saved; check that the \
+         disk is not full, and try again ({source})"
+    )]
+    NotSaved { source: Box<Error> },
     #[error("another nook app is open and uses {}; quit it, and try again", dir.display())]
     InUse { dir: PathBuf },
     #[error(

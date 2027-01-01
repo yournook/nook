@@ -4,7 +4,7 @@ use std::fmt;
 use std::io::{self, Write as _};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, ToSocketAddrs as _};
 use std::os::unix::net::UnixStream;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,10 @@ const REACH_LIMIT: Duration = Duration::from_secs(8);
 const KNOWN_LIMIT: Duration = Duration::from_secs(3);
 /// So long the first address is tried alone, so that the computer rarely gets several connections.
 const HEAD_START: Duration = Duration::from_millis(250);
+
+/// Handshakes at the same time. The computer allows four from one address, and looking for the right
+/// address takes more than one.
+const AT_ONCE: usize = 2;
 
 /// A paired computer. It has no secret, so an app can keep it in a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,7 +65,8 @@ pub fn pair(
         },
     })?;
     let name = device_name.to_owned();
-    match reached.ask(&FromDevice::Pair { name }) {
+    let answer = reached.say(&FromDevice::Pair { name });
+    match answer.and_then(|()| reached.hear()) {
         Ok(FromComputer::Paired { name, rights }) => Ok(ComputerRecord {
             key: invitation.computer,
             name: clean_name(&name, "Computer"),
@@ -80,6 +85,9 @@ pub struct RemoteComputer {
     route: Mutex<Route>,
     /// Only one thread at a time looks for the address that works.
     looking: Mutex<()>,
+    /// How many threads are in a handshake.
+    greeting: Mutex<usize>,
+    greeted: Condvar,
     on_change: Box<dyn Fn(&ComputerRecord) + Send + Sync>,
 }
 
@@ -104,6 +112,8 @@ impl RemoteComputer {
                 is_known: false,
             }),
             looking: Mutex::default(),
+            greeting: Mutex::default(),
+            greeted: Condvar::new(),
             on_change: Box::new(on_change),
         }
     }
@@ -123,11 +133,16 @@ impl RemoteComputer {
     /// `nook_client::attempt_over`. It ends when the connection does, and closing it closes the
     /// connection. This takes up to half a minute if the computer is hard to reach.
     pub fn connect(&self) -> Result<UnixStream> {
-        let mut reached = self.reach()?;
         let lost = |_| Error::Lost {
             computer: self.record().name,
         };
-        match reached.ask(&FromDevice::Open).map_err(lost)? {
+        let mut reached = {
+            let _turn = self.wait_for_a_turn();
+            let mut reached = self.reach()?;
+            reached.say(&FromDevice::Open).map_err(lost)?;
+            reached
+        };
+        match reached.hear().map_err(lost)? {
             FromComputer::Opened {
                 name,
                 rights,
@@ -141,6 +156,13 @@ impl RemoteComputer {
 
     fn route(&self) -> MutexGuard<'_, Route> {
         self.route.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wait_for_a_turn(&self) -> Turn<'_> {
+        let greeting = self.greeting.lock().unwrap_or_else(PoisonError::into_inner);
+        let greeting = self.greeted.wait_while(greeting, |now| *now >= AT_ONCE);
+        *greeting.unwrap_or_else(PoisonError::into_inner) += 1;
+        Turn(self)
     }
 
     fn reach(&self) -> Result<Reached> {
@@ -215,6 +237,16 @@ impl RemoteComputer {
             drop(route);
             (self.on_change)(&now);
         }
+    }
+}
+
+struct Turn<'a>(&'a RemoteComputer);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let greeting = self.0.greeting.lock();
+        *greeting.unwrap_or_else(PoisonError::into_inner) -= 1;
+        self.0.greeted.notify_one();
     }
 }
 
@@ -352,8 +384,11 @@ impl Target {
 }
 
 impl Reached {
-    fn ask(&mut self, word: &FromDevice) -> io::Result<FromComputer> {
-        self.sealer.say(&self.stream, word)?;
+    fn say(&mut self, word: &FromDevice) -> io::Result<()> {
+        self.sealer.say(&self.stream, word)
+    }
+
+    fn hear(&mut self) -> io::Result<FromComputer> {
         self.opener.hear(&self.stream, Instant::now() + SILENCE)
     }
 

@@ -43,6 +43,85 @@ fn only_the_person_can_read_the_files() {
     }
 }
 
+/// Nothing can be written there until it is dropped.
+struct ReadOnly(PathBuf);
+
+impl ReadOnly {
+    fn new(fake: &Fake) -> Self {
+        let it = Self(fake.files());
+        it.set(0o500);
+        it
+    }
+
+    fn set(&self, mode: u32) {
+        fs::set_permissions(&self.0, fs::Permissions::from_mode(mode)).unwrap();
+    }
+}
+
+impl Drop for ReadOnly {
+    fn drop(&mut self) {
+        self.set(0o700);
+    }
+}
+
+#[test]
+fn a_device_that_could_not_be_removed_from_the_file_can_be_revoked_again() {
+    let fake = Fake::new();
+    let host = fake.host();
+    let computer = remote(&host, Rights::Everything);
+    let id = host.devices()[0].id;
+    let read_only = ReadOnly::new(&fake);
+    for _ in 0..2 {
+        let error = host.revoke(id).unwrap_err();
+        assert!(matches!(error, Error::NotSaved { .. }), "{error}");
+        assert_eq!(host.devices(), []);
+        assert!(host.unsaved().is_some());
+        assert!(computer.connect().is_err());
+    }
+    drop(read_only);
+
+    host.revoke(id).unwrap();
+
+    assert_eq!(host.unsaved(), None);
+    assert!(matches!(host.revoke(id), Err(Error::UnknownDevice)));
+    drop(host);
+    assert_eq!(fake.open().unwrap().devices(), []);
+}
+
+#[test]
+fn what_could_not_be_saved_is_saved_when_devices_are_turned_off_or_the_app_closes() {
+    for is_stopped in [true, false] {
+        let fake = Fake::new();
+        let host = fake.host();
+        paired(&host, Rights::Everything);
+        let read_only = ReadOnly::new(&fake);
+        assert!(host.revoke(host.devices()[0].id).is_err());
+        assert!(host.stop().is_err());
+        assert!(host.unsaved().is_some());
+        drop(read_only);
+        if is_stopped {
+            host.stop().unwrap();
+            assert_eq!(host.unsaved(), None);
+        }
+        drop(host);
+        let host = fake.open().unwrap();
+        assert_eq!((host.state(), host.devices()), (State::Off, vec![]));
+    }
+}
+
+/// The threads of its connections can still be there.
+#[test]
+fn the_next_app_can_open_it_at_once() {
+    let fake = Fake::new();
+    let mut host = fake.host();
+    let computer = remote(&host, Rights::Look);
+    for _ in 0..20 {
+        let _open = Raw::new(&computer);
+        drop(host);
+        host = fake.open().unwrap();
+    }
+}
+
 #[test]
 fn a_port_that_devices_know_is_not_changed() {
     let fake = Fake::new();

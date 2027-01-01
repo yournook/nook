@@ -46,7 +46,10 @@ fn each_right_allows_these_requests_and_no_other() {
 
     assert_eq!(allowed(Rights::Look), look);
     assert_eq!(allowed(Rights::Decide), &look | &decide);
-    assert_eq!(allowed(Rights::Everything), &all - &named("hear_agent"));
+    assert_eq!(
+        allowed(Rights::Everything),
+        &all - &named("hear_agent restart_daemon")
+    );
 }
 
 #[test]

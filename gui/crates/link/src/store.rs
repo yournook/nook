@@ -37,7 +37,7 @@ pub(crate) struct KeptDevice {
 pub(crate) struct Store {
     dir: PathBuf,
     /// No second app may listen with the same key, or write over the devices of this one.
-    _lock: File,
+    lock: File,
 }
 
 impl Store {
@@ -64,7 +64,7 @@ impl Store {
         })?;
         let store = Self {
             dir: dir.to_owned(),
-            _lock: lock,
+            lock,
         };
         let key = if let Some(bytes) = store.read(KEY_FILE)? {
             PrivateKey::from_bytes(&bytes).map_err(|_| store.is_broken(KEY_FILE))?
@@ -80,6 +80,13 @@ impl Store {
             None => Kept::default(),
         };
         Ok((store, key, kept))
+    }
+
+    /// Lets the next one in, also while a thread that ends still has this. Nothing may be saved
+    /// after it.
+    pub(crate) fn unlock(&self) {
+        // The system does it in any case when the last thread has ended.
+        let _ = self.lock.unlock();
     }
 
     pub(crate) fn save(&self, kept: &Kept) -> Result<()> {

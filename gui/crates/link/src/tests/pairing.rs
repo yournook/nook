@@ -95,7 +95,14 @@ fn a_device_that_pairs_again_is_in_the_list_once_with_its_new_rights() {
     let computer = RemoteComputer::new(key.clone(), record, |_| {});
     let mut before = Raw::new(&computer);
 
-    pair(&invitation(&host, Rights::Look), &key, "Again").unwrap();
+    let newly = || {
+        let devices = host.take_newly_paired().into_iter();
+        devices.map(|it| it.name).collect::<Vec<_>>()
+    };
+    assert_eq!(newly(), ["My phone"]);
+    assert!(pair(&invitation(&host, Rights::Look), &key, "Again").is_ok());
+    assert_eq!(newly(), ["Again"]);
+    assert_eq!(newly(), [] as [&str; 0]);
 
     assert!(before.answer().is_none());
     let devices = host.devices();

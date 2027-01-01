@@ -33,10 +33,11 @@ impl Rights {
     pub fn explanation(self) -> &'static str {
         match self {
             Self::Look => "See the tasks, the reasons, and the changes.",
-            Self::Decide => "Also approve, reject, retry, and drop.",
-            Self::Everything => {
-                "Also start tasks and talk to agents. Talking can run anything on this computer."
+            Self::Decide => {
+                "Also approve, reject, merge, and drop, and send an agent back to work. An agent \
+                 can run anything on this computer."
             }
+            Self::Everything => "Also start tasks and talk to agents.",
         }
     }
 
@@ -124,10 +125,10 @@ fn needed(request: &Request) -> Option<Rights> {
         | Request::UseAccount(_)
         | Request::RenameAccount { .. }
         | Request::RemoveAccount { .. }
-        | Request::DeleteLogs { .. }
-        | Request::RestartDaemon => Rights::Everything,
+        | Request::DeleteLogs { .. } => Rights::Everything,
 
-        // Only the program of an agent says something about itself.
-        Request::HearAgent { .. } => return None,
+        // Only the program of an agent says something about itself, and only the computer restarts
+        // its daemon.
+        Request::HearAgent { .. } | Request::RestartDaemon => return None,
     })
 }

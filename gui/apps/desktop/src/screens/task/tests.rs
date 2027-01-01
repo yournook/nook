@@ -10,6 +10,7 @@ use super::{TaskWindow, open};
 use crate::fake::{Fake, key, key_in, until, window};
 use crate::nook::Nook;
 use crate::screens::decide::Asking;
+use crate::screens::talk::Talk;
 use crate::shell::tests::said;
 use crate::shell::{Shell, close};
 
@@ -414,4 +415,138 @@ fn only_a_window_of_the_task_has_the_switch(cx: &mut TestAppContext) {
     open_task(&key(1), &shell, cx);
     press(cx, "a");
     assert!(has_switch(cx));
+}
+
+#[gpui::test]
+fn what_is_written_while_a_rejection_is_sent_stays(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    let view = open_task(&key(1), &shell, cx);
+    let attempt = view.read_with(cx, |view, _| view.attempt().unwrap());
+    let note = |line: u32, text: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let write = |notes: &mut super::Notes| notes.write("a.rs", (Side::New, line), text);
+            Nook::of(cx).update(cx, |nook, cx| {
+                nook.change_notes(&key(1), &attempt, write, cx);
+            });
+        });
+    };
+    note(1, "Why?", cx);
+    write(&view, "wrong", cx);
+    fake.state().holds = Some("decide");
+    reject(&view, cx);
+    until(cx, |_| fake.count("decide 1") > 0);
+    note(1, "Why 3?", cx);
+    note(2, "And this?", cx);
+    write(&view, "wrong, and more", cx);
+    fake.state().holds = None;
+    until(cx, |cx| said(&shell, cx).starts_with("Rejected task 1"));
+    cx.update(|_, cx| {
+        let nook = Nook::read(cx);
+        let notes = nook.notes(&key(1), &attempt).unwrap();
+        assert_eq!(notes.reason(), "a.rs:1  Why 3?\na.rs:2  And this?");
+        assert_eq!(nook.draft(&key(1)), "wrong, and more");
+    });
+}
+
+#[gpui::test]
+fn a_rejection_from_the_board_goes_to_where_what_was_written_is(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    let view = open_task(&key(2), &shell, cx);
+    write(&view, "wrong", cx);
+    cx.update(close);
+    press(cx, "r");
+    let view = front(&shell, cx);
+    assert_eq!(
+        (shown(&view, cx), text(&view, cx).as_str()),
+        (key(2), "wrong")
+    );
+    write(&view, "", cx);
+    press(cx, "escape r");
+    assert!(shell.read_with(cx, |shell, _| shell.front::<Asking>().is_some()));
+}
+
+#[gpui::test]
+fn an_agent_that_waits_is_answered_in_its_conversation(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    (fake.state().phase, fake.state().waits) = (TaskState::Running, true);
+    let (shell, _files, cx) = window(&fake, cx);
+    let view = open_task(&key(1), &shell, cx);
+    view.read_with(cx, |view, _| {
+        let review = &view.read.as_ref().unwrap().review;
+        assert_eq!(review.reasons[0].title, "The agent waits for your answer");
+        let first = &review.steps[0];
+        assert_eq!(
+            (first.by, first.name.as_str()),
+            (Some(Do::Talk), "Go on talking")
+        );
+        assert!(first.goes_on);
+    });
+    press(cx, "i");
+    assert!(shell.read_with(cx, |shell, _| shell.front::<Talk>().is_some()));
+}
+
+#[gpui::test]
+fn a_question_that_is_open_while_the_task_goes_on_is_asked_anew(cx: &mut TestAppContext) {
+    for (pressed, by, before, after) in [
+        ("shift-d", Do::Drop, TaskState::Failed, TaskState::Passed),
+        ("shift-t", Do::Retry, TaskState::Failed, TaskState::Failed),
+        (
+            "r",
+            Do::Reject,
+            TaskState::NeedsReview,
+            TaskState::NeedsReview,
+        ),
+        ("s", Do::Stop, TaskState::Running, TaskState::Failed),
+    ] {
+        let fake = Fake::new();
+        fake.state().phase = before;
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        open_task(&key(1), &shell, cx);
+        press(cx, pressed);
+        let asks = shell.read_with(cx, |shell, _| shell.front::<Asking>().unwrap());
+        let is_asked = |cx: &mut VisualTestContext| asks.read_with(cx, |it, _| it.asked.is_some());
+        until(cx, is_asked);
+        cx.update(|_, cx| {
+            let field = asks.read(cx).field();
+            if let Some(field) = field {
+                field.update(cx, |field, cx| field.set_text("why", cx));
+            }
+        });
+        cx.run_until_parked();
+        fake.change(|state| (state.run, state.phase) = (3, after));
+        until(cx, |cx| {
+            let run = |cx: &mut gpui::App| Nook::read(cx).snapshot().task(&key(1)).unwrap().runs;
+            cx.update(|_, cx| run(cx) == 3)
+        });
+        let before = fake.state().asked.len();
+        cx.update(|window, cx| asks.update(cx, |it, cx| it.perform(window, cx)));
+        let problem = |cx: &mut VisualTestContext| {
+            asks.read_with(cx, |it, _| it.sending.problem.clone().unwrap_or_default())
+        };
+        until(cx, |cx| !problem(cx).is_empty());
+        if by == Do::Stop {
+            assert_eq!(problem(cx), "Task 1 is failed, so it cannot be stopped.");
+            assert!(!is_asked(cx));
+        } else {
+            until(cx, is_asked);
+            cx.run_until_parked();
+            let says = "The task has gone on since you opened this.";
+            assert_eq!(problem(cx), says, "{by:?}");
+            let text = |it: &Asking, cx: &gpui::App| {
+                it.field().map(|field| field.read(cx).text().to_owned())
+            };
+            assert_eq!(asks.read_with(cx, text).as_deref(), Some("why"), "{by:?}");
+        }
+        // Nothing but the details was asked for.
+        let asked = fake.state().asked[before..].to_vec();
+        let sends = |it: &String| !(it.starts_with("details") || it == "text" || it == "log");
+        assert!(!asked.iter().any(sends), "{asked:?}");
+        assert_eq!(
+            shell.read_with(cx, |shell, _| shell.front::<Asking>()),
+            Some(asks)
+        );
+    }
 }

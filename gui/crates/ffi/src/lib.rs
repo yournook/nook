@@ -24,6 +24,10 @@ uniffi::setup_scaffolding!();
 pub enum Problem {
     #[error("{says}")]
     Said { says: String },
+    /// The task is not what the person was asked about anymore, and nothing was sent. It has to be
+    /// asked again.
+    #[error("{says}")]
+    GoneOn { says: String },
 }
 
 impl Problem {
@@ -34,6 +38,10 @@ impl Problem {
 
 impl From<nook_app_model::Failure> for Problem {
     fn from(failure: nook_app_model::Failure) -> Self {
+        if failure.asks_anew() {
+            let says = failure.says().to_owned();
+            return Self::GoneOn { says };
+        }
         Self::new(failure.says())
     }
 }

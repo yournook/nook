@@ -19,6 +19,13 @@ const MOST_ROWS: usize = 20_000;
 /// Before the row that a reason is about, if the first ones are left out.
 const ROWS_BEFORE: usize = 100;
 
+/// Of a file, next to its reason.
+const ROWS_OF_EXCERPT: usize = 160;
+/// Above the row that the reason is about, which has to be on the screen at once.
+const ROWS_ABOVE: usize = 3;
+/// Why a step failed is at the end of its log.
+const LINES_OF_EXCERPT: usize = 16;
+
 #[derive(Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Shown {
     Changes {
@@ -43,6 +50,8 @@ pub struct LogPart {
     /// How many lines before these are left out.
     pub left_out: u32,
     pub lines: Vec<String>,
+    /// Next to a reason, the lines from here on are shown.
+    pub excerpt_from: u32,
 }
 
 #[derive(Debug, PartialEq, Eq, uniffi::Record)]
@@ -59,6 +68,10 @@ pub struct FileView {
     pub rows: Vec<RowView>,
     /// The row that the reason is about.
     pub about: Option<u32>,
+    /// Next to the reason, the rows from here on are shown.
+    pub excerpt_from: u32,
+    /// The one after them.
+    pub excerpt_to: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -127,6 +140,10 @@ pub(crate) fn changes(patch: &Patch, line: Option<u32>) -> Shown {
         let mut view = file_view(file, line);
         keep_rows(&mut view, left);
         left -= view.rows.len();
+        let (rows, about) = (view.rows.len(), view.about.map_or(0, |at| at as usize));
+        let from = about.saturating_sub(ROWS_ABOVE);
+        view.excerpt_from = count(from);
+        view.excerpt_to = count(rows.min(from + ROWS_OF_EXCERPT));
         view
     });
     Shown::Changes {
@@ -163,13 +180,17 @@ pub(crate) fn log(machine: &Machine, key: &TaskKey, step: &str) -> Result<Shown,
 }
 
 fn log_view(log: &GrowingLog) -> Shown {
-    let parts = log.streams().map(|(stream, tail)| LogPart {
-        name: Some(match stream {
-            Stream::Stdout => "stdout".to_owned(),
-            Stream::Stderr => "stderr".to_owned(),
-        }),
-        left_out: count(tail.left_out()),
-        lines: tail.lines(),
+    let parts = log.streams().map(|(stream, tail)| {
+        let lines = tail.lines();
+        LogPart {
+            name: Some(match stream {
+                Stream::Stdout => "stdout".to_owned(),
+                Stream::Stderr => "stderr".to_owned(),
+            }),
+            left_out: count(tail.left_out()),
+            excerpt_from: count(lines.len().saturating_sub(LINES_OF_EXCERPT)),
+            lines,
+        }
     });
     let mut parts: Vec<LogPart> = parts.collect();
     if let [only] = &mut parts[..] {
@@ -241,6 +262,8 @@ fn file_view(file: &FileDiff, line: Option<u32>) -> FileView {
         says,
         rows: file.hunks.iter().flat_map(rows).collect(),
         about,
+        excerpt_from: 0,
+        excerpt_to: 0,
     }
 }
 
@@ -320,6 +343,23 @@ mod tests {
                 .iter()
                 .any(|it| it.is_changed && it.text.contains('2'))
         );
+    }
+
+    #[test]
+    fn an_excerpt_begins_right_above_the_row_of_the_reason() {
+        let added = "+x\n".repeat(400);
+        let patch = format!("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -0,0 +1,400 @@\n{added}");
+        let patch = Patch::parse(patch.as_bytes());
+        let excerpt = |line| {
+            let Shown::Changes { files } = changes(&patch, line) else {
+                panic!("it is a change");
+            };
+            (files[0].excerpt_from, files[0].about, files[0].excerpt_to)
+        };
+        assert_eq!(excerpt(Some(100)), (97, Some(100), 257));
+        assert_eq!(excerpt(Some(2)), (0, Some(2), 160));
+        assert_eq!(excerpt(Some(400)), (397, Some(400), 401));
+        assert_eq!(excerpt(None), (0, None, 160));
     }
 
     #[test]

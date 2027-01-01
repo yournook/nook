@@ -75,6 +75,57 @@ fn a_rejection_without_a_reason_is_not_sent() {
     assert_eq!(fake.requests().len(), 0);
 }
 
+/// A person can leave a question open for hours, and the task goes on in another app.
+#[test]
+fn a_question_is_answered_only_about_the_task_that_it_was_asked_about() {
+    let now = task(TaskState::Passed);
+    let fake = Fake::new(vec![now.clone()]);
+    let followed = Followed::new(&fake);
+    followed.with_tasks();
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    let perform = |seen: &Task, runs: u32, by: Do| {
+        let details = TaskDetails { runs, ..details() };
+        let machine = &followed.machine;
+        let question = machine.question(&key(), seen, &details, 0, by).unwrap();
+        machine.perform(&key(), &question, &Given::default())
+    };
+    let all = [Do::Drop, Do::Clean, Do::Resume, Do::Update, Do::Stop];
+    let seen = [
+        Task {
+            state: TaskState::Failed,
+            ..now.clone()
+        },
+        Task {
+            commit: Some("before".to_owned()),
+            ..now.clone()
+        },
+        // It went on and came back.
+        Task {
+            state_event: now.state_event + 1,
+            ..now.clone()
+        },
+    ];
+    for by in all {
+        for seen in &seen {
+            let failure = perform(seen, now.runs, by).unwrap_err();
+            assert!(failure.asks_anew(), "{by:?}");
+            assert_eq!(
+                failure.says(),
+                "The task has gone on since you opened this."
+            );
+        }
+        // The details were read in the run before.
+        assert!(perform(&now, now.runs + 1, by).unwrap_err().asks_anew());
+    }
+    assert_eq!(fake.requests().len(), 0);
+
+    for by in all {
+        let failure = perform(&now, now.runs, by).unwrap_err();
+        assert!(failure.is_refusal() && !failure.asks_anew(), "{by:?}");
+    }
+    assert_eq!(fake.requests().len(), all.len());
+}
+
 /// Something else could be there by then.
 #[test]
 fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {

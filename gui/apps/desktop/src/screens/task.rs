@@ -205,7 +205,7 @@ impl TaskWindow {
                 FieldEvent::Changed => view.keep_text(cx),
             }),
             cx.observe_window_activation(window, |view, _, cx| {
-                view.viewer.update(cx, |viewer, cx| viewer.tell_again(cx));
+                view.viewer.update(cx, Viewer::tell_again);
             }),
         ];
         let mut view = Self {

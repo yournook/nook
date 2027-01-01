@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
@@ -19,6 +20,8 @@ use nook_app_model::nook_protocol::pull_request::event::samples::{
 use nook_app_model::nook_protocol::pull_request::{
     MergeQueue, Mergeability, PullRequestStatus, Rules,
 };
+use nook_app_model::nook_protocol::requests::{AskedBy, AskedPart};
+use nook_app_model::nook_protocol::scheduler::Work;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::samples::task;
 use nook_app_model::nook_protocol::task::{Task, TaskId, TaskState};
@@ -34,6 +37,12 @@ pub struct State {
     pub titles: [&'static str; 2],
     /// Of every task that was not decided about.
     pub phase: TaskState,
+    /// The agents wait for an answer.
+    pub waits: bool,
+    /// The texts of the tasks that were created in the first project.
+    pub created: Vec<String>,
+    /// It stops before it answers that a task is created, and does not come back.
+    pub stops: bool,
     /// The only line that the task added.
     pub added: &'static str,
     /// What is asked and begins with this is answered later.
@@ -81,19 +90,26 @@ fn with_pull_request(task: &mut Task) {
     });
 }
 
-fn task_of(id: TaskId, run: u32, state: TaskState) -> (Task, TaskDetails) {
+fn task_of(id: TaskId, state: &State, phase: TaskState) -> (Task, TaskDetails) {
     let mut samples = all().responses.into_iter();
     let details = samples.find_map(|response| match response {
         Response::TaskDetails(details) => Some(*details),
         _ => None,
     });
     let mut details = details.unwrap();
-    let mut now = task(state);
+    let mut now = task(phase);
+    let run = state.run;
     (now.id, now.runs, now.state_event) = (id, run, u64::from(run));
+    now.interactive = state.waits;
+    now.activity = state.waits.then_some(Activity {
+        last_output: None,
+        last_operation: None,
+        waits_for_user: true,
+    });
     now.commit.clone_from(&details.commit);
     (details.runs, details.task.id) = (run, id);
-    details.task.state = state;
-    if state == TaskState::Passed {
+    details.task.state = phase;
+    if phase == TaskState::Passed {
         with_pull_request(&mut now);
     }
     let action = |kind| Action {
@@ -104,9 +120,21 @@ fn task_of(id: TaskId, run: u32, state: TaskState) -> (Task, TaskDetails) {
     };
     details.task.needs_you = Some(Box::new(NeedsYou {
         causes: now.causes(),
-        actions: vec![action(ActionKind::Approve), action(ActionKind::Reject)],
+        actions: if state.waits {
+            vec![action(ActionKind::Attach)]
+        } else {
+            vec![action(ActionKind::Approve), action(ActionKind::Reject)]
+        },
     }));
     (now, details)
+}
+
+fn asked((text, _): (&String, u64)) -> AskedPart {
+    AskedPart {
+        text: text.clone(),
+        by: AskedBy::User,
+        run: None,
+    }
 }
 
 fn send(stream: &mut UnixStream, response: &Response) {
@@ -122,6 +150,9 @@ impl Fake {
             run: 2,
             titles: ["one", "two"],
             phase: TaskState::NeedsReview,
+            waits: false,
+            created: Vec::new(),
+            stops: false,
             added: "old",
             holds: None,
             log: "",
@@ -156,7 +187,7 @@ impl Fake {
     fn tasks(&self, project: &ProjectName) -> Response {
         let mut state = self.state();
         state.news += 1;
-        let tasks = [1, 2].map(|id| {
+        let mut tasks = Vec::from([1, 2].map(|id| {
             let id = TaskId::new(id).unwrap();
             let is_decided = state.decided.contains(&(project.clone(), id));
             let now = if is_decided {
@@ -164,13 +195,20 @@ impl Fake {
             } else {
                 state.phase
             };
-            let (mut task, _) = task_of(id, state.run, now);
+            let (mut task, _) = task_of(id, &state, now);
             task.prompt = Some(state.titles[usize::from(id.get() == 2)].to_owned());
             task
-        });
+        }));
+        if project.as_str() == "app" {
+            tasks.extend(state.created.iter().zip(7..).map(|(text, id)| {
+                let (mut task, _) = task_of(TaskId::new(id).unwrap(), &state, TaskState::Queued);
+                task.prompt = Some(text.clone());
+                task
+            }));
+        }
         let snapshot = Snapshot {
             seq: state.news,
-            tasks: tasks.into(),
+            tasks,
         };
         Response::Followed {
             project: project.clone(),
@@ -224,10 +262,39 @@ impl Fake {
                     home: None,
                 })
             }
-            Request::ShowTask { task, .. } => self
-                .about_task(&format!("details {task}"), |state| {
-                    Response::TaskDetails(Box::new(task_of(task, state.run, state.phase).1))
-                }),
+            Request::ListTasks { project } => {
+                let is_stopped = { self.state().stops } && self.count("run") > 0;
+                if is_stopped {
+                    return None;
+                }
+                let Response::Followed { news, .. } = self.tasks(&project) else {
+                    return None;
+                };
+                let Response::Snapshot(snapshot) = *news else {
+                    return None;
+                };
+                let state = self.state();
+                let report = |task: Task| task_of(task.id, &state, task.state).1.task;
+                Response::Tasks {
+                    tasks: snapshot.tasks.into_iter().map(report).collect(),
+                    next: None,
+                    issues: None,
+                    stop: None,
+                    hints: Vec::new(),
+                }
+            }
+            Request::ShowTask { task, .. } => {
+                self.about_task(&format!("details {task}"), |state| {
+                    let mut details = task_of(task, state, state.phase).1;
+                    let created = state
+                        .created
+                        .iter()
+                        .zip(7..)
+                        .find(|(_, id)| *id == task.get());
+                    details.asked = created.map(asked).into_iter().collect();
+                    Response::TaskDetails(Box::new(details))
+                })
+            }
             Request::ReadText {
                 text: TaskText::Log { from, .. },
                 ..
@@ -255,12 +322,16 @@ impl Fake {
                     is_last: true,
                 })
             }),
+            Request::Run(new) if self.state().stops => {
+                let Work::Prompt(text) = new.work else {
+                    return None;
+                };
+                self.state().asked.push("run".to_owned());
+                self.change(|state| state.created.push(text));
+                return None;
+            }
             Request::Run(_) => self.about_task("run", |state| {
-                Response::Task(
-                    task_of(TaskId::new(7).unwrap(), state.run, state.phase)
-                        .1
-                        .task,
-                )
+                Response::Task(task_of(TaskId::new(7).unwrap(), state, state.phase).1.task)
             }),
             Request::DecideTask { project, task, .. } => {
                 let of = if project.as_str() == "app" {
@@ -270,7 +341,7 @@ impl Fake {
                 };
                 let answer = self.about_task(&format!("decide {of}{task}"), |state| {
                     Response::TaskDecided {
-                        task: Box::new(task_of(task, state.run, TaskState::Passed).1.task),
+                        task: Box::new(task_of(task, state, TaskState::Passed).1.task),
                         is_pushed: false,
                     }
                 });

@@ -5,7 +5,8 @@ import SwiftUI
 @MainActor @Observable
 final class Acting {
     struct Question: Identifiable {
-        let id = UUID()
+        /// It stays if the same is asked again about what the task is now.
+        let id: UUID
         let action: Action
         let core: Asked
         let view: QuestionView
@@ -13,6 +14,8 @@ final class Acting {
 
     /// The question on the screen.
     var question: Question?
+    /// One for each of its choices.
+    var chosen: [UInt32] = []
     /// Why the answer to it did not work.
     private(set) var problem: String?
     /// The button that waits for the computer.
@@ -26,12 +29,18 @@ final class Acting {
             do {
                 let asked = try await offMain { try core.ask(action: action) }
                 problem = nil
-                question = Question(action: action, core: asked, view: asked.view())
+                show(asked, as: UUID(), for: action)
             } catch {
                 computer.failed(task, error.says)
             }
             busy = nil
         }
+    }
+
+    private func show(_ asked: Asked, as id: UUID, for action: Action) {
+        let view = asked.view()
+        chosen = view.choices.map(\.chosen)
+        question = Question(id: id, action: action, core: asked, view: view)
     }
 
     /// The answer can come when the person has closed the question, or is at another task.
@@ -42,11 +51,20 @@ final class Acting {
         guard busy == nil else { return }
         busy = asked.action
         problem = nil
+        let core = task.core
         Task {
             var failure: String?
+            var anew: Asked?
             do {
                 computer.toast = try await offMain {
                     try asked.core.answer(text: text, chosen: chosen)
+                }
+            } catch Problem.GoneOn(let says) {
+                do {
+                    anew = try await offMain { try core.ask(action: asked.action) }
+                    failure = says
+                } catch {
+                    failure = "\(says) \(error.says)"
                 }
             } catch {
                 failure = error.says
@@ -54,8 +72,12 @@ final class Acting {
             busy = nil
             let isShown = computer.task === task
             if let failure {
-                let isOpen = isShown && question?.id == asked.id
-                if isOpen { problem = failure } else { computer.failed(task, failure) }
+                if isShown && question?.id == asked.id {
+                    if let anew { show(anew, as: asked.id, for: asked.action) }
+                    problem = failure
+                } else {
+                    computer.failed(task, failure)
+                }
             } else if question == nil || question?.id == asked.id {
                 question = nil
                 if isShown, asked.view.endsTurn { leave(task, in: computer, opensNext: opensNext) }
@@ -92,6 +114,8 @@ private struct TaskQuestions: ViewModifier {
                     asked, text, chosen, opensNext: home.opensNextTask, of: task, in: computer
                 )
             }
+            // With the text that is kept, if it is asked again.
+            .id(ObjectIdentifier(asked.core))
         }
     }
 }
@@ -104,7 +128,6 @@ private struct QuestionSheet: View {
     let asked: Acting.Question
     let onAnswer: (String, [UInt32]) -> Void
     @State private var text: String
-    @State private var chosen: [UInt32]
 
     init(
         task: TaskModel, asked: Acting.Question, onAnswer: @escaping (String, [UInt32]) -> Void
@@ -112,8 +135,8 @@ private struct QuestionSheet: View {
         self.task = task
         self.asked = asked
         self.onAnswer = onAnswer
-        _text = State(initialValue: asked.view.field?.text ?? "")
-        _chosen = State(initialValue: asked.view.choices.map(\.chosen))
+        // The sheet is made anew with another size of the window, and the person has written since.
+        _text = State(initialValue: asked.core.text())
     }
 
     private var question: QuestionView { asked.view }
@@ -152,9 +175,11 @@ private struct QuestionSheet: View {
                                 .face(.regular, 14)
                                 .foregroundStyle(Palette.muted)
                         }
-                        WritingField(prompt: "", text: $text, lines: 4, isOneLine: field.isOneLine)
-                            .focused($isWriting)
-                            .accessibilityLabel(field.label)
+                        WritingField(
+                            prompt: "", name: field.label, text: $text, lines: 4,
+                            isOneLine: field.isOneLine
+                        )
+                        .focused($isWriting)
                         if let remark = field.remark {
                             Text(remark).face(.regular, 14).foregroundStyle(Palette.yellow)
                         }
@@ -168,7 +193,7 @@ private struct QuestionSheet: View {
             }
         } buttons: {
             Button(isWaiting ? "Close" : "Cancel") { dismiss() }.buttonStyle(WideButton())
-            Button(question.button) { onAnswer(text, chosen) }
+            Button(question.button) { onAnswer(text, task.acting.chosen) }
                 .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
                 .disabled(isWaiting || lacksText)
         }
@@ -186,8 +211,8 @@ private struct QuestionSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(choice.label).face(.regular, 14).foregroundStyle(Palette.muted)
             ForEach(Array(choice.options.enumerated()), id: \.offset) { option, name in
-                let isOn = chosen[at] == UInt32(option)
-                Button { chosen[at] = UInt32(option) } label: {
+                let isOn = task.acting.chosen[at] == UInt32(option)
+                Button { task.acting.chosen[at] = UInt32(option) } label: {
                     HStack {
                         Text(name).face(.medium, 15).multilineTextAlignment(.leading)
                         Spacer()

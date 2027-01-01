@@ -286,6 +286,17 @@ impl Nook {
         self.drafts.get(task).map_or("", |draft| &draft.text)
     }
 
+    /// Whether the person wrote something about the last run of the task and did not send it.
+    #[must_use]
+    pub fn has_written(&self, task: &TaskKey) -> bool {
+        let runs = self.snapshot.task(task).map(|task| task.runs);
+        let mut notes = self.notes.iter();
+        !self.draft(task).trim().is_empty()
+            || notes.any(|((of, attempt), notes)| {
+                of == task && Some(attempt.run) == runs && !notes.is_empty()
+            })
+    }
+
     /// Whether the [draft](Self::draft) was begun in a run before `now`.
     #[must_use]
     pub fn is_draft_old(&self, task: &TaskKey, now: &Attempt) -> bool {

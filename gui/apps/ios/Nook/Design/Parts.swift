@@ -180,10 +180,12 @@ struct Notice: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Palette.surface, in: .rect(cornerRadius: 9))
+            .onChange(of: text, initial: true) {
+                if tone == .stopped { AccessibilityNotification.Announcement(text).post() }
+            }
     }
 }
 
-/// Something that grows with its text, for a person who writes more than a line.
 /// A sheet that is as high as what it has, with the buttons always in sight.
 struct FittedSheet<Content: View, Buttons: View>: View {
     @ViewBuilder let content: Content
@@ -211,8 +213,11 @@ struct FittedSheet<Content: View, Buttons: View>: View {
     }
 }
 
+/// It grows with its text, for a person who writes more than a line.
 struct WritingField: View {
     let prompt: String
+    /// What it is for, if the prompt is only an example.
+    var name: String?
     @Binding var text: String
     var lines = 4
     var isMono = false
@@ -220,6 +225,7 @@ struct WritingField: View {
 
     var body: some View {
         field
+            .accessibilityLabel(name ?? prompt)
             .face(isMono ? .mono : .regular, isMono ? 14 : 16)
             .foregroundStyle(Palette.ink)
             .padding(12)

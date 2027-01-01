@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use gpui::{App, Context, SharedString, WeakEntity, Window};
-use nook_app_model::Machine;
 use nook_app_model::ask::Answer;
+use nook_app_model::{Failure, Machine};
 
 use crate::nook::{order, said};
 use crate::told::Told;
@@ -76,6 +76,9 @@ fn is_read(drawn: Option<Instant>, now: Instant) -> bool {
 pub trait Sends: Sized + 'static {
     fn sending(&mut self) -> &mut Sending;
 
+    /// The dialog is still there and shows the `failure`.
+    fn failed(&mut self, _failure: &Failure, _window: &mut Window, _cx: &mut Context<Self>) {}
+
     /// Sends the `work` unless something is on its way already. The dialog shows a failure. If it is
     /// closed by then, that is told after `failed`, such as `The project is not stopped.`. What is
     /// `done` is told in every case. `then` closes the dialog, which another one can cover.
@@ -106,15 +109,17 @@ pub trait Sends: Sized + 'static {
                 }
                 Err(failure) => failure,
             };
-            let shown = dialog.update(cx, |dialog, cx| {
+            let dialog = dialog.upgrade().zip(window.as_deref_mut());
+            let Some((dialog, window)) = dialog else {
+                return Told::failed(failed, &failure).tell(window, cx);
+            };
+            dialog.update(cx, |dialog, cx| {
                 let sending = dialog.sending();
                 sending.end();
                 sending.problem = Some(said(&failure).into());
+                dialog.failed(&failure, window, cx);
                 cx.notify();
             });
-            if shown.is_err() || window.is_none() {
-                Told::failed(failed, &failure).tell(window, cx);
-            }
         };
         order(work, end, window, cx);
         cx.notify();

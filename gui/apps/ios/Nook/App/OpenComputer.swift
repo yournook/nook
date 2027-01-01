@@ -15,7 +15,7 @@ final class OpenComputer {
     /// What failed while the person was somewhere else. It stays until the person has read it.
     var failure: String?
     /// What is written for a new task.
-    var newText: String { didSet { core.keepNewTaskText(text: newText) } }
+    var newTask: TaskToStart { didSet { core.keepTaskToStart(new: newTask) } }
 
     private let placeKey: String
     private let onFailure: @MainActor (OpenComputer, String) -> Void
@@ -35,7 +35,7 @@ final class OpenComputer {
         core.setUtcOffset(seconds: Int32(TimeZone.current.secondsFromGMT()))
         board = core.board(place: Place(kept: UserDefaults.standard.string(forKey: placeKey)))
         rights = core.rights()
-        newText = core.newTaskText()
+        newTask = core.taskToStart() ?? .blank
         bridge.onChange = { [weak self] in
             Task { @MainActor in self?.refresh() }
         }
@@ -83,6 +83,15 @@ final class OpenComputer {
             toast = error.says
         }
     }
+}
+
+extension TaskToStart {
+    static let blank = TaskToStart(
+        project: "", text: "", agent: nil, issue: nil, urgency: .normal, scope: ""
+    )
+
+    /// The person has written nothing.
+    var isBlank: Bool { text.isEmpty && scope.isEmpty && issue == nil }
 }
 
 extension Place {

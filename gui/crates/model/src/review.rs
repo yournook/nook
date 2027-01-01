@@ -181,14 +181,15 @@ impl Review {
 }
 
 /// Whether something happened to the task, so that its details have to be read again. What its agent
-/// does just now is not in the details.
+/// does just now is not in the details, but that it waits for an answer is.
 #[must_use]
 pub fn has_news(before: &Task, now: &Task) -> bool {
     let without_activity = |task: &Task| Task {
         activity: None,
         ..task.clone()
     };
-    without_activity(before) != without_activity(now)
+    before.waits_for_user() != now.waits_for_user()
+        || without_activity(before) != without_activity(now)
 }
 
 /// Whether the `details` say why the `task` needs a person as it is now.

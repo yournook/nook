@@ -27,6 +27,8 @@ final class TaskModel: Identifiable {
     let acting = Acting()
     private(set) var view: TaskView?
     private(set) var evidence: [EvidenceKey: Loaded] = [:]
+    /// The line on which the person writes a note. What shows the line can be made anew meanwhile.
+    var writing: NoteTarget?
     /// How often the connection came back.
     private(set) var returns = 0
 

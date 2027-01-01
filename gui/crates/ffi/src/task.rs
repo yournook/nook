@@ -248,7 +248,7 @@ impl TaskScreen {
         if let Some(review) = &review {
             self.take_review(&mut view, review, state.current, &notes);
         } else {
-            self.take_steps(&mut view, &possible(task), None);
+            (view.steps, view.may_not) = self.steps_here(&possible(task), None);
         }
         Some(view)
     }
@@ -379,7 +379,8 @@ impl TaskScreen {
     /// kept as a note.
     pub fn note_text(&self, run: u32, path: &str, side: Side, line: u32, before: &str) -> String {
         let about = self.about_note(run, path, side, line);
-        self.computer.kept().text(&about, before)
+        let kept = self.computer.kept();
+        kept.text(&about, before, &Notes::default())
     }
 
     pub fn keep_note_text(
@@ -392,7 +393,8 @@ impl TaskScreen {
         text: &str,
     ) {
         let about = self.about_note(run, path, side, line);
-        self.computer.kept().set_text(about, None, before, text);
+        let mut kept = self.computer.kept();
+        kept.set_text(about, None, before, Notes::default(), text);
     }
 }
 
@@ -409,12 +411,13 @@ impl TaskScreen {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The task as it is now, and its details as they were read.
+    /// The task as it is now, and its details, if they were read since something happened to it.
     pub(crate) fn known(&self) -> Option<(Task, TaskDetails)> {
         let snapshot = self.computer.snapshot();
         let task = snapshot.task(&self.key)?.clone();
         let state = self.state();
-        Some((task, state.read.as_ref()?.reading.details().clone()))
+        let reading = &state.read.as_ref()?.reading;
+        (!reading.is_old(&task)).then(|| (task, reading.details().clone()))
     }
 
     /// `None` if the task has gone on since the `edition` was read.
@@ -486,32 +489,50 @@ impl TaskScreen {
         view.seen = count(view.reasons.len() - left);
         view.next = next.map(count);
         drop(kept);
-        self.take_steps(view, &review.steps, lead.as_ref());
-        let first = view.steps.first().filter(|_| !view.reasons.is_empty());
-        let is_early = left > 0 && first.is_some_and(|it| it.action == Some(Action::Approve));
-        let text = if is_early {
-            Some(format!("{left} not looked at yet"))
-        } else {
-            first.map(|step| step.does.clone())
-        };
-        view.then = text.map(|text| ThenView { text, is_early });
+        (view.steps, view.may_not) = self.steps_here(&review.steps, lead.as_ref());
+        if !view.reasons.is_empty() {
+            view.then = then(&view.steps, &review.steps, left);
+        }
     }
 
-    /// Without what the computer would refuse.
-    fn take_steps(&self, view: &mut TaskView, steps: &[Step], lead: Option<&Lead<'_>>) {
+    /// Without what the computer would refuse, and why something is left out.
+    fn steps_here(
+        &self,
+        steps: &[Step],
+        lead: Option<&Lead<'_>>,
+    ) -> (Vec<StepView>, Option<String>) {
         let rights = self.computer.may();
         let may = |by: Option<Do>| by.is_none_or(|by| allows(rights, &self.key, by));
         // The conversation is in the apps of the computer.
         let here = steps.iter().filter(|step| step.by != Some(Do::Talk));
         let (may_do, may_not): (Vec<&Step>, Vec<&Step>) = here.partition(|step| may(step.by));
-        view.steps = { may_do.into_iter() }
-            .map(|step| StepView::of(step, lead))
-            .collect();
-        view.may_not = may_not.iter().any(|step| step.goes_on).then(|| {
+        let steps = may_do.into_iter().map(|step| StepView::of(step, lead));
+        let may_not = may_not.iter().any(|step| step.goes_on).then(|| {
             let name = rights.name();
             format!("This device has the rights “{name}”. You can change that on the computer.")
         });
+        (steps.collect(), may_not)
     }
+}
+
+/// What comes of the first button that takes the task on.
+fn then(here: &[StepView], all: &[Step], left: usize) -> Option<ThenView> {
+    let says = |text: String| ThenView {
+        text,
+        is_early: false,
+    };
+    let Some(first) = here.iter().find(|step| step.goes_on) else {
+        let talks = |step: &Step| step.goes_on && step.by == Some(Do::Talk);
+        let talks = all.iter().any(talks);
+        return talks.then(|| says("Answer it on the computer".to_owned()));
+    };
+    if left > 0 && first.action == Some(Action::Approve) {
+        return Some(ThenView {
+            text: format!("{left} not looked at yet"),
+            is_early: true,
+        });
+    }
+    Some(says(first.does.clone()))
 }
 
 fn section_view(section: Section, notes: &Notes) -> SectionView {
@@ -573,7 +594,8 @@ fn note_views(notes: &Notes) -> Vec<NoteView> {
 #[cfg(test)]
 mod tests {
     use nook_app_link::{ComputerRecord, PrivateKey, Rights};
-    use nook_app_model::action::Do;
+    use nook_app_model::action::{Do, that_help};
+    use nook_protocol::cause::{Action as Helps, ActionKind, NeedsYou};
     use nook_protocol::protocol::Response;
     use nook_protocol::protocol::samples::status::all;
     use nook_protocol::task::TaskState;
@@ -656,6 +678,7 @@ mod tests {
         assert!(screen.notes(third.run).is_empty());
         write(&third, "Seven").unwrap();
     }
+
     #[test]
     fn a_question_says_that_its_text_was_written_about_an_earlier_run() {
         let dir = tempfile::tempdir().unwrap();
@@ -674,5 +697,29 @@ mod tests {
         let old = field(2);
         assert_eq!(old.text, "Line 12");
         assert_eq!(old.remark.unwrap(), "Written about an earlier run.");
+    }
+
+    /// The conversation is only on the computer.
+    #[test]
+    fn a_task_that_waits_for_an_answer_says_where_to_give_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let screen = screen(dir.path());
+        let mut task = task(TaskState::Running);
+        task.interactive = true;
+        let needs_you = NeedsYou {
+            causes: Vec::new(),
+            actions: vec![Helps {
+                kind: ActionKind::Attach,
+                command: None,
+                does: "shows the agent, so that you can answer it".to_owned(),
+                goes_on: true,
+            }],
+        };
+        let steps = that_help(&task, &needs_you, 0);
+        let (here, _) = screen.steps_here(&steps, None);
+        let actions: Vec<_> = here.iter().map(|step| step.action).collect();
+        assert_eq!(actions, [Some(Action::Stop)]);
+        let says = then(&here, &steps, 0).unwrap();
+        assert_eq!(says.text, "Answer it on the computer");
     }
 }

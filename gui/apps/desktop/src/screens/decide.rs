@@ -8,7 +8,7 @@ use gpui::{
 };
 use nook_app_model::TaskKey;
 use nook_app_model::action::Do;
-use nook_app_model::ask::Answer;
+use nook_app_model::ask::{Answer, Failure};
 use nook_app_model::clean::one_line;
 use nook_app_model::dialog::{Given, Question};
 use nook_app_model::nook_protocol::status::TaskDetails;
@@ -42,6 +42,10 @@ pub fn start(key: &TaskKey, by: Do, from: Option<Asker>, window: &mut Window, cx
     }
     if by == Do::Talk && task.has_open_talk() {
         return talk::open(key.clone(), window, cx);
+    }
+    if by == Do::Reject && from.is_none() && Nook::read(cx).has_written(key) {
+        // There the person reads what goes to the agent, and sends it.
+        return super::task::open(key.clone(), window, cx);
     }
     let key = key.clone();
     let view = cx.new(|cx| Asking::new(key, by, from, window, cx));
@@ -114,7 +118,7 @@ pub fn open_on_github(key: &TaskKey, window: &mut Window, cx: &mut App) {
 }
 
 /// The question, once the daemon has said what would happen.
-struct Asked {
+pub(super) struct Asked {
     question: Question,
     chosen: Vec<usize>,
     field: Option<Entity<Field>>,
@@ -129,15 +133,38 @@ pub(super) struct Asking {
     focus: FocusHandle,
     cancel: FocusHandle,
     does: FocusHandle,
-    asked: Option<Asked>,
+    pub(super) asked: Option<Asked>,
     /// What an approval is about, and whether it was looked at.
     reasons: Vec<(Reason, bool)>,
+    /// For the next question, because the task has gone on since the last one.
+    written: Option<String>,
     pub(super) sending: Sending,
 }
 
 impl Sends for Asking {
     fn sending(&mut self) -> &mut Sending {
         &mut self.sending
+    }
+
+    /// The same is asked about the task as it is now, if that is still possible.
+    fn failed(&mut self, failure: &Failure, window: &mut Window, cx: &mut Context<Self>) {
+        if !failure.asks_anew() {
+            return;
+        }
+        let asked = self.asked.take();
+        let field = asked.and_then(|asked| asked.field.zip(asked.question.field));
+        let written = field.map(|(field, asked)| (field.read(cx).text().to_owned(), asked.text));
+        self.written = written.and_then(|(now, first)| (now != first).then_some(now));
+        let why_not = {
+            let task = Nook::read(cx).snapshot().task(&self.key);
+            task.map_or_else(|| Some(GONE.to_owned()), |task| self.by.why_not(task))
+        };
+        self.sending = Sending::default();
+        self.sending.problem = Some(why_not.clone().unwrap_or_else(|| said(failure)).into());
+        give_keys(&cx.weak_entity(), self.focus.clone(), window, cx);
+        if why_not.is_none() {
+            self.ask(None, window, cx);
+        }
     }
 }
 
@@ -150,12 +177,12 @@ impl Asking {
         cx: &mut Context<Self>,
     ) -> Self {
         let (from, details) = from.map_or((None, None), |it| (Some(it.window), it.details));
-        let task = Nook::read(cx).snapshot().task(&key).cloned();
-        let title = task
-            .as_ref()
+        let title = Nook::read(cx)
+            .snapshot()
+            .task(&key)
             .map_or_else(String::new, |task| one_line(&task.title()));
         let mut asking = Self {
-            key: key.clone(),
+            key,
             by,
             from: from.filter(|_| by.ends_turn()),
             title: title.into(),
@@ -164,56 +191,54 @@ impl Asking {
             does: cx.focus_handle(),
             asked: None,
             reasons: Vec::new(),
+            written: None,
             sending: Sending::default(),
         };
-        let Some(task) = task else {
-            asking.sending.problem = Some(GONE.into());
-            return asking;
+        asking.ask(details, window, cx);
+        asking
+    }
+
+    /// The `details` are those that the person has read. Without them, they are read now.
+    fn ask(
+        &mut self,
+        details: Option<Arc<TaskDetails>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (key, by) = (self.key.clone(), self.by);
+        let Some(task) = Nook::read(cx).snapshot().task(&key).cloned() else {
+            return self.fail(GONE.to_owned(), cx);
         };
-        let seen = {
-            let nook = Nook::read(cx);
-            let review = details.as_ref().map(|details| Review::of(&task, details));
-            review.map(|review| {
-                let is_seen = |reason: &Reason| nook.has_seen(&key, &review, reason);
-                let seen = review.reasons.iter().map(is_seen).collect::<Vec<_>>();
-                (review, seen)
-            })
-        };
+        let of = key.clone();
         ask(
-            move |machine| {
-                let details = match details {
-                    Some(details) => details,
-                    None => Arc::new(machine.details(&key)?),
-                };
-                Ok((key, task, details))
+            move |machine| match details {
+                Some(details) => Ok(details),
+                None => machine.details(&of).map(Arc::new),
             },
-            move |asking: &mut Self, answer, window, cx| match answer {
-                Ok((key, task, details)) => {
-                    let (review, seen) = seen.unwrap_or_else(|| {
-                        let review = Review::of(&task, &details);
-                        let nook = Nook::read(cx);
-                        let seen = { review.reasons.iter() }
-                            .map(|reason| nook.has_seen(&key, &review, reason))
-                            .collect();
-                        (review, seen)
-                    });
-                    let left = seen.iter().filter(|seen| !**seen).count();
-                    if by == Do::Approve {
-                        asking.reasons = review.reasons.into_iter().zip(seen).collect();
-                    }
-                    ask(
-                        move |machine| machine.question(&key, &task, &details, left, by),
-                        Self::take,
-                        window,
-                        cx,
-                    );
+            move |asking: &mut Self, answer, window, cx| {
+                let details = match answer {
+                    Ok(details) => details,
+                    Err(failure) => return asking.fail(said(&failure), cx),
+                };
+                let review = Review::of(&task, &details);
+                let nook = Nook::read(cx);
+                let seen = review.reasons.iter();
+                let seen = seen.map(|reason| nook.has_seen(&key, &review, reason));
+                let seen: Vec<bool> = seen.collect();
+                let left = seen.iter().filter(|seen| !**seen).count();
+                if by == Do::Approve {
+                    asking.reasons = review.reasons.into_iter().zip(seen).collect();
                 }
-                Err(failure) => asking.fail(said(&failure), cx),
+                ask(
+                    move |machine| machine.question(&key, &task, &details, left, by),
+                    Self::take,
+                    window,
+                    cx,
+                );
             },
             window,
             cx,
         );
-        asking
     }
 
     fn fail(&mut self, why: String, cx: &mut Context<Self>) {
@@ -235,7 +260,8 @@ impl Asking {
             Err(failure) => return self.fail(said(&failure), cx),
         };
         let field = question.field.as_ref().map(|asked| {
-            let (text, is_one_line) = (asked.text.clone(), asked.is_one_line);
+            let text = self.written.take().unwrap_or_else(|| asked.text.clone());
+            let is_one_line = asked.is_one_line;
             let rows = if asked.is_needed { 3 } else { 1 };
             let field = cx.new(|cx| {
                 let field = Field::new("", cx);
@@ -289,8 +315,7 @@ impl Asking {
 
     /// The keys go to the field, to `Cancel`, and to the button that does it, in a circle.
     fn step(&self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let field = self.asked.as_ref().and_then(|asked| asked.field.as_ref());
-        let field = field.map(|field| field.focus_handle(cx));
+        let field = self.field().map(|field| field.focus_handle(cx));
         let parts: Vec<_> = field
             .into_iter()
             .chain([self.cancel.clone(), self.does.clone()])
@@ -305,7 +330,11 @@ impl Asking {
         cx.notify();
     }
 
-    fn perform(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn field(&self) -> Option<Entity<Field>> {
+        self.asked.as_ref()?.field.clone()
+    }
+
+    pub(super) fn perform(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(asked) = &self.asked else {
             return;
         };

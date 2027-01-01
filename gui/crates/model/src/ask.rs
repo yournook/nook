@@ -20,6 +20,7 @@ use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::stop::Stop;
+use nook_protocol::task::TaskId;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
@@ -34,6 +35,7 @@ use crate::snapshot::{MachineId, ProjectKey, TaskKey};
 pub struct Failure {
     says: String,
     is_refusal: bool,
+    asks_anew: bool,
 }
 
 impl Failure {
@@ -41,6 +43,14 @@ impl Failure {
         Self {
             says: sentence(&one_line(says.as_ref())),
             is_refusal: false,
+            asks_anew: false,
+        }
+    }
+
+    pub(crate) fn gone_on() -> Self {
+        Self {
+            asks_anew: true,
+            ..Self::new("The task has gone on since you opened this.")
         }
     }
 
@@ -53,6 +63,13 @@ impl Failure {
     #[must_use]
     pub fn is_refusal(&self) -> bool {
         self.is_refusal
+    }
+
+    /// Whether the task is not what the person was asked about anymore. Nothing was sent. The
+    /// question has to be asked again about the task as it is now, with what the person wrote.
+    #[must_use]
+    pub fn asks_anew(&self) -> bool {
+        self.asks_anew
     }
 }
 
@@ -380,6 +397,38 @@ impl Machine {
     /// `new.project` is that of a project of this machine.
     pub fn new_task(&self, new: NewTask) -> Answer<TaskReport> {
         expect!(self.request(&Request::Run(new)), Response::Task(task) => task)
+    }
+
+    fn tasks(&self, key: &ProjectKey) -> Answer<Vec<TaskReport>> {
+        let request = Request::ListTasks {
+            project: key.project.clone(),
+        };
+        expect!(self.ask(&key.machine, &request), Response::Tasks { tasks, .. } => tasks)
+    }
+
+    /// The newest one of the project. It is asked for before a task is made, for
+    /// [`Machine::made_since`].
+    pub fn last_task(&self, key: &ProjectKey) -> Answer<Option<TaskId>> {
+        Ok(self.tasks(key)?.iter().map(|task| task.id).max())
+    }
+
+    /// The task with this prompt that was made after the `last` one. Without an answer to
+    /// [`Machine::new_task`], nobody knows whether the task is there.
+    pub fn made_since(
+        &self,
+        key: &ProjectKey,
+        last: Option<TaskId>,
+        prompt: &str,
+    ) -> Answer<Option<TaskReport>> {
+        let tasks = self.tasks(key)?.into_iter();
+        for task in tasks.filter(|task| Some(task.id) > last) {
+            let details = self.details(&key.task(task.id))?;
+            let asked = details.asked.first().map(|part| part.text.trim());
+            if asked == Some(prompt.trim()) {
+                return Ok(Some(task));
+            }
+        }
+        Ok(None)
     }
 
     pub fn plan_pull_request(&self, key: &TaskKey) -> Answer<Plan> {

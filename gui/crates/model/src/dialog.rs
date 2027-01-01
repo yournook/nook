@@ -38,6 +38,28 @@ pub struct Question {
     /// What the agent did goes with it.
     loses_work: bool,
     plan: Plan,
+    about: About,
+}
+
+/// The task as the person saw it. An answer says nothing about what came after that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct About {
+    run: u32,
+    commit: Option<String>,
+    state: TaskState,
+    /// A task can come back to a state.
+    state_event: u64,
+}
+
+impl About {
+    fn of(task: &Task) -> Self {
+        Self {
+            run: task.runs,
+            commit: task.commit.clone(),
+            state: task.state,
+            state_event: task.state_event,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,7 +124,7 @@ const MOST_LOST: usize = 3;
 const AS_BEFORE: &str = "The same as before";
 
 impl Question {
-    fn new(by: Do, title: String, button: &str) -> Self {
+    fn new(task: &Task, by: Do, title: String, button: &str) -> Self {
         Self {
             by,
             title,
@@ -114,7 +136,14 @@ impl Question {
             button: button.to_owned(),
             loses_work: false,
             plan: Plan::Nothing,
+            about: About::of(task),
         }
+    }
+
+    /// Whether the task is still what the person was asked about.
+    #[must_use]
+    pub fn is_about(&self, now: &Task) -> bool {
+        self.about == About::of(now)
     }
 
     /// Whether it throws work away or stops it, so that the button which does it has neither the
@@ -204,6 +233,8 @@ impl Machine {
             Do::Drop => give_up(task),
             _ => simple(task, details, by),
         };
+        // The person read the details, and they can be older than the task.
+        question.about.run = details.runs;
         if matches!(by, Do::Retry | Do::Fix | Do::Change) {
             // Without an answer, the agent stays the same.
             let agents = self.agents(&key.of_project()).unwrap_or_default();
@@ -215,7 +246,8 @@ impl Machine {
         Ok(question)
     }
 
-    /// Does what the `question` said. Returns what to say about it.
+    /// Does what the `question` said. Returns what to say about it. Nothing is sent if the task has
+    /// gone on since it was asked, see [`Failure::asks_anew`].
     pub fn perform(&self, key: &TaskKey, question: &Question, given: &Given) -> Answer<String> {
         let id = key.task;
         let text = given.text.as_str();
@@ -225,6 +257,14 @@ impl Machine {
                 Do::OpenPullRequest => "The title is empty.",
                 _ => "The text is empty.",
             }));
+        }
+        let snapshot = self.snapshot();
+        // What is not known here, the daemon knows.
+        if snapshot
+            .task(key)
+            .is_some_and(|now| !question.is_about(now))
+        {
+            return Err(Failure::gone_on());
         }
         let agent = question.agent(given);
         Ok(match (&question.plan, question.by) {
@@ -429,7 +469,7 @@ fn short(commit: &str) -> &str {
 /// Those that need nothing from the daemon first.
 fn simple(task: &Task, details: &TaskDetails, by: Do) -> Question {
     let id = task.id;
-    let new = |title: String, button: &str| Question::new(by, title, button);
+    let new = |title: String, button: &str| Question::new(task, by, title, button);
     match by {
         Do::Talk => new(format!("Talk to the agent of task {id}?"), "Talk").says(&[
             "The agent goes on in its conversation, and waits for what you type.",
@@ -483,7 +523,7 @@ fn approve(task: &Task, details: &TaskDetails, left: usize) -> Question {
     } else {
         format!("Approve task {id}?")
     };
-    let mut question = Question::new(Do::Approve, title, &Do::Approve.name(task, count));
+    let mut question = Question::new(task, Do::Approve, title, &Do::Approve.name(task, count));
     question.plan = Plan::Run(details.runs);
     match (count, left) {
         (0, _) => {}
@@ -508,7 +548,7 @@ const PRIORITIES: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Ur
 
 fn change(task: &Task) -> Question {
     let title = format!("Change when task {} starts", task.id);
-    let mut question = Question::new(Do::Change, title, "Change");
+    let mut question = Question::new(task, Do::Change, title, "Change");
     let now = { PRIORITIES.iter() }.position(|it| *it == task.priority);
     let names = PRIORITIES.map(|it| sentence(&it.to_string())).to_vec();
     question.choice(Chooses::Priority, "Priority", names, now.unwrap_or(1));
@@ -524,7 +564,7 @@ fn fix(task: &Task, plan: FixPlan) -> Question {
         Some(number) => format!("Fix PR #{number}?"),
         None => format!("Fix task {}?", task.id),
     };
-    let mut question = Question::new(Do::Fix, title, "Fix");
+    let mut question = Question::new(task, Do::Fix, title, "Fix");
     for report in &plan.faults {
         let details = report.details.iter().map(|it| one_line(it));
         question.facts.push(Fact {
@@ -565,7 +605,7 @@ fn edit_prompt(task: &Task) -> Answer<Question> {
         PromptEdit::Change => {
             let title = format!("Change what task {id} is asked");
             let asked = task.prompt.clone();
-            let question = Question::new(Do::EditPrompt, title, "Change").says(&[
+            let question = Question::new(task, Do::EditPrompt, title, "Change").says(&[
                 "The agent has not started, and gets this text instead. The task keeps its place \
                  in the queue.",
             ]);
@@ -578,7 +618,7 @@ fn edit_prompt(task: &Task) -> Answer<Question> {
             } else {
                 format!("Add to the next retry of task {id}")
             };
-            let question = Question::new(Do::EditPrompt, title, "Add")
+            let question = Question::new(task, Do::EditPrompt, title, "Add")
                 .says(&["nook starts the task by itself. Its agent then gets your text."])
                 .field("What to add", "")
                 .needs_text();
@@ -594,7 +634,7 @@ fn edit_prompt(task: &Task) -> Answer<Question> {
 fn recheck(task: &Task, details: &TaskDetails) -> Question {
     let id = task.id;
     let title = format!("Check task {id} again?");
-    let mut question = Question::new(Do::Recheck, title, "Check again");
+    let mut question = Question::new(task, Do::Recheck, title, "Check again");
     if let Some(found) = &details.task.by_hand {
         question.title = format!("Check task {id} as its branch is now?");
         question = take_over(question, found, details.worktree_now.as_ref());
@@ -672,7 +712,7 @@ fn pull_request(task: &Task, plan: PullRequestPlan) -> Question {
         ),
         None => (format!("Open a pull request for task {id}?"), "Open it"),
     };
-    let mut question = Question::new(Do::OpenPullRequest, title, button);
+    let mut question = Question::new(task, Do::OpenPullRequest, title, button);
     let push = format!("{} to {}, {commits}", plan.branch, target.repository);
     question.fact("Push", &push);
     let into = match target.pull_request {
@@ -726,7 +766,7 @@ fn merge(task: &Task, plan: MergePlan) -> Question {
     } else {
         (format!("Merge pull request #{}?", target.number), "")
     };
-    let mut question = Question::new(Do::Merge, title, "Merge");
+    let mut question = Question::new(task, Do::Merge, title, "Merge");
     question.fact("Title", &plan.title);
     let into = format!("{queue}{} of {}", target.base, target.repository);
     question.fact("Into", &into);
@@ -757,7 +797,7 @@ fn close(task: &Task) -> Answer<Question> {
     let open = task.pull_request_to_close();
     let open = open.map_err(|error| Failure::new(error.to_string()))?;
     let title = format!("Close pull request #{}?", open.number);
-    let question = Question::new(Do::ClosePullRequest, title, "Close it")
+    let question = Question::new(task, Do::ClosePullRequest, title, "Close it")
         .says(&[
             "It is closed on GitHub and not merged. The task, its worktree, and its branches stay.",
         ])
@@ -771,14 +811,19 @@ fn close(task: &Task) -> Answer<Question> {
 fn give_up(task: &Task) -> Question {
     let id = task.id;
     let question = if task.never_ran() {
-        Question::new(Do::Drop, format!("Cancel task {id}?"), "Cancel the task")
-            .says(&["It has never run, so there is nothing to remove."])
+        Question::new(
+            task,
+            Do::Drop,
+            format!("Cancel task {id}?"),
+            "Cancel the task",
+        )
+        .says(&["It has never run, so there is nothing to remove."])
     } else {
         let kept = format!(
             "The worktree is removed. The branch {} and the logs are kept.",
             one_line(&task.branch)
         );
-        Question::new(Do::Drop, format!("Drop task {id}?"), "Drop").says(&[
+        Question::new(task, Do::Drop, format!("Drop task {id}?"), "Drop").says(&[
             &kept,
             "Uncommitted changes are committed to the branch. Ignored files, such as build \
              output, are deleted.",

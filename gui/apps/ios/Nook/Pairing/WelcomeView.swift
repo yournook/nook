@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct WelcomeView: View {
+    @Environment(Home.self) private var home
+
     var body: some View {
         VStack(spacing: 28) {
             Spacer()
@@ -14,6 +16,13 @@ struct WelcomeView: View {
                     .multilineTextAlignment(.center)
             }
             Spacer()
+            if let why = home.cannotOpen {
+                VStack(spacing: 12) {
+                    Notice(text: why, tone: .stopped)
+                    Button("Try again") { home.openChosen() }
+                        .buttonStyle(WideButton(weight: .strong))
+                }
+            }
             AddComputer()
         }
         .padding(24)
@@ -26,7 +35,6 @@ struct WelcomeView: View {
 /// The ways to a code: the camera, or what was copied. A link also opens the app by itself.
 struct AddComputer: View {
     @Environment(Home.self) private var home
-    @Environment(\.dismiss) private var dismiss
     @State private var isScanning = false
 
     var body: some View {
@@ -41,7 +49,7 @@ struct AddComputer: View {
             }
             PasteButton(payloadType: String.self) { texts in
                 guard let text = texts.first else { return }
-                receive(text)
+                home.receive(text)
             }
             .buttonBorderShape(.roundedRectangle(radius: 9))
             .tint(Palette.dim)
@@ -50,19 +58,11 @@ struct AddComputer: View {
         .fullScreenCover(isPresented: $isScanning) {
             ScanView { code in
                 isScanning = false
-                receive(code)
+                home.receive(code)
             }
         }
     }
 
-    private func receive(_ link: String) {
-        // The question is over the first screen, so that only one sheet is open.
-        dismiss()
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            home.receive(link)
-        }
-    }
 }
 
 struct InviteView: View {
@@ -91,7 +91,9 @@ struct InviteView: View {
                     Text("Name of this device")
                         .face(.regular, 14)
                         .foregroundStyle(Palette.muted)
-                    WritingField(prompt: "iPhone", text: $name, isOneLine: true)
+                    WritingField(
+                        prompt: "iPhone", name: "Name of this device", text: $name, isOneLine: true
+                    )
                 }
                 Text("Go on only if you made this code yourself.")
                     .face(.regular, 14)

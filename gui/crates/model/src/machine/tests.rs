@@ -1,11 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 
 use nook_protocol::project::{Project, ProjectName};
+use nook_protocol::protocol::samples::status::all;
 use nook_protocol::protocol::{
     ErrorCode, ListedProject, Place, ProjectList, Request, Response, Snapshot as Tasks,
 };
+use nook_protocol::status::TaskReport;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
@@ -30,6 +32,8 @@ struct FakeState {
     /// The project and the event after which each subscription began.
     subscribed: Vec<(String, Option<u64>)>,
     requests: Vec<Request>,
+    /// Each of them once, before the `answer`.
+    answers: VecDeque<Response>,
     answer: Option<Response>,
     /// Those that follow the projects, to tell them more.
     watchers: Vec<UnixStream>,
@@ -48,6 +52,7 @@ impl Fake {
                 tasks,
                 subscribed: Vec::new(),
                 requests: Vec::new(),
+                answers: VecDeque::new(),
                 answer: None,
                 watchers: Vec::new(),
                 streams: Vec::new(),
@@ -121,7 +126,8 @@ impl Fake {
                 other => {
                     state.requests.push(other);
                     // Without an answer, the connection ends.
-                    let Some(answer) = state.answer.clone() else {
+                    let next = state.answers.pop_front().or_else(|| state.answer.clone());
+                    let Some(answer) = next else {
                         let _ = stream.shutdown(Shutdown::Both);
                         return;
                     };
@@ -213,7 +219,7 @@ impl Followed {
         }
     }
 
-    fn with_tasks(&self) -> Arc<Snapshot> {
+    pub(crate) fn with_tasks(&self) -> Arc<Snapshot> {
         self.until(|it| it.link.is_online() && it.projects.iter().all(|it| it.live.is_some()))
     }
 }
@@ -355,6 +361,50 @@ fn a_request_is_sent_once_also_if_its_answer_gets_lost() {
     assert!(!failure.is_refusal());
     assert!(failure.says().contains("check what was done"), "{failure}");
     assert_eq!(fake.requests().len(), 1);
+}
+
+/// To ask for it again would make a second one.
+#[test]
+fn a_task_is_found_again_if_the_answer_to_it_got_lost() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let report = |id: u64| TaskReport {
+        id: TaskId::new(id).unwrap(),
+        ..task(TaskState::Running).into()
+    };
+    let three = || Response::Tasks {
+        tasks: vec![report(1), report(2), report(3)],
+        next: None,
+        issues: None,
+        hints: Vec::new(),
+        stop: None,
+    };
+    let asked = |id: u64, text: &str| {
+        let mut samples = all().responses.into_iter();
+        let mut details = samples
+            .find_map(|response| match response {
+                Response::TaskDetails(details) => Some(details),
+                _ => None,
+            })
+            .unwrap();
+        details.task.id = TaskId::new(id).unwrap();
+        details.asked[0].text = text.to_owned();
+        Response::TaskDetails(details)
+    };
+    fake.state().answers = [three(), asked(2, "Another"), asked(3, "Sort it\n")].into();
+    let made = |last| {
+        followed
+            .machine
+            .made_since(&app(), TaskId::new(last), "Sort it")
+    };
+    assert_eq!(made(1).unwrap().unwrap().id, TaskId::new(3).unwrap());
+
+    // The ones from before are not looked at.
+    fake.state().answers = [three()].into();
+    assert_eq!(made(3), Ok(None));
+    fake.state().answers = [three()].into();
+    let last = followed.machine.last_task(&app());
+    assert_eq!(last, Ok(TaskId::new(3)));
 }
 
 #[test]

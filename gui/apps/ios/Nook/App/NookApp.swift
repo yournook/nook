@@ -12,6 +12,11 @@ struct NookApp: App {
     }
 }
 
+@MainActor
+private func notices(_ name: Notification.Name) -> NotificationCenter.Publisher {
+    NotificationCenter.default.publisher(for: name)
+}
+
 struct RootView: View {
     @Environment(Home.self) private var home
     @Environment(\.scenePhase) private var phase
@@ -22,7 +27,7 @@ struct RootView: View {
         @Bindable var home = home
         Group {
             if let open = home.open {
-                ComputerView(computer: open).id(open.id)
+                ComputerView(computer: open).id("\(open.id) \(home.closings)")
             } else {
                 WelcomeView()
             }
@@ -41,6 +46,7 @@ struct RootView: View {
         }
         .onChange(of: appearance, initial: true) { appearance.apply() }
         .onChange(of: phase) { _, phase in
+            if phase == .active { home.openChosen() }
             switch phase {
             case .background: wasAway = true
             case .active where wasAway:
@@ -49,5 +55,7 @@ struct RootView: View {
             default: break
             }
         }
+        .onReceive(notices(UIApplication.didEnterBackgroundNotification)) { _ in Screen.cover() }
+        .onReceive(notices(UIApplication.willEnterForegroundNotification)) { _ in Screen.uncover() }
     }
 }

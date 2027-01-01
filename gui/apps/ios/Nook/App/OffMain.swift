@@ -13,7 +13,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 extension Error {
     /// A sentence for a person.
     var says: String {
-        if case let Problem.Said(says)? = self as? Problem { return says }
-        return localizedDescription
+        switch self as? Problem {
+        case .Said(let says)?, .GoneOn(let says)?: says
+        case nil: localizedDescription
+        }
     }
 }

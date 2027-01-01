@@ -5,7 +5,8 @@
 #
 # It installs nook from DIRECTORY, takes one task to its result, stops the daemon, and removes
 # the program. With NEWER, a directory with the files of a later version, it also updates to that
-# one and goes back, both while the task of before is still known.
+# one and goes back, and looks each time whether the task is still known. Both versions need the
+# same version of the database, and the one in Cargo.toml has to be higher in NEWER.
 #
 # All of it happens in a home of its own, which is gone afterwards. The agent is a script, and
 # there is no GitHub. Only bash, git, curl, and what every system has are needed.
@@ -22,7 +23,17 @@ newer="${2:+$(cd "$2" && pwd -P)}"
 home="$(mktemp -d /tmp/nook-try.XXXXXX)"
 home="$(cd "$home" && pwd -P)"
 clean_up() {
-    [ ! -x "$home/.local/bin/nook" ] || as_user nook daemon stop >/dev/null 2>&1 || true
+    local code=$?
+    if [ "$code" != 0 ]; then
+        as_user nook status 1 >&2 || true
+        tail -n 30 "$home/.nook/daemon.log" >&2 || true
+    fi
+    if [ -x "$home/.local/bin/nook" ]; then
+        # After an update, the next daemon starts a moment later. This waits for it, so that it
+        # is stopped too.
+        as_user nook status >/dev/null 2>&1 || true
+        as_user nook daemon stop >/dev/null 2>&1 || echo "a daemon may still run for $home" >&2
+    fi
     rm -rf "$home"
 }
 trap clean_up EXIT
@@ -46,6 +57,10 @@ says() {
     grep -qF -- "$1" <<<"$2" || fail "this does not say \"$1\":
 $2"
 }
+
+# A task finds its programs through the login shell, as for every user. Without this, it can get
+# the Git of the Xcode tools, which is too old in some versions.
+echo "PATH=\"$(dirname "$(command -v git)"):\$PATH\"" >"$home/.profile"
 
 step "Install"
 as_user NOOK_DOWNLOAD_URL="file://$files" sh "$files/install.sh"
@@ -75,17 +90,20 @@ as_user nook init
 
 step "Run a task"
 as_user nook run --wait "Greet the world"
-says "hello world" "$(as_user nook task diff 1)"
+output="$(as_user nook task diff 1)"
+says "hello world" "$output"
 [ "$(cat greeting.txt)" = hello ] || fail "the task changed the files of the user"
 
 if [ -n "$newer" ]; then
     step "Update and go back"
     as_user NOOK_DOWNLOAD_URL="file://$newer" nook self update
     is_version "$(version "$newer")"
-    says "Greet the world" "$(as_user nook status)"
+    output="$(as_user nook status)"
+    says "Greet the world" "$output"
     as_user nook self rollback
     is_version "$(version "$files")"
-    says "Greet the world" "$(as_user nook status)"
+    output="$(as_user nook status)"
+    says "Greet the world" "$output"
 fi
 
 step "Take the change"
@@ -97,7 +115,8 @@ as_user nook task clean 1
 step "Remove nook"
 as_user nook daemon stop
 rm "$home/.local/bin/nook"
-[ -z "$(as_user git status --porcelain)" ] || fail "something is left in the project"
+output="$(as_user git status --porcelain)"
+[ -z "$output" ] || fail "something is left in the project"
 echo "Left in the home: $(cd "$home" && ls -A | tr '\n' ' ')"
 echo "Left in ~/.nook: $(cd "$home/.nook" && ls -A | tr '\n' ' ')"
 echo "The release $(version "$files") works."

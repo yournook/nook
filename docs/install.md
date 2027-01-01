@@ -88,7 +88,7 @@ nook daemon stop
 rm ~/.local/bin/nook
 ```
 
-Your tasks and settings stay in `~/.nook`. To remove them too, delete this directory. It also contains the worktrees of your tasks, so first look for changes in them that you still want. Then run `git worktree prune` in each repository. The branches of the tasks stay there until you delete them.
+Your tasks and settings stay in `~/.nook`. To remove them too, delete this directory. It also contains the worktrees of your tasks, files that nook [took out of them and kept](terminal-ui/kept-output.md), and the logins of [the accounts that you added](terminal-ui/accounts.md). So first look for anything that you still want. Then run `git worktree prune` in each repository. The branches of the tasks stay there until you delete them.
 
 ## What comes next
 

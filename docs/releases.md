@@ -73,7 +73,7 @@ git push origin --delete release-test/1
    nook --version
    ```
 
-   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. With the files of a second, later version, such as those of a test, the script also tries an update and the way back:
+   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. The script also tries an update and the way back if you give it the files of a later version. To get some, raise `version` in `Cargo.toml` and `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both:
 
    ```sh
    scripts/try-release.sh /tmp/nook-draft /tmp/nook-newer

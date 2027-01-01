@@ -151,6 +151,7 @@ jobs:
     name: Install (${{ matrix.runner }})
     needs: assemble
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions:
       contents: read
     strategy:

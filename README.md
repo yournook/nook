@@ -16,10 +16,10 @@ nook is built as a modern cottage industry: one person and a few AI agents, buil
 In your repository:
 
 ```sh
-nook init                                           # once: writes a nook.toml with your checks
-git add nook.toml && git commit -m "Add nook.toml"  # nook reads only what is committed
-nook run "Show a message when the cart is empty"    # starts a task
-nook                                                # opens the board in your terminal
+nook init                                         # once: writes a nook.toml with your checks
+git add nook.toml && git commit                   # on your default branch: nook reads it only from there
+nook run "Show a message when the cart is empty"  # starts a task
+nook                                              # opens the board in your terminal
 ```
 
 1. **The agent works alone.** Each task has its own branch and its own directory, so several can run at once, and your files stay as they are.

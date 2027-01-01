@@ -164,13 +164,13 @@ fn listen(
                 return;
             };
             cx.stop_propagation();
-            let mut hold = event.position.y - thumb.bounds.top();
-            if hold < px(0.) || hold > thumb.bounds.size.height {
-                hold = thumb.bounds.size.height / 2.;
+            let mut within = event.position.y - thumb.bounds.top();
+            if within < px(0.) || within > thumb.bounds.size.height {
+                within = thumb.bounds.size.height / 2.;
             }
             scrolls.drag_started();
-            held.set(Some(hold));
-            drag(track, &scrolls, event.position.y - hold);
+            held.set(Some(within));
+            drag(track, &scrolls, event.position.y - within);
             window.refresh();
         }
     });

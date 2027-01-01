@@ -89,7 +89,7 @@ fn go_to(tag: &str, task: Option<TaskKey>, window: &mut Window, cx: &mut App) {
         }),
         None if tag == DEVICES => crate::screens::devices::open(window, cx),
         None => shell::with(window, cx, |shell, window, cx| {
-            shell.go_to(Scope::All, window, cx)
+            shell.go_to(Scope::All, window, cx);
         }),
     }
 }
@@ -144,9 +144,7 @@ fn of_tasks(
         [] => None,
         [(key, task)] => {
             let project = snapshot.project(&key.project);
-            let label = project
-                .map(|project| one_line(&project.label))
-                .unwrap_or_default();
+            let label = project.map_or_else(String::new, |project| one_line(&project.label));
             let body = format!(
                 "{label} · Task {} · {}",
                 key.task,

@@ -210,7 +210,7 @@ impl DevicesDialog {
             }))
     }
 
-    fn device(&self, at: usize, device: &Device, cx: &mut Context<Self>) -> AnyElement {
+    fn device(at: usize, device: &Device, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let now = Nook::read(cx).now().at;
         let seen = match device.last_seen {
@@ -290,7 +290,10 @@ impl Render for DevicesDialog {
         let found = found.map_err(|why| sentence(&one_line(why)));
         let mut dialog = Dialog::new("Devices");
         (dialog.width, dialog.has_cross) = (760., true);
-        dialog.problem.clone_from(&self.problem);
+        // That it was not saved is said below.
+        if !matches!(&found, Ok((_, _, Some(_)))) {
+            dialog.problem.clone_from(&self.problem);
+        }
         match found {
             Err(why) => dialog = dialog.child(words(why, 14., theme.red)),
             Ok((state, paired, unsaved)) => {
@@ -352,7 +355,7 @@ impl Render for DevicesDialog {
                     dialog = dialog.child(label("Paired", cx).pt(px(8.)));
                     let rows = paired.iter().enumerate();
                     dialog = dialog.children(
-                        rows.map(|(at, it)| self.device(at, it, cx))
+                        rows.map(|(at, it)| Self::device(at, it, cx))
                             .collect::<Vec<_>>(),
                     );
                 }

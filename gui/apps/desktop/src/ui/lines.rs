@@ -411,7 +411,7 @@ impl Lines {
                     .text_size(px(13.))
                     .cursor_pointer()
                     .invisible()
-                    .group_hover("line", |style| style.visible())
+                    .group_hover("line", Styled::visible)
                     .child("+")
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(move |_, _, cx| on_note(at, cx)),

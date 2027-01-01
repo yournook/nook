@@ -53,6 +53,8 @@ pub struct Shell {
     place: Option<(Group, usize)>,
     folded: BTreeSet<GroupId>,
     pub(crate) columns: [ScrollHandle; 4],
+    /// In a narrow window, the columns do not all have room.
+    pub(crate) across: ScrollHandle,
     pub(crate) side_scroll: ScrollHandle,
     pub(crate) find: Option<Entity<Field>>,
     /// Where the button `More` is.
@@ -131,7 +133,7 @@ impl Shell {
         window.focus(&focus, cx);
         let nook = Nook::of(cx);
         let subscriptions = vec![
-            cx.observe_in(&nook, window, Self::settle),
+            cx.observe(&nook, |shell, nook, cx| shell.settle(&nook, cx)),
             cx.observe_window_appearance(window, |_, window, cx| {
                 cx.set_global(Theme::of(window.appearance()));
                 cx.refresh_windows();
@@ -146,6 +148,7 @@ impl Shell {
             place: None,
             folded: BTreeSet::new(),
             columns: Default::default(),
+            across: ScrollHandle::new(),
             side_scroll: ScrollHandle::new(),
             find: None,
             more: Point::default(),
@@ -154,7 +157,7 @@ impl Shell {
             enter: None,
             _subscriptions: subscriptions,
         };
-        shell.settle(nook, window, cx);
+        shell.settle(&nook, cx);
         shell
     }
 
@@ -171,8 +174,10 @@ impl Shell {
             if !is_enter || is_typed {
                 return;
             }
-            let last = shell.update(cx, |shell, _| shell.enter.replace(Instant::now()));
-            if last.is_ok_and(|last| last.is_some_and(|last| last.elapsed() < COMES_AGAIN)) {
+            let now = cx.background_executor().now();
+            let last = shell.update(cx, |shell, _| shell.enter.replace(now));
+            let is_held = |last| now.saturating_duration_since(last) < COMES_AGAIN;
+            if last.is_ok_and(|last| last.is_some_and(is_held)) {
                 cx.stop_propagation();
             }
         })
@@ -189,7 +194,7 @@ impl Shell {
     }
 
     /// Keeps the chosen task, or the one that came into its place.
-    fn settle(&mut self, nook: Entity<Nook>, _: &mut Window, cx: &mut Context<Self>) {
+    fn settle(&mut self, nook: &Entity<Nook>, cx: &mut Context<Self>) {
         let snapshot = nook.read(cx).snapshot().clone();
         let is_there = match &self.scope {
             Scope::Project(name) => snapshot.project(name).is_some(),
@@ -253,6 +258,7 @@ impl Shell {
         let place = spot_of(&snapshot, &key).and_then(|spot| self.board(&snapshot).position(spot));
         if let Some((group, at)) = place {
             self.columns[group.column()].scroll_to_item(at);
+            self.across.scroll_to_item(group.column());
             self.place = place;
         }
         self.chosen = Some(key);

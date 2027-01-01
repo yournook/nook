@@ -86,7 +86,7 @@ impl RenderOnce for CardFace {
             .flex_col()
             .gap(px(4.))
             .min_w_0()
-            .child(title.line_clamp(3).mb(px(2.)))
+            .child(title.line_clamp(3).text_ellipsis().mb(px(2.)))
             .child(
                 div()
                     .flex()

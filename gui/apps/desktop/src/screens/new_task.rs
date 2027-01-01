@@ -47,6 +47,7 @@ enum OpenList {
     Agents,
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is a switch of its own")]
 struct NewTaskDialog {
     project: ProjectKey,
     text: Entity<Field>,

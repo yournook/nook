@@ -30,7 +30,7 @@ pub struct Pick {
     choices: Vec<Choice>,
     chosen: usize,
     is_open: bool,
-    on_pick: OnPick,
+    choose: OnPick,
 }
 
 #[must_use]
@@ -39,14 +39,14 @@ pub fn pick(
     choices: Vec<Choice>,
     chosen: usize,
     is_open: bool,
-    on_pick: impl Fn(Picked, &mut Window, &mut App) + 'static,
+    choose: impl Fn(Picked, &mut Window, &mut App) + 'static,
 ) -> Pick {
     Pick {
         id,
         choices,
         chosen,
         is_open,
-        on_pick: Rc::new(on_pick),
+        choose: Rc::new(choose),
     }
 }
 
@@ -58,7 +58,7 @@ impl RenderOnce for Pick {
         } else {
             theme.card
         };
-        let (is_open, on_pick) = (self.is_open, self.on_pick);
+        let (is_open, choose) = (self.is_open, self.choose);
         let row = |choice: &Choice| {
             div()
                 .flex()
@@ -72,7 +72,7 @@ impl RenderOnce for Pick {
         let shown = self.choices.get(self.chosen).map(row);
         let list = is_open.then(|| {
             let rows = self.choices.iter().enumerate().map(|(at, choice)| {
-                let on_pick = Rc::clone(&on_pick);
+                let choose = Rc::clone(&choose);
                 let hovered = theme.card_hover;
                 div()
                     .id((self.id, at))
@@ -85,9 +85,9 @@ impl RenderOnce for Pick {
                     .when(at == self.chosen, |it| it.bg(hovered))
                     .hover(move |style| style.bg(hovered))
                     .child(row(choice))
-                    .on_click(move |_, window, cx| on_pick(Picked::One(at), window, cx))
+                    .on_click(move |_, window, cx| choose(Picked::One(at), window, cx))
             });
-            let close = Rc::clone(&on_pick);
+            let close = Rc::clone(&choose);
             let list = div()
                 .id("choices")
                 .occlude()
@@ -127,7 +127,7 @@ impl RenderOnce for Pick {
                     .child(div().text_size(px(11.)).text_color(theme.muted).child("⌄"))
                     // While it is open, the list closes itself on any click outside.
                     .when(!is_open, |it| {
-                        it.on_click(move |_, window, cx| on_pick(Picked::Opened(true), window, cx))
+                        it.on_click(move |_, window, cx| choose(Picked::Opened(true), window, cx))
                     }),
             )
             .children(list)

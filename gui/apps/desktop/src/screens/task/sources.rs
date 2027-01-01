@@ -111,8 +111,7 @@ impl Diff {
         let numbers = match (is_split, line.kind) {
             (false, _) => vec![line.old, line.new],
             (true, LineKind::Removed) => vec![line.old],
-            (true, LineKind::Added) => vec![line.new],
-            (true, LineKind::Context) => vec![line.new],
+            (true, LineKind::Added | LineKind::Context) => vec![line.new],
         };
         Cell {
             numbers,
@@ -176,8 +175,8 @@ fn rows(patch: &Patch, is_split: bool, names_files: bool) -> Vec<Row> {
 }
 
 /// The change at the line. What was removed stands right before the line that has its number now.
-fn marked(patch: &Patch, rows: &[Row], path: &str, line: u32) -> Option<Range<usize>> {
-    let at = patch.files.iter().position(|file| file.path == path)?;
+fn marked(patch: &Patch, rows: &[Row], name: &str, line: u32) -> Option<Range<usize>> {
+    let at = patch.files.iter().position(|file| file.path == name)?;
     let (in_hunk, found) = patch.files[at].find(line)?;
     let is_changed = |row: &Row| match *row {
         Row::Line { file, hunk, line } => {

@@ -1,6 +1,7 @@
 //! Every decision about a task is asked first, in a dialog that says what it does.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, SharedString, Window,
@@ -25,6 +26,10 @@ use crate::ui::mark::dot;
 use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, strong, words};
+
+/// For as long as this, a dialog takes no enter: it was meant for what was there before, as when
+/// somebody goes through the reasons in a hurry.
+const NOT_READ_YET: Duration = Duration::from_millis(400);
 
 /// Opens the dialog for `by`, or the conversation if there is one. The `details` are those that the
 /// person sees, if they see any.
@@ -122,6 +127,10 @@ struct Asking {
     by: Do,
     title: SharedString,
     focus: FocusHandle,
+    cancel: FocusHandle,
+    does: FocusHandle,
+    /// When the question was drawn first.
+    drawn: Option<Instant>,
     asked: Option<Asked>,
     /// What an approval is about, and whether it was looked at.
     reasons: Vec<(Reason, bool)>,
@@ -140,13 +149,15 @@ impl Asking {
         let task = Nook::read(cx).snapshot().task(&key).cloned();
         let title = task
             .as_ref()
-            .map(|task| one_line(&task.title()))
-            .unwrap_or_default();
+            .map_or_else(String::new, |task| one_line(&task.title()));
         let asking = Self {
             key: key.clone(),
             by,
             title: title.into(),
             focus: cx.focus_handle(),
+            cancel: cx.focus_handle(),
+            does: cx.focus_handle(),
+            drawn: None,
             asked: None,
             reasons: Vec::new(),
             problem: None,
@@ -226,13 +237,18 @@ impl Asking {
                 field
             });
             cx.subscribe_in(&field, window, |asking, _, event, window, cx| match event {
-                FieldEvent::Submitted => asking.perform(window, cx),
+                FieldEvent::Submitted => asking.enter(window, cx),
                 FieldEvent::Changed => asking.problem = None,
             })
             .detach();
-            window.focus(&field.focus_handle(cx), cx);
             field
         });
+        // What cannot be taken back is not what enter does at first.
+        if self.by == Do::Merge || self.by.is_harsh() {
+            window.focus(&self.cancel, cx);
+        } else if let Some(field) = &field {
+            window.focus(&field.focus_handle(cx), cx);
+        }
         let chosen = question
             .choices
             .iter()
@@ -243,6 +259,35 @@ impl Asking {
             chosen,
             field,
         });
+        cx.notify();
+    }
+
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !is_read(self.drawn, cx.background_executor().now()) {
+            return;
+        }
+        if self.cancel.is_focused(window) {
+            close(window, cx);
+        } else {
+            self.perform(window, cx);
+        }
+    }
+
+    /// The keys go to the field, to `Cancel`, and to the button that does it, in a circle.
+    fn step(&self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let field = self.asked.as_ref().and_then(|asked| asked.field.as_ref());
+        let field = field.map(|field| field.focus_handle(cx));
+        let parts: Vec<_> = field
+            .into_iter()
+            .chain([self.cancel.clone(), self.does.clone()])
+            .collect();
+        let at = parts.iter().position(|part| part.is_focused(window));
+        let next = match at {
+            Some(at) => at.cast_signed() + by,
+            None => by.min(0),
+        };
+        let next = next.rem_euclid(parts.len().cast_signed()).cast_unsigned();
+        window.focus(&parts[next], cx);
         cx.notify();
     }
 
@@ -336,6 +381,8 @@ impl Render for Asking {
                 .key_context("Dialog")
                 .child(dialog.build(cx));
         };
+        let now = cx.background_executor().now();
+        self.drawn.get_or_insert(now);
         let question = &asked.question;
         let mut dialog = Dialog::new(question.title.clone())
             .child(strong(self.title.clone(), 14., theme.ink).line_clamp(2));
@@ -431,23 +478,46 @@ impl Render for Asking {
             .main(!is_harsh)
             .harsh(is_harsh);
         let does = does
+            .focus(&self.does)
             .disabled(self.is_sent)
             .on_click(cx.listener(|asking, _, window, cx| {
                 asking.perform(window, cx);
             }));
-        dialog.buttons = vec![cancel(), does];
+        dialog.buttons = vec![cancel().focus(&self.cancel), does];
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
             .on_action(cx.listener(|asking, _: &keys::Confirm, window, cx| {
-                asking.perform(window, cx);
+                asking.enter(window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::NextPart, window, cx| it.step(1, window, cx)))
+            .on_action(cx.listener(|it, _: &keys::PreviousPart, window, cx| {
+                it.step(-1, window, cx);
             }))
             .child(dialog.build(cx))
     }
+}
+
+fn is_read(drawn: Option<Instant>, now: Instant) -> bool {
+    drawn.is_some_and(|drawn| now.saturating_duration_since(drawn) >= NOT_READ_YET)
 }
 
 /// Closes what is in front without doing anything.
 #[must_use]
 pub fn cancel() -> crate::ui::button::Button {
     button("cancel", "Cancel").on_click(|_, window, cx| close(window, cx))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_question_takes_no_enter_before_it_can_be_read() {
+        let now = Instant::now();
+        assert!(!is_read(None, now));
+        assert!(!is_read(Some(now), now));
+        assert!(!is_read(Some(now), now + Duration::from_millis(150)));
+        assert!(is_read(Some(now), now + NOT_READ_YET));
+    }
 }

@@ -1,5 +1,10 @@
 //! nook for the Mac.
 
+#![expect(
+    clippy::too_many_lines,
+    reason = "a screen is read from top to bottom, as it is drawn"
+)]
+
 use gpui::App;
 
 pub mod devices;

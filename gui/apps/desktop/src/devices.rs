@@ -43,7 +43,7 @@ pub fn start(home: &Path, cx: &mut App) {
             while told.recv().await.is_ok() {
                 let told = devices.update(cx, |devices: &mut Devices, cx| {
                     let host = devices.host.as_ref();
-                    for device in host.map(Host::take_newly_paired).unwrap_or_default() {
+                    for device in host.map_or_else(|_| Vec::new(), Host::take_newly_paired) {
                         cx.emit(Paired(device));
                     }
                     cx.notify();

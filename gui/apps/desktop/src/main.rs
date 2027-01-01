@@ -34,7 +34,8 @@ fn main() -> ExitCode {
         cx.on_action(|_: &keys::HideOthers, cx| cx.hide_other_apps());
         notices::follow(open, cx);
         open(cx).detach();
-        cx.activate(true);
+        // Somebody can have gone on in another app while this one started.
+        cx.activate(false);
     });
     ExitCode::SUCCESS
 }

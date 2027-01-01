@@ -40,7 +40,7 @@ impl Item {
     /// The same as its key does on the board.
     fn action(name: &'static str, about: &'static str, action: impl Action) -> Self {
         Self::new(name, about, move |window, cx| {
-            window.dispatch_action(action.boxed_clone(), cx)
+            window.dispatch_action(action.boxed_clone(), cx);
         })
     }
 }
@@ -112,7 +112,7 @@ impl Menu {
         let snapshot = Nook::read(cx).snapshot().clone();
         let task = chosen.and_then(|key| snapshot.task(key));
         let mut items = Vec::new();
-        for step in task.map(possible).unwrap_or_default() {
+        for step in task.map_or_else(Vec::new, possible) {
             let Some((key, by)) = chosen.cloned().zip(step.by) else {
                 continue;
             };

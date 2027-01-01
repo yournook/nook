@@ -2,8 +2,8 @@
 //! stops it is red.
 
 use gpui::{
-    App, ClickEvent, ElementId, FontWeight, Pixels, RenderOnce, SharedString, Window, div,
-    prelude::*, px,
+    App, BoxShadow, ClickEvent, ElementId, FocusHandle, FontWeight, Pixels, Point, RenderOnce,
+    SharedString, Window, div, prelude::*, px,
 };
 
 use super::fonts;
@@ -28,6 +28,7 @@ pub struct Button {
     weight: Weight,
     height: Pixels,
     is_disabled: bool,
+    focus: Option<FocusHandle>,
     on_click: Option<OnClick>,
 }
 
@@ -40,6 +41,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Butto
         weight: Weight::Usual,
         height: px(34.),
         is_disabled: false,
+        focus: None,
         on_click: None,
     }
 }
@@ -87,6 +89,13 @@ impl Button {
         self
     }
 
+    /// Has a ring while it has the keys.
+    #[must_use]
+    pub fn focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     #[must_use]
     pub fn on_click(
         mut self,
@@ -108,6 +117,14 @@ impl RenderOnce for Button {
         };
         let strong = theme.ink;
         let is_quiet = self.weight == Weight::Quiet;
+        let ring = |color, width| BoxShadow {
+            color,
+            offset: Point::default(),
+            blur_radius: px(0.),
+            spread_radius: px(width),
+            inset: false,
+        };
+        let rings = vec![ring(theme.blue, 4.), ring(theme.panel, 2.)];
         div()
             .id(self.id)
             .role(gpui::Role::Button)
@@ -118,7 +135,7 @@ impl RenderOnce for Button {
             .gap(px(10.))
             .h(self.height)
             .when(!is_quiet, |it| it.px(px(14.)).rounded(px(8.)))
-            .when_some(ground, |it, color| it.bg(color))
+            .when_some(ground, Styled::bg)
             .font(fonts::sans(if is_quiet {
                 FontWeight::NORMAL
             } else {
@@ -127,6 +144,9 @@ impl RenderOnce for Button {
             .text_size(px(13.))
             .text_color(ink)
             .whitespace_nowrap()
+            .when_some(self.focus, |it, focus| {
+                it.track_focus(&focus).focus(move |it| it.shadow(rings))
+            })
             .child(self.label)
             .children(self.after.map(|text| {
                 div()

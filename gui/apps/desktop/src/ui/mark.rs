@@ -59,7 +59,7 @@ impl Pulse {
         let (step, stands) = (now.step, now.beats.is_none());
         if stands && !cx.reduce_motion() {
             // Not while the window is being drawn.
-            cx.defer(move |cx| pulse.update(cx, |pulse, cx| pulse.beat(cx)));
+            cx.defer(move |cx| pulse.update(cx, Pulse::beat));
         }
         step
     }

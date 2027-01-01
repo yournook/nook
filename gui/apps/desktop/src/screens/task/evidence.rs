@@ -153,7 +153,7 @@ pub struct Viewer {
     next: Option<Next>,
     /// Answers to an earlier question are not shown.
     asked: u64,
-    _grows: Option<Task<()>>,
+    grows: Option<Task<()>>,
 }
 
 impl EventEmitter<ViewerEvent> for Viewer {}
@@ -179,7 +179,7 @@ impl Viewer {
             about: None,
             next: None,
             asked: 0,
-            _grows: None,
+            grows: None,
         }
     }
 
@@ -188,6 +188,7 @@ impl Viewer {
         self.shown.as_ref()
     }
 
+    #[must_use]
     pub fn lines(&self) -> &Entity<Lines> {
         &self.lines
     }
@@ -233,7 +234,7 @@ impl Viewer {
             return;
         };
         self.asked += 1;
-        self._grows = None;
+        self.grows = None;
         self.content = Content::Reading;
         let key = self.task.clone();
         match shown {
@@ -396,9 +397,9 @@ impl Viewer {
             diff.below = Box::new(move |row| {
                 let writes = writing.as_ref().filter(|(at, _)| *at == row);
                 let field = writes.map(|(_, field)| field.clone());
-                let (path, place) = places.place(row)?;
+                let (file, place) = places.place(row)?;
                 let text = notes
-                    .on(path, place)
+                    .on(file, place)
                     .map(|text| SharedString::from(text.to_owned()));
                 if field.is_none() && text.is_none() {
                     return None;
@@ -436,13 +437,13 @@ impl Viewer {
             return;
         };
         let diff = Diff::new(Arc::clone(patch), self.is_split, None);
-        let Some((path, place)) = diff.place(row) else {
+        let Some((file, place)) = diff.place(row) else {
             return;
         };
-        let path = path.to_owned();
+        let file = file.to_owned();
         let notes = Nook::read(cx).notes(&self.task, run);
         let text = notes
-            .and_then(|notes| notes.on(&path, place))
+            .and_then(|notes| notes.on(&file, place))
             .unwrap_or_default()
             .to_owned();
         let field = cx.new(|cx| {
@@ -459,7 +460,11 @@ impl Viewer {
         })
         .detach();
         window.focus(&field.focus_handle(cx), cx);
-        self.writing = Some(Writing { path, row, field });
+        self.writing = Some(Writing {
+            path: file,
+            row,
+            field,
+        });
         self.draw_patch(false, cx);
         cx.notify();
     }
@@ -532,7 +537,7 @@ impl Viewer {
                     viewer.tell(cx);
                 }
                 let grows = matches!(viewer.shown, Some(Shown::Log { grows: true, .. }));
-                viewer._grows = grows.then(|| {
+                viewer.grows = grows.then(|| {
                     cx.spawn_in(window, async move |viewer, cx| {
                         cx.background_executor().timer(GROWS).await;
                         let _ = viewer.update_in(cx, Self::read_log);
@@ -561,7 +566,7 @@ impl Viewer {
             self.set_lines(Rc::new(text), marked, cx);
             // The end says how it went.
             if marked.is_none() && last > 0 {
-                self.lines.update(cx, |lines, cx| lines.scroll_to_end(cx));
+                self.lines.update(cx, Lines::scroll_to_end);
             }
             return;
         }
@@ -600,7 +605,7 @@ impl Viewer {
 impl Render for Viewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let title = self.shown.as_ref().map(Shown::title).unwrap_or_default();
+        let title = self.shown.as_ref().map_or_else(String::new, Shown::title);
         let view = cx.entity().downgrade();
         let sides = matches!(&self.content, Content::Patch(_)).then(|| {
             let chosen = usize::from(self.is_split);
@@ -757,15 +762,16 @@ impl Render for Viewer {
     }
 }
 
-type Does<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
+type Edit = Rc<dyn Fn(&mut Window, &mut App)>;
+type Finish = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
 /// A note under its line, or the field for it.
 #[derive(IntoElement)]
 struct NoteBox {
     text: Option<SharedString>,
     field: Option<Entity<Field>>,
-    edit: Rc<dyn Fn(&mut Window, &mut App)>,
-    finish: Does<bool>,
+    edit: Edit,
+    finish: Finish,
 }
 
 impl RenderOnce for NoteBox {

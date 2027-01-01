@@ -107,7 +107,7 @@ impl TaskWindow {
                 .flex_1()
                 .into_any_element()
         };
-        let notes = (!notes.is_empty()).then(|| self.notes_row(&notes, cx));
+        let notes = (!notes.is_empty()).then(|| Self::notes_row(&notes, cx));
         empty
             .pt(px(8.))
             .pb(px(12.))
@@ -246,7 +246,7 @@ impl TaskWindow {
     }
 
     /// The notes on lines so far, each of which leads to its line.
-    fn notes_row(&self, notes: &nook_app_model::notes::Notes, cx: &mut Context<Self>) -> Div {
+    fn notes_row(notes: &nook_app_model::notes::Notes, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let rows = notes.iter().take(3).enumerate().map(|(at, note)| {
             let place = Shown::File {

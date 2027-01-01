@@ -6,7 +6,7 @@ use gpui::{
     Context, Div, FontWeight, IntoElement, SharedString, Stateful, Window, div, linear_color_stop,
     linear_gradient, prelude::*, px,
 };
-use nook_app_model::card::Card;
+use nook_app_model::card::{Card, Mark};
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::{Link, Scope, Snapshot, Spot};
 
@@ -25,14 +25,16 @@ use crate::ui::words::{line, medium, mono, strong, words};
 const WIDTHS: [f32; 4] = [20., 26., 32., 22.];
 /// An empty queue folds to its heading, and most of its width goes to what needs the person.
 const WIDTHS_WITHOUT_QUEUE: [f32; 4] = [0., 29., 45., 26.];
+/// The stages of a card have room, and in a column without cards the heading.
+const NARROWEST: f32 = 200.;
+const NARROWEST_WITHOUT_CARDS: f32 = 150.;
 
 impl Shell {
     pub(crate) fn head(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let snapshot = Nook::read(cx).snapshot().clone();
         let about = match self.scope() {
-            Scope::All => None,
-            Scope::Project(_) => None,
+            Scope::All | Scope::Project(_) => None,
             Scope::Group(id) => { snapshot.groups.iter().find(|group| group.id == *id) }
                 .map(|group| format!("group of {}", group.projects.len())),
         };
@@ -88,7 +90,7 @@ impl Shell {
         let snapshot = Nook::read(cx).snapshot().clone();
         let board = self.board(&snapshot);
         let content = if snapshot.projects.is_empty() {
-            self.without_projects(&snapshot, cx).into_any_element()
+            Self::without_projects(&snapshot, cx).into_any_element()
         } else if *self.scope() == Scope::All {
             if board.column(Group::NeedsYou).is_empty() {
                 nothing("Nothing needs you.", cx).into_any_element()
@@ -135,12 +137,21 @@ impl Shell {
                 .into_iter()
                 .zip(widths)
                 .map(|(group, width)| {
-                    let column = div().flex().flex_col().min_h_0().min_w_0();
+                    let narrowest = if board.column(group).is_empty() {
+                        NARROWEST_WITHOUT_CARDS
+                    } else {
+                        NARROWEST
+                    };
+                    let column = div().flex().flex_col().min_h_0();
                     let column = if width > 0. {
-                        column.flex_basis(px(0.)).flex_grow_1().map(|mut it| {
-                            it.style().flex_grow = Some(width);
-                            it
-                        })
+                        column
+                            .min_w(px(narrowest))
+                            .flex_basis(px(0.))
+                            .flex_grow_1()
+                            .map(|mut it| {
+                                it.style().flex_grow = Some(width);
+                                it
+                            })
                     } else {
                         column.flex_none()
                     };
@@ -150,6 +161,10 @@ impl Shell {
                 });
             let columns: Vec<_> = columns.collect();
             div()
+                .id("columns")
+                .track_scroll(&self.across)
+                .overflow_x_scroll()
+                .restrict_scroll_to_axis()
                 .flex()
                 .flex_1()
                 .min_h_0()
@@ -170,7 +185,7 @@ impl Shell {
     }
 
     /// Before the first project.
-    fn without_projects(&self, snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
+    fn without_projects(snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
         match snapshot.link {
             Link::Online => nothing("No projects yet.", cx).child(
                 button("add-first", "Add a project")
@@ -364,7 +379,6 @@ impl Shell {
                 .child(sign(mark, color, px(13.)))
                 .child(line(text, 13., theme.body).flex_1())
         };
-        use nook_app_model::card::Mark;
         if let Some(says) = snapshot.link.says() {
             let again = button(
                 "again",

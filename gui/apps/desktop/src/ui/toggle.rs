@@ -55,7 +55,7 @@ impl RenderOnce for Toggle {
                     .px(px(2.5))
                     .rounded(px(8.5))
                     .bg(ground)
-                    .when(is_on, |it| it.justify_end())
+                    .when(is_on, Styled::justify_end)
                     .child(div().size(px(12.)).rounded(px(6.)).bg(knob)),
             )
             .child(words(self.label, 13., theme.body))

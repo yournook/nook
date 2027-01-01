@@ -110,8 +110,8 @@ struct Talk {
     /// How many files have changed, and the number of what was read last.
     so_far: Option<(u64, u64)>,
     changes_failure: Option<SharedString>,
-    _hears: Option<Running<()>>,
-    _asks_again: Option<Running<()>>,
+    hears: Option<Running<()>>,
+    asks_again: Option<Running<()>>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -146,8 +146,8 @@ impl Talk {
             changes: cx.new(|cx| Lines::new(Rc::new(Text::prose("")), cx)),
             so_far: None,
             changes_failure: None,
-            _hears: None,
-            _asks_again: None,
+            hears: None,
+            asks_again: None,
             _subscriptions: subscriptions,
         };
         talk.ask_changes(window, cx);
@@ -223,7 +223,7 @@ impl Talk {
             session.resize(room);
         }
         self.session = Some(session);
-        self._hears = Some(cx.spawn_in(window, async move |talk, cx| {
+        self.hears = Some(cx.spawn_in(window, async move |talk, cx| {
             while let Ok(first) = told.recv().await {
                 // Everything that is there already is one frame.
                 let all = std::iter::once(first).chain(std::iter::from_fn(|| told.try_recv().ok()));
@@ -282,7 +282,7 @@ impl Talk {
         if !std::mem::replace(&mut self.is_lost, true) {
             warn(format!("No way to {}: {why}", self.who()), window, cx);
         }
-        self._asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
+        self.asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
             cx.background_executor().timer(AGAIN_AFTER).await;
             let _ = talk.update_in(cx, Self::try_again);
         }));
@@ -298,7 +298,7 @@ impl Talk {
         if is_online {
             return self.connect(window, cx);
         }
-        self._asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
+        self.asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
             cx.background_executor().timer(AGAIN_AFTER).await;
             let _ = talk.update_in(cx, Self::try_again);
         }));
@@ -394,7 +394,7 @@ impl Talk {
     /// Begins anew with a program that has ended.
     fn start_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.phase, self.failure) = (Phase::Starting, None);
-        self.terminal.update(cx, |terminal, cx| terminal.clear(cx));
+        self.terminal.update(cx, Terminal::clear);
         window.focus(&self.terminal.focus_handle(cx), cx);
         self.connect(window, cx);
         cx.notify();
@@ -692,7 +692,7 @@ impl Render for Talk {
                 let about = task
                     .map(|task| format!("Task {} · {}", key.task, Card::of(task, nook.now()).age));
                 (
-                    task.map(|task| one_line(&task.title())).unwrap_or_default(),
+                    task.map_or_else(String::new, |task| one_line(&task.title())),
                     about,
                 )
             }

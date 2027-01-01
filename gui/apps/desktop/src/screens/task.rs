@@ -83,6 +83,10 @@ impl Read {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is about something of its own"
+)]
 pub struct TaskWindow {
     key: TaskKey,
     focus: FocusHandle,
@@ -112,7 +116,7 @@ impl TaskWindow {
         let field = cx.new(|cx| Field::new("Say what should change", cx).rows(1, 6));
         let subscriptions = [
             cx.observe_in(&Nook::of(cx), window, |view, _, window, cx| {
-                view.follow(window, cx)
+                view.follow(window, cx);
             }),
             cx.subscribe_in(&viewer, window, |view, _, event, window, cx| match event {
                 ViewerEvent::Shown(shown) => view.note_seen(shown, cx),
@@ -242,9 +246,7 @@ impl TaskWindow {
                 .flat_map(|section| &section.items)
                 .map(|it| &it.look)
         };
-        let grows = looks()
-            .filter(|look| matches!(look, Look::Log { grows: true, .. }))
-            .last();
+        let grows = looks().rfind(|look| matches!(look, Look::Log { grows: true, .. }));
         let changes = || looks().find(|look| matches!(look, Look::Changes | Look::File { .. }));
         grows.or_else(changes).or_else(|| looks().next()).cloned()
     }
@@ -338,7 +340,7 @@ impl TaskWindow {
     fn go_to(&mut self, key: TaskKey, window: &mut Window, cx: &mut Context<Self>) {
         let to = key.clone();
         shell::with(window, cx, move |shell, window, cx| {
-            shell.show(&to, window, cx)
+            shell.show(&to, window, cx);
         });
         self.viewer
             .update(cx, |viewer, cx| viewer.go_to(key.clone(), cx));
@@ -372,7 +374,7 @@ impl TaskWindow {
 
     /// The notes on lines, and what was written below them.
     fn what_is_wrong(&self, cx: &App) -> String {
-        let notes = self.notes(cx).map(Notes::reason).unwrap_or_default();
+        let notes = self.notes(cx).map_or_else(String::new, Notes::reason);
         let text = self.field.read(cx).text().trim();
         let parts = [notes.as_str(), text]
             .into_iter()
@@ -455,7 +457,7 @@ impl TaskWindow {
         !Nook::read(cx).shows_all_details() && !self.reasons().is_empty()
     }
 
-    fn change_view(&mut self, cx: &mut Context<Self>) {
+    fn change_view(cx: &mut Context<Self>) {
         Nook::of(cx).update(cx, |nook, cx| {
             let shows_all = !nook.shows_all_details();
             nook.show_all_details(shows_all, cx);
@@ -468,7 +470,7 @@ impl TaskWindow {
         let nook = Nook::read(cx);
         let snapshot = nook.snapshot();
         let task = self.task(cx);
-        let title = task.map(|task| one_line(&task.title())).unwrap_or_default();
+        let title = task.map_or_else(String::new, |task| one_line(&task.title()));
         let about = task.map(|task| {
             let project = snapshot.project(&self.key.project);
             let mut parts = vec![match project.filter(|_| self.names_project) {
@@ -507,7 +509,7 @@ impl TaskWindow {
                 move |to, _, cx| {
                     let _ = view.update(cx, |view, cx| {
                         if usize::from(!view.is_review(cx)) != to {
-                            view.change_view(cx);
+                            Self::change_view(cx);
                         }
                     });
                 },
@@ -577,7 +579,7 @@ impl Render for TaskWindow {
             .on_action(cx.listener(|view, _: &keys::PreviousWaiting, window, cx| {
                 view.next_task(-1, window, cx);
             }))
-            .on_action(cx.listener(|view, _: &keys::ChangeView, _, cx| view.change_view(cx)))
+            .on_action(cx.listener(|_, _: &keys::ChangeView, _, cx| Self::change_view(cx)))
             .on_action(cx.listener(|view, _: &keys::ChangeSides, _, cx| {
                 view.viewer.update(cx, Viewer::change_sides);
             }))

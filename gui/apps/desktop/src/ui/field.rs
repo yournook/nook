@@ -133,6 +133,10 @@ struct Shown {
     bounds: Bounds<Pixels>,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is about something of its own"
+)]
 pub struct Field {
     buffer: Buffer,
     focus: FocusHandle,
@@ -234,13 +238,13 @@ impl Field {
         cx.notify();
     }
 
-    fn go(&mut self, go: &Go, window: &mut Window, cx: &mut Context<Self>) {
+    fn go(&mut self, go: Go, window: &mut Window, cx: &mut Context<Self>) {
         self.buffer.step(go.toward, go.step, go.extend);
         self.column = None;
         self.moved(window, cx);
     }
 
-    fn go_row(&mut self, go: &GoRow, window: &mut Window, cx: &mut Context<Self>) {
+    fn go_row(&mut self, go: GoRow, window: &mut Window, cx: &mut Context<Self>) {
         let Some(block) = self.shown.as_ref().map(|shown| Rc::clone(&shown.block)) else {
             return;
         };
@@ -255,7 +259,7 @@ impl Field {
         self.moved(window, cx);
     }
 
-    fn delete(&mut self, delete: &Delete, window: &mut Window, cx: &mut Context<Self>) {
+    fn delete(&mut self, delete: Delete, window: &mut Window, cx: &mut Context<Self>) {
         if self.buffer.delete(delete.toward, delete.step) {
             self.changed(window, cx);
         }
@@ -527,9 +531,9 @@ impl Render for Field {
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .cursor(CursorStyle::IBeam)
-            .on_action(cx.listener(Self::go))
-            .on_action(cx.listener(Self::go_row))
-            .on_action(cx.listener(Self::delete))
+            .on_action(cx.listener(|it, go: &Go, window, cx| it.go(*go, window, cx)))
+            .on_action(cx.listener(|it, go: &GoRow, window, cx| it.go_row(*go, window, cx)))
+            .on_action(cx.listener(|it, what: &Delete, window, cx| it.delete(*what, window, cx)))
             .on_action(cx.listener(Self::enter))
             .on_action(cx.listener(Self::new_line))
             .on_action(cx.listener(Self::submit))
@@ -758,12 +762,12 @@ mod tests {
         });
         let (field, cx) = cx.add_window_view(|_, cx| build(Field::new("Say it", cx)));
         let heard = Heard::default();
-        let hears = Rc::clone(&heard);
+        let tell = Rc::clone(&heard);
         cx.update(|window, cx| {
             window.focus(&field.focus_handle(cx), cx);
             let submitted = move |field: Entity<Field>, event: &FieldEvent, cx: &mut gpui::App| {
                 if *event == FieldEvent::Submitted {
-                    hears.borrow_mut().push(field.read(cx).text().to_owned());
+                    tell.borrow_mut().push(field.read(cx).text().to_owned());
                 }
             };
             cx.subscribe(&field, submitted).detach();
@@ -788,7 +792,7 @@ mod tests {
         compose("ご", cx);
         cx.update(|window, cx| {
             field.update(cx, |field, cx| {
-                field.replace_text_in_range(None, "語", window, cx)
+                field.replace_text_in_range(None, "語", window, cx);
             });
         });
         cx.simulate_keystrokes("enter");

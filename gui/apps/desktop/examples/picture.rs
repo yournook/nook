@@ -1,19 +1,23 @@
 //! Draws the app to a file, without a window: `picture OUT.png [dark] [WIDTHxHEIGHT] [KEY…]`.
 //! It follows the daemon in `NOOK_APP_HOME`. `text:WORDS` types words, `click:X,Y`
-//! clicks there, and `wait` waits for answers.
+//! clicks there, `wait` waits for answers, and `pair:NAME` is a phone that scans a new code and then
+//! connects.
 
+use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AppContext as _, HeadlessAppContext, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PlatformInput, point, px, size,
+    AnyWindowHandle, AppContext as _, HeadlessAppContext, KeyUpEvent, Keystroke, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, point, px, size,
 };
+use nook_app::devices::Devices;
 use nook_app::home::home;
 use nook_app::nook::Nook;
 use nook_app::set_up;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
+use nook_app_link::{PrivateKey, RemoteComputer, Rights};
 
 /// A daemon of the same computer has answered by then.
 const WAIT: Duration = Duration::from_millis(900);
@@ -50,81 +54,101 @@ fn main() -> anyhow::Result<()> {
     if is_dark {
         cx.update(|cx| cx.set_global(Theme::dark()));
     }
-    let wait = |cx: &mut HeadlessAppContext| {
-        for _ in 0..6 {
-            std::thread::sleep(WAIT / 6);
-            // The time of the app stands still without this.
-            cx.advance_clock(WAIT / 6);
-            cx.run_until_parked();
-            // Nothing is asked for before it is drawn.
-            let _ = cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx));
-        }
-    };
-    wait(&mut cx);
+    wait(window, &mut cx);
+    let mut streams = Vec::new();
     for word in words {
         if word == "wait" {
-            wait(&mut cx);
+            wait(window, &mut cx);
+        } else if let Some(name) = word.strip_prefix("pair:") {
+            streams.push(connect_as(name, &mut cx)?);
         } else if let Some(text) = word.strip_prefix("text:") {
-            cx.update_window(window, |_, window, cx| {
-                for char in text.chars() {
-                    let key = Keystroke {
-                        key_char: Some(char.to_string()),
-                        ..Keystroke::default()
-                    };
-                    window.dispatch_keystroke(
-                        Keystroke {
-                            key: char.to_string(),
-                            ..key
-                        },
-                        cx,
-                    );
-                }
-                anyhow::Ok(())
-            })??;
-        } else if let Some((x, y)) = word
-            .strip_prefix("click:")
-            .and_then(|at| at.split_once(','))
-        {
-            let position = point(px(x.parse()?), px(y.parse()?));
-            let (button, click_count) = (MouseButton::Left, 1);
-            let down = MouseDownEvent {
-                button,
-                position,
-                click_count,
-                ..MouseDownEvent::default()
-            };
-            let up = MouseUpEvent {
-                button,
-                position,
-                click_count,
-                ..MouseUpEvent::default()
-            };
-            cx.update_window(window, |_, window, cx| {
-                let pointed = MouseMoveEvent {
-                    position,
-                    ..MouseMoveEvent::default()
+            for char in text.chars() {
+                let key = Keystroke {
+                    key: char.to_string(),
+                    key_char: Some(char.to_string()),
+                    ..Keystroke::default()
                 };
-                window.dispatch_event(PlatformInput::MouseMove(pointed), cx);
-                // Some things are there only under the pointer.
-                window.draw(cx).clear(cx);
-                window.dispatch_event(PlatformInput::MouseDown(down), cx);
-                window.dispatch_event(PlatformInput::MouseUp(up), cx);
-            })?;
+                press(key, window, &mut cx)?;
+            }
+        } else if let Some((x, y)) =
+            { word.strip_prefix("click:") }.and_then(|at| at.split_once(','))
+        {
+            click(point(px(x.parse()?), px(y.parse()?)), window, &mut cx)?;
         } else {
             // A name of a key lives as long as the program.
-            let key = Keystroke::parse(word.leak())?;
-            let released = PlatformInput::KeyUp(KeyUpEvent {
-                keystroke: key.clone(),
-            });
-            cx.update_window(window, |_, window, cx| {
-                window.dispatch_keystroke(key, cx);
-                window.dispatch_event(released, cx);
-            })?;
+            press(Keystroke::parse(word.leak())?, window, &mut cx)?;
         }
         cx.run_until_parked();
         cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))?;
     }
-    wait(&mut cx);
+    wait(window, &mut cx);
     cx.capture_screenshot(window)?.save(&out)?;
     Ok(())
+}
+
+fn wait(window: AnyWindowHandle, cx: &mut HeadlessAppContext) {
+    for _ in 0..6 {
+        std::thread::sleep(WAIT / 6);
+        // The time of the app stands still without this.
+        cx.advance_clock(WAIT / 6);
+        cx.run_until_parked();
+        // Nothing is asked for before it is drawn.
+        let _ = cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx));
+    }
+}
+
+fn press(
+    key: Keystroke,
+    window: AnyWindowHandle,
+    cx: &mut HeadlessAppContext,
+) -> anyhow::Result<()> {
+    let released = PlatformInput::KeyUp(KeyUpEvent {
+        keystroke: key.clone(),
+    });
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_keystroke(key, cx);
+        window.dispatch_event(released, cx);
+    })
+}
+
+fn click(
+    position: Point<Pixels>,
+    window: AnyWindowHandle,
+    cx: &mut HeadlessAppContext,
+) -> anyhow::Result<()> {
+    let (button, click_count) = (MouseButton::Left, 1);
+    let down = MouseDownEvent {
+        button,
+        position,
+        click_count,
+        ..MouseDownEvent::default()
+    };
+    let up = MouseUpEvent {
+        button,
+        position,
+        click_count,
+        ..MouseUpEvent::default()
+    };
+    let pointed = MouseMoveEvent {
+        position,
+        ..MouseMoveEvent::default()
+    };
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_event(PlatformInput::MouseMove(pointed), cx);
+        // Some things are there only under the pointer.
+        window.draw(cx).clear(cx);
+        window.dispatch_event(PlatformInput::MouseDown(down), cx);
+        window.dispatch_event(PlatformInput::MouseUp(up), cx);
+    })
+}
+
+fn connect_as(name: &str, cx: &mut HeadlessAppContext) -> anyhow::Result<UnixStream> {
+    let code = cx.update(|cx| {
+        let devices = Devices::of(cx).read(cx);
+        let host = devices.host().map_err(|why| anyhow::anyhow!("{why}"))?;
+        anyhow::Ok(host.make_code(Rights::default())?)
+    })?;
+    let key = PrivateKey::generate()?;
+    let computer = nook_app_link::pair(&code.link().parse()?, &key, name)?;
+    Ok(RemoteComputer::new(key, computer, |_| {}).connect()?)
 }

@@ -36,7 +36,7 @@ pub fn stopped(project: &str, stop: &Stop, now: Now<'_>) -> String {
 }
 
 /// The menu of a project in the sidebar.
-pub fn open_menu(key: ProjectKey, place: Point<Pixels>, window: &mut Window, cx: &mut App) {
+pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let snapshot = Nook::read(cx).snapshot().clone();
     let Some(project) = snapshot.project(&key.project) else {
         return;
@@ -62,7 +62,7 @@ pub fn open_menu(key: ProjectKey, place: Point<Pixels>, window: &mut Window, cx:
         Item::new("Show", "The board of this project", move |window, cx| {
             let scope = Scope::Project(show.project.clone());
             shell::with(window, cx, move |shell, window, cx| {
-                shell.go_to(scope, window, cx)
+                shell.go_to(scope, window, cx);
             });
         }),
         Item::new("Issues", "The open ones on GitHub", move |window, cx| {
@@ -228,7 +228,7 @@ fn arrived(added: AddedProject, window: &mut Window, cx: &mut App) {
     };
     let scope = Scope::Project(added.project);
     shell::with(window, cx, move |shell, window, cx| {
-        shell.go_to(scope, window, cx)
+        shell.go_to(scope, window, cx);
     });
     match added.nook_toml {
         Ok(NookToml::Created(path)) => {

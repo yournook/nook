@@ -6,6 +6,7 @@ use gpui::{
 };
 use nook_app_model::card::Mark;
 use nook_app_model::nook_protocol::project::group::GroupId;
+use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
 
 use super::{closed, project, usage};
@@ -46,7 +47,7 @@ pub fn scopes(snapshot: &Snapshot, is_folded: impl Fn(&GroupId) -> bool) -> Vec<
 }
 
 fn is_busy(project: &ProjectView) -> bool {
-    project.tasks().any(|task| task.takes_slot())
+    project.tasks().any(Task::takes_slot)
 }
 
 impl Shell {
@@ -235,7 +236,7 @@ impl Shell {
             }))
             .when_some(menu_of, |it, key| {
                 it.on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
-                    project::open_menu(key.clone(), event.position, window, cx);
+                    project::open_menu(&key, event.position, window, cx);
                 })
             })
     }

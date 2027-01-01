@@ -260,6 +260,49 @@ async fn what_the_agent_merged_counts_if_github_did_not_name_it() {
 }
 
 #[tokio::test]
+async fn what_the_agent_merged_is_not_a_change_also_if_github_does_not_answer_now() {
+    let mut fixture = Fixture::with_two().await;
+    fixture.push(id(1)).await;
+    fixture.round().await;
+    fixture.take_in();
+    let merged = fixture.new_on_github("new");
+    fixture.fetch();
+    fixture.cut_github_off();
+    // GitHub named it for the pull request of another task.
+    let status = PullRequestStatus {
+        base: "main".into(),
+        base_commit: Some(merged.clone()),
+        ..fixture.status()
+    };
+    let observed = Event::PullRequestObserved(Box::new(status));
+    fixture.store().record(id(2), observed).unwrap();
+
+    let merge = format!("git merge -q --no-edit {merged}");
+    fixture.change_the_first(&merge).await;
+
+    let details = fixture.details().await;
+    assert_eq!(start(&details).0, merged);
+    assert_eq!(changed(&details), ["code"]);
+}
+
+/// No commit has both the start and what others did, and nothing of the task.
+#[tokio::test]
+async fn a_start_that_github_does_not_have_stays_if_the_agent_merges_the_base_branch() {
+    let fixture = Fixture::taking_in("true");
+    let merged = fixture.new_on_github("new");
+    fixture.repo.write("local", "not pushed\n");
+    fixture.repo.git(&["add", "local"]);
+    fixture.repo.git(&["commit", "-qm", "not pushed"]);
+    let started = fixture.repo.head();
+
+    fixture.run(&fixture.merging(&merged)).await;
+
+    let details = fixture.details().await;
+    assert_eq!(start(&details).0, started);
+    assert_eq!(changed(&details), ["code", "new"]);
+}
+
+#[tokio::test]
 async fn a_conflict_with_something_newer_does_not_make_what_the_agent_merged_a_change() {
     let fixture = Fixture::taking_in("true");
     let merged = fixture.guarded_on_github();

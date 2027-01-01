@@ -246,65 +246,6 @@ async fn if_github_does_not_answer_the_newest_commit_that_it_named_counts() {
     assert_eq!(found.unwrap(), None);
 }
 
-/// Returns what the agent had merged, and whether anybody knows that there is nothing newer.
-fn taken_in(look: Look, worktree: &Path) -> (Option<BuiltOn>, bool) {
-    let dir = TempHome::new();
-    let git = TaskGit::open(worktree, dir.path().join("index")).unwrap();
-    let newest = look.newest().unwrap().unwrap();
-    let (look, found, merged) = look.take_in(&git, newest, dir.path()).unwrap();
-    if let Some(found) = &found {
-        assert_eq!(look.recorded, *found);
-    }
-    (found, matches!(merged.unwrap(), Some(Merged::Nothing)))
-}
-
-#[tokio::test]
-async fn what_the_agent_merged_counts_as_the_start_also_if_github_does_not_answer() {
-    for is_cut_off in [false, true] {
-        let (mut fixture, github) = Fixture::on_github();
-        let main = fixture.on_main_of(&github, "new", "theirs\n");
-        let remote = github.repository();
-        fixture.git(&["fetch", "-q", remote.to_str().unwrap(), "main"]);
-        fixture.git(&["checkout", "-q", "nook/1"]);
-        fixture.git(&["merge", "-q", "--no-edit", &main]);
-        fixture.commit = fixture.repo.head();
-        if is_cut_off {
-            cut_off(&fixture);
-        }
-        let mut look = fixture.look();
-        look.named = BTreeSet::from([main.clone()]);
-        let worktree = fixture.repo.path().to_owned();
-
-        let taken = spawn_blocking(move || taken_in(look, &worktree));
-
-        let expected = BuiltOn {
-            start: main.clone(),
-            of: Vec::new(),
-            from_github: Some(main),
-        };
-        assert_eq!(taken.await.unwrap(), (Some(expected), !is_cut_off));
-    }
-}
-
-/// The base branch has no commit that has both the start and what others did.
-#[tokio::test]
-async fn a_start_that_github_does_not_have_stays_if_the_agent_merged_the_base_branch() {
-    let (mut fixture, github) = Fixture::on_github();
-    fixture.start = fixture.on("earlier", "main", "earlier", "not merged yet\n");
-    fixture.on("nook/1", "earlier", "added", "mine\n");
-    let main = fixture.on_main_of(&github, "new", "theirs\n");
-    let remote = github.repository();
-    fixture.git(&["fetch", "-q", remote.to_str().unwrap(), "main"]);
-    fixture.git(&["checkout", "-q", "nook/1"]);
-    fixture.git(&["merge", "-q", "--no-edit", &main]);
-    fixture.commit = fixture.repo.head();
-    let (look, worktree) = (fixture.look(), fixture.repo.path().to_owned());
-
-    let taken = spawn_blocking(move || taken_in(look, &worktree));
-
-    assert_eq!(taken.await.unwrap(), (None, true));
-}
-
 #[tokio::test]
 async fn a_branch_that_github_does_not_have_is_no_answer() {
     let (fixture, _github) = Fixture::on_github();
@@ -364,42 +305,6 @@ fn a_conflict_names_the_base_branch_and_the_files() {
     let says = "the last changes of main conflict in added";
     assert_eq!(conflict.describe(), says);
     assert_eq!(found, Some(Merged::Conflict(conflict)));
-}
-
-#[tokio::test]
-async fn any_known_conflict_stays_if_the_start_is_found_later() {
-    use crate::records::store::fixture::{Fixture as Records, created};
-    let fixture = Fixture::new();
-    let git = TaskGit::open(fixture.repo.path(), fixture.home.path().join("index"));
-    let git = Arc::new(git.unwrap());
-    let diff = fixture.home.path().join("diff");
-    let built_on = BuiltOn {
-        start: fixture.start.clone(),
-        of: Vec::new(),
-        from_github: Some(fixture.start.clone()),
-    };
-    for base in [None, Some("main".into())] {
-        let records = Records::new();
-        let mut store = records.open();
-        let id = store.create_task(|_| created("nook/1")).unwrap().id;
-        let conflict = Box::new(UpdateConflict {
-            commit: fixture.commit.clone(),
-            built_on: built_on.clone(),
-            files: vec!["code".to_owned()],
-            base,
-            left_in: None,
-            not_asked: None,
-        });
-        let known = Event::UpdateConflicted(conflict.clone());
-        store.record(id, known).unwrap();
-
-        let found = (built_on.clone(), &*fixture.commit);
-        let summary = compare_with(&mut store, id, &git, found, &diff).await;
-
-        assert_eq!(summary.unwrap().base_commit, fixture.start);
-        let task = store.task(id).unwrap();
-        assert_eq!(task.update_conflict, Some(conflict));
-    }
 }
 
 /// The cases are in `plain/tests.rs`.

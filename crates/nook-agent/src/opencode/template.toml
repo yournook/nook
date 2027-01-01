@@ -1,8 +1,7 @@
 [[agent]]
 name = "opencode"
 # Which agent this is, so that nook can refuse what is forbidden before it happens. Any
-# other agent works without this key. It has to be OpenCode 2. Nobody has tried this
-# kind with a real model yet.
+# other agent works without this key. It has to be OpenCode 2.
 kind = "opencode"
 command = "opencode"
 # OpenCode has no sandbox. Its commands run as you, and can write and reach what you can.

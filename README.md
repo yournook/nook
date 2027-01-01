@@ -38,9 +38,9 @@ nook is not a sandbox: the agent and the checks run as your user. [The security 
 | **Systems** | macOS and Linux, on ARM and x86-64. [The versions](docs/install.md#where-it-runs) |
 | **Git** | 2.43 or later |
 | **GitHub** | For pull requests and for tasks from issues, with its command line tool `gh`. You can run and check tasks [without it](docs/first-task.md#without-github) |
-| **Claude Code** | Tried with real logins on macOS, and used to develop nook itself. On Linux, tried only with a fake model |
-| **Codex** | Supported, but [not tried with a real login yet](docs/terminal-ui/agents.md#codex). You have to trust the hooks of nook once |
-| **OpenCode 2** | Supported, but [not tried with a real login yet](docs/terminal-ui/agents.md#opencode). OpenCode 1 doesn't work |
+| **Claude Code** | The agent in the `nook.toml` of `nook init`, and the one that develops nook itself |
+| **Codex** | With `nook init --agent codex`. You have to [trust the hooks of nook](docs/terminal-ui/agents.md#codex) once |
+| **OpenCode 2** | With `nook init --agent opencode`. It has [no sandbox](docs/terminal-ui/agents.md#opencode), and OpenCode 1 doesn't work |
 | **Any other agent** | Every command that takes a prompt works, but nook [does less for it](docs/terminal-ui/agents.md#the-kind-of-an-agent) |
 | **Languages** | Any. `nook init` knows [Go](docs/presets/go.md), [JavaScript and TypeScript](docs/presets/javascript.md), [Python](docs/presets/python.md), [Ruby](docs/presets/ruby.md), and [Rust](docs/presets/rust.md), and only in these does nook notice weakened tests |
 

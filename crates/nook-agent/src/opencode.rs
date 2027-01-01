@@ -1,5 +1,5 @@
-//! `OpenCode` 2. Section 4 of `docs/agent-behavior.md` describes how it behaves, and what nobody
-//! has tried with it.
+//! `OpenCode` 2. Section 4 of `docs/agent-behavior.md` describes how it behaves, and what is
+//! open.
 
 mod hook;
 mod login;
@@ -116,8 +116,8 @@ fn settings(context: &StartContext<'_>) -> Result<String, String> {
     };
     if settings.contains_key("plugin") {
         return Err(format!(
-            "{SETTINGS} has `plugin`, the key of OpenCode 1, and nobody has tried it together \
-             with that of OpenCode 2: use `plugins`"
+            "{SETTINGS} has `plugin`, the key of OpenCode 1, which nook does not support: use \
+             `plugins`"
         ));
     }
     let plugins = settings

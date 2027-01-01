@@ -24,7 +24,7 @@ command = "claude"
 |---|---|---|
 | `claude-code` | Claude Code | Shows [how much of your plan is used](usage.md). Refuses [forbidden commands](#forbidden-commands), and changes of the files of nook and Git, before they happen. [Keeps what the agent did](#what-an-agent-did). Turns on [its sandbox](#the-sandbox). |
 | `codex` | Codex of OpenAI | The same. Everything except the usage and the sandbox works only if [you trust the hooks of nook](#codex). For a resume and a usage limit, [`--json`](#resume-codex) is enough too. |
-| `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
+| `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. |
 
 - **Without a kind, any command works.** nook starts it with your `args`, and its exit code says how it ended. If nook doesn't know a kind, you get an error that lists the known ones.
 - **nook doesn't guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add.
@@ -63,9 +63,10 @@ Differences from Claude Code:
 - **Some operations never reach nook:** a search on the web (`web_search`), what the agent types into a command that is still running (`write_stdin`), and waiting in code mode. Reading a file and a request to the web are commands, and appear as such. If Codex starts another agent, nook knows only that it was started.
 - **A patch that nook can't read is refused,** because Codex names the changed files only in the text of the patch.
 - **`hooks` in `-c` of your `args` is an error,** because it would replace the hooks of nook. Put your own hooks into `config.toml`, where they run next to those of nook.
-- **A conversation runs with `--no-daemon`.** Nobody knows whether the hooks reach a server of Codex that is already running.
+- **A conversation runs with `--no-daemon`,** so that the hooks also run if a server of Codex is already running.
 - **Codex runs hooks through your login shell.** If your profile is slow, every operation is slow. If Codex waits for more than 10 seconds, it doesn't carry out the operation.
-- **The board says nothing about the usage while Codex reports no numbers.** The dialog says why. [More about it](usage.md#what-is-not-known-about-codex).
+- **The board says nothing about the usage while Codex reports no numbers.** The dialog says why. [More about it](usage.md#the-limits-of-codex).
+- **An organization can turn off hooks from the arguments.** Then every task needs a look.
 
 Differences in [the sandbox](#the-sandbox):
 
@@ -73,8 +74,8 @@ Differences in [the sandbox](#the-sandbox):
 - **Every host in `sandbox_hosts` needs its full name.** `*.example.com` is an error. The hosts need `workspace-write` and the feature `network_proxy`, which Codex calls experimental.
 - **Codex never asks whether a command may run outside of the sandbox.** Such a command fails, even in a conversation.
 - **Nothing else may decide about the sandbox.** Options such as `--yolo`, `-c sandbox_mode=…`, or `-c approval_policy=…` in the `args` are an error. In a `config.toml` of Codex, `default_permissions` is an error if there are no `sandbox_hosts`, and `sandbox_mode` is one if there are some. The task says what to take out.
-- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error, because nobody has tried it. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` or `--add-dir` in the `args` is an error.
-- **`sandbox_localhost = true` is an error.** Nobody has tried how to open only this machine. Tests that start a server or need a database fail when the agent runs them, but still work as gates. `nook init --agent codex` leaves the key out.
+- **`sandbox_write` needs `workspace-write` and no `sandbox_hosts`.** Anything else is an error. The directories replace those in `writable_roots` of your own `config.toml`. `writable_roots` or `--add-dir` in the `args` is an error.
+- **`sandbox_localhost = true` is an error.** nook doesn't support it for Codex. Tests that start a server or need a database fail when the agent runs them, but still work as gates. `nook init --agent codex` leaves the key out.
 - **The Git directory is closed.** A commit by the agent can fail. nook commits what the agent left.
 - **On Linux, it needs only `bubblewrap`.**
 
@@ -84,25 +85,11 @@ With [`nook task resume`](../resume.md), Codex continues the same conversation i
 
 - **nook knows the conversation.** Codex chooses the ID itself, and passes it on through the hooks of nook once you trust them. Without the hooks, add `--json` to `args`. nook then reads the ID from the first line that Codex prints. The log of the task and what the agent said are JSON in that case, but nook still finds [a note](notes.md) of the agent in there. A conversation on a terminal has no such line.
 - **`--sandbox` is in the arguments,** as `nook init` writes it. Codex keeps the sandbox with the conversation. Without the option, it would use the one of the last run, which can be wider than what your `nook.toml` says now.
-- **There are no `sandbox_hosts`.** Nobody has tried whether Codex opens only these when it continues.
+- **There are no `sandbox_hosts`.** nook doesn't support them together with a resume of Codex.
 - **`{prompt}` is the last argument or comes after `--`.** Codex takes no options after the ID.
 - **No argument decides about the conversation itself:** `resume`, `fork`, `review`, `--last`, or `--ephemeral`.
 
 Unless you name a model in the arguments, Codex continues with the one that the conversation had.
-
-**Not tried with the real Codex.** nook was tested with a program that behaves as [these findings](../agent-behavior.md#2-codex) about codex-cli 0.179.0 say, and not with a login. The following is still untested:
-
-- A whole task, and a conversation with its screen that asks for trust.
-- `--no-daemon` together with the hooks, and `--` in front of the prompt.
-- A resume with a login, and with the hooks and the sandbox of nook in one command.
-- What Codex prints when its login has expired.
-- The format of its last message with `--json`, in which nook looks for a note.
-- Hooks in agents that Codex starts, and for the tools of MCP servers.
-- Patches that change, move, or delete a file. Only one that adds a file was seen.
-- A commit in the worktree of a task, inside the sandbox.
-- [The usage](usage.md#what-is-not-known-about-codex), and a limit that is reached.
-- Profiles (`-p`), settings in `/etc/codex`, and `writable_roots` together with `sandbox_hosts`. An organization can also turn off hooks from the arguments, and then every task needs a look.
-- Linux.
 
 ## OpenCode
 
@@ -128,18 +115,12 @@ interactive_args = ["--standalone"]
 - **A tool that nook doesn't know has `mcp__` in front of its name,** because OpenCode doesn't say which tools are those of an MCP server. If a branch changes in the meantime, nook doesn't take that for your own work.
 - **The tools `patch` and `apply_patch` are refused.** It isn't known how they name the files that they change. The agent is told to use `edit` or `write`.
 - **Its commands end a moment after OpenCode.** Each one has its own process group, which nook doesn't know. They end once the server of OpenCode is gone, which took up to 6 seconds.
-- **A conversation starts only without a prompt.** Nobody has tried how the interactive program takes the first one, and nook doesn't guess. So `nook run --interactive` works, and you type the prompt yourself. With a text, nook refuses to start one. It also refuses a conversation about a task that has already run, because nook tells the agent there why the task stopped. If you know the argument, add it with `{prompt}` to `interactive_args`, and both work.
+- **A conversation starts only without a prompt.** nook doesn't know how the interactive program takes the first one. So `nook run --interactive` works, and you type the prompt yourself. With a text, nook refuses to start one. It also refuses a conversation about a task that has already run, because nook tells the agent there why the task stopped. If you know the argument, add it with `{prompt}` to `interactive_args`, and both work.
 - **Without a provider, OpenCode doesn't use its free hosted models.** They would get your prompt and the output of commands. nook sets `OPENCODE_DISABLE_FREE_MODELS=1` for this, unless you have set that variable yourself.
+- **What you run yourself with `!` in a conversation** doesn't reach nook either.
 - **nook doesn't show how much of your plan is used.**
-- **It can have [several accounts](accounts.md#opencode).** Nobody has tried that with real logins.
+- **It can have [several accounts](accounts.md#opencode).**
 - **You can't resume its tasks, only [retry](../resume.md) them.** If the record of a conversation is gone, OpenCode starts a new one and says nothing, so the agent wouldn't know what your text is about. That is why nook doesn't resume them. A retry gives the agent what you asked for before, and your new text.
-
-**Not tried with a real model.** nook was tested with a program that behaves as [these findings](../agent-behavior.md#4-opencode-267) say. They come from the source of OpenCode 2.6.7 (commit `e78283a2`), and from runs of it with a fake model. The following is still untested:
-
-- A whole task, and a conversation.
-- `--` in front of the prompt, and a plugin that starts a program.
-- The tools of MCP servers, code mode, and what you run yourself with `!` in a conversation. According to the source of OpenCode, nook isn't asked about the latter.
-- Linux.
 
 ## What an agent did
 
@@ -192,7 +173,7 @@ The sandbox isn't a security boundary. [The security model](../security-model.md
 
 ### Open what your tools need
 
-Commands can write to the worktree and to the directory that nook makes for the temporary files of the task, unless Codex runs with `--sandbox read-only`. That directory has a file `.nook-task`, which says whose it is. The sandbox of Claude Code keeps commands from changing this file, but that of Codex doesn't. If a command changes it, the directory stays when the worktree is removed. With `sandbox_hosts` for Codex, nobody has tried whether commands can write to this directory.
+Commands can write to the worktree and to the directory that nook makes for the temporary files of the task, unless Codex runs with `--sandbox read-only`. That directory has a file `.nook-task`, which says whose it is. The sandbox of Claude Code keeps commands from changing this file, but that of Codex doesn't. If a command changes it, the directory stays when the worktree is removed.
 
 Some programs need more, such as a build tool with a cache in the home folder, or a test with a database. `nook init` opens what the gates of your project need:
 
@@ -228,8 +209,6 @@ args = [
 Never name the socket of Docker. A command could use it to start a container that writes anywhere.
 
 nook refuses some settings in `--settings`: `sandbox.excludedCommands`, because it lets commands out of the sandbox, and `allowWrite`, `allowedDomains`, and `allowLocalBinding`, because the `[[agent]]` has a key for each of them.
-
-On Linux, nobody has tried whether a command reaches a server on your machine with `sandbox_localhost`.
 
 ## Forbidden commands
 

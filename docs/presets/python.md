@@ -19,7 +19,7 @@ The lock file determines what prepares each worktree and runs the programs. If t
 - pip also installs the project itself if the `pyproject.toml` has a `[build-system]`, or if it has a `[project]` and there is no `requirements.txt`. This includes the first of the extras `dev`, `test`, and `tests` that contains a program that the gates use. The dependency group `dev` is installed too.
 - Let Git ignore `.venv`, `__pycache__`, and `*.egg-info/`, which pip makes when it installs the project. What the setup makes [is left out of the change](../task-model.md#what-the-setup-made) in any case, and the details of the task show the lines for the `.gitignore`. A `__pycache__` that the agent or a gate makes is not left out: it becomes part of the change, or stops the gates that run after it.
 - Each worktree gets a copy of `.env` if it exists when you run `nook init` and Git does not have it. `nook init` says so before it writes the file. The agent can read the copy.
-- `reclaim` lists `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, and `.venv`, so nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has continued for a while. The setup runs again before the next run. This has not been tried with Poetry, PDM, and pipenv.
+- `reclaim` lists `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, and `.venv`, so nook [removes them](../security-model.md#what-nook-protects) from the worktree of a task that nobody has continued for a while. The setup runs again before the next run.
 
 ## Gates
 

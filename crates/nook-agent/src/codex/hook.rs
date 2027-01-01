@@ -18,7 +18,7 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
-    // It has a hook at the end of a turn, but what an answer to that does was never tried.
+    // It has a hook at the end of a turn, but what an answer to that does is open.
 };
 
 /// In seconds. `nook hook` gives up earlier by itself. Codex starts it through the login shell of

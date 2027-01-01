@@ -2,7 +2,7 @@
 //! `nook hook` reaches the daemon without an opening.
 //!
 //! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by one.
-//! Nobody has tried what it does with both, so whatever else chooses one is an error.
+//! What it does with both is open, so whatever else chooses one is an error.
 
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
@@ -58,8 +58,8 @@ pub(super) fn turn_on(
     }
     if sandbox.localhost {
         return Err(
-            "`sandbox_localhost` of its [[agent]] is true, and nobody has tried how Codex opens \
-             only this machine: take it out, or set sandbox = false"
+            "`sandbox_localhost` of its [[agent]] is true, which nook does not support for \
+             Codex: take it out, or set sandbox = false"
                 .to_owned(),
         );
     }
@@ -67,7 +67,7 @@ pub(super) fn turn_on(
     if !writable.is_empty() && (mode != WRITES || !sandbox.hosts.is_empty()) {
         return Err(format!(
             "`sandbox_write` of its [[agent]] needs `--sandbox {WRITES}` in its args and no \
-             `sandbox_hosts`: nobody has tried what Codex makes of anything else"
+             `sandbox_hosts`: nook supports nothing else for Codex"
         ));
     }
     let mut added = if sandbox.hosts.is_empty() {
@@ -96,8 +96,8 @@ fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     }
     if let Some(host) = hosts.iter().find(|host| host.contains('*')) {
         return Err(format!(
-            "`sandbox_hosts` of its [[agent]] has {host:?}, and nobody has tried what Codex makes \
-             of a `*`: name each host"
+            "`sandbox_hosts` of its [[agent]] has {host:?}, and nook supports no `*` there \
+             for Codex: name each host"
         ));
     }
     let domains = hosts
@@ -170,7 +170,7 @@ fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
         if settings.contains_key(key) {
             return Err(format!(
                 "`{key}` in {shown} chooses a sandbox in another way than nook does here, and \
-                 nobody has tried which one counts: take it out, or set sandbox = false in its \
+                 nook does not support both: take it out, or set sandbox = false in its \
                  [[agent]]"
             ));
         }

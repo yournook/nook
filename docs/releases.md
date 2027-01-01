@@ -73,6 +73,12 @@ git push origin --delete release-test/1
    nook --version
    ```
 
+   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. With the files of a second, later version, such as those of a test, the script also tries an update and the way back:
+
+   ```sh
+   scripts/try-release.sh /tmp/nook-draft /tmp/nook-newer
+   ```
+
 If something is wrong, delete the draft and the tag, fix the problem on `main`, and start again. Once a release is published, never change its files or its tag. Make a new version instead.
 
 ## Publish

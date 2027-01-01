@@ -31,6 +31,8 @@ nook self update
 
 This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself without this command.
 
+nook can't convert its database to a new version yet. If a release changes the database, its notes begin with that, and the new version can't read your old tasks. [What to do then](terminal-ui/projects.md). Read [the notes](https://github.com/yournook/nook/releases) before you update.
+
 - **If no task is active,** the daemon restarts with the new version.
 - **If a task is active,** it continues with the previous version, and so does the daemon. The daemon also keeps starting queued tasks until nothing is active anymore, and then restarts with the new version. The command tells you so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. You can only update again after that.
 - **If the terminal UI is open,** it keeps working as long as it understands the daemon. If it doesn't, it asks you to close and reopen it.
@@ -86,7 +88,7 @@ nook daemon stop
 rm ~/.local/bin/nook
 ```
 
-Your tasks and settings stay in `~/.nook`.
+Your tasks and settings stay in `~/.nook`. To remove them too, delete this directory. It also contains the worktrees of your tasks, so first look for changes in them that you still want. Then run `git worktree prune` in each repository. The branches of the tasks stay there until you delete them.
 
 ## What comes next
 

@@ -52,7 +52,7 @@ nook status 1
 nook task diff 1
 ```
 
-You can do the same on [the board](terminal-ui.md). Run `nook` in the repository, press `n`, write what you want, and press `enter`. The task's card moves from Working to Ready or to Needs you. `enter` opens its details, with the change and the output of each gate. Press `q` twice to leave. The task keeps running.
+You can do the same on [the board](terminal-ui.md). Run `nook` in the repository, press `n`, write what you want, and press `enter`. The task's card moves from Working to Ready or to Needs you. If a gate fails, the `nook.toml` of `nook init` first lets the agent [try again once](resume.md#automatic-retries). `enter` opens its details, with the change and the output of each gate. Press `q` twice to leave. The task keeps running.
 
 ## Read the result
 

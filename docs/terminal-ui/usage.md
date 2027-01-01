@@ -1,6 +1,6 @@
 # The usage of your agents
 
-If an agent of one of your projects runs Claude Code or Codex, the right side of the board's last row shows how much of your plan is used, and how long it is until each limit starts again:
+If an agent of one of your projects runs Claude Code or Codex and [has a `kind`](agents.md#the-kind-of-an-agent), the right side of the board's last row shows how much of your plan is used, and how long it is until each limit starts again:
 
 ```text
 claude  5% 3h41m   49% 1d8h

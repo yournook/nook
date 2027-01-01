@@ -27,6 +27,8 @@ fn a_branch_is_not_found_only_if_there_is_none() {
     repo.git(&["branch", "a/b"]);
     let found = resolve_branch(repo.path(), "a/b").unwrap();
     assert_eq!(found, commit);
+    let error = resolve_branch(repo.path(), "a").unwrap_err();
+    assert!(matches!(error, Error::BranchNotFound { .. }), "{error}");
 
     // A link to itself cannot be read, also by root.
     let name = repo.path().join(".git/refs/heads/a/b");

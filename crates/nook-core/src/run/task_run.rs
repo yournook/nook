@@ -354,8 +354,8 @@ impl TaskRun<'_> {
             ..
         } = around;
         let own = self.commit(store, task, base_commit, &loaded.config.worktree, &before);
-        let own = own.await?;
-        let taken_in = self.take_base_in(store, task, loaded, &before, (&own.0, &own.1));
+        let mut own = own.await?;
+        let taken_in = self.take_base_in(store, task, loaded, &before, &mut own);
         let now = match taken_in.await? {
             TakenIn::Nothing => None,
             TakenIn::Merged(recorded, changes) => Some((recorded, changes)),

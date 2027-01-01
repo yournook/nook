@@ -25,10 +25,11 @@ use crate::records::config::LoadedConfig;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
-use crate::repository::bases::{has_changes_of, is_ancestor};
+use crate::repository::bases::{Bases, has_changes_of, is_ancestor};
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
+use crate::run::commit::compare_with;
 use crate::run::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::run::earlier::{self, Merged};
 use crate::run::git_step::Worked;
@@ -54,6 +55,13 @@ struct Look {
 }
 
 #[derive(Debug)]
+struct Newest {
+    commit: String,
+    /// Otherwise it is from before, and GitHub can have a newer one.
+    is_from_now: bool,
+}
+
+#[derive(Debug)]
 pub(super) enum TakenIn {
     /// The gates check what is there.
     Nothing,
@@ -64,18 +72,24 @@ pub(super) enum TakenIn {
 }
 
 impl TaskRun<'_> {
+    /// If the agent merged the base branch by itself, the changes in `own` are only those of the
+    /// task afterwards.
     pub(super) async fn take_base_in(
         &self,
         store: &mut EventStore,
         task: &Task,
         loaded: &LoadedConfig,
         before: &Before,
-        (recorded, changes): (&CommitRecorded, &DiffSummary),
+        own: &mut (CommitRecorded, DiffSummary),
     ) -> Result<TakenIn, Error> {
         let history = store.history(task.id)?;
-        let look = self.look(store, task.id, loaded, &history, (recorded, changes));
+        let look = self.look(store, task.id, loaded, &history, own);
         let prepared = match look {
-            Ok(Some(look)) => self.prepare_update(store, task, look).await,
+            Ok(Some(look)) => {
+                let changes = &mut own.1;
+                self.prepare_update(store, task, &before.git, look, changes)
+                    .await
+            }
             Ok(None) => return Ok(TakenIn::Nothing),
             Err(error) => Err(error),
         };
@@ -131,7 +145,7 @@ impl TaskRun<'_> {
         id: TaskId,
         loaded: &LoadedConfig,
         history: &History,
-        (recorded, changes): (&CommitRecorded, &DiffSummary),
+        (recorded, changes): &(CommitRecorded, DiffSummary),
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
         if { task.base_conflict() }.is_some_and(UpdateConflict::is_merged) {
@@ -170,10 +184,12 @@ impl TaskRun<'_> {
         &self,
         store: &mut EventStore,
         task: &Task,
+        git: &Arc<TaskGit>,
         look: Look,
+        changes: &mut DiffSummary,
     ) -> Result<Merged, Error> {
         let end = Instant::now() + LIMIT;
-        let (id, recorded) = (look.id, look.recorded.clone());
+        let id = look.id;
         let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
         let asked = spawn_blocking(move || look.newest().map(|newest| (look, newest)));
         // The question to GitHub has limits of its own.
@@ -186,22 +202,28 @@ impl TaskRun<'_> {
         let (look, Some(newest)) = asked else {
             return Ok(Merged::Nothing);
         };
+        let same = git.clone();
         let left = end.saturating_duration_since(Instant::now());
-        let work = move |dir: &Path| look.merge(newest, dir);
+        let work = move |dir: &Path| look.take_in(&same, newest, dir);
         let merged = self.run_git(store, task, left, self.interruption(), work);
-        let merged = match merged.await? {
+        let (look, found, merged) = match merged.await? {
             Worked::Done(merged) => merged?,
             Worked::TimedOut => return Err(too_long()),
             // This Git makes objects only.
             Worked::GoesOn(error) => return Err(goes_on(error)),
         };
+        if let Some(built_on) = found {
+            let found = (built_on, &*look.commit);
+            *changes = compare_with(store, id, git, found, &self.diff(task)).await?;
+        }
+        let merged = merged?;
         match &merged {
             Some(Merged::To(update)) => {
                 store.record(id, Event::UpdatePrepared(Box::new(update.clone())))?;
             }
             // The base branch does not have the conflict anymore.
             Some(Merged::Nothing) if store.task(id)?.base_conflict().is_some() => {
-                store.record(id, Event::ChangesTaken(recorded))?;
+                store.record(id, Event::ChangesTaken(look.recorded))?;
             }
             Some(Merged::Nothing | Merged::Conflict(_)) | None => {}
         }
@@ -211,7 +233,7 @@ impl TaskRun<'_> {
 
 impl Look {
     /// The repository has that commit then. `None` if it is not known.
-    fn newest(&self) -> Result<Option<String>, Error> {
+    fn newest(&self) -> Result<Option<Newest>, Error> {
         if pulled::is_from_github(&self.repo, &self.environment)? {
             self.on_github()
         } else {
@@ -219,11 +241,50 @@ impl Look {
         }
     }
 
-    /// `dir` is for temporary files. `None` if the merge would take something away.
-    fn merge(&self, newest: String, dir: &Path) -> Result<Option<Merged>, Error> {
+    /// Returns also what the agent had [merged](Self::merged_by_the_agent), which counts whether
+    /// the rest can be merged or not.
+    #[expect(clippy::type_complexity)]
+    fn take_in(
+        mut self,
+        git: &TaskGit,
+        newest: Newest,
+        dir: &Path,
+    ) -> Result<(Self, Option<BuiltOn>, Result<Option<Merged>, Error>), Error> {
+        let found = self.merged_by_the_agent(git, &newest)?;
+        if let Some(built_on) = &found {
+            self.recorded = built_on.clone();
+        }
+        let merged = self.merge(newest, dir);
+        Ok((self, found, merged))
+    }
+
+    /// What the task is built on since its agent merged the base branch, also if GitHub has
+    /// something newer by now. `None` if it did not.
+    fn merged_by_the_agent(
+        &self,
+        git: &TaskGit,
+        newest: &Newest,
+    ) -> Result<Option<BuiltOn>, Error> {
+        let mut bases = Bases::default();
+        bases.add(Some(newest.commit.clone()));
+        let start = bases.merged_in(git, &self.recorded.start, &[&self.commit])?;
+        Ok((start != self.recorded.start).then(|| BuiltOn {
+            from_github: Some(start.clone()),
+            start,
+            of: self.recorded.of.clone(),
+        }))
+    }
+
+    /// `dir` is for temporary files. `None` if the merge would take something away, or if nobody
+    /// knows whether the base branch has something newer than the task.
+    fn merge(&self, newest: Newest, dir: &Path) -> Result<Option<Merged>, Error> {
         let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
+        let Newest {
+            commit: newest,
+            is_from_now,
+        } = newest;
         if is_ancestor(repo, &newest, commit)? {
-            return Ok(Some(Merged::Nothing));
+            return Ok(is_from_now.then_some(Merged::Nothing));
         }
         // Otherwise the merge would take away what else the start has, such as changes of an
         // earlier task or commits that nobody has pushed.
@@ -246,18 +307,20 @@ impl Look {
     }
 
     /// The last one that is known if GitHub does not answer.
-    fn on_github(&self) -> Result<Option<String>, Error> {
+    fn on_github(&self) -> Result<Option<Newest>, Error> {
         match pulled::newest(&self.repo, &self.environment, &self.base) {
-            Ok(newest) => Ok(Some(newest)),
+            Ok(commit) => Ok(Some(Newest {
+                commit,
+                is_from_now: true,
+            })),
             Err(error) => {
                 let error = describe(&error);
                 tracing::warn!(task = %self.id, error, "could not ask GitHub about the base branch");
-                let Some(known) = newest_known(&self.repo, &self.commit, &self.named)? else {
-                    return Ok(None);
-                };
-                // The base branch can have something newer than the task.
-                let has_it = is_ancestor(&self.repo, &known, &self.commit)?;
-                Ok((!has_it).then_some(known))
+                let known = newest_known(&self.repo, &self.commit, &self.named)?;
+                Ok(known.map(|commit| Newest {
+                    commit,
+                    is_from_now: false,
+                }))
             }
         }
     }

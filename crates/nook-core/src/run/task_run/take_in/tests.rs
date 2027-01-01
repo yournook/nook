@@ -246,6 +246,65 @@ async fn if_github_does_not_answer_the_newest_commit_that_it_named_counts() {
     assert_eq!(found.unwrap(), None);
 }
 
+/// Returns what the agent had merged, and whether anybody knows that there is nothing newer.
+fn taken_in(look: Look, worktree: &Path) -> (Option<BuiltOn>, bool) {
+    let dir = TempHome::new();
+    let git = TaskGit::open(worktree, dir.path().join("index")).unwrap();
+    let newest = look.newest().unwrap().unwrap();
+    let (look, found, merged) = look.take_in(&git, newest, dir.path()).unwrap();
+    if let Some(found) = &found {
+        assert_eq!(look.recorded, *found);
+    }
+    (found, matches!(merged.unwrap(), Some(Merged::Nothing)))
+}
+
+#[tokio::test]
+async fn what_the_agent_merged_counts_as_the_start_also_if_github_does_not_answer() {
+    for is_cut_off in [false, true] {
+        let (mut fixture, github) = Fixture::on_github();
+        let main = fixture.on_main_of(&github, "new", "theirs\n");
+        let remote = github.repository();
+        fixture.git(&["fetch", "-q", remote.to_str().unwrap(), "main"]);
+        fixture.git(&["checkout", "-q", "nook/1"]);
+        fixture.git(&["merge", "-q", "--no-edit", &main]);
+        fixture.commit = fixture.repo.head();
+        if is_cut_off {
+            cut_off(&fixture);
+        }
+        let mut look = fixture.look();
+        look.named = BTreeSet::from([main.clone()]);
+        let worktree = fixture.repo.path().to_owned();
+
+        let taken = spawn_blocking(move || taken_in(look, &worktree));
+
+        let expected = BuiltOn {
+            start: main.clone(),
+            of: Vec::new(),
+            from_github: Some(main),
+        };
+        assert_eq!(taken.await.unwrap(), (Some(expected), !is_cut_off));
+    }
+}
+
+/// The base branch has no commit that has both the start and what others did.
+#[tokio::test]
+async fn a_start_that_github_does_not_have_stays_if_the_agent_merged_the_base_branch() {
+    let (mut fixture, github) = Fixture::on_github();
+    fixture.start = fixture.on("earlier", "main", "earlier", "not merged yet\n");
+    fixture.on("nook/1", "earlier", "added", "mine\n");
+    let main = fixture.on_main_of(&github, "new", "theirs\n");
+    let remote = github.repository();
+    fixture.git(&["fetch", "-q", remote.to_str().unwrap(), "main"]);
+    fixture.git(&["checkout", "-q", "nook/1"]);
+    fixture.git(&["merge", "-q", "--no-edit", &main]);
+    fixture.commit = fixture.repo.head();
+    let (look, worktree) = (fixture.look(), fixture.repo.path().to_owned());
+
+    let taken = spawn_blocking(move || taken_in(look, &worktree));
+
+    assert_eq!(taken.await.unwrap(), (None, true));
+}
+
 #[tokio::test]
 async fn a_branch_that_github_does_not_have_is_no_answer() {
     let (fixture, _github) = Fixture::on_github();

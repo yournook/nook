@@ -165,6 +165,28 @@ async fn commit_and_record(
     Ok((recorded, summary))
 }
 
+/// Counts the changes of a task whose `commit` is recorded already against the start of `built_on`.
+/// The conflict that the task has stays.
+pub(crate) async fn compare_with(
+    store: &mut EventStore,
+    id: TaskId,
+    git: &Arc<TaskGit>,
+    (built_on, commit): (BuiltOn, &str),
+    diff: &Path,
+) -> Result<DiffSummary, Error> {
+    let (git, start) = (git.clone(), built_on.start.clone());
+    let (commit, diff) = (commit.to_owned(), diff.to_path_buf());
+    let compared = spawn_blocking(move || {
+        let summary = diff_summary(&git, start, &commit)?;
+        write_diff(&git, &summary.base_commit, &commit, &diff)?;
+        Ok::<_, Error>(summary)
+    });
+    let summary = compared.await.expect("comparing does not panic")?;
+    let unsolved = store.task(id)?.update_conflict.map(|it| *it);
+    store.record_start_found_later(id, (built_on, unsolved), summary.clone())?;
+    Ok(summary)
+}
+
 /// With which commit the changes of a task are compared.
 pub(crate) struct Comparison {
     task: Task,

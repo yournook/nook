@@ -1,4 +1,6 @@
 use std::cell::RefCell;
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
@@ -1067,4 +1069,12 @@ fn a_list_of_projects_that_cannot_be_read_is_an_error_and_not_an_empty_one() {
     std::fs::create_dir_all(nook.projects_file()).unwrap();
     let error = Registry::load(&nook).unwrap_err().to_string();
     assert!(error.starts_with("could not read "), "{error}");
+}
+
+/// macOS makes no directory with such a name.
+#[test]
+fn a_path_that_is_not_utf8_is_refused() {
+    super::ensure_utf8(Path::new("/caf\u{e9}")).unwrap();
+    let error = super::ensure_utf8(Path::new(OsStr::from_bytes(b"/caf\xe9"))).unwrap_err();
+    assert!(describe(&error).contains("/caf"), "{error}");
 }

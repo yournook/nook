@@ -366,6 +366,42 @@ fn a_conflict_names_the_base_branch_and_the_files() {
     assert_eq!(found, Some(Merged::Conflict(conflict)));
 }
 
+#[tokio::test]
+async fn any_known_conflict_stays_if_the_start_is_found_later() {
+    use crate::records::store::fixture::{Fixture as Records, created};
+    let fixture = Fixture::new();
+    let git = TaskGit::open(fixture.repo.path(), fixture.home.path().join("index"));
+    let git = Arc::new(git.unwrap());
+    let diff = fixture.home.path().join("diff");
+    let built_on = BuiltOn {
+        start: fixture.start.clone(),
+        of: Vec::new(),
+        from_github: Some(fixture.start.clone()),
+    };
+    for base in [None, Some("main".into())] {
+        let records = Records::new();
+        let mut store = records.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let conflict = Box::new(UpdateConflict {
+            commit: fixture.commit.clone(),
+            built_on: built_on.clone(),
+            files: vec!["code".to_owned()],
+            base,
+            left_in: None,
+            not_asked: None,
+        });
+        let known = Event::UpdateConflicted(conflict.clone());
+        store.record(id, known).unwrap();
+
+        let found = (built_on.clone(), &*fixture.commit);
+        let summary = compare_with(&mut store, id, &git, found, &diff).await;
+
+        assert_eq!(summary.unwrap().base_commit, fixture.start);
+        let task = store.task(id).unwrap();
+        assert_eq!(task.update_conflict, Some(conflict));
+    }
+}
+
 /// The cases are in `plain/tests.rs`.
 #[test]
 fn a_merge_that_needs_more_than_writing_files_is_left_out() {

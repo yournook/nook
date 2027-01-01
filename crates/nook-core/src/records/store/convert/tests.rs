@@ -156,9 +156,24 @@ fn without_a_copy_nothing_is_converted() {
 
     open(&fixture, MADE_UP).unwrap_err();
     assert_eq!(content(&database), before);
+    assert!(remove(&part).is_err());
 
     fs::remove_dir(&part).unwrap();
     open(&fixture, MADE_UP).unwrap();
+    remove(&part).unwrap();
+}
+
+#[test]
+fn the_size_of_a_database_has_what_is_only_in_its_log_yet() {
+    let (_fixture, database) = older();
+    let whole = fs::metadata(&database).unwrap().len();
+    let log = database.with_extension("db-wal");
+    let _ = fs::remove_file(&log);
+    assert_eq!(size(&database), whole);
+
+    fs::write(&log, [0; 1000]).unwrap();
+
+    assert_eq!(size(&database), whole + 1000);
 }
 
 fn fail(tx: &Transaction<'_>) -> rusqlite::Result<()> {
@@ -183,7 +198,7 @@ fn a_step_that_fails_leaves_the_database_as_it_was_and_the_next_open_converts_it
     let (fixture, database) = older();
     let before = content(&database);
     let cases: [(&'static [Step], _, _); 2] = [
-        (&[add_a_table, fail], "", "no such table: nowhere"),
+        (&[add_a_table, fail], ": ", "no such table: nowhere"),
         (
             &[add_a_table, fill_the_disk],
             "; the disk is full, and this needs up to 0.",

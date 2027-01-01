@@ -16,9 +16,9 @@ Do this in the pull request that raises `VERSION`, with a build of it:
 
 ```sh
 cargo build -p nook-cli
-crates/nook-cli/tests/fixtures/releases/make.sh target/debug/nook >61.sql
+scripts/release-database.sh target/debug/nook >61.sql
 mv 61.sql crates/nook-cli/tests/fixtures/releases/
 UPDATE_GOLDEN=1 cargo test -p nook-cli --test all -- status::the_tasks_of_each_release
 ```
 
-`make.sh` has a home directory of its own in `/tmp/nook-release`, where its agents and GitHub are scripts. It writes `{home}` for that directory and replaces the ID of the boot. Look through the file before you commit it: there must be no path of your machine in it, no name, and no address.
+`scripts/release-database.sh` has a home directory of its own in `/tmp/nook-release`, where its agents and GitHub are scripts. It writes `{home}` for that directory and replaces the ID of the boot. Look through the file before you commit it: there must be no path of your machine in it, no name, and no address.

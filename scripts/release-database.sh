@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Prints the database of a nook as SQL, with tasks in every state, see README.md beside it:
+# Prints the database of a nook as SQL, with tasks in every state, see the
+# README in crates/nook-cli/tests/fixtures/releases:
 #
-#     make.sh PROGRAM >60.sql
+#     scripts/release-database.sh PROGRAM >60.sql
 #
 # Needs git, jq, and sqlite3. The agents are scripts, and GitHub is the one of the tests, so nothing
 # leaves the machine. It works in /tmp/nook-release, which must not exist, because the paths and the
 # names in the database would be those of the person who runs it otherwise.
 set -Eeuo pipefail
 
-here="$(cd "$(dirname "$0")" && pwd -P)"
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
 program="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"
 for name in $(compgen -e); do
     case "$name" in GIT_* | NOOK_*) unset "$name" ;; esac
@@ -94,7 +95,7 @@ nook init app </dev/null >&2
 github="$HOME/github"
 mkdir -p "$github"/{pulls,issues,opened,logs,labeled}
 sed -e "s|{dir}|$github|g" -e 's/{wait_while_[a-z_]*}/:/' \
-    "$here/../../../../nook-test-support/src/gh.sh" >"$HOME/bin/gh"
+    "$root/crates/nook-test-support/src/gh.sh" >"$HOME/bin/gh"
 printf '#!/bin/sh\nexec "${2%%%% *}" %q\n' "$github/app.git" >"$HOME/bin/ssh"
 chmod +x "$HOME/bin/gh" "$HOME/bin/ssh"
 printf 'export GIT_SSH_COMMAND=%q GIT_SSH_VARIANT=simple\n' "$HOME/bin/ssh" >>"$HOME/.profile"

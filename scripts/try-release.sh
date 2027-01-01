@@ -24,18 +24,24 @@ home="$(mktemp -d /tmp/nook-try.XXXXXX)"
 home="$(cd "$home" && pwd -P)"
 clean_up() {
     local code=$?
-    if [ "$code" != 0 ]; then
-        as_user nook status 1 >&2 || true
-        tail -n 30 "$home/.nook/daemon.log" >&2 || true
-    fi
+    # Only the nook of this trial, and never another one that is in the PATH.
     if [ -x "$home/.local/bin/nook" ]; then
         # After an update, the next daemon starts a moment later. This waits for it, so that it
         # is stopped too.
-        as_user nook status >/dev/null 2>&1 || true
+        as_user nook status 1 >"$home/status" 2>&1 || true
         as_user nook daemon stop >/dev/null 2>&1 || echo "a daemon may still run for $home" >&2
+    fi
+    if [ "$code" != 0 ]; then
+        echo "error: the trial ended with $code. What nook says about the task, and the end of each log:" >&2
+        cat "$home/status" >&2 || true
+        find "$home/.nook" \( -name '*.stdout' -o -name '*.stderr' -o -name daemon.log \) \
+            -size +0 -exec tail -n 30 {} + >&2 || true
     fi
     rm -rf "$home"
 }
+# Without them, the code in `clean_up` is 0 in the bash of macOS after a signal.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 trap clean_up EXIT
 
 # Nothing of this machine is there but its programs.

@@ -522,3 +522,21 @@ fn a_way_to_a_file_or_a_process_is_found_however_it_is_written() {
         assert_eq!(reached_in(code), reached, "{code}");
     }
 }
+
+#[test]
+fn the_terminal_and_the_apps_have_the_same_version() {
+    let versions = |file: &str, before: &str, after: &str| -> Vec<String> {
+        let text = fs::read_to_string(root().join(file)).expect("the file is there");
+        let values = text.lines().filter_map(|line| {
+            let value = line.trim().strip_prefix(before)?;
+            Some(value.strip_suffix(after)?.to_owned())
+        });
+        values.collect()
+    };
+    let version = versions("Cargo.toml", "version = \"", "\"");
+    assert_eq!(version.len(), 1);
+    assert_eq!(versions("gui/Cargo.toml", "version = \"", "\""), version);
+    let project = "gui/apps/ios/Nook.xcodeproj/project.pbxproj";
+    let of_the_phone = versions(project, "MARKETING_VERSION = ", ";");
+    assert_eq!(of_the_phone, [version.clone(), version].concat());
+}

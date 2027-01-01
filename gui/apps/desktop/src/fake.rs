@@ -1,4 +1,5 @@
-//! A daemon with two tasks that need a review, as far as the screens ask it.
+//! A daemon with two projects, in each of which two tasks need a review, as far as the screens ask
+//! it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixStream;
@@ -7,9 +8,16 @@ use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
+use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
 use nook_app_model::nook_protocol::protocol::{
     ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response, Snapshot,
+};
+use nook_app_model::nook_protocol::pull_request::event::samples::{
+    sample_pull_request, sample_status,
+};
+use nook_app_model::nook_protocol::pull_request::{
+    MergeQueue, Mergeability, PullRequestStatus, Rules,
 };
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::samples::task;
@@ -23,41 +31,71 @@ use crate::shell::Shell;
 
 pub struct State {
     pub run: u32,
+    pub titles: [&'static str; 2],
+    /// Of every task that was not decided about.
+    pub phase: TaskState,
     /// The only line that the task added.
     pub added: &'static str,
     /// What is asked and begins with this is answered later.
     pub holds: Option<&'static str>,
+    /// What a step printed.
+    pub log: &'static str,
     /// What is asked about a task is refused.
     pub fails: bool,
     /// Whatever was asked about a task, such as `details 1`.
     pub asked: Vec<String>,
     news: u64,
-    followers: Vec<UnixStream>,
+    decided: Vec<(ProjectName, TaskId)>,
+    followers: Vec<(ProjectName, UnixStream)>,
 }
 
 #[derive(Clone)]
 pub struct Fake(Arc<Mutex<State>>);
 
 pub fn key(task: u64) -> TaskKey {
+    key_in("app", task)
+}
+
+pub fn key_in(project: &str, task: u64) -> TaskKey {
     let project = ProjectKey {
         machine: MachineId::this_computer(),
-        project: "app".parse().unwrap(),
+        project: project.parse().unwrap(),
     };
     project.task(TaskId::new(task).unwrap())
 }
 
-fn needs_review(id: TaskId, run: u32) -> (Task, TaskDetails) {
+/// Which GitHub would merge.
+fn with_pull_request(task: &mut Task) {
+    let pull_request = sample_pull_request();
+    task.commit = Some(pull_request.commit.clone());
+    task.pull_request = Some(pull_request);
+    task.pull_request_status = Some(PullRequestStatus {
+        mergeability: Mergeability::Clean,
+        checks: Vec::new(),
+        reviews: Vec::new(),
+        comments: Vec::new(),
+        is_draft: false,
+        rules: Rules::Met,
+        merge_queue: MergeQueue::NoQueue,
+        ..sample_status()
+    });
+}
+
+fn task_of(id: TaskId, run: u32, state: TaskState) -> (Task, TaskDetails) {
     let mut samples = all().responses.into_iter();
     let details = samples.find_map(|response| match response {
         Response::TaskDetails(details) => Some(*details),
         _ => None,
     });
     let mut details = details.unwrap();
-    let mut now = task(TaskState::NeedsReview);
+    let mut now = task(state);
     (now.id, now.runs, now.state_event) = (id, run, u64::from(run));
     now.commit.clone_from(&details.commit);
     (details.runs, details.task.id) = (run, id);
-    details.task.state = TaskState::NeedsReview;
+    details.task.state = state;
+    if state == TaskState::Passed {
+        with_pull_request(&mut now);
+    }
     let action = |kind| Action {
         kind,
         command: None,
@@ -82,11 +120,15 @@ impl Fake {
     pub fn new() -> Self {
         Self(Arc::new(Mutex::new(State {
             run: 2,
+            titles: ["one", "two"],
+            phase: TaskState::NeedsReview,
             added: "old",
             holds: None,
+            log: "",
             fails: false,
             asked: Vec::new(),
             news: 0,
+            decided: Vec::new(),
             followers: Vec::new(),
         })))
     }
@@ -104,22 +146,34 @@ impl Fake {
     /// Changes the tasks, and tells those who follow them.
     pub fn change(&self, change: impl FnOnce(&mut State)) {
         change(&mut self.state());
-        let news = self.tasks();
-        for follower in &mut self.state().followers {
-            send(follower, &news);
+        let news = ["app", "web"].map(|project| self.tasks(&project.parse().unwrap()));
+        for (project, follower) in &mut self.state().followers {
+            let of = |news: &&Response| matches!(news, Response::Followed { project: of, .. } if of == project);
+            send(follower, news.iter().find(of).unwrap());
         }
     }
 
-    fn tasks(&self) -> Response {
+    fn tasks(&self, project: &ProjectName) -> Response {
         let mut state = self.state();
         state.news += 1;
-        let tasks = [1, 2].map(|id| needs_review(TaskId::new(id).unwrap(), state.run).0);
+        let tasks = [1, 2].map(|id| {
+            let id = TaskId::new(id).unwrap();
+            let is_decided = state.decided.contains(&(project.clone(), id));
+            let now = if is_decided {
+                TaskState::Passed
+            } else {
+                state.phase
+            };
+            let (mut task, _) = task_of(id, state.run, now);
+            task.prompt = Some(state.titles[usize::from(id.get() == 2)].to_owned());
+            task
+        });
         let snapshot = Snapshot {
             seq: state.news,
             tasks: tasks.into(),
         };
         Response::Followed {
-            project: "app".parse().unwrap(),
+            project: project.clone(),
             news: Box::new(Response::Snapshot(snapshot)),
         }
     }
@@ -155,10 +209,16 @@ impl Fake {
             Request::WatchProjects => {
                 let project = r#"{"name":"app","display_name":"app","git_dir":"/app/.git"}"#;
                 Response::Projects(ProjectList {
-                    projects: vec![ListedProject {
-                        project: serde_json::from_str(project).unwrap(),
-                        label: "App".into(),
-                    }],
+                    projects: vec![
+                        ListedProject {
+                            project: serde_json::from_str(project).unwrap(),
+                            label: "App".into(),
+                        },
+                        ListedProject {
+                            project: serde_json::from_str(&project.replace("app", "web")).unwrap(),
+                            label: "Web".into(),
+                        },
+                    ],
                     groups: Vec::new(),
                     place: Place::Elsewhere,
                     home: None,
@@ -166,31 +226,58 @@ impl Fake {
             }
             Request::ShowTask { task, .. } => self
                 .about_task(&format!("details {task}"), |state| {
-                    Response::TaskDetails(Box::new(needs_review(task, state.run).1))
+                    Response::TaskDetails(Box::new(task_of(task, state.run, state.phase).1))
                 }),
-            Request::ReadText { text, .. } => {
-                let (name, is_log) = match text {
-                    TaskText::Log { .. } => ("log", true),
-                    _ => ("text", false),
-                };
-                self.about_task(name, |state| {
-                    let added = state.added;
-                    let diff = format!(
-                        "diff --git a/src/lib.rs b/src/lib.rs\n--- a/src/lib.rs\n\
-                         +++ b/src/lib.rs\n@@ -1 +1 @@\n-removed\n+{added}\n"
-                    );
+            Request::ReadText {
+                text: TaskText::Log { from, .. },
+                ..
+            } => {
+                // As it is when it is asked for, also if the answer comes later.
+                let log = self.state().log.as_bytes();
+                let bytes = log[usize::try_from(from).unwrap()..].to_vec();
+                self.about_task("log", |_| {
                     Response::TaskText(TextPiece {
                         restarts: false,
-                        bytes: if is_log { Vec::new() } else { diff.into() },
+                        bytes,
                         is_last: true,
                     })
                 })
             }
-            Request::DecideTask { task, .. } => {
-                self.about_task(&format!("decide {task}"), |state| Response::TaskDecided {
-                    task: Box::new(needs_review(task, state.run).1.task),
-                    is_pushed: false,
+            Request::ReadText { .. } => self.about_task("text", |state| {
+                let added = state.added;
+                let diff = format!(
+                    "diff --git a/src/lib.rs b/src/lib.rs\n--- a/src/lib.rs\n\
+                         +++ b/src/lib.rs\n@@ -1 +1 @@\n-removed\n+{added}\n"
+                );
+                Response::TaskText(TextPiece {
+                    restarts: false,
+                    bytes: diff.into(),
+                    is_last: true,
                 })
+            }),
+            Request::Run(_) => self.about_task("run", |state| {
+                Response::Task(
+                    task_of(TaskId::new(7).unwrap(), state.run, state.phase)
+                        .1
+                        .task,
+                )
+            }),
+            Request::DecideTask { project, task, .. } => {
+                let of = if project.as_str() == "app" {
+                    String::new()
+                } else {
+                    format!("{project} ")
+                };
+                let answer = self.about_task(&format!("decide {of}{task}"), |state| {
+                    Response::TaskDecided {
+                        task: Box::new(task_of(task, state.run, TaskState::Passed).1.task),
+                        is_pushed: false,
+                    }
+                });
+                if matches!(answer, Response::TaskDecided { .. }) {
+                    self.change(|state| state.decided.push((project, task)));
+                }
+                answer
             }
             _ => return None,
         })
@@ -200,10 +287,10 @@ impl Fake {
         let lines = BufReader::new(stream.try_clone().unwrap()).lines();
         for line in lines.map_while(Result::ok) {
             let request = serde_json::from_str(&line).unwrap();
-            if matches!(request, Request::Subscribe { .. }) {
+            if let Request::Subscribe { project, .. } = request {
                 let follower = stream.try_clone().unwrap();
-                self.state().followers.push(follower);
-                send(&mut stream, &self.tasks());
+                self.state().followers.push((project.clone(), follower));
+                send(&mut stream, &self.tasks(&project));
             } else if !matches!(request, Request::WatchUsage) {
                 let Some(answer) = self.answer(request) else {
                     return;
@@ -249,7 +336,12 @@ pub fn window<'a>(
     let (shell, cx) = cx.add_window_view(Shell::new);
     cx.update(|window, _| window.activate_window());
     let knows = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| Nook::read(cx).snapshot().task(&key(2)).is_some())
+        cx.update(|_, cx| {
+            let snapshot = Nook::read(cx).snapshot();
+            [key(2), key_in("web", 2)]
+                .iter()
+                .all(|key| snapshot.task(key).is_some())
+        })
     };
     until(cx, knows);
     (shell, files, cx)

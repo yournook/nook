@@ -25,6 +25,7 @@ actions!(
         PreviousReason,
         NewTask,
         Find,
+        GoToFound,
         ShowUsage,
         ShowClosed,
         ShowIssues,
@@ -72,7 +73,7 @@ pub const HELP: [Keys; 4] = [
             ("enter", "Open the task"),
             ("tab, shift+tab", "Next and previous task that needs you"),
             ("ctrl+j, ctrl+k", "Next and previous project"),
-            ("/", "Find a card by its title"),
+            ("ctrl+f, /", "Find a card by its title"),
             ("esc, q", "Close what is in front"),
         ],
     },
@@ -188,7 +189,8 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("shift-g", Last, LIST),
         KeyBinding::new("enter", Confirm, LIST),
         KeyBinding::new("escape", Close, Some("Layer && !Terminal")),
-        KeyBinding::new("escape", Close, Some("Board > Field")),
+        // Empties the search first.
+        KeyBinding::new("escape", Close, Some("Board")),
         KeyBinding::new("q", Close, Some("Layer && !Terminal && !Field")),
         KeyBinding::new("cmd-enter", Confirm, Some("Layer && !Terminal")),
         KeyBinding::new("enter", Confirm, Some("Dialog && !Field")),
@@ -205,6 +207,7 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("pagedown", PageDown, Some("Talk && !Terminal")),
         KeyBinding::new("cmd-n", NewTask, None),
         KeyBinding::new("cmd-f", Find, Some("Board")),
+        KeyBinding::new("ctrl-f", Find, BOARD),
         KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-h", Hide, None),
@@ -213,6 +216,8 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("cmd-q", Quit, None),
     ]);
     cx.bind_keys(field::bindings());
+    // After those of every field, so that it goes before them.
+    cx.bind_keys([KeyBinding::new("down", GoToFound, Some("Find > Field"))]);
     cx.bind_keys(lines::bindings());
     cx.bind_keys(terminal::bindings());
 }

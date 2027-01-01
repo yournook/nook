@@ -8,7 +8,7 @@ use nook_app_model::card::{Card, Stage, Tone};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong};
+use crate::ui::words::{line, mono, words};
 
 #[derive(IntoElement)]
 pub struct CardFace {
@@ -76,11 +76,7 @@ impl RenderOnce for CardFace {
         let card = self.card;
         let (cause, more) = split(&card.reason);
         let color = color_of_reason(card.tone, cx);
-        let title = if card.needs_you {
-            strong(card.title, 14., theme.ink)
-        } else {
-            medium(card.title, 14., theme.ink)
-        };
+        let title = words(card.title, 14., theme.ink);
         div()
             .flex()
             .flex_col()

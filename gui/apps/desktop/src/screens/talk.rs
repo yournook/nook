@@ -23,14 +23,15 @@ use super::task::sources::Text;
 use super::task::{self, TaskWindow, window_size};
 use crate::keys;
 use crate::nook::{Nook, ask, order, said};
-use crate::shell::{self, close, close_view, say, warn};
+use crate::shell::{self, close, close_view, give_keys, say, warn};
+use crate::told::Told;
 use crate::ui::button::button;
 use crate::ui::lines::{Lines, Source as _};
 use crate::ui::sheet::{Dialog, cross, sheet};
 use crate::ui::terminal::{Terminal, TerminalEvent};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::toggle::toggle;
-use crate::ui::words::{medium, mono, strong, words};
+use crate::ui::words::{medium, mono, words};
 
 mod changes;
 
@@ -94,7 +95,7 @@ enum Phase {
     Ended,
 }
 
-struct Talk {
+pub(super) struct Talk {
     whom: Whom,
     phase: Phase,
     terminal: Entity<Terminal>,
@@ -274,7 +275,7 @@ impl Talk {
 
     fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.phase, self.session, self.is_lost) = (Phase::Ended, None, false);
-        window.focus(&self.focus, cx);
+        give_keys(&cx.weak_entity(), self.focus.clone(), window, cx);
         cx.notify();
     }
 
@@ -373,10 +374,16 @@ impl Talk {
             return;
         }
         self.phase = Phase::Finishing;
+        let task = key.task;
         order(
             move |machine| machine.finish_conversation(&key),
-            |talk: &WeakEntity<Self>, answer, window, cx| {
+            move |talk: &WeakEntity<Self>, answer, window, cx| {
                 let Err(failure) = answer else {
+                    // The window of the conversation shows it.
+                    if talk.upgrade().is_none() {
+                        let ends = format!("The conversation about task {task} ends.");
+                        Told::done(format!("{ends} Then the gates run.")).tell(window, cx);
+                    }
                     return;
                 };
                 let has_ended = talk.update(cx, |talk, cx| {
@@ -388,8 +395,8 @@ impl Talk {
                     has_ended
                 });
                 if !has_ended.unwrap_or(false) {
-                    let why = said(&failure);
-                    warn(format!("The session goes on: {why}"), window, cx);
+                    let what = format!("The conversation about task {task} goes on.");
+                    Told::failed(what, &failure).tell(window, cx);
                 }
             },
             window,
@@ -572,7 +579,7 @@ impl Talk {
                 let key = to.clone();
                 close(window, cx);
                 shell::with(window, cx, move |shell, window, cx| {
-                    if !shell.shows::<TaskWindow>() {
+                    if shell.front::<TaskWindow>().is_none() {
                         task::open(key, window, cx);
                     }
                 });
@@ -754,7 +761,7 @@ impl Render for Talk {
                     .h(px(48.))
                     .pl(px(20.))
                     .pr(px(12.))
-                    .child(strong(title, 16., theme.ink).truncate())
+                    .child(words(title, 16., theme.ink).truncate())
                     .children(about.map(|about| mono(about, 11.5, theme.muted).flex_none()))
                     .child(div().flex_1())
                     .child(cross(cx)),
@@ -792,14 +799,14 @@ impl Clear {
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let LeadOf::Project(key) = self.of.clone();
         let (label, talk) = (self.of.label(cx), self.talk.clone());
+        let cleared = format!("The conversation with the lead of {label} is cleared.");
         self.send(
             format!("The conversation with the lead of {label} is not cleared."),
             move |machine| machine.clear_lead(&key),
+            |()| Told::done(cleared),
             move |dialog, (), window, cx| {
                 close_view(dialog, window, cx);
                 close_view(&talk, window, cx);
-                let says = format!("The conversation with the lead of {label} is cleared.");
-                say(says, window, cx);
             },
             window,
             cx,

@@ -17,7 +17,8 @@ use super::sending::{Sending, Sends};
 use super::{issues, talk};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, close_view, say};
+use crate::shell::{self, close, close_then, give_keys};
+use crate::told::Told;
 use crate::ui::button::{button, switch};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::pick::{Choice, Picked, pick};
@@ -118,12 +119,16 @@ impl NewTaskDialog {
     fn ask_agents(&mut self, window: &Window, cx: &Context<Self>) {
         (self.agents, self.agent) = (Vec::new(), 0);
         let of = self.project.clone();
+        let asked = of.clone();
         ask(
-            move |machine| machine.agents(&of).map(|agents| (of, agents)),
-            |view: &mut Self, answer, _, cx| {
+            move |machine| machine.agents(&of),
+            move |view: &mut Self, answer, _, cx| {
+                // Those of another project are not waited for.
+                if view.project != asked {
+                    return;
+                }
                 match answer {
-                    Ok((of, agents)) if of == view.project => view.agents = agents,
-                    Ok(_) => {}
+                    Ok(agents) => view.agents = agents,
                     Err(failure) => view.sending.problem = Some(said(&failure).into()),
                 }
                 cx.notify();
@@ -189,23 +194,29 @@ impl NewTaskDialog {
         self.send(
             "The new task is not started.",
             move |machine| machine.new_task(new),
+            |task| Told::done(created(task)),
             move |dialog, task, window, cx| {
-                say(created(&task), window, cx);
                 let stays = dialog.update(cx, |dialog, cx| dialog.go_on(&text, window, cx));
                 if stays.unwrap_or(false) {
                     return;
                 }
-                close_view(dialog, window, cx);
-                let is_there = dialog.upgrade().is_some();
                 let key = key.task(task.id);
-                shell::with(window, cx, move |shell, window, cx| {
-                    if *shell.scope() != Scope::All {
-                        shell.show(&key, window, cx);
-                    }
-                    if talks && is_there {
-                        talk::open(key, window, cx);
-                    }
-                });
+                close_then(
+                    dialog,
+                    window,
+                    cx,
+                    move |was_in_front, shell, window, cx| {
+                        if !was_in_front {
+                            return;
+                        }
+                        if shell.is_board_in_front() && *shell.scope() != Scope::All {
+                            shell.show(&key, window, cx);
+                        }
+                        if talks {
+                            talk::open(key, window, cx);
+                        }
+                    },
+                );
             },
             window,
             cx,
@@ -220,7 +231,7 @@ impl NewTaskDialog {
             if self.text.read(cx).text() == sent {
                 self.text.update(cx, |text, cx| text.set_text("", cx));
             }
-            window.focus(&self.text.focus_handle(cx), cx);
+            give_keys(&cx.weak_entity(), self.text.focus_handle(cx), window, cx);
             cx.notify();
         }
         self.creates_more
@@ -459,5 +470,43 @@ impl Render for NewTaskDialog {
             .key_context("Dialog")
             .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.start(window, cx)))
             .child(dialog.build(cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+
+    use super::*;
+    use crate::fake::{Fake, key, until, window};
+    use crate::shell::tests::said;
+
+    #[gpui::test]
+    fn a_conversation_opens_only_if_the_person_did_not_go_on_to_something_else(
+        cx: &mut TestAppContext,
+    ) {
+        for goes_on in [false, true] {
+            let mut app = cx.new_app();
+            let fake = Fake::new();
+            let (shell, _files, cx) = window(&fake, &mut app);
+            let dialog = |cx: &mut VisualTestContext| {
+                shell.read_with(cx, |shell, _| shell.front::<NewTaskDialog>())
+            };
+            cx.update(|window, cx| open(key(1).of_project(), window, cx));
+            let asked = dialog(cx).unwrap();
+            cx.update(|_, cx| asked.update(cx, |asked, _| asked.talks = true));
+            fake.state().holds = Some("run");
+            cx.update(|window, cx| asked.update(cx, |asked, cx| asked.start(window, cx)));
+            until(cx, |_| fake.count("run") > 0);
+            if goes_on {
+                cx.update(|window, cx| open(key(1).of_project(), window, cx));
+            }
+            fake.state().holds = None;
+            until(cx, |cx| said(&shell, cx).starts_with("Created task 7"));
+            cx.run_until_parked();
+            let talks = shell.read_with(cx, |shell, _| shell.front::<talk::Talk>().is_some());
+            assert_eq!(talks, !goes_on);
+            assert_eq!(dialog(cx).is_some(), goes_on);
+        }
     }
 }

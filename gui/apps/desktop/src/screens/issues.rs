@@ -18,7 +18,8 @@ use super::new_task;
 use super::sending::{Sending, Sends};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, close_view, say, warn};
+use crate::shell::{self, close, close_view, warn};
+use crate::told::Told;
 use crate::ui::button::button;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{Dialog, label, well};
@@ -273,12 +274,12 @@ impl Agree {
                 Response::AgreementRecorded => Ok(()),
                 other => Err(unexpected(other).into()),
             },
-            move |agree, (), window, cx| {
-                close_view(agree, window, cx);
-                let done =
-                    format!("Agreed to issue #{number}. It gets a task while its text stays so.");
-                say(done, window, cx);
+            move |()| {
+                Told::done(format!(
+                    "Agreed to issue #{number}. It gets a task while its text stays so."
+                ))
             },
+            |agree, (), window, cx| close_view(agree, window, cx),
             window,
             cx,
         );

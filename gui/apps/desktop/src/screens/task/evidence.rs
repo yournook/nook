@@ -162,6 +162,8 @@ pub struct Viewer {
     /// The task can be rejected, so its lines can have notes.
     takes_notes: bool,
     writing: Option<Writing>,
+    /// Those that are drawn.
+    pub(super) notes: Notes,
     about: Option<About>,
     next: Option<Next>,
     /// Answers to an earlier question are not shown.
@@ -191,6 +193,7 @@ impl Viewer {
             is_split: false,
             takes_notes: false,
             writing: None,
+            notes: Notes::default(),
             about: None,
             next: None,
             asked: 0,
@@ -378,6 +381,16 @@ impl Viewer {
         attempt.filter(|_| self.takes_notes && is_whole)
     }
 
+    /// Another window of the task can have written or sent some.
+    pub fn follow_notes(&mut self, cx: &mut Context<Self>) {
+        let notes = self
+            .notes_of()
+            .and_then(|of| Nook::read(cx).notes(&self.task, of));
+        if notes.map_or(!self.notes.is_empty(), |notes| *notes != self.notes) {
+            self.draw_patch(false, cx);
+        }
+    }
+
     fn take_patch(&mut self, patch: Patch, _: &mut Window, cx: &mut Context<Self>) {
         self.content = Content::Patch(Arc::new(patch));
         self.draw_patch(true, cx);
@@ -445,15 +458,14 @@ impl Viewer {
             _ => None,
         };
         let mut diff = Diff::new(Arc::clone(patch), self.is_split, place);
-        if let Some(attempt) = self.notes_of() {
+        let of = self.notes_of();
+        let notes = of.and_then(|of| Nook::read(cx).notes(&self.task, of));
+        let notes = notes.cloned().unwrap_or_default();
+        if of.is_some() {
             diff.takes_notes = true;
             let places = Diff::new(Arc::clone(patch), self.is_split, None);
             let writing = self.writing.as_ref().map(|it| (it.row, it.field.clone()));
-            let task = self.task.clone();
-            let notes = Nook::read(cx)
-                .notes(&task, attempt)
-                .cloned()
-                .unwrap_or_default();
+            let notes = notes.clone();
             let viewer = cx.entity().downgrade();
             diff.below = Box::new(move |row| {
                 let writes = writing.as_ref().filter(|(at, _)| *at == row);
@@ -484,6 +496,7 @@ impl Viewer {
             });
         }
         let marked = (!diff.marked.is_empty()).then_some(diff.marked.start);
+        self.notes = notes;
         if is_new {
             self.set_lines(Rc::new(diff), marked, cx);
         } else {
@@ -570,12 +583,16 @@ impl Viewer {
 
     /// Goes on with what is there already, and again and again while the log grows.
     fn read_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(Shown::Log { has_failed, .. }), Content::Log(log)) =
-            (&self.shown, &mut self.content)
+        let (
+            Some(Shown::Log {
+                has_failed, grows, ..
+            }),
+            Content::Log(log),
+        ) = (&self.shown, &mut self.content)
         else {
             return;
         };
-        let (marks, before) = (*has_failed, log.marks);
+        let (marks, before, grew) = (*has_failed, log.marks, *grows);
         // If it is on its way, that goes on with it.
         let Some(mut read) = log.read.take() else {
             return;
@@ -603,7 +620,8 @@ impl Viewer {
                     Some(Shown::Log { has_failed, .. }) if has_failed != marks => {
                         viewer.read_log(window, cx);
                     }
-                    // Once the step has ended, this was the last time.
+                    // The step has ended since, and can have written more before that.
+                    Some(Shown::Log { grows: false, .. }) if grew => viewer.read_log(window, cx),
                     Some(Shown::Log { grows: true, .. }) => {
                         viewer.grows = Some(cx.spawn_in(window, async move |viewer, cx| {
                             cx.background_executor().timer(GROWS).await;

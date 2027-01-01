@@ -8,9 +8,10 @@ use nook_app_model::TaskKey;
 use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
 
+use crate::appearance::Appearance;
 use crate::keys;
 use crate::nook::Nook;
-use crate::shell::{self, close};
+use crate::shell::{self, close, warn};
 use crate::ui::sheet::lift;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, words};
@@ -69,9 +70,16 @@ impl Menu {
                 "Pair a phone or another computer",
                 keys::ShowDevices,
             ),
-            Item::action("Find a card", "By its title", keys::Find),
             Item::action("Issues", "The open ones on GitHub", keys::ShowIssues),
             Item::action("Usage", "How much of your plans is used", keys::ShowUsage),
+            Item::new(
+                "Appearance",
+                Appearance::chosen(cx).name(),
+                move |window, cx| {
+                    let all = cx.new(|cx| Self::appearances(button, cx));
+                    shell::open_menu(all, window, cx);
+                },
+            ),
             Item::new(
                 "Everything you can do",
                 "Every action of this screen",
@@ -104,6 +112,28 @@ impl Menu {
             at: None,
             place,
             corner,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    /// The one that is chosen stands out.
+    fn appearances(place: Point<Pixels>, cx: &mut Context<Self>) -> Self {
+        let item = |appearance: Appearance| {
+            Item::new(appearance.name(), "", move |window, cx| {
+                if let Err(error) = appearance.choose(cx) {
+                    let says = format!("The next time the app looks as before: {error}.");
+                    warn(says, window, cx);
+                }
+            })
+        };
+        let chosen = Appearance::chosen(cx);
+        let mut all = Appearance::ALL.iter();
+        Self {
+            title: Some("Appearance".into()),
+            items: Appearance::ALL.map(item).into(),
+            at: all.position(|it| *it == chosen),
+            place,
+            corner: Anchor::BottomLeft,
             focus: cx.focus_handle(),
         }
     }

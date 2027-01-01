@@ -5,11 +5,14 @@ use gpui::{Context, Div, IntoElement, div, prelude::*, px};
 use nook_app_model::action::{Do, Step};
 use nook_app_model::review::{Lead, Reason};
 
-use super::{TaskWindow, decide, evidence::Shown};
+use super::{TaskWindow, decide, evidence::Shown, next_task_switch};
 use crate::nook::Nook;
 use crate::ui::button::{Button, button};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, mono, strong, words};
+
+/// Above a text that the person began when they saw another run.
+const OF_EARLIER_RUN: &str = "Written about an earlier run.";
 
 impl TaskWindow {
     fn button_of(&self, step: &Step, is_lead: bool, cx: &mut Context<Self>) -> Option<Button> {
@@ -108,10 +111,16 @@ impl TaskWindow {
                 .into_any_element()
         };
         let notes = (!notes.is_empty()).then(|| Self::notes_row(&notes, cx));
+        let is_old = can_reject && {
+            let of = self.attempt();
+            of.is_some_and(|now| Nook::read(cx).is_draft_old(&self.key, &now))
+        };
+        let old = is_old.then(|| words(OF_EARLIER_RUN, 12.5, theme.yellow).pb(px(6.)));
         empty
             .pt(px(8.))
             .pb(px(12.))
             .children(notes)
+            .children(old)
             .child(
                 div()
                     .flex()
@@ -130,7 +139,9 @@ impl TaskWindow {
                     .min_h(px(30.))
                     .pt(px(6.))
                     .children(small)
-                    .children(github),
+                    .children(github)
+                    .child(div().flex_1())
+                    .children(can_reject.then(|| next_task_switch(cx))),
             )
     }
 

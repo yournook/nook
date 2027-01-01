@@ -21,13 +21,16 @@ use super::issues;
 use super::menu::{Item, Menu};
 use super::sending::{Sending, Sends};
 use crate::keys;
-use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close_view, say, warn};
+use crate::nook::{Nook, ask, order, said};
+use crate::shell::{self, Shell, close_then, close_view, warn};
+use crate::told::Told;
 use crate::ui::button::button;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{mono, strong, words};
+
+const NOT_ADDED: &str = "The project is not added.";
 
 /// The sentence over the board while nothing of the project starts.
 #[must_use]
@@ -78,11 +81,14 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
 
 /// Lets agents and gates of the project start again.
 pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
-    ask(
+    order(
         move |machine| machine.start_project(&key),
-        |_, answer, window, cx| match answer {
-            Ok(()) => say("The project goes on.", window, cx),
-            Err(failure) => warn(said(&failure), window, cx),
+        |_, answer, window, cx| {
+            let told = match answer {
+                Ok(()) => Told::done("The project goes on."),
+                Err(failure) => Told::failed("The project does not go on.", &failure),
+            };
+            told.tell(window, cx);
         },
         window,
         cx,
@@ -122,10 +128,8 @@ impl StopProject {
         self.send(
             "The project is not stopped.",
             move |machine| machine.stop_project(&key, &why),
-            |dialog, _, window, cx| {
-                close_view(dialog, window, cx);
-                say("The project is stopped. What runs now goes on.", window, cx);
-            },
+            |_| Told::done("The project is stopped. What runs now goes on."),
+            |dialog, _, window, cx| close_view(dialog, window, cx),
             window,
             cx,
         );
@@ -183,7 +187,7 @@ pub fn add(window: &mut Window, cx: &mut App) {
     });
 }
 
-fn propose<V: 'static>(dir: PathBuf, window: &Window, cx: &Context<V>) {
+fn propose(dir: PathBuf, window: &Window, cx: &Context<Shell>) {
     let of = dir.clone();
     ask(
         move |machine| match machine.request(&Request::ProposeProject {
@@ -193,16 +197,28 @@ fn propose<V: 'static>(dir: PathBuf, window: &Window, cx: &Context<V>) {
             Response::ProjectProposed { file } => Ok(file),
             other => Err(unexpected(other).into()),
         },
-        move |_, answer, window, cx| match answer {
+        move |shell, answer, window, cx| match answer {
+            Ok(Some(_)) if !shell.is_board_in_front() => {
+                let why = "You went on to something else. Close it, and add the project again.";
+                Told::wrong(NOT_ADDED, why).tell(Some(window), cx);
+            }
             Ok(Some(file)) => {
                 let view = cx.new(|cx| NewProject::new(dir, file, cx));
                 shell::open(view, window, cx);
             }
-            Ok(None) => ask(
+            Ok(None) => order(
                 move |machine| add_project(machine, dir, None),
-                |_, answer, window, cx| match answer {
-                    Ok(added) => arrived(added, window, cx),
-                    Err(failure) => warn(said(&failure), window, cx),
+                |_, answer, mut window, cx| {
+                    let told = match &answer {
+                        Ok(added) => arrived(added),
+                        Err(failure) => Told::failed(NOT_ADDED, failure),
+                    };
+                    told.tell(window.as_deref_mut(), cx);
+                    if let (Ok(added), Some(window)) = (answer, window) {
+                        shell::with(window, cx, move |shell, window, cx| {
+                            show(added, shell, window, cx);
+                        });
+                    }
                 },
                 window,
                 cx,
@@ -225,28 +241,27 @@ fn add_project(
     }
 }
 
-fn arrived(added: AddedProject, window: &mut Window, cx: &mut App) {
+/// Unless the person looks at something else by now.
+fn show(added: AddedProject, shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>) {
+    if shell.is_board_in_front() {
+        shell.go_to(Scope::Project(added.project), window, cx);
+    }
+}
+
+fn arrived(added: &AddedProject) -> Told {
     let name = &added.project;
     let how = match added.how {
         HowAdded::New => format!("Added {name}."),
         HowAdded::Again => format!("Added {name} again, with its tasks."),
         HowAdded::Already => format!("{name} is here already."),
     };
-    let scope = Scope::Project(added.project);
-    shell::with(window, cx, move |shell, window, cx| {
-        shell.go_to(scope, window, cx);
-    });
-    match added.nook_toml {
+    match &added.nook_toml {
         Ok(NookToml::Created(path)) => {
             let path = one_line(&path.display().to_string());
-            say(format!("{how} Review {path} and commit it."), window, cx);
+            Told::done(format!("{how} Review {path} and commit it."))
         }
-        Ok(_) => say(how, window, cx),
-        Err(why) => warn(
-            format!("{how} But its nook.toml was not written: {why}."),
-            window,
-            cx,
-        ),
+        Ok(_) => Told::done(how),
+        Err(why) => Told::wrong(how, format!("But its nook.toml was not written: {why}.")),
     }
 }
 
@@ -278,11 +293,20 @@ impl NewProject {
         let dir = self.dir.clone();
         let draft = with_file.then(|| self.file.draft.clone());
         self.send(
-            "The project is not added.",
+            NOT_ADDED,
             move |machine| add_project(machine, dir, draft),
+            arrived,
             |dialog, added, window, cx| {
-                close_view(dialog, window, cx);
-                arrived(added, window, cx);
+                close_then(
+                    dialog,
+                    window,
+                    cx,
+                    move |was_in_front, shell, window, cx| {
+                        if was_in_front {
+                            show(added, shell, window, cx);
+                        }
+                    },
+                );
             },
             window,
             cx,

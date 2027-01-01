@@ -18,7 +18,7 @@ use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::sheet::{cross, sheet};
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong, words};
+use crate::ui::words::{line, mono, strong, words};
 
 pub fn open(scope: Scope, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| Closed {
@@ -131,7 +131,7 @@ impl Render for Closed {
                             .flex_1()
                             .min_w_0()
                             .pr(px(16.))
-                            .child(medium(card.title, 14., theme.ink).truncate())
+                            .child(words(card.title, 14., theme.ink).truncate())
                             .children(names_project.then(|| {
                                 line(project.label.clone(), 12.5, theme.muted).flex_none()
                             })),

@@ -121,7 +121,7 @@ fn a_late_answer_to_a_rejection_leaves_what_is_written_for_another_task(cx: &mut
     let fake = Fake::new();
     let (_shell, _files, cx) = window(&fake, cx);
     let view = open(cx);
-    fake.state().holds = Some("");
+    fake.state().holds = Some("decide");
     let write = |text: &'static str, cx: &mut VisualTestContext| {
         change(&view, cx, |view, _, cx| {
             view.field.update(cx, |field, cx| field.set_text(text, cx));
@@ -138,6 +138,7 @@ fn a_late_answer_to_a_rejection_leaves_what_is_written_for_another_task(cx: &mut
         view.go_to(key(2), window, cx);
     });
     assert_eq!(text(cx), "");
+    until(cx, |cx| is_read(&view, cx));
     write("wrong in 2", cx);
     change(&view, cx, |view, _, cx| {
         assert!(!view.is_rejected(cx));
@@ -294,4 +295,31 @@ fn a_log_is_read_again_only_until_its_step_has_ended(cx: &mut TestAppContext) {
     show(false, cx);
     until(cx, is_waiting);
     assert!(!goes_on(cx));
+}
+
+#[gpui::test]
+fn what_a_step_printed_last_is_read_also_if_it_ended_meanwhile(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let viewer = change(&view, cx, |view, _, _| view.viewer.clone());
+    let show = |grows: bool, cx: &mut VisualTestContext| {
+        let shown = Shown::Log {
+            step: "agent".to_owned(),
+            title: "Log of the agent".to_owned(),
+            has_failed: false,
+            grows,
+        };
+        cx.update(|window, cx| viewer.update(cx, |viewer, cx| viewer.show(shown, window, cx)));
+    };
+    (fake.state().log, fake.state().holds) = ("one\n", Some("log"));
+    show(true, cx);
+    until(cx, |_| fake.count("log") > 0);
+    fake.state().log = "one\ntwo\n";
+    show(false, cx);
+    fake.state().holds = None;
+    let count = |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.count);
+    // Both streams have the same lines, each under its name.
+    let fewest = 4;
+    until(cx, |cx| count(cx) >= fewest);
 }

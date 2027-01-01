@@ -4,10 +4,12 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext, WindowVisibility, point
 use nook_app_model::action::Do;
 
 use super::*;
-use crate::fake::{Fake, key, until, window};
+use crate::appearance::{self, Appearance};
+use crate::fake::{Fake, key, key_in, until, window};
 use crate::nook::NookEvent;
+use crate::screens::task::TaskWindow;
 
-const READ: Duration = Duration::from_secs(1);
+const READ: Duration = COMES_AGAIN;
 
 /// Opens the dialog for an approval, and sends it. The answer is held.
 fn approve(fake: &Fake, cx: &mut VisualTestContext) {
@@ -20,7 +22,8 @@ fn approve(fake: &Fake, cx: &mut VisualTestContext) {
     });
 }
 
-fn said(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> String {
+/// The sentence at the bottom.
+pub(crate) fn said(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> String {
     shell.read_with(cx, |shell, _| {
         { shell.said.as_ref() }.map_or_else(String::new, |said| said.text.to_string())
     })
@@ -83,16 +86,6 @@ fn a_click_beside_an_empty_dialog_closes_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn escape_closes_the_search(cx: &mut TestAppContext) {
-    let (shell, _files, cx) = window(&Fake::new(), cx);
-    let is_open = |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.find.is_some());
-    cx.simulate_keystrokes("/");
-    assert!(is_open(cx));
-    cx.simulate_keystrokes("x escape");
-    assert!(!is_open(cx));
-}
-
-#[gpui::test]
 fn no_time_is_looked_at_while_the_window_is_hidden(cx: &mut TestAppContext) {
     let (_shell, _files, cx) = window(&Fake::new(), cx);
     let ticks = std::rc::Rc::new(std::cell::Cell::new(0));
@@ -118,4 +111,180 @@ fn no_time_is_looked_at_while_the_window_is_hidden(cx: &mut TestAppContext) {
     assert_eq!(in_a_while(cx), 0);
     cx.simulate_visibility_change(WindowVisibility::Visible);
     assert_eq!(in_a_while(cx), 3);
+}
+
+fn press(cx: &mut VisualTestContext, keys: &str) {
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+fn has_board_the_keys(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| shell.read(cx).focus.is_focused(window))
+}
+
+#[gpui::test]
+fn a_new_task_takes_no_keys_from_the_dialog_in_front(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    press(cx, "cmd-n");
+    cx.simulate_input("first");
+    fake.state().holds = Some("run");
+    press(cx, "cmd-enter");
+    until(cx, |_| fake.count("run") > 0);
+    press(cx, "cmd-n");
+    cx.simulate_input("second");
+    let chosen = shell.read_with(cx, |shell, _| shell.chosen.clone());
+    fake.state().holds = None;
+    until(cx, |cx| said(&shell, cx).starts_with("Created task 7"));
+    assert_eq!(count(&shell, cx), 1);
+    assert!(!has_board_the_keys(&shell, cx));
+    // The letter goes into the text, and decides nothing.
+    press(cx, "a");
+    assert_eq!(count(&shell, cx), 1);
+    assert_eq!(shell.read_with(cx, |shell, _| shell.chosen.clone()), chosen);
+}
+
+#[gpui::test]
+fn a_late_question_takes_no_keys_from_the_dialog_in_front(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    fake.state().holds = Some("details");
+    press(cx, "r");
+    until(cx, |_| fake.count("details 2") > 0);
+    press(cx, "cmd-n");
+    let keys = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+    let before = keys(cx);
+    fake.state().holds = None;
+    let asks = shell.read_with(cx, |shell, _| shell.layers[0].focus.clone());
+    until(cx, |cx| {
+        shell.read_with(cx, |shell, _| shell.layers[0].keys != asks)
+    });
+    assert_eq!(keys(cx), before);
+    // Once the other one is closed, they go where the question wants them.
+    press(cx, "escape");
+    let wants = shell.read_with(cx, |shell, _| shell.layers[0].keys.clone());
+    assert_eq!(keys(cx), Some(wants));
+}
+
+#[gpui::test]
+fn keys_that_are_nowhere_go_to_what_is_in_front(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.refresh();
+    });
+    press(cx, "enter");
+    assert!(shell.read_with(cx, |shell, _| shell.front::<TaskWindow>().is_some()));
+}
+
+fn find_text(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> String {
+    shell.read_with(cx, |shell, cx| shell.find.read(cx).text().to_owned())
+}
+
+fn finds(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| shell.read(cx).find.focus_handle(cx).is_focused(window))
+}
+
+/// In the project `App`, in which the titles are `first` and `second`.
+fn with_titles<'a>(
+    fake: &Fake,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, tempfile::TempDir, &'a mut VisualTestContext) {
+    fake.state().titles = ["first", "second"];
+    window(fake, cx)
+}
+
+#[gpui::test]
+fn the_keys_of_the_search_open_it_and_give_the_keys_back(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = with_titles(&Fake::new(), cx);
+    for open in ["ctrl-f", "cmd-f", "/"] {
+        press(cx, open);
+        assert!(finds(&shell, cx), "{open}");
+        // It is empty, so once is enough.
+        press(cx, "escape");
+        assert!(has_board_the_keys(&shell, cx), "{open}");
+    }
+    let chosen = |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.chosen.clone());
+    for go in ["enter", "down"] {
+        assert_eq!(chosen(cx), Some(key(2)));
+        press(cx, "ctrl-f");
+        cx.simulate_input("FIR");
+        assert_eq!(chosen(cx), Some(key(1)));
+        press(cx, go);
+        assert!(has_board_the_keys(&shell, cx), "{go}");
+        let found = (chosen(cx), find_text(&shell, cx));
+        assert_eq!(found, (Some(key(1)), "FIR".to_owned()));
+        // First the words, and then the keys.
+        press(cx, "ctrl-f escape");
+        assert_eq!(find_text(&shell, cx), "");
+        assert!(finds(&shell, cx));
+        press(cx, "escape k");
+    }
+}
+
+#[gpui::test]
+fn ctrl_f_moves_in_a_text(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = with_titles(&Fake::new(), cx);
+    press(cx, "ctrl-f");
+    cx.simulate_input("ab");
+    press(cx, "home ctrl-f");
+    cx.simulate_input("x");
+    assert_eq!(find_text(&shell, cx), "axb");
+}
+
+#[gpui::test]
+fn what_is_found_stays_until_another_project_is_shown(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = with_titles(&Fake::new(), cx);
+    press(cx, "ctrl-f");
+    cx.simulate_input("first");
+    press(cx, "down enter");
+    until(cx, |cx| count(&shell, cx) == 1);
+    press(cx, "escape");
+    assert_eq!(
+        (count(&shell, cx), find_text(&shell, cx).as_str()),
+        (0, "first")
+    );
+    press(cx, "ctrl-j");
+    assert_eq!(find_text(&shell, cx), "");
+    let chosen = shell.read_with(cx, |shell, _| shell.chosen.clone());
+    assert_eq!(chosen, Some(key_in("web", 2)));
+}
+
+#[gpui::test]
+fn a_card_that_is_clicked_during_a_search_opens_and_has_the_keys(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = with_titles(&Fake::new(), cx);
+    press(cx, "ctrl-f");
+    cx.simulate_input("second");
+    cx.update(|window, cx| {
+        shell.update(cx, |shell, cx| shell.open_card(key(2), window, cx));
+    });
+    press(cx, "escape");
+    assert_eq!(count(&shell, cx), 0);
+    assert!(has_board_the_keys(&shell, cx));
+}
+
+#[gpui::test]
+fn the_appearance_that_was_chosen_is_kept_and_a_damaged_file_means_that_of_the_system(
+    cx: &mut TestAppContext,
+) {
+    let (shell, files, cx) = window(&Fake::new(), cx);
+    let is_dark = |cx: &mut VisualTestContext| cx.update(|_, cx| cx.theme().is_dark);
+    let start = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| appearance::start(files.path(), cx));
+        cx.update(|_, cx| Appearance::chosen(cx))
+    };
+    // There is no file, and the system of the tests is light.
+    assert_eq!((start(cx), is_dark(cx)), (Appearance::System, false));
+    // `Appearance`, and in it `Dark`.
+    press(cx, "space down down down down enter");
+    assert_eq!(count(&shell, cx), 1);
+    cx.executor().advance_clock(COMES_AGAIN);
+    press(cx, "down down enter");
+    assert_eq!(count(&shell, cx), 0);
+    assert!(is_dark(cx));
+    cx.update(|window, cx| appearance::follow(window.appearance(), cx));
+    assert!(is_dark(cx));
+    assert_eq!((start(cx), is_dark(cx)), (Appearance::Dark, true));
+    std::fs::write(files.path().join("appearance"), "da").unwrap();
+    assert_eq!((start(cx), is_dark(cx)), (Appearance::System, false));
 }

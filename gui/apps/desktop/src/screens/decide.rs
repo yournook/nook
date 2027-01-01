@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, SharedString, Window,
-    div, prelude::*, px,
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, SharedString,
+    WeakEntity, Window, div, prelude::*, px,
 };
 use nook_app_model::TaskKey;
 use nook_app_model::action::Do;
@@ -16,10 +16,11 @@ use nook_app_model::review::{Reason, Review};
 
 use super::sending::{Sending, Sends};
 use super::talk;
-use super::task::is_path;
+use super::task::{Asker, TaskWindow, Turn, is_path, next_task_switch};
 use crate::keys;
 use crate::nook::{Nook, Rejection, ask, order, said};
-use crate::shell::{self, close, close_view, say, warn};
+use crate::shell::{self, close, close_then, give_keys, warn};
+use crate::told::Told;
 use crate::ui::button::{button, switch};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::mark::dot;
@@ -29,15 +30,9 @@ use crate::ui::words::{line, medium, mono, strong, words};
 
 const GONE: &str = "The task is not there anymore.";
 
-/// Opens the dialog for `by`, or the conversation if there is one. The `details` are those that the
-/// person sees, if they see any.
-pub fn start(
-    key: &TaskKey,
-    by: Do,
-    details: Option<Arc<TaskDetails>>,
-    window: &mut Window,
-    cx: &mut App,
-) {
+/// Opens the dialog for `by`, or the conversation if there is one. `from` is the window of the task,
+/// if that asks.
+pub fn start(key: &TaskKey, by: Do, from: Option<Asker>, window: &mut Window, cx: &mut App) {
     let snapshot = Arc::clone(Nook::read(cx).snapshot());
     let Some(task) = snapshot.task(key) else {
         return;
@@ -49,18 +44,16 @@ pub fn start(
         return talk::open(key.clone(), window, cx);
     }
     let key = key.clone();
-    let view = cx.new(|cx| Asking::new(key, by, details, window, cx));
+    let view = cx.new(|cx| Asking::new(key, by, from, window, cx));
     shell::open_to_write(view, Asking::has_text, window, cx);
 }
 
-/// Rejects with what the person wrote beside the evidence, where they saw what it is about. `then`
-/// gets whether that is done, if the view is still there.
-pub fn reject<V: 'static>(
+/// Rejects with what the person wrote beside the evidence, where they saw what it is about.
+pub fn reject(
     sent: Rejection,
     details: Arc<TaskDetails>,
-    then: impl FnOnce(&mut V, &Rejection, bool, &mut Context<V>) + 'static,
     window: &mut Window,
-    cx: &mut Context<V>,
+    cx: &mut Context<TaskWindow>,
 ) {
     let nook = Nook::of(cx);
     let (key, reason) = (sent.task.clone(), sent.reason());
@@ -70,6 +63,7 @@ pub fn reject<V: 'static>(
     if !nook.update(cx, |nook, cx| nook.begin_rejection(&key, cx)) {
         return;
     }
+    let turn = Turn::of(cx.weak_entity(), &key, cx);
     order(
         move |machine| {
             let question = machine.question(&key, &task, &details, 0, Do::Reject)?;
@@ -79,17 +73,20 @@ pub fn reject<V: 'static>(
             };
             machine.perform(&key, &question, &given)
         },
-        move |view, answer, window, cx| {
+        move |_, answer, mut window, cx| {
             let is_done = answer.is_ok();
             nook.update(cx, |nook, cx| nook.end_rejection(&sent, is_done, cx));
-            match answer {
-                Ok(done) => say(done, window, cx),
-                Err(failure) => {
-                    let (task, why) = (sent.task.task, said(&failure));
-                    warn(format!("Task {task} is not rejected. {why}"), window, cx);
-                }
+            let told = match answer {
+                Ok(done) => Told::done(done),
+                Err(failure) => Told::failed(
+                    format!("Task {} is not rejected.", sent.task.task),
+                    &failure,
+                ),
+            };
+            told.tell(window.as_deref_mut(), cx);
+            if let Some(window) = window.filter(|_| is_done) {
+                turn.end(window, cx);
             }
-            let _ = view.update(cx, |view, cx| then(view, &sent, is_done, cx));
         },
         window,
         cx,
@@ -123,9 +120,11 @@ struct Asked {
     field: Option<Entity<Field>>,
 }
 
-struct Asking {
-    key: TaskKey,
-    by: Do,
+pub(super) struct Asking {
+    pub(super) key: TaskKey,
+    pub(super) by: Do,
+    /// The window of the task, if that asks and the person is done with the task then.
+    pub(super) from: Option<WeakEntity<TaskWindow>>,
     title: SharedString,
     focus: FocusHandle,
     cancel: FocusHandle,
@@ -133,7 +132,7 @@ struct Asking {
     asked: Option<Asked>,
     /// What an approval is about, and whether it was looked at.
     reasons: Vec<(Reason, bool)>,
-    sending: Sending,
+    pub(super) sending: Sending,
 }
 
 impl Sends for Asking {
@@ -146,10 +145,11 @@ impl Asking {
     fn new(
         key: TaskKey,
         by: Do,
-        details: Option<Arc<TaskDetails>>,
+        from: Option<Asker>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let (from, details) = from.map_or((None, None), |it| (Some(it.window), it.details));
         let task = Nook::read(cx).snapshot().task(&key).cloned();
         let title = task
             .as_ref()
@@ -157,6 +157,7 @@ impl Asking {
         let mut asking = Self {
             key: key.clone(),
             by,
+            from: from.filter(|_| by.ends_turn()),
             title: title.into(),
             focus: cx.focus_handle(),
             cancel: cx.focus_handle(),
@@ -254,10 +255,13 @@ impl Asking {
             field
         });
         // What cannot be taken back is not what enter does at first.
-        if self.by == Do::Merge || question.is_harsh() {
-            window.focus(&self.cancel, cx);
-        } else if let Some(field) = &field {
-            window.focus(&field.focus_handle(cx), cx);
+        let keys = if self.by == Do::Merge || question.is_harsh() {
+            Some(self.cancel.clone())
+        } else {
+            field.as_ref().map(|field| field.focus_handle(cx))
+        };
+        if let Some(keys) = keys {
+            give_keys(&cx.weak_entity(), keys, window, cx);
         }
         let chosen = question
             .choices
@@ -316,17 +320,20 @@ impl Asking {
         };
         let (key, by) = (self.key.clone(), self.by);
         let to = key.clone();
+        let turn = { self.from.clone() }.map(|from| Turn::of(from, &key, cx));
         self.send(
             format!("Not done: {}.", question.title.trim_end_matches('?')),
             move |machine| machine.perform(&key, &question, &given),
-            move |asking, done, window, cx| {
-                let is_there = asking.upgrade().is_some();
-                close_view(asking, window, cx);
-                if by == Do::Talk && is_there {
-                    talk::open(to, window, cx);
-                } else {
-                    say(done, window, cx);
-                }
+            |done| Told::done(done),
+            move |asking, _, window, cx| {
+                close_then(asking, window, cx, move |was_in_front, _, window, cx| {
+                    if by == Do::Talk && was_in_front {
+                        talk::open(to, window, cx);
+                    }
+                    if let Some(turn) = turn {
+                        turn.end(window, cx);
+                    }
+                });
             },
             window,
             cx,
@@ -391,7 +398,7 @@ impl Render for Asking {
         self.sending.draw(cx);
         let question = &asked.question;
         let mut dialog = Dialog::new(question.title.clone())
-            .child(strong(self.title.clone(), 14., theme.ink).line_clamp(2));
+            .child(words(self.title.clone(), 14., theme.ink).line_clamp(2));
         if !self.reasons.is_empty() {
             dialog = dialog.child(self.reasons(cx));
         }
@@ -489,6 +496,7 @@ impl Render for Asking {
             .on_click(cx.listener(|asking, _, window, cx| {
                 asking.perform(window, cx);
             }));
+        dialog.left = { self.from.is_some() }.then(|| next_task_switch(cx).into_any_element());
         dialog.buttons = vec![cancel().focus(&self.cancel), does];
         div()
             .track_focus(&self.focus)

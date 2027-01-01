@@ -187,10 +187,8 @@ no answer after {seconds} seconds
 nook needs Git, so run `git init` there first
 {path} is a bare repository
 register a repository that has a worktree
-the lead of this project does not run
 `nook lead` starts it
 the lead cannot start: {reason}
-there is no [[agent]] in nook.toml or ~/.nook/nook.toml
 there is a group {name} already
 a group needs at least one project
 this group was removed meanwhile
@@ -200,3 +198,19 @@ the user resumed the task
 the user gave more time: {gates}
 the user asked for the new changes of the tasks that it needs
 a slot is free, so it starts in a moment
+this lead does not run
+`nook {command}` gives up its conversation, so that a new one can begin
+it can work in no project of the group
+its clone {path} is not there
+the path of its clone {path} is not UTF-8
+there is no [[agent]] in {files}
+nothing was changed, because the group {name} would be gone and, as far as nook can tell, its lead does something
+go to it with `nook lead --group={group}`, or end its conversation with `nook lead clear --group={group}`
+the project was not removed, because, as far as nook can tell, its lead does something
+go to it with `nook lead`, or end its conversation with `nook lead clear`
+the project was not removed, because {reason}
+{path} is not a directory, so nook does not touch it
+{path} is not a file, so nook does not touch it
+move it away
+could not read {path}, which says what nook has to know of the lead
+repair or delete it

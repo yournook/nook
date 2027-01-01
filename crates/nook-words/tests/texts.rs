@@ -349,6 +349,7 @@ fn the_daemon_says_each_of_its_sentences() {
         "run/judgment/test_weakened.rs",
         "run/judgment/tests_not_compared.rs",
         "repository/branch.rs",
+        "run/lead/group.rs",
     ];
     let mut put_together = put_together
         .map(|file| {
@@ -384,7 +385,8 @@ fn in_one_line(code: &str) -> String {
 }
 
 /// What some sentences are put together from.
-const PUT_IN: [(&str, &[&str]); 6] = [
+const PUT_IN: [(&str, &[&str]); 7] = [
+    ("{what}", &["a directory", "a file"]),
     ("{action}", &["approved", "pushed"]),
     ("{ignored}", &["ignored", "skipped"]),
     ("{which}", &["a", "another"]),

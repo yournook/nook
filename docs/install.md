@@ -1,8 +1,5 @@
 # Install nook
 
-> [!NOTE]
-> There is no release yet. For now, [build nook yourself](develop-nook-with-nook.md#before-the-first-task).
-
 ```sh
 curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh | sh
 ```

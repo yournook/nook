@@ -83,9 +83,7 @@ If something is wrong, delete the draft and the tag, fix the problem on `main`, 
 
 ## Publish
 
-1. Publish the draft on GitHub as the latest release. From then on, [the command to install nook](install.md) and `nook self update` download it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
-2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are already filled in from the files of the release. After that, `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
-3. After the first release, remove the note at the top of [Install nook](install.md), and the one in the [README](../README.md).
+Publish the draft on GitHub as the latest release. From then on, [the command to install nook](install.md) and `nook self update` download it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
 
 ## When a new license appears
 

@@ -8,8 +8,7 @@ nook gives a coding agent a task, commits what it changed, and runs your own che
 
 nook is built as a modern cottage industry: one person and a few AI agents, building with care. It is not a software factory.
 
-> [!NOTE]
-> nook is in beta, and the first release, `0.1.0`, is not out yet. Until then, [build nook yourself](docs/develop-nook-with-nook.md#before-the-first-task).
+nook is in [beta](#what-beta-means).
 
 ## What it does
 

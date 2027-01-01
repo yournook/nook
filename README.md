@@ -27,7 +27,7 @@ nook                                              # opens the board in your term
 3. **You are asked only when it matters.** If a check fails, you see its output and can let the agent fix it. Even if every check passes, nook can hold a task back until you approve or reject it, for example because it changed a file that your `nook.toml` protects, or weakened a test. The board says why.
 4. **What passed becomes a pull request, without asking you first.** nook pushes the branch and opens the pull request, which contains what you asked the agent. Then it follows the checks and reviews there. It never merges on its own. To open pull requests yourself, set [`auto = false`](docs/terminal-ui/pull-requests.md).
 
-nook runs on your machine and keeps the record of each task there. Your agent talks to its provider as it always does.
+nook runs on your machine and keeps the record of each task there. Your agent talks to its provider as it always does. Once a day at most, nook asks GitHub for its newest version, which you can [turn off](docs/install.md#learn-about-a-new-version).
 
 nook is not a sandbox: the agent and the checks run as your user. [The security model](docs/security-model.md) says what nook protects, and what it doesn't.
 

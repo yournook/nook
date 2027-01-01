@@ -1,0 +1,38 @@
+# Apart from the workspace in the root, so that work on `crates/` does not build what only the
+# graphical interface needs.
+[workspace]
+resolver = "3"
+members = ["crates/model", "crates/link", "crates/ffi", "apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/yournook/nook"
+
+[workspace.dependencies]
+nook-client = { path = "../crates/nook-client" }
+nook-protocol = { path = "../crates/nook-protocol" }
+nook-app-model = { path = "crates/model" }
+nook-app-link = { path = "crates/link" }
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "debuginfo"
+lto = "thin"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"

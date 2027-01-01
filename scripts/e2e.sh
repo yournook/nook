@@ -396,10 +396,11 @@ stty rows 40 cols 140
 . "$HOME/in-screen"
 EOF
     # The `script` of macOS takes its input from a pipe, but not from one with a name.
+    # A key that comes after the program has ended breaks the pipe, and that is no fault of the program.
     if [[ "$(uname)" = Darwin ]]; then
-        cat "$HOME/keys" | script -q /dev/null sh "$HOME/screen.sh" >"$screen_file" &
+        { cat "$HOME/keys" || true; } | script -q /dev/null sh "$HOME/screen.sh" >"$screen_file" &
     else
-        cat "$HOME/keys" | script -q -e -c "sh '$HOME/screen.sh'" /dev/null >"$screen_file" &
+        { cat "$HOME/keys" || true; } | script -q -e -c "sh '$HOME/screen.sh'" /dev/null >"$screen_file" &
     fi
     screen=$!
     exec 8>"$HOME/keys"

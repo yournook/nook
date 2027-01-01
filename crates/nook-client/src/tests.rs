@@ -14,6 +14,7 @@ fn half_a_line_is_a_lost_connection_and_not_an_answer() {
             let mut connection = Connection {
                 reader: BufReader::new(client),
                 host,
+                is_carried: false,
                 protocol: 0,
                 version: String::new(),
             };
@@ -48,8 +49,8 @@ fn a_request_without_an_answer_says_whether_the_daemon_or_the_connection_is_gone
             "could not talk to the daemon".to_owned(),
         ),
     ] {
-        assert_eq!(no_answer(None, &kind.into()), here);
-        assert_eq!(no_answer(Some(&build), &kind.into()), there);
+        assert_eq!(no_answer(None, false, &kind.into()), here);
+        assert_eq!(no_answer(Some(&build), false, &kind.into()), there);
     }
 }
 
@@ -72,6 +73,7 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
         let connection = Connection {
             reader: BufReader::new(client),
             host,
+            is_carried: false,
             protocol: 0,
             version: String::new(),
         };
@@ -162,4 +164,98 @@ fn a_handshake_waits_only_for_its_limit() {
     let error = handshake(client, Duration::from_millis(1)).unwrap_err();
 
     assert_eq!(error.to_string(), "the handshake with the daemon failed");
+}
+
+/// A daemon that gives these answers, one for each line, and closes after them. After a welcome,
+/// it closes when this returns. Also what it was asked.
+fn attempt_at(answers: Vec<Response>) -> (anyhow::Result<Attempt>, Vec<Request>) {
+    let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
+    let is_welcome = matches!(answers.last(), Some(Response::Welcome { .. }));
+    let _open = is_welcome.then(|| daemon.try_clone().unwrap());
+    let daemon = std::thread::spawn(move || {
+        let mut lines = BufReader::new(daemon.try_clone().unwrap());
+        let mut asked = Vec::new();
+        for answer in answers {
+            let mut line = String::new();
+            if lines.read_line(&mut line).unwrap() == 0 {
+                break;
+            }
+            asked.push(serde_json::from_str(&line).unwrap());
+            let mut answer = serde_json::to_vec(&answer).unwrap();
+            answer.push(b'\n');
+            daemon.write_all(&answer).unwrap();
+        }
+        asked
+    });
+    let attempt = attempt_over(client, START_TIMEOUT);
+    (attempt, daemon.join().unwrap())
+}
+
+/// What a daemon with no active task answers, which stops after it if the client is newer.
+fn mismatch(daemon_protocol: u32, client_protocol: u32) -> Response {
+    let code = ErrorCode::VersionMismatch {
+        daemon_protocol,
+        client_protocol,
+        active_tasks: 0,
+    };
+    Response::error(code, "another version")
+}
+
+const FIRST: Request = Request::Hello { protocol: 0 };
+
+#[test]
+fn no_daemon_of_another_version_learns_of_a_newer_client() {
+    for version in [1, PROTOCOL_VERSION - 1, PROTOCOL_VERSION + 1] {
+        let answer = mismatch(version, 0);
+        assert!(!answer.stops_the_daemon());
+        // It would also answer a second hello, which must not come.
+        let (attempt, asked) = attempt_at(vec![answer, mismatch(version, PROTOCOL_VERSION)]);
+        let Ok(Attempt::OtherVersion {
+            daemon_protocol,
+            active_tasks: 0,
+        }) = attempt
+        else {
+            panic!("{attempt:?}");
+        };
+        assert_eq!(daemon_protocol, version);
+        assert_eq!(asked, [FIRST]);
+    }
+}
+
+#[test]
+fn a_daemon_of_the_same_version_gets_the_real_hello_after_the_first() {
+    let welcome = Response::Welcome {
+        protocol: PROTOCOL_VERSION,
+        version: "0.1.0".to_owned(),
+    };
+    let (attempt, asked) = attempt_at(vec![mismatch(PROTOCOL_VERSION, 0), welcome]);
+    let Ok(Attempt::Ready(mut connection)) = attempt else {
+        panic!("{attempt:?}");
+    };
+    // The network can have broken, so nobody can say that the daemon stopped.
+    let error = connection.request(&Request::Ping).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the connection ended before the answer came; check what was done, and try again"
+    );
+    let real = Request::Hello {
+        protocol: PROTOCOL_VERSION,
+    };
+    assert_eq!(asked, [FIRST, real]);
+}
+
+#[test]
+fn a_daemon_that_hangs_up_in_either_hello_is_stopping() {
+    for answers in [vec![], vec![mismatch(PROTOCOL_VERSION, 0)]] {
+        let (attempt, _) = attempt_at(answers);
+        assert!(matches!(attempt, Ok(Attempt::Stopping)), "{attempt:?}");
+    }
+}
+
+#[test]
+fn a_daemon_that_answers_the_first_hello_with_something_else_gets_no_second() {
+    let (attempt, asked) = attempt_at(vec![Response::Pong, Response::Pong]);
+    let error = attempt.unwrap_err().to_string();
+    assert_eq!(error, "the daemon answered the handshake with Pong");
+    assert_eq!(asked, [FIRST]);
 }

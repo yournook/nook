@@ -1,0 +1,417 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000009 /* Nook.swift */ = {isa = PBXBuildFile; fileRef = A00000000000000000000007 /* Nook.swift */; };
+		A0000000000000000000000A /* libnook_app_ffi.a */ = {isa = PBXBuildFile; fileRef = A00000000000000000000008 /* libnook_app_ffi.a */; };
+		A0000000000000000000001B /* JetBrainsMono-Bold.ttf */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001A /* JetBrainsMono-Bold.ttf */; };
+		A0000000000000000000001D /* JetBrainsMono-Medium.ttf */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001C /* JetBrainsMono-Medium.ttf */; };
+		A0000000000000000000001F /* JetBrainsMono-Regular.ttf */ = {isa = PBXBuildFile; fileRef = A0000000000000000000001E /* JetBrainsMono-Regular.ttf */; };
+		A00000000000000000000021 /* LINESeedJP-Bold.ttf */ = {isa = PBXBuildFile; fileRef = A00000000000000000000020 /* LINESeedJP-Bold.ttf */; };
+		A00000000000000000000023 /* LINESeedJP-Regular.ttf */ = {isa = PBXBuildFile; fileRef = A00000000000000000000022 /* LINESeedJP-Regular.ttf */; };
+		A00000000000000000000025 /* MomoTrustSans-Bold.ttf */ = {isa = PBXBuildFile; fileRef = A00000000000000000000024 /* MomoTrustSans-Bold.ttf */; };
+		A00000000000000000000027 /* MomoTrustSans-Medium.ttf */ = {isa = PBXBuildFile; fileRef = A00000000000000000000026 /* MomoTrustSans-Medium.ttf */; };
+		A00000000000000000000029 /* MomoTrustSans-Regular.ttf */ = {isa = PBXBuildFile; fileRef = A00000000000000000000028 /* MomoTrustSans-Regular.ttf */; };
+		A0000000000000000000002B /* MomoTrustSans-SemiBold.ttf */ = {isa = PBXBuildFile; fileRef = A0000000000000000000002A /* MomoTrustSans-SemiBold.ttf */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B0000000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000002;
+			remoteInfo = Nook;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		B0000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000002 /* Nook */;
+			targetProxy = B0000000000000000000000B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000005 /* Nook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Nook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000007 /* Nook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Nook.swift; path = Build/Nook.swift; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000008 /* libnook_app_ffi.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libnook_app_ffi.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0000000000000000000000B /* Nook.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Nook.xcconfig; sourceTree = "<group>"; };
+		A0000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A00000000000000000000019 /* build-rust.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "build-rust.sh"; sourceTree = "<group>"; };
+		A0000000000000000000001A /* JetBrainsMono-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Bold.ttf"; sourceTree = "<group>"; };
+		A0000000000000000000001C /* JetBrainsMono-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Medium.ttf"; sourceTree = "<group>"; };
+		A0000000000000000000001E /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+		A00000000000000000000020 /* LINESeedJP-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "LINESeedJP-Bold.ttf"; sourceTree = "<group>"; };
+		A00000000000000000000022 /* LINESeedJP-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "LINESeedJP-Regular.ttf"; sourceTree = "<group>"; };
+		A00000000000000000000024 /* MomoTrustSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MomoTrustSans-Bold.ttf"; sourceTree = "<group>"; };
+		A00000000000000000000026 /* MomoTrustSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MomoTrustSans-Medium.ttf"; sourceTree = "<group>"; };
+		A00000000000000000000028 /* MomoTrustSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MomoTrustSans-Regular.ttf"; sourceTree = "<group>"; };
+		A0000000000000000000002A /* MomoTrustSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MomoTrustSans-SemiBold.ttf"; sourceTree = "<group>"; };
+		B00000000000000000000001 /* NookUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NookUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000006 /* Nook */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Nook;
+			sourceTree = "<group>";
+		};
+		B00000000000000000000002 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A0000000000000000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0000000000000000000000A /* libnook_app_ffi.a */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000003 /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000006 /* Nook */,
+				B00000000000000000000002 /* UITests */,
+				A00000000000000000000007 /* Nook.swift */,
+				A00000000000000000000017 /* Fonts */,
+				A0000000000000000000000C /* Info.plist */,
+				A0000000000000000000000B /* Nook.xcconfig */,
+				A00000000000000000000019 /* build-rust.sh */,
+				A00000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000005 /* Nook.app */,
+				B00000000000000000000001 /* NookUITests.xctest */,
+				A00000000000000000000008 /* libnook_app_ffi.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000017 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				A0000000000000000000001A /* JetBrainsMono-Bold.ttf */,
+				A0000000000000000000001C /* JetBrainsMono-Medium.ttf */,
+				A0000000000000000000001E /* JetBrainsMono-Regular.ttf */,
+				A00000000000000000000020 /* LINESeedJP-Bold.ttf */,
+				A00000000000000000000022 /* LINESeedJP-Regular.ttf */,
+				A00000000000000000000024 /* MomoTrustSans-Bold.ttf */,
+				A00000000000000000000026 /* MomoTrustSans-Medium.ttf */,
+				A00000000000000000000028 /* MomoTrustSans-Regular.ttf */,
+				A0000000000000000000002A /* MomoTrustSans-SemiBold.ttf */,
+			);
+			name = Fonts;
+			path = ../desktop/assets/fonts;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000002 /* Nook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000016 /* Build configuration list for PBXNativeTarget "Nook" */;
+			buildPhases = (
+				A00000000000000000000010 /* Build the Rust side */,
+				A0000000000000000000000D /* Sources */,
+				A0000000000000000000000E /* Frameworks */,
+				A0000000000000000000000F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000006 /* Nook */,
+			);
+			name = Nook;
+			productName = Nook;
+			productReference = A00000000000000000000005 /* Nook.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B00000000000000000000003 /* NookUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000007 /* Build configuration list for PBXNativeTarget "NookUITests" */;
+			buildPhases = (
+				B00000000000000000000004 /* Sources */,
+				B00000000000000000000005 /* Frameworks */,
+				B00000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B0000000000000000000000A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B00000000000000000000002 /* UITests */,
+			);
+			name = NookUITests;
+			productName = NookUITests;
+			productReference = B00000000000000000000001 /* NookUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					B00000000000000000000003 = {
+						TestTargetID = A00000000000000000000002;
+					};
+				};
+			};
+			buildConfigurationList = A00000000000000000000015 /* Build configuration list for PBXProject "Nook" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000003;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000002 /* Nook */,
+				B00000000000000000000003 /* NookUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A0000000000000000000000F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A0000000000000000000001B /* JetBrainsMono-Bold.ttf */,
+				A0000000000000000000001D /* JetBrainsMono-Medium.ttf */,
+				A0000000000000000000001F /* JetBrainsMono-Regular.ttf */,
+				A00000000000000000000021 /* LINESeedJP-Bold.ttf */,
+				A00000000000000000000023 /* LINESeedJP-Regular.ttf */,
+				A00000000000000000000025 /* MomoTrustSans-Bold.ttf */,
+				A00000000000000000000027 /* MomoTrustSans-Medium.ttf */,
+				A00000000000000000000029 /* MomoTrustSans-Regular.ttf */,
+				A0000000000000000000002B /* MomoTrustSans-SemiBold.ttf */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A00000000000000000000010 /* Build the Rust side */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Build the Rust side";
+			outputPaths = (
+				"$(SRCROOT)/Build/Nook.swift",
+				"$(SRCROOT)/Build/include/nook_app_ffiFFI.h",
+				"$(SRCROOT)/Build/include/module.modulemap",
+				"$(BUILT_PRODUCTS_DIR)/libnook_app_ffi.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec \"$SRCROOT/build-rust.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A0000000000000000000000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000009 /* Nook.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A00000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A00000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000000B /* Nook.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LIBRARY_SEARCH_PATHS = "$(BUILT_PRODUCTS_DIR)";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Build/include";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A00000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A0000000000000000000000B /* Nook.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LIBRARY_SEARCH_PATHS = "$(BUILT_PRODUCTS_DIR)";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Build/include";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B00000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.yournook.nook.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Nook;
+			};
+			name = Debug;
+		};
+		B00000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.yournook.nook.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Nook;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000015 /* Build configuration list for PBXProject "Nook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000011 /* Debug */,
+				A00000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000016 /* Build configuration list for PBXNativeTarget "Nook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000013 /* Debug */,
+				A00000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000007 /* Build configuration list for PBXNativeTarget "NookUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B00000000000000000000008 /* Debug */,
+				B00000000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}

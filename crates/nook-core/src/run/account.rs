@@ -672,9 +672,7 @@ impl Accounts {
 
     pub(crate) fn programs(&self, kind: Kind) -> Result<impl Iterator<Item = Program>, Error> {
         self.first_agents(kind, move |agent| {
-            // Until the first release, an agent without a kind counts too.
-            let says_so = agent.kind.is_some() || kind == Kind::of_template();
-            says_so && !is_in_worktree(&agent.command)
+            agent.kind.is_some() && !is_in_worktree(&agent.command)
         })
     }
 

@@ -27,7 +27,7 @@ command = "claude"
 | `opencode` | [OpenCode 2](#opencode) | Refuses forbidden commands and changes, and keeps what the agent did, as for Claude Code. It has no sandbox. Not tried with a real model yet. |
 
 - **Without a kind, any command works.** nook starts it with your `args`, and its exit code says how it ended. If nook doesn't know a kind, you get an error that lists the known ones.
-- **nook doesn't guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add. Until the first release, the usage of `claude` is shown without the kind too.
+- **nook doesn't guess the kind,** because a program of your own can have the same name. If an agent without a kind runs `claude`, `codex`, or `opencode`, `nook init` and `nook status` say what to add.
 - **nook never gives an agent more permissions** than your `args` do, and never changes your own settings of the agent. What it adds goes into the arguments, the environment, or files under `~/.nook/`.
 - **You see what nook added.** The details of a task and `nook status <id>` list the arguments, and the names of the variables. The first line says whether there is a sandbox, which hosts it reaches, and which directories it opens. The Git options that [keep every agent from pushing](#forbidden-commands) are not in the list. What nook adds depends on the kind:
   - For Claude Code, it is `--settings` with a hook for this run, and with the sandbox. It is also `--session-id` or `--resume` with the ID of the conversation, unless your `args` decide about the conversation. If your `args` have `--settings` too, nook combines both.

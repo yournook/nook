@@ -112,7 +112,7 @@ Every question starts the agent for a moment. That is why [an account](accounts.
 
 The question runs in the data directory of nook, outside your repositories, and takes no slot. nook doesn't read your login. It uses the command and the `[env]` of the first agent of [each kind](agents.md#the-kind-of-an-agent), whatever the agent is called.
 
-- **Claude Code** is asked with `claude -p /usage`. That calls no model, costs nothing, and leaves no session behind. It runs without your hooks, plugins, and MCP servers. Until the first release, an agent without a `kind` counts too if its command is `claude` or an absolute path that ends in `/claude`. You get numbers only with a login that has a plan, not with an API key.
+- **Claude Code** is asked with `claude -p /usage`. That calls no model, costs nothing, and leaves no session behind. It runs without your hooks, plugins, and MCP servers. It is asked only for an agent with `kind = "claude-code"`. You get numbers only with a login that has a plan, not with an API key.
 - **Codex** is asked with `codex app-server`, only for an agent with `kind = "codex"`. The question names no conversation, so it changes none. You get numbers only with a login with ChatGPT.
 
 ### What is not known about Codex

@@ -26,13 +26,14 @@ struct ComputerView: View {
             } else {
                 PhoneBoard(computer: computer, extra: $extra)
                     .fullScreenCover(item: $computer.task) { task in
-                        // It covers the board and what that says.
                         TaskPage(computer: computer, task: task).id(task.id)
-                            .toast(of: computer, above: 130)
                     }
             }
         }
-        .toast(of: computer, above: 20)
+        .overlay(alignment: .bottom) {
+            // An open task says it itself, where it is not over the buttons.
+            if computer.task == nil { Toast(computer: computer) }
+        }
         .sheet(item: $extra) { extra in
             switch extra {
             case .places: PlacesView(computer: computer)
@@ -79,12 +80,32 @@ struct ComputerView: View {
     }
 }
 
-private extension View {
-    /// What was said about the last action, for a moment. It leaves the buttons free, which are at
-    /// the top and, in a task, at the bottom.
-    func toast(of computer: OpenComputer, above: CGFloat) -> some View {
-        overlay(alignment: .bottom) {
-            if let text = computer.toast {
+/// What was said about the last action, for a moment. It takes a tap, so it is never over the
+/// buttons of a task.
+struct Toast: View {
+    let computer: OpenComputer
+
+    var body: some View {
+        Group {
+            if let text = computer.failure {
+                HStack(alignment: .top, spacing: 8) {
+                    Text(text)
+                        .face(.medium, 15)
+                        .foregroundStyle(Palette.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
+                    SquareButton(symbol: "xmark", label: "Close") { computer.failure = nil }
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+                .padding(.vertical, 4)
+                .frame(maxWidth: 440)
+                .background(Palette.surface, in: .rect(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.line) }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+                .onAppear { AccessibilityNotification.Announcement(text).post() }
+            } else if let text = computer.toast {
                 Text(text)
                     .face(.medium, 15)
                     .foregroundStyle(Palette.onInk)
@@ -94,7 +115,7 @@ private extension View {
                     .padding(.vertical, 12)
                     .background(Palette.ink, in: .rect(cornerRadius: 10))
                     .padding(.horizontal, 16)
-                    .padding(.bottom, above)
+                    .padding(.bottom, 16)
                     .onTapGesture { computer.toast = nil }
                     .task(id: text) {
                         AccessibilityNotification.Announcement(text).post()
@@ -118,6 +139,7 @@ struct MoreMenu: View {
             }
             Button("Closed tasks", systemImage: "archivebox") { extra = .closed }
             Button("Computers", systemImage: "desktopcomputer") { extra = .computers }
+            AppearancePicker().pickerStyle(.menu)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))

@@ -12,13 +12,20 @@ final class OpenComputer {
     var task: TaskModel?
     /// What to say for a moment.
     var toast: String?
+    /// What failed while the person was somewhere else. It stays until the person has read it.
+    var failure: String?
+    /// What is written for a new task.
+    var newText: String { didSet { core.keepNewTaskText(text: newText) } }
 
     private let placeKey: String
+    private let onFailure: @MainActor (OpenComputer, String) -> Void
 
     init(
         _ known: KnownComputer, key: Data, folder: URL,
-        onRecord: @escaping @MainActor (String, String) -> Void
+        onRecord: @escaping @MainActor (String, String) -> Void,
+        onFailure: @escaping @MainActor (OpenComputer, String) -> Void
     ) throws {
+        self.onFailure = onFailure
         id = known.id
         placeKey = "place.\(known.id)"
         let bridge = Bridge()
@@ -28,6 +35,7 @@ final class OpenComputer {
         core.setUtcOffset(seconds: Int32(TimeZone.current.secondsFromGMT()))
         board = core.board(place: Place(kept: UserDefaults.standard.string(forKey: placeKey)))
         rights = core.rights()
+        newText = core.newTaskText()
         bridge.onChange = { [weak self] in
             Task { @MainActor in self?.refresh() }
         }
@@ -39,16 +47,22 @@ final class OpenComputer {
 
     /// Everything here is known already, so this does not wait for the computer.
     func refresh() {
-        let isFirst = board.isConnecting
-        board = core.board(place: board.place)
-        rights = core.rights()
+        let (isFirst, wasLost) = (board.isConnecting, board.notice != nil)
+        let (newBoard, newRights) = (core.board(place: board.place), core.rights())
+        if newBoard != board { board = newBoard }
+        if newRights != rights { rights = newRights }
         // With only one project, a list of all of them says nothing more.
         let projects = board.places.filter { if case .project = $0.place { true } else { false } }
         if isFirst, !board.isConnecting, projects.count == 1, board.place == .all {
             show(projects[0].place)
         }
+        if wasLost, board.notice == nil { task?.connectionIsBack() }
         task?.refresh()
     }
+
+    func failed(_ task: TaskModel, _ says: String) { failed("Task \(task.number): \(says)") }
+
+    func failed(_ says: String) { onFailure(self, says) }
 
     func show(_ place: Place) {
         board = core.board(place: place)

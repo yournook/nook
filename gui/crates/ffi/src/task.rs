@@ -371,7 +371,7 @@ impl TaskScreen {
         notes.write(path, (side.into(), line), text);
         let set = kept.set_notes(&self.key, attempt.run, notes);
         set.map_err(|error| Problem::new(format!("The note could not be kept: {error}.")))?;
-        kept.set_text(self.about_note(attempt.run, path, side, line), "", "");
+        kept.sent_text(&self.about_note(attempt.run, path, side, line), text);
         Ok(())
     }
 
@@ -392,7 +392,7 @@ impl TaskScreen {
         text: &str,
     ) {
         let about = self.about_note(run, path, side, line);
-        self.computer.kept().set_text(about, before, text);
+        self.computer.kept().set_text(about, None, before, text);
     }
 }
 
@@ -573,12 +573,14 @@ fn note_views(notes: &Notes) -> Vec<NoteView> {
 #[cfg(test)]
 mod tests {
     use nook_app_link::{ComputerRecord, PrivateKey, Rights};
+    use nook_app_model::action::Do;
     use nook_protocol::protocol::Response;
     use nook_protocol::protocol::samples::status::all;
     use nook_protocol::task::TaskState;
     use nook_protocol::task::samples::task;
 
     use super::*;
+    use crate::act::Asked;
     use crate::computer::Listener;
     use crate::kept::tests::key;
 
@@ -653,5 +655,24 @@ mod tests {
         assert!(write(&second, "Seven").is_err());
         assert!(screen.notes(third.run).is_empty());
         write(&third, "Seven").unwrap();
+    }
+    #[test]
+    fn a_question_says_that_its_text_was_written_about_an_earlier_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let screen = Arc::new(screen(dir.path()));
+        let task = task(TaskState::NeedsReview);
+        let ask = |run: u32| {
+            let machine = &screen.computer.machine;
+            let question = machine.question(&screen.key, &task, &details(), 0, Do::Reject);
+            Asked::new(Arc::clone(&screen), question.unwrap(), run)
+        };
+        let field = |run: u32| ask(run).view().field.unwrap();
+        assert_eq!((field(1).text.as_str(), field(1).remark), ("", None));
+        ask(1).keep("Line 12");
+        assert_eq!(field(1).remark, None);
+
+        let old = field(2);
+        assert_eq!(old.text, "Line 12");
+        assert_eq!(old.remark.unwrap(), "Written about an earlier run.");
     }
 }

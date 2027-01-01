@@ -22,6 +22,8 @@ final class Home {
     private(set) var open: OpenComputer?
     var pending: PendingInvite?
     var problem: String?
+    /// After a decision, until the app ends.
+    var opensNextTask = false
 
     private let folder: URL
     private let chosen = "computer"
@@ -43,6 +45,8 @@ final class Home {
             let key = try DeviceKey.load()
             open = try OpenComputer(known, key: key, folder: folder) { [weak self] name, record in
                 self?.keep(KnownComputer(id: id, name: name, record: record))
+            } onFailure: { [weak self] computer, says in
+                if self?.open === computer { computer.failure = says } else { self?.problem = says }
             }
             UserDefaults.standard.set(id, forKey: chosen)
         } catch {
@@ -61,13 +65,20 @@ final class Home {
 
     func accept(_ pending: PendingInvite, deviceName: String) async throws {
         let key = try DeviceKey.load()
-        let paired = try await offMain {
-            try useCode(link: pending.link, key: key, deviceName: deviceName)
+        let paired: Paired
+        do {
+            paired = try await offMain {
+                try useCode(link: pending.link, key: key, deviceName: deviceName)
+            }
+        } catch {
+            if self.pending?.id != pending.id { problem = error.says }
+            throw error
         }
         keep(KnownComputer(id: paired.id, name: paired.name, record: paired.record))
         // It can have been open with the rights from before.
         if open?.id == paired.id { open = nil }
-        select(paired.id)
+        // The person can have closed the question, and use another one.
+        if open == nil || self.pending?.id == pending.id { select(paired.id) }
     }
 
     func forget(_ id: String) {

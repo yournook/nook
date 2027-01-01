@@ -245,6 +245,28 @@ impl Do {
         )
     }
 
+    /// Whether the person has decided then, and the task goes on or ends without them. An app
+    /// closes the task, or opens the next one that needs them.
+    #[must_use]
+    pub fn ends_turn(self) -> bool {
+        match self {
+            Self::Approve
+            | Self::Reject
+            | Self::Stop
+            | Self::Fix
+            | Self::Resume
+            | Self::Retry
+            | Self::Update
+            | Self::Recheck
+            | Self::OpenPullRequest
+            | Self::Merge
+            | Self::ClosePullRequest
+            | Self::Clean
+            | Self::Drop => true,
+            Self::Talk | Self::Change | Self::EditPrompt | Self::DeclineResume => false,
+        }
+    }
+
     /// Done less often, so an app shows it with less weight.
     fn is_small(self, task: &Task) -> bool {
         // Beside a decision about the result, a resume is not what it is about.

@@ -66,8 +66,10 @@ final class Walk: XCTestCase {
         picture("approve")
         answer("Approve").tap()
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
-        picture("approved")
+        // The board is there again.
+        XCTAssert(moreOfTask.waitForNonExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Approve"].exists)
+        picture("approved")
     }
 
     func testRetries() throws {
@@ -80,6 +82,10 @@ final class Walk: XCTestCase {
             answer("Retry").tap()
         }
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+        XCTAssert(moreOfTask.waitForNonExistence(timeout: 10))
+        // It shows why the new run stopped.
+        press("Move image uploads")
+        wait(for: "Something is wrong")
         picture("retried")
     }
 
@@ -93,9 +99,21 @@ final class Walk: XCTestCase {
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 10))
         choose("Drop")
         XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Drop task'"))
+        let dropped = title.firstMatch.label
+        let opensNext = app.switches["Open the next task"]
+        XCTAssertEqual(opensNext.value as? String, "0")
+        opensNext.tap()
+        XCTAssertEqual(opensNext.value as? String, "1")
         answer("Drop").tap()
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+        // Another task is there, and the switch stays as it was left.
+        choose("Drop")
+        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
         picture("dropped")
+        XCTAssertNotEqual(title.firstMatch.label, dropped)
+        XCTAssertEqual(opensNext.value as? String, "1")
+        app.buttons["Cancel"].tap()
     }
 
     func testAsksBeforeItMerges() throws {
@@ -122,6 +140,18 @@ final class Walk: XCTestCase {
         XCTAssert(text("No connection").waitForNonExistence(timeout: 60))
     }
 
+    func testReadsWhatItCouldNotReadOnceTheConnectionIsBack() throws {
+        try begin()
+        press("Add rate limiting")
+        wait(for: "Initial test run succeeded")
+        try say("off")
+        wait(for: "No connection")
+        press("Protected file changed")
+        wait(for: "Try again")
+        try say("on")
+        wait(for: "ten failed", timeout: 60)
+    }
+
     func testKeepsWhatWasWrittenIfTheConnectionIsLost() throws {
         try begin()
         press("Add rate limiting")
@@ -135,6 +165,81 @@ final class Walk: XCTestCase {
         picture("lost")
         XCTAssertEqual(field.value as? String, "Please use five")
         app.buttons["Cancel"].tap()
+    }
+
+    func testSaysWhatFailedAfterTheQuestionWasClosed() throws {
+        try begin()
+        press("Add rate limiting")
+        XCTAssert(app.buttons["Reject"].waitForExistence(timeout: 10))
+        app.buttons["Reject"].tap()
+        write(" 五回にしてください")
+        try say("hold")
+        answer("Reject").tap()
+        closeQuestion()
+        // Nothing can be sent twice, also if the task is opened anew.
+        XCTAssertFalse(app.buttons["Reject"].isEnabled)
+        app.buttons["Close"].firstMatch.tap()
+        press("Add rate limiting")
+        XCTAssert(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Reject"].exists && app.buttons["Reject"].isEnabled)
+
+        try say("off")
+        wait(for: "Task ")
+        picture("late")
+        try say("go")
+        try say("on")
+        pressOnceReady("Reject")
+        XCTAssert(field.waitForExistence(timeout: 10))
+        XCTAssert((field.value as? String ?? "").hasSuffix("五回にしてください"))
+        app.buttons["Cancel"].tap()
+    }
+
+    func testALateAnswerLeavesAnotherQuestionAlone() throws {
+        try begin()
+        press("Fix the typo")
+        choose("Approve")
+        try say("hold")
+        answer("Approve").tap()
+        closeQuestion()
+        app.buttons["Close"].firstMatch.tap()
+
+        press("Limit the login")
+        try say("go")
+        // The answer comes while this task is on the screen.
+        pressOnceReady("Reject")
+        write("This stays")
+        XCTAssert(answer("Reject").isEnabled)
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 10))
+
+        // What was written is there again, also in a window of another size.
+        app.buttons["Reject"].tap()
+        XCTAssert(field.waitForExistence(timeout: 10))
+        XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        let before = XCUIDevice.shared.orientation
+        XCUIDevice.shared.orientation = before == .portrait ? .landscapeLeft : .portrait
+        XCTAssert(answer("Reject").waitForExistence(timeout: 10))
+        picture("turned")
+        XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        XCUIDevice.shared.orientation = before
+        app.buttons["Cancel"].tap()
+    }
+
+    func testFollowsALogThatIsStillWritten() throws {
+        try begin()
+        if card("Working").exists { press("Working") }
+        press("Show unread messages")
+        press("Agent")
+        wait(for: "reading the messages")
+        let lines = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Step '"))
+        let last = {
+            let steps = lines.allElementsBoundByIndex.map(\.label)
+            return steps.compactMap { Int($0.dropFirst(5).prefix { $0.isNumber }) }.max() ?? 0
+        }
+        let before = last()
+        let grows = NSPredicate { _, _ in last() > before }
+        wait(for: [XCTNSPredicateExpectation(predicate: grows, object: nil)], timeout: 40)
+        picture("log")
     }
 
     func testComesBackFromTheBackground() throws {
@@ -186,11 +291,55 @@ final class Walk: XCTestCase {
         picture("started")
     }
 
+    func testKeepsTheAppearance() throws {
+        try begin()
+        try appear("Light")
+        XCTAssertFalse(try isDark)
+        try appear("Dark")
+        XCTAssert(try isDark)
+        press("Add rate limiting")
+        pressOnceReady("Reject")
+        XCTAssert(field.waitForExistence(timeout: 10))
+        picture("dark")
+        XCTAssert(try isDark)
+
+        try begin()
+        XCTAssert(try isDark)
+        try appear("As the system")
+        XCTAssertFalse(try isDark)
+    }
+
+    private func appear(_ name: String) throws {
+        openMore()
+        press("Appearance")
+        press(name)
+        XCTAssert(card(name).waitForNonExistence(timeout: 10))
+    }
+
+    /// Of all that is on the screen together.
+    private var isDark: Bool {
+        get throws {
+            Thread.sleep(forTimeInterval: 1)
+            let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+            var bright: UInt8 = 0
+            let space = CGColorSpaceCreateDeviceGray()
+            let canvas = CGContext(
+                data: &bright, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                space: space, bitmapInfo: CGImageAlphaInfo.none.rawValue
+            )
+            try XCTUnwrap(canvas).draw(screen, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return bright < 128
+        }
+    }
+
     /// Opens the app with a computer. It pairs it first if it knows none yet.
     private func begin() throws {
         guard let link = environment["NOOK_LINK"], let url = URL(string: link) else {
             throw XCTSkip("NOOK_LINK is not set")
         }
+        // A test that failed can have left it otherwise.
+        try say("go")
+        try say("on")
         XCUIDevice.shared.orientation =
             environment["NOOK_LANDSCAPE"] == nil ? .portrait : .landscapeLeft
         app.launch()
@@ -225,11 +374,18 @@ final class Walk: XCTestCase {
         button.tap()
     }
 
+    /// The button is there before the task is read.
+    private func pressOnceReady(_ name: String) {
+        let button = app.buttons[name]
+        let isReady = NSPredicate(format: "exists == true AND isEnabled == true")
+        wait(for: [XCTNSPredicateExpectation(predicate: isReady, object: button)], timeout: 60)
+        button.tap()
+    }
+
     /// Does what is at the bottom of a task, or behind the button for the rest.
     private func choose(_ name: String) {
-        let more = app.buttons["More that you can do"]
-        XCTAssert(more.waitForExistence(timeout: 10))
-        if !card(name).exists { more.tap() }
+        XCTAssert(moreOfTask.waitForExistence(timeout: 10))
+        if !card(name).exists { pressOnceReady("More that you can do") }
         press(name)
     }
 
@@ -244,6 +400,20 @@ final class Walk: XCTestCase {
         }
         return all.allElementsBoundByIndex.first(where: isInQuestion) ?? all.firstMatch
     }
+
+    /// While it waits for the computer.
+    private func closeQuestion() {
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Close'"))
+        let isText = { (button: XCUIElement) in button.isHittable && button.frame.width > 60 }
+        let all = { close.allElementsBoundByIndex.first(where: isText) }
+        let isThere = NSPredicate { _, _ in all() != nil }
+        wait(for: [XCTNSPredicateExpectation(predicate: isThere, object: nil)], timeout: 10)
+        all()?.tap()
+        XCTAssert(field.waitForNonExistence(timeout: 10))
+    }
+
+    /// It is there as long as a task is open.
+    private var moreOfTask: XCUIElement { app.buttons["More that you can do"] }
 
     private var field: XCUIElement {
         let isField = NSPredicate(
@@ -260,13 +430,13 @@ final class Walk: XCTestCase {
         field.typeText(text)
     }
 
-    private func wait(for label: String) {
-        XCTAssert(find(text(label)), "no text \(label)")
+    private func wait(for label: String, timeout: TimeInterval = 15) {
+        XCTAssert(find(text(label), timeout: timeout), "no text \(label)")
     }
 
     /// With large text, it can be further down, where nothing is made before it is seen.
-    private func find(_ element: XCUIElement) -> Bool {
-        if element.waitForExistence(timeout: 15) { return true }
+    private func find(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
+        if element.waitForExistence(timeout: timeout) { return true }
         for _ in 0..<5 {
             app.swipeUp()
             if element.waitForExistence(timeout: 1) { return true }

@@ -43,6 +43,9 @@ pub(crate) enum About {
 #[derive(Serialize, Deserialize)]
 struct Written {
     about: About,
+    /// The run of the task that the text is about, if it can also be sent in a later one.
+    #[serde(default)]
+    run: Option<u32>,
     /// What was there before the person wrote.
     began: String,
     text: String,
@@ -109,19 +112,36 @@ impl Kept {
         }
     }
 
+    /// Whether what [`Kept::text`] gives was written about a run before this one.
+    pub(crate) fn is_of_earlier_run(&self, about: &About, run: u32) -> bool {
+        let mut texts = self.texts.iter();
+        let kept = texts.find(|it| it.about == *about);
+        kept.and_then(|it| it.run).is_some_and(|was| was < run)
+    }
+
     /// Nothing is kept if the person has written nothing. That it cannot be written is not said
     /// with each letter: the text is still on the screen.
-    pub(crate) fn set_text(&mut self, about: About, begins: &str, text: &str) {
-        self.texts.retain(|it| it.about != about);
+    pub(crate) fn set_text(&mut self, about: About, run: Option<u32>, begins: &str, text: &str) {
+        let before = self.texts.iter().position(|it| it.about == about);
+        let before = before.map(|at| self.texts.remove(at));
         if text != begins {
             self.texts.push(Written {
                 about,
+                // What goes on with an older text is still about the older run.
+                run: before.map_or(run, |it| it.run),
                 began: begins.to_owned(),
                 text: text.to_owned(),
             });
         }
         let too_many = self.texts.len().saturating_sub(MOST_DRAFTS);
         self.texts.drain(..too_many);
+        let _ = self.write("texts", &self.texts);
+    }
+
+    /// What the person has written since then stays.
+    pub(crate) fn sent_text(&mut self, about: &About, sent: &str) {
+        self.texts
+            .retain(|it| it.about != *about || it.text != sent);
         let _ = self.write("texts", &self.texts);
     }
 
@@ -198,14 +218,14 @@ pub(crate) mod tests {
     fn a_text_that_was_not_sent_is_there_again_only_where_it_was_written() {
         let dir = tempfile::tempdir().unwrap();
         let mut kept = Kept::read(dir.path().to_owned());
-        kept.set_text(reject(1), "", "五回に");
+        kept.set_text(reject(1), Some(1), "", "五回に");
 
         let mut kept = Kept::read(dir.path().to_owned());
         assert_eq!(kept.text(&reject(1), ""), "五回に");
         assert_eq!(kept.text(&reject(2), ""), "");
         assert_eq!(kept.text(&About::NewTask, ""), "");
 
-        kept.set_text(reject(1), "", "");
+        kept.set_text(reject(1), Some(1), "", "");
         assert_eq!(kept.text(&reject(1), ""), "");
     }
 
@@ -213,12 +233,50 @@ pub(crate) mod tests {
     fn a_reason_goes_on_behind_the_notes_that_were_written_since() {
         let dir = tempfile::tempdir().unwrap();
         let mut kept = Kept::read(dir.path().to_owned());
-        kept.set_text(reject(1), "a.rs:1  one\n\n", "a.rs:1  one\n\nAnd faster.");
+        kept.set_text(
+            reject(1),
+            Some(1),
+            "a.rs:1  one\n\n",
+            "a.rs:1  one\n\nAnd faster.",
+        );
         let now = "a.rs:1  one\na.rs:2  two\n\n";
         assert_eq!(kept.text(&reject(1), now), format!("{now}And faster."));
         // Without any change of the person, it is only the notes.
-        kept.set_text(reject(1), now, now);
+        kept.set_text(reject(1), Some(1), now, now);
         assert_eq!(kept.text(&reject(1), ""), "");
+    }
+
+    #[test]
+    fn a_late_answer_takes_no_text_that_it_did_not_send() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        kept.set_text(reject(1), Some(1), "", "Five");
+        kept.set_text(reject(2), Some(1), "", "Five");
+        kept.set_text(reject(1), Some(1), "", "Five, and faster");
+        kept.sent_text(&reject(1), "Five");
+        assert_eq!(kept.text(&reject(1), ""), "Five, and faster");
+
+        kept.sent_text(&reject(1), "Five, and faster");
+        let kept = Kept::read(dir.path().to_owned());
+        assert_eq!(kept.text(&reject(1), ""), "");
+        assert_eq!(kept.text(&reject(2), ""), "Five");
+    }
+
+    #[test]
+    fn a_text_about_an_earlier_run_is_known_until_it_is_written_anew() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        kept.set_text(reject(1), Some(2), "", "Line 12");
+        assert!(!kept.is_of_earlier_run(&reject(1), 2));
+        assert!(kept.is_of_earlier_run(&reject(1), 3));
+
+        kept.set_text(reject(1), Some(3), "", "Line 12 and 13");
+        let mut kept = Kept::read(dir.path().to_owned());
+        assert!(kept.is_of_earlier_run(&reject(1), 3));
+
+        kept.set_text(reject(1), Some(3), "", "");
+        kept.set_text(reject(1), Some(3), "", "Line 20");
+        assert!(!kept.is_of_earlier_run(&reject(1), 3));
     }
 
     #[test]

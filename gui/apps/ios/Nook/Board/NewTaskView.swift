@@ -1,11 +1,17 @@
 import SwiftUI
 
+/// Whether a sheet is still there, for an answer that comes late.
+@MainActor
+private final class Presence {
+    var isOpen = true
+}
+
 struct NewTaskView: View {
     @Environment(\.dismiss) private var dismiss
-    let computer: OpenComputer
+    @Bindable var computer: OpenComputer
 
     @State private var project = ""
-    @State private var text = ""
+    @State private var presence = Presence()
     @State private var agents: [String] = []
     @State private var agent: String?
     @State private var issue: IssueView?
@@ -65,11 +71,12 @@ struct NewTaskView: View {
             .padding(.vertical, 12)
         }
         .background(Palette.background)
-        .interactiveDismissDisabled(!text.isEmpty || isStarting)
+        .interactiveDismissDisabled(!computer.newText.isEmpty)
         .onAppear {
             if case .project(let name) = computer.board.place { project = name }
             if project.isEmpty { project = projects.first?.name ?? "" }
         }
+        .onDisappear { presence.isOpen = false }
         .task(id: project) { await readAgents() }
         .sheet(isPresented: $findsIssue) {
             IssuesView(computer: computer, project: project) { issue = $0 }
@@ -97,7 +104,7 @@ struct NewTaskView: View {
                 .background(Palette.surface, in: .rect(cornerRadius: 9))
             }
             WritingField(prompt: issue == nil ? "Describe the task" : "Say more, if the issue is not enough",
-                         text: $text, lines: 5)
+                         text: $computer.newText, lines: 5)
         }
     }
 
@@ -144,32 +151,40 @@ struct NewTaskView: View {
         guard !project.isEmpty else { return }
         agent = nil
         issue = nil
+        problem = nil
         let (core, project) = (computer.core, project)
         do {
-            agents = try await offMain { try core.agents(project: project) }
+            let found = try await offMain { try core.agents(project: project) }
+            // Of another project, if the person has chosen one since.
+            if !Task.isCancelled { agents = found }
         } catch {
+            guard !Task.isCancelled else { return }
             agents = []
             problem = error.says
         }
     }
 
     private func start() {
+        guard !isStarting else { return }
         isStarting = true
         problem = nil
         // The issue alone can say all that there is to do.
+        let text = computer.newText
         let said = text.isEmpty ? issue.map { "Resolve issue #\($0.number)." } ?? "" : text
         let new = TaskToStart(
             project: project, text: said, agent: agent, issue: issue?.number,
             urgency: urgency, scope: scope
         )
-        let core = computer.core
+        let (core, computer, presence) = (computer.core, computer, presence)
         Task {
             do {
                 let started = try await offMain { try core.startTask(new: new) }
                 computer.toast = started.says
-                dismiss()
+                // The next one can be written already.
+                if computer.newText == text { computer.newText = "" }
+                if presence.isOpen { dismiss() }
             } catch {
-                problem = error.says
+                if presence.isOpen { problem = error.says } else { computer.failed(error.says) }
             }
             isStarting = false
         }

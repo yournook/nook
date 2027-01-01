@@ -4,7 +4,6 @@ import SwiftUI
 struct TaskPage: View {
     let computer: OpenComputer
     let task: TaskModel
-    @State private var acting = Acting()
     @State private var showsSeldom = false
     @State private var open: OpenLook?
 
@@ -21,18 +20,19 @@ struct TaskPage: View {
                         .padding(.bottom, 24)
                     }
                 }
-                TaskButtons(view: view, acting: acting) { begin($0) }
+                .overlay(alignment: .bottom) { Toast(computer: computer) }
+                TaskButtons(view: view, acting: task.acting) { begin($0) }
             } else {
                 Gone { computer.task = nil }
             }
         }
         .background(Palette.panel)
-        .taskQuestions(computer: computer, task: task, acting: acting)
+        .taskQuestions(computer: computer, task: task)
         .sheet(item: $open) { LookSheet(task: task, item: $0) }
     }
 
     private func begin(_ action: Action) {
-        acting.begin(action, of: task, in: computer)
+        task.acting.begin(action, of: task, in: computer)
     }
 
     private func head(_ view: TaskView) -> some View {
@@ -61,7 +61,7 @@ struct TaskPage: View {
     @ViewBuilder
     private func content(_ view: TaskView, onNext: @escaping () -> Void) -> some View {
         Text(view.card.title)
-            .face(.medium, 17)
+            .face(.regular, 17)
             .foregroundStyle(Palette.muted)
             .padding(.top, 12)
             .accessibilityAddTraits(.isHeader)
@@ -81,7 +81,9 @@ struct TaskPage: View {
                     task.open(reason: view.current == at ? nil : at)
                 }
                 if view.current == at {
-                    EvidenceBlock(task: task, view: view, reason: at, onNext: onNext)
+                    EvidenceBlock(
+                        task: task, view: view, reason: at, isCovered: open != nil, onNext: onNext
+                    )
                 }
             }
         }
@@ -272,12 +274,20 @@ struct EvidenceBlock: View {
     let task: TaskModel
     let view: TaskView
     let reason: UInt32
+    /// Something else is over it.
+    let isCovered: Bool
     /// `nil` if the way to the next reason is somewhere else.
     let onNext: (() -> Void)?
-    @State private var at: UInt32 = 0
+    @Environment(\.scenePhase) private var phase
+    @State private var chosen: UInt32 = 0
     @State private var open: OpenLook?
+    @State private var isOnScreen = false
 
-    private var key: EvidenceKey { EvidenceKey(reason: reason, at: at) }
+    /// The reason can have less evidence once it is read again.
+    private var at: UInt32 { chosen < names.count ? chosen : 0 }
+    private var key: EvidenceKey {
+        EvidenceKey(edition: view.edition ?? 0, reason: reason, at: at)
+    }
     private var names: [String] { view.reasons[Int(reason)].evidence }
 
     var body: some View {
@@ -294,7 +304,7 @@ struct EvidenceBlock: View {
                 .scrollIndicators(.hidden)
             }
             LoadedView(loaded: task.evidence[key] ?? .reading, limit: 160, notes: notes) {
-                open = OpenLook(title: names[Int(at)], source: .evidence(key))
+                open = OpenLook(title: names.isEmpty ? "" : names[Int(at)], source: .evidence(key))
             } retry: {
                 Task { await task.load(key) }
             }
@@ -305,25 +315,38 @@ struct EvidenceBlock: View {
         .background(Palette.card)
         .clipShape(.rect(cornerRadius: 14))
         .padding(.bottom, 10)
-        // What was read is thrown away when the task goes on.
-        .task(id: isMissing) {
-            await task.load(key)
-            if case .ready = task.evidence[key], !Task.isCancelled { task.saw(reason) }
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: 40)
+                .onScrollVisibilityChange(threshold: 0.5) { isOnScreen = $0 }
+                .allowsHitTesting(false)
         }
+        // What was read is thrown away when the task goes on, and what failed when the connection
+        // is back.
+        .task(id: Need(key: key, isMissing: task.evidence[key] == nil)) { await task.load(key) }
+        .onChange(of: seen, initial: true) { _, seen in if let seen { task.saw(seen) } }
         .sheet(item: $open) { LookSheet(task: task, item: $0) }
     }
 
-    private var isMissing: String {
-        let isThere = task.evidence[key] != nil
-        return "\(reason) \(at) \(isThere)"
+    private struct Need: Hashable {
+        let key: EvidenceKey
+        let isMissing: Bool
+    }
+
+    /// What the person has in front of them now.
+    private var seen: EvidenceKey? {
+        guard isOnScreen, phase == .active, !isCovered, task.acting.question == nil,
+              case .ready = task.evidence[key]
+        else { return nil }
+        return key
     }
 
     private var notes: NoteWriter? {
-        view.canNote ? NoteWriter(task: task, notes: view.notes) : nil
+        NoteWriter(task, showing: view.attempt)
     }
 
     private func choice(_ at: UInt32, _ name: String) -> some View {
-        Button(name) { self.at = at }
+        Button(name) { chosen = at }
             .face(.medium, 13)
             .lineLimit(1)
             .foregroundStyle(at == self.at ? Palette.ink : Palette.dim)

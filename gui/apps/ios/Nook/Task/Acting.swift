@@ -4,88 +4,123 @@ import SwiftUI
 /// An action from the button to its end: what is asked first, and what was said then.
 @MainActor @Observable
 final class Acting {
-    struct Asked: Identifiable {
+    struct Question: Identifiable {
         let id = UUID()
         let action: Action
-        let question: QuestionView
+        let core: Asked
+        let view: QuestionView
     }
 
-    var asked: Asked?
+    /// The question on the screen.
+    var question: Question?
+    /// Why the answer to it did not work.
+    private(set) var problem: String?
     /// The button that waits for the computer.
     private(set) var busy: Action?
 
     func begin(_ action: Action, of task: TaskModel, in computer: OpenComputer) {
-        guard busy == nil else { return }
+        guard busy == nil, question == nil else { return }
         busy = action
+        let core = task.core
         Task {
             do {
-                asked = Asked(action: action, question: try await task.ask(action))
+                let asked = try await offMain { try core.ask(action: action) }
+                problem = nil
+                question = Question(action: action, core: asked, view: asked.view())
             } catch {
-                computer.toast = error.says
+                computer.failed(task, error.says)
             }
             busy = nil
+        }
+    }
+
+    /// The answer can come when the person has closed the question, or is at another task.
+    func answer(
+        _ asked: Question, _ text: String, _ chosen: [UInt32], opensNext: Bool,
+        of task: TaskModel, in computer: OpenComputer
+    ) {
+        guard busy == nil else { return }
+        busy = asked.action
+        problem = nil
+        Task {
+            var failure: String?
+            do {
+                computer.toast = try await offMain {
+                    try asked.core.answer(text: text, chosen: chosen)
+                }
+            } catch {
+                failure = error.says
+            }
+            busy = nil
+            let isShown = computer.task === task
+            if let failure {
+                let isOpen = isShown && question?.id == asked.id
+                if isOpen { problem = failure } else { computer.failed(task, failure) }
+            } else if question == nil || question?.id == asked.id {
+                question = nil
+                if isShown, asked.view.endsTurn { leave(task, in: computer, opensNext: opensNext) }
+            }
+            computer.refresh()
+        }
+    }
+
+    private func leave(_ task: TaskModel, in computer: OpenComputer, opensNext: Bool) {
+        if opensNext, let next = task.view?.nextWaiting {
+            computer.openTask(next.project, next.number)
+        } else {
+            computer.task = nil
         }
     }
 }
 
 extension View {
-    func taskQuestions(computer: OpenComputer, task: TaskModel, acting: Acting) -> some View {
-        modifier(TaskQuestions(computer: computer, task: task, acting: acting))
+    func taskQuestions(computer: OpenComputer, task: TaskModel) -> some View {
+        modifier(TaskQuestions(computer: computer, task: task, acting: task.acting))
     }
 }
 
 private struct TaskQuestions: ViewModifier {
+    @Environment(Home.self) private var home
     let computer: OpenComputer
     let task: TaskModel
     @Bindable var acting: Acting
 
     func body(content: Content) -> some View {
-        content
-            .sheet(item: $acting.asked) { asked in
-                QuestionSheet(task: task, asked: asked) { said in
-                    acting.asked = nil
-                    computer.toast = said
-                    goOn(after: asked.action)
-                }
+        content.sheet(item: $acting.question) { asked in
+            QuestionSheet(task: task, asked: asked) { text, chosen in
+                acting.answer(
+                    asked, text, chosen, opensNext: home.opensNextTask, of: task, in: computer
+                )
             }
-    }
-
-    /// Once it is decided, there is nothing more to do here.
-    private func goOn(after action: Action) {
-        switch action {
-        case .approve, .reject, .drop, .merge:
-            if let next = task.view?.nextWaiting {
-                computer.openTask(next.project, next.number)
-            } else {
-                computer.task = nil
-            }
-        default: task.refresh()
         }
     }
 }
 
 private struct QuestionSheet: View {
+    @Environment(Home.self) private var home
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isWriting: Bool
     let task: TaskModel
-    let asked: Acting.Asked
-    let onDone: (String) -> Void
+    let asked: Acting.Question
+    let onAnswer: (String, [UInt32]) -> Void
     @State private var text: String
     @State private var chosen: [UInt32]
-    @State private var isWaiting = false
-    @State private var problem: String?
 
-    init(task: TaskModel, asked: Acting.Asked, onDone: @escaping (String) -> Void) {
+    init(
+        task: TaskModel, asked: Acting.Question, onAnswer: @escaping (String, [UInt32]) -> Void
+    ) {
         self.task = task
         self.asked = asked
-        self.onDone = onDone
-        _text = State(initialValue: asked.question.field?.text ?? "")
-        _chosen = State(initialValue: asked.question.choices.map(\.chosen))
+        self.onAnswer = onAnswer
+        _text = State(initialValue: asked.view.field?.text ?? "")
+        _chosen = State(initialValue: asked.view.choices.map(\.chosen))
     }
 
-    private var question: QuestionView { asked.question }
+    private var question: QuestionView { asked.view }
+    private var isWaiting: Bool { task.acting.busy != nil }
 
     var body: some View {
+        @Bindable var home = home
         FittedSheet {
             VStack(alignment: .leading, spacing: 14) {
                 Text(question.title)
@@ -93,7 +128,7 @@ private struct QuestionSheet: View {
                     .foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let title = task.view?.card.title {
-                    Text(title).face(.semibold, 15).foregroundStyle(Palette.ink)
+                    Text(title).face(.regular, 15).foregroundStyle(Palette.ink)
                 }
                 ForEach(question.facts, id: \.name) { fact in
                     Flow(gap: 10) {
@@ -120,18 +155,26 @@ private struct QuestionSheet: View {
                         WritingField(prompt: "", text: $text, lines: 4, isOneLine: field.isOneLine)
                             .focused($isWriting)
                             .accessibilityLabel(field.label)
+                        if let remark = field.remark {
+                            Text(remark).face(.regular, 14).foregroundStyle(Palette.yellow)
+                        }
                     }
                 }
-                if let problem { Notice(text: problem, tone: .stopped) }
+                if question.endsTurn {
+                    Toggle("Open the next task", isOn: $home.opensNextTask)
+                        .toggleStyle(SwitchStyle())
+                }
+                if let problem = task.acting.problem { Notice(text: problem, tone: .stopped) }
             }
         } buttons: {
-            Button("Cancel") { dismiss() }.buttonStyle(WideButton())
-            Button(question.button, action: answer)
+            Button(isWaiting ? "Close" : "Cancel") { dismiss() }.buttonStyle(WideButton())
+            Button(question.button) { onAnswer(text, chosen) }
                 .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
                 .disabled(isWaiting || lacksText)
         }
-        // A swipe by mistake does not throw away what was written.
-        .interactiveDismissDisabled(isWaiting || text != question.field?.text ?? "")
+        .onChange(of: text) { _, text in asked.core.keep(text: text) }
+        // A swipe by mistake does not interrupt the writing.
+        .interactiveDismissDisabled(text != question.field?.text ?? "")
         .onAppear { isWriting = question.field?.isNeeded == true }
     }
 
@@ -158,19 +201,6 @@ private struct QuestionSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
-        }
-    }
-
-    private func answer() {
-        isWaiting = true
-        problem = nil
-        Task {
-            do {
-                onDone(try await task.answer(text, chosen))
-            } catch {
-                problem = error.says
-            }
-            isWaiting = false
         }
     }
 }
@@ -248,21 +278,39 @@ struct TaskButtons: View {
             if acting.busy == choice.action { ProgressView() } else { Text(choice.step.name) }
         }
         .buttonStyle(WideButton(weight: choice.step.weight == .standsOut ? .strong : .normal))
-        .disabled(acting.busy != nil || !view.isRead)
+        .disabled(acting.busy != nil || view.isSending || !view.isRead)
+        .accessibilityLabel(choice.step.name)
         .accessibilityHint(choice.step.does)
     }
 
     private var menu: some View {
+        StepMenu(steps: others.map(\.step), page: view.page, begin: begin)
+            .equatable()
+            .disabled(acting.busy != nil || view.isSending || !view.isRead)
+    }
+}
+
+/// It is made anew only if something else is in it: an open menu that is replaced loses a tap.
+private struct StepMenu: View, Equatable {
+    let steps: [StepView]
+    let page: String?
+    let begin: (Action) -> Void
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.steps == other.steps && one.page == other.page
+    }
+
+    var body: some View {
         Menu {
-            ForEach(others, id: \.action) { choice in
-                Button(role: choice.step.isHarsh ? .destructive : nil) {
-                    begin(choice.action)
+            ForEach(steps, id: \.action) { step in
+                Button(role: step.isHarsh ? .destructive : nil) {
+                    if let action = step.action { begin(action) }
                 } label: {
-                    Text(choice.step.name)
-                    Text(choice.step.does)
+                    Text(step.name)
+                    Text(step.does)
                 }
             }
-            if let page = view.page, let link = URL(string: page) {
+            if let page, let link = URL(string: page) {
                 Link("Open on GitHub", destination: link)
             }
         } label: {
@@ -272,7 +320,6 @@ struct TaskButtons: View {
                 .frame(width: 48, height: 46)
                 .background(Palette.button, in: .rect(cornerRadius: 9))
         }
-        .disabled(acting.busy != nil || !view.isRead)
         .accessibilityLabel("More that you can do")
     }
 }

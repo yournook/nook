@@ -10,13 +10,32 @@ struct OpenLook: Identifiable {
     let id = UUID()
     let title: String
     let source: Source
+
+    /// A commit has other lines than the whole change.
+    var hasOtherLines: Bool {
+        if case .look(.commit) = source { true } else { false }
+    }
+
+    var grows: Bool {
+        if case .look(.log(_, grows: true)) = source { true } else { false }
+    }
 }
 
 /// Writes notes on lines, which are sent with a rejection.
 @MainActor
 struct NoteWriter {
     let task: TaskModel
+    /// What the lines are about that are on the screen.
+    let attempt: Attempt
     let notes: [NoteView]
+
+    /// `nil` if the lines are not those of the task as it is now, or nothing can be rejected.
+    init?(_ task: TaskModel, showing attempt: Attempt?) {
+        guard let view = task.view, view.canNote, let attempt, view.attempt == attempt else {
+            return nil
+        }
+        (self.task, self.attempt, notes) = (task, attempt, view.notes)
+    }
 
     func note(_ path: String, _ row: RowView) -> NoteView? {
         guard let (side, line) = row.place else { return nil }
@@ -36,6 +55,8 @@ struct LookSheet: View {
     let task: TaskModel
     let item: OpenLook
     @State private var loaded = Loaded.reading
+    @State private var attempt: Attempt?
+    @State private var tries = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,44 +66,39 @@ struct LookSheet: View {
                 .padding(.vertical, 10)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}, retry: load)
+                    LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { tries += 1 }
                 }
                 .padding(.bottom, 24)
             }
+            .staysAtEnd(item.grows)
         }
         .background(Palette.panel)
         .presentationSizing(.page)
-        .task { await read() }
+        .task(id: [tries, task.returns]) { await read() }
     }
 
     private var notes: NoteWriter? {
-        guard let view = task.view, view.canNote else { return nil }
-        // A commit has other lines than the whole change.
-        if case .look(.commit) = item.source { return nil }
-        return NoteWriter(task: task, notes: view.notes)
+        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt)
     }
-
-    private func load() { Task { await read() } }
 
     private func read() async {
+        if case .ready = loaded, !item.grows { return }
+        attempt = task.view?.attempt
         switch item.source {
         case .look(let look):
-            loaded = await task.look(look)
-            await follow(look)
+            await task.show(look) { if !Task.isCancelled { loaded = $0 } }
         case .evidence(let key):
             await task.load(key)
-            loaded = task.evidence[key] ?? .reading
+            loaded = task.evidence[key] ?? .failed("The task has gone on since. Close this to see it.")
         }
     }
+}
 
-    /// A log that is still written goes on.
-    private func follow(_ look: LookView) async {
-        guard case .log(_, grows: true) = look else { return }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(2))
-            let next = await task.look(look)
-            if case .ready = next, !Task.isCancelled { loaded = next }
-        }
+extension View {
+    /// Of a log that is still written, the last lines are in sight until the person scrolls.
+    func staysAtEnd(_ stays: Bool) -> some View {
+        defaultScrollAnchor(stays ? .bottom : .top, for: .initialOffset)
+            .defaultScrollAnchor(stays ? .bottom : .top, for: .sizeChanges)
     }
 }
 
@@ -232,7 +248,8 @@ private struct ChangesView: View {
         let text = row.parts.map(\.text).joined()
         let before = notes.note(path, row)?.text ?? ""
         writing = NoteTarget(
-            task: notes.task, path: path, side: side, line: line, code: text, before: before
+            task: notes.task, attempt: notes.attempt, path: path, side: side, line: line,
+            code: text, before: before
         )
     }
 }
@@ -368,6 +385,7 @@ private struct NoteLine: View {
 struct NoteTarget: Identifiable {
     let id = UUID()
     let task: TaskModel
+    let attempt: Attempt
     let path: String
     let side: Side
     let line: UInt32
@@ -407,15 +425,25 @@ private struct NoteSheet: View {
         }
         .interactiveDismissDisabled(text != target.before)
         .onAppear {
-            text = target.before
+            text = target.task.core.noteText(
+                run: target.attempt.run, path: target.path, side: target.side, line: target.line,
+                before: target.before
+            )
             isWriting = true
+        }
+        .onChange(of: text) { _, text in
+            target.task.core.keepNoteText(
+                run: target.attempt.run, path: target.path, side: target.side, line: target.line,
+                before: target.before, text: text
+            )
         }
     }
 
     private func write(_ text: String) {
         do {
             try target.task.write(
-                note: text, path: target.path, side: target.side, line: target.line
+                note: text, of: target.attempt, path: target.path, side: target.side,
+                line: target.line
             )
             dismiss()
         } catch {

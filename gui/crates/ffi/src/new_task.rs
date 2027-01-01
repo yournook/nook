@@ -63,7 +63,7 @@ impl Computer {
     }
 
     pub fn keep_new_task_text(&self, text: &str) {
-        self.kept().set_text(About::NewTask, "", text);
+        self.kept().set_text(About::NewTask, None, "", text);
     }
 
     /// It blocks.
@@ -93,11 +93,7 @@ impl Computer {
             ..NewTask::new(project.project, Work::Prompt(new.text.clone()))
         };
         let task = self.machine.new_task(task)?;
-        let mut kept = self.kept();
-        // The person can have written the next one meanwhile.
-        if kept.text(&About::NewTask, "") == new.text {
-            kept.set_text(About::NewTask, "", "");
-        }
+        self.kept().sent_text(&About::NewTask, &new.text);
         Ok(Started {
             project: new.project,
             number: task.id.get(),

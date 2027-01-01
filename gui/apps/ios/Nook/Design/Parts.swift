@@ -75,6 +75,34 @@ struct WideButton: ButtonStyle {
     }
 }
 
+/// A small switch with its words behind it, which take a tap too.
+struct SwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 10) {
+                Capsule()
+                    .fill(configuration.isOn ? Palette.ink : Palette.chosen)
+                    .frame(width: 36, height: 21)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(configuration.isOn ? Palette.onInk : Palette.muted)
+                            .frame(width: 15, height: 15)
+                            .padding(3)
+                    }
+                configuration.label
+                    .face(.regular, 15)
+                    .foregroundStyle(Palette.body)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
+    }
+}
+
 struct SquareButton: View {
     let symbol: String
     let label: String

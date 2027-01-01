@@ -4,7 +4,6 @@ import SwiftUI
 struct TaskWide: View {
     let computer: OpenComputer
     let task: TaskModel
-    @State private var acting = Acting()
     /// `nil` while the open reason is shown.
     @State private var item: OpenLook?
     @State private var showsSeldom = false
@@ -19,17 +18,19 @@ struct TaskWide: View {
                         .background(Palette.rail)
                     VStack(spacing: 0) {
                         ScrollView { right(view) }
-                        TaskButtons(view: view, acting: acting) { next in
+                            .staysAtEnd(item?.grows == true)
+                            .overlay(alignment: .bottom) { Toast(computer: computer) }
+                        TaskButtons(view: view, acting: task.acting) { next in
                             item = nil
                             task.open(reason: next)
                         } begin: {
-                            acting.begin($0, of: task, in: computer)
+                            task.acting.begin($0, of: task, in: computer)
                         }
                         .padding(.horizontal, 12)
                     }
                 }
             }
-            .taskQuestions(computer: computer, task: task, acting: acting)
+            .taskQuestions(computer: computer, task: task)
         } else {
             Gone { computer.task = nil }
         }
@@ -38,7 +39,7 @@ struct TaskWide: View {
     private func head(_ view: TaskView) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(view.card.title)
-                .face(.semibold, 17)
+                .face(.regular, 17)
                 .foregroundStyle(Palette.ink)
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
@@ -113,7 +114,7 @@ struct TaskWide: View {
             }
             if let item {
                 Text(item.title).face(.semibold, 20).foregroundStyle(Palette.ink)
-                LookBlock(task: task, view: view, item: item).id(item.id)
+                LookBlock(task: task, item: item).id(item.id)
             } else if let current = view.current {
                 let reason = view.reasons[Int(current)]
                 Flow(gap: 8) {
@@ -127,7 +128,10 @@ struct TaskWide: View {
                 if let says = reason.says {
                     Text(says).face(.regular, 15).foregroundStyle(Palette.body)
                 }
-                EvidenceBlock(task: task, view: view, reason: current, onNext: nil).id(current)
+                EvidenceBlock(
+                    task: task, view: view, reason: current, isCovered: false, onNext: nil
+                )
+                .id(current)
             } else if view.isRead || view.problem != nil {
                 StatusBlock(status: view.status)
                 if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
@@ -143,24 +147,26 @@ struct TaskWide: View {
 /// What an item of the list shows, beside the list.
 private struct LookBlock: View {
     let task: TaskModel
-    let view: TaskView
     let item: OpenLook
     @State private var loaded = Loaded.reading
+    @State private var attempt: Attempt?
+    @State private var tries = 0
 
     var body: some View {
-        LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { Task { await read() } }
+        LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { tries += 1 }
             .padding(.vertical, 10)
             .background(Palette.card, in: .rect(cornerRadius: 12))
-            .task { await read() }
+            .task(id: [tries, task.returns]) { await read() }
     }
 
     private var notes: NoteWriter? {
-        guard view.canNote else { return nil }
-        if case .look(.commit) = item.source { return nil }
-        return NoteWriter(task: task, notes: view.notes)
+        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt)
     }
 
     private func read() async {
-        if case .look(let look) = item.source { loaded = await task.look(look) }
+        if case .ready = loaded, !item.grows { return }
+        attempt = task.view?.attempt
+        guard case .look(let look) = item.source else { return }
+        await task.show(look) { if !Task.isCancelled { loaded = $0 } }
     }
 }

@@ -26,6 +26,10 @@ struct WideBoard: View {
             }
             railButton("Closed tasks", count: board.closed) { extra = .closed }
             railButton("Computers", count: nil) { extra = .computers }
+            Menu { AppearancePicker().pickerStyle(.inline) } label: {
+                railRow("Appearance", count: nil)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.bottom, 14)
     }
@@ -33,19 +37,20 @@ struct WideBoard: View {
     private func railButton(
         _ name: String, count: UInt32?, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(name).face(.regular, 15).foregroundStyle(Palette.body)
-                Spacer()
-                if let count {
-                    Text(verbatim: "\(count)").face(.mono, 13).foregroundStyle(Palette.dim)
-                }
+        Button(action: action) { railRow(name, count: count) }.buttonStyle(.plain)
+    }
+
+    private func railRow(_ name: String, count: UInt32?) -> some View {
+        HStack {
+            Text(name).face(.regular, 15).foregroundStyle(Palette.body)
+            Spacer()
+            if let count {
+                Text(verbatim: "\(count)").face(.mono, 13).foregroundStyle(Palette.dim)
             }
-            .padding(.horizontal, 22)
-            .frame(minHeight: 40)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 22)
+        .frame(minHeight: 40)
+        .contentShape(.rect)
     }
 
     private var panel: some View {

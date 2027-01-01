@@ -101,7 +101,7 @@ struct InviteView: View {
                 }
             }
         } buttons: {
-            Button("Cancel") { dismiss() }
+            Button(isConnecting ? "Close" : "Cancel") { dismiss() }
                 .buttonStyle(WideButton())
             Button(isConnecting ? "Connecting" : "Connect", action: connect)
                 .buttonStyle(WideButton(weight: .strong))
@@ -111,6 +111,7 @@ struct InviteView: View {
     }
 
     private func connect() {
+        guard !isConnecting else { return }
         isConnecting = true
         problem = nil
         Task {

@@ -8,18 +8,27 @@ enum Loaded {
     case failed(String)
 }
 
-/// A piece of evidence of a reason.
+/// A piece of evidence of a reason, as the reasons were read in the edition.
 struct EvidenceKey: Hashable {
+    let edition: UInt64
     let reason: UInt32
     let at: UInt32
+}
+
+extension TaskView {
+    var isRead: Bool { edition != nil }
 }
 
 /// The task on the screen.
 @MainActor @Observable
 final class TaskModel: Identifiable {
     let number: UInt64
+    /// It stays with the task if the window gets another size.
+    let acting = Acting()
     private(set) var view: TaskView?
     private(set) var evidence: [EvidenceKey: Loaded] = [:]
+    /// How often the connection came back.
+    private(set) var returns = 0
 
     @ObservationIgnored let core: TaskScreen
     private var isReading = false
@@ -32,8 +41,15 @@ final class TaskModel: Identifiable {
         refresh()
     }
 
+    /// There is news all the time, and most of it is about other tasks. What is drawn anew for
+    /// nothing can lose a tap.
+    private func draw() {
+        let new = core.view()
+        if new != view { view = new }
+    }
+
     func refresh() {
-        view = core.view()
+        draw()
         guard let view, !view.isRead || view.isOld else { return }
         read()
     }
@@ -43,59 +59,84 @@ final class TaskModel: Identifiable {
         isReading = true
         let core = core
         Task {
-            let hasRead = (try? await offMain { core.read() }) ?? false
+            _ = try? await offMain { core.read() }
             isReading = false
-            if hasRead { evidence = [:] }
-            view = core.view()
+            draw()
+            evidence = evidence.filter { $0.key.edition == view?.edition }
             // It can have gone on meanwhile. What failed is read again when a person asks for it.
             if let view, view.isOld, view.problem == nil { read() }
         }
     }
 
+    /// What could not be read without the connection is read again.
+    func connectionIsBack() {
+        returns += 1
+        evidence = evidence.filter { if case .failed = $0.value { false } else { true } }
+    }
+
     func open(reason: UInt32?) {
         core.openReason(at: reason)
-        view = core.view()
+        draw()
     }
 
     func load(_ key: EvidenceKey) async {
-        if case .ready = evidence[key] { return }
-        evidence[key] = .reading
-        let core = core
-        do {
-            let shown = try await offMain { try core.evidence(reason: key.reason, at: key.at) }
-            evidence[key] = .ready(shown)
-        } catch {
-            evidence[key] = .failed(error.says)
+        switch evidence[key] {
+        case .reading, .ready: return
+        case nil, .failed: evidence[key] = .reading
         }
+        let core = core
+        let loaded: Loaded
+        do {
+            loaded = .ready(try await offMain {
+                try core.evidence(edition: key.edition, reason: key.reason, at: key.at)
+            })
+        } catch {
+            loaded = .failed(error.says)
+        }
+        if view?.edition == key.edition { evidence[key] = loaded }
     }
 
     /// The person had it on the screen.
-    func saw(_ reason: UInt32) {
-        core.saw(reason: reason)
-        view = core.view()
+    func saw(_ key: EvidenceKey) {
+        core.saw(edition: key.edition, reason: key.reason)
+        draw()
     }
 
-    func look(_ look: LookView) async -> Loaded {
+    /// Goes on as long as the step writes its log, and until then only for a log.
+    func show(_ look: LookView, in show: (Loaded) -> Void) async {
         let core = core
-        do {
-            return .ready(try await offMain { try core.look(look: look) })
-        } catch {
-            return .failed(error.says)
+        guard case .log(let step, grows: true) = look else {
+            do {
+                show(.ready(try await offMain { try core.look(look: look) }))
+            } catch {
+                show(.failed(error.says))
+            }
+            return
+        }
+        let reader = core.follow(step: step)
+        var isShown = false
+        while !Task.isCancelled {
+            // Asked before, so that the end is read too.
+            let grows = core.grows(step: step)
+            do {
+                if let next = try await offMain({ try reader.read() }) {
+                    show(.ready(next))
+                    isShown = true
+                } else if !isShown {
+                    show(.ready(.text(text: grows ? "Nothing is printed yet." : "It printed nothing.")))
+                }
+            } catch {
+                if !isShown { show(.failed(error.says)) }
+            }
+            if !grows { return }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    func ask(_ action: Action) async throws -> QuestionView {
-        let core = core
-        return try await offMain { try core.ask(action: action) }
-    }
-
-    func answer(_ text: String, _ chosen: [UInt32]) async throws -> String {
-        let core = core
-        return try await offMain { try core.answer(text: text, chosen: chosen) }
-    }
-
-    func write(note: String, path: String, side: Side, line: UInt32) throws {
-        try core.writeNote(path: path, side: side, line: line, text: note)
-        view = core.view()
+    func write(
+        note: String, of attempt: Attempt, path: String, side: Side, line: UInt32
+    ) throws {
+        try core.writeNote(attempt: attempt, path: path, side: side, line: line, text: note)
+        draw()
     }
 }

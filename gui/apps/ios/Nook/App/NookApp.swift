@@ -15,6 +15,7 @@ struct NookApp: App {
 struct RootView: View {
     @Environment(Home.self) private var home
     @Environment(\.scenePhase) private var phase
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
     @State private var wasAway = false
 
     var body: some View {
@@ -38,6 +39,7 @@ struct RootView: View {
         } message: {
             Text(home.problem ?? "")
         }
+        .onChange(of: appearance, initial: true) { appearance.apply() }
         .onChange(of: phase) { _, phase in
             switch phase {
             case .background: wasAway = true

@@ -8,7 +8,7 @@ struct CardFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(card.title)
-                .face(card.needsYou ? .semibold : .medium, 16)
+                .face(.regular, 16)
                 .foregroundStyle(Palette.ink)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
@@ -79,7 +79,7 @@ struct RowFace: View {
                 .frame(width: 24, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(card.title)
-                    .face(.medium, 16)
+                    .face(.regular, 16)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Text(card.projectName.map { "\($0) · \(card.reason)" } ?? card.reason)

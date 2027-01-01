@@ -107,6 +107,8 @@ pub struct QuestionView {
     pub choices: Vec<ChoiceView>,
     pub button: String,
     pub is_harsh: bool,
+    /// The task closes then, or the next one opens.
+    pub ends_turn: bool,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -119,6 +121,8 @@ pub struct FactView {
 pub struct FieldView {
     pub label: String,
     pub text: String,
+    /// What to know about the text that is there already.
+    pub remark: Option<String>,
     pub is_needed: bool,
     pub is_one_line: bool,
 }
@@ -152,20 +156,7 @@ impl TaskScreen {
         let left = self.computer.kept().seen.left(&self.key, &review);
         let machine = &self.computer.machine;
         let question = machine.question(&self.key, &task, &details, left, action.into())?;
-        let notes = self.notes(details.runs);
-        let begins = match &question.field {
-            // What the person writes is no part of the last note.
-            Some(_) if action == Action::Reject && !notes.is_empty() => notes.reason() + "\n\n",
-            Some(field) => field.text.clone(),
-            None => String::new(),
-        };
-        Ok(Arc::new(Asked {
-            screen: self,
-            question,
-            begins,
-            run: details.runs,
-            notes,
-        }))
+        Ok(Arc::new(Asked::new(self, question, details.runs)))
     }
 }
 
@@ -177,6 +168,8 @@ impl Asked {
         if let Some(field) = &mut view.field {
             let kept = self.screen.computer.kept();
             field.text = kept.text(&self.about(), &self.begins);
+            let is_old = kept.is_of_earlier_run(&self.about(), self.run);
+            field.remark = is_old.then(|| "Written about an earlier run.".to_owned());
         }
         view
     }
@@ -184,7 +177,7 @@ impl Asked {
     /// What the person has written so far. It is there again after the question was closed.
     pub fn keep(&self, text: &str) {
         let mut kept = self.screen.computer.kept();
-        kept.set_text(self.about(), &self.begins, text);
+        kept.set_text(self.about(), Some(self.run), &self.begins, text);
     }
 
     /// Does it, with what the person wrote and chose. Returns what to say. It blocks.
@@ -197,7 +190,7 @@ impl Asked {
         };
         let said = computer.machine.perform(task, &self.question, &given)?;
         let mut kept = computer.kept();
-        kept.set_text(self.about(), "", "");
+        kept.sent_text(&self.about(), text);
         if self.question.by == Do::Reject {
             kept.sent(task, self.run, &self.notes);
         }
@@ -206,6 +199,23 @@ impl Asked {
 }
 
 impl Asked {
+    pub(crate) fn new(screen: Arc<TaskScreen>, question: Question, run: u32) -> Self {
+        let notes = screen.notes(run);
+        let begins = match &question.field {
+            // What the person writes is no part of the last note.
+            Some(_) if question.by == Do::Reject && !notes.is_empty() => notes.reason() + "\n\n",
+            Some(field) => field.text.clone(),
+            None => String::new(),
+        };
+        Self {
+            screen,
+            question,
+            begins,
+            run,
+            notes,
+        }
+    }
+
     fn about(&self) -> About {
         About::Action {
             task: self.screen.key.clone(),
@@ -232,11 +242,13 @@ fn view(question: &Question) -> QuestionView {
         field: question.field.as_ref().map(|field| FieldView {
             label: field.label.clone(),
             text: field.text.clone(),
+            remark: None,
             is_needed: field.is_needed,
             is_one_line: field.is_one_line,
         }),
         choices: choices.collect(),
         button: question.button.clone(),
         is_harsh: question.is_harsh(),
+        ends_turn: question.by.ends_turn(),
     }
 }

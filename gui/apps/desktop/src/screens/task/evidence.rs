@@ -35,19 +35,38 @@ const GROWS: Duration = Duration::from_millis(700);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shown {
-    Text { title: String, text: String },
-    Log { step: String, title: String, has_failed: bool, grows: bool },
-    File { path: String, line: Option<u32> },
+    Text {
+        title: String,
+        text: String,
+    },
+    Log {
+        step: String,
+        title: String,
+        has_failed: bool,
+        grows: bool,
+    },
+    File {
+        path: String,
+        line: Option<u32>,
+    },
     Changes,
-    Commit { hash: String, title: String },
+    Commit {
+        hash: String,
+        title: String,
+    },
     History,
-    Page { url: String },
+    Page {
+        url: String,
+    },
 }
 
 impl From<&Evidence> for Shown {
     fn from(evidence: &Evidence) -> Self {
         match evidence {
-            Evidence::File { path, line } => Self::File { path: path.clone(), line: *line },
+            Evidence::File { path, line } => Self::File {
+                path: path.clone(),
+                line: *line,
+            },
             Evidence::Changes => Self::Changes,
             Evidence::Log { step, name } => Self::Log {
                 step: step.clone(),
@@ -56,9 +75,10 @@ impl From<&Evidence> for Shown {
                 has_failed: true,
                 grows: false,
             },
-            Evidence::Text { title, text } => {
-                Self::Text { title: title.clone(), text: text.clone() }
-            }
+            Evidence::Text { title, text } => Self::Text {
+                title: title.clone(),
+                text: text.clone(),
+            },
             Evidence::Page { url } => Self::Page { url: url.clone() },
         }
     }
@@ -227,10 +247,20 @@ impl Viewer {
                 self.tell(cx);
             }
             Shown::File { path, .. } => {
-                self.ask(move |machine| machine.file(&key, &path), Self::take_patch, window, cx);
+                self.ask(
+                    move |machine| machine.file(&key, &path),
+                    Self::take_patch,
+                    window,
+                    cx,
+                );
             }
             Shown::Changes => {
-                self.ask(move |machine| machine.diff(&key), Self::take_patch, window, cx);
+                self.ask(
+                    move |machine| machine.diff(&key),
+                    Self::take_patch,
+                    window,
+                    cx,
+                );
             }
             Shown::Commit { hash, .. } => {
                 let read = move |machine: &nook_app_model::Machine| machine.commit(&key, &hash);
@@ -238,10 +268,17 @@ impl Viewer {
             }
             Shown::History => {
                 let read = move |machine: &nook_app_model::Machine| machine.history(&key);
-                self.ask(read, |viewer, history, _, cx| viewer.take_history(&history, cx), window, cx);
+                self.ask(
+                    read,
+                    |viewer, history, _, cx| viewer.take_history(&history, cx),
+                    window,
+                    cx,
+                );
             }
             Shown::Log { .. } => {
-                self.content = Content::Log { streams: Default::default() };
+                self.content = Content::Log {
+                    streams: Default::default(),
+                };
                 self.read_log(window, cx);
             }
         }
@@ -286,14 +323,25 @@ impl Viewer {
     }
 
     fn take_history(&mut self, history: &Timeline, cx: &mut Context<Self>) {
-        let room = Room { columns: None, is_narrow: false };
+        let room = Room {
+            columns: None,
+            is_narrow: false,
+        };
         let lines = of_task(self.task.task, history, Nook::read(cx).now(), room);
         let lines = lines.into_iter().map(|line| {
             let kind = match line.part {
                 Part::Heading => Kind::Heading,
                 Part::Entry(_) | Part::Told => Kind::Output,
             };
-            let text = format!("{}{}", " ".repeat(if line.part == Part::Told { line.indent } else { 0 }), line.text);
+            let text = format!(
+                "{}{}",
+                " ".repeat(if line.part == Part::Told {
+                    line.indent
+                } else {
+                    0
+                }),
+                line.text
+            );
             (text.into(), kind)
         });
         self.content = Content::Lines;
@@ -308,7 +356,10 @@ impl Viewer {
         let color = cx.theme().yellow_line;
         #[expect(clippy::cast_precision_loss, reason = "a place on the screen")]
         let ticks: Vec<Tick> = { marked.into_iter() }
-            .map(|at| Tick { at: at as f32 / count as f32, color })
+            .map(|at| Tick {
+                at: at as f32 / count as f32,
+                color,
+            })
             .collect();
         self.lines.update(cx, |lines, cx| {
             lines.show(source, cx);
@@ -325,7 +376,10 @@ impl Viewer {
             return;
         };
         let place = match &self.shown {
-            Some(Shown::File { path, line: Some(line) }) => Some((path.as_str(), *line)),
+            Some(Shown::File {
+                path,
+                line: Some(line),
+            }) => Some((path.as_str(), *line)),
             _ => None,
         };
         let mut diff = Diff::new(Arc::clone(patch), self.is_split, place);
@@ -334,13 +388,18 @@ impl Viewer {
             let places = Diff::new(Arc::clone(patch), self.is_split, None);
             let writing = self.writing.as_ref().map(|it| (it.row, it.field.clone()));
             let task = self.task.clone();
-            let notes = Nook::read(cx).notes(&task, run).cloned().unwrap_or_default();
+            let notes = Nook::read(cx)
+                .notes(&task, run)
+                .cloned()
+                .unwrap_or_default();
             let viewer = cx.entity().downgrade();
             diff.below = Box::new(move |row| {
                 let writes = writing.as_ref().filter(|(at, _)| *at == row);
                 let field = writes.map(|(_, field)| field.clone());
                 let (path, place) = places.place(row)?;
-                let text = notes.on(path, place).map(|text| SharedString::from(text.to_owned()));
+                let text = notes
+                    .on(path, place)
+                    .map(|text| SharedString::from(text.to_owned()));
                 if field.is_none() && text.is_none() {
                     return None;
                 }
@@ -352,8 +411,13 @@ impl Viewer {
                     let _ = again.update(cx, |viewer, cx| viewer.finish_note(keeps, window, cx));
                 };
                 Some(
-                    NoteBox { text, field, edit: Rc::new(edit), finish: Rc::new(finish) }
-                        .into_any_element(),
+                    NoteBox {
+                        text,
+                        field,
+                        edit: Rc::new(edit),
+                        finish: Rc::new(finish),
+                    }
+                    .into_any_element(),
                 )
             });
         }
@@ -362,7 +426,8 @@ impl Viewer {
             self.set_lines(Rc::new(diff), marked, cx);
         } else {
             let count = diff.count();
-            self.lines.update(cx, |lines, cx| lines.update(Rc::new(diff), 0..count, cx));
+            self.lines
+                .update(cx, |lines, cx| lines.update(Rc::new(diff), 0..count, cx));
         }
     }
 
@@ -376,7 +441,10 @@ impl Viewer {
         };
         let path = path.to_owned();
         let notes = Nook::read(cx).notes(&self.task, run);
-        let text = notes.and_then(|notes| notes.on(&path, place)).unwrap_or_default().to_owned();
+        let text = notes
+            .and_then(|notes| notes.on(&path, place))
+            .unwrap_or_default()
+            .to_owned();
         let field = cx.new(|cx| {
             let mut field = Field::new("What should change here?", cx).rows(2, 10);
             field.set_text(text, cx);
@@ -397,7 +465,12 @@ impl Viewer {
     }
 
     /// Returns whether a note was being written.
-    pub fn finish_note(&mut self, keeps: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub fn finish_note(
+        &mut self,
+        keeps: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(writing) = self.writing.take() else {
             return false;
         };
@@ -407,7 +480,12 @@ impl Viewer {
                 let text = writing.field.read(cx).text().to_owned();
                 let task = self.task.clone();
                 Nook::of(cx).update(cx, |nook, cx| {
-                    nook.change_notes(&task, run, |notes| notes.write(&writing.path, place, &text), cx);
+                    nook.change_notes(
+                        &task,
+                        run,
+                        |notes| notes.write(&writing.path, place, &text),
+                        cx,
+                    );
                 });
             }
         }
@@ -419,7 +497,8 @@ impl Viewer {
 
     /// Goes on with what is there already, and again and again while the log grows.
     fn read_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(Shown::Log { step, .. }), Content::Log { streams }) = (&self.shown, &self.content)
+        let (Some(Shown::Log { step, .. }), Content::Log { streams }) =
+            (&self.shown, &self.content)
         else {
             return;
         };
@@ -437,7 +516,9 @@ impl Viewer {
                     return;
                 };
                 let is_first = have == [0, 0];
-                let is_new = pieces.iter().any(|piece| piece.restarts || !piece.bytes.is_empty());
+                let is_new = pieces
+                    .iter()
+                    .any(|piece| piece.restarts || !piece.bytes.is_empty());
                 for (stream, piece) in streams.iter_mut().zip(pieces) {
                     if piece.restarts {
                         stream.clear();
@@ -511,7 +592,8 @@ impl Viewer {
     }
 
     pub fn scroll_by(&mut self, distance: Pixels, cx: &mut Context<Self>) {
-        self.lines.update(cx, |lines, cx| lines.scroll_by(distance, cx));
+        self.lines
+            .update(cx, |lines, cx| lines.scroll_by(distance, cx));
     }
 }
 
@@ -522,14 +604,29 @@ impl Render for Viewer {
         let view = cx.entity().downgrade();
         let sides = matches!(&self.content, Content::Patch(_)).then(|| {
             let chosen = usize::from(self.is_split);
-            let sides = switch("sides", ["Lines", "Side by side"], chosen, move |to, _, cx| {
-                let _ = view.update(cx, |viewer, cx| viewer.set_split(to == 1, cx));
-            });
-            let ground = if theme.is_dark { theme.surface } else { theme.panel };
+            let sides = switch(
+                "sides",
+                ["Lines", "Side by side"],
+                chosen,
+                move |to, _, cx| {
+                    let _ = view.update(cx, |viewer, cx| viewer.set_split(to == 1, cx));
+                },
+            );
+            let ground = if theme.is_dark {
+                theme.surface
+            } else {
+                theme.panel
+            };
             div().rounded(px(7.)).p(px(1.)).bg(ground).child(sides)
         });
         let is_log = matches!(self.content, Content::Log { .. });
-        let has_failed = matches!(self.shown, Some(Shown::Log { has_failed: true, .. }));
+        let has_failed = matches!(
+            self.shown,
+            Some(Shown::Log {
+                has_failed: true,
+                ..
+            })
+        );
         let about = self.about.clone().map(|about| {
             let (ground, color) = if about.is_bad {
                 (theme.removed, theme.red)
@@ -577,19 +674,29 @@ impl Render for Viewer {
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(ViewerEvent::Next(reason))))
         });
         let failure = self.marked.filter(|_| is_log).map(|at| {
-            button("failure", "First failure").height(px(21.)).quiet().on_click(cx.listener(
-                move |viewer, _, _, cx| {
+            button("failure", "First failure")
+                .height(px(21.))
+                .quiet()
+                .on_click(cx.listener(move |viewer, _, _, cx| {
                     viewer.lines.update(cx, |lines, cx| lines.scroll_to(at, cx));
-                },
-            ))
+                }))
         });
         let count = match self.count {
-            _ if matches!(self.content, Content::Reading | Content::Failed(_) | Content::Page(_)) => None,
+            _ if matches!(
+                self.content,
+                Content::Reading | Content::Failed(_) | Content::Page(_)
+            ) =>
+            {
+                None
+            }
             1 => Some("1 line".to_owned()),
             count => Some(format!("{count} lines")),
         };
         let says = |text: SharedString, color| {
-            div().p(px(18.)).child(words(text, 13.5, color)).into_any_element()
+            div()
+                .p(px(18.))
+                .child(words(text, 13.5, color))
+                .into_any_element()
         };
         let content = match &self.content {
             Content::Reading => says("Reading…".into(), theme.dim),
@@ -604,12 +711,12 @@ impl Render for Viewer {
                     .p(px(18.))
                     .child(mono(one_line(url), 12.5, theme.body).whitespace_normal())
                     .child(
-                        button("page", "Open on GitHub")
-                            .on_click(move |_, _, cx| cx.open_url(&to)),
+                        button("page", "Open on GitHub").on_click(move |_, _, cx| cx.open_url(&to)),
                     )
                     .into_any_element()
             }
-            Content::Log { .. } | Content::Lines | Content::Patch(_) if self.count == 0 => {
+            Content::Patch(_) if self.count == 0 => says("Nothing changed.".into(), theme.dim),
+            Content::Log { .. } | Content::Lines if self.count == 0 => {
                 says("There is nothing in it.".into(), theme.dim)
             }
             _ => self.lines.clone().into_any_element(),
@@ -621,7 +728,11 @@ impl Render for Viewer {
             .min_h_0()
             .rounded(px(10.))
             .overflow_hidden()
-            .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+            .bg(if theme.is_dark {
+                theme.card_hover
+            } else {
+                theme.card
+            })
             .child(
                 div()
                     .flex()
@@ -667,7 +778,11 @@ impl RenderOnce for NoteBox {
             .px(px(12.))
             .py(px(8.))
             .rounded(px(8.))
-            .bg(if theme.is_dark { theme.chosen } else { theme.panel })
+            .bg(if theme.is_dark {
+                theme.chosen
+            } else {
+                theme.panel
+            })
             .border_l(px(3.))
             .border_color(theme.yellow_line)
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation());

@@ -38,10 +38,13 @@ impl Shell {
         };
         let needs_you = (*self.scope() == Scope::All).then(|| snapshot.needs_you());
         let lead = self.leads(&snapshot).map(|of| {
-            button("lead", format!("Lead of {}", name_of(self.scope(), &snapshot)))
-                .height(px(30.))
-                .quiet()
-                .on_click(move |_, window, cx| talk::open_lead(of.clone(), window, cx))
+            button(
+                "lead",
+                format!("Lead of {}", name_of(self.scope(), &snapshot)),
+            )
+            .height(px(30.))
+            .quiet()
+            .on_click(move |_, window, cx| talk::open_lead(of.clone(), window, cx))
         });
         let new = self.project(&snapshot).map(|project| {
             let key = project.key.clone();
@@ -65,7 +68,13 @@ impl Shell {
             .children(about.map(|about| words(about, 12.5, theme.muted).flex_none()))
             .child(div().flex_1())
             .children(self.find.clone().map(|field| {
-                div().w(px(240.)).px(px(10.)).py(px(4.)).rounded(px(8.)).bg(theme.card).child(field)
+                div()
+                    .w(px(240.))
+                    .px(px(10.))
+                    .py(px(4.))
+                    .rounded(px(8.))
+                    .bg(theme.card)
+                    .child(field)
             }))
             .children(lead.map(|lead| div().px(px(8.)).child(lead)))
             .children(new)
@@ -85,12 +94,28 @@ impl Shell {
                 nothing("Nothing needs you.", cx).into_any_element()
             } else {
                 let cards = self.cards(Group::NeedsYou, &board, &snapshot, window, cx);
-                let cards = div().flex().flex_1().min_h_0().w_full().max_w(px(860.)).child(cards);
-                div().flex().flex_1().min_h_0().px(px(20.)).child(cards).into_any_element()
+                let cards = div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .max_w(px(860.))
+                    .child(cards);
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .px(px(20.))
+                    .child(cards)
+                    .into_any_element()
             }
         } else if board.is_empty() {
             let has_closed = board.closed > 0;
-            let says = if has_closed { "No open tasks." } else { "No tasks yet." };
+            let says = if has_closed {
+                "No open tasks."
+            } else {
+                "No tasks yet."
+            };
             let key = self.project(&snapshot).map(|project| project.key.clone());
             nothing(says, cx)
                 .children(key.map(|key| {
@@ -101,21 +126,28 @@ impl Shell {
                 .into_any_element()
         } else {
             let has_queue = !board.column(Group::Queued).is_empty();
-            let widths = if has_queue { WIDTHS } else { WIDTHS_WITHOUT_QUEUE };
-            let columns = Group::COLUMNS.into_iter().zip(widths).map(|(group, width)| {
-                let column = div().flex().flex_col().min_h_0().min_w_0();
-                let column = if width > 0. {
-                    column.flex_basis(px(0.)).flex_grow_1().map(|mut it| {
-                        it.style().flex_grow = Some(width);
-                        it
-                    })
-                } else {
-                    column.flex_none()
-                };
-                column
-                    .child(self.heading(group, &board, &snapshot, cx))
-                    .child(self.cards(group, &board, &snapshot, window, cx))
-            });
+            let widths = if has_queue {
+                WIDTHS
+            } else {
+                WIDTHS_WITHOUT_QUEUE
+            };
+            let columns = Group::COLUMNS
+                .into_iter()
+                .zip(widths)
+                .map(|(group, width)| {
+                    let column = div().flex().flex_col().min_h_0().min_w_0();
+                    let column = if width > 0. {
+                        column.flex_basis(px(0.)).flex_grow_1().map(|mut it| {
+                            it.style().flex_grow = Some(width);
+                            it
+                        })
+                    } else {
+                        column.flex_none()
+                    };
+                    column
+                        .child(self.heading(group, &board, &snapshot, cx))
+                        .child(self.cards(group, &board, &snapshot, window, cx))
+                });
             let columns: Vec<_> = columns.collect();
             div()
                 .flex()
@@ -167,7 +199,9 @@ impl Shell {
         };
         let color = if count == 0 { theme.muted } else { color };
         // A conversation has no slot, so the number in front is of those that have one.
-        let slots = (group == Group::Working).then(|| self.slots(snapshot)).flatten();
+        let slots = (group == Group::Working)
+            .then(|| self.slots(snapshot))
+            .flatten();
         let number = slots.map_or(count, |_| board.running);
         div()
             .flex()
@@ -184,7 +218,9 @@ impl Shell {
                     .flex()
                     .flex_none()
                     .gap(px(5.))
-                    .child(mono(number.to_string(), 12.5, color).font(fonts::mono(FontWeight::BOLD)))
+                    .child(
+                        mono(number.to_string(), 12.5, color).font(fonts::mono(FontWeight::BOLD)),
+                    )
                     .children(slots.map(|slots| mono(format!("of {slots}"), 12.5, theme.muted))),
             )
     }
@@ -196,7 +232,8 @@ impl Shell {
             Scope::Group(id) => project.group.as_ref() == Some(id),
             Scope::All => true,
         });
-        here.map(|project| project.slots()?.max_parallel.map(usize::from)).sum()
+        here.map(|project| project.slots()?.max_parallel.map(usize::from))
+            .sum()
     }
 
     fn cards(
@@ -209,7 +246,10 @@ impl Shell {
     ) -> Div {
         let theme = cx.theme().clone();
         let scroll = &self.columns[group.column()];
-        let searched = self.find.as_ref().map(|field| field.read(cx).text().to_lowercase());
+        let searched = self
+            .find
+            .as_ref()
+            .map(|field| field.read(cx).text().to_lowercase());
         let names_projects = !matches!(self.scope(), Scope::Project(_));
         let cards: Vec<Stateful<Div>> = { board.column(group).iter() }
             .filter_map(|&spot| {
@@ -224,7 +264,8 @@ impl Shell {
                 } else {
                     (theme.card, theme.card_hover)
                 };
-                let name: SharedString = format!("Task {}: {}. {}", card.task, card.title, card.reason).into();
+                let name: SharedString =
+                    format!("Task {}: {}. {}", card.task, card.title, card.reason).into();
                 Some(
                     div()
                         .id(SharedString::from(format!("{}/{}", key.project, key.task)))
@@ -250,7 +291,8 @@ impl Shell {
                 )
             })
             .collect();
-        let has_more = scroll.max_offset().y + scroll.offset().y > px(1.);
+        let is_empty = cards.is_empty();
+        let has_more = !is_empty && scroll.max_offset().y + scroll.offset().y > px(1.);
         div()
             .relative()
             .flex()
@@ -272,19 +314,34 @@ impl Shell {
             )
             // Where there are more cards than are shown, the edge fades.
             .when(has_more, |it| {
-                it.child(div().absolute().bottom_0().left_0().right_0().h(px(36.)).bg(
-                    linear_gradient(
-                        0.,
-                        linear_color_stop(theme.panel, 0.),
-                        linear_color_stop(theme.panel.opacity(0.), 1.),
-                    ),
-                ))
+                it.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(36.))
+                        .bg(linear_gradient(
+                            0.,
+                            linear_color_stop(theme.panel, 0.),
+                            linear_color_stop(theme.panel.opacity(0.), 1.),
+                        )),
+                )
             })
-            .child(div().absolute().top_0().bottom_0().right(px(-12.)).w(px(12.)).child(scrollbar(
-                SharedString::from(format!("scrollbar of {}", group.title())),
-                scroll,
-                Rc::from([]),
-            )))
+            // An empty column would have one from top to bottom, for its margin.
+            .children((!is_empty).then(|| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .right(px(-12.))
+                    .w(px(12.))
+                    .child(scrollbar(
+                        SharedString::from(format!("scrollbar of {}", group.title())),
+                        scroll,
+                        Rc::from([]),
+                    ))
+            }))
     }
 
     /// What is wrong, or waits, in one row above the board for each.
@@ -309,12 +366,27 @@ impl Shell {
         };
         use nook_app_model::card::Mark;
         if let Some(says) = snapshot.link.says() {
-            let again = button("again", if snapshot.link == Link::NotRunning { "Start it" } else { "Try now" })
-                .height(px(28.))
-                .on_click(|_, window, cx| connect_again(window, cx));
-            rows.push(row(Mark::Broken, theme.red, format!("{says} What you see can be old.")).child(again));
+            let again = button(
+                "again",
+                if snapshot.link == Link::NotRunning {
+                    "Start it"
+                } else {
+                    "Try now"
+                },
+            )
+            .height(px(28.))
+            .on_click(|_, window, cx| connect_again(window, cx));
+            let text = if snapshot.projects.is_empty() {
+                says
+            } else {
+                format!("{says} What you see can be old.")
+            };
+            rows.push(row(Mark::Broken, theme.red, text).child(again));
         }
-        let Some(project) = self.project(snapshot).filter(|_| *self.scope() != Scope::All) else {
+        let Some(project) = self
+            .project(snapshot)
+            .filter(|_| *self.scope() != Scope::All)
+        else {
             return rows;
         };
         if let Some(refused) = &project.refused {
@@ -323,8 +395,9 @@ impl Shell {
         if let Some(stop) = project.stop() {
             let key = project.key.clone();
             let text = project::stopped(&project.label, stop, Nook::read(cx).now());
-            let start = button("start", "Start").height(px(28.)).on_click(cx.listener(
-                move |_, _, window, cx| {
+            let start = button("start", "Start")
+                .height(px(28.))
+                .on_click(cx.listener(move |_, _, window, cx| {
                     let key = key.clone();
                     ask(
                         move |machine| machine.start_project(&key),
@@ -336,8 +409,7 @@ impl Shell {
                         window,
                         cx,
                     );
-                },
-            ));
+                }));
             rows.push(row(Mark::Asks, theme.yellow, text).child(start));
         }
         if let Some(text) = issues::waiting(project) {

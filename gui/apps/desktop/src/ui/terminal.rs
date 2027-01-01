@@ -10,9 +10,9 @@ use base64::engine::general_purpose::STANDARD;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontWeight, Hsla, KeyBinding, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, ScrollEvent,
-    ShapedLine, SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
-    canvas, div, fill, outline, point, prelude::*, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, ScrollEvent, ShapedLine,
+    SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
+    fill, outline, point, prelude::*, px, size,
 };
 use nook_app_model::nook_protocol::terminal::TerminalSize;
 use nook_app_model::nook_protocol::text::plain;
@@ -158,7 +158,9 @@ impl Terminal {
     pub fn print(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
         self.parser.process(bytes);
         let copied = self.parser.callbacks_mut().copied.take();
-        let may_copy = self.released_at.is_some_and(|at| at.elapsed() < COPIES_WITHIN);
+        let may_copy = self
+            .released_at
+            .is_some_and(|at| at.elapsed() < COPIES_WITHIN);
         if let Some(text) = copied.filter(|_| may_copy) {
             self.released_at = None;
             cx.write_to_clipboard(ClipboardItem::new_string(plain(&text)));
@@ -237,7 +239,10 @@ impl Terminal {
 
     fn place_at(&self, at: Point<Pixels>) -> Place {
         let (column, row) = self.cell_at(at, 0.5);
-        Place { row: self.top() + usize::from(row), column }
+        Place {
+            row: self.top() + usize::from(row),
+            column,
+        }
     }
 
     /// Returns whether the program takes the mouse.
@@ -264,7 +269,12 @@ impl Terminal {
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         cx.notify();
-        if self.tell_mouse(Mouse::Down(event.button), event.modifiers, event.position, cx) {
+        if self.tell_mouse(
+            Mouse::Down(event.button),
+            event.modifiers,
+            event.position,
+            cx,
+        ) {
             self.is_dragging = event.button == MouseButton::Left;
             self.selection = None;
             return;
@@ -280,9 +290,18 @@ impl Terminal {
                 (anchor.map_or(place, |it| it.anchor), place)
             }
             2 => self.word_at(event.position),
-            _ => (Place { column: 0, ..place }, Place { column: u16::MAX, ..place }),
+            _ => (
+                Place { column: 0, ..place },
+                Place {
+                    column: u16::MAX,
+                    ..place
+                },
+            ),
         };
-        self.selection = Some(Selection { anchor: selected.0, head: selected.1 });
+        self.selection = Some(Selection {
+            anchor: selected.0,
+            head: selected.1,
+        });
     }
 
     fn drag_to(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
@@ -317,7 +336,11 @@ impl Terminal {
         #[expect(clippy::cast_possible_truncation, reason = "no wheel turns that fast")]
         let rows = self.rest.trunc() as isize;
         self.rest = self.rest.fract();
-        let turned = if rows > 0 { Mouse::WheelUp } else { Mouse::WheelDown };
+        let turned = if rows > 0 {
+            Mouse::WheelUp
+        } else {
+            Mouse::WheelDown
+        };
         for _ in 0..rows.unsigned_abs() {
             if !self.tell_mouse(turned, event.modifiers, event.position, cx) {
                 return self.scroll_by(rows, cx);
@@ -330,20 +353,33 @@ impl Terminal {
         let screen = self.parser.screen();
         let (mut text, mut starts) = (String::new(), Vec::new());
         for at in 0..screen.size().1.get() {
-            let cell = screen.cell(row, at).filter(|cell| !cell.is_wide_continuation());
+            let cell = screen
+                .cell(row, at)
+                .filter(|cell| !cell.is_wide_continuation());
             if let Some(cell) = cell {
                 starts.push((text.len(), at));
-                text.push_str(if cell.has_contents() { cell.contents() } else { " " });
+                text.push_str(if cell.has_contents() {
+                    cell.contents()
+                } else {
+                    " "
+                });
             }
         }
-        let offset = starts.iter().rev().find(|(_, at)| *at <= column).map_or(0, |it| it.0);
+        let offset = starts
+            .iter()
+            .rev()
+            .find(|(_, at)| *at <= column)
+            .map_or(0, |it| it.0);
         let word = word_at(&text, offset);
         let column_of = |offset: usize| {
             let found = starts.iter().find(|(start, _)| *start >= offset);
             found.map_or(u16::MAX, |(_, column)| *column)
         };
         let row = self.top() + usize::from(row);
-        let place = |offset| Place { row, column: column_of(offset) };
+        let place = |offset| Place {
+            row,
+            column: column_of(offset),
+        };
         (place(word.start), place(word.end))
     }
 
@@ -370,11 +406,17 @@ impl Terminal {
             let of_row = selection.of(row);
             let mut line = String::new();
             for column in of_row.start..of_row.end.min(columns.get()) {
-                let Some(cell) = screen.cell(shown, column).filter(|it| !it.is_wide_continuation())
+                let Some(cell) = screen
+                    .cell(shown, column)
+                    .filter(|it| !it.is_wide_continuation())
                 else {
                     continue;
                 };
-                line.push_str(if cell.has_contents() { cell.contents() } else { " " });
+                line.push_str(if cell.has_contents() {
+                    cell.contents()
+                } else {
+                    " "
+                });
             }
             if screen.row_wrapped(shown) && row != last {
                 text.push_str(&line);
@@ -400,8 +442,14 @@ impl Terminal {
         let gone = self.parser.callbacks().gone;
         let last = gone + screen.scrollback_len() + usize::from(screen.size().0.get()) - 1;
         self.selection = Some(Selection {
-            anchor: Place { row: gone, column: 0 },
-            head: Place { row: last, column: u16::MAX },
+            anchor: Place {
+                row: gone,
+                column: 0,
+            },
+            head: Place {
+                row: last,
+                column: u16::MAX,
+            },
         });
         cx.notify();
     }
@@ -415,8 +463,13 @@ impl Terminal {
     fn measure(&mut self, bounds: Bounds<Pixels>, cell: Pixels, cx: &mut Context<Self>) {
         (self.origin, self.cell) = (bounds.origin, cell);
         let count = |room: Pixels, each: Pixels| NonZeroU16::new((room / each) as u16);
-        let (rows, cols) = (count(bounds.size.height, ROW), count(bounds.size.width, cell));
-        let room = rows.zip(cols).map(|(rows, cols)| TerminalSize { rows, cols });
+        let (rows, cols) = (
+            count(bounds.size.height, ROW),
+            count(bounds.size.width, cell),
+        );
+        let room = rows
+            .zip(cols)
+            .map(|(rows, cols)| TerminalSize { rows, cols });
         if let Some(room) = room.filter(|room| self.room != Some(*room)) {
             self.room = Some(room);
             cx.emit(TerminalEvent::Resized(room));
@@ -433,8 +486,16 @@ impl Terminal {
             if y >= bounds.bottom() {
                 break;
             }
-            let selected = self.selection.map(|it| it.of(self.top() + usize::from(row)));
-            self.draw_row(row, y, selected.unwrap_or(0..0), (ground, theme, window), &mut drawn);
+            let selected = self
+                .selection
+                .map(|it| it.of(self.top() + usize::from(row)));
+            self.draw_row(
+                row,
+                y,
+                selected.unwrap_or(0..0),
+                (ground, theme, window),
+                &mut drawn,
+            );
         }
         let (row, column) = screen.cursor_position();
         let at = bounds.origin + point(self.cell * f32::from(column), ROW * f32::from(row));
@@ -445,7 +506,10 @@ impl Terminal {
                 color: Some(theme.ink),
                 wavy: false,
             });
-            let run = TextRun { underline, ..run_of(text.len(), theme.ink, FontWeight::NORMAL) };
+            let run = TextRun {
+                underline,
+                ..run_of(text.len(), theme.ink, FontWeight::NORMAL)
+            };
             let line = window.text_system().shape_line(text, SIZE, &[run], None);
             drawn.over = Some((Bounds::new(at, size(line.width(), ROW)), line));
         } else if screen.scrollback() == 0 && !screen.hide_cursor() {
@@ -479,7 +543,9 @@ impl Terminal {
             }
             let text = SharedString::from(text);
             let run = look.run(text.len());
-            let line = window.text_system().shape_line(text, SIZE, &[run], Some(self.cell));
+            let line = window
+                .text_system()
+                .shape_line(text, SIZE, &[run], Some(self.cell));
             drawn.texts.push((point(x_of(start), y), line));
         };
         for column in 0..=columns {
@@ -492,7 +558,9 @@ impl Terminal {
                 if let Some((start, color)) = under.take() {
                     let width = x_of(column) - x_of(start);
                     let at = point(x_of(start), y);
-                    drawn.grounds.push((Bounds::new(at, size(width, ROW)), color));
+                    drawn
+                        .grounds
+                        .push((Bounds::new(at, size(width, ROW)), color));
                 }
                 under = color_under.map(|color| (column, color));
             }
@@ -503,7 +571,11 @@ impl Terminal {
                 continue;
             }
             let look = Look::of(cell, ground, theme).0;
-            let text = if cell.has_contents() { cell.contents() } else { " " };
+            let text = if cell.has_contents() {
+                cell.contents()
+            } else {
+                " "
+            };
             if cell.is_wide() || text.chars().nth(1).is_some() {
                 end_piece(&mut piece, drawn);
                 let text = SharedString::from(text.to_owned());
@@ -539,7 +611,10 @@ impl Look {
         let mut ink = color(cell.fgcolor(), theme);
         let mut under = color(cell.bgcolor(), theme);
         if cell.inverse() {
-            (ink, under) = (Some(under.unwrap_or(ground)), Some(ink.unwrap_or(theme.body)));
+            (ink, under) = (
+                Some(under.unwrap_or(ground)),
+                Some(ink.unwrap_or(theme.body)),
+            );
         }
         let ink = readable(ink.unwrap_or(theme.body), under.unwrap_or(ground));
         let look = Self {
@@ -551,13 +626,20 @@ impl Look {
     }
 
     fn run(self, len: usize) -> TextRun {
-        let weight = if self.is_bold { FontWeight::BOLD } else { FontWeight::NORMAL };
+        let weight = if self.is_bold {
+            FontWeight::BOLD
+        } else {
+            FontWeight::NORMAL
+        };
         let underline = self.is_underlined.then(|| UnderlineStyle {
             thickness: px(1.),
             color: Some(self.ink),
             wavy: false,
         });
-        TextRun { underline, ..run_of(len, self.ink, weight) }
+        TextRun {
+            underline,
+            ..run_of(len, self.ink, weight)
+        }
     }
 }
 
@@ -614,7 +696,8 @@ impl EntityInputHandler for Terminal {
         _: &mut Context<Self>,
     ) -> Option<String> {
         let text = &self.composed;
-        text.get(from_utf16(text, range.start)..from_utf16(text, range.end)).map(str::to_owned)
+        text.get(from_utf16(text, range.start)..from_utf16(text, range.end))
+            .map(str::to_owned)
     }
 
     fn selected_text_range(
@@ -624,7 +707,10 @@ impl EntityInputHandler for Terminal {
         _: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
         let end = self.composed.encode_utf16().count();
-        Some(UTF16Selection { range: end..end, reversed: false })
+        Some(UTF16Selection {
+            range: end..end,
+            reversed: false,
+        })
     }
 
     fn set_selected_text_range(&mut self, _: Range<usize>, _: &mut Window, _: &mut Context<Self>) {}
@@ -718,7 +804,11 @@ fn cell_of(window: &Window) -> Size<Pixels> {
 impl Render for Terminal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let ground = if theme.is_dark { theme.card_hover } else { theme.card };
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
         let ink = theme.ink;
         let (entity, painted, focus) = (cx.entity(), cx.entity(), self.focus.clone());
         let is_dragging = self.is_dragging;
@@ -781,7 +871,11 @@ impl Render for Terminal {
                     .rounded(px(7.))
                     .bg(theme.ink)
                     .cursor_pointer()
-                    .child(super::words::mono(format!("↓ {back} more"), 11., theme.panel))
+                    .child(super::words::mono(
+                        format!("↓ {back} more"),
+                        11.,
+                        theme.panel,
+                    ))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|terminal, _, _, cx| {
                         terminal.scroll_by(isize::MIN, cx);
@@ -818,7 +912,9 @@ mod tests {
             window.focus(&gpui::Focusable::focus_handle(&terminal, cx), cx);
         });
         cx.simulate_resize(gpui::size(px(600.), px(330.)));
-        let room = terminal.update(cx, |terminal, _| terminal.room()).expect("a size");
+        let room = terminal
+            .update(cx, |terminal, _| terminal.room())
+            .expect("a size");
         terminal.update(cx, |terminal, cx| terminal.set_size(room, cx));
         cx.run_until_parked();
         told.borrow_mut().clear();
@@ -874,12 +970,21 @@ mod tests {
         terminal.update(cx, |terminal, cx| terminal.print(text.as_bytes(), cx));
         cx.run_until_parked();
         cx.simulate_keystrokes("cmd-a cmd-c");
-        let copied = cx.read_from_clipboard().and_then(|item| item.text()).expect("a text");
+        let copied = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .expect("a text");
         assert!(copied.starts_with("row 0\nrow 1\n"), "{copied}");
-        assert!(copied.trim_end().ends_with("row 59\n日本 and more"), "{copied}");
+        assert!(
+            copied.trim_end().ends_with("row 59\n日本 and more"),
+            "{copied}"
+        );
         let (at, cell) = terminal.update(cx, |terminal, _| {
             let row = terminal.parser.screen().cursor_position().0;
-            (terminal.origin + point(px(0.), super::ROW * (f32::from(row) + 0.5)), terminal.cell)
+            (
+                terminal.origin + point(px(0.), super::ROW * (f32::from(row) + 0.5)),
+                terminal.cell,
+            )
         });
         let none = Modifiers::none();
         cx.simulate_mouse_down(at, MouseButton::Left, none);

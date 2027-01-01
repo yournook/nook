@@ -1,6 +1,9 @@
 use std::process::ExitCode;
 
-use gpui::{AnyWindowHandle, App, AppContext as _, Bounds, MenuItem, Task, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
+use gpui::{
+    AnyWindowHandle, App, AppContext as _, Bounds, MenuItem, Task, TitlebarOptions, WindowBounds,
+    WindowOptions, point, px, size,
+};
 use nook_app::home::home;
 use nook_app::nook::Nook;
 use nook_app::shell::Shell;

@@ -1,10 +1,14 @@
 //! Draws the app to a file, without a window: `picture OUT.png [dark] [WIDTHxHEIGHT] [KEY…]`.
-//! It follows the daemon in `NOOK_APP_HOME`. `text:WORDS` types words, and `wait` waits for answers.
+//! It follows the daemon in `NOOK_APP_HOME`. `text:WORDS` types words, `click:X,Y`
+//! clicks there, and `wait` waits for answers.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{AppContext as _, HeadlessAppContext, Keystroke, px, size};
+use gpui::{
+    AppContext as _, HeadlessAppContext, KeyUpEvent, Keystroke, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, PlatformInput, point, px, size,
+};
 use nook_app::home::home;
 use nook_app::nook::Nook;
 use nook_app::set_up;
@@ -63,15 +67,59 @@ fn main() -> anyhow::Result<()> {
         } else if let Some(text) = word.strip_prefix("text:") {
             cx.update_window(window, |_, window, cx| {
                 for char in text.chars() {
-                    let key = Keystroke { key_char: Some(char.to_string()), ..Keystroke::default() };
-                    window.dispatch_keystroke(Keystroke { key: char.to_string(), ..key }, cx);
+                    let key = Keystroke {
+                        key_char: Some(char.to_string()),
+                        ..Keystroke::default()
+                    };
+                    window.dispatch_keystroke(
+                        Keystroke {
+                            key: char.to_string(),
+                            ..key
+                        },
+                        cx,
+                    );
                 }
                 anyhow::Ok(())
             })??;
+        } else if let Some((x, y)) = word
+            .strip_prefix("click:")
+            .and_then(|at| at.split_once(','))
+        {
+            let position = point(px(x.parse()?), px(y.parse()?));
+            let (button, click_count) = (MouseButton::Left, 1);
+            let down = MouseDownEvent {
+                button,
+                position,
+                click_count,
+                ..MouseDownEvent::default()
+            };
+            let up = MouseUpEvent {
+                button,
+                position,
+                click_count,
+                ..MouseUpEvent::default()
+            };
+            cx.update_window(window, |_, window, cx| {
+                let pointed = MouseMoveEvent {
+                    position,
+                    ..MouseMoveEvent::default()
+                };
+                window.dispatch_event(PlatformInput::MouseMove(pointed), cx);
+                // Some things are there only under the pointer.
+                window.draw(cx).clear(cx);
+                window.dispatch_event(PlatformInput::MouseDown(down), cx);
+                window.dispatch_event(PlatformInput::MouseUp(up), cx);
+            })?;
         } else {
             // A name of a key lives as long as the program.
             let key = Keystroke::parse(word.leak())?;
-            cx.update_window(window, |_, window, cx| window.dispatch_keystroke(key, cx))?;
+            let released = PlatformInput::KeyUp(KeyUpEvent {
+                keystroke: key.clone(),
+            });
+            cx.update_window(window, |_, window, cx| {
+                window.dispatch_keystroke(key, cx);
+                window.dispatch_event(released, cx);
+            })?;
         }
         cx.run_until_parked();
         cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))?;

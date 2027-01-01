@@ -30,12 +30,18 @@ impl Item {
         about: impl Into<SharedString>,
         does: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
-        Self { name: name.into(), about: about.into(), does: Box::new(does) }
+        Self {
+            name: name.into(),
+            about: about.into(),
+            does: Box::new(does),
+        }
     }
 
     /// The same as its key does on the board.
     fn action(name: &'static str, about: &'static str, action: impl Action) -> Self {
-        Self::new(name, about, move |window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        Self::new(name, about, move |window, cx| {
+            window.dispatch_action(action.boxed_clone(), cx)
+        })
     }
 }
 
@@ -58,11 +64,19 @@ impl Menu {
             shell::open_menu(all, window, cx);
         };
         let items = vec![
-            Item::action("Devices", "Pair a phone or another computer", keys::ShowDevices),
+            Item::action(
+                "Devices",
+                "Pair a phone or another computer",
+                keys::ShowDevices,
+            ),
             Item::action("Find a card", "By its title", keys::Find),
             Item::action("Issues", "The open ones on GitHub", keys::ShowIssues),
             Item::action("Usage", "How much of your plans is used", keys::ShowUsage),
-            Item::new("Everything you can do", "Every action of this screen", everything),
+            Item::new(
+                "Everything you can do",
+                "Every action of this screen",
+                everything,
+            ),
             Item::action("Help", "Words, marks, and keys", keys::ShowHelp),
         ];
         Self {
@@ -84,7 +98,14 @@ impl Menu {
     ) -> Self {
         let title = Some(title.into());
         let corner = Anchor::TopLeft;
-        Self { title, items, at: None, place, corner, focus: cx.focus_handle() }
+        Self {
+            title,
+            items,
+            at: None,
+            place,
+            corner,
+            focus: cx.focus_handle(),
+        }
     }
 
     fn everything(chosen: Option<&TaskKey>, place: Point<Pixels>, cx: &mut Context<Self>) -> Self {
@@ -109,7 +130,14 @@ impl Menu {
         ]);
         let title = task.map(|task| one_line(&task.title()).into());
         let corner = Anchor::BottomLeft;
-        Self { title, items, at: None, place, corner, focus: cx.focus_handle() }
+        Self {
+            title,
+            items,
+            at: None,
+            place,
+            corner,
+            focus: cx.focus_handle(),
+        }
     }
 
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
@@ -160,9 +188,9 @@ impl Render for Menu {
                 .when(self.at == Some(at), |it| it.bg(hovered))
                 .hover(move |style| style.bg(hovered))
                 .child(medium(item.name.clone(), 14., theme.ink))
-                .children((!item.about.is_empty()).then(|| {
-                    words(item.about.clone(), 12.5, theme.muted)
-                }))
+                .children(
+                    (!item.about.is_empty()).then(|| words(item.about.clone(), 12.5, theme.muted)),
+                )
                 .on_click(cx.listener(move |menu, _, window, cx| menu.choose(at, window, cx)))
         });
         let list = div()
@@ -177,7 +205,11 @@ impl Render for Menu {
             .overflow_y_scroll()
             .p(px(4.))
             .rounded(px(12.))
-            .bg(if theme.is_dark { theme.chosen } else { theme.panel })
+            .bg(if theme.is_dark {
+                theme.chosen
+            } else {
+                theme.panel
+            })
             .shadow(lift(theme.is_dark))
             .on_action(cx.listener(|menu, _: &keys::Up, _, cx| menu.step(-1, cx)))
             .on_action(cx.listener(|menu, _: &keys::Down, _, cx| menu.step(1, cx)))
@@ -187,9 +219,17 @@ impl Render for Menu {
                 }
             }))
             .children(self.title.clone().map(|title| {
-                line(title, 12.5, theme.muted).flex_none().px(px(12.)).pt(px(7.)).pb(px(3.))
+                line(title, 12.5, theme.muted)
+                    .flex_none()
+                    .px(px(12.))
+                    .pt(px(7.))
+                    .pb(px(3.))
             }))
             .children(rows.collect::<Vec<_>>());
-        anchored().position(self.place).anchor(self.corner).snap_to_window().child(list)
+        anchored()
+            .position(self.place)
+            .anchor(self.corner)
+            .snap_to_window()
+            .child(list)
     }
 }

@@ -18,9 +18,21 @@ pub enum Row {
     File(usize),
     /// Why there are no lines.
     Without(usize),
-    Hunk { file: usize, hunk: usize },
-    Line { file: usize, hunk: usize, line: usize },
-    Pair { file: usize, hunk: usize, old: Option<usize>, new: Option<usize> },
+    Hunk {
+        file: usize,
+        hunk: usize,
+    },
+    Line {
+        file: usize,
+        hunk: usize,
+        line: usize,
+    },
+    Pair {
+        file: usize,
+        hunk: usize,
+        old: Option<usize>,
+        new: Option<usize>,
+    },
 }
 
 /// Draws what stands under a row, such as a note.
@@ -60,7 +72,11 @@ impl Diff {
         headings: Vec<(SharedString, Option<SharedString>)>,
     ) -> Self {
         let rows = rows(&patch, false, true);
-        Self { rows, headings, ..Self::new(patch, false, None) }
+        Self {
+            rows,
+            headings,
+            ..Self::new(patch, false, None)
+        }
     }
 
     /// The file and the line in it, for a note.
@@ -68,14 +84,24 @@ impl Diff {
     pub fn place(&self, row: usize) -> Option<(&str, (notes::Side, u32))> {
         let (file, hunk, line) = match *self.rows.get(row)? {
             Row::Line { file, hunk, line } => (file, hunk, line),
-            Row::Pair { file, hunk, old, new } => (file, hunk, new.or(old)?),
+            Row::Pair {
+                file,
+                hunk,
+                old,
+                new,
+            } => (file, hunk, new.or(old)?),
             Row::File(_) | Row::Without(_) | Row::Hunk { .. } => return None,
         };
         let file = &self.patch.files[file];
         Some((&file.path, file.hunks[hunk].lines[line].place()?))
     }
 
-    fn line_cell(&self, (file, hunk, line): (usize, usize, usize), theme: &Theme, is_split: bool) -> Cell {
+    fn line_cell(
+        &self,
+        (file, hunk, line): (usize, usize, usize),
+        theme: &Theme,
+        is_split: bool,
+    ) -> Cell {
         let line = &self.patch.files[file].hunks[hunk].lines[line];
         let (sign, color, background, word) = match line.kind {
             LineKind::Context => (' ', theme.body, None, theme.marked),
@@ -119,12 +145,20 @@ fn rows(patch: &Patch, is_split: bool, names_files: bool) -> Vec<Row> {
             let mut at = 0;
             while at < lines.len() {
                 if lines[at].kind == LineKind::Context {
-                    rows.push(Row::Pair { file, hunk, old: Some(at), new: Some(at) });
+                    rows.push(Row::Pair {
+                        file,
+                        hunk,
+                        old: Some(at),
+                        new: Some(at),
+                    });
                     at += 1;
                     continue;
                 }
                 let count = |from: usize, kind| {
-                    lines[from..].iter().take_while(|line| line.kind == kind).count()
+                    lines[from..]
+                        .iter()
+                        .take_while(|line| line.kind == kind)
+                        .count()
                 };
                 let removed = count(at, LineKind::Removed);
                 let added = count(at + removed, LineKind::Added);
@@ -154,10 +188,16 @@ fn marked(patch: &Patch, rows: &[Row], path: &str, line: u32) -> Option<Range<us
     };
     let row = rows.iter().position(|row| match *row {
         Row::Line { file, hunk, line } => (file, hunk, line) == (at, in_hunk, found),
-        Row::Pair { file, hunk, new, .. } => (file, hunk, new) == (at, in_hunk, Some(found)),
+        Row::Pair {
+            file, hunk, new, ..
+        } => (file, hunk, new) == (at, in_hunk, Some(found)),
         Row::File(_) | Row::Without(_) | Row::Hunk { .. } => false,
     })?;
-    let before = rows[..row].iter().rev().take_while(|row| is_changed(row)).count();
+    let before = rows[..row]
+        .iter()
+        .rev()
+        .take_while(|row| is_changed(row))
+        .count();
     let after = rows[row..].iter().take_while(|row| is_changed(row)).count();
     Some(match (before, after) {
         (0, 0) => row..row + 1,
@@ -189,7 +229,10 @@ impl Source for Diff {
         let cells = match self.rows[at] {
             Row::File(at) => {
                 let file = &self.patch.files[at];
-                let heading = self.headings.get(at).map(|(heading, _)| heading.to_string());
+                let heading = self
+                    .headings
+                    .get(at)
+                    .map(|(heading, _)| heading.to_string());
                 let text = heading.unwrap_or_else(|| {
                     format!("{}  +{} −{}", file.name(), file.added, file.removed)
                 });
@@ -197,16 +240,27 @@ impl Source for Diff {
             }
             Row::Without(file) => {
                 let why = self.headings.get(file).and_then(|(_, why)| why.as_ref());
-                let why = why.map_or_else(|| why_without(&self.patch.files[file]), ToString::to_string);
-                vec![Cell { is_prose: true, ..whole(why, theme.muted, None, false) }]
+                let why =
+                    why.map_or_else(|| why_without(&self.patch.files[file]), ToString::to_string);
+                vec![Cell {
+                    is_prose: true,
+                    ..whole(why, theme.muted, None, false)
+                }]
             }
             Row::Hunk { file, hunk } => {
                 let hunk = &self.patch.files[file].hunks[hunk];
                 let text = format!("@@ line {} @@ {}", hunk.new_start, hunk.heading);
                 vec![whole(text, theme.cyan, None, false)]
             }
-            Row::Line { file, hunk, line } => vec![self.line_cell((file, hunk, line), theme, false)],
-            Row::Pair { file, hunk, old, new } => {
+            Row::Line { file, hunk, line } => {
+                vec![self.line_cell((file, hunk, line), theme, false)]
+            }
+            Row::Pair {
+                file,
+                hunk,
+                old,
+                new,
+            } => {
                 let empty = || Cell {
                     numbers: vec![None],
                     color: theme.dim,
@@ -238,8 +292,17 @@ impl Source for Diff {
             SharedString::from(self.patch.files[file].hunks[hunk].lines[line].text.clone())
         };
         match self.rows[at] {
-            Row::Line { file, hunk, line: at } => (side == Side::Right).then(|| line(file, hunk, at)),
-            Row::Pair { file, hunk, old, new } => {
+            Row::Line {
+                file,
+                hunk,
+                line: at,
+            } => (side == Side::Right).then(|| line(file, hunk, at)),
+            Row::Pair {
+                file,
+                hunk,
+                old,
+                new,
+            } => {
                 let at = if side == Side::Left { old } else { new };
                 at.map(|at| line(file, hunk, at))
             }
@@ -270,13 +333,21 @@ pub enum Kind {
 impl Text {
     #[must_use]
     pub fn prose(text: &str) -> Self {
-        let lines = text.lines().map(|line| (line.to_owned().into(), Kind::Prose));
-        Self { lines: lines.collect(), marked: None }
+        let lines = text
+            .lines()
+            .map(|line| (line.to_owned().into(), Kind::Prose));
+        Self {
+            lines: lines.collect(),
+            marked: None,
+        }
     }
 
     #[must_use]
     pub fn of(lines: Vec<(SharedString, Kind)>) -> Self {
-        Self { lines, marked: None }
+        Self {
+            lines,
+            marked: None,
+        }
     }
 
     /// `marks_failure` if it is of a step that failed: another one can speak of errors too.
@@ -284,7 +355,14 @@ impl Text {
     pub fn log(bytes: &[u8], marks_failure: bool) -> Self {
         let lines = clean::log(bytes).into_iter().map(|line| {
             let is_failure = marks_failure && reports_failure(line.as_bytes());
-            (line.into(), if is_failure { Kind::Failure } else { Kind::Output })
+            (
+                line.into(),
+                if is_failure {
+                    Kind::Failure
+                } else {
+                    Kind::Output
+                },
+            )
         });
         let lines: Vec<_> = lines.collect();
         let marked = lines.iter().position(|(_, kind)| *kind == Kind::Failure);
@@ -318,7 +396,11 @@ impl Source for Text {
             is_strong: *kind == Kind::Heading,
             ..Cell::default()
         };
-        Line { cells: vec![cell], is_marked: self.marked == Some(at), takes_note: false }
+        Line {
+            cells: vec![cell],
+            is_marked: self.marked == Some(at),
+            takes_note: false,
+        }
     }
 
     fn text(&self, at: usize, side: Side) -> Option<SharedString> {
@@ -353,7 +435,11 @@ index 1..2 100644
 ";
 
     fn diff(is_split: bool, line: u32) -> Diff {
-        Diff::new(Arc::new(Patch::parse(PATCH.as_bytes())), is_split, Some(("a.ts", line)))
+        Diff::new(
+            Arc::new(Patch::parse(PATCH.as_bytes())),
+            is_split,
+            Some(("a.ts", line)),
+        )
     }
 
     #[test]
@@ -361,13 +447,18 @@ index 1..2 100644
         let marked = |is_split, line| {
             let diff = diff(is_split, line);
             let marked = diff.marked.clone();
-            marked.map(|row| {
-                let text = |side| diff.text(row, side).unwrap_or_default().to_string();
-                (text(Side::Left), text(Side::Right))
-            }).collect::<Vec<_>>()
+            marked
+                .map(|row| {
+                    let text = |side| diff.text(row, side).unwrap_or_default().to_string();
+                    (text(Side::Left), text(Side::Right))
+                })
+                .collect::<Vec<_>>()
         };
         let removed = ["two", "three", "four"].map(str::to_owned);
-        assert_eq!(marked(false, 5), removed.clone().map(|it| (String::new(), it)));
+        assert_eq!(
+            marked(false, 5),
+            removed.clone().map(|it| (String::new(), it))
+        );
         assert_eq!(marked(true, 5), removed.map(|it| (it, String::new())));
         let pair = |old: &str, new: &str| (old.to_owned(), new.to_owned());
         assert_eq!(marked(false, 6), [pair("", "six"), pair("", "SIX")]);
@@ -398,10 +489,15 @@ index 1..2 100644
     #[test]
     fn a_note_is_on_the_new_line_unless_that_is_gone() {
         let diff = diff(true, 99);
-        let places: Vec<_> = (0..diff.count()).map(|row| diff.place(row).map(|it| it.1)).collect();
+        let places: Vec<_> = (0..diff.count())
+            .map(|row| diff.place(row).map(|it| it.1))
+            .collect();
         let new = |line| Some((NoteSide::New, line));
         let old = |line| Some((NoteSide::Old, line));
-        assert_eq!(places, [None, new(4), old(5), old(6), old(7), new(5), new(6), new(7)]);
+        assert_eq!(
+            places,
+            [None, new(4), old(5), old(6), old(7), new(5), new(6), new(7)]
+        );
     }
 
     #[test]

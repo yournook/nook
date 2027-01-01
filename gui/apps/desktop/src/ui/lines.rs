@@ -10,8 +10,8 @@ use gpui::{
     AnyElement, App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, EventEmitter,
     FocusHandle, Focusable, FontWeight, GlobalElementId, Hsla, InspectorElementId, KeyBinding,
     LayoutId, ListAlignment, ListOffset, ListState, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, SharedString, Style, TextRun, Window, canvas, div, fill,
-    list, prelude::*, px, relative, size,
+    MouseUpEvent, Pixels, Point, SharedString, Style, TextRun, Window, canvas, div, fill, list,
+    prelude::*, px, relative, size,
 };
 
 use super::block::Block;
@@ -107,7 +107,11 @@ impl Selection {
             return None;
         }
         let from = if line == start.line { start.offset } else { 0 };
-        let to = if line == end.line { end.offset } else { usize::MAX };
+        let to = if line == end.line {
+            end.offset
+        } else {
+            usize::MAX
+        };
         Some(from..to)
     }
 }
@@ -163,7 +167,12 @@ impl Lines {
     }
 
     /// Shows the same lines with a change that can make some of them higher or lower.
-    pub fn update(&mut self, source: Rc<dyn Source>, changed: Range<usize>, cx: &mut Context<Self>) {
+    pub fn update(
+        &mut self,
+        source: Rc<dyn Source>,
+        changed: Range<usize>,
+        cx: &mut Context<Self>,
+    ) {
         let count = self.list.item_count();
         let new = source.count();
         if new > count {
@@ -172,7 +181,8 @@ impl Lines {
             self.list.splice(new..count, 0);
             self.selection = None;
         }
-        self.list.remeasure_items(changed.start.min(new)..changed.end.min(new));
+        self.list
+            .remeasure_items(changed.start.min(new)..changed.end.min(new));
         self.source = source;
         cx.notify();
     }
@@ -268,13 +278,17 @@ impl Lines {
             let hit = hit.or_else(|| {
                 // In front of the text, where the numbers are.
                 let row = |it: &&Painted| (it.bounds.top()..it.bounds.bottom()).contains(&at.y);
-                painted.iter().find(|it| row(it) && it.bounds.right() > at.x)
+                painted
+                    .iter()
+                    .find(|it| row(it) && it.bounds.right() > at.x)
             });
             hit.or(painted.last()).map(|it| it.side)
         })?;
         let mut of_side = painted.iter().filter(|it| it.side == side);
         let first = of_side.clone().min_by_key(|it| it.line)?;
-        let hit = of_side.clone().find(|it| (it.bounds.top()..it.bounds.bottom()).contains(&at.y));
+        let hit = of_side
+            .clone()
+            .find(|it| (it.bounds.top()..it.bounds.bottom()).contains(&at.y));
         let line = if at.y < first.bounds.top() {
             first
         } else {
@@ -283,7 +297,13 @@ impl Lines {
             hit.or_else(|| above.max_by_key(|it| it.line))?
         };
         let offset = line.block.offset_at(at - line.bounds.origin);
-        Some((side, Place { line: line.line, offset }))
+        Some((
+            side,
+            Place {
+                line: line.line,
+                offset,
+            },
+        ))
     }
 
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -293,8 +313,15 @@ impl Lines {
             return;
         };
         let whole = |from: usize, to: usize| {
-            let at = |offset| Place { line: place.line, offset };
-            Selection { side, anchor: at(from), head: at(to) }
+            let at = |offset| Place {
+                line: place.line,
+                offset,
+            };
+            Selection {
+                side,
+                anchor: at(from),
+                head: at(to),
+            }
         };
         let text = self.source.text(place.line, side).unwrap_or_default();
         self.selection = Some(match event.click_count {
@@ -306,7 +333,11 @@ impl Lines {
             _ => {
                 self.drag = Some(event.position);
                 let anchor = extended.map_or(place, |it| it.anchor);
-                Selection { side, anchor, head: place }
+                Selection {
+                    side,
+                    anchor,
+                    head: place,
+                }
             }
         });
         cx.notify();
@@ -343,19 +374,18 @@ impl Lines {
         }
     }
 
-    fn row(
-        &self,
-        at: usize,
-        on_note: impl Fn(usize, &mut App) + 'static,
-        cx: &App,
-    ) -> AnyElement {
+    fn row(&self, at: usize, on_note: impl Fn(usize, &mut App) + 'static, cx: &App) -> AnyElement {
         let theme = cx.theme();
         let Some(line) = (at < self.source.count()).then(|| self.source.line(at, theme)) else {
             return div().into_any_element();
         };
         let is_pair = line.cells.len() > 1;
         let cells = line.cells.into_iter().enumerate().map(|(column, cell)| {
-            let side = if is_pair && column == 0 { Side::Left } else { Side::Right };
+            let side = if is_pair && column == 0 {
+                Side::Left
+            } else {
+                Side::Right
+            };
             self.cell(at, side, cell, line.is_marked, theme)
         });
         let row = div().relative().flex().w_full().min_h(ROW).children(cells);
@@ -404,7 +434,11 @@ impl Lines {
                 .text_color(theme.dim.opacity(0.7))
                 .children(number.map(|number| number.to_string()))
         });
-        let weight = if cell.is_strong { FontWeight::BOLD } else { FontWeight::NORMAL };
+        let weight = if cell.is_strong {
+            FontWeight::BOLD
+        } else {
+            FontWeight::NORMAL
+        };
         div()
             .flex()
             .flex_1()
@@ -414,26 +448,34 @@ impl Lines {
             .text_size(SIZE)
             .line_height(ROW)
             .text_color(cell.color)
-            .when_some(cell.background.filter(|_| !is_marked), |it, color| it.bg(color))
+            .when_some(cell.background.filter(|_| !is_marked), |it, color| {
+                it.bg(color)
+            })
             .children(numbers)
             .children(cell.sign.map(|sign| {
-                div().flex_none().w(px(22.)).pl(px(8.)).child(SharedString::from(sign.to_string()))
+                div()
+                    .flex_none()
+                    .w(px(22.))
+                    .pl(px(8.))
+                    .child(SharedString::from(sign.to_string()))
             }))
-            .child(
-                div().flex_1().min_w_0().pr(px(14.)).child(CellText {
-                    line: at,
-                    side,
-                    selected: self.selection.and_then(|it| it.of(at, side)),
-                    painted: Rc::clone(&self.painted),
-                    runs: runs(&cell, weight),
-                    text: cell.text,
-                }),
-            )
+            .child(div().flex_1().min_w_0().pr(px(14.)).child(CellText {
+                line: at,
+                side,
+                selected: self.selection.and_then(|it| it.of(at, side)),
+                painted: Rc::clone(&self.painted),
+                runs: runs(&cell, weight),
+                text: cell.text,
+            }))
     }
 }
 
 fn font_of(cell: &Cell, weight: FontWeight) -> gpui::Font {
-    if cell.is_prose { fonts::sans(weight) } else { fonts::mono(weight) }
+    if cell.is_prose {
+        fonts::sans(weight)
+    } else {
+        fonts::mono(weight)
+    }
 }
 
 fn runs(cell: &Cell, weight: FontWeight) -> Vec<TextRun> {
@@ -502,7 +544,11 @@ impl Render for Lines {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::mouse_up))
             .child(rows.size_full().py(px(6.)))
             .child(outside.absolute().size_0())
-            .child(scrollbar("lines-scrollbar", &self.list, Rc::clone(&self.ticks)))
+            .child(scrollbar(
+                "lines-scrollbar",
+                &self.list,
+                Rc::clone(&self.ticks),
+            ))
     }
 }
 

@@ -139,7 +139,12 @@ impl Buffer {
     }
 
     /// Like `insert`, for a text that an input method has not finished. `selection` is relative to it.
-    pub fn compose(&mut self, range: Option<Range<usize>>, text: &str, selection: Option<Range<usize>>) {
+    pub fn compose(
+        &mut self,
+        range: Option<Range<usize>>,
+        text: &str,
+        selection: Option<Range<usize>>,
+    ) {
         if self.marked.is_none() {
             self.remember(false);
         }
@@ -192,7 +197,9 @@ impl Buffer {
     }
 
     fn target(&self, range: Option<Range<usize>>) -> Range<usize> {
-        let range = range.or_else(|| self.marked.clone()).unwrap_or_else(|| self.selection());
+        let range = range
+            .or_else(|| self.marked.clone())
+            .unwrap_or_else(|| self.selection());
         let start = self.clamp(range.start);
         start..self.clamp(range.end).max(start)
     }
@@ -243,12 +250,14 @@ impl Buffer {
                 .grapheme_indices(true)
                 .next_back()
                 .map_or(0, |(at, _)| at),
-            (Step::Character, Toward::End) => {
-                text[from..].graphemes(true).next().map_or(from, |next| from + next.len())
-            }
-            (Step::Word, Toward::Start) => {
-                text[..from].unicode_word_indices().next_back().map_or(0, |(at, _)| at)
-            }
+            (Step::Character, Toward::End) => text[from..]
+                .graphemes(true)
+                .next()
+                .map_or(from, |next| from + next.len()),
+            (Step::Word, Toward::Start) => text[..from]
+                .unicode_word_indices()
+                .next_back()
+                .map_or(0, |(at, _)| at),
             (Step::Word, Toward::End) => text[from..]
                 .unicode_word_indices()
                 .next()

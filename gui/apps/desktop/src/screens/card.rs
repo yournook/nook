@@ -63,7 +63,11 @@ pub fn stages(
                 .child(mono(name, size, color).font(fonts::mono(FontWeight::MEDIUM)))
         })
         .collect();
-    div().flex().flex_none().gap(px(size * 0.78)).children(stages)
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(size * 0.78))
+        .children(stages)
 }
 
 impl RenderOnce for CardFace {
@@ -135,7 +139,10 @@ mod tests {
 
     #[test]
     fn only_a_number_at_the_end_is_apart_from_the_cause() {
-        assert_eq!(split("Specs are approved by humans +3"), ("Specs are approved by humans", Some("+3")));
+        assert_eq!(
+            split("Specs are approved by humans +3"),
+            ("Specs are approved by humans", Some("+3"))
+        );
         assert_eq!(split("Add a +b flag"), ("Add a +b flag", None));
         assert_eq!(split("Every check passed"), ("Every check passed", None));
     }

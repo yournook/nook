@@ -55,7 +55,8 @@ impl Closed {
     fn keys(&self, cx: &App) -> Vec<TaskKey> {
         let snapshot = Nook::read(cx).snapshot();
         let all = closed(snapshot, &self.scope).into_iter();
-        all.map(|(project, task)| project.key.task(task.id)).collect()
+        all.map(|(project, task)| project.key.task(task.id))
+            .collect()
     }
 
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
@@ -85,58 +86,71 @@ impl Render for Closed {
         let tasks = closed(nook.snapshot(), &self.scope);
         let count = tasks.len();
         let names_project = !matches!(self.scope, Scope::Project(_));
-        let rows: Vec<_> = tasks.into_iter().enumerate().map(|(at, (project, task))| {
-            let card = Card::of(task, nook.now());
-            let color = theme.of_tone(card.tone);
-            let state = sentence(task.state.as_str());
-            let is_chosen = at == self.at;
-            let hovered = theme.card_hover.opacity(0.5);
-            let says = match card.pull_request {
-                Some(number) => format!("PR #{number}"),
-                None => card.reason,
-            };
-            div()
-                .id(("closed", at))
-                .role(gpui::Role::Button)
-                .aria_label(SharedString::from(card.title.clone()))
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(40.))
-                .px(px(12.))
-                .rounded(px(8.))
-                .cursor_pointer()
-                .when(is_chosen, |it| it.bg(theme.card_hover))
-                .when(!is_chosen, |it| it.hover(move |style| style.bg(hovered)))
-                .child(div().flex_none().w(px(34.)).child(sign(card.mark, color, px(12.))))
-                .child(mono(card.task.to_string(), 11.5, theme.muted).flex_none().w(px(42.)))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(10.))
-                        .flex_1()
-                        .min_w_0()
-                        .pr(px(16.))
-                        .child(medium(card.title, 14., theme.ink).truncate())
-                        .children(names_project.then(|| {
-                            line(project.label.clone(), 12.5, theme.muted).flex_none()
-                        })),
-                )
-                .child(
-                    mono(state, 11.5, color)
-                        .font(fonts::mono(FontWeight::BOLD))
-                        .flex_none()
-                        .w(px(82.)),
-                )
-                .child(line(says, 13., theme.muted).flex_none().w(px(361.)))
-                .child(mono(card.age, 11.5, theme.muted).flex_none().w(px(40.)))
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.at = at;
-                    view.open_task(window, cx);
-                    cx.notify();
-                }))
-        }).collect();
+        let rows: Vec<_> = tasks
+            .into_iter()
+            .enumerate()
+            .map(|(at, (project, task))| {
+                let card = Card::of(task, nook.now());
+                let color = theme.of_tone(card.tone);
+                let state = sentence(task.state.as_str());
+                let is_chosen = at == self.at;
+                let hovered = theme.card_hover.opacity(0.5);
+                let says = match card.pull_request {
+                    Some(number) => format!("PR #{number}"),
+                    None => card.reason,
+                };
+                div()
+                    .id(("closed", at))
+                    .role(gpui::Role::Button)
+                    .aria_label(SharedString::from(card.title.clone()))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .h(px(40.))
+                    .px(px(12.))
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .when(is_chosen, |it| it.bg(theme.card_hover))
+                    .when(!is_chosen, |it| it.hover(move |style| style.bg(hovered)))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(34.))
+                            .child(sign(card.mark, color, px(12.))),
+                    )
+                    .child(
+                        mono(card.task.to_string(), 11.5, theme.muted)
+                            .flex_none()
+                            .w(px(42.)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .flex_1()
+                            .min_w_0()
+                            .pr(px(16.))
+                            .child(medium(card.title, 14., theme.ink).truncate())
+                            .children(names_project.then(|| {
+                                line(project.label.clone(), 12.5, theme.muted).flex_none()
+                            })),
+                    )
+                    .child(
+                        mono(state, 11.5, color)
+                            .font(fonts::mono(FontWeight::BOLD))
+                            .flex_none()
+                            .w(px(82.)),
+                    )
+                    .child(line(says, 13., theme.muted).flex_none().w(px(361.)))
+                    .child(mono(card.age, 11.5, theme.muted).flex_none().w(px(40.)))
+                    .on_click(cx.listener(move |view, _, window, cx| {
+                        view.at = at;
+                        view.open_task(window, cx);
+                        cx.notify();
+                    }))
+            })
+            .collect();
         let about = match count {
             0 => "No task is closed yet.",
             _ => "Their worktrees are gone. A dropped task can run again from its branch.",
@@ -150,7 +164,9 @@ impl Render for Closed {
             .on_action(cx.listener(|view, _: &keys::Down, _, cx| view.step(1, cx)))
             .on_action(cx.listener(|view, _: &keys::First, _, cx| view.step(isize::MIN, cx)))
             .on_action(cx.listener(|view, _: &keys::Last, _, cx| view.step(isize::MAX, cx)))
-            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.open_task(window, cx)))
+            .on_action(
+                cx.listener(|view, _: &keys::Confirm, window, cx| view.open_task(window, cx)),
+            )
             .child(
                 div()
                     .flex()
@@ -165,7 +181,13 @@ impl Render for Closed {
                     .child(div().flex_1())
                     .child(cross(cx)),
             )
-            .child(words(about, 14., theme.muted).flex_none().px(px(30.)).pt(px(4.)).pb(px(22.)))
+            .child(
+                words(about, 14., theme.muted)
+                    .flex_none()
+                    .px(px(30.))
+                    .pt(px(4.))
+                    .pb(px(22.)),
+            )
             .child(
                 div()
                     .id("closed-tasks")

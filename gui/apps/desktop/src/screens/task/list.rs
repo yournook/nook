@@ -6,9 +6,9 @@ use nook_app_model::details::{Item, Look, Section};
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::status::Status;
 
+use super::TaskWindow;
 use super::evidence::{About, Next};
 use super::review::is_path;
-use super::TaskWindow;
 use crate::nook::Nook;
 use crate::screens::card;
 use crate::ui::mark::{dot, sign};
@@ -47,12 +47,19 @@ impl TaskWindow {
         let theme = cx.theme().clone();
         let stands = self.task(cx).map(|task| {
             let nook = Nook::read(cx);
-            let read = self.read.as_ref().map(|read| (&*read.details, &read.review));
+            let read = self
+                .read
+                .as_ref()
+                .map(|read| (&*read.details, &read.review));
             let left = read.map_or(0, |(_, review)| nook.left_to_see(&self.key, review));
             where_it_stands(task, Status::of(task, read, left, nook.now()), cx)
         });
         self.surround(cx);
-        let ground = if theme.is_dark { theme.card_hover } else { theme.card };
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
         let list = div()
             .relative()
             .flex()
@@ -72,7 +79,11 @@ impl TaskWindow {
                     .children(self.reason_items(cx))
                     .children(self.sections(cx)),
             )
-            .child(scrollbar("items-scrollbar", &self.list, std::rc::Rc::from([])));
+            .child(scrollbar(
+                "items-scrollbar",
+                &self.list,
+                std::rc::Rc::from([]),
+            ));
         div()
             .flex()
             .flex_col()
@@ -105,9 +116,14 @@ impl TaskWindow {
         let next = next.and_then(|at| {
             let reason = self.reasons().get(at)?;
             let (title, about) = (reason.title.clone(), reason.about.clone());
-            Some(Next { reason: at, title, about })
+            Some(Next {
+                reason: at,
+                title,
+                about,
+            })
         });
-        self.viewer.update(cx, |viewer, _| viewer.surround(about, next));
+        self.viewer
+            .update(cx, |viewer, _| viewer.surround(about, next));
     }
 
     fn reason_items(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -123,43 +139,69 @@ impl TaskWindow {
         let is_stop = { self.task(cx) }.is_some_and(|task| standing(task).1 == Tone::Stopped);
         let count = seen.iter().filter(|seen| **seen).count();
         let meter = seen.iter().map(|is_seen| {
-            let color = if *is_seen { theme.yellow_line } else { theme.line };
+            let color = if *is_seen {
+                theme.yellow_line
+            } else {
+                theme.line
+            };
             div().w(px(14.)).h(px(5.)).rounded(px(2.5)).bg(color)
         });
-        let meter = div().flex().items_center().gap(px(3.)).children(meter.collect::<Vec<_>>());
-        let rows = review.reasons.iter().zip(&seen).enumerate().map(|(at, (reason, is_seen))| {
-            let is_shown = self.reason == Some(at);
-            let about = reason.about.clone().map(|about| {
-                if is_path(&about) {
-                    mono(about, 11.5, theme.muted).truncate()
+        let meter = div()
+            .flex()
+            .items_center()
+            .gap(px(3.))
+            .children(meter.collect::<Vec<_>>());
+        let rows = review
+            .reasons
+            .iter()
+            .zip(&seen)
+            .enumerate()
+            .map(|(at, (reason, is_seen))| {
+                let is_shown = self.reason == Some(at);
+                let about = reason.about.clone().map(|about| {
+                    if is_path(&about) {
+                        mono(about, 11.5, theme.muted).truncate()
+                    } else {
+                        line(about, 12.5, theme.muted)
+                    }
+                });
+                let color = if *is_seen && !is_shown {
+                    theme.line
                 } else {
-                    line(about, 12.5, theme.muted)
-                }
+                    theme.yellow_line
+                };
+                let name = if is_stop { theme.red } else { theme.ink };
+                row(("reason-item", at), is_shown, cx)
+                    .items_start()
+                    .py(px(6.))
+                    .child(div().pt(px(6.)).child(dot(color, *is_seen || is_shown)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(8.))
+                                    .min_w_0()
+                                    .child(
+                                        strong(reason.title.clone(), 13., name)
+                                            .flex_none()
+                                            .max_w_full()
+                                            .truncate(),
+                                    )
+                                    .children(
+                                        reason.says.clone().map(|says| line(says, 13., theme.body)),
+                                    ),
+                            )
+                            .children(about),
+                    )
+                    .on_click(
+                        cx.listener(move |view, _, window, cx| view.show_reason(at, window, cx)),
+                    )
             });
-            let color = if *is_seen && !is_shown { theme.line } else { theme.yellow_line };
-            let name = if is_stop { theme.red } else { theme.ink };
-            row(("reason-item", at), is_shown, cx)
-                .items_start()
-                .py(px(6.))
-                .child(div().pt(px(6.)).child(dot(color, *is_seen || is_shown)))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .gap(px(8.))
-                                .min_w_0()
-                                .child(strong(reason.title.clone(), 13., name).flex_none().max_w_full().truncate())
-                                .children(reason.says.clone().map(|says| line(says, 13., theme.body))),
-                        )
-                        .children(about),
-                )
-                .on_click(cx.listener(move |view, _, window, cx| view.show_reason(at, window, cx)))
-        });
         let rows: Vec<_> = rows.collect();
         let heading = div()
             .flex()
@@ -169,8 +211,19 @@ impl TaskWindow {
             .h(px(30.))
             .child(strong("Look at", 13., theme.yellow).flex_none())
             .child(meter)
-            .child(words(format!("{count} of {}", seen.len()), 12.5, theme.muted));
-        Some(div().flex().flex_col().pb(px(10.)).child(heading).children(rows))
+            .child(words(
+                format!("{count} of {}", seen.len()),
+                12.5,
+                theme.muted,
+            ));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .pb(px(10.))
+                .child(heading)
+                .children(rows),
+        )
     }
 
     fn sections(&self, cx: &mut Context<Self>) -> Vec<Div> {
@@ -196,7 +249,12 @@ impl TaskWindow {
                 .h(px(30.))
                 .child(strong(section.title.clone(), 13., theme.ink).flex_none())
                 .children(section.sub.clone().map(|sub| line(sub, 12.5, theme.muted)));
-            div().flex().flex_col().pb(px(10.)).child(heading).children(items)
+            div()
+                .flex()
+                .flex_col()
+                .pb(px(10.))
+                .child(heading)
+                .children(items)
         };
         for section in often {
             all.push(draw(section, cx));
@@ -227,7 +285,11 @@ impl TaskWindow {
             let path = nook_app_model::clean::one_line(path);
             let cut = path.rfind('/').map_or(0, |at| at + 1);
             let (dir, file) = path.split_at(cut);
-            let letter = if *is_new { ("A", theme.green) } else { ("M", theme.blue) };
+            let letter = if *is_new {
+                ("A", theme.green)
+            } else {
+                ("M", theme.blue)
+            };
             div()
                 .flex()
                 .flex_1()
@@ -247,11 +309,24 @@ impl TaskWindow {
                 .flex_1()
                 .min_w_0()
                 .gap(px(8.))
-                .child(line(item.name.clone(), 13., theme.body))
-                .children(item.more.clone().map(|more| line(more, 12.5, theme.muted)))
+                // Some of the rest is always there.
+                .child(
+                    line(item.name.clone(), 13., theme.body)
+                        .max_w(gpui::relative(0.78))
+                        .flex_none(),
+                )
+                .children(
+                    item.more
+                        .clone()
+                        .map(|more| line(more, 12.5, theme.muted).flex_1()),
+                )
         };
         let counts = match &item.look {
-            Look::File { added: Some(added), removed: Some(removed), .. } => Some(
+            Look::File {
+                added: Some(added),
+                removed: Some(removed),
+                ..
+            } => Some(
                 div()
                     .flex()
                     .flex_none()
@@ -259,13 +334,15 @@ impl TaskWindow {
                     .child(mono(format!("+{added}"), 11.5, theme.green))
                     .child(mono(format!("−{removed}"), 11.5, theme.red)),
             ),
-            _ => { item.right.clone() }
-                .map(|right| mono(right, 11.5, theme.muted).flex_none()),
+            _ => { item.right.clone() }.map(|right| mono(right, 11.5, theme.muted).flex_none()),
         };
         let look = item.look.clone();
         row(("item", at), is_shown, cx)
             .aria_label(SharedString::from(item.name.clone()))
-            .children(item.mark.map(|(mark, tone)| sign(mark, theme.of_tone(tone), px(12.))))
+            .children(
+                item.mark
+                    .map(|(mark, tone)| sign(mark, theme.of_tone(tone), px(12.))),
+            )
             .child(name)
             .children(counts)
             .on_click(cx.listener(move |view, _, window, cx| {
@@ -282,9 +359,12 @@ impl TaskWindow {
             return;
         };
         let reasons = read.review.reasons.len();
-        let sections = { read.sections.iter() }
-            .filter(|section| !section.is_seldom || self.shows_seldom);
-        let looks: Vec<&Look> = sections.flat_map(|it| &it.items).map(|it| &it.look).collect();
+        let sections =
+            { read.sections.iter() }.filter(|section| !section.is_seldom || self.shows_seldom);
+        let looks: Vec<&Look> = sections
+            .flat_map(|it| &it.items)
+            .map(|it| &it.look)
+            .collect();
         let at = self.reason.or_else(|| {
             let look = self.look.as_ref()?;
             Some(reasons + looks.iter().position(|it| *it == look)?)
@@ -301,11 +381,7 @@ impl TaskWindow {
     }
 }
 
-fn row(
-    id: impl Into<gpui::ElementId>,
-    is_shown: bool,
-    cx: &Context<TaskWindow>,
-) -> Stateful<Div> {
+fn row(id: impl Into<gpui::ElementId>, is_shown: bool, cx: &Context<TaskWindow>) -> Stateful<Div> {
     let theme = cx.theme();
     let (chosen, hovered) = if theme.is_dark {
         (theme.chosen, theme.chosen.opacity(0.5))

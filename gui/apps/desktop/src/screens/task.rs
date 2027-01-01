@@ -6,7 +6,6 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Pixels, Render, ScrollHandle,
     Subscription, Window, div, prelude::*, px,
 };
-use nook_app_model::{Scope, TaskKey};
 use nook_app_model::action::Do;
 use nook_app_model::clean::one_line;
 use nook_app_model::details::{Item, Look, Section, sections};
@@ -15,6 +14,7 @@ use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Lead, Reason, Review, has_news};
+use nook_app_model::{Scope, TaskKey};
 
 use super::{decide, issues};
 use crate::keys;
@@ -45,7 +45,10 @@ const AROUND: f32 = 88.;
 #[must_use]
 pub fn window_size(window: &Window) -> (Pixels, Pixels) {
     let size = window.viewport_size();
-    (px(WIDTH).min(size.width - px(40.)), (size.height - px(AROUND)).min(px(HEIGHT)))
+    (
+        px(WIDTH).min(size.width - px(40.)),
+        (size.height - px(AROUND)).min(px(HEIGHT)),
+    )
 }
 
 pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
@@ -70,7 +73,13 @@ impl Read {
     fn new(task: Task, details: Arc<TaskDetails>, commits: Vec<TaskCommit>) -> Self {
         let review = Review::of(&task, &details);
         let sections = sections(&task, &details, &commits);
-        Self { task, details, commits, review, sections }
+        Self {
+            task,
+            details,
+            commits,
+            review,
+            sections,
+        }
     }
 }
 
@@ -98,21 +107,16 @@ pub struct TaskWindow {
 }
 
 impl TaskWindow {
-    fn new(
-        key: TaskKey,
-        names_project: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    fn new(key: TaskKey, names_project: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let viewer = cx.new(|cx| Viewer::new(key.clone(), window, cx));
         let field = cx.new(|cx| Field::new("Say what should change", cx).rows(1, 6));
         let subscriptions = [
-            cx.observe_in(&Nook::of(cx), window, |view, _, window, cx| view.follow(window, cx)),
-            cx.subscribe_in(&viewer, window, |view, _, event, window, cx| {
-                match event {
-                    ViewerEvent::Shown(shown) => view.note_seen(shown, cx),
-                    ViewerEvent::Next(reason) => view.show_reason(*reason, window, cx),
-                }
+            cx.observe_in(&Nook::of(cx), window, |view, _, window, cx| {
+                view.follow(window, cx)
+            }),
+            cx.subscribe_in(&viewer, window, |view, _, event, window, cx| match event {
+                ViewerEvent::Shown(shown) => view.note_seen(shown, cx),
+                ViewerEvent::Next(reason) => view.show_reason(*reason, window, cx),
             }),
             cx.subscribe_in(&field, window, |view, _, event, window, cx| {
                 if matches!(event, FieldEvent::Submitted) {
@@ -211,7 +215,8 @@ impl TaskWindow {
         let same = id.and_then(|id| read.review.reasons.iter().position(|it| it.id == id));
         let has_reasons = !read.review.reasons.is_empty();
         self.read = Some(read);
-        self.viewer.update(cx, |viewer, cx| viewer.take_notes_of(notes_of, cx));
+        self.viewer
+            .update(cx, |viewer, cx| viewer.take_notes_of(notes_of, cx));
         match (same, self.look.is_some()) {
             (Some(at), _) => self.show_reason(at, window, cx),
             (None, true) => {}
@@ -231,8 +236,15 @@ impl TaskWindow {
     /// For a task without a reason: what its agent or its gate writes now, or else what it changed.
     fn first_look(&self) -> Option<Look> {
         let read = self.read.as_ref()?;
-        let looks = || read.sections.iter().flat_map(|section| &section.items).map(|it| &it.look);
-        let grows = looks().filter(|look| matches!(look, Look::Log { grows: true, .. })).last();
+        let looks = || {
+            read.sections
+                .iter()
+                .flat_map(|section| &section.items)
+                .map(|it| &it.look)
+        };
+        let grows = looks()
+            .filter(|look| matches!(look, Look::Log { grows: true, .. }))
+            .last();
         let changes = || looks().find(|look| matches!(look, Look::Changes | Look::File { .. }));
         grows.or_else(changes).or_else(|| looks().next()).cloned()
     }
@@ -240,7 +252,9 @@ impl TaskWindow {
     fn next_unseen(&self, cx: &App) -> Option<usize> {
         let review = &self.read.as_ref()?.review;
         let nook = Nook::read(cx);
-        review.next_unseen(self.reason, |reason| nook.has_seen(&self.key, review, reason))
+        review.next_unseen(self.reason, |reason| {
+            nook.has_seen(&self.key, review, reason)
+        })
     }
 
     fn reasons(&self) -> &[Reason] {
@@ -255,7 +269,8 @@ impl TaskWindow {
         self.reason = Some(at);
         self.look = None;
         if let Some(shown) = shown {
-            self.viewer.update(cx, |viewer, cx| viewer.show(shown, window, cx));
+            self.viewer
+                .update(cx, |viewer, cx| viewer.show(shown, window, cx));
         }
         cx.notify();
     }
@@ -266,7 +281,8 @@ impl TaskWindow {
         };
         self.reason = None;
         self.look = Some(look);
-        self.viewer.update(cx, |viewer, cx| viewer.show(shown, window, cx));
+        self.viewer
+            .update(cx, |viewer, cx| viewer.show(shown, window, cx));
         cx.notify();
     }
 
@@ -278,21 +294,28 @@ impl TaskWindow {
 
     fn shown_of(&self, look: &Look) -> Option<Shown> {
         let item = self.item_of(look)?;
-        let has_failed = { item.mark }
-            .is_some_and(|(_, tone)| tone == nook_app_model::card::Tone::Stopped);
+        let has_failed =
+            { item.mark }.is_some_and(|(_, tone)| tone == nook_app_model::card::Tone::Stopped);
         Some(match look {
-            Look::Text(text) => Shown::Text { title: item.name.clone(), text: text.clone() },
+            Look::Text(text) => Shown::Text {
+                title: item.name.clone(),
+                text: text.clone(),
+            },
             Look::Log { step, grows } => Shown::Log {
                 step: step.clone(),
                 title: format!("Log of {}", item.name),
                 has_failed,
                 grows: *grows,
             },
-            Look::File { path, .. } => Shown::File { path: path.clone(), line: None },
+            Look::File { path, .. } => Shown::File {
+                path: path.clone(),
+                line: None,
+            },
             Look::Changes => Shown::Changes,
-            Look::Commit { hash } => {
-                Shown::Commit { hash: hash.clone(), title: item.name.clone() }
-            }
+            Look::Commit { hash } => Shown::Commit {
+                hash: hash.clone(),
+                title: item.name.clone(),
+            },
             Look::History => Shown::History,
         })
     }
@@ -314,8 +337,11 @@ impl TaskWindow {
 
     fn go_to(&mut self, key: TaskKey, window: &mut Window, cx: &mut Context<Self>) {
         let to = key.clone();
-        shell::with(window, cx, move |shell, window, cx| shell.show(&to, window, cx));
-        self.viewer.update(cx, |viewer, cx| viewer.go_to(key.clone(), cx));
+        shell::with(window, cx, move |shell, window, cx| {
+            shell.show(&to, window, cx)
+        });
+        self.viewer
+            .update(cx, |viewer, cx| viewer.go_to(key.clone(), cx));
         self.field.update(cx, |field, cx| field.set_text("", cx));
         self.key = key;
         (self.read, self.reason, self.look) = (None, None, None);
@@ -348,7 +374,9 @@ impl TaskWindow {
     fn what_is_wrong(&self, cx: &App) -> String {
         let notes = self.notes(cx).map(Notes::reason).unwrap_or_default();
         let text = self.field.read(cx).text().trim();
-        let parts = [notes.as_str(), text].into_iter().filter(|part| !part.is_empty());
+        let parts = [notes.as_str(), text]
+            .into_iter()
+            .filter(|part| !part.is_empty());
         parts.collect::<Vec<_>>().join("\n")
     }
 
@@ -409,13 +437,17 @@ impl TaskWindow {
             return;
         };
         if count > 0 {
-            let at = self.reason.map_or(0, |at| at.cast_signed() + by).rem_euclid(count);
+            let at = self
+                .reason
+                .map_or(0, |at| at.cast_signed() + by)
+                .rem_euclid(count);
             self.show_reason(at.cast_unsigned(), window, cx);
         }
     }
 
     fn scroll(&mut self, rows: f32, cx: &mut Context<Self>) {
-        self.viewer.update(cx, |viewer, cx| viewer.scroll_by(px(rows * 20.), cx));
+        self.viewer
+            .update(cx, |viewer, cx| viewer.scroll_by(px(rows * 20.), cx));
     }
 
     /// The reasons stand beside each other with their evidence, unless everything is shown.
@@ -447,7 +479,10 @@ impl TaskWindow {
                 parts.push(format!("run {}", task.runs));
             }
             parts.push(nook_app_model::card::Card::of(task, nook.now()).age);
-            let diff = self.read.as_ref().and_then(|read| read.details.diff.as_ref());
+            let diff = self
+                .read
+                .as_ref()
+                .and_then(|read| read.details.diff.as_ref());
             match diff.map_or(0, |diff| diff.files.len()) {
                 0 => {}
                 1 => parts.push("1 file".to_owned()),
@@ -465,13 +500,18 @@ impl TaskWindow {
         let view = cx.entity().downgrade();
         let views = (!self.reasons().is_empty()).then(|| {
             let shown = usize::from(!self.is_review(cx));
-            switch("view", ["Review", "All details"], shown, move |to, _, cx| {
-                let _ = view.update(cx, |view, cx| {
-                    if usize::from(!view.is_review(cx)) != to {
-                        view.change_view(cx);
-                    }
-                });
-            })
+            switch(
+                "view",
+                ["Review", "All details"],
+                shown,
+                move |to, _, cx| {
+                    let _ = view.update(cx, |view, cx| {
+                        if usize::from(!view.is_review(cx)) != to {
+                            view.change_view(cx);
+                        }
+                    });
+                },
+            )
         });
         let (muted, ink) = (theme.muted, theme.ink);
         div()
@@ -542,7 +582,9 @@ impl Render for TaskWindow {
                 view.viewer.update(cx, Viewer::change_sides);
             }))
             .on_action(cx.listener(|view, _: &keys::Up, window, cx| view.step_item(-1, window, cx)))
-            .on_action(cx.listener(|view, _: &keys::Down, window, cx| view.step_item(1, window, cx)))
+            .on_action(
+                cx.listener(|view, _: &keys::Down, window, cx| view.step_item(1, window, cx)),
+            )
             .on_action(cx.listener(|view, _: &keys::PageUp, _, cx| view.scroll(-15., cx)))
             .on_action(cx.listener(|view, _: &keys::PageDown, _, cx| view.scroll(15., cx)))
             .on_action(cx.listener(|view, _: &keys::First, _, cx| view.scroll(-1e6, cx)))
@@ -551,9 +593,9 @@ impl Render for TaskWindow {
             .on_action(cx.listener(|view, act: &keys::Act, window, cx| view.act(act.0, window, cx)))
             .on_action(cx.listener(|view, _: &keys::Close, window, cx| {
                 // First what is being written, and then the window.
-                let is_writing = view.viewer.update(cx, |viewer, cx| {
-                    viewer.finish_note(false, window, cx)
-                });
+                let is_writing = view
+                    .viewer
+                    .update(cx, |viewer, cx| viewer.finish_note(false, window, cx));
                 if is_writing || view.field.focus_handle(cx).is_focused(window) {
                     window.focus(&view.focus, cx);
                 } else {

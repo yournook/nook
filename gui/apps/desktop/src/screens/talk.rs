@@ -53,7 +53,10 @@ impl LeadOf {
         match self {
             Self::Project(key) => {
                 let project = Nook::read(cx).snapshot().project(&key.project);
-                project.map_or_else(|| key.project.to_string(), |project| one_line(&project.label))
+                project.map_or_else(
+                    || key.project.to_string(),
+                    |project| one_line(&project.label),
+                )
             }
         }
     }
@@ -117,14 +120,18 @@ impl Talk {
         let terminal = cx.new(Terminal::new);
         let subscriptions = [
             cx.observe(&Nook::of(cx), |_, _, cx| cx.notify()),
-            cx.subscribe_in(&terminal, window, |talk, _, event, window, cx| match event {
-                TerminalEvent::Typed(bytes) => talk.type_in(bytes, window, cx),
-                TerminalEvent::Resized(size) => match &talk.session {
-                    Some(session) => session.resize(*size),
-                    None => talk.connect(window, cx),
+            cx.subscribe_in(
+                &terminal,
+                window,
+                |talk, _, event, window, cx| match event {
+                    TerminalEvent::Typed(bytes) => talk.type_in(bytes, window, cx),
+                    TerminalEvent::Resized(size) => match &talk.session {
+                        Some(session) => session.resize(*size),
+                        None => talk.connect(window, cx),
+                    },
+                    TerminalEvent::Leaves => window.focus(&talk.focus, cx),
                 },
-                TerminalEvent::Leaves => window.focus(&talk.focus, cx),
-            }),
+            ),
         ];
         let talk = Self {
             whom,
@@ -236,7 +243,8 @@ impl Talk {
     fn hear(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         match shown {
             Shown::Output(bytes) => {
-                self.terminal.update(cx, |terminal, cx| terminal.print(&bytes, cx));
+                self.terminal
+                    .update(cx, |terminal, cx| terminal.print(&bytes, cx));
             }
             Shown::Resized(size) => {
                 let is_back = std::mem::take(&mut self.is_lost);
@@ -352,7 +360,8 @@ impl Talk {
         self.so_far = Some((changes.total, computation));
         let diff = Rc::new(changes::so_far(&changes));
         let count = diff.count();
-        self.changes.update(cx, |lines, cx| lines.update(diff, 0..count, cx));
+        self.changes
+            .update(cx, |lines, cx| lines.update(diff, 0..count, cx));
     }
 
     fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -368,7 +377,11 @@ impl Talk {
             |talk: &mut Self, answer, window, cx| {
                 if let (Err(failure), Phase::Finishing) = (answer, talk.phase) {
                     talk.phase = Phase::Open;
-                    warn(format!("The session goes on: {}", said(&failure)), window, cx);
+                    warn(
+                        format!("The session goes on: {}", said(&failure)),
+                        window,
+                        cx,
+                    );
                     cx.notify();
                 }
             },
@@ -391,7 +404,8 @@ impl Talk {
         let Whom::Task(key) = &self.whom else {
             return false;
         };
-        self.task(cx).is_some_and(|task| Nook::read(cx).is_decided(key, task))
+        self.task(cx)
+            .is_some_and(|task| Nook::read(cx).is_decided(key, task))
     }
 
     fn files_changed(&self) -> Option<String> {
@@ -412,11 +426,27 @@ impl Talk {
             let more = "Its changes are committed, and then the gates run".to_owned();
             (Mark::Turns, Tone::Talks, "The session ends", more)
         } else if self.is_decided(cx) {
-            (Mark::Good, Tone::Done, "Decided", self.files_changed().unwrap_or_default())
+            (
+                Mark::Good,
+                Tone::Done,
+                "Decided",
+                self.files_changed().unwrap_or_default(),
+            )
         } else {
-            (Mark::Asks, Tone::Waits, "Undecided", self.files_changed().unwrap_or_default())
+            (
+                Mark::Asks,
+                Tone::Waits,
+                "Undecided",
+                self.files_changed().unwrap_or_default(),
+            )
         };
-        Status { mark, tone, name: name.to_owned(), more, next: "Next: the gates".to_owned() }
+        Status {
+            mark,
+            tone,
+            name: name.to_owned(),
+            more,
+            next: "Next: the gates".to_owned(),
+        }
     }
 
     fn terminal_card(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -437,19 +467,41 @@ impl Talk {
             _ if is_typing => Some("ctrl+g stops typing"),
             _ => Some("enter to type"),
         };
-        let edge = if is_typing { theme.frame } else { gpui::transparent_black() };
-        pane(title, hint.map(|hint| mono(hint, 11., theme.dim).into_any_element()), cx)
-            .border_1()
-            .border_color(edge)
-            .child(div().flex_1().min_h_0().px(px(16.)).pb(px(12.)).child(self.terminal.clone()))
-            .children(self.failure.clone().map(|why| {
-                div().px(px(16.)).pb(px(14.)).child(words(why, 13.5, theme.red))
-            }))
+        let edge = if is_typing {
+            theme.frame
+        } else {
+            gpui::transparent_black()
+        };
+        pane(
+            title,
+            hint.map(|hint| mono(hint, 11., theme.dim).into_any_element()),
+            cx,
+        )
+        .border_1()
+        .border_color(edge)
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .px(px(16.))
+                .pb(px(12.))
+                .child(self.terminal.clone()),
+        )
+        .children(self.failure.clone().map(|why| {
+            div()
+                .px(px(16.))
+                .pb(px(14.))
+                .child(words(why, 13.5, theme.red))
+        }))
     }
 
     fn changes_card(&self, cx: &App) -> Div {
         let theme = cx.theme().clone();
-        let name = if self.phase == Phase::Ended { "Changes" } else { "Changes so far" };
+        let name = if self.phase == Phase::Ended {
+            "Changes"
+        } else {
+            "Changes so far"
+        };
         let files = self.so_far.map(|(files, _)| files);
         let count = files.map(|files| match files {
             1 => "1 file".to_owned(),
@@ -457,7 +509,11 @@ impl Talk {
         });
         let count = count.map(|count| mono(count, 11., theme.muted).into_any_element());
         let says = |text: SharedString, color| {
-            div().px(px(18.)).py(px(8.)).child(words(text, 13.5, color)).into_any_element()
+            div()
+                .px(px(18.))
+                .py(px(8.))
+                .child(words(text, 13.5, color))
+                .into_any_element()
         };
         let content = match (&self.changes_failure, files) {
             (Some(why), _) => says(why.clone(), theme.red),
@@ -465,13 +521,13 @@ impl Talk {
             (None, Some(0)) => says("Nothing changed yet.".into(), theme.dim),
             (None, Some(_)) => self.changes.clone().into_any_element(),
         };
-        pane(name, count, cx).child(div().flex_1().min_h_0().child(content)).child(
-            div()
-                .flex_none()
-                .px(px(18.))
-                .py(px(8.))
-                .child(words("Files that Git ignores are not shown.", 11.5, theme.dim)),
-        )
+        pane(name, count, cx)
+            .child(div().flex_1().min_h_0().child(content))
+            .child(div().flex_none().px(px(18.)).py(px(8.)).child(words(
+                "Files that Git ignores are not shown.",
+                11.5,
+                theme.dim,
+            )))
     }
 
     fn with_task(
@@ -489,24 +545,31 @@ impl Talk {
         let is_decided = self.is_decided(cx);
         let decide = is_open.then(|| {
             let (key, task) = (key.clone(), task.clone());
-            toggle("decided", "It is decided", is_decided, move |is_decided, _, cx| {
-                Nook::of(cx).update(cx, |nook, cx| nook.decide(&key, &task, is_decided, cx));
-            })
+            toggle(
+                "decided",
+                "It is decided",
+                is_decided,
+                move |is_decided, _, cx| {
+                    Nook::of(cx).update(cx, |nook, cx| nook.decide(&key, &task, is_decided, cx));
+                },
+            )
         });
         let end = is_open.then(|| {
             let end = button("end", END).main(is_decided);
             end.on_click(cx.listener(|talk, _, window, cx| talk.finish(window, cx)))
         });
         let to = key.clone();
-        let back = button("back", "Back to the details").quiet().on_click(move |_, window, cx| {
-            let key = to.clone();
-            close(window, cx);
-            shell::with(window, cx, move |shell, window, cx| {
-                if !shell.shows::<TaskWindow>() {
-                    task::open(key, window, cx);
-                }
+        let back = button("back", "Back to the details")
+            .quiet()
+            .on_click(move |_, window, cx| {
+                let key = to.clone();
+                close(window, cx);
+                shell::with(window, cx, move |shell, window, cx| {
+                    if !shell.shows::<TaskWindow>() {
+                        task::open(key, window, cx);
+                    }
+                });
             });
-        });
         let [track, status] = task::where_it_stands(&task, status, cx);
         vec![
             track.px(px(24.)).into_any_element(),
@@ -517,7 +580,10 @@ impl Talk {
                 .min_h_0()
                 .gap(px(18.))
                 .px(px(24.))
-                .child(self.terminal_card(window, cx).flex_basis(gpui::relative(0.56)))
+                .child(
+                    self.terminal_card(window, cx)
+                        .flex_basis(gpui::relative(0.56)),
+                )
                 .child(self.changes_card(cx).flex_basis(gpui::relative(0.44)))
                 .into_any_element(),
             div()
@@ -535,19 +601,20 @@ impl Talk {
         ]
     }
 
-    fn with_lead(
-        &self,
-        of: &LeadOf,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let clear = (!self.is_connecting && self.phase != Phase::Starting).then(|| {
-            let of = of.clone();
-            button("clear", "Clear the conversation").quiet().on_click(move |_, window, cx| {
-                let of = of.clone();
-                let view = cx.new(|cx| Clear { of, focus: cx.focus_handle(), problem: None });
-                shell::open(view, window, cx);
-            })
+    fn can_clear(&self) -> Option<LeadOf> {
+        match &self.whom {
+            Whom::Lead(of) if !self.is_connecting && self.phase != Phase::Starting => {
+                Some(of.clone())
+            }
+            _ => None,
+        }
+    }
+
+    fn with_lead(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let clear = self.can_clear().map(|of| {
+            button("clear", "Clear the conversation")
+                .quiet()
+                .on_click(move |_, window, cx| Clear::ask(of.clone(), window, cx))
         });
         let again = (self.phase == Phase::Ended).then(|| {
             button("again", "Start it again")
@@ -590,7 +657,11 @@ fn pane(title: impl Into<SharedString>, right: Option<AnyElement>, cx: &App) -> 
         .min_h_0()
         .rounded(px(10.))
         .overflow_hidden()
-        .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+        .bg(if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        })
         .child(
             div()
                 .flex()
@@ -618,16 +689,18 @@ impl Render for Talk {
             Whom::Task(key) => {
                 let nook = Nook::read(cx);
                 let task = self.task(cx);
-                let about = task.map(|task| {
-                    format!("Task {} · {}", key.task, Card::of(task, nook.now()).age)
-                });
-                (task.map(|task| one_line(&task.title())).unwrap_or_default(), about)
+                let about = task
+                    .map(|task| format!("Task {} · {}", key.task, Card::of(task, nook.now()).age));
+                (
+                    task.map(|task| one_line(&task.title())).unwrap_or_default(),
+                    about,
+                )
             }
             Whom::Lead(of) => (format!("Lead of {}", of.label(cx)), None),
         };
         let content = match self.whom.clone() {
             Whom::Task(key) => self.with_task(&key, window, cx),
-            Whom::Lead(of) => self.with_lead(&of, window, cx),
+            Whom::Lead(_) => self.with_lead(window, cx),
         };
         let (width, height) = window_size(window);
         sheet(cx)
@@ -640,11 +713,28 @@ impl Render for Talk {
                 window.focus(&talk.terminal.focus_handle(cx), cx);
                 cx.notify();
             }))
+            .on_action(cx.listener(|talk, _: &keys::Decided, _, cx| {
+                let task = talk.task(cx).cloned();
+                if let (Whom::Task(key), Some(task)) = (&talk.whom, task)
+                    && talk.phase == Phase::Open
+                {
+                    let is_decided = !talk.is_decided(cx);
+                    Nook::of(cx).update(cx, |nook, cx| nook.decide(key, &task, is_decided, cx));
+                }
+            }))
+            .on_action(cx.listener(|talk, _: &keys::Finish, window, cx| talk.finish(window, cx)))
+            .on_action(cx.listener(|talk, _: &keys::Clear, window, cx| {
+                if let Some(of) = talk.can_clear() {
+                    Clear::ask(of, window, cx);
+                }
+            }))
             .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| {
-                talk.terminal.update(cx, |terminal, cx| terminal.scroll_by(15, cx));
+                talk.terminal
+                    .update(cx, |terminal, cx| terminal.scroll_by(15, cx));
             }))
             .on_action(cx.listener(|talk, _: &keys::PageDown, _, cx| {
-                talk.terminal.update(cx, |terminal, cx| terminal.scroll_by(-15, cx));
+                talk.terminal
+                    .update(cx, |terminal, cx| terminal.scroll_by(-15, cx));
             }))
             .child(
                 div()
@@ -672,6 +762,15 @@ struct Clear {
 }
 
 impl Clear {
+    fn ask(of: LeadOf, window: &mut Window, cx: &mut App) {
+        let view = cx.new(|cx| Self {
+            of,
+            focus: cx.focus_handle(),
+            problem: None,
+        });
+        shell::open(view, window, cx);
+    }
+
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let LeadOf::Project(key) = self.of.clone();
         ask(
@@ -705,10 +804,17 @@ impl Focusable for Clear {
 impl Render for Clear {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let title = format!("Clear the conversation with the lead of {}?", self.of.label(cx));
+        let title = format!(
+            "Clear the conversation with the lead of {}?",
+            self.of.label(cx)
+        );
         let mut dialog = Dialog::new(title)
             .child(medium("The next one begins anew.", 14., theme.ink))
-            .child(words("The tasks that the lead started stay.", 14., theme.muted));
+            .child(words(
+                "The tasks that the lead started stay.",
+                14.,
+                theme.muted,
+            ));
         dialog.problem.clone_from(&self.problem);
         let clear = button("clear", "Clear").harsh(true);
         let clear = clear.on_click(cx.listener(|view, _, window, cx| view.clear(window, cx)));

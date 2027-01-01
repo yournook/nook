@@ -1,8 +1,8 @@
 //! What stands over the board: a window with a head, or a small dialog.
 
 use gpui::{
-    App, BoxShadow, Div, FontWeight, Hsla, IntoElement, SharedString, Stateful, div, hsla,
-    point, prelude::*, px,
+    App, BoxShadow, Div, FontWeight, Hsla, IntoElement, SharedString, Stateful, div, hsla, point,
+    prelude::*, px,
 };
 
 use super::button::Button;
@@ -40,7 +40,11 @@ pub fn sheet(cx: &App) -> Div {
         .occlude()
         .rounded(px(14.))
         .overflow_hidden()
-        .bg(if theme.is_dark { theme.card } else { theme.panel })
+        .bg(if theme.is_dark {
+            theme.card
+        } else {
+            theme.panel
+        })
         .shadow(lift(theme.is_dark))
 }
 
@@ -59,7 +63,11 @@ pub fn cross(cx: &App) -> Stateful<Div> {
         .justify_center()
         .size(px(24.))
         .rounded(px(6.))
-        .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+        .bg(if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        })
         .text_color(theme.muted)
         .text_size(px(13.))
         .cursor_pointer()
@@ -115,7 +123,8 @@ impl Dialog {
 
     #[must_use]
     pub fn children(mut self, elements: impl IntoIterator<Item = impl IntoElement>) -> Self {
-        self.body.extend(elements.into_iter().map(IntoElement::into_any_element));
+        self.body
+            .extend(elements.into_iter().map(IntoElement::into_any_element));
         self
     }
 
@@ -134,7 +143,12 @@ impl Dialog {
                     .pb(px(6.))
                     .px(px(26.))
                     .child(strong(self.title, 16., theme.ink).flex_none())
-                    .child(div().flex_1().min_w_0().child(line(self.about, 12.5, theme.muted)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(line(self.about, 12.5, theme.muted)),
+                    )
                     .children(self.has_cross.then(|| cross(cx))),
             )
             .child(
@@ -178,8 +192,19 @@ pub fn label(text: impl Into<SharedString>, cx: &App) -> Div {
 #[must_use]
 pub fn well(field: impl IntoElement, cx: &App) -> Div {
     let theme = cx.theme();
-    let ground = if theme.is_dark { theme.card_hover } else { theme.card };
-    div().w_full().min_w_0().px(px(12.)).py(px(8.)).rounded(px(8.)).bg(ground).child(field)
+    let ground = if theme.is_dark {
+        theme.card_hover
+    } else {
+        theme.card
+    };
+    div()
+        .w_full()
+        .min_w_0()
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(8.))
+        .bg(ground)
+        .child(field)
 }
 
 /// A key, such as in a menu.

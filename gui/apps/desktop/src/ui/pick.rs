@@ -41,13 +41,23 @@ pub fn pick(
     is_open: bool,
     on_pick: impl Fn(Picked, &mut Window, &mut App) + 'static,
 ) -> Pick {
-    Pick { id, choices, chosen, is_open, on_pick: Rc::new(on_pick) }
+    Pick {
+        id,
+        choices,
+        chosen,
+        is_open,
+        on_pick: Rc::new(on_pick),
+    }
 }
 
 impl RenderOnce for Pick {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let ground = if theme.is_dark { theme.card_hover } else { theme.card };
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
         let (is_open, on_pick) = (self.is_open, self.on_pick);
         let row = |choice: &Choice| {
             div()
@@ -91,7 +101,11 @@ impl RenderOnce for Pick {
                 .flex_col()
                 .p(px(5.))
                 .rounded(px(10.))
-                .bg(if theme.is_dark { theme.chosen } else { theme.panel })
+                .bg(if theme.is_dark {
+                    theme.chosen
+                } else {
+                    theme.panel
+                })
                 .shadow(lift(theme.is_dark))
                 .children(rows.collect::<Vec<_>>())
                 .on_mouse_down_out(move |_, window, cx| close(Picked::Opened(false), window, cx));

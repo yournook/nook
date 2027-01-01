@@ -9,9 +9,9 @@ use gpui::{
     Action, App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Font,
     FontWeight, GlobalElementId, Hsla, InspectorElementId, KeyBinding, LayoutId, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString,
-    Style, TextRun, UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*,
-    px, relative, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, SharedString, Style,
+    TextRun, UTF16Selection, UnderlineStyle, Window, actions, div, fill, point, prelude::*, px,
+    relative, size,
 };
 
 use super::block::Block;
@@ -45,7 +45,9 @@ struct Delete {
 
 actions!(
     field,
-    [Enter, NewLine, Submit, SelectAll, Copy, Cut, Paste, Undo, Redo, Characters]
+    [
+        Enter, NewLine, Submit, SelectAll, Copy, Cut, Paste, Undo, Redo, Characters
+    ]
 );
 
 #[must_use]
@@ -69,11 +71,20 @@ pub fn bindings() -> Vec<KeyBinding> {
         ("ctrl-a", "shift-ctrl-a", Start, Line),
         ("ctrl-e", "shift-ctrl-e", End, Line),
     ] {
-        let go = move |extend| Go { toward, step, extend };
+        let go = move |extend| Go {
+            toward,
+            step,
+            extend,
+        };
         bindings.push(KeyBinding::new(key, go(false), Some(CONTEXT)));
         bindings.push(KeyBinding::new(shifted, go(true), Some(CONTEXT)));
     }
-    for (key, shifted, toward) in [("up", "shift-up", Start), ("down", "shift-down", End), ("ctrl-p", "shift-ctrl-p", Start), ("ctrl-n", "shift-ctrl-n", End)] {
+    for (key, shifted, toward) in [
+        ("up", "shift-up", Start),
+        ("down", "shift-down", End),
+        ("ctrl-p", "shift-ctrl-p", Start),
+        ("ctrl-n", "shift-ctrl-n", End),
+    ] {
         let go = move |extend| GoRow { toward, extend };
         bindings.push(KeyBinding::new(key, go(false), Some(CONTEXT)));
         bindings.push(KeyBinding::new(shifted, go(true), Some(CONTEXT)));
@@ -239,7 +250,8 @@ impl Field {
             Toward::Start => at.y - self.row_height() / 2.,
             Toward::End => at.y + self.row_height() * 1.5,
         };
-        self.buffer.move_to(block.offset_at(point(column, y)), go.extend);
+        self.buffer
+            .move_to(block.offset_at(point(column, y)), go.extend);
         self.moved(window, cx);
     }
 
@@ -426,7 +438,9 @@ impl EntityInputHandler for Field {
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        self.buffer.marked().map(|range| self.range_to_utf16(&range))
+        self.buffer
+            .marked()
+            .map(|range| self.range_to_utf16(&range))
     }
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -457,8 +471,7 @@ impl EntityInputHandler for Field {
     ) {
         use super::buffer::from_utf16;
         let range = range.map(|range| self.range_from_utf16(&range));
-        let selection =
-            selection.map(|it| from_utf16(text, it.start)..from_utf16(text, it.end));
+        let selection = selection.map(|it| from_utf16(text, it.start)..from_utf16(text, it.end));
         self.buffer.compose(range, text, selection);
         self.changed(window, cx);
     }
@@ -475,7 +488,10 @@ impl EntityInputHandler for Field {
         let shown = self.shown.as_ref()?;
         let first = shown.block.rectangles(&range).into_iter().next();
         let mut bounds = first.unwrap_or_else(|| {
-            Bounds::new(shown.block.place(range.start), size(px(1.), self.row_height()))
+            Bounds::new(
+                shown.block.place(range.start),
+                size(px(1.), self.row_height()),
+            )
         });
         bounds.origin += shown.origin;
         Some(bounds)
@@ -692,7 +708,11 @@ impl Element for FieldText {
             }
             shown.block.paint(shown.origin, window, cx);
             if is_focused && selection.is_empty() {
-                let at = if is_empty { point(px(0.), px(0.)) } else { shown.block.place(head) };
+                let at = if is_empty {
+                    point(px(0.), px(0.))
+                } else {
+                    shown.block.place(head)
+                };
                 let place = shown.origin + at - point(px(0.5), px(0.));
                 window.paint_quad(fill(
                     Bounds::new(place + point(px(0.), px(2.)), size(px(1.5), row - px(4.))),
@@ -719,8 +739,8 @@ mod tests {
     use std::rc::Rc;
 
     use gpui::{
-        ClipboardItem, Entity, EntityInputHandler as _, Focusable as _,
-        TestAppContext, VisualTestContext,
+        ClipboardItem, Entity, EntityInputHandler as _, Focusable as _, TestAppContext,
+        VisualTestContext,
     };
 
     use super::{Field, FieldEvent, bindings};
@@ -767,7 +787,9 @@ mod tests {
         assert!(heard.borrow().is_empty());
         compose("ご", cx);
         cx.update(|window, cx| {
-            field.update(cx, |field, cx| field.replace_text_in_range(None, "語", window, cx));
+            field.update(cx, |field, cx| {
+                field.replace_text_in_range(None, "語", window, cx)
+            });
         });
         cx.simulate_keystrokes("enter");
         assert_eq!(*heard.borrow(), ["にほん語"]);

@@ -69,6 +69,8 @@ impl Devices {
 
     #[must_use]
     pub fn is_on(&self) -> bool {
-        self.host.as_ref().is_ok_and(|host| matches!(host.state(), State::On { .. }))
+        self.host
+            .as_ref()
+            .is_ok_and(|host| matches!(host.state(), State::On { .. }))
     }
 }

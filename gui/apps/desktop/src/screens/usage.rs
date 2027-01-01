@@ -20,10 +20,18 @@ pub fn row(cx: &App) -> Stateful<Div> {
     let theme = cx.theme().clone();
     let nook = Nook::read(cx);
     let now = nook.now().at;
-    let usages = nook.snapshot().usage.iter().flat_map(|usage| usage.usages.iter());
+    let usages = nook
+        .snapshot()
+        .usage
+        .iter()
+        .flat_map(|usage| usage.usages.iter());
     let agents = usages.filter_map(|usage| short(usage, now)).map(|agent| {
         let shares = agent.shares.into_iter().map(|share| {
-            let color = if share.is_near { theme.yellow } else { theme.body };
+            let color = if share.is_near {
+                theme.yellow
+            } else {
+                theme.body
+            };
             div()
                 .flex()
                 .gap(px(5.))
@@ -47,7 +55,8 @@ pub fn row(cx: &App) -> Stateful<Div> {
         .pt(px(12.))
         .pb(px(8.))
         .when(!agents.is_empty(), |it| {
-            it.cursor_pointer().on_click(|_, window, cx| open(window, cx))
+            it.cursor_pointer()
+                .on_click(|_, window, cx| open(window, cx))
         })
         .children(agents)
 }
@@ -62,15 +71,26 @@ struct UsageDialog(FocusHandle);
 impl UsageDialog {
     fn share(share: &Share, cx: &App) -> Div {
         let theme = cx.theme();
-        let color = if share.is_near { theme.yellow_line } else { theme.ink };
+        let color = if share.is_near {
+            theme.yellow_line
+        } else {
+            theme.ink
+        };
         #[expect(clippy::cast_precision_loss, reason = "a length on the screen")]
         let part = (share.percent.min(100) as f32) / 100.;
-        let left = share.left.as_ref().map(|left| format!("starts again in {left}"));
+        let left = share
+            .left
+            .as_ref()
+            .map(|left| format!("starts again in {left}"));
         div()
             .flex()
             .items_center()
             .gap(px(12.))
-            .child(words(share.name.clone(), 13., theme.body).flex_none().w(px(110.)))
+            .child(
+                words(share.name.clone(), 13., theme.body)
+                    .flex_none()
+                    .w(px(110.)),
+            )
             .child(
                 div()
                     .flex_1()
@@ -85,7 +105,11 @@ impl UsageDialog {
                     .flex_none()
                     .w(px(40.)),
             )
-            .child(words(left.unwrap_or_default(), 12.5, theme.muted).flex_none().w(px(160.)))
+            .child(
+                words(left.unwrap_or_default(), 12.5, theme.muted)
+                    .flex_none()
+                    .w(px(160.)),
+            )
     }
 }
 
@@ -100,7 +124,11 @@ impl Render for UsageDialog {
         let theme = cx.theme().clone();
         let nook = Nook::read(cx);
         let now = nook.now().at;
-        let usages = nook.snapshot().usage.iter().flat_map(|usage| usage.usages.iter());
+        let usages = nook
+            .snapshot()
+            .usage
+            .iter()
+            .flat_map(|usage| usage.usages.iter());
         let agents: Vec<_> = usages.filter_map(|usage| whole(usage, now)).collect();
         let is_empty = agents.is_empty();
         let agents = agents.into_iter().map(|agent| {
@@ -122,20 +150,18 @@ impl Render for UsageDialog {
                 theme.muted,
             ));
         } else {
-            let again = button("again", "Ask again").on_click(cx.listener(
-                |_, _, window, cx| {
-                    ask(
-                        nook_app_model::Machine::refresh_usage,
-                        |_: &mut Self, answer, window, cx| {
-                            if let Err(failure) = answer {
-                                warn(said(&failure), window, cx);
-                            }
-                        },
-                        window,
-                        cx,
-                    );
-                },
-            ));
+            let again = button("again", "Ask again").on_click(cx.listener(|_, _, window, cx| {
+                ask(
+                    nook_app_model::Machine::refresh_usage,
+                    |_: &mut Self, answer, window, cx| {
+                        if let Err(failure) = answer {
+                            warn(said(&failure), window, cx);
+                        }
+                    },
+                    window,
+                    cx,
+                );
+            }));
             dialog.left = Some(again.into_any_element());
         }
         dialog.has_cross = true;

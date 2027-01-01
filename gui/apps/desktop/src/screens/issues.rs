@@ -7,9 +7,9 @@ use gpui::{
 use nook_app_model::clean::{everything, one_line, sentence};
 use nook_app_model::nook_client::unexpected;
 use nook_app_model::nook_protocol::issue::Issue;
+use nook_app_model::nook_protocol::issue::OpenIssues;
 use nook_app_model::nook_protocol::issue::agreement::AgreementPlan;
 use nook_app_model::nook_protocol::issue::known::LeftOut;
-use nook_app_model::nook_protocol::issue::OpenIssues;
 use nook_app_model::nook_protocol::protocol::{Request, Response};
 use nook_app_model::{ProjectKey, ProjectView, TaskKey};
 
@@ -31,7 +31,11 @@ pub fn waiting(project: &ProjectView) -> Option<String> {
     if let Some(problem) = issues.problem.as_ref().or(issues.no_tasks.as_ref()) {
         return Some(format!("Issues make no tasks: {}.", one_line(problem)));
     }
-    let waiting = issues.left_out.iter().filter(|issue| issue.needs_agreement).count();
+    let waiting = issues
+        .left_out
+        .iter()
+        .filter(|issue| issue.needs_agreement)
+        .count();
     match waiting {
         0 => None,
         1 => Some("An issue waits for your agreement.".to_owned()),
@@ -77,7 +81,12 @@ impl Issues {
             window,
             cx,
         );
-        Self { key, find, open: None, problem: None }
+        Self {
+            key,
+            find,
+            open: None,
+            problem: None,
+        }
     }
 
     fn found<'a>(&'a self, cx: &App) -> impl Iterator<Item = &'a Issue> {
@@ -85,7 +94,12 @@ impl Issues {
         let all = self.open.iter().flat_map(|open| &open.issues);
         let found = all.filter(move |open| {
             let issue = &open.issue;
-            let text = format!("#{} {} {}", issue.number, issue.title, open.labels.join(" "));
+            let text = format!(
+                "#{} {} {}",
+                issue.number,
+                issue.title,
+                open.labels.join(" ")
+            );
             text.to_lowercase().contains(&words)
         });
         found.map(|open| &open.issue)
@@ -100,7 +114,8 @@ impl Issues {
         let snapshot = Nook::read(cx).snapshot();
         let project = snapshot.project(&self.key.project);
         let live = project.and_then(|project| project.live.as_ref());
-        live.and_then(|live| live.issues()).map_or_else(Vec::new, |it| it.left_out.clone())
+        live.and_then(|live| live.issues())
+            .map_or_else(Vec::new, |it| it.left_out.clone())
     }
 }
 
@@ -122,7 +137,11 @@ impl Render for Issues {
                 .gap(px(12.))
                 .px(px(10.))
                 .py(px(6.))
-                .child(mono(format!("#{number}"), 11.5, theme.muted).flex_none().w(px(48.)))
+                .child(
+                    mono(format!("#{number}"), 11.5, theme.muted)
+                        .flex_none()
+                        .w(px(48.)),
+                )
                 .child(
                     div()
                         .flex()
@@ -130,7 +149,11 @@ impl Render for Issues {
                         .flex_1()
                         .min_w_0()
                         .child(medium(one_line(&left.title), 13.5, theme.ink).truncate())
-                        .child(words(format!("{}.", sentence(&one_line(&left.reason))), 12.5, theme.muted)),
+                        .child(words(
+                            format!("{}.", sentence(&one_line(&left.reason))),
+                            12.5,
+                            theme.muted,
+                        )),
                 )
                 .children(left.needs_agreement.then(|| {
                     button(("read", at), "Read it").height(px(28.)).on_click(
@@ -160,7 +183,11 @@ impl Render for Issues {
                 .rounded(px(8.))
                 .cursor_pointer()
                 .hover(move |style| style.bg(hovered))
-                .child(mono(format!("#{number}"), 11.5, theme.muted).flex_none().w(px(48.)))
+                .child(
+                    mono(format!("#{number}"), 11.5, theme.muted)
+                        .flex_none()
+                        .w(px(48.)),
+                )
                 .child(line(title, 13.5, theme.ink))
                 .on_click(cx.listener(move |view, _, window, cx| {
                     view.start(issue.clone(), window, cx);
@@ -183,9 +210,9 @@ impl Render for Issues {
             .child(well(self.find.clone(), cx))
             .children(says.map(|says| words(says, 13.5, theme.muted)))
             .child(div().flex().flex_col().mx(px(-10.)).children(rows))
-            .children(has_more.then(|| {
-                words("There are more on GitHub than these.", 12.5, theme.muted)
-            }));
+            .children(
+                has_more.then(|| words("There are more on GitHub than these.", 12.5, theme.muted)),
+            );
         dialog.problem.clone_from(&self.problem);
         dialog.width = 720.;
         dialog.has_cross = true;
@@ -219,7 +246,12 @@ impl Agree {
             window,
             cx,
         );
-        Self { key, plan: None, problem: None, focus: cx.focus_handle() }
+        Self {
+            key,
+            plan: None,
+            problem: None,
+            focus: cx.focus_handle(),
+        }
     }
 
     fn agree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -236,7 +268,9 @@ impl Agree {
             move |view: &mut Self, answer, window, cx| match answer {
                 Ok(()) => {
                     close(window, cx);
-                    let done = format!("Agreed to issue #{number}. It gets a task while its text stays so.");
+                    let done = format!(
+                        "Agreed to issue #{number}. It gets a task while its text stays so."
+                    );
                     say(done, window, cx);
                 }
                 Err(failure) => {
@@ -271,7 +305,9 @@ impl Render for Agree {
                     one_line(&plan.author)
                 )
             };
-            dialog = dialog.child(words(about, 14., theme.body)).child(text_of(&plan.issue, cx));
+            dialog = dialog
+                .child(words(about, 14., theme.body))
+                .child(text_of(&plan.issue, cx));
             let agree = button("agree", "Agree").main(true).disabled(is_enough);
             let agree = agree.on_click(cx.listener(|view, _, window, cx| view.agree(window, cx)));
             dialog.buttons = vec![cancel(), agree];
@@ -306,8 +342,16 @@ fn text_of(issue: &Issue, cx: &App) -> impl IntoElement + use<> {
         .overflow_y_scroll()
         .p(px(14.))
         .rounded(px(10.))
-        .bg(if theme.is_dark { theme.card_hover } else { theme.card })
-        .child(strong(format!("#{} {}", issue.number, one_line(&issue.title)), 14., theme.ink))
+        .bg(if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        })
+        .child(strong(
+            format!("#{} {}", issue.number, one_line(&issue.title)),
+            14.,
+            theme.ink,
+        ))
         .children(rows)
 }
 
@@ -343,7 +387,11 @@ impl ReadIssue {
             window,
             cx,
         );
-        Self { issue: None, problem: None, focus: cx.focus_handle() }
+        Self {
+            issue: None,
+            problem: None,
+            focus: cx.focus_handle(),
+        }
     }
 }
 

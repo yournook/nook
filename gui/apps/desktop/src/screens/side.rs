@@ -35,7 +35,10 @@ pub fn scopes(snapshot: &Snapshot, is_folded: impl Fn(&GroupId) -> bool) -> Vec<
         shown.push(group);
         scopes.push(Scope::Group(group.clone()));
         if !is_folded(group) {
-            let members = snapshot.projects.iter().filter(|it| it.group.as_ref() == Some(group));
+            let members = snapshot
+                .projects
+                .iter()
+                .filter(|it| it.group.as_ref() == Some(group));
             scopes.extend(members.map(|it| Scope::Project(it.key.project.clone())));
         }
     }
@@ -55,7 +58,9 @@ impl Shell {
         let theme = cx.theme().clone();
         let snapshot = Nook::read(cx).snapshot().clone();
         let scopes = scopes(&snapshot, |group| self.is_folded(group));
-        let mut rows = scopes.into_iter().map(|scope| self.place(scope, &snapshot, cx));
+        let mut rows = scopes
+            .into_iter()
+            .map(|scope| self.place(scope, &snapshot, cx));
         let all = rows.next();
         let rows: Vec<_> = rows.collect();
         let closed = self.board(&snapshot).closed;
@@ -63,7 +68,11 @@ impl Shell {
         let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
             shell.update(cx, |shell, _| shell.more = bounds.origin);
         };
-        let where_it_is = canvas(note, |_, (), _, _| {}).absolute().top_0().left_0().size_full();
+        let where_it_is = canvas(note, |_, (), _, _| {})
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full();
         div()
             .flex()
             .flex_col()
@@ -84,7 +93,10 @@ impl Shell {
                     .pr(px(6.))
                     .mt(px(14.))
                     .mb(px(6.))
-                    .child(medium("Projects", 12.5, theme.muted).font(fonts::sans(FontWeight::SEMIBOLD)))
+                    .child(
+                        medium("Projects", 12.5, theme.muted)
+                            .font(fonts::sans(FontWeight::SEMIBOLD)),
+                    )
                     .child(add(cx)),
             )
             .child(
@@ -101,7 +113,15 @@ impl Shell {
             )
             .child(
                 side_row("closed", "Closed tasks", cx)
-                    .child(mono(if closed == 0 { String::new() } else { closed.to_string() }, 12., theme.muted))
+                    .child(mono(
+                        if closed == 0 {
+                            String::new()
+                        } else {
+                            closed.to_string()
+                        },
+                        12.,
+                        theme.muted,
+                    ))
                     .on_click(cx.listener(|shell, _, window, cx| {
                         closed::open(shell.scope().clone(), window, cx);
                     })),
@@ -135,7 +155,11 @@ impl Shell {
                     Some(at) => format!("Stopped {at}"),
                     None => "Stopped".to_owned(),
                 });
-                (project.is_some_and(is_busy), project.is_some_and(|it| it.group.is_some()), stop)
+                (
+                    project.is_some_and(is_busy),
+                    project.is_some_and(|it| it.group.is_some()),
+                    stop,
+                )
             }
         };
         let name = shell::name_of(&scope, snapshot);
@@ -195,7 +219,9 @@ impl Shell {
                     .items_center()
                     .gap(px(8.))
                     .child(medium(name, 14., theme.ink).truncate().flex_1())
-                    .when(is_busy, |it| it.child(sign(Mark::Turns, theme.blue, px(11.))))
+                    .when(is_busy, |it| {
+                        it.child(sign(Mark::Turns, theme.blue, px(11.)))
+                    })
                     .when(needs_you > 0, |it| {
                         it.child(
                             mono(needs_you.to_string(), 12.5, theme.yellow)
@@ -245,7 +271,10 @@ fn add(cx: &Context<Shell>) -> impl IntoElement + use<> {
         .rounded(px(6.))
         .cursor_pointer()
         .hover(move |style| style.bg(hovered))
-        .child(strokes(&[&[(8.5, 13.), (17.5, 13.)], &[(13., 8.5), (13., 17.5)]], color))
+        .child(strokes(
+            &[&[(8.5, 13.), (17.5, 13.)], &[(13., 8.5), (13., 17.5)]],
+            color,
+        ))
         .on_click(|_, window, cx| project::add(window, cx))
 }
 

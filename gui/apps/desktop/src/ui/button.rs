@@ -119,13 +119,21 @@ impl RenderOnce for Button {
             .h(self.height)
             .when(!is_quiet, |it| it.px(px(14.)).rounded(px(8.)))
             .when_some(ground, |it, color| it.bg(color))
-            .font(fonts::sans(if is_quiet { FontWeight::NORMAL } else { FontWeight::MEDIUM }))
+            .font(fonts::sans(if is_quiet {
+                FontWeight::NORMAL
+            } else {
+                FontWeight::MEDIUM
+            }))
             .text_size(px(13.))
             .text_color(ink)
             .whitespace_nowrap()
             .child(self.label)
             .children(self.after.map(|text| {
-                div().font(fonts::mono(FontWeight::NORMAL)).text_size(px(11.5)).opacity(0.7).child(text)
+                div()
+                    .font(fonts::mono(FontWeight::NORMAL))
+                    .text_size(px(11.5))
+                    .opacity(0.7)
+                    .child(text)
             }))
             .map(|it| {
                 if self.is_disabled {
@@ -187,7 +195,10 @@ impl RenderOnce for Switch {
                 .text_size(px(11.5))
                 .text_color(if is_chosen { ink } else { muted })
                 .when(is_chosen, |it| it.bg(ground))
-                .when(!is_chosen, |it| it.cursor_pointer().hover(move |style| style.text_color(ink)))
+                .when(!is_chosen, |it| {
+                    it.cursor_pointer()
+                        .hover(move |style| style.text_color(ink))
+                })
                 .child(name)
                 .on_click(move |_, window, cx| on_choose(at, window, cx))
         });

@@ -1,8 +1,6 @@
 //! One reason at a time, large, with what shows it.
 
-use gpui::{
-    Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px,
-};
+use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 use nook_app_model::card::{Tone, standing};
 use nook_app_model::review::{Evidence, Reason};
 
@@ -20,7 +18,9 @@ pub(in crate::screens) fn is_path(text: &str) -> bool {
 }
 
 pub(super) fn last_part(path: &str) -> &str {
-    path.rsplit('/').find(|part| !part.is_empty()).unwrap_or(path)
+    path.rsplit('/')
+        .find(|part| !part.is_empty())
+        .unwrap_or(path)
 }
 
 impl TaskWindow {
@@ -58,7 +58,11 @@ impl TaskWindow {
                         .px(px(10.))
                         .pb(px(8.))
                         .child(words("Look at", 12.5, theme.muted))
-                        .child(words(format!("{seen} of {}", review.reasons.len()), 12.5, theme.muted)),
+                        .child(words(
+                            format!("{seen} of {}", review.reasons.len()),
+                            12.5,
+                            theme.muted,
+                        )),
                 )
                 .child(
                     div()
@@ -85,7 +89,11 @@ impl TaskWindow {
         let is_shown = self.reason == Some(at);
         let about = reason.about.clone().or_else(|| reason.says.clone());
         let hovered = theme.pick.opacity(0.55);
-        let color = if is_seen && !is_shown { theme.line } else { theme.yellow_line };
+        let color = if is_seen && !is_shown {
+            theme.line
+        } else {
+            theme.yellow_line
+        };
         div()
             .id(("reason", at))
             .role(gpui::Role::Button)
@@ -128,7 +136,11 @@ impl TaskWindow {
         let say = reason.map(|reason| {
             let color = if is_stop { theme.red } else { theme.ink };
             let about = reason.about.as_ref().map(|about| {
-                let shown = if is_path(about) { last_part(about) } else { about };
+                let shown = if is_path(about) {
+                    last_part(about)
+                } else {
+                    about
+                };
                 div()
                     .min_w_0()
                     .truncate()
@@ -163,12 +175,16 @@ impl TaskWindow {
                         )
                         .children(about),
                 )
-                .children(reason.says.clone().map(|says| {
-                    words(says, 14.5, theme.body).line_clamp(3)
-                }))
+                .children(
+                    reason
+                        .says
+                        .clone()
+                        .map(|says| words(says, 14.5, theme.body).line_clamp(3)),
+                )
         });
         // The reason stands over it in large letters.
-        self.viewer.update(cx, |viewer, _| viewer.surround(None, None));
+        self.viewer
+            .update(cx, |viewer, _| viewer.surround(None, None));
         let others = self.others(reason, cx);
         let main = div()
             .flex()
@@ -181,24 +197,35 @@ impl TaskWindow {
             .child(div().flex_1().min_h_0().child(self.viewer.clone()))
             .child(others)
             .child(self.acts(cx));
-        div().flex().flex_1().min_h_0().children(self.rail(cx)).child(main)
+        div()
+            .flex()
+            .flex_1()
+            .min_h_0()
+            .children(self.rail(cx))
+            .child(main)
     }
 
     /// What else shows the reason, and what was asked, each in one line.
     fn others(&self, reason: Option<&Reason>, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let shown = self.viewer.read(cx).shown().cloned();
-        let evidence = reason.into_iter().flat_map(|reason| &reason.evidence).map(|evidence| {
-            let name = match evidence {
-                Evidence::File { .. } => "Code",
-                Evidence::Changes => "Changes",
-                Evidence::Log { .. } => "Log",
-                Evidence::Text { .. } => "What was said",
-                Evidence::Page { .. } => "On GitHub",
-            };
-            (name, evidence.title(), Shown::from(evidence))
-        });
-        let asked = self.read.as_ref().and_then(|read| read.details.asked.first());
+        let evidence = reason
+            .into_iter()
+            .flat_map(|reason| &reason.evidence)
+            .map(|evidence| {
+                let name = match evidence {
+                    Evidence::File { .. } => "Code",
+                    Evidence::Changes => "Changes",
+                    Evidence::Log { .. } => "Log",
+                    Evidence::Text { .. } => "What was said",
+                    Evidence::Page { .. } => "On GitHub",
+                };
+                (name, evidence.title(), Shown::from(evidence))
+            });
+        let asked = self
+            .read
+            .as_ref()
+            .and_then(|read| read.details.asked.first());
         let asked = asked.map(|asked| {
             let text = nook_app_model::clean::everything(&asked.text);
             let first = nook_app_model::clean::one_line(text.lines().next().unwrap_or_default());
@@ -206,7 +233,9 @@ impl TaskWindow {
             ("What was asked", first, Shown::Text { title, text })
         });
         let all: Vec<_> = evidence.chain(asked).collect();
-        let rows = all.into_iter().filter(|(.., place)| shown.as_ref() != Some(place));
+        let rows = all
+            .into_iter()
+            .filter(|(.., place)| shown.as_ref() != Some(place));
         let rows = rows.take(4).enumerate().map(|(at, (name, says, place))| {
             let hovered = theme.card_hover;
             div()
@@ -223,10 +252,16 @@ impl TaskWindow {
                 .child(mono(says, 11.5, theme.body).truncate())
                 .on_click(cx.listener(move |view, _, window, cx| {
                     let place = place.clone();
-                    view.viewer.update(cx, |viewer, cx| viewer.show(place, window, cx));
+                    view.viewer
+                        .update(cx, |viewer, cx| viewer.show(place, window, cx));
                     cx.notify();
                 }))
         });
-        div().flex().flex_col().flex_none().pt(px(8.)).children(rows.collect::<Vec<_>>())
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .pt(px(8.))
+            .children(rows.collect::<Vec<_>>())
     }
 }

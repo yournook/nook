@@ -26,7 +26,10 @@ pub fn so_far(changes: &ChangesSoFar) -> Diff {
             Content::Lines { added, deleted, .. } => format!("  +{added} −{deleted}"),
             _ => String::new(),
         };
-        headings.push((format!("{mark} {}{counts}", one_line(&file.path)).into(), why));
+        headings.push((
+            format!("{mark} {}{counts}", one_line(&file.path)).into(),
+            why,
+        ));
         files.push(read);
     }
     Diff::with_headings(Arc::new(Patch { files }), headings)
@@ -40,12 +43,14 @@ fn read(file: &FileSoFar) -> (diff::FileDiff, Option<SharedString>) {
             bytes.extend(patch);
             None
         }
-        Content::Binary => {
-            Some(format!("Not shown: binary, or larger than {} MB.", MAX_FILE / MB))
-        }
-        Content::TooLarge { bytes } => {
-            Some(format!("Not shown: too large with {} MB.", bytes.div_ceil(MB)))
-        }
+        Content::Binary => Some(format!(
+            "Not shown: binary, or larger than {} MB.",
+            MAX_FILE / MB
+        )),
+        Content::TooLarge { bytes } => Some(format!(
+            "Not shown: too large with {} MB.",
+            bytes.div_ceil(MB)
+        )),
         Content::Repository => Some("Not shown: a Git repository of its own.".to_owned()),
         Content::Unreadable => Some("Not shown: it cannot be read.".to_owned()),
     };
@@ -64,9 +69,17 @@ mod tests {
 
     #[test]
     fn every_file_has_its_name_and_its_lines_or_why_there_are_none() {
-        let file = |path: &str, change, content| FileSoFar { path: path.to_owned(), change, content };
+        let file = |path: &str, change, content| FileSoFar {
+            path: path.to_owned(),
+            change,
+            content,
+        };
         let patch = b"@@ -1,2 +1,2 @@ fn a() {\n one\n-two\n+zwei\n".to_vec();
-        let lines = Content::Lines { added: 1, deleted: 1, patch };
+        let lines = Content::Lines {
+            added: 1,
+            deleted: 1,
+            patch,
+        };
         let files = vec![
             file("src/a.rs", Change::Modified, lines),
             file("logo.png", Change::Added, Content::Binary),

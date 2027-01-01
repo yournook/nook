@@ -22,7 +22,12 @@ pub fn toggle(
     is_on: bool,
     on_change: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> Toggle {
-    Toggle { id, label: label.into(), is_on, on_change: Box::new(on_change) }
+    Toggle {
+        id,
+        label: label.into(),
+        is_on,
+        on_change: Box::new(on_change),
+    }
 }
 
 impl RenderOnce for Toggle {

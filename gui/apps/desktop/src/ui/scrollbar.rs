@@ -4,9 +4,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ElementId, Hitbox, HitboxBehavior, Hsla, IntoElement, ListState, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Window, canvas, div, fill, point,
-    prelude::*, px, size,
+    App, Bounds, ElementId, Hitbox, HitboxBehavior, Hsla, IntoElement, ListState, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Window, canvas, div,
+    fill, point, prelude::*, px, size,
 };
 
 use super::theme::ActiveTheme as _;
@@ -32,7 +32,10 @@ pub trait Scrolls: Clone + 'static {
 
 impl Scrolls for ListState {
     fn scrolled(&self) -> (Pixels, Pixels) {
-        (-self.scroll_px_offset_for_scrollbar().y, self.max_offset_for_scrollbar().y)
+        (
+            -self.scroll_px_offset_for_scrollbar().y,
+            self.max_offset_for_scrollbar().y,
+        )
     }
 
     fn height(&self) -> Pixels {
@@ -62,7 +65,10 @@ impl Scrolls for ScrollHandle {
     }
 
     fn scroll_to(&self, top: Pixels) {
-        self.set_offset(Point { y: -top, ..self.offset() });
+        self.set_offset(Point {
+            y: -top,
+            ..self.offset()
+        });
     }
 }
 
@@ -108,7 +114,13 @@ pub fn scrollbar(
             listen(&hitbox, &scrolls, &held, window);
         },
     );
-    div().absolute().top_0().bottom_0().right_0().w(WIDTH).child(track.size_full())
+    div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .right_0()
+        .w(WIDTH)
+        .child(track.size_full())
 }
 
 fn paint(
@@ -128,7 +140,11 @@ fn paint(
         window.paint_quad(fill(at, tick.color));
     }
     let theme = cx.theme();
-    let color = if held.get().is_some() { theme.dash } else { theme.line };
+    let color = if held.get().is_some() {
+        theme.dash
+    } else {
+        theme.line
+    };
     window.paint_quad(fill(thumb.bounds, color).corner_radii(px(2.5)));
 }
 

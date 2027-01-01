@@ -7,7 +7,13 @@ use vt100::{MouseProtocolEncoding, MouseProtocolMode, Screen};
 /// that one.
 #[must_use]
 pub fn key(key: &Keystroke, screen: &Screen) -> Option<Vec<u8>> {
-    let Modifiers { control, alt, shift, platform, .. } = key.modifiers;
+    let Modifiers {
+        control,
+        alt,
+        shift,
+        platform,
+        ..
+    } = key.modifiers;
     if platform {
         // As in the other fields of the Mac: to the ends of the line, and all before the cursor.
         return match key.key.as_str() {
@@ -65,7 +71,9 @@ pub fn key(key: &Keystroke, screen: &Screen) -> Option<Vec<u8>> {
 
 /// From the fifth on.
 fn function_number(function: usize) -> Option<u8> {
-    const NUMBERS: [u8; 16] = [15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 28, 29, 31, 32, 33, 34];
+    const NUMBERS: [u8; 16] = [
+        15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 28, 29, 31, 32, 33, 34,
+    ];
     NUMBERS.get(function.checked_sub(5)?).copied()
 }
 
@@ -85,9 +93,8 @@ fn control_byte(char: char) -> Option<u8> {
 }
 
 fn modifier_number(modifiers: Modifiers) -> Option<u8> {
-    let number = u8::from(modifiers.shift)
-        + 2 * u8::from(modifiers.alt)
-        + 4 * u8::from(modifiers.control);
+    let number =
+        u8::from(modifiers.shift) + 2 * u8::from(modifiers.alt) + 4 * u8::from(modifiers.control);
     (number > 0).then_some(number + 1)
 }
 
@@ -152,7 +159,10 @@ pub fn mouse(
     let (code, is_wanted): (u16, bool) = match event {
         Mouse::Down(which) => (button(which)?, mode != Off),
         Mouse::Up(which) => (button(which)?, !matches!(mode, Off | Press)),
-        Mouse::Drag(which) => (32 + button(which)?, matches!(mode, ButtonMotion | AnyMotion)),
+        Mouse::Drag(which) => (
+            32 + button(which)?,
+            matches!(mode, ButtonMotion | AnyMotion),
+        ),
         Mouse::WheelUp => (64, mode != Off),
         Mouse::WheelDown => (65, mode != Off),
     };
@@ -236,18 +246,27 @@ mod tests {
         let text = "one\ntwo\x1b[201~\x03";
         assert_eq!(paste(text, parser.screen()), b"one\rtwo[201~");
         parser.process(b"\x1b[?2004h");
-        assert_eq!(paste(text, parser.screen()), b"\x1b[200~one\rtwo[201~\x1b[201~");
+        assert_eq!(
+            paste(text, parser.screen()),
+            b"\x1b[200~one\rtwo[201~\x1b[201~"
+        );
     }
 
     #[test]
     fn the_mouse_is_sent_only_to_a_program_that_asked_for_it() {
         let mut parser = Parser::default();
         let down = Mouse::Down(MouseButton::Left);
-        assert_eq!(mouse(down, Modifiers::none(), (4, 2), parser.screen()), None);
+        assert_eq!(
+            mouse(down, Modifiers::none(), (4, 2), parser.screen()),
+            None
+        );
         parser.process(b"\x1b[?1000h\x1b[?1006h");
         let sent = |event| mouse(event, Modifiers::none(), (4, 2), parser.screen());
         assert_eq!(sent(down).as_deref(), Some(b"\x1b[<0;5;3M".as_slice()));
-        assert_eq!(sent(Mouse::WheelUp).as_deref(), Some(b"\x1b[<64;5;3M".as_slice()));
+        assert_eq!(
+            sent(Mouse::WheelUp).as_deref(),
+            Some(b"\x1b[<64;5;3M".as_slice())
+        );
         assert_eq!(sent(Mouse::Drag(MouseButton::Left)), None);
     }
 }

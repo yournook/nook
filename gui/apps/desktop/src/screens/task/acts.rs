@@ -34,11 +34,15 @@ impl TaskWindow {
         let (left, lead) = {
             let nook = Nook::read(cx);
             let is_seen = |reason: &Reason| nook.has_seen(&self.key, review, reason);
-            (nook.left_to_see(&self.key, review), review.lead(self.reason, &notes, is_seen))
+            (
+                nook.left_to_see(&self.key, review),
+                review.lead(self.reason, &notes, is_seen),
+            )
         };
         let is_lead = |by: Option<Do>| matches!(lead, Some(Lead::Do(step)) if step.by == by);
         // What takes the task on and the rejection are buttons, and the rest are words below.
-        let is_large = |step: &&Step| !step.is_small && (step.goes_on || step.by == Some(Do::Reject));
+        let is_large =
+            |step: &&Step| !step.is_small && (step.goes_on || step.by == Some(Do::Reject));
         let has_notes = matches!(lead, Some(Lead::Reject { .. }));
         let large = { review.steps.iter().rev() }.filter(is_large);
         let large = large.filter(|step| !(has_notes && step.by == Some(Do::Reject)));
@@ -60,14 +64,18 @@ impl TaskWindow {
             }
             Some(reject @ Lead::Reject { .. }) => {
                 let name = reject.name();
-                buttons.push(button("reject-notes", name).main(true).disabled(self.is_sent).on_click(
-                    cx.listener(|view, _, window, cx| view.reject(window, cx)),
-                ));
+                buttons.push(
+                    button("reject-notes", name)
+                        .main(true)
+                        .disabled(self.is_sent)
+                        .on_click(cx.listener(|view, _, window, cx| view.reject(window, cx))),
+                );
             }
             Some(Lead::Do(_)) | None => {}
         }
         let small = review.steps.iter().filter(|step| !is_large(step));
-        let (sentences, small): (Vec<&Step>, Vec<&Step>) = small.partition(|step| step.by.is_none());
+        let (sentences, small): (Vec<&Step>, Vec<&Step>) =
+            small.partition(|step| step.by.is_none());
         let small: Vec<Button> = { small.into_iter() }
             .filter_map(|step| Some(self.button_of(step, false, cx)?.quiet()))
             .collect();
@@ -83,7 +91,11 @@ impl TaskWindow {
                 .px(px(13.))
                 .py(px(7.))
                 .rounded(px(8.))
-                .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+                .bg(if theme.is_dark {
+                    theme.card_hover
+                } else {
+                    theme.card
+                })
                 .flex()
                 .items_end()
                 .gap(px(8.))
@@ -91,7 +103,9 @@ impl TaskWindow {
                 .child(self.send_arrow(cx));
             field.into_any_element()
         } else {
-            line(says.unwrap_or_default(), 12.5, theme.muted).flex_1().into_any_element()
+            line(says.unwrap_or_default(), 12.5, theme.muted)
+                .flex_1()
+                .into_any_element()
         };
         let notes = (!notes.is_empty()).then(|| self.notes_row(&notes, cx));
         empty
@@ -154,8 +168,11 @@ impl TaskWindow {
         };
         let is_large = |step: &&Step| !step.is_small && step.by.is_some();
         let goes_on = |step: &Step| step.goes_on || step.by == Some(Do::Reject);
-        let (mut main, others): (Vec<&Step>, Vec<&Step>) =
-            review.steps.iter().filter(is_large).partition(|step| goes_on(step));
+        let (mut main, others): (Vec<&Step>, Vec<&Step>) = review
+            .steps
+            .iter()
+            .filter(is_large)
+            .partition(|step| goes_on(step));
         main.sort_by_key(|step| step.goes_on);
         let main = main.into_iter().filter_map(|step| {
             let button = self.button_of(step, lead == step.by, cx)?;
@@ -163,11 +180,23 @@ impl TaskWindow {
                 strong(format!("{left} not looked at yet"), 12.5, theme.yellow)
             } else {
                 words(step.does.clone(), 12.5, theme.muted)
+                    .max_w(px(280.))
+                    .text_right()
             };
-            Some(div().flex().flex_col().items_end().gap(px(6.)).child(button).child(caption))
+            Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .gap(px(6.))
+                    .child(button)
+                    .child(caption),
+            )
         });
         let main: Vec<_> = main.collect();
-        let others = others.into_iter().filter_map(|step| self.button_of(step, false, cx));
+        let others = others
+            .into_iter()
+            .filter_map(|step| self.button_of(step, false, cx));
         let others: Vec<_> = others.collect();
         let small = review.steps.iter().filter(|step| step.is_small);
         let small = small.filter_map(|step| Some(self.button_of(step, false, cx)?.quiet()));
@@ -194,14 +223,13 @@ impl TaskWindow {
                     .items_center()
                     .gap_x(px(24.))
                     .min_h(px(30.))
-                    .children(small)
-                    .children(self.github(cx))
-                    .child(div().flex_1())
                     .child(
                         button("leave", "Close")
                             .quiet()
                             .on_click(|_, window, cx| crate::shell::close(window, cx)),
-                    ),
+                    )
+                    .children(small)
+                    .children(self.github(cx)),
             )
     }
 
@@ -209,9 +237,11 @@ impl TaskWindow {
         let read = self.read.as_ref()?;
         let key = self.key.clone();
         (read.review.page.is_some() || read.task.issue.is_some()).then(|| {
-            button("github", "GitHub").quiet().on_click(move |_, window, cx| {
-                decide::open_on_github(&key, window, cx);
-            })
+            button("github", "GitHub")
+                .quiet()
+                .on_click(move |_, window, cx| {
+                    decide::open_on_github(&key, window, cx);
+                })
         })
     }
 
@@ -219,7 +249,10 @@ impl TaskWindow {
     fn notes_row(&self, notes: &nook_app_model::notes::Notes, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let rows = notes.iter().take(3).enumerate().map(|(at, note)| {
-            let place = Shown::File { path: note.path.clone(), line: Some(note.line) };
+            let place = Shown::File {
+                path: note.path.clone(),
+                line: Some(note.line),
+            };
             let name = nook_app_model::clean::one_line(&note.path);
             div()
                 .id(("note", at))
@@ -228,16 +261,26 @@ impl TaskWindow {
                 .h(px(22.))
                 .cursor_pointer()
                 .child(mono(format!("{name}:{}", note.line), 11.5, theme.yellow).flex_none())
-                .child(line(nook_app_model::clean::one_line(&note.text), 12.5, theme.body))
+                .child(line(
+                    nook_app_model::clean::one_line(&note.text),
+                    12.5,
+                    theme.body,
+                ))
                 .on_click(cx.listener(move |view, _, window, cx| {
                     let place = place.clone();
-                    view.viewer.update(cx, |viewer, cx| viewer.show(place, window, cx));
+                    view.viewer
+                        .update(cx, |viewer, cx| viewer.show(place, window, cx));
                 }))
         });
         let rows: Vec<_> = rows.collect();
         let more = notes.len().saturating_sub(3);
-        div().flex().flex_col().pb(px(6.)).children(rows).when(more > 0, |it| {
-            it.child(words(format!("{more} more"), 12., theme.muted))
-        })
+        div()
+            .flex()
+            .flex_col()
+            .pb(px(6.))
+            .children(rows)
+            .when(more > 0, |it| {
+                it.child(words(format!("{more} more"), 12., theme.muted))
+            })
     }
 }

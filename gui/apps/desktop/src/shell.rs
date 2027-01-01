@@ -1,12 +1,12 @@
 //! The window: the sidebar, the board, and what is open over them.
 
 use std::collections::BTreeSet;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     AnyView, App, AppContext as _, Context, Entity, FocusHandle, Focusable, Global, KeyContext,
-    Pixels, Point, Render, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, div, prelude::*,
-    px,
+    KeyUpEvent, Pixels, Point, Render, ScrollHandle, SharedString, Subscription, Task, WeakEntity,
+    Window, div, prelude::*, px,
 };
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::nook_protocol::project::ProjectName;
@@ -18,9 +18,13 @@ use crate::nook::Nook;
 use crate::screens::talk::LeadOf;
 use crate::screens::{self, decide, side};
 use crate::ui::field::{Field, FieldEvent};
+use crate::ui::terminal;
 use crate::ui::theme::{ActiveTheme as _, Theme};
 use crate::ui::words::line;
 
+/// A key that is held comes again earlier than this. Later, its end was not heard of, as when another
+/// app came to the front.
+const COMES_AGAIN: Duration = Duration::from_secs(2);
 /// Long enough to read a sentence.
 const SAYS_FOR: Duration = Duration::from_secs(8);
 
@@ -55,6 +59,8 @@ pub struct Shell {
     pub(crate) more: Point<Pixels>,
     layers: Vec<Layer>,
     said: Option<Said>,
+    /// When it came last, as long as it is held.
+    enter: Option<Instant>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -78,7 +84,12 @@ fn put<V: Render + Focusable>(view: Entity<V>, is_light: bool, window: &mut Wind
         let focus = view.focus_handle(cx);
         let before = window.focused(cx);
         window.focus(&focus, cx);
-        shell.layers.push(Layer { view: view.into(), focus, before, is_light });
+        shell.layers.push(Layer {
+            view: view.into(),
+            focus,
+            before,
+            is_light,
+        });
         cx.notify();
     });
 }
@@ -125,6 +136,7 @@ impl Shell {
                 cx.set_global(Theme::of(window.appearance()));
                 cx.refresh_windows();
             }),
+            Self::let_enter_go(cx),
         ];
         let mut shell = Self {
             focus,
@@ -139,10 +151,31 @@ impl Shell {
             more: Point::default(),
             layers: Vec::new(),
             said: None,
+            enter: None,
             _subscriptions: subscriptions,
         };
         shell.settle(nook, window, cx);
         shell
+    }
+
+    /// Enter goes on to the next thing, and at last it decides. Held, it would do all of that with
+    /// nothing read, so it has to be pressed for each.
+    fn let_enter_go(cx: &mut Context<Self>) -> Subscription {
+        let shell = cx.weak_entity();
+        cx.intercept_keystrokes(move |event, _, cx| {
+            let is_enter = event.keystroke.key == "enter" && !event.keystroke.modifiers.modified();
+            let is_typed = event
+                .context_stack
+                .iter()
+                .any(|it| it.contains(terminal::CONTEXT));
+            if !is_enter || is_typed {
+                return;
+            }
+            let last = shell.update(cx, |shell, _| shell.enter.replace(Instant::now()));
+            if last.is_ok_and(|last| last.is_some_and(|last| last.elapsed() < COMES_AGAIN)) {
+                cx.stop_propagation();
+            }
+        })
     }
 
     #[must_use]
@@ -244,7 +277,10 @@ impl Shell {
             let mut projects = snapshot.projects.iter();
             projects.find(|project| project.group.as_ref() == Some(id))
         };
-        let of_chosen = self.chosen.as_ref().and_then(|key| snapshot.project(&key.project));
+        let of_chosen = self
+            .chosen
+            .as_ref()
+            .and_then(|key| snapshot.project(&key.project));
         match &self.scope {
             Scope::Project(name) => snapshot.project(name),
             Scope::Group(id) => of_chosen.or_else(|| of_group(id)),
@@ -256,9 +292,9 @@ impl Shell {
     #[must_use]
     pub fn leads(&self, snapshot: &Snapshot) -> Option<LeadOf> {
         match &self.scope {
-            Scope::Project(name) => {
-                snapshot.project(name).map(|project| LeadOf::Project(project.key.clone()))
-            }
+            Scope::Project(name) => snapshot
+                .project(name)
+                .map(|project| LeadOf::Project(project.key.clone())),
             Scope::Group(_) | Scope::All => None,
         }
     }
@@ -266,7 +302,9 @@ impl Shell {
     /// Whether the one in front is of this kind.
     #[must_use]
     pub fn shows<V: 'static>(&self) -> bool {
-        self.layers.last().is_some_and(|layer| layer.view.clone().downcast::<V>().is_ok())
+        self.layers
+            .last()
+            .is_some_and(|layer| layer.view.clone().downcast::<V>().is_ok())
     }
 
     fn close_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -285,7 +323,11 @@ impl Shell {
                 cx.notify();
             });
         });
-        self.said = Some(Said { text, is_bad, _gone: gone });
+        self.said = Some(Said {
+            text,
+            is_bad,
+            _gone: gone,
+        });
         cx.notify();
     }
 
@@ -328,7 +370,10 @@ impl Shell {
     fn next_project(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let snapshot = Nook::read(cx).snapshot().clone();
         let all = side::scopes(&snapshot, |group| self.is_folded(group));
-        let at = all.iter().position(|scope| *scope == self.scope).unwrap_or(0);
+        let at = all
+            .iter()
+            .position(|scope| *scope == self.scope)
+            .unwrap_or(0);
         let Some(length) = isize::try_from(all.len()).ok().filter(|length| *length > 0) else {
             return;
         };
@@ -347,17 +392,21 @@ impl Shell {
             Some(field) => field.clone(),
             None => cx.new(|cx| Field::new("Find a card by its title", cx)),
         };
-        cx.subscribe_in(&field, window, |shell, field, event, window, cx| match event {
-            FieldEvent::Changed => {
-                let words = field.read(cx).text().to_lowercase();
-                shell.choose_found(&words, cx);
-            }
-            FieldEvent::Submitted => {
-                window.focus(&shell.focus, cx);
-                shell.find = None;
-                cx.notify();
-            }
-        })
+        cx.subscribe_in(
+            &field,
+            window,
+            |shell, field, event, window, cx| match event {
+                FieldEvent::Changed => {
+                    let words = field.read(cx).text().to_lowercase();
+                    shell.choose_found(&words, cx);
+                }
+                FieldEvent::Submitted => {
+                    window.focus(&shell.focus, cx);
+                    shell.find = None;
+                    cx.notify();
+                }
+            },
+        )
         .detach();
         window.focus(&field.focus_handle(cx), cx);
         self.find = Some(field);
@@ -388,7 +437,8 @@ impl Shell {
     }
 
     fn project_key(&self, cx: &App) -> Option<ProjectKey> {
-        self.project(Nook::read(cx).snapshot()).map(|project| project.key.clone())
+        self.project(Nook::read(cx).snapshot())
+            .map(|project| project.key.clone())
     }
 }
 
@@ -396,7 +446,9 @@ impl Shell {
 #[must_use]
 pub fn next_waiting(from: Option<&TaskKey>, by: isize, cx: &App) -> Option<TaskKey> {
     let waiting = Nook::read(cx).snapshot().waiting();
-    let length = isize::try_from(waiting.len()).ok().filter(|length| *length > 0)?;
+    let length = isize::try_from(waiting.len())
+        .ok()
+        .filter(|length| *length > 0)?;
     let at = from.and_then(|from| waiting.iter().position(|key| key == from));
     let next = match at {
         Some(at) => at.cast_signed().saturating_add(by).rem_euclid(length),
@@ -410,14 +462,19 @@ pub fn next_waiting(from: Option<&TaskKey>, by: isize, cx: &App) -> Option<TaskK
 pub fn spot_of(snapshot: &Snapshot, key: &TaskKey) -> Option<Spot> {
     let of = |project: &ProjectView| project.key == key.of_project();
     let project = snapshot.projects.iter().position(of)?;
-    Some(Spot { project, task: key.task })
+    Some(Spot {
+        project,
+        task: key.task,
+    })
 }
 
 /// The name of a place, as the sidebar has it.
 #[must_use]
 pub fn name_of(scope: &Scope, snapshot: &Snapshot) -> String {
     let project = |name: &ProjectName| {
-        snapshot.project(name).map_or_else(|| name.to_string(), |project| project.label.clone())
+        snapshot
+            .project(name)
+            .map_or_else(|| name.to_string(), |project| project.label.clone())
     };
     match scope {
         Scope::All => "Needs you".to_owned(),
@@ -536,6 +593,11 @@ impl Render for Shell {
             .on_action(|_: &keys::CloseWindow, window, _| window.remove_window())
             .on_action(|_: &keys::Minimize, window, _| window.minimize_window())
             .on_action(|_: &keys::ToggleFullScreen, window, _| window.toggle_fullscreen())
+            .capture_key_up(cx.listener(|shell, event: &KeyUpEvent, _, _| {
+                if event.keystroke.key == "enter" {
+                    shell.enter = None;
+                }
+            }))
             .child(board)
             .children(self.layers.iter().enumerate().map(|(at, layer)| {
                 let is_top = at + 1 == self.layers.len();
@@ -550,9 +612,7 @@ impl Render for Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when(is_top, |it| {
-                        it.on_click(|_, window, cx| close(window, cx))
-                    })
+                    .when(is_top, |it| it.on_click(|_, window, cx| close(window, cx)))
                     .child(layer.view.clone())
             }))
             .children(self.said.as_ref().map(|said| {
@@ -572,7 +632,11 @@ impl Render for Shell {
                             .px(px(16.))
                             .py(px(9.))
                             .rounded(px(10.))
-                            .bg(if theme.is_dark { theme.chosen } else { theme.panel })
+                            .bg(if theme.is_dark {
+                                theme.chosen
+                            } else {
+                                theme.panel
+                            })
                             .shadow(crate::ui::sheet::lift(theme.is_dark))
                             .child(line(said.text.clone(), 13., color)),
                     )

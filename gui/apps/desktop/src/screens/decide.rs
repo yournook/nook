@@ -67,7 +67,10 @@ pub fn reject<V: 'static>(
                 return Ok("The task is gone.".to_owned());
             };
             let question = machine.question(&key, &task, &details, 0, Do::Reject)?;
-            let given = Given { text: reason, ..Given::default() };
+            let given = Given {
+                text: reason,
+                ..Given::default()
+            };
             machine.perform(&key, &question, &given)
         },
         |view, answer, window, cx| {
@@ -93,11 +96,17 @@ pub fn open_on_github(key: &TaskKey, window: &mut Window, cx: &mut App) {
     let task = snapshot.task(key);
     let page = task.and_then(|task| {
         let pull_request = task.pull_request.as_ref().map(|open| &open.url);
-        pull_request.or_else(|| task.issue.as_ref().map(|issue| &issue.url)).cloned()
+        pull_request
+            .or_else(|| task.issue.as_ref().map(|issue| &issue.url))
+            .cloned()
     });
     match page.filter(|url| url.starts_with("https://github.com/")) {
         Some(url) => cx.open_url(&url),
-        None => warn("The task has no pull request and no issue on GitHub.", window, cx),
+        None => warn(
+            "The task has no pull request and no issue on GitHub.",
+            window,
+            cx,
+        ),
     }
 }
 
@@ -129,7 +138,10 @@ impl Asking {
         cx: &mut Context<Self>,
     ) -> Self {
         let task = Nook::read(cx).snapshot().task(&key).cloned();
-        let title = task.as_ref().map(|task| one_line(&task.title())).unwrap_or_default();
+        let title = task
+            .as_ref()
+            .map(|task| one_line(&task.title()))
+            .unwrap_or_default();
         let asking = Self {
             key: key.clone(),
             by,
@@ -158,10 +170,10 @@ impl Asking {
                     Some(details) => details,
                     None => Arc::new(machine.details(&key)?),
                 };
-                Ok((machine.id(), key, task, details))
+                Ok((key, task, details))
             },
             move |asking: &mut Self, answer, window, cx| match answer {
-                Ok((_, key, task, details)) => {
+                Ok((key, task, details)) => {
                     let (review, seen) = seen.unwrap_or_else(|| {
                         let review = Review::of(&task, &details);
                         let nook = Nook::read(cx);
@@ -205,7 +217,11 @@ impl Asking {
             let rows = if asked.is_needed { 3 } else { 1 };
             let field = cx.new(|cx| {
                 let field = Field::new("", cx);
-                let mut field = if is_one_line { field } else { field.rows(rows, 12).enter_is_new_line() };
+                let mut field = if is_one_line {
+                    field
+                } else {
+                    field.rows(rows, 12)
+                };
                 field.set_text(text, cx);
                 field
             });
@@ -217,8 +233,16 @@ impl Asking {
             window.focus(&field.focus_handle(cx), cx);
             field
         });
-        let chosen = question.choices.iter().map(|choice| choice.chosen).collect();
-        self.asked = Some(Asked { question, chosen, field });
+        let chosen = question
+            .choices
+            .iter()
+            .map(|choice| choice.chosen)
+            .collect();
+        self.asked = Some(Asked {
+            question,
+            chosen,
+            field,
+        });
         cx.notify();
     }
 
@@ -227,8 +251,14 @@ impl Asking {
             return;
         };
         let question = asked.question.clone();
-        let text = asked.field.as_ref().map(|field| field.read(cx).text().to_owned());
-        let given = Given { text: text.unwrap_or_default(), chosen: asked.chosen.clone() };
+        let text = asked
+            .field
+            .as_ref()
+            .map(|field| field.read(cx).text().to_owned());
+        let given = Given {
+            text: text.unwrap_or_default(),
+            chosen: asked.chosen.clone(),
+        };
         self.is_sent = true;
         self.problem = None;
         let (key, by) = (self.key.clone(), self.by);
@@ -260,7 +290,14 @@ impl Asking {
                 .items_center()
                 .gap(px(10.))
                 .min_w_0()
-                .child(dot(if *is_seen { theme.line } else { theme.yellow_line }, *is_seen))
+                .child(dot(
+                    if *is_seen {
+                        theme.line
+                    } else {
+                        theme.yellow_line
+                    },
+                    *is_seen,
+                ))
                 .child(strong(reason.title.clone(), 14., theme.ink).flex_none())
                 .children(about.map(|about| {
                     if is_path(&about) {
@@ -270,7 +307,11 @@ impl Asking {
                     }
                 }))
         });
-        div().flex().flex_col().gap(px(4.)).children(rows.collect::<Vec<_>>())
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .children(rows.collect::<Vec<_>>())
     }
 }
 
@@ -290,7 +331,10 @@ impl Render for Asking {
             }
             dialog.problem.clone_from(&self.problem);
             dialog.buttons = vec![cancel()];
-            return div().track_focus(&self.focus).key_context("Dialog").child(dialog.build(cx));
+            return div()
+                .track_focus(&self.focus)
+                .key_context("Dialog")
+                .child(dialog.build(cx));
         };
         let question = &asked.question;
         let mut dialog = Dialog::new(question.title.clone())
@@ -305,9 +349,11 @@ impl Render for Asking {
                     .flex_col()
                     .gap(px(2.))
                     .child(medium(fact.name.clone(), 12.5, theme.muted))
-                    .children(fact.value.lines().map(|text| {
-                        words(text.to_owned(), 13.5, theme.ink).min_h(px(6.))
-                    }))
+                    .children(
+                        fact.value
+                            .lines()
+                            .map(|text| words(text.to_owned(), 13.5, theme.ink).min_h(px(6.))),
+                    )
             });
             dialog = dialog.child(
                 div()
@@ -316,15 +362,32 @@ impl Render for Asking {
                     .gap(px(10.))
                     .p(px(14.))
                     .rounded(px(10.))
-                    .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+                    .bg(if theme.is_dark {
+                        theme.card_hover
+                    } else {
+                        theme.card
+                    })
                     .children(facts.collect::<Vec<_>>()),
             );
         }
         dialog = dialog
-            .children(question.warns.iter().map(|text| strong(text.clone(), 14., theme.ink)))
-            .children(question.says.iter().map(|text| words(text.clone(), 14., theme.muted)));
+            .children(
+                question
+                    .warns
+                    .iter()
+                    .map(|text| strong(text.clone(), 14., theme.ink)),
+            )
+            .children(
+                question
+                    .says
+                    .iter()
+                    .map(|text| words(text.clone(), 14., theme.muted)),
+            );
         if let (Some(field), Some(about)) = (&asked.field, &question.field) {
-            let is_asked = question.says.iter().any(|says| says.starts_with(&about.label));
+            let is_asked = question
+                .says
+                .iter()
+                .any(|says| says.starts_with(&about.label));
             dialog = dialog.child(
                 div()
                     .flex()
@@ -342,7 +405,10 @@ impl Render for Asking {
             let chosen = asked.chosen.get(at).copied().unwrap_or(choice.chosen);
             let choose = switch("choice", names, chosen, move |to, _, cx| {
                 let _ = view.update(cx, |asking, cx| {
-                    let chosen = asking.asked.as_mut().and_then(|asked| asked.chosen.get_mut(at));
+                    let chosen = asking
+                        .asked
+                        .as_mut()
+                        .and_then(|asked| asked.chosen.get_mut(at));
                     if let Some(chosen) = chosen {
                         *chosen = to;
                         cx.notify();
@@ -361,10 +427,14 @@ impl Render for Asking {
         }
         dialog.problem.clone_from(&self.problem);
         let is_harsh = self.by.is_harsh();
-        let does = button("do", question.button.clone()).main(!is_harsh).harsh(is_harsh);
-        let does = does.disabled(self.is_sent).on_click(cx.listener(|asking, _, window, cx| {
-            asking.perform(window, cx);
-        }));
+        let does = button("do", question.button.clone())
+            .main(!is_harsh)
+            .harsh(is_harsh);
+        let does = does
+            .disabled(self.is_sent)
+            .on_click(cx.listener(|asking, _, window, cx| {
+                asking.perform(window, cx);
+            }));
         dialog.buttons = vec![cancel(), does];
         div()
             .track_focus(&self.focus)

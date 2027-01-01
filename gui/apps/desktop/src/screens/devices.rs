@@ -21,7 +21,7 @@ use crate::ui::toggle::toggle;
 use crate::ui::words::{line, medium, words};
 
 /// The square with the code, with its border.
-const CODE: f32 = 196.;
+const CODE: f32 = 200.;
 /// How many modules the white border needs.
 const BORDER: usize = 4;
 
@@ -110,50 +110,60 @@ impl DevicesDialog {
 
     fn rights(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
-        let ground = if theme.is_dark { theme.card_hover } else { theme.card };
-        div().flex().flex_col().flex_1().min_w_0().gap(px(6.)).children(Rights::ALL.map(|rights| {
-            let is_chosen = rights == self.rights;
-            let dot = div().size(px(6.)).rounded(px(3.)).bg(theme.ink);
-            div()
-                .id(rights.name())
-                .role(gpui::Role::RadioButton)
-                .aria_label(rights.name())
-                .flex()
-                .items_center()
-                .gap(px(13.))
-                .px(px(16.))
-                .py(px(10.))
-                .rounded(px(8.))
-                .cursor_pointer()
-                .when(is_chosen, |it| it.bg(theme.card_hover))
-                .when(!is_chosen, |it| it.hover(move |style| style.bg(ground)))
-                .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(11.))
-                        .rounded(px(5.5))
-                        .border_1()
-                        .border_color(if is_chosen { theme.ink } else { theme.dim })
-                        .children(is_chosen.then_some(dot)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .min_w_0()
-                        .child(medium(rights.name(), 14., theme.ink))
-                        .child(words(rights.explanation(), 13., theme.muted)),
-                )
-                .on_click(cx.listener(move |dialog, _, _, cx| {
-                    if dialog.rights != rights {
-                        dialog.rights = rights;
-                        dialog.make_code(cx);
-                    }
-                }))
-        }))
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(6.))
+            .children(Rights::ALL.map(|rights| {
+                let is_chosen = rights == self.rights;
+                let dot = div().size(px(6.)).rounded(px(3.)).bg(theme.ink);
+                div()
+                    .id(rights.name())
+                    .role(gpui::Role::RadioButton)
+                    .aria_label(rights.name())
+                    .flex()
+                    .items_center()
+                    .gap(px(13.))
+                    .px(px(16.))
+                    .py(px(10.))
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .when(is_chosen, |it| it.bg(theme.card_hover))
+                    .when(!is_chosen, |it| it.hover(move |style| style.bg(ground)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(11.))
+                            .rounded(px(5.5))
+                            .border_1()
+                            .border_color(if is_chosen { theme.ink } else { theme.dim })
+                            .children(is_chosen.then_some(dot)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .child(medium(rights.name(), 14., theme.ink))
+                            .child(words(rights.explanation(), 13., theme.muted)),
+                    )
+                    .on_click(cx.listener(move |dialog, _, _, cx| {
+                        if dialog.rights != rights {
+                            dialog.rights = rights;
+                            dialog.make_code(cx);
+                        }
+                    }))
+            }))
     }
 
     fn code(&self, cx: &mut Context<Self>) -> Div {
@@ -161,7 +171,12 @@ impl DevicesDialog {
         let is_valid = { Devices::of(cx).read(cx).host() }.is_ok_and(Host::has_valid_code);
         let code = self.code.as_ref().filter(|_| is_valid);
         let square = div().size(px(CODE)).rounded(px(8.)).overflow_hidden();
-        let column = div().flex().flex_col().flex_none().items_center().gap(px(8.));
+        let column = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .items_center()
+            .gap(px(8.));
         let Some((code, qr)) = code else {
             let again = button("again", "Make a new code")
                 .on_click(cx.listener(|dialog, _, _, cx| dialog.make_code(cx)));
@@ -172,19 +187,27 @@ impl DevicesDialog {
                     .items_center()
                     .justify_center()
                     .gap(px(12.))
-                    .bg(if theme.is_dark { theme.card_hover } else { theme.card })
+                    .bg(if theme.is_dark {
+                        theme.card_hover
+                    } else {
+                        theme.card
+                    })
                     .child(words("The code is used or too old.", 12.5, theme.muted))
                     .child(again),
             );
         };
         let link = code.link().to_owned();
         let copy = button("copy", "Copy the link").quiet().height(px(22.));
-        column.child(square.bg(white()).child(drawn(qr.clone()))).child(copy.on_click(
-            move |_, window, cx| {
+        column
+            .child(square.bg(white()).child(drawn(qr.clone())))
+            .child(copy.on_click(move |_, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
-                say("The link is copied. It works once, like the code.", window, cx);
-            },
-        ))
+                say(
+                    "The link is copied. It works once, like the code.",
+                    window,
+                    cx,
+                );
+            }))
     }
 
     fn device(&self, at: usize, device: &Device, cx: &mut Context<Self>) -> AnyElement {
@@ -198,13 +221,19 @@ impl DevicesDialog {
         let about = format!("{} · {seen}", device.rights.name());
         let (key, name) = (device.id, device.name.clone());
         let view = cx.entity();
-        let remove = button(("remove", at), "Remove").height(px(30.)).on_click(
-            move |_, window, cx| {
-                let (name, view) = (name.clone(), view.clone());
-                let asks = cx.new(|cx| Remove { key, name, view, focus: cx.focus_handle() });
-                shell::open(asks, window, cx);
-            },
-        );
+        let remove =
+            button(("remove", at), "Remove")
+                .height(px(30.))
+                .on_click(move |_, window, cx| {
+                    let (name, view) = (name.clone(), view.clone());
+                    let asks = cx.new(|cx| Remove {
+                        key,
+                        name,
+                        view,
+                        focus: cx.focus_handle(),
+                    });
+                    shell::open(asks, window, cx);
+                });
         div()
             .flex()
             .items_center()
@@ -235,7 +264,10 @@ fn drawn(qr: Qr) -> impl IntoElement {
         let start = bounds.origin + point(aside, aside);
         for (at, _) in qr.dark.iter().enumerate().filter(|(_, is_dark)| **is_dark) {
             let place = point(module * count(at % qr.size), module * count(at / qr.size));
-            window.paint_quad(fill(Bounds::new(start + place, size(module, module)), black()));
+            window.paint_quad(fill(
+                Bounds::new(start + place, size(module, module)),
+                black(),
+            ));
         }
     };
     canvas(|_, _, _| {}, paint).size_full()
@@ -251,9 +283,10 @@ impl Render for DevicesDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let devices = Devices::of(cx);
-        let found = devices.read(cx).host().map(|host| {
-            (host.state(), host.devices(), host.unsaved())
-        });
+        let found = devices
+            .read(cx)
+            .host()
+            .map(|host| (host.state(), host.devices(), host.unsaved()));
         let found = found.map_err(|why| sentence(&one_line(why)));
         let mut dialog = Dialog::new("Devices");
         (dialog.width, dialog.has_cross) = (760., true);
@@ -282,7 +315,9 @@ impl Render for DevicesDialog {
                         let again = button("try", "Try again")
                             .on_click(cx.listener(|dialog, _, _, cx| dialog.turn(true, cx)));
                         let why = sentence(&one_line(&why));
-                        dialog = dialog.child(words(why, 14., theme.red)).child(div().flex().child(again));
+                        dialog = dialog
+                            .child(words(why, 14., theme.red))
+                            .child(div().flex().child(again));
                     }
                     State::Failed { .. } => {}
                     State::On { .. } => {
@@ -306,9 +341,8 @@ impl Render for DevicesDialog {
                          closed. {why}"
                     );
                     let again = self.unsaved.map(|key| {
-                        button("save", "Save it again").on_click(
-                            cx.listener(move |dialog, _, _, cx| dialog.remove(key, cx)),
-                        )
+                        button("save", "Save it again")
+                            .on_click(cx.listener(move |dialog, _, _, cx| dialog.remove(key, cx)))
                     });
                     dialog = dialog
                         .child(words(says, 14., theme.red))
@@ -317,11 +351,16 @@ impl Render for DevicesDialog {
                 if !paired.is_empty() {
                     dialog = dialog.child(label("Paired", cx).pt(px(8.)));
                     let rows = paired.iter().enumerate();
-                    dialog = dialog.children(rows.map(|(at, it)| self.device(at, it, cx)).collect::<Vec<_>>());
+                    dialog = dialog.children(
+                        rows.map(|(at, it)| self.device(at, it, cx))
+                            .collect::<Vec<_>>(),
+                    );
                 }
             }
         }
-        let done = button("done", "Done").main(true).on_click(|_, window, cx| close(window, cx));
+        let done = button("done", "Done")
+            .main(true)
+            .on_click(|_, window, cx| close(window, cx));
         dialog.buttons = vec![done];
         div()
             .track_focus(&self.focus)
@@ -357,8 +396,8 @@ impl Render for Remove {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let says = "It is disconnected at once, and can come back only with a new code.";
-        let mut dialog = Dialog::new(format!("Remove {}?", self.name))
-            .child(words(says, 14., theme.muted));
+        let mut dialog =
+            Dialog::new(format!("Remove {}?", self.name)).child(words(says, 14., theme.muted));
         let remove = button("do", "Remove").harsh(true);
         let remove = remove.on_click(cx.listener(|view, _, window, cx| view.remove(window, cx)));
         dialog.buttons = vec![cancel(), remove];

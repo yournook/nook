@@ -119,7 +119,10 @@ impl Block {
             }
             let left = self.x(row, range.start.max(row.text.start));
             let mut right = self.x(row, range.end.min(row.text.end));
-            let ends_line = self.rows.get(at + 1).is_none_or(|next| next.line != row.line);
+            let ends_line = self
+                .rows
+                .get(at + 1)
+                .is_none_or(|next| next.line != row.line);
             if ends_line && range.end > row.text.end {
                 // The end of the line is selected too, which an empty line could not show.
                 right += px(5.);

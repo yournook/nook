@@ -68,7 +68,11 @@ pub fn readable(ink: Hsla, ground: Hsla) -> Hsla {
 fn luminance(color: Hsla) -> f32 {
     let Rgba { r, g, b, .. } = color.to_rgb();
     let part = |it: f32| {
-        if it <= 0.040_45 { it / 12.92 } else { ((it + 0.055) / 1.055).powf(2.4) }
+        if it <= 0.040_45 {
+            it / 12.92
+        } else {
+            ((it + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b)
 }

@@ -43,10 +43,14 @@ pub fn open_menu(key: ProjectKey, place: Point<Pixels>, window: &mut Window, cx:
     };
     let (show, of_issues, to_change) = (key.clone(), key.clone(), key.clone());
     let change = if project.stop().is_some() {
-        Item::new("Start", "Lets agents and gates start again", move |window, cx| {
-            let key = to_change.clone();
-            shell::with(window, cx, move |_, window, cx| start(key, window, cx));
-        })
+        Item::new(
+            "Start",
+            "Lets agents and gates start again",
+            move |window, cx| {
+                let key = to_change.clone();
+                shell::with(window, cx, move |_, window, cx| start(key, window, cx));
+            },
+        )
     } else {
         Item::new("Stop", "No agent and no gate starts", move |window, cx| {
             let key = to_change.clone();
@@ -57,7 +61,9 @@ pub fn open_menu(key: ProjectKey, place: Point<Pixels>, window: &mut Window, cx:
     let items = vec![
         Item::new("Show", "The board of this project", move |window, cx| {
             let scope = Scope::Project(show.project.clone());
-            shell::with(window, cx, move |shell, window, cx| shell.go_to(scope, window, cx));
+            shell::with(window, cx, move |shell, window, cx| {
+                shell.go_to(scope, window, cx)
+            });
         }),
         Item::new("Issues", "The open ones on GitHub", move |window, cx| {
             issues::open(of_issues.clone(), window, cx);
@@ -96,7 +102,11 @@ impl StopProject {
             }
         })
         .detach();
-        Self { key, why, problem: None }
+        Self {
+            key,
+            why,
+            problem: None,
+        }
     }
 
     fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -170,7 +180,10 @@ pub fn add(window: &mut Window, cx: &mut App) {
 fn propose<V: 'static>(dir: PathBuf, window: &Window, cx: &Context<V>) {
     let of = dir.clone();
     ask(
-        move |machine| match machine.request(&Request::ProposeProject { dir: of, presets: None })? {
+        move |machine| match machine.request(&Request::ProposeProject {
+            dir: of,
+            presets: None,
+        })? {
             Response::ProjectProposed { file } => Ok(file),
             other => Err(unexpected(other).into()),
         },
@@ -214,14 +227,20 @@ fn arrived(added: AddedProject, window: &mut Window, cx: &mut App) {
         HowAdded::Already => format!("{name} is here already."),
     };
     let scope = Scope::Project(added.project);
-    shell::with(window, cx, move |shell, window, cx| shell.go_to(scope, window, cx));
+    shell::with(window, cx, move |shell, window, cx| {
+        shell.go_to(scope, window, cx)
+    });
     match added.nook_toml {
         Ok(NookToml::Created(path)) => {
             let path = one_line(&path.display().to_string());
             say(format!("{how} Review {path} and commit it."), window, cx);
         }
         Ok(_) => say(how, window, cx),
-        Err(why) => warn(format!("{how} But its nook.toml was not written: {why}."), window, cx),
+        Err(why) => warn(
+            format!("{how} But its nook.toml was not written: {why}."),
+            window,
+            cx,
+        ),
     }
 }
 
@@ -235,7 +254,12 @@ struct NewProject {
 
 impl NewProject {
     fn new(dir: PathBuf, file: ProposedFile, cx: &Context<Self>) -> Self {
-        Self { dir, file, focus: cx.focus_handle(), problem: None }
+        Self {
+            dir,
+            file,
+            focus: cx.focus_handle(),
+            problem: None,
+        }
     }
 
     fn add(&mut self, with_file: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -270,8 +294,14 @@ impl Render for NewProject {
         let theme = cx.theme().clone();
         let path = one_line(&self.file.path.display().to_string());
         let text = everything(&self.file.draft.text);
-        let rows = text.lines().map(|row| mono(row.to_owned(), 12., theme.body).min_h(px(17.)));
-        let ground = if theme.is_dark { theme.card_hover } else { theme.card };
+        let rows = text
+            .lines()
+            .map(|row| mono(row.to_owned(), 12., theme.body).min_h(px(17.)));
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
         let mut dialog = Dialog::new("Add a project")
             .child(strong(one_line(&self.dir.display().to_string()), 14., theme.ink).truncate())
             .child(words(
@@ -291,12 +321,18 @@ impl Render for NewProject {
                     .child(mono(path, 11.5, theme.muted).pb(px(8.)))
                     .children(rows.collect::<Vec<_>>()),
             )
-            .children(self.file.draft.copies().map(|copies| words(copies, 13., theme.body)))
+            .children(
+                self.file
+                    .draft
+                    .copies()
+                    .map(|copies| words(copies, 13., theme.body)),
+            )
             .children((!self.file.draft.has_gate).then(|| words(NO_GATE, 13., theme.body)));
         dialog.width = 680.;
         dialog.problem.clone_from(&self.problem);
         let without = button("without", "Add without it").quiet();
-        let without = without.on_click(cx.listener(|view, _, window, cx| view.add(false, window, cx)));
+        let without =
+            without.on_click(cx.listener(|view, _, window, cx| view.add(false, window, cx)));
         dialog.left = Some(without.into_any_element());
         let add = button("add", "Write it and add").main(true);
         let add = add.on_click(cx.listener(|view, _, window, cx| view.add(true, window, cx)));
@@ -304,7 +340,9 @@ impl Render for NewProject {
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
-            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.add(true, window, cx)))
+            .on_action(
+                cx.listener(|view, _: &keys::Confirm, window, cx| view.add(true, window, cx)),
+            )
             .child(dialog.build(cx))
     }
 }

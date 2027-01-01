@@ -104,7 +104,12 @@ pub fn sign(mark: Mark, color: Hsla, size: Pixels) -> Sign {
 impl RenderOnce for Sign {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let (color, height) = (self.color, self.size);
-        let place = div().flex_none().w(height * 0.6).h(height * 1.3).flex().items_center();
+        let place = div()
+            .flex_none()
+            .w(height * 0.6)
+            .h(height * 1.3)
+            .flex()
+            .items_center();
         if self.mark == Mark::Turns && !cx.reduce_motion() {
             let dots = TURNS[Pulse::step(cx)];
             let drawn = canvas(
@@ -126,13 +131,7 @@ impl RenderOnce for Sign {
     }
 }
 
-fn paint_dots(
-    bounds: Bounds<Pixels>,
-    dots: u8,
-    color: Hsla,
-    height: Pixels,
-    window: &mut Window,
-) {
+fn paint_dots(bounds: Bounds<Pixels>, dots: u8, color: Hsla, height: Pixels, window: &mut Window) {
     let (dot, gap) = (height * 0.2, height * 0.3);
     let top = bounds.top() + (bounds.size.height - dot - gap * 2.) / 2.;
     for at in (0..6_u8).filter(|at| dots & (1 << at) != 0) {

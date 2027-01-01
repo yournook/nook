@@ -9,9 +9,11 @@ pub fn home() -> Result<PathBuf, String> {
     }
     match std::env::var_os("NOOK_APP_HOME") {
         Some(home) if Path::new(&home).is_absolute() => Ok(home.into()),
-        _ => Err("This is a build for developers, which never opens your own nook. Set \
+        _ => Err(
+            "This is a build for developers, which never opens your own nook. Set \
                   NOOK_APP_HOME to the home directory of another one, such as /tmp/nook-dev."
-            .to_owned()),
+                .to_owned(),
+        ),
     }
 }
 

@@ -56,7 +56,12 @@ pub fn follow(open: fn(&mut App) -> Task<Option<AnyWindowHandle>>, cx: &mut App)
             cx.show_system_notification(of_device(device));
         })
         .detach();
-        Notices { gathered: Vec::new(), timer: None, shown: HashMap::new(), count: 0 }
+        Notices {
+            gathered: Vec::new(),
+            timer: None,
+            shown: HashMap::new(),
+            count: 0,
+        }
     });
     let chosen = notices.clone();
     cx.on_system_notification_response(move |response, cx| {
@@ -83,7 +88,9 @@ fn go_to(tag: &str, task: Option<TaskKey>, window: &mut Window, cx: &mut App) {
             crate::screens::task::open(key, window, cx);
         }),
         None if tag == DEVICES => crate::screens::devices::open(window, cx),
-        None => shell::with(window, cx, |shell, window, cx| shell.go_to(Scope::All, window, cx)),
+        None => shell::with(window, cx, |shell, window, cx| {
+            shell.go_to(Scope::All, window, cx)
+        }),
     }
 }
 
@@ -137,10 +144,19 @@ fn of_tasks(
         [] => None,
         [(key, task)] => {
             let project = snapshot.project(&key.project);
-            let label = project.map(|project| one_line(&project.label)).unwrap_or_default();
-            let body = format!("{label} · Task {} · {}", key.task, Card::of(task, now).reason);
+            let label = project
+                .map(|project| one_line(&project.label))
+                .unwrap_or_default();
+            let body = format!(
+                "{label} · Task {} · {}",
+                key.task,
+                Card::of(task, now).reason
+            );
             let tag = format!("{}/{}", key.project, key.task);
-            Some((notice(tag, one_line(&task.title()), body), Some((*key).clone())))
+            Some((
+                notice(tag, one_line(&task.title()), body),
+                Some((*key).clone()),
+            ))
         }
         several => {
             let title = format!("{} tasks need you", several.len());
@@ -165,6 +181,8 @@ fn number_in_the_dock(count: usize) {
     use objc2_foundation::NSString;
     if let Some(main) = MainThreadMarker::new() {
         let label = (count > 0).then(|| NSString::from_str(&count.to_string()));
-        NSApplication::sharedApplication(main).dockTile().setBadgeLabel(label.as_deref());
+        NSApplication::sharedApplication(main)
+            .dockTile()
+            .setBadgeLabel(label.as_deref());
     }
 }

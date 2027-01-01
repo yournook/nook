@@ -64,7 +64,11 @@ impl Render for Help {
             })))
             .child(part("The marks").children(MARKS.map(|(mark, tone, means)| {
                 row()
-                    .child(div().flex_none().w(px(24.)).child(sign(mark, theme.of_tone(tone), px(13.))))
+                    .child(div().flex_none().w(px(24.)).child(sign(
+                        mark,
+                        theme.of_tone(tone),
+                        px(13.),
+                    )))
                     .child(words(means, 13., theme.muted))
             })));
         let keys = |from: usize, to: usize| {

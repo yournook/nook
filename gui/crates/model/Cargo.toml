@@ -12,6 +12,12 @@ publish = false
 nook-client.workspace = true
 nook-protocol.workspace = true
 anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+nook-protocol = { workspace = true, features = ["samples"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

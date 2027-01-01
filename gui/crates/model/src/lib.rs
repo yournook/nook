@@ -1,1 +1,28 @@
+//! What every app of nook shows and sends, without drawing anything: no framework and no async
+//! runtime. What a state means, its order, its reasons, and what can be done about it come from
+//! [`nook_protocol`], so that no app says something else than the terminal UI.
+//!
+//! A [`Machine`](machine::Machine) follows one daemon and sends requests to it. Its
+//! [`Snapshot`](snapshot::Snapshot) is what an app draws. Requests block, so an app calls them off
+//! its main thread.
 
+pub mod action;
+pub mod ask;
+pub mod card;
+pub mod clean;
+pub mod diff;
+pub mod machine;
+pub mod notes;
+pub mod open;
+pub mod review;
+pub mod session;
+pub mod snapshot;
+
+pub use ask::Failure;
+pub use machine::{Follow, Machine};
+pub use open::{LocalDaemon, NoWay, Open};
+pub use snapshot::{Link, MachineId, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+
+/// For the types in the answers.
+pub use nook_client;
+pub use nook_protocol;

@@ -1,0 +1,5 @@
+# Made by build-rust.sh.
+/Build/
+# The team that signs on this computer.
+/Team.xcconfig
+xcuserdata/

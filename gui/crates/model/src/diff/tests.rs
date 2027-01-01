@@ -192,7 +192,7 @@ fn a_huge_patch_is_fast() {
     let start = Instant::now();
     let file = only(&patch);
     assert_eq!((file.added, file.removed), (25_000, 25_000));
-    assert!(!file.hunks[0].lines[49_999].marks.is_empty());
+    assert_eq!(file.hunks[0].lines[49_999].marks.len(), 1);
     assert!(
         start.elapsed() < Duration::from_secs(10),
         "{:?}",

@@ -10,6 +10,8 @@ pub mod action;
 pub mod ask;
 pub mod card;
 pub mod clean;
+pub mod details;
+pub mod dialog;
 pub mod diff;
 pub mod machine;
 pub mod notes;
@@ -17,6 +19,8 @@ pub mod open;
 pub mod review;
 pub mod session;
 pub mod snapshot;
+pub mod status;
+pub mod usage;
 
 pub use ask::Failure;
 pub use machine::{Follow, Machine};

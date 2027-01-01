@@ -1,0 +1,6 @@
+// Copy this to Team.xcconfig, which Git ignores, and put in the ID of your team. Xcode shows it under
+// Settings, Accounts. For the simulator, no team is needed.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Only if somebody else has taken the identifier of the app.
+// PRODUCT_BUNDLE_IDENTIFIER = com.example.nook

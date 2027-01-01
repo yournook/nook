@@ -1,0 +1,118 @@
+use nook_protocol::protocol::samples::status::all;
+use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::pull_request::{MergePlan, MergeTarget};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::samples::task;
+
+use super::*;
+use crate::machine::tests::{Fake, Followed};
+use crate::snapshot::{MachineId, ProjectKey};
+
+fn details() -> TaskDetails {
+    let responses = all().responses.into_iter();
+    let mut found = responses.filter_map(|response| match response {
+        Response::TaskDetails(details) => Some(*details),
+        _ => None,
+    });
+    found.next().unwrap()
+}
+
+fn key() -> TaskKey {
+    let project = ProjectKey {
+        machine: MachineId::this_computer(),
+        project: "app".parse().unwrap(),
+    };
+    project.task(task(TaskState::Passed).id)
+}
+
+#[test]
+fn an_approval_says_what_was_not_looked_at_and_names_the_run() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let (task, details) = (task(TaskState::NeedsReview), details());
+    let ask = |left| {
+        followed
+            .machine
+            .question(&key(), &task, &details, left, Do::Approve)
+    };
+
+    let question = ask(3).unwrap();
+    let count = details.signals.len();
+    assert_eq!(
+        question.title,
+        format!("Approve task 1 with all {count} reasons?")
+    );
+    assert!(question.warns[0].contains(&format!("not looked at 3 of {count}")));
+    assert_eq!(ask(0).unwrap().says[0], "You have looked at every reason.");
+
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    followed
+        .machine
+        .perform(&key(), &question, &Given::default())
+        .unwrap_err();
+    let requests = fake.requests();
+    let [Request::DecideTask { run, .. }] = &requests[..] else {
+        panic!("{requests:?}");
+    };
+    assert_eq!(*run, Some(details.runs));
+}
+
+#[test]
+fn a_rejection_without_a_reason_is_not_sent() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let task = task(TaskState::NeedsReview);
+    let question = followed
+        .machine
+        .question(&key(), &task, &details(), 0, Do::Reject);
+    let given = Given {
+        text: " \n".to_owned(),
+        chosen: Vec::new(),
+    };
+    let failure = followed.machine.perform(&key(), &question.unwrap(), &given);
+    assert!(failure.unwrap_err().says().starts_with("Say why"));
+    assert_eq!(fake.requests().len(), 0);
+}
+
+/// Something else could be there by then.
+#[test]
+fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let plan = MergePlan {
+        target: MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+            into_queue: false,
+        },
+        title: "Fix it".to_owned(),
+        checks: 2,
+        reviews: Vec::new(),
+        methods: vec![MergeMethod::Merge, MergeMethod::Squash],
+    };
+    fake.answer(Response::MergePlan(Box::new(plan.clone())));
+    let task = task(TaskState::Passed);
+    let question = followed
+        .machine
+        .question(&key(), &task, &details(), 0, Do::Merge);
+    let question = question.unwrap();
+    assert_eq!(question.title, "Merge pull request #40?");
+    assert_eq!(question.warns, ["A merge cannot be undone."]);
+
+    let given = Given {
+        text: String::new(),
+        chosen: vec![1],
+    };
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    followed
+        .machine
+        .perform(&key(), &question, &given)
+        .unwrap_err();
+    let requests = fake.requests();
+    let Some(Request::MergePullRequest { target, method, .. }) = requests.last() else {
+        panic!("{requests:?}");
+    };
+    assert_eq!((target, *method), (&plan.target, Some(MergeMethod::Squash)));
+}

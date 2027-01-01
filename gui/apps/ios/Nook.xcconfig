@@ -1,0 +1,4 @@
+PRODUCT_BUNDLE_IDENTIFIER = dev.yournook.nook
+
+// Who signs the app is different on each computer, see Team.example.xcconfig.
+#include? "Team.xcconfig"

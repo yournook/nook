@@ -8,9 +8,30 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[lib]
+name = "nook_app_ffi"
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "nook-app-bindgen"
+path = "src/bin/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only for the program that writes the Swift side, not for the app.
+bindgen = ["uniffi/cli"]
+
 [dependencies]
-nook-app-model.workspace = true
 nook-app-link.workspace = true
+nook-app-model.workspace = true
+jiff = { version = "0.2", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+uniffi = "0.33"
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

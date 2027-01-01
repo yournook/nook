@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// One computer: a page for each column on a phone, and the columns beside each other where there
+/// is room.
+struct ComputerView: View {
+    enum Extra: String, Identifiable {
+        case places, closed, newTask, computers
+        var id: String { rawValue }
+    }
+
+    @Environment(\.horizontalSizeClass) private var width
+    @Bindable var computer: OpenComputer
+    @State private var extra: Extra?
+
+    var body: some View {
+        GeometryReader { area in
+            if width == .regular {
+                let isWide = area.size.width >= 1000
+                ZStack {
+                    WideBoard(computer: computer, hasRail: isWide, extra: $extra)
+                        .accessibilityHidden(computer.task != nil)
+                    if let task = computer.task {
+                        modal(task, in: area.size, isWide: isWide)
+                    }
+                }
+            } else {
+                PhoneBoard(computer: computer, extra: $extra)
+                    .fullScreenCover(item: $computer.task) { task in
+                        TaskPage(computer: computer, task: task).id(task.id)
+                    }
+            }
+        }
+        .overlay(alignment: .top) { toast }
+        .sheet(item: $extra) { extra in
+            switch extra {
+            case .places: PlacesView(computer: computer)
+            case .closed: ClosedView(computer: computer)
+            case .newTask: NewTaskView(computer: computer)
+            case .computers: ComputersView()
+            }
+        }
+        .task {
+            // The ages on the cards go on.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                computer.refresh()
+            }
+        }
+    }
+
+    private func modal(_ task: TaskModel, in area: CGSize, isWide: Bool) -> some View {
+        ZStack {
+            Palette.veil
+                .ignoresSafeArea()
+                .onTapGesture { computer.task = nil }
+                .accessibilityHidden(true)
+            Group {
+                if isWide {
+                    TaskWide(computer: computer, task: task)
+                } else {
+                    TaskPage(computer: computer, task: task)
+                }
+            }
+            .id(task.id)
+            .background(Palette.panel)
+            .clipShape(.rect(cornerRadius: 14))
+            .frame(maxWidth: isWide ? 1080 : 640, maxHeight: isWide ? 760 : 900)
+            .padding(24)
+            .accessibilityAddTraits(.isModal)
+        }
+    }
+
+    @ViewBuilder private var toast: some View {
+        if let text = computer.toast {
+            Text(text)
+                .face(.medium, 15)
+                .foregroundStyle(Palette.onInk)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(Palette.ink, in: .rect(cornerRadius: 10))
+                .padding(16)
+                .onTapGesture { computer.toast = nil }
+                .task(id: text) {
+                    AccessibilityNotification.Announcement(text).post()
+                    try? await Task.sleep(for: .seconds(5))
+                    if !Task.isCancelled { computer.toast = nil }
+                }
+        }
+    }
+}
+
+/// What is not needed all the time.
+struct MoreMenu: View {
+    let computer: OpenComputer
+    @Binding var extra: ComputerView.Extra?
+
+    var body: some View {
+        Menu {
+            if computer.rights.canStartTasks {
+                Button("New task", systemImage: "plus") { extra = .newTask }
+            }
+            Button("Closed tasks", systemImage: "archivebox") { extra = .closed }
+            Button("Computers", systemImage: "desktopcomputer") { extra = .computers }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Palette.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("More")
+    }
+}

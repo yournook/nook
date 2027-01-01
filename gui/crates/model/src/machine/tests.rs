@@ -55,6 +55,15 @@ impl Fake {
         })
     }
 
+    /// To every request but those that follow something.
+    pub(crate) fn answer(&self, answer: Response) {
+        self.state().answer = Some(answer);
+    }
+
+    pub(crate) fn requests(&self) -> Vec<Request> {
+        self.state().requests.clone()
+    }
+
     fn state(&self) -> MutexGuard<'_, FakeState> {
         self.state.lock().unwrap()
     }
@@ -345,13 +354,13 @@ fn a_request_is_sent_once_also_if_its_answer_gets_lost() {
 
     assert!(!failure.is_refusal());
     assert!(failure.says().contains("check what was done"), "{failure}");
-    assert_eq!(fake.state().requests.len(), 1);
+    assert_eq!(fake.requests().len(), 1);
 }
 
 #[test]
 fn a_refusal_is_told_from_a_lost_answer() {
     let fake = Fake::new(Vec::new());
-    fake.state().answer = Some(Response::error(ErrorCode::RequestFailed, "no task 1"));
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no task 1"));
     let followed = Followed::new(&fake);
 
     let failure = followed.machine.drop_task(&first(), "").unwrap_err();

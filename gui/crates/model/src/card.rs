@@ -192,7 +192,7 @@ pub fn reason(task: &Task, now: Now<'_>, names_pull_request: bool) -> String {
 const NOTE: &str = "note: ";
 
 /// The name of a gate stays as it is, and so does what the person wrote.
-fn with_capital(task: &Task, said: &str) -> String {
+pub(crate) fn with_capital(task: &Task, said: &str) -> String {
     let is_from_person = match task.state {
         TaskState::Passed => task.previous_state == Some(TaskState::NeedsReview),
         TaskState::Dropped => !task.by_label,

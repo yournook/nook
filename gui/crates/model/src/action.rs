@@ -115,6 +115,71 @@ impl Do {
         }
     }
 
+    /// What to say if a person asks for it although the `task` does not allow it now.
+    #[must_use]
+    pub fn why_not(self, task: &Task) -> Option<String> {
+        if self.is_possible(task) {
+            return None;
+        }
+        let (id, state) = (task.id, task.state.words());
+        let missing = match self {
+            Self::OpenPullRequest => task.commit_to_push().err().map(|it| it.to_string()),
+            Self::Merge => task.pull_request_to_merge().err().map(|it| it.to_string()),
+            Self::ClosePullRequest => task.pull_request_to_close().err().map(|it| it.to_string()),
+            _ => None,
+        };
+        if let Some(missing) = missing {
+            return Some(sentence(&one_line(&missing)));
+        }
+        let be = match self {
+            Self::Fix => {
+                return Some(format!(
+                    "Nothing is wrong with task {id} that its agent could fix."
+                ));
+            }
+            Self::EditPrompt if task.state.is_active() => {
+                return Some(format!(
+                    "Task {id} has started already, so what it is asked stays."
+                ));
+            }
+            Self::EditPrompt => {
+                return Some(format!("nook does not start task {id} again by itself."));
+            }
+            Self::DeclineResume => {
+                return Some(format!("nook does not plan to resume task {id} by itself."));
+            }
+            Self::Update if !task.may_need_update() => {
+                return Some(format!(
+                    "Task {id} has the last changes of the tasks that it needs."
+                ));
+            }
+            Self::Talk => {
+                return Some(format!(
+                    "Task {id} is {state}, so you cannot talk about it with its agent."
+                ));
+            }
+            Self::Approve => "approved",
+            Self::Reject => "rejected",
+            Self::Stop => "stopped",
+            Self::Change => "changed",
+            Self::Resume => "resumed",
+            Self::Retry => "run again",
+            Self::Update => "updated",
+            Self::Recheck => "checked again",
+            Self::OpenPullRequest => "put into a pull request",
+            Self::Merge => "merged",
+            Self::ClosePullRequest => "closed",
+            Self::Clean => "cleaned",
+            Self::Drop => "dropped",
+        };
+        let is_about_the_verdict = matches!(self, Self::Recheck | Self::Update);
+        Some(if is_about_the_verdict && task.rejection().is_some() {
+            format!("You rejected task {id}, so it cannot be {be}.")
+        } else {
+            format!("Task {id} is {state}, so it cannot be {be}.")
+        })
+    }
+
     /// For a button. `reasons` is how many an approval is about.
     #[must_use]
     pub fn name(self, task: &Task, reasons: usize) -> String {
@@ -313,4 +378,21 @@ pub fn why_no_merge(task: &Task) -> Option<String> {
     task.pull_request_to_close().ok()?;
     let refused = task.pull_request_to_merge().err()?;
     Some(sentence(&one_line(&refused.to_string())))
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_protocol::task::TaskState;
+    use nook_protocol::task::samples::task;
+
+    use super::Do;
+
+    #[test]
+    fn an_action_that_is_not_possible_says_why() {
+        let task = task(TaskState::Running);
+        let why = Do::Approve.why_not(&task);
+        let expected = "Task 1 is running, so it cannot be approved.";
+        assert_eq!(why.as_deref(), Some(expected));
+        assert_eq!(Do::Stop.why_not(&task), None);
+    }
 }

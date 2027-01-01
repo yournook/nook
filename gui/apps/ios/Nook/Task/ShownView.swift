@@ -1,0 +1,429 @@
+import SwiftUI
+
+/// Something to show on a page of its own.
+struct OpenLook: Identifiable {
+    enum Source {
+        case look(LookView)
+        case evidence(EvidenceKey)
+    }
+
+    let id = UUID()
+    let title: String
+    let source: Source
+}
+
+/// Writes notes on lines, which are sent with a rejection.
+@MainActor
+struct NoteWriter {
+    let task: TaskModel
+    let notes: [NoteView]
+
+    func note(_ path: String, _ row: RowView) -> NoteView? {
+        guard let (side, line) = row.place else { return nil }
+        return notes.first { $0.path == path && $0.side == side && $0.line == line }
+    }
+}
+
+extension RowView {
+    var place: (Side, UInt32)? {
+        if kind == .removed { return old.map { (.old, $0) } }
+        return new.map { (.new, $0) }
+    }
+}
+
+struct LookSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let task: TaskModel
+    let item: OpenLook
+    @State private var loaded = Loaded.reading
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHead(title: item.title) { dismiss() }
+                .lineLimit(2)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}, retry: load)
+                }
+                .padding(.bottom, 24)
+            }
+        }
+        .background(Palette.panel)
+        .presentationSizing(.page)
+        .task { await read() }
+    }
+
+    private var notes: NoteWriter? {
+        guard let view = task.view, view.canNote else { return nil }
+        // A commit has other lines than the whole change.
+        if case .look(.commit) = item.source { return nil }
+        return NoteWriter(task: task, notes: view.notes)
+    }
+
+    private func load() { Task { await read() } }
+
+    private func read() async {
+        switch item.source {
+        case .look(let look):
+            loaded = await task.look(look)
+            await follow(look)
+        case .evidence(let key):
+            await task.load(key)
+            loaded = task.evidence[key] ?? .reading
+        }
+    }
+
+    /// A log that is still written goes on.
+    private func follow(_ look: LookView) async {
+        guard case .log(_, grows: true) = look else { return }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(2))
+            let next = await task.look(look)
+            if case .ready = next, !Task.isCancelled { loaded = next }
+        }
+    }
+}
+
+/// `limit` is how many rows are drawn before a button that shows all of them.
+struct LoadedView: View {
+    let loaded: Loaded
+    let limit: Int?
+    let notes: NoteWriter?
+    let showAll: () -> Void
+    let retry: () -> Void
+
+    var body: some View {
+        switch loaded {
+        case .reading:
+            ProgressView().frame(maxWidth: .infinity).padding(36)
+        case .failed(let why):
+            VStack(alignment: .leading, spacing: 10) {
+                Text(why).face(.regular, 15).foregroundStyle(Palette.red)
+                Button("Try again", action: retry).buttonStyle(WideButton(fills: false))
+            }
+            .padding(16)
+        case .ready(.text(let text)):
+            Text(text)
+                .face(.regular, 15)
+                .foregroundStyle(Palette.body)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 6)
+        case .ready(.page(let url)):
+            PageLink(url: url).padding(16)
+        case .ready(.log(let parts)):
+            LogView(parts: parts, limit: limit, showAll: showAll)
+        case .ready(.changes(let files)):
+            ChangesView(files: files, limit: limit, notes: notes, showAll: showAll)
+        }
+    }
+}
+
+/// Only a tap opens it.
+struct PageLink: View {
+    let url: String
+
+    var body: some View {
+        if let link = URL(string: url), link.scheme == "https" {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(url).face(.mono, 13).foregroundStyle(Palette.dim)
+                Link("Open on GitHub", destination: link).buttonStyle(WideButton(fills: false))
+            }
+        }
+    }
+}
+
+private struct LogView: View {
+    let parts: [LogPart]
+    let limit: Int?
+    let showAll: () -> Void
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                if let name = part.name {
+                    Text(name)
+                        .face(.monoBold, 12)
+                        .foregroundStyle(Palette.dim)
+                        .padding(.vertical, 6)
+                }
+                // Why it failed is at the end.
+                let lines = part.lines.suffix(limit ?? .max)
+                let hidden = part.lines.count - lines.count
+                if hidden > 0 {
+                    Button("Show \(hidden) lines before", action: showAll)
+                        .face(.medium, 14)
+                        .foregroundStyle(Palette.ink)
+                        .frame(minHeight: 40)
+                } else if part.leftOut > 0 {
+                    Text("\(part.leftOut) lines before these are only on the computer")
+                        .face(.regular, 13)
+                        .foregroundStyle(Palette.dim)
+                        .padding(.vertical, 6)
+                }
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line.isEmpty ? " " : line)
+                        .face(.mono, 12.5)
+                        .foregroundStyle(Palette.body)
+                        .textSelection(.enabled)
+                        .padding(.vertical, 1.5)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+    }
+}
+
+private struct ChangesView: View {
+    let files: [FileView]
+    let limit: Int?
+    let notes: NoteWriter?
+    let showAll: () -> Void
+    @State private var writing: NoteTarget?
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(files.enumerated()), id: \.offset) { _, file in
+                FileHead(file: file)
+                let rows = shown(of: file)
+                if rows.lowerBound > 0 {
+                    more("Show \(rows.lowerBound) lines before")
+                }
+                ForEach(rows, id: \.self) { at in
+                    DiffRow(row: file.rows[at], isAbout: file.about.map(Int.init) == at)
+                        .onTapGesture { write(file.path, file.rows[at]) }
+                        .accessibilityAction(named: "Write a note") {
+                            write(file.path, file.rows[at])
+                        }
+                    if let note = notes?.note(file.path, file.rows[at]) {
+                        NoteLine(note: note) { write(file.path, file.rows[at]) }
+                    }
+                }
+                if rows.upperBound < file.rows.count {
+                    more("Show \(file.rows.count - rows.upperBound) more lines")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(item: $writing) { NoteSheet(target: $0) }
+    }
+
+    /// Around what the reason is about.
+    private func shown(of file: FileView) -> Range<Int> {
+        guard let limit, file.rows.count > limit else { return 0..<file.rows.count }
+        let about = Int(file.about ?? 0)
+        let first = about < limit - 20 ? 0 : about - 20
+        return first..<min(first + limit, file.rows.count)
+    }
+
+    private func more(_ text: String) -> some View {
+        Button(text, action: showAll)
+            .face(.medium, 14)
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 40)
+    }
+
+    private func write(_ path: String, _ row: RowView) {
+        guard let notes, let (side, line) = row.place else { return }
+        let text = row.parts.map(\.text).joined()
+        let before = notes.note(path, row)?.text ?? ""
+        writing = NoteTarget(
+            task: notes.task, path: path, side: side, line: line, code: text, before: before
+        )
+    }
+}
+
+private struct FileHead: View {
+    let file: FileView
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Flow(gap: 8) {
+                Text(file.name).face(.monoBold, 13).foregroundStyle(Palette.ink)
+                if let change = file.change {
+                    Text(change).face(.medium, 13).foregroundStyle(Palette.muted)
+                }
+                Text(verbatim: "+\(file.added)").face(.mono, 13).foregroundStyle(Palette.green)
+                Text(verbatim: "−\(file.removed)").face(.mono, 13).foregroundStyle(Palette.red)
+            }
+            if let says = file.says {
+                Text(says).face(.regular, 14).foregroundStyle(Palette.dim)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct DiffRow: View {
+    let row: RowView
+    let isAbout: Bool
+
+    var body: some View {
+        if row.kind == .place {
+            Text(row.parts.first?.text ?? "")
+                .face(.mono, 11.5)
+                .foregroundStyle(Palette.dim)
+                .lineLimit(1)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 6)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: row.place.map { "\($0.1)" } ?? "")
+                    .face(.mono, 11)
+                    .foregroundStyle(Palette.dim)
+                    .frame(width: 34, alignment: .trailing)
+                Text(verbatim: sign).face(.mono, 12.5).foregroundStyle(signColor)
+                Text(code)
+                    .face(.mono, 12.5)
+                    .foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.trailing, 10)
+            .padding(.vertical, 2)
+            .background(ground)
+            .background(isAbout ? Palette.about : .clear)
+            .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+        }
+    }
+
+    private var code: AttributedString {
+        var all = AttributedString()
+        for part in row.parts {
+            var text = AttributedString(part.text)
+            if part.isChanged {
+                text.backgroundColor = row.kind == .added ? Palette.addedPart : Palette.removedPart
+            }
+            all += text
+        }
+        if row.lacksNewline {
+            var text = AttributedString("  No line break at the end")
+            text.foregroundColor = Palette.dim
+            all += text
+        }
+        return all
+    }
+
+    private var sign: String {
+        switch row.kind {
+        case .added: "+"
+        case .removed: "−"
+        case .same, .place: " "
+        }
+    }
+
+    private var signColor: Color { row.kind == .added ? Palette.green : Palette.red }
+
+    private var ground: Color {
+        switch row.kind {
+        case .added: Palette.added
+        case .removed: Palette.removed
+        case .same, .place: .clear
+        }
+    }
+
+    private var spoken: String {
+        let kind = switch row.kind {
+        case .added: "Added line"
+        case .removed: "Removed line"
+        case .same, .place: "Line"
+        }
+        let text = row.parts.map(\.text).joined()
+        return "\(kind) \(row.place.map { "\($0.1)" } ?? ""): \(text)"
+    }
+}
+
+private struct NoteLine: View {
+    let note: NoteView
+    let edit: () -> Void
+
+    var body: some View {
+        Button(action: edit) {
+            Text(note.text)
+                .face(.regular, 14)
+                .foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Palette.button, in: .rect(cornerRadius: 8))
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Palette.yellowMark).frame(width: 3)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Your note: \(note.text)")
+    }
+}
+
+struct NoteTarget: Identifiable {
+    let id = UUID()
+    let task: TaskModel
+    let path: String
+    let side: Side
+    let line: UInt32
+    let code: String
+    let before: String
+}
+
+private struct NoteSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var isWriting: Bool
+    let target: NoteTarget
+    @State private var text = ""
+    @State private var problem: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                SheetHead(title: "Note on line \(target.line)") { dismiss() }
+                Text(target.code)
+                    .face(.mono, 13)
+                    .foregroundStyle(Palette.body)
+                    .lineLimit(3)
+                WritingField(prompt: "What should change here?", text: $text, lines: 3)
+                    .focused($isWriting)
+                Text("The notes are sent when you reject the task.")
+                    .face(.regular, 14)
+                    .foregroundStyle(Palette.dim)
+                if let problem { Notice(text: problem, tone: .stopped) }
+                HStack(spacing: 10) {
+                    if !target.before.isEmpty {
+                        Button("Remove") { write("") }.buttonStyle(WideButton())
+                    }
+                    Button("Keep the note") { write(text) }
+                        .buttonStyle(WideButton(weight: .strong))
+                        .disabled(text.allSatisfy(\.isWhitespace))
+                }
+            }
+            .padding(20)
+        }
+        .background(Palette.background)
+        .presentationDetents([.medium, .large])
+        .onAppear {
+            text = target.before
+            isWriting = true
+        }
+    }
+
+    private func write(_ text: String) {
+        do {
+            try target.task.write(
+                note: text, path: target.path, side: target.side, line: target.line
+            )
+            dismiss()
+        } catch {
+            problem = error.says
+        }
+    }
+}

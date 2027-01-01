@@ -24,6 +24,7 @@
 //! ├── trace.pipe                        # there for a moment when a step starts, on macOS
 //! ├── projects/<project>/
 //! │   ├── nook.db
+//! │   ├── nook-before-update.db     # a copy from before the last update that changed it
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── create.lock               # held as well while a worktree is created
 //! │   ├── index-<task-id>           # the files of an active task, for git

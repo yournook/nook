@@ -6,9 +6,10 @@
 //! read before it, and [what Nook wrote](issue_reports) to the issues.
 //!
 //! The version of the schema and of what the events mean is in `PRAGMA user_version`. A store
-//! refuses a database with another one.
+//! [converts](convert) a database of an older release, and refuses any other version.
 
 mod connection;
+mod convert;
 mod first_end;
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -37,7 +38,8 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use self::connection::{SharedConnection, alone};
-pub use self::readable::ensure_readable;
+use self::convert::{STEPS, Step};
+pub use self::readable::{Copy, copies, ensure_readable};
 use crate::Error;
 use crate::records::hold::{self, Hold, Limits};
 use crate::records::pull_request::PullRequestStatus;
@@ -73,8 +75,8 @@ const SCHEMA: &str = concat!(
     include_str!("store/refs_read.sql")
 );
 
-/// The version of [`SCHEMA`] and of the events, and the only one that this nook reads. Only a
-/// release raises it, once for everything that changed, see `docs/releases.md`.
+/// The version of [`SCHEMA`] and of the events. Only a release raises it, once for everything that
+/// changed, and adds a [step](STEPS), see `docs/releases.md`.
 const VERSION: u32 = 60;
 
 const EVENTS_OF_TASK: &str = "SELECT seq, task_id, kind, data, recorded_at FROM events \
@@ -94,6 +96,8 @@ pub struct Stores {
     /// For each project, signaled after every commit that appended an event.
     recorded: Arc<Mutex<HashMap<ProjectName, watch::Sender<()>>>>,
     tasks: Arc<Mutex<HashMap<ProjectName, Arc<Mutex<Folded>>>>>,
+    /// Tests have others than [`STEPS`].
+    steps: &'static [Step],
 }
 
 impl Stores {
@@ -103,6 +107,7 @@ impl Stores {
             nook,
             recorded: Arc::default(),
             tasks: Arc::default(),
+            steps: STEPS,
         }
     }
 
@@ -192,7 +197,12 @@ impl Stores {
         // The disk of the database can go away right now, and SQLite would make another one.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
         let conn = SharedConnection::open(&path, || {
-            let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            let mut conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            if convert::is_older(&conn, &path, self.steps)? {
+                drop(conn);
+                convert::convert(&path, self.steps)?;
+                conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            }
             configure(&conn, &path)?;
             Ok::<_, Error>(conn)
         })?;

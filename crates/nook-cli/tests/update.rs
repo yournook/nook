@@ -739,6 +739,25 @@ fn going_back_is_refused_if_the_older_version_cannot_read_the_database() {
     machine.assert_refused("rollback", &format!("has schema version {changed}"));
 
     version(-1);
+    let copy = machine
+        .home
+        .nook_dir()
+        .join("projects/app/nook-before-update.db");
+    fs::write(&copy, "as it was").expect("the copy should be written");
+    let kept = fs::read(machine.kept()).expect("it is there");
+    let too_old = "#!/bin/sh\n[ \"$1\" = --version ] || { echo 'Error: too new' >&2; exit 1; }\n";
+    fs::write(machine.kept(), format!("{too_old}echo nook {OLD}\n")).expect("it is written");
+    let says = format!(
+        "too new\n\nnook copied each database before it converted it:\n  {}, made at ",
+        copy.display()
+    );
+    machine.assert_refused("rollback", &says);
+    machine.assert_refused(
+        "rollback",
+        "you lose every task and every change since then",
+    );
+
+    fs::write(machine.kept(), kept).expect("it is written");
     succeeded(&machine.nook(&["self", "rollback"]));
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
 }

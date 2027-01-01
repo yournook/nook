@@ -3,7 +3,7 @@ use std::path::Path;
 use nook_test_support::{Original, TempHome};
 use rusqlite::Connection;
 
-use crate::records::store::EventStore;
+use crate::records::store::{EventStore, Step, Stores};
 use crate::repository::project::ProjectName;
 use crate::run::account::Accounts;
 use crate::system::environment::Environment;
@@ -34,6 +34,15 @@ impl Fixture {
 
     pub(crate) fn accounts(&self) -> Accounts {
         Accounts::new(self.nook.clone(), Environment::default())
+    }
+}
+
+impl Stores {
+    pub(crate) fn with_steps(nook: NookDir, steps: &'static [Step]) -> Self {
+        Self {
+            steps,
+            ..Self::new(nook)
+        }
     }
 }
 

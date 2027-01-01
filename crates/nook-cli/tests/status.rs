@@ -1098,6 +1098,62 @@ fn the_list_starts_no_git_also_when_it_says_what_to_add() {
     assert!(!noted.exists(), "{:?}", fs::read_to_string(&noted));
 }
 
+/// The version of the database that nook 0.1.0 wrote.
+const FIRST_RELEASED: u32 = 60;
+
+fn releases() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/releases")
+}
+
+/// `fixtures/releases/README.md` says where the databases are from.
+#[test]
+fn the_tasks_of_each_release_are_the_same_after_an_update() {
+    let new = Fixture::new();
+    let nook = NookDir::new(new.home.nook_dir());
+    drop(EventStore::create(&nook, &project()).expect("the store should open"));
+    let version_of = |nook: &NookDir| -> u32 {
+        let database = rusqlite::Connection::open(nook.database(&project()));
+        let database = database.expect("it should open");
+        database
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("it should have a version")
+    };
+    let own = version_of(&nook);
+
+    for version in FIRST_RELEASED..=own {
+        let fixture = Fixture::new();
+        fixture.configure_agents();
+        fixture.take_the_worktrees_away();
+        let _stop = StopDaemon(&fixture.home);
+        // First, so that it does not end the tasks that were active.
+        fixture.stdout(&["daemon", "start"]);
+        let released = fs::read_to_string(releases().join(format!("{version}.sql")));
+        let released = released.unwrap_or_else(|error| {
+            panic!("no database of version {version}, see fixtures/releases/README.md: {error}")
+        });
+        let home = fixture.home.path().to_str().expect("the path is UTF-8");
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let database = nook.database(&project());
+        fs::create_dir_all(database.parent().unwrap()).expect("the directory should be created");
+        let written = rusqlite::Connection::open(&database).expect("it should open");
+        written
+            .execute_batch(&released.replace("{home}", home))
+            .expect("the database should be written");
+        drop(written);
+
+        let list = fixture.stdout(&["status", "--json"]);
+
+        let json: Value = serde_json::from_str(&list).expect("the output is JSON");
+        let tasks = json["tasks"].as_array().expect("it has tasks");
+        let mut all = list;
+        for task in tasks {
+            all.push_str(&fixture.stdout(&["status", &task["id"].to_string(), "--json"]));
+        }
+        assert_eq!(version_of(&nook), own);
+        assert_golden(releases().join(format!("{version}.json.txt")), &all);
+    }
+}
+
 /// A nook from before #101 wrote this database, with a passed task, one that ended in an error, and
 /// a queued one.
 const PHASE_1: &str = include_str!("fixtures/phase-1.sql");

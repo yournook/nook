@@ -11,11 +11,14 @@ use std::fs::{self, File, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::SystemTime;
 
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
+use nook_client::clock::{Now, TimeZone};
+use nook_client::text::at;
 use nook_client::{self as client, Attempt, data_dir, unexpected};
-use nook_core::records::store::ensure_readable;
+use nook_core::records::store::{copies, ensure_readable};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::{self, NookDir};
 use nook_core::system::update::Version;
@@ -102,15 +105,42 @@ fn rollback(nook: &NookDir) -> anyhow::Result<()> {
     let check = output_of(&kept, &["self", "check-databases"])?;
     ensure!(
         check.status.success(),
-        "nook stays at {own}, because nook {earlier} cannot read what is there now: {}",
+        "nook stays at {own}, because nook {earlier} cannot read what is there now: {}{}",
         String::from_utf8_lossy(&check.stderr)
             .trim()
-            .trim_start_matches("Error: ")
+            .trim_start_matches("Error: "),
+        way_back(nook)?
     );
     let staged = stage(&kept, &program)?;
     replace(nook, &program, staged)?;
     println!("Went back from nook {own} to {earlier}.");
     restart_daemon(nook, earlier)
+}
+
+/// How a person can go back to the databases from before the update. Empty if none was converted.
+fn way_back(nook: &NookDir) -> anyhow::Result<String> {
+    let copies = copies(nook)?;
+    if copies.is_empty() {
+        return Ok(String::new());
+    }
+    let zone = &TimeZone::system();
+    let now = Now {
+        at: SystemTime::now(),
+        zone,
+    };
+    let list = copies.iter().fold(String::new(), |list, copy| {
+        format!(
+            "{list}\n  {}, made{}",
+            copy.path.display(),
+            at(copy.from, now)
+        )
+    });
+    Ok(format!(
+        "\n\nnook copied each database before it converted it:{list}\n\nIf you go back to a copy, you \
+         lose every task and every change since then. To do that, run `nook daemon stop`. In each \
+         of these directories, move away `nook.db`, and `nook.db-wal` and `nook.db-shm` if they are \
+         there, and rename the copy to `nook.db`. Then run `nook self rollback` again."
+    ))
 }
 
 /// The path of this program, unless something else than nook has to replace it.

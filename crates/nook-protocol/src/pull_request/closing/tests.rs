@@ -1,7 +1,9 @@
 use super::samples::{after, changed, closed, left_in_the_queue, retry, told};
+use crate::earlier::event::Update;
+use crate::earlier::event::samples::sample_built_on;
 use crate::event::{Event, PullRequest};
-use crate::pull_request::PullRequestState;
 use crate::pull_request::event::samples::sample_pull_request;
+use crate::pull_request::{BaseBranch, PullRequestState};
 use crate::task::TaskState;
 use crate::task::samples::task;
 use crate::transition::Trigger;
@@ -79,6 +81,26 @@ fn a_conversation_a_recheck_and_a_conflict_that_nook_lets_solve_decide_nothing()
     let verifying = closed(TaskState::Verifying);
     let solves = changed(&verifying, Trigger::ConflictToSolve, Some(retry(false)));
     assert!(solves.closed_undecided);
+}
+
+#[test]
+fn an_update_that_a_person_asked_for_decides_and_the_base_branch_does_not() {
+    let passed = closed(TaskState::Passed);
+    let prepared = |base: Option<BaseBranch>| {
+        let update = Update {
+            commit: "c0ffee".to_owned(),
+            built_on: sample_built_on(),
+            merged: "m3r6e".to_owned(),
+            base,
+        };
+        after(&passed, Event::UpdatePrepared(Box::new(update)))
+    };
+    assert!(!prepared(None).closed_undecided);
+
+    let with_base = prepared(Some("main".into()));
+    assert!(with_base.closed_undecided);
+    let taken = after(&with_base, Event::ChangesTaken(sample_built_on()));
+    assert!(taken.closed_undecided);
 }
 
 #[test]

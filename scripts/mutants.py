@@ -657,7 +657,8 @@ class Runner:
         assert pid > 1
         try:
             os.killpg(pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
+            # macOS refuses it if the last one has ended and nobody has waited for it yet.
             pass
 
     def stop(self, number):
@@ -702,7 +703,11 @@ class Runner:
         """macOS has no limit for the memory of a program, so this looks every second."""
         while not self.is_over:
             time.sleep(1)
-            listed = subprocess.run(["ps", "-axo", "pid=,ppid=,rss="], stdout=subprocess.PIPE, text=True).stdout
+            try:
+                listed = subprocess.run(["ps", "-axo", "pid=,ppid=,rss="], stdout=subprocess.PIPE, text=True).stdout
+            except OSError:
+                # No process is free at this moment.
+                continue
             processes = {int(pid): (int(parent), int(size)) for pid, parent, size in map(str.split, listed.splitlines())}
             for pid, (_, size) in processes.items():
                 if size << 10 > MEMORY:
@@ -710,7 +715,10 @@ class Runner:
                     while above in processes and above not in self.running:
                         above = processes[above][0]
                     if above in self.running:
-                        os.kill(pid, signal.SIGKILL)
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except (ProcessLookupError, PermissionError):
+                            pass
 
 
 def holders(file):
@@ -896,10 +904,12 @@ def try_mutants(runner, part):
                 done = [mutant for mutant in open_ones if not mutant["running"] and is_over(mutant)]
                 for mutant in done:
                     open_ones.remove(mutant)
-                chosen = next_run()
-                is_end = not chosen and not open_ones
+            # Before the next one is chosen, which would count as running forever if this fails.
             for mutant in done:
                 finish(mutant)
+            with lock:
+                chosen = next_run()
+                is_end = not chosen and not open_ones
             if is_end:
                 return
             if not chosen:

@@ -28,11 +28,11 @@ The open files 198 and 199 tell a program which mutant is on, and take the place
 Every program that a test starts inherits them, also one with another environment or in a session of its
 own. So they also show which processes a killed test has left, and this script stops these.
 """
-import collections, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time
+import collections, filecmp, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 OUT = Path("mutants.out")
-PACKED = OUT / "built.tar.zst"
+PACKED = OUT / "built.tar"
 DARWIN = sys.platform == "darwin"
 # What a test may take of the memory. A mutant can make it collect something without an end, and one
 # has stopped a whole Mac. The soft limit, so that a test can raise it for `node`, which reserves more.
@@ -551,7 +551,9 @@ def build(diff, needs_tests):
 def pack():
     """Leaves what was built for the jobs that run it, without what only the compiler needs."""
     needless = ["*.rlib", "*.rmeta", "*.d", "*.o", "incremental", ".fingerprint"]
-    command = ["tar", "--zstd", *[f"--exclude={name}" for name in needless], "-cf", PACKED, "target/debug"]
+    # Not every Linux has zstd, which is much faster.
+    how = "--zstd" if shutil.which("zstd") else "--gzip"
+    command = ["tar", how, *[f"--exclude={name}" for name in needless], "-cf", PACKED, "target/debug"]
     subprocess.run(command, check=True)
 
 
@@ -989,14 +991,35 @@ def report():
 # ---- all steps
 
 
+def is_same(one, other):
+    """Whether two files have the same content and permissions. A link is its own content."""
+    if one.is_symlink() or other.is_symlink():
+        return one.is_symlink() and other.is_symlink() and os.readlink(one) == os.readlink(other)
+    return other.is_file() and one.stat().st_mode == other.stat().st_mode and filecmp.cmp(one, other, shallow=False)
+
+
 def copied():
     """Copies the code, so that nobody meets the mutants in it. The place is always the same one, so that
     the next run builds less."""
     root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, text=True, check=True).stdout.strip())
     copy = root / "target" / "mutants" / "code"
-    copy.mkdir(parents=True, exist_ok=True)
-    command = ["rsync", "-a", "--delete", "--checksum", "--exclude=/target", "--exclude=/mutants.out", "--exclude=/.git", f"{root}/", f"{copy}/"]
-    subprocess.run(command, check=True)
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root, stdout=subprocess.PIPE, text=True, check=True)
+    # A repository inside of this one is listed as a directory, and a deleted file is listed too.
+    files = {name for name in listed.stdout.split("\0") if (root / name).is_symlink() or (root / name).is_file()}
+    for directory, _, names in os.walk(copy):
+        for name in names:
+            old = Path(directory, name).relative_to(copy)
+            if old.parts[0] not in ("target", "mutants.out") and str(old) not in files:
+                (copy / old).unlink()
+    for name in files:
+        source, place = root / name, copy / name
+        # A file that stays as it is keeps its time, so that Cargo does not build it again.
+        if not is_same(source, place):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            if place.is_dir() and not place.is_symlink():
+                shutil.rmtree(place)
+            place.unlink(missing_ok=True)
+            shutil.copy(source, place, follow_symlinks=False)
     os.environ["CARGO_TARGET_DIR"] = str(root / "target" / "mutants" / "target")
     return copy
 
@@ -1026,7 +1049,7 @@ def main(arguments):
         parts = [(reach, "1/1"), (try_mutants, "1/1")]
     elif is_part and arguments[0] in ("reach", "try"):
         if PACKED.exists() and not Path("target").exists():
-            subprocess.run(["tar", "--zstd", "-xf", PACKED], check=True)
+            subprocess.run(["tar", "-xf", PACKED], check=True)
         parts = [(reach if arguments[0] == "reach" else try_mutants, arguments[1])]
     else:
         print("usage: scripts/mutants.py BASE [--jobs N] | build BASE | reach I/N | try I/N | report", file=sys.stderr)

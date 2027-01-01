@@ -15,12 +15,12 @@ pub(super) fn free_of(stat: &StatFs) -> u64 {
     stat.f_bavail.saturating_mul(stat.f_bsize.into())
 }
 
-/// Must be called where it may block. Only the level "critical" counts, because "warning" was seen
-/// for minutes while normal builds went on without an error, see section 20 of
-/// `docs/platform-behavior.md`.
-pub(super) fn is_short(_: &Path) -> Result<bool, Error> {
+/// Must be called where it may block. The program is the one below `root`. Only the level "critical"
+/// counts, because "warning" was seen for minutes while normal builds went on without an error, see
+/// section 20 of `docs/platform-behavior.md`.
+pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     let name = "kern.memorystatus_vm_pressure_level";
-    let output = spawn::output(Command::new("/usr/sbin/sysctl").args(["-n", name]))
+    let output = spawn::output(Command::new(root.join("usr/sbin/sysctl")).args(["-n", name]))
         .map_err(|error| Error::failed("could not run /usr/sbin/sysctl", error))?;
     is_critical(&String::from_utf8_lossy(&output.stdout))
 }

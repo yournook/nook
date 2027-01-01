@@ -22,6 +22,7 @@ use crate::repository::branch::resolve_branch;
 use crate::repository::git::git;
 use crate::repository::prepared::made::{LeftOut, is_below};
 use crate::repository::task_git::TaskGit;
+use crate::run::by_hand::event::is_known;
 use crate::run::worktree::unfinished;
 
 pub use nook_protocol::by_hand::*;
@@ -95,6 +96,21 @@ pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<N
     let is_kept = |hash: &String| there.contains(hash) && !gone.contains(hash);
     let kept = known.iter().filter(|it| is_kept(&it.line.hash));
     Ok(kept.cloned().collect())
+}
+
+/// What to record of the commits by hand once `commit` has the whole work of the task. Nothing if that
+/// is known.
+pub(crate) fn found_in(
+    repo: &Path,
+    history: &History,
+    commit: &str,
+) -> Result<Option<CommitsFound>, Error> {
+    let found = CommitsFound {
+        by_hand: None,
+        kept: kept(repo, history, &[commit])?,
+        without_base: false,
+    };
+    Ok(Some(found).filter(|found| !is_known(found, history)))
 }
 
 /// `base` is what the repository has of the base branch.

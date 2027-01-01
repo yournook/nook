@@ -12,9 +12,7 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::Arc;
 
-use nook_protocol::event::{
-    BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged,
-};
+use nook_protocol::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
 use tokio::task::spawn_blocking;
 
 pub(crate) use self::unsolved::undecided;
@@ -28,7 +26,6 @@ use crate::records::transition::Trigger;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
-use crate::run::by_hand::event::is_known;
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::earlier::taken::taken_since;
 use crate::system::error::describe;
@@ -138,12 +135,7 @@ async fn commit_and_record(
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             let history = &comparison.history;
-            let found = CommitsFound {
-                by_hand: None,
-                kept: by_hand::kept(git.common_dir(), history, &[&recorded.commit])?,
-                without_base: false,
-            };
-            let found = Some(found).filter(|found| !is_known(found, history));
+            let found = by_hand::found_in(git.common_dir(), history, &recorded.commit)?;
             // Only this says that a conflict that is merged already is solved.
             let is_merged = { task.base_conflict() }.is_some_and(UpdateConflict::is_merged);
             let same = is_merged.then(|| task.built_on(&comparison.base_commit));

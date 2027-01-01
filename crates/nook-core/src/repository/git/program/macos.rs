@@ -20,11 +20,8 @@ const USUAL: [&str; 2] = [
     "/Library/Developer/CommandLineTools",
 ];
 
-pub(super) fn found() -> Option<PathBuf> {
-    behind_apples(&env::var_os("PATH")?)
-}
-
-fn behind_apples(path: &OsStr) -> Option<PathBuf> {
+/// Only if `path` leads to the Git of Apple first.
+pub(super) fn behind_apples(path: &OsStr) -> Option<PathBuf> {
     let mut all = env::split_paths(path).map(|dir| dir.join(GIT));
     let first = all.find_map(|git| match is_there(&git) {
         Ok(false) => None,

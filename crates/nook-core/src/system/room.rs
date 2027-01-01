@@ -60,7 +60,7 @@ pub(crate) struct Disk {
 
 #[derive(Debug)]
 pub(crate) struct Machine {
-    /// Comes before the paths of the files of the system, which only Linux has.
+    /// Comes before the paths of what the system says about itself.
     root: PathBuf,
 }
 

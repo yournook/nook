@@ -5,7 +5,7 @@ use nook_protocol::event::{
 use nook_test_support::{TempHome, TestRepo};
 
 use super::samples::{sample_by_hand, sample_line};
-use super::{ByHand, CommitBy, NewCommit, find, kept};
+use super::{ByHand, CommitBy, NewCommit, find, found_in, kept};
 use crate::records::store::fixture::{created, recorded};
 use crate::records::task::history::History;
 use crate::records::task::{TaskId, TaskState};
@@ -66,14 +66,10 @@ impl Branch {
 
     fn record(&mut self) {
         let (commit, created) = (self.repo.head(), true);
-        let kept = kept(self.repo.path(), &self.history(), &[&commit]).unwrap();
+        let found = found_in(self.repo.path(), &self.history(), &commit).unwrap();
         let recorded = CommitRecorded { commit, created };
         self.events.push(Event::CommitRecorded(recorded));
-        self.events.push(Event::CommitsFound(CommitsFound {
-            by_hand: None,
-            kept,
-            without_base: false,
-        }));
+        self.events.extend(found.map(Event::CommitsFound));
     }
 
     fn leave(&mut self, is_quiet: bool) {
@@ -708,6 +704,20 @@ fn without_a_commit_to_compare_with_no_commit_of_a_person_is_kept() {
     let history = branch.history();
     assert_eq!(history.commits_by_hand.len(), 1);
     assert_eq!(kept(branch.repo.path(), &history, &[]).unwrap(), []);
+}
+
+#[test]
+fn a_commit_says_only_what_is_new_about_the_commits_of_a_person() {
+    let mut branch = Branch::new();
+    branch.begin_agent();
+    let agent = branch.commit("agent");
+    branch.fail();
+    let person = branch.commit("person");
+    branch.retry();
+    let found = |commit: &str| found_in(branch.repo.path(), &branch.history(), commit).unwrap();
+    assert_eq!(found(&person), None, "it is known");
+    let without = found(&agent).expect("the commit of the person is gone");
+    assert_eq!((without.by_hand, without.kept), (None, Vec::new()));
 }
 
 #[test]

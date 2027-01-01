@@ -5,6 +5,7 @@ use crate::fixtures::*;
 use crate::input::LETTER_HINT;
 use crate::machine::ProjectKey;
 use crate::parts::control;
+use crate::project_group::Entry;
 use crate::theme::Scheme;
 use crate::ui::Does;
 use crate::ui_settings::{KeyAction, Look};
@@ -23,7 +24,10 @@ fn asks(app: &App) -> bool {
 }
 
 fn lead(app: &App) -> Option<&ProjectKey> {
-    app.lead.as_ref().map(|lead| &lead.of)
+    match &app.lead.as_ref()?.of {
+        Entry::Project(project) => Some(project),
+        Entry::Group(_) => None,
+    }
 }
 
 #[test]
@@ -49,12 +53,12 @@ fn the_last_row_names_who_each_key_talks_to_and_leaves_out_what_is_not_there() {
     check(
         "a project in a group",
         in_app,
-        " Talk to  t Task 18   p Lead of app   esc Cancel",
+        " Talk to  t Task 18   p Lead of app   g Lead of shop   esc Cancel",
     );
     check(
         "a group, where p is the project of the card",
         of_api,
-        " Talk to  t Task 3   p Lead of api   esc Cancel",
+        " Talk to  t Task 3   p Lead of api   g Lead of shop   esc Cancel",
     );
     check(
         "a project without a group",
@@ -69,7 +73,7 @@ fn the_last_row_names_who_each_key_talks_to_and_leaves_out_what_is_not_there() {
     check(
         "a group without a task",
         empty_group,
-        " Talk to  esc Cancel",
+        " Talk to  g Lead of shop   esc Cancel",
     );
 }
 
@@ -79,6 +83,13 @@ fn each_key_talks_to_the_one_that_the_row_names() {
     app.choose(card_in(&app, "api", 2));
     type_keys(&mut app, "ip");
     assert_eq!(lead(&app), Some(&name("api")));
+
+    let mut of_project = grouped(Scheme::Plain);
+    for app in [&mut app, &mut of_project] {
+        app.lead = None;
+        type_keys(app, "ig");
+        assert_eq!(open_lead(app).of, group("shop"));
+    }
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.choose(card_in(&app, "api", 2));
@@ -128,8 +139,10 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
 
     let mut app = grouped(Scheme::Plain);
     app.show(&name("docs"));
-    type_keys(&mut app, "it");
-    assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
+    for keys in ["it", "ig"] {
+        type_keys(&mut app, keys);
+        assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
+    }
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![])]);
     type_keys(&mut app, "ip");
     assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
@@ -201,7 +214,7 @@ fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
         click(&mut clicked, (place.x, place.y));
         assert!(clicked.lead.is_none() && !asks(&clicked));
         assert_eq!(last_row(&mut app, SIZE).trim(), "Talk to  esc Cancel");
-        for key in ['t', 'p'] {
+        for key in ['t', 'p', 'g'] {
             let mut app = app.clone();
             press(&mut app, KeyCode::Char(key));
             assert!(app.lead.is_none() && app.talk.is_none(), "{key}");
@@ -253,6 +266,37 @@ fn long_names_are_cut_so_that_every_key_and_esc_stay_there() {
 }
 
 #[test]
+fn two_long_names_share_the_row() {
+    let long = "A name that is much too long for any row of any screen";
+    let row_of = |project: &str, group: &str| {
+        let mut app = shop_board(Scheme::Plain, SIZE);
+        tell_groups(&mut app, &[("shop", group, &["app", "api"])]);
+        app.spaces.shown_mut().label = project.to_owned();
+        press(&mut app, KeyCode::Char('i'));
+        last_row(&mut app, (80, 24))
+    };
+    for (project, group, expected) in [
+        (
+            long,
+            long,
+            " Talk to  t Task 18   p Lead of A name th…   g Lead of A name tha…   esc Cancel",
+        ),
+        (
+            "app",
+            long,
+            " Talk to  t Task 18   p Lead of app   g Lead of A name that is mu…   esc Cancel",
+        ),
+        (
+            long,
+            "shop",
+            " Talk to  t Task 18   p Lead of A name that is m…   g Lead of shop   esc Cancel",
+        ),
+    ] {
+        assert_eq!(row_of(project, group), expected);
+    }
+}
+
+#[test]
 fn without_hints_the_question_is_in_the_last_row_too() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     let hidden = Look::Text("[screen]\nhints = false\n".to_owned());
@@ -269,11 +313,7 @@ fn i_in_the_list_talks_to_the_lead_of_what_is_chosen_there() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.give_the_list_the_keys();
     press(&mut app, KeyCode::Char('i'));
-    assert!(app.lead.is_none());
-    assert_eq!(
-        said(&app),
-        "A group has no lead. Choose one of its projects."
-    );
+    assert_eq!(open_lead(&app).of, group("shop"));
 
     let mut app = grouped(Scheme::Plain);
     app.give_the_list_the_keys();

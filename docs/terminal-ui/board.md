@@ -150,10 +150,11 @@ The mark is then `▸`. This is a personal setting, so the `nook.toml` of a repo
 | `ctrl+j`, `ctrl+k`, `ctrl+down`, `ctrl+up` | Goes to the next or the previous project or [group](groups.md). On macOS, [only the first two work](groups.md#in-the-list) unless you change a setting |
 | `b` | Hides the list of projects, or shows it again |
 | `enter` | Opens the details of the chosen task |
-| `/` | Finds a task by its number, its issue, its prompt, its reason, or its branch |
+| `/`, `ctrl+f` | Finds a task by its number, its issue, its prompt, its reason, or its branch |
 | `n` | Starts a new task |
 | `i` `t` | [Talks with the agent](talking.md) of the chosen task: continues the conversation, or starts one about a task that has stopped |
 | `i` `p` | Talks with [the lead](lead.md) of the project. After `i`, the last row shows who each key talks to |
+| `i` `g` | Talks with the lead of the group |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and then `n` starts a new task again |
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |

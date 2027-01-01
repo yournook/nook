@@ -1,7 +1,7 @@
 use std::time::{Duration, SystemTime};
 
 use nook_client::text::one_line;
-use nook_protocol::lead::LeadOf;
+use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
 
@@ -61,8 +61,10 @@ enum Try {
 
 pub(crate) struct LeadTalk {
     pub(crate) number: u64,
-    pub(crate) of: ProjectKey,
+    pub(crate) of: Entry,
     pub(crate) label: String,
+    /// Those of the group when the program started.
+    projects: Vec<ProjectName>,
     pub(crate) phase: Phase,
     way: Way,
     pub(crate) parser: Parser<FromAgent>,
@@ -78,6 +80,7 @@ impl Clone for LeadTalk {
         Self {
             of: self.of.clone(),
             label: self.label.clone(),
+            projects: self.projects.clone(),
             phase: self.phase.clone(),
             parser: crate::fixtures::copy_of(&self.parser),
             ..*self
@@ -112,11 +115,12 @@ pub(crate) enum Asked {
 }
 
 impl LeadTalk {
-    fn new(of: ProjectKey, label: String) -> Self {
+    fn new(of: Entry, label: String) -> Self {
         Self {
             number: 0,
             of,
             label,
+            projects: Vec::new(),
             phase: Phase::Starting,
             way: Way::Opening(Try::First),
             parser: empty_terminal(),
@@ -176,12 +180,19 @@ impl App {
         types && !self.is_covered() && !self.bottom.asks()
     }
 
-    pub(crate) fn open_lead(&mut self, of: ProjectKey) {
-        let Some(label) = self.name_of(&Entry::Project(of.clone())) else {
-            self.bottom = Bottom::Wrong(format!("The project {} is not in nook anymore.", of.name));
+    pub(crate) fn open_lead(&mut self, of: impl Into<Entry>) {
+        let of = of.into();
+        let Some(label) = self.name_of(&of) else {
+            self.bottom = Bottom::Wrong(match of {
+                Entry::Project(of) => format!("The project {} is not in nook anymore.", of.name),
+                Entry::Group(_) => "The group is gone.".to_owned(),
+            });
             return;
         };
-        if let Err(why) = self.ensure_same_version(&of) {
+        let spaces = self.spaces.spaces_of(&of);
+        let checked =
+            { spaces.iter() }.try_for_each(|space| self.ensure_same_version(&space.project));
+        if let Err(why) = checked {
             self.bottom = Bottom::Wrong(why);
             return;
         }
@@ -198,11 +209,10 @@ impl App {
         lead.phase = Phase::Starting;
         lead.parser = empty_terminal();
         lead.size = None;
-        let request = Request::StartLead {
-            of: LeadOf::Project(lead.of.name.clone()),
-        };
+        let request = Request::StartLead { of: lead.of.lead() };
         let then = lead.about(Asked::Start);
-        self.asks.push(Ask::daemon(lead.of.machine, request, then));
+        self.asks
+            .push(Ask::daemon(lead.of.machine(), request, then));
     }
 
     pub(crate) fn lead_answered(&mut self, about: AboutLead, got: Result<Got, String>) {
@@ -232,7 +242,8 @@ impl App {
             return;
         };
         match (what, got) {
-            (Asked::Start, Ok(Response::LeadStarted { .. })) => {
+            (Asked::Start, Ok(Response::LeadStarted { projects })) => {
+                lead.projects = projects;
                 (lead.phase, lead.way) = (Phase::Attaching, Way::ToOpen(Try::First));
             }
             (Asked::Start, got) => {
@@ -320,8 +331,10 @@ impl App {
             return;
         };
         // Without a daemon, nothing can be asked. The board says once it is back.
-        let space = self.spaces.by_project(&lead.of);
-        let has_daemon = space.is_some_and(|space| space.link == Link::Live);
+        let has_daemon = {
+            let spaces = self.spaces.spaces_of(&lead.of);
+            spaces.iter().any(|space| space.link == Link::Live)
+        };
         if let Way::Lost(at) = lead.way
             && has_daemon
             && !is_within(Some(at), AGAIN_AFTER, now)
@@ -335,7 +348,7 @@ impl App {
                 lead.size = Some(size);
                 self.to_session.push(Command::OpenLead {
                     number: lead.number,
-                    project: lead.of.clone(),
+                    of: lead.of.clone(),
                     size,
                 });
             } else if lead.way == Way::Open && lead.size != Some(size) {
@@ -345,13 +358,35 @@ impl App {
         }
     }
 
-    /// Closes the conversation of a project that is gone, and says so. Its label can have changed
+    /// Names the projects that the program works in, if they are no longer those of the group.
+    pub(crate) fn lead_is_behind(&self) -> Option<String> {
+        let lead = self.lead.as_ref().filter(|lead| lead.is_open())?;
+        let Entry::Group(id) = &lead.of else {
+            return None;
+        };
+        let now = self.spaces.group(id)?.members.iter().map(|it| &it.name);
+        if now.eq(&lead.projects) {
+            return None;
+        }
+        let names = lead.projects.iter().map(|name| {
+            let project = ProjectKey {
+                machine: id.machine,
+                name: name.clone(),
+            };
+            let label = self.name_of(&Entry::Project(project));
+            one_line(&label.unwrap_or_else(|| name.to_string()))
+        });
+        let names = names.collect::<Vec<_>>().join(", ");
+        Some(format!("The group changed after its start with {names}"))
+    }
+
+    /// Closes the conversation of a project or a group that is gone, and says so. Its label can have changed
     /// too.
     pub(crate) fn fit_lead(&mut self) {
         let Some(of) = self.lead.as_ref().map(|lead| lead.of.clone()) else {
             return;
         };
-        let label = self.name_of(&Entry::Project(of));
+        let label = self.name_of(&of);
         let Some(lead) = &mut self.lead else {
             return;
         };
@@ -364,9 +399,13 @@ impl App {
             return;
         }
         let label = one_line(&lead.label);
+        let what = match of {
+            Entry::Project(_) => "project",
+            Entry::Group(_) => "group",
+        };
         self.with_the_keys_kept(Self::close_lead);
         self.tell(Bottom::Message(format!(
-            "The project {label} is gone, and so the conversation with its lead is closed."
+            "The {what} {label} is gone, and so the conversation with its lead is closed."
         )));
     }
 
@@ -569,11 +608,10 @@ impl App {
             return;
         }
         lead.is_clearing = true;
-        let request = Request::ClearLead {
-            of: LeadOf::Project(lead.of.name.clone()),
-        };
+        let request = Request::ClearLead { of: lead.of.lead() };
         let then = lead.about(Asked::Clear);
-        self.asks.push(Ask::daemon(lead.of.machine, request, then));
+        self.asks
+            .push(Ask::daemon(lead.of.machine(), request, then));
     }
 
     pub(crate) fn lead_mouse(&mut self, mouse: MouseEvent, area: Rect) {

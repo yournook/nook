@@ -40,10 +40,10 @@ To go to the list, press `ctrl+p`, or `h` from the first column. Then:
 | `1` | Shows the board of the group at once. A second digit within 2 seconds goes on to the project: `1` `2` is project `12` |
 | `j`, `k`, `down`, `up` | Shows the next or the previous group or project |
 | `enter` | Goes to the board that is shown |
-| `i` | On a project, talks with [its lead](lead.md) |
+| `i` | Talks with [the lead](lead.md) of the group or the project |
 | `z` | Hides the projects of the group, or lists them again. A click on `▾` or `▸` does the same |
 | `e` | On a project, its name and its group. On a group, the name of the group |
-| `D` | On a group, removes only the group. Its projects stay in nook, with their tasks |
+| `D` | On a group, removes only the group. Its projects stay in nook, with their tasks. The conversation with its lead ends, and nook refuses this while that lead is working |
 | `s` | [Stops](projects.md#stopping) one project. Choose it first, because you can't stop a group |
 
 A folded group has the marks of its projects: `●`, `!`, and `■`. While the board of one of its projects is shown, the projects are listed.

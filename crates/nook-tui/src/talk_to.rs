@@ -2,10 +2,10 @@
 
 use crate::app::{App, Bottom};
 use crate::keys::Press;
-use crate::machine::ProjectKey;
+use crate::machine::{MachineGroup, ProjectKey};
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
-use crate::text::fit;
+use crate::text::{fit, width};
 use crate::ui_settings::{KeyAction, Screen};
 
 /// Who was there to talk to when the first key was pressed.
@@ -13,6 +13,8 @@ use crate::ui_settings::{KeyAction, Screen};
 pub(crate) struct TalkTo {
     card: Option<Card>,
     project: Option<ProjectKey>,
+    /// The one on the screen, or that of the project on the screen.
+    group: Option<MachineGroup>,
 }
 
 impl TalkTo {
@@ -21,6 +23,7 @@ impl TalkTo {
         Some(match action {
             KeyAction::TalkToTask => to.is_some_and(|to| to.card.is_some()),
             KeyAction::TalkToProject => to.is_some_and(|to| to.project.is_some()),
+            KeyAction::TalkToGroup => to.is_some_and(|to| to.group.is_some()),
             _ => return None,
         })
     }
@@ -48,7 +51,13 @@ impl App {
             None if self.spaces.shown_group().is_some() => None,
             None => Some(self.spaces.shown().project.clone()),
         };
-        TalkTo { card, project }
+        let shown = self.spaces.shown_group();
+        let group = shown.or_else(|| self.spaces.group_of(&self.spaces.shown().project));
+        TalkTo {
+            card,
+            project,
+            group: group.map(|group| group.id.clone()),
+        }
     }
 
     pub(crate) fn talk_to(&mut self, to: TalkTo, action: KeyAction) {
@@ -61,6 +70,13 @@ impl App {
                 },
             ) => return self.open_lead(project),
             (KeyAction::TalkToProject, _) => "No project is chosen here.".to_owned(),
+            (
+                KeyAction::TalkToGroup,
+                TalkTo {
+                    group: Some(group), ..
+                },
+            ) => return self.open_lead(group),
+            (KeyAction::TalkToGroup, _) => "This project is in no group.".to_owned(),
             (
                 _,
                 TalkTo {
@@ -97,19 +113,24 @@ impl App {
             .collect::<Vec<_>>();
         let to = self.who_is_there();
         let task = to.card.map(|card| format!("task {}", card.task));
-        let lead = self.lead_of(&to).map(|name| format!("the lead of {name}"));
-        let all = [
-            (KeyAction::TalkToTask, task),
-            (KeyAction::TalkToProject, lead),
-        ];
-        { all.into_iter() }
+        let leads = self.leads_of(&to);
+        let task = task.map(|task| (KeyAction::TalkToTask, task));
+        let leads = leads.map(|(action, name)| (action, format!("the lead of {name}")));
+        { task.into_iter().chain(leads) }
             .filter(|(action, _)| !after.contains(action))
-            .filter_map(|(action, whom)| Some((action, format!("Talk to {}", whom?))))
+            .map(|(action, whom)| (action, format!("Talk to {whom}")))
             .collect()
     }
 
-    fn lead_of(&self, to: &TalkTo) -> Option<String> {
-        self.name_of(&Entry::Project(to.project.clone()?))
+    fn leads_of(&self, to: &TalkTo) -> impl Iterator<Item = (KeyAction, String)> {
+        let project = to.project.clone().map(Entry::Project);
+        let group = to.group.clone().map(Entry::Group);
+        let all = [
+            (KeyAction::TalkToProject, project),
+            (KeyAction::TalkToGroup, group),
+        ];
+        all.into_iter()
+            .filter_map(|(action, of)| Some((action, self.name_of(&of?)?)))
     }
 
     /// `label` gives the key of each that has one now. Those without one are there only if
@@ -128,16 +149,28 @@ impl App {
         };
         let task = to.card.map(|card| format!("Task {}", card.task));
         let task = task.and_then(|name| button(KeyAction::TalkToTask, name));
-        let lead = |name: &str| button(KeyAction::TalkToProject, format!("Lead of {name}"));
-        let named = self.lead_of(to).and_then(|name| Some((name, lead("")?)));
+        let lead = |action, name: &str| button(action, format!("Lead of {name}"));
+        let leads = self.leads_of(to);
+        let leads: Vec<_> = leads
+            .filter_map(|(action, name)| Some((action, name, lead(action, "")?)))
+            .collect();
         // Each has an empty cell after it.
-        let around = named.iter().map(|(_, empty)| empty);
+        let around = leads.iter().map(|(_, _, empty)| empty);
         let taken = { task.iter().chain([cancel]).chain(around) }
             .map(|button| usize::from(button.width()) + 1)
             .sum::<usize>();
-        let left = usize::from(room).saturating_sub(taken);
+        let mut left = usize::from(room).saturating_sub(taken);
         let mut all = Vec::from_iter(task);
-        all.extend(named.and_then(|(name, _)| lead(&fit(&name, left))));
+        let mut names: Vec<_> = leads.iter().map(|(_, name, _)| width(name)).collect();
+        for (action, name, _) in leads {
+            // What the names after it do not need is for this one, which gets its share at least.
+            let share = left / names.len();
+            names.remove(0);
+            let others = names.iter().sum::<usize>();
+            let name = fit(&name, share.max(left.saturating_sub(others)));
+            left = left.saturating_sub(width(&name));
+            all.extend(lead(action, &name));
+        }
         all
     }
 }

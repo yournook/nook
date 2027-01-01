@@ -4,6 +4,7 @@ use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::board::{Board, Group};
+use nook_protocol::lead::LeadOf;
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_protocol::task::{Task, TaskId};
@@ -36,6 +37,34 @@ pub(crate) struct Digits {
 pub(crate) enum Entry {
     Project(ProjectKey),
     Group(MachineGroup),
+}
+
+impl From<ProjectKey> for Entry {
+    fn from(project: ProjectKey) -> Self {
+        Self::Project(project)
+    }
+}
+
+impl From<MachineGroup> for Entry {
+    fn from(group: MachineGroup) -> Self {
+        Self::Group(group)
+    }
+}
+
+impl Entry {
+    pub(crate) fn machine(&self) -> MachineId {
+        match self {
+            Self::Project(project) => project.machine,
+            Self::Group(group) => group.machine,
+        }
+    }
+
+    pub(crate) fn lead(&self) -> LeadOf {
+        match self {
+            Self::Project(project) => LeadOf::Project(project.name.clone()),
+            Self::Group(group) => LeadOf::Group(group.id.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

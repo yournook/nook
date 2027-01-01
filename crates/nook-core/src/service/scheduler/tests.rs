@@ -137,7 +137,7 @@ async fn another_run_while(
 async fn another_run_does_not_start_in_a_project_that_was_removed_meanwhile() {
     for kind in ["recheck", "retry", "conversation"] {
         let (asked, state) = another_run_while(kind, |nook, project, _| {
-            crate::repository::project::unregister(nook, project).unwrap();
+            crate::repository::project::unregister(nook, project, &mut |_| Ok(())).unwrap();
         })
         .await;
         let error = asked.unwrap_err();

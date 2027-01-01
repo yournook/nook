@@ -1284,6 +1284,26 @@ fn in_window(window: Window) -> App {
     app
 }
 
+#[test]
+fn ctrl_f_opens_the_search_as_the_slash_does_where_there_is_one() {
+    for window in Window::ALL {
+        let searches = window.has(KeyAction::Find);
+        for event in [control('f'), KeyCode::Char('/').into()] {
+            let mut app = in_window(window);
+            press(&mut app, event);
+            let is_open = matches!(app.bottom, Bottom::Find(_));
+            assert_eq!(is_open, searches, "{window:?}");
+        }
+    }
+    let mut app = in_window(Window::Board);
+    type_keys(&mut app, "/18");
+    press(&mut app, control('f'));
+    let Bottom::Find(field) = &app.bottom else {
+        panic!("{:?}", app.bottom);
+    };
+    assert_eq!(field.text(), "18", "in a field it does what it did");
+}
+
 /// `docs/terminal-ui/keys.md#where-they-count`
 #[test]
 fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {

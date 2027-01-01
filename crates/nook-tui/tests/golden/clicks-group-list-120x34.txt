@@ -89,7 +89,7 @@ A click: board of shop, in api; chosen Some(TaskId(1)); projects have keys: fals
   wheel: chosen Some(TaskId(16))
 B click: project form true; asks for ["Repositories"]
   wheel: board app
-C click: bottom Message("A group has no lead. Choose one of its projects.")
+C click: asks for ["Lead"]
   wheel: 
 D click: project form true; asks for ["Repositories"]
   wheel: 

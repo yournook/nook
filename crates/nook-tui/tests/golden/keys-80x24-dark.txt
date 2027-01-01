@@ -8,7 +8,7 @@
 │  a         Approve all 5 reasons     tab       Next that needs you       │ 1h
 │  r         Reject                    shift+tab The one before            │
 │  c         Run the gates again       n         New task                  │ 0s
-│  D         Drop                      /         Find a task               │21m
+│  D         Drop                      / ctrl+f  Find a task               │21m
 │  t         Resume the conversation   :         Type a command            │ 8m
 │  o         What was asked            ?         What it all means         │ 1m
 │  O         Issue #52 on GitHub       v         Closed tasks              │
@@ -33,7 +33,7 @@ ohjrrrrrjjjjjkkkkjjjjjjjjjjjjjjjjjjjjhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppppppppphhhhhhhhhhhhhhhhhhhhhhhhhhho....
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
+ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphpppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....

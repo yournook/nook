@@ -18,6 +18,7 @@ use ratatui::layout::Rect;
 /// Draws nothing if there is no room or no conversation is open.
 pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let link = app.spaces.shown().link.clone();
+    let behind = app.lead_is_behind();
     let lead = app.lead.as_deref()?;
     let frame = frame_in(screen, app.layout, &link)?;
     let keys = &app.settings.keys().on(Window::Lead);
@@ -32,6 +33,11 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let mut row = body.take_top(1).inset();
     let style = ui.theme().fg(hue);
     ui.put_last(&mut row, text, style);
+    if let Some(behind) = behind {
+        row.take_right(2);
+        let style = ui.theme().fg(Hue::Yellow);
+        ui.put(row, &fit(&behind, row.width.into()), style);
+    }
     body.take_bottom(ui.last_rows());
     ui.hits.push((body, Does::Text(Place::Agent)));
     let (cursor, more) = draw_terminal(&mut ui, body, lead, app.selection.as_mut());

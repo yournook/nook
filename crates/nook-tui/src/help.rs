@@ -325,6 +325,7 @@ const LEAD: Page = Page {
             colored("◆ Lead", "An agent that belongs to no task.", Hue::Mauve),
             says("<projects.talk>", "In the list: talks to it."),
             says("<talk_to_project>", "On the board: the same."),
+            says("<talk_to_group>", "On the board: that of the group."),
         ],
         &[
             says("ctrl+g", "Stops typing to the lead."),

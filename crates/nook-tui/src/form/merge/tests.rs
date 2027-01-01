@@ -89,7 +89,7 @@ fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
 
         done(&mut app, sent, task(1, state, "PR #40", 1).into());
         assert!(app.form.is_none());
-        assert_eq!(app.details.is_none(), state == TaskState::Merged);
+        assert!(app.details.is_none());
         assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
     }
 }
@@ -435,7 +435,7 @@ fn a_pull_request_with_other_commits_is_not_merged_and_the_key_and_the_button_sa
 }
 
 #[test]
-fn a_pull_request_is_closed_without_a_question_and_the_task_stays() {
+fn a_pull_request_is_closed_without_a_question() {
     let mut app = ready_to_merge("");
     open(&mut app, results(&with_status(1, github(), 60)), &named);
     type_keys(&mut app, "X");
@@ -455,7 +455,7 @@ fn a_pull_request_is_closed_without_a_question_and_the_task_stays() {
     assert!(screen(&mut app, (120, 34)).contains("Closing…"));
 
     done(&mut app, sent, task(1, TaskState::Passed, "why", 1).into());
-    assert!(app.details.is_some());
+    assert!(app.details.is_none());
     let said = "Closed the pull request of task 1. f does it again, D drops it.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
 

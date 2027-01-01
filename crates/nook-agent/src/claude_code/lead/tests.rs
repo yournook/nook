@@ -9,13 +9,24 @@ use super::super::ClaudeCode;
 const ID: &str = "11111111-2222-4333-8444-555555555555";
 
 fn start(args: &[&str], conversation: Conversation<'_>) -> Result<LeadStart, String> {
-    let args: Vec<_> = args.iter().map(|&arg| arg.to_owned()).collect();
+    start_in(&[], Some("about nook"), args, conversation)
+}
+
+fn start_in(
+    also: &[&str],
+    about: Option<&str>,
+    args: &[&str],
+    conversation: Conversation<'_>,
+) -> Result<LeadStart, String> {
+    let [also, args] = [also, args].map(|all| all.iter().map(|&one| one.to_owned()));
+    let (also, args): (Vec<_>, Vec<_>) = (also.collect(), args.collect());
     ClaudeCode.lead(&LeadContext {
         args: &args,
         dir: Path::new("/repo"),
         files: Path::new("/files"),
         conversation,
-        about: "about nook",
+        also: &also,
+        about,
         asks_before: &["*nook* task approve *".to_owned()],
     })
 }
@@ -49,6 +60,15 @@ fn a_lead_has_what_the_person_wrote_with_rules_that_ask() {
     assert!(start.asks);
     let rules = json!({ "permissions": { "ask": ["Bash(*nook* task approve *)"] } });
     assert_eq!(settings(&start), rules);
+}
+
+#[test]
+fn the_other_directories_end_before_what_the_person_wrote() {
+    let start = start_in(&["/app", "/api"], None, &["hello"], Conversation::New(ID)).unwrap();
+
+    let nook = ["--add-dir", "/app", "/api", "--settings"].map(|arg| Arg::Nook(arg.to_owned()));
+    assert_eq!(start.args[..4], nook);
+    assert_eq!(start.args.last(), Some(&Arg::User("hello".to_owned())));
 }
 
 #[test]

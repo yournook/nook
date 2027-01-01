@@ -1,4 +1,4 @@
-//! The lead of a project: an agent that a person talks with outside of any task. It is no task and
+//! The lead of a project or of a group: an agent that a person talks with outside of any task. It is no task and
 //! takes no slot of one. The program goes on when the person leaves. What its processes may ask the
 //! daemon for is in [`crate::service::peer`].
 
@@ -18,10 +18,15 @@ use tokio::task::JoinSet;
 
 use crate::Error;
 use crate::records::task::conversations::Conversation;
+use crate::records::task_log;
 use crate::repository::project::ProjectName;
+use crate::repository::project::group::{GroupId, GroupName};
 use crate::run::terminal::{Attachment, Terminal, TerminalSize};
 use crate::system::files::is_gone;
+use crate::system::paths::NookDir;
 use crate::system::private;
+
+pub(crate) mod group;
 
 /// A lead always asks the person before these. `*` stands for any text, because the path of `nook`
 /// or `--host` can stand before the rest. They send the requests that
@@ -35,16 +40,34 @@ pub const ASKS_BEFORE: [&str; 6] = [
     "*nook* issue agree *",
 ];
 
-/// What a lead is told, if its kind of agent has a way.
-pub(crate) const ABOUT: &str = "\
-You run in a project of nook, which gives tasks to coding agents, each in a worktree of its own, and \
-checks what they made. You can use it with these commands, and `--help` says more about each:
+const COMMANDS: &str = "\
 - `nook status` shows the tasks.
 - `nook run \"<prompt>\"` makes a task, and `nook run --issue <number>` makes one of an issue on GitHub.
-- `nook task <command> <task-id>` does something with a task, such as `log`, `diff`, `retry`, or `fix`.
+- `nook task <command> <task-id>` does something with a task, such as `log`, `diff`, `retry`, or `fix`.";
+
+const DECISIONS: &str = "\
 To approve, reject, merge, close, or drop a task and to agree to the text of an issue are decisions of the \
 person. Before such a command, show them what it would do and why. Then run it by itself, without a \
 script: they are asked.";
+
+/// What the lead of a project is told, if its kind of agent has a way.
+pub(crate) fn about_project() -> String {
+    format!(
+        "\
+You run in a project of nook, which gives tasks to coding agents, each in a worktree of its own, and \
+checks what they made. You can use it with these commands, and `--help` says more about each:
+{COMMANDS}
+{DECISIONS}"
+    )
+}
+
+/// Deletes what nook keeps of a lead that no longer runs. Returns whether there was something.
+pub(crate) fn forget(nook: &NookDir, of: &LeadOf) -> Result<bool, Error> {
+    if let LeadOf::Group(id) = of {
+        group::clear(&nook.group_dir(id))?;
+    }
+    task_log::delete(&nook.lead(of))
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Record {
@@ -177,6 +200,13 @@ impl Seat {
     }
 }
 
+/// A lead that nobody else can start meanwhile.
+pub(crate) struct Held {
+    pub(crate) of: LeadOf,
+    pub(crate) seat: Arc<Seat>,
+    pub(crate) alone: Alone,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Leads(Mutex<State>);
 
@@ -212,6 +242,22 @@ impl Leads {
         let state = lock(&self.0);
         let working = state.seats.values().filter(|seat| seat.works()).count();
         u32::try_from(working).unwrap_or(u32::MAX)
+    }
+
+    /// For whoever takes away what the lead belongs to. Refused while that one works, starts, or is
+    /// cleared, with what a person can do. `name` is that of its group.
+    pub(crate) fn hold(&self, id: &GroupId, name: &GroupName) -> Result<Held, Error> {
+        let of = LeadOf::Group(id.clone());
+        let seat = self.seat(&of);
+        match Arc::clone(&seat.alone).try_lock_owned() {
+            Ok(alone) if !seat.works() => Ok(Held { of, seat, alone }),
+            _ => Err(Error::other(format!(
+                "nothing was changed, because the group {name:?} would be gone and, as far as nook \
+                 can tell, its lead does something; go to it with `nook lead --group {name:?}`, or \
+                 end its conversation with `nook lead clear --group {name:?}`",
+                name = name.as_str()
+            ))),
+        }
     }
 
     /// Closes nothing if a program is in the middle of something or just starts. Returns whether

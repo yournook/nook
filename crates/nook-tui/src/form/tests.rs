@@ -7,7 +7,7 @@ use nook_protocol::pull_request::{PullRequestState, PullRequestStatus};
 use nook_protocol::queue::Priority;
 use nook_protocol::scheduler::{NewTask, Work};
 use nook_protocol::status::TaskReport;
-use nook_protocol::task::{Task, TaskState};
+use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::usage::LimitKind;
 use nook_protocol::worktree::{DropOutcome, Ended};
 
@@ -672,7 +672,7 @@ fn decide(app: &mut App, keys: &str, now: &Task, event_first: bool) {
 }
 
 #[test]
-fn after_an_action_the_board_goes_to_the_next_task_and_the_details_stay() {
+fn after_an_action_on_the_board_it_goes_to_the_next_task() {
     for event_first in [true, false] {
         // Task 3 is the first and 1 the last of those that need the user.
         let mut app = board(TaskState::NeedsReview, (120, 34));
@@ -694,16 +694,171 @@ fn after_an_action_the_board_goes_to_the_next_task_and_the_details_stay() {
         rejected.previous_state = Some(TaskState::NeedsReview);
         decide(&mut app, "rno", &rejected, event_first);
         assert_eq!(app.spaces.shown().selected, Some(id(2)), "{event_first}");
+    }
+}
 
+/// With the details of task 2 open, which is between 3 and 1 on the board.
+fn details_of_2(state: TaskState) -> App {
+    let mut app = board(TaskState::NeedsReview, (120, 34));
+    put(&mut app, task(2, state, "why", 1));
+    app.spaces.shown_mut().select(id(2));
+    press(&mut app, KeyCode::Enter);
+    give_results(&mut app, results(&task(2, state, "why", 1)));
+    render(&mut app, 120, 34);
+    assert_eq!(opened(&app), Some(id(2)));
+    app
+}
+
+fn opened(app: &App) -> Option<TaskId> {
+    app.details.as_ref().map(|details| details.task)
+}
+
+/// `docs/terminal-ui/actions.md`
+#[test]
+fn an_action_in_the_details_goes_back_to_the_board_and_to_the_next_task() {
+    use TaskState::{Failed, NeedsReview, Passed, Queued, Running, Verifying};
+    for (state, keys, now, next) in [
+        // The approved task can get a pull request.
+        (NeedsReview, "a", Passed, 1),
+        // The rejected one still needs the user.
+        (NeedsReview, "rno", Failed, 1),
+        (NeedsReview, "c", Verifying, 1),
+        (NeedsReview, "D", TaskState::Dropped, 1),
+        (Failed, "T", Queued, 1),
+        // It was not among those that need the user.
+        (Running, "s", TaskState::Error, 3),
+    ] {
+        for event_first in [true, false] {
+            let what = format!("{keys} {event_first}");
+            let mut app = details_of_2(state);
+            type_keys(&mut app, keys);
+            render(&mut app, 120, 34);
+            decide(&mut app, "", &task(2, now, "why", 0), event_first);
+            assert_eq!(opened(&app), None, "{what}");
+            assert_eq!(app.spaces.shown().selected, Some(id(next)), "{what}");
+            assert!(
+                matches!(app.bottom, Bottom::Message(_) | Bottom::Done { .. }),
+                "{what}: {:?}",
+                app.bottom
+            );
+            // An `enter` too many only opens the next one.
+            for _ in 0..4 {
+                press(&mut app, KeyCode::Enter);
+                render(&mut app, 120, 34);
+            }
+            nothing_sent(&mut app);
+            assert!(app.form.is_none(), "{what}");
+            assert_eq!(opened(&app), Some(id(next)), "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_dropped_task_that_runs_again_goes_from_the_closed_tasks_to_the_board() {
+    for others in [true, false] {
+        let mut app = board(TaskState::NeedsReview, (120, 34));
+        put(&mut app, task(2, TaskState::Dropped, "why", 1));
+        if !others {
+            for other in [1, 3] {
+                put(&mut app, task(other, TaskState::Running, "why", 1));
+            }
+        }
+        type_keys(&mut app, "v");
         press(&mut app, KeyCode::Enter);
+        assert_eq!(opened(&app), Some(id(2)));
         let queued = Task {
-            previous_state: Some(TaskState::Failed),
+            previous_state: Some(TaskState::Dropped),
             ..task(2, TaskState::Queued, "waits", 0)
         };
-        decide(&mut app, "T", &queued, event_first);
-        assert_eq!(app.details.as_ref().unwrap().task, id(2));
-        assert!(screen(&mut app, (120, 34)).contains("· Queued"));
+        decide(&mut app, "T", &queued, false);
+        assert!(app.closed.is_none() && app.details.is_none());
+        let expected = if others { 3 } else { 2 };
+        assert_eq!(app.spaces.shown().selected, Some(id(expected)));
     }
+}
+
+#[test]
+fn what_only_changes_the_task_leaves_its_details_open() {
+    let mut app = details_of_2(TaskState::Queued);
+    let queued = task(2, TaskState::Queued, "waits", 0);
+    type_keys(&mut app, "C");
+    press(&mut app, KeyCode::Right);
+    decide(&mut app, "", &queued, true);
+    assert_eq!(opened(&app), Some(id(2)));
+    let stays = [Action::Change, Action::Prompt, Action::NoResume];
+    let mut all = Action::ALL.to_vec();
+    all.retain(|action| !action.ends_the_turn());
+    assert_eq!(all, stays);
+}
+
+#[test]
+fn an_action_that_failed_leaves_the_details_open() {
+    for is_closed in [false, true] {
+        let mut app = details_of_2(TaskState::Running);
+        type_keys(&mut app, "s");
+        press(&mut app, KeyCode::Enter);
+        let (form, purpose, _) = only_request(&mut app);
+        if is_closed {
+            press(&mut app, KeyCode::Esc);
+        }
+        let project = app.spaces.shown().project.clone();
+        let error = Err("it has ended".to_owned());
+        app.answered(answers::done(form, project, purpose, error));
+        assert_eq!(opened(&app), Some(id(2)));
+        assert_eq!(app.form.is_none(), is_closed);
+        assert_eq!(app.spaces.shown().selected, Some(id(2)));
+    }
+}
+
+#[test]
+fn without_another_task_that_needs_the_user_the_same_one_stays_chosen() {
+    let mut app = app(
+        Scheme::Plain,
+        vec![
+            task(1, TaskState::Running, "why", 1),
+            task(2, TaskState::Running, "why", 1),
+        ],
+    );
+    render(&mut app, 120, 34);
+    app.spaces.shown_mut().select(id(1));
+    press(&mut app, KeyCode::Enter);
+    decide(
+        &mut app,
+        "s",
+        &task(1, TaskState::Error, "stopped", 0),
+        false,
+    );
+    assert_eq!(opened(&app), None);
+    assert_eq!(app.spaces.shown().selected, Some(id(1)));
+}
+
+#[test]
+fn a_late_answer_closes_only_the_details_that_it_is_about() {
+    let late = |since: &dyn Fn(&mut App)| {
+        let mut app = details_of_2(TaskState::Running);
+        type_keys(&mut app, "s");
+        press(&mut app, KeyCode::Enter);
+        let sent = only_request(&mut app);
+        press(&mut app, KeyCode::Esc);
+        since(&mut app);
+        let before = (opened(&app), app.spaces.shown().selected);
+        done(&mut app, sent, task(2, TaskState::Error, "why", 0).into());
+        let now = (opened(&app), app.spaces.shown().selected);
+        assert!(now == before || now == (None, Some(id(3))), "{now:?}");
+        now == before
+    };
+    assert!(!late(&|_| {}), "nothing was done since");
+    assert!(late(&|app| press(app, KeyCode::Tab)), "another task");
+    assert!(late(&|app| type_keys(app, "n")), "a dialog");
+    assert!(late(&|app| type_keys(app, ":")), "a field");
+    assert!(late(&|app| type_keys(app, "?")), "the help");
+    assert!(late(&|app| app.open_talk(id(2))), "a conversation");
+    let again = |app: &mut App| {
+        press(app, KeyCode::Esc);
+        press(app, KeyCode::Enter);
+    };
+    assert!(late(&again), "opened again");
+    assert!(late(&|app| press(app, KeyCode::Esc)), "the board");
 }
 
 #[test]

@@ -2,7 +2,7 @@ use nook_client::text::one_line;
 use nook_protocol::board::Group;
 use nook_protocol::protocol::Response;
 use nook_protocol::status::TaskReport;
-use nook_protocol::task::Task;
+use nook_protocol::task::{Task, TaskId};
 
 use super::said::{but_short, said};
 use super::{Form, Purpose};
@@ -119,8 +119,14 @@ impl App {
     /// Closes the dialog if it is still open.
     fn was_done(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, response: &Response) {
         let goes_on = self.can_be_pushed_after(project, purpose, response);
-        if let Some(open) = self.form.take_if(|open| open.number == form) {
-            self.go_on(open, response, goes_on);
+        let open = self.form.take_if(|open| open.number == form);
+        match self.leaves_the_details(form, open.as_ref(), purpose, response) {
+            Some(place) => self.go_back_to_the_board(project, purpose, place),
+            None => {
+                if let Some(open) = open {
+                    self.go_on(open, response, goes_on);
+                }
+            }
         }
         let said = self
             .said_of_queue(project, purpose, response)
@@ -158,7 +164,81 @@ impl App {
         self.tell_about(project, wrong);
     }
 
-    /// An open task stays open, unless it was dropped or merged. On the board, the next task that
+    /// The place of the task among those that need the user, if the details of it are to be closed.
+    /// If the user closed the dialog `open` before this answer, that is only so if they have done
+    /// nothing else since then.
+    fn leaves_the_details(
+        &self,
+        form: u64,
+        open: Option<&Form>,
+        purpose: Purpose,
+        response: &Response,
+    ) -> Option<usize> {
+        let ends = matches!(purpose, Purpose::Act(action, _) if action.ends_the_turn());
+        let is_done = matches!(
+            response,
+            Response::Task(_)
+                | Response::TaskDecided { .. }
+                | Response::TaskDropped(_)
+                | Response::PullRequest { .. }
+        );
+        if !ends || !is_done {
+            return None;
+        }
+        if let Some(open) = open {
+            return open.place.in_details.then_some(open.place.among);
+        }
+        let sent = self.details.as_ref()?.sent?;
+        let is_as_before = sent.form == form
+            && sent.talk == self.talk.as_ref().map(|talk| talk.number)
+            && !self.is_covered()
+            && !self.bottom.asks();
+        is_as_before.then_some(sent.place)
+    }
+
+    /// The next task that needs the user is chosen there. What was opened from the list of the
+    /// closed tasks goes back to that, unless the task is no longer one of them.
+    fn go_back_to_the_board(&mut self, project: &ProjectKey, purpose: Purpose, place: usize) {
+        self.details = None;
+        self.close_talk();
+        let starts = matches!(purpose, Purpose::Act(Action::Resume | Action::Retry, _));
+        let was_closed = self.closed.take_if(|_| starts).is_some();
+        if self.closed.is_some() {
+            return;
+        }
+        let Some(task) = purpose.task() else {
+            return;
+        };
+        if !self.choose_next_to(project, task, place)
+            && was_closed
+            && let Some(space) = self.spaces.by_project_mut(project)
+        {
+            space.follow = Some((task, false));
+        }
+        self.sync();
+    }
+
+    /// Chooses the one at `place` of those that need the user apart from `task`, or the last of
+    /// them. Returns whether there is one.
+    fn choose_next_to(&mut self, project: &ProjectKey, task: TaskId, place: usize) -> bool {
+        let Some(space) = self.spaces.by_project(project) else {
+            return false;
+        };
+        let done = Card {
+            space: space.number,
+            task,
+        };
+        let board = self.board();
+        let waiting = board.column(Group::NeedsYou).iter().copied();
+        let others: Vec<Card> = waiting.filter(|&card| card != done).collect();
+        let Some(last) = others.len().checked_sub(1) else {
+            return false;
+        };
+        self.choose(others[place.min(last)]);
+        true
+    }
+
+    /// For what was done on the board, and for what leaves the details open. The next task that
     /// needs the user is chosen in place of one that does not need them anymore, unless a pull
     /// request is offered for that.
     fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
@@ -174,18 +254,8 @@ impl App {
             return;
         }
         match purpose {
-            Purpose::Act(Action::Drop, _) => {
-                self.details = None;
-                self.close_talk();
-            }
-            // The user sees where the task is now.
-            Purpose::Act(Action::Change | Action::Prompt, _) => return,
-            // What it means for the task comes from GitHub, so the user stays here.
-            Purpose::Act(Action::Merge | Action::Close, _) => {
-                if task.state.is_closed() {
-                    self.details = None;
-                    self.close_talk();
-                }
+            // The user sees where the task is now, or GitHub says later what it means for the task.
+            Purpose::Act(Action::Change | Action::Prompt | Action::Merge | Action::Close, _) => {
                 return;
             }
             // It is no longer among the closed tasks.
@@ -204,19 +274,7 @@ impl App {
         if self.details.is_some() || goes_on || needs_you {
             return;
         }
-        let Some(space) = self.spaces.by_project(&project) else {
-            return;
-        };
-        let done = Card {
-            space: space.number,
-            task: task.id,
-        };
-        let board = self.board();
-        let waiting = board.column(Group::NeedsYou).iter().copied();
-        let others: Vec<Card> = waiting.filter(|&card| card != done).collect();
-        if let Some(last) = others.len().checked_sub(1) {
-            self.choose(others[place.min(last)]);
-        }
+        self.choose_next_to(&project, task.id, place.among);
     }
 
     /// Has the state that `task` says.

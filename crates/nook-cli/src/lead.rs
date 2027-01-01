@@ -1,13 +1,15 @@
 use clap::{Args, Subcommand};
 use nook_client::text::one_line;
-use nook_client::{Address, unexpected};
-use nook_core::service::protocol::{Request, Response};
+use nook_client::{Address, Connection, unexpected};
+use nook_core::repository::project::ProjectName;
+use nook_core::repository::project::group::ProjectGroup;
+use nook_core::service::protocol::{ListedProject, Request, Response};
 use nook_protocol::lead::LeadOf;
 
 use crate::session::{self, Left};
-use crate::{Here, host};
+use crate::{Here, group, host};
 
-/// Talk with an agent in the current project, outside of any task.
+/// Talk with an agent in the current project, or about a group of projects, outside of any task.
 ///
 /// It is the first agent of `nook.toml` that can talk, as if you had started it yourself in the
 /// directory of the project: it has your rights, and its own settings and questions protect you.
@@ -20,6 +22,10 @@ use crate::{Here, host};
 pub struct LeadArgs {
     #[command(subcommand)]
     action: Option<LeadCommand>,
+    /// Talk with the lead of this group, which works in all of its projects. It is the first agent
+    /// of `~/.nook/nook.toml` that can talk.
+    #[arg(long, global = true, value_name = "GROUP")]
+    group: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -29,50 +35,108 @@ enum LeadCommand {
 }
 
 pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
+    if args.action.is_none() {
+        session::ensure_terminal()?;
+    }
+    let lead = match &args.group {
+        Some(group) => Lead::of_group(daemon, group)?,
+        None => Lead::of_project(Here::open(daemon)?),
+    };
     match args.action {
-        None => talk(daemon),
-        Some(LeadCommand::Clear) => clear(Here::open(daemon)?),
+        None => lead.talk(daemon),
+        Some(LeadCommand::Clear) => lead.clear(),
     }
 }
 
-fn talk(daemon: &Address) -> anyhow::Result<()> {
-    session::ensure_terminal()?;
-    let mut here = Here::open(daemon)?;
-    let of = LeadOf::Project(here.name());
-    let start = Request::StartLead { of: of.clone() };
-    match here.connection.request(&start)? {
-        Response::LeadStarted { .. } => {}
-        other => return Err(unexpected(other)),
-    }
-    let again = host::command_for(daemon, "lead");
-    let label = one_line(&here.label);
-    println!(
-        "the lead of {label} gets every key but ctrl+g: ctrl+g q leaves it running, and \
-         ctrl+g ctrl+g sends ctrl+g\n\
-         `{again}` comes back to it"
-    );
-    let session = { here.connection }.attach_lead(of, session::window_size())?;
-    // Only its last screen says why it ended.
-    match session::show(session, true)? {
-        Left::Detached => println!("left the lead of {label}, which goes on"),
-        Left::Ended(_) => println!("the lead of {label} has ended; `{again}` starts it again"),
-    }
-    Ok(())
+struct Lead {
+    connection: Connection,
+    of: LeadOf,
+    label: String,
+    /// The arguments of `nook` that talk with it.
+    command: String,
+    /// The projects of the group.
+    projects: Vec<ProjectName>,
+    /// All projects, if it is the lead of a group.
+    listed: Vec<ListedProject>,
 }
 
-fn clear(mut here: Here) -> anyhow::Result<()> {
-    let of = LeadOf::Project(here.name());
-    let label = one_line(&here.label);
-    match here.connection.request(&Request::ClearLead { of })? {
-        Response::LeadCleared { was_there: true } => {
-            println!("ended the conversation with the lead of {label}; the next one is new");
+impl Lead {
+    fn of_project(here: Here) -> Self {
+        Self {
+            of: LeadOf::Project(here.name()),
+            label: one_line(&here.label),
+            command: "lead".to_owned(),
+            projects: Vec::new(),
+            listed: Vec::new(),
+            connection: here.connection,
         }
-        Response::LeadCleared { was_there: false } => {
-            println!("there is no conversation with the lead of {label}");
-        }
-        other => return Err(unexpected(other)),
     }
-    Ok(())
+
+    fn of_group(daemon: &Address, name: &str) -> anyhow::Result<Self> {
+        let mut connection = host::connect(daemon)?;
+        let list = connection.projects(None)?;
+        let group = ProjectGroup::find(list.groups, name)?;
+        let label = one_line(group.name.as_str());
+        Ok(Self {
+            connection,
+            command: format!("lead --group {label:?}"),
+            label,
+            projects: group.projects,
+            listed: list.projects,
+            of: LeadOf::Group(group.id),
+        })
+    }
+
+    fn talk(mut self, daemon: &Address) -> anyhow::Result<()> {
+        let start = Request::StartLead {
+            of: self.of.clone(),
+        };
+        let at_its_start = match self.connection.request(&start)? {
+            Response::LeadStarted { projects } => projects,
+            other => return Err(unexpected(other)),
+        };
+        let again = host::command_for(daemon, &self.command);
+        let label = &self.label;
+        println!(
+            "the lead of {label} gets every key but ctrl+g: ctrl+g q leaves it running, and \
+             ctrl+g ctrl+g sends ctrl+g\n\
+             `{again}` comes back to it"
+        );
+        let session = { self.connection }.attach_lead(self.of, session::window_size())?;
+        // Only its last screen says why it ended.
+        match session::show(session, true)? {
+            Left::Detached => {
+                println!("left the lead of {label}, which goes on");
+                // Before the conversation, its screen would hide this at once.
+                if at_its_start != self.projects {
+                    let projects = group::labels(&self.listed, &at_its_start);
+                    println!(
+                        "it was started with {projects}; that the group has changed counts from \
+                         its next start"
+                    );
+                }
+            }
+            Left::Ended(_) => println!("the lead of {label} has ended; `{again}` starts it again"),
+        }
+        Ok(())
+    }
+
+    fn clear(mut self) -> anyhow::Result<()> {
+        let label = &self.label;
+        match self
+            .connection
+            .request(&Request::ClearLead { of: self.of })?
+        {
+            Response::LeadCleared { was_there: true } => {
+                println!("ended the conversation with the lead of {label}; the next one is new");
+            }
+            Response::LeadCleared { was_there: false } => {
+                println!("there is no conversation with the lead of {label}");
+            }
+            other => return Err(unexpected(other)),
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

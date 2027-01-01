@@ -29,6 +29,9 @@ pub(super) struct GroupEntry {
     unknown: Table,
 }
 
+/// Asked about each group that a change would remove, before anything is written.
+pub type MayGo<'a> = &'a mut dyn FnMut(&ProjectGroup) -> Result<(), Error>;
+
 impl Registry {
     #[must_use]
     pub fn groups(&self) -> Vec<ProjectGroup> {
@@ -86,9 +89,11 @@ impl Registry {
         Ok(id)
     }
 
-    /// Removes the groups that have no project after `change`, and returns their names.
+    /// Removes the groups that have no project after `change`, and returns their names. Fails if one
+    /// of them may not go.
     pub(super) fn regroup<T>(
         &mut self,
+        may_go: MayGo<'_>,
         change: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<(T, Vec<GroupName>), Error> {
         let before = self.groups();
@@ -97,7 +102,8 @@ impl Registry {
         let is_left = |id: &GroupId| left.iter().any(|group| group.id == *id);
         self.groups.retain(|id, _| is_left(id));
         let gone = before.into_iter().filter(|group| !is_left(&group.id));
-        Ok((done, gone.map(|group| group.name).collect()))
+        let gone = gone.map(|group| may_go(&group).map(|()| group.name));
+        Ok((done, gone.collect::<Result<_, _>>()?))
     }
 
     fn take_out(&mut self, group: &ProjectGroup) -> Result<(), Error> {
@@ -113,12 +119,13 @@ pub fn add(
     nook: &NookDir,
     name: GroupName,
     projects: &[ProjectName],
+    may_go: MayGo<'_>,
 ) -> Result<(ProjectGroup, Vec<GroupName>), Error> {
     if projects.is_empty() {
         return Err(Error::other("a group needs at least one project"));
     }
     Registry::change(nook, |registry| {
-        let (id, gone) = registry.regroup(|registry| {
+        let (id, gone) = registry.regroup(may_go, |registry| {
             let id = registry.insert_group(name)?;
             for project in projects {
                 registry.update(project, |entry| entry.group = Some(id.clone()))?;
@@ -148,10 +155,10 @@ pub fn rename(
 }
 
 /// Its projects are then in no group. Returns the group as it was.
-pub fn remove(nook: &NookDir, key: &GroupKey) -> Result<ProjectGroup, Error> {
+pub fn remove(nook: &NookDir, key: &GroupKey, may_go: MayGo<'_>) -> Result<ProjectGroup, Error> {
     Registry::change(nook, |registry| {
         let group = registry.find_group(key)?;
-        registry.regroup(|registry| registry.take_out(&group))?;
+        registry.regroup(may_go, |registry| registry.take_out(&group))?;
         Ok(group)
     })
 }
@@ -162,9 +169,10 @@ pub fn arrange(
     project: &ProjectName,
     name: Option<DisplayName>,
     to: Option<ToGroup>,
+    may_go: MayGo<'_>,
 ) -> Result<Option<GroupName>, Error> {
     Registry::change(nook, |registry| {
-        let ((), gone) = registry.regroup(|registry| {
+        let ((), gone) = registry.regroup(may_go, |registry| {
             let group = match to {
                 None => registry.find_by_name(project).map(|_| None)?,
                 Some(ToGroup::None) => Some(None),

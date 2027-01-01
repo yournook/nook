@@ -116,9 +116,11 @@ pub struct LeadContext<'a> {
     /// As in [`StartContext::files`].
     pub files: &'a Path,
     pub conversation: Conversation<'a>,
+    /// The other directories that it works in, if it has to be told.
+    pub also: &'a [String],
     /// About Nook, if the agent has a way for that which leaves the settings of the user as they
-    /// are.
-    pub about: &'a str,
+    /// are. `None` if `dir` has a file for that.
+    pub about: Option<&'a str>,
     /// The commands before which it always has to ask, with `*` for any text. If the agent has no
     /// rule for that, Nook refuses them.
     pub asks_before: &'a [String],

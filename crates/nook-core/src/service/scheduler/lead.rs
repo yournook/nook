@@ -1,11 +1,11 @@
 //! The process group is recorded before the program is let go. So a daemon that is killed at any
 //! point leaves what the next one needs to stop it, see [`crate::run::recovery::lead`].
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_agent::{Arg, LeadContext, LeadStart};
+use nook_agent::Arg;
 use nook_protocol::event::ProcessGroupStarted;
 use nook_protocol::lead::LeadOf;
 use tokio::process::Command;
@@ -14,26 +14,25 @@ use tokio::sync::oneshot;
 
 use super::Scheduler;
 use crate::Error;
-use crate::records::config::{self, PROMPT, load_project};
+use crate::records::config::{self, PROMPT};
 use crate::records::note::read_end;
 use crate::records::task::conversations::Conversation;
 use crate::records::task_log::{self, Trimmer};
 use crate::repository::project::group::GroupKey;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::account::{InUse, Wanted};
-use crate::run::lead::{ABOUT, ASKS_BEFORE, Alone, Program, Record, Seat};
-use crate::run::operation;
+use crate::run::lead::{self, Alone, Program, Record, Seat};
 use crate::run::recovery;
 use crate::run::recovery::event::Leader;
 use crate::run::step::TERM;
 use crate::run::terminal::{self, Attachment, Host, Screen, Terminal, TerminalSize};
-use crate::run::worktree::main_worktree;
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
 use crate::system::launch::{Launched, Output};
 use crate::system::left::{Trace, group};
 use crate::system::supervisor::{Role, Spawned};
+use plan::Plan;
 
 const PRINTED_LIMIT: usize = 1 << 14;
 
@@ -48,13 +47,6 @@ struct Running<'h> {
     resumed: Option<Conversation>,
     /// Nobody can remove the account until this is dropped.
     _account: Option<InUse>,
-}
-
-struct Plan {
-    dir: PathBuf,
-    agent: config::Agent,
-    environment: Environment,
-    conversation: Option<Conversation>,
 }
 
 impl Scheduler {
@@ -116,8 +108,9 @@ impl Scheduler {
             program.until_over().await;
         }
         self.stop_left(of).await?;
-        let dir = self.0.nook.lead(of);
-        self.blocking(move |_| task_log::delete(&dir)).await
+        let of = of.clone();
+        self.blocking(move |this| lead::forget(&this.0.nook, &of))
+            .await
     }
 
     pub(super) async fn seat_of(&self, of: &LeadOf) -> Result<Arc<Seat>, Error> {
@@ -172,21 +165,22 @@ impl Scheduler {
         let wanted = of.clone();
         let plan = self.blocking(move |this| this.plan_lead(&wanted));
         let plan = plan.await?;
+        let account = self.account_of(&plan).await?;
+        let logs = self.0.nook.lead(of);
+        let start = plan.start(&logs)?;
         let Plan {
             dir,
+            file,
+            projects,
             agent,
             environment,
             conversation,
+            ..
         } = plan;
-        let supervisor = &self.0.supervisor;
-        let wanted = conversation.as_ref().map_or(Wanted::Chosen, Wanted::Of);
-        let account = self.account_of(&agent, wanted, &environment).await?;
         let environment = match &account {
             Some(account) => environment.with_overrides(&account.variables),
             None => environment,
         };
-        let logs = self.0.nook.lead(of);
-        let start = lead_start(&agent, conversation.as_ref(), &dir, &logs)?;
         let mut record = Record {
             agent: agent.name.clone(),
             kind: agent.kind,
@@ -195,12 +189,16 @@ impl Scheduler {
             process: None,
         };
         let files = start.files;
-        let of_logs = logs.clone();
+        let (of_logs, of_group) = (logs.clone(), dir.clone());
         let created = self.blocking(move |_| {
+            if let Some(text) = file {
+                lead::group::tell(&of_group, &text)?;
+            }
             task_log::write_agent_files(&of_logs, &files)?;
             task_log::create(&of_logs, "agent")
         });
         let ([log, _], trimmer) = created.await?;
+        let supervisor = &self.0.supervisor;
         let command = command_of(&agent, start.args, &environment, of, &dir);
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
@@ -216,7 +214,7 @@ impl Scheduler {
             mark: trace.as_ref().and_then(Trace::mark),
         };
         record.process = Some(ProcessGroupStarted::new(leader, boot_id));
-        let program = Program::new(terminal, Vec::new());
+        let program = Program::new(terminal, projects);
         let launched = match self.write_lead(of, &record).await {
             Ok(()) => {
                 program.terminal.watch.begin_session(false);
@@ -267,60 +265,25 @@ impl Scheduler {
         Err(error)
     }
 
-    async fn account_of(
-        &self,
-        agent: &config::Agent,
-        wanted: Wanted<'_>,
-        environment: &Environment,
-    ) -> Result<Option<InUse>, Error> {
-        let Some(kind) = agent.kind else {
+    async fn account_of(&self, plan: &Plan) -> Result<Option<InUse>, Error> {
+        let Some(kind) = plan.agent.kind else {
             return Ok(None);
         };
+        let wanted = plan.conversation.as_ref();
+        let wanted = wanted.map_or(Wanted::Chosen, Wanted::Of);
         tokio::select! {
             biased;
-            account = self.0.accounts.begin(kind, wanted, environment) => {
-                account.map(Some).map_err(|error| cannot_go_on(&error))
+            account = self.0.accounts.begin(kind, wanted, &plan.environment) => {
+                account.map(Some).map_err(|error| {
+                    let error = describe(&error);
+                    Error::other(format!(
+                        "{error}; `nook {}` gives up its conversation, so that a new one can begin",
+                        plan.clears
+                    ))
+                })
             }
             () = self.0.supervisor.stopping() => Err(Error::daemon_stopping()),
         }
-    }
-
-    fn plan_lead(&self, of: &LeadOf) -> Result<Plan, Error> {
-        let LeadOf::Project(name) = of else {
-            return Err(Error::other("a group has no lead yet"));
-        };
-        let nook = &self.0.nook;
-        let (project, loaded) = load_project(nook, name)?;
-        if let Some(stop) = self.open_store(name)?.stop()? {
-            return Err(Error::ProjectStopped { stop });
-        }
-        let agents = &loaded.config.agents;
-        let can = |agent: &&config::Agent| agent.check_interactive(false).is_ok();
-        let agent = match (agents.iter().find(can), agents.first()) {
-            (Some(agent), _) => agent.clone(),
-            (None, Some(first)) => {
-                return Err(first.check_interactive(false).unwrap_err());
-            }
-            (None, None) => {
-                return Err(Error::other(
-                    "there is no [[agent]] in nook.toml or ~/.nook/nook.toml",
-                ));
-            }
-        };
-        let conversation = Record::read(&nook.lead_record(of))?
-            .and_then(|record| record.conversation())
-            .filter(|it| it.agent == agent.name && it.kind == agent.kind)
-            .filter(|it| {
-                let resume = agent.kind.and_then(|kind| kind.resume());
-                let args = agent.interactive_args.as_deref().unwrap_or_default();
-                resume.is_some_and(|resume| (resume.check)(args, None, &it.session).is_ok())
-            });
-        Ok(Plan {
-            dir: main_worktree(&nook.project_lock(name), &project.git_dir)?,
-            agent,
-            environment: self.0.environment.with_overrides(&loaded.config.env),
-            conversation,
-        })
     }
 
     /// Nothing of the program runs after this, unless it left its process group and its session.
@@ -413,44 +376,11 @@ impl Scheduler {
     }
 }
 
-fn cannot_go_on(error: &Error) -> Error {
-    let error = describe(error);
-    Error::other(format!(
-        "{error}; `nook lead clear` gives up its conversation, so that a new one can begin"
-    ))
-}
-
 fn says_it_is_lost(conversation: &Conversation, logs: &Path) -> bool {
     let resume = conversation.kind.and_then(|kind| kind.resume());
     let printed = read_end(&task_log::agent_stdout(logs), PRINTED_LIMIT);
     let said = resume.zip(printed.ok());
     said.is_some_and(|(resume, (printed, _))| (resume.is_lost)(&conversation.session, &printed))
-}
-
-fn lead_start(
-    agent: &config::Agent,
-    conversation: Option<&Conversation>,
-    dir: &Path,
-    logs: &Path,
-) -> Result<LeadStart, Error> {
-    let args = agent.interactive_args()?;
-    let Some(kind) = agent.kind else {
-        return Ok(LeadStart::unchanged(args));
-    };
-    let new = operation::new_uuid()
-        .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
-    let start = kind.lead(&LeadContext {
-        args,
-        dir,
-        files: &task_log::agent_files(logs),
-        conversation: match conversation {
-            Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
-            None => nook_agent::Conversation::New(&new),
-        },
-        about: ABOUT,
-        asks_before: &ASKS_BEFORE.map(str::to_owned),
-    });
-    start.map_err(Error::other)
 }
 
 fn command_of(
@@ -470,5 +400,6 @@ fn command_of(
     command.into()
 }
 
+mod plan;
 #[cfg(test)]
 mod tests;

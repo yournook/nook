@@ -2,6 +2,7 @@
 # What .github/workflows/release.yml needs to make the draft of a release:
 #
 #     scripts/release.sh tag REF RUN
+#     scripts/release.sh check PROGRAM
 #     scripts/release.sh package PROGRAM TARGET DIRECTORY LICENSES
 #     scripts/release.sh assemble DIRECTORY
 #     scripts/release.sh notes TAG
@@ -10,6 +11,9 @@
 # `tag` prints the tag of the release for the Git ref that started the run RUN. For a tag,
 # it is that one, which has to be the version in Cargo.toml after a `v`. For a branch
 # release-test/..., it is a name for a test, which is no version.
+#
+# `check` fails if PROGRAM is not nook in this version, or if it is a build for developers,
+# which does not open ~/.nook.
 #
 # `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY, with the
 # license of Nook and with LICENSES, the file that scripts/licenses.py wrote.
@@ -42,6 +46,12 @@ tag() {
         refs/heads/release-test/*) echo "test-v$version-$2" ;;
         *) fail "$1 is neither a tag nor a branch release-test/..." ;;
     esac
+}
+
+check() {
+    local says
+    says="$("$1" --version)"
+    [ "$says" = "nook $version" ] || fail "$1 says that it is $says, and not nook $version"
 }
 
 package() {
@@ -110,9 +120,9 @@ draft() {
 }
 
 case "$#:${1:-}" in
-    3:tag | 5:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
+    3:tag | 2:check | 5:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
     *)
-        echo "usage: scripts/release.sh tag REF RUN | package PROGRAM TARGET DIRECTORY LICENSES | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
+        echo "usage: scripts/release.sh tag REF RUN | check PROGRAM | package PROGRAM TARGET DIRECTORY LICENSES | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
         exit 64
         ;;
 esac

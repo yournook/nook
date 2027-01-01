@@ -14,7 +14,7 @@ use std::process::{Command, Output, Stdio};
 
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
-use nook_client::{self as client, Attempt, unexpected};
+use nook_client::{self as client, Attempt, data_dir, unexpected};
 use nook_core::records::store::ensure_readable;
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::{self, NookDir};
@@ -44,7 +44,7 @@ pub enum SelfCommand {
 }
 
 pub fn run(command: SelfCommand) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     match command {
         SelfCommand::Update => update(&nook),
         SelfCommand::Rollback => rollback(&nook),
@@ -187,7 +187,9 @@ fn output_of(program: &Path, args: &[&str]) -> anyhow::Result<Output> {
 fn version_of(program: &Path) -> anyhow::Result<Version> {
     let output = output_of(program, &["--version"])?;
     let said = String::from_utf8_lossy(&output.stdout);
-    let version = said.trim().strip_prefix("nook ").unwrap_or_default();
+    // A build for developers adds its commit.
+    let version = said.strip_prefix("nook ").unwrap_or_default();
+    let version = version.split_whitespace().next().unwrap_or_default();
     version.parse().with_context(|| {
         format!(
             "{} does not run as nook ({}): {}",

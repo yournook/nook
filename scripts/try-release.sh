@@ -56,7 +56,11 @@ fail() {
 # The version of the files in a directory.
 version() { sed -n 's/^  version "\(.*\)"$/\1/p' "$1/nook.rb"; }
 is_version() {
-    [ "$(as_user nook --version)" = "nook $1" ] || fail "nook says $(as_user nook --version), not $1"
+    # The tests of this script have no release, and the workflow refuses a build that is none.
+    case "$(as_user nook --version)" in
+        "nook $1" | "nook $1 (build for developers"*) ;;
+        *) fail "nook says $(as_user nook --version), not $1" ;;
+    esac
 }
 # Stops if the output does not have the text.
 says() {

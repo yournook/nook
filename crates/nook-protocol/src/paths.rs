@@ -1,7 +1,8 @@
 //! Locations of nook's files on disk.
 //!
 //! Nook writes nothing inside a user's repository except what the user
-//! commits. Everything else lives under one data directory:
+//! commits. Everything else lives under one data directory, which is `~/.nook` unless
+//! [`DATA_DIR`] names another one:
 //!
 //! ```text
 //! ~/.nook/
@@ -57,25 +58,16 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::Error;
 use crate::account::AccountId;
 use crate::branch::BranchName;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
+/// The environment variable with the absolute path of the data directory, if it is not `~/.nook`.
+pub use nook_agent::DATA_DIR;
+
 /// The directories of [`NookDir::merge_dir`] begin so.
 pub const MERGE: &str = "merge-";
-
-/// A relative `HOME` would put the data directory under the current directory, possibly inside a
-/// repository.
-pub fn nook_dir() -> Result<PathBuf, Error> {
-    std::env::home_dir()
-        .filter(|home| home.is_absolute())
-        .map(|home| home.join(".nook"))
-        .ok_or_else(|| {
-            Error::other("could not find the home directory; set HOME to an absolute path")
-        })
-}
 
 /// Building a path creates nothing on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,10 +78,6 @@ pub struct NookDir {
 impl NookDir {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self { root: root.into() }
-    }
-
-    pub fn from_home() -> Result<Self, Error> {
-        nook_dir().map(Self::new)
     }
 
     #[must_use]

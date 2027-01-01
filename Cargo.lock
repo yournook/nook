@@ -787,6 +787,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "tokio",
+ "tracing",
  "vt100",
 ]
 
@@ -796,6 +797,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "jiff",
+ "nix",
  "nook-protocol",
  "nook-test-support",
  "rustix",

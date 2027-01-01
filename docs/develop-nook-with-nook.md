@@ -5,11 +5,7 @@ This page takes a change to this repository from an issue to a merged pull reque
 ## Before the first task
 
 1. Prepare [what every project needs](first-task.md#what-has-to-be-there). The agent here is Claude Code.
-2. Build `nook` from `main` and install it. Tasks do not replace this copy, because each one builds in its own worktree.
-
-   ```sh
-   cargo install --path crates/nook-cli --locked
-   ```
+2. [Install the last release of nook](install.md). Tasks do not replace this copy, because each one builds in its own worktree. What they build cannot reach your tasks either, see [below](#try-a-build).
 
 3. Install [cargo-nextest](https://nexte.st), which runs the tests of the gate `test`, in the version that `CARGO_NEXTEST_VERSION` names in [ci.yml](../.github/workflows/ci.yml). Without it, the gate fails and prints this command. If a task changes only the code of `nook-cli`, `nook-client`, or `nook-tui`, the gate skips the unit tests of `nook-core`, because such a change cannot affect them. CI always runs every test.
 
@@ -21,7 +17,7 @@ This page takes a change to this repository from an issue to a merged pull reque
 
 The [nook.toml](../nook.toml) also turns on [one automatic retry](resume.md#automatic-retries), the [removal of the build output](security-model.md#what-nook-protects) of tasks that nobody uses, and the [tasks from the label `nook`](terminal-ui/issues.md#tasks-from-a-label), whose [state nook writes into the issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue). A task needs about 10 GB while it builds, and 3 of them run at once. So require more free space than the default before a task starts: set `min_free_disk = "12GB"` in your own `~/.nook/nook.toml`.
 
-The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again. Do the same before you install another build from `main`. Between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date.
+The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again.
 
 ## Run a task
 
@@ -94,6 +90,27 @@ nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
    If the check "Mutants" failed, see [The mutation tests](#the-mutation-tests).
 
 4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. In that case, the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
+
+## Try a build
+
+Only the release workflow makes a release. Everything else is a build for developers, including what `cargo install` puts into `~/.cargo/bin`. Such a build says so, and names its commit:
+
+```console
+$ target/debug/nook --version
+nook 0.1.0 (build for developers, 97b85869aa1c)
+```
+
+It does not open your own `~/.nook` by itself, so that it changes neither the tasks nor the database of the nook that you work with. Give it a directory of its own:
+
+```sh
+export NOOK_DATA_DIR=/tmp/nook-dev
+target/debug/nook daemon start
+target/debug/nook daemon stop
+```
+
+- **The agents keep your logins,** which they would not with another `HOME`. With another `HOME`, you don't need the variable, because its `.nook` is another one. The tests and the scripts do that.
+- **The agents of this daemon get the variable too.** So don't set it to your `~/.nook` while you work on nook: that says that you mean it, and then every build that an agent starts opens your own tasks.
+- **Stop the daemon before you start another build in the same directory.** Between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date, and a build may not read the tasks of an earlier one. If it says so, delete the directory.
 
 ## The check from end to end
 

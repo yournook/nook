@@ -2,6 +2,8 @@
 
 When you push the tag of a version, [a workflow](../.github/workflows/release.yml) builds `nook`, tries the files, and puts them into a draft on GitHub. It publishes nothing: you check the draft and publish it yourself.
 
+Only this workflow marks what it builds as a release, with the environment variable `NOOK_RELEASE`. Any other build is one [for developers](develop-nook-with-nook.md#try-a-build), which does not open `~/.nook` by itself. So never set the variable anywhere else. The workflow checks that each program it has built is marked, and a test that only the workflow sets it.
+
 ## Prepare the version
 
 Do this in one pull request, and merge it.

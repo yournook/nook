@@ -72,6 +72,19 @@ nook checks two versions: the Git that the daemon found when it started, and the
 
 The macOS program is not notarized by Apple. That makes no difference if you install it with the script. If you download the archive in a browser instead, macOS refuses to open the program.
 
+## Keep the data somewhere else
+
+nook keeps everything in `~/.nook`. To use another directory, set `NOOK_DATA_DIR` to its absolute path, in the profile of your login shell, so that every `nook` finds the same one:
+
+```sh
+export NOOK_DATA_DIR="$HOME/work/nook"
+```
+
+- **Wherever these pages say `~/.nook`,** that directory is meant then, including for `nook.toml` and `ui.toml`. nook doesn't move what is in `~/.nook` already.
+- **Choose a short path.** The daemon has its socket there, and the path of a socket is limited to about 100 bytes.
+- **Each directory has a daemon of its own,** with its own projects and tasks. The agents that a daemon starts get the variable too, so the commands of nook that they run reach that daemon. A `nook.toml` can't set it.
+- **With `nook --host`,** the variable counts only on your machine. On the other one, its own environment decides.
+
 ## Remove it
 
 Stop the daemon and delete the program:

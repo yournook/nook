@@ -30,6 +30,8 @@ mod cli;
 mod conversation;
 #[path = "../daemon.rs"]
 mod daemon;
+#[path = "../data_dir.rs"]
+mod data_dir;
 #[path = "../decide.rs"]
 mod decide;
 #[path = "../details.rs"]

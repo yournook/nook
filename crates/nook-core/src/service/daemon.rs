@@ -29,7 +29,7 @@ use crate::service::peer::Peer;
 use crate::service::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::system::environment::Environment;
 use crate::system::lock::{ProjectLock, lock_error};
-use crate::system::paths::NookDir;
+use crate::system::paths::{DATA_DIR, NookDir};
 use crate::system::room::{LOOK_AGAIN, Machine, Told};
 use crate::system::start_time::StartTime;
 use crate::system::supervisor::{GRACE, Supervisor};
@@ -87,7 +87,7 @@ fn check_socket_path(path: &Path) -> Result<(), Error> {
     if len > SOCKET_PATH_LIMIT {
         return Err(Error::other(format!(
             "the socket path {} is {len} bytes long, but the limit is {SOCKET_PATH_LIMIT}; use a \
-             shorter home directory (set HOME to a shorter path)",
+             directory with a shorter path (set {DATA_DIR} to one)",
             path.display()
         )));
     }
@@ -158,6 +158,8 @@ impl Daemon {
         // What follows can take many seconds, in which an update can replace the program.
         let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
         let environment = Environment::from_login_shell(time).await?;
+        let is_named = std::env::var_os(DATA_DIR).is_some();
+        let environment = environment.with_data_in(nook.root(), is_named);
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         // With its stores, so that it does not read all the events again.
         let recovered = recover_within(scheduler.stores(), time).await?;

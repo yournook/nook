@@ -32,6 +32,8 @@ use sha2::{Digest as _, Sha256};
 
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What `nook --version` of this build says.
+const SAYS: &str = concat!("nook ", env!("NOOK_SAYS_VERSION"), "\n");
 const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
 const TARGETS: [&str; 4] = [
@@ -321,7 +323,7 @@ impl Machine {
         let error = stderr_of(&output);
         assert!(!output.status.success(), "{says}: {}", stdout_of(&output));
         assert!(error.contains(says), "{says}: {error}");
-        assert_eq!(self.version(), format!("nook {VERSION}\n"), "{says}");
+        assert_eq!(self.version(), SAYS, "{says}");
         assert_eq!(names_in(&self.path(".local/bin")), ["nook"], "{says}");
         assert_eq!(names_in(&self.path("tmp")), [""; 0], "{says}");
         assert!(fs::read(self.kept()).ok() == kept, "{says}");
@@ -397,7 +399,7 @@ fn without_a_newer_release_an_update_changes_nothing() {
 
         let up_to_date = format!("nook {VERSION} is up to date. The newest release is {newest}.\n");
         assert_eq!(said, up_to_date);
-        assert_eq!(machine.version(), format!("nook {VERSION}\n"));
+        assert_eq!(machine.version(), SAYS);
         assert!(!machine.kept().exists());
     }
 }
@@ -481,7 +483,7 @@ fn neither_a_task_nor_an_address_without_encryption_updates_nook() {
         let output = output.expect("nook should run");
         assert!(!output.status.success(), "{says}");
         assert!(stderr_of(&output).contains(says), "{}", stderr_of(&output));
-        assert_eq!(machine.version(), format!("nook {VERSION}\n"));
+        assert_eq!(machine.version(), SAYS);
     }
 }
 
@@ -703,7 +705,7 @@ fn going_back_works_once() {
     // The one that was replaced is kept, but it is not an earlier one.
     let kept = machine.command(machine.kept()).arg("--version").output();
     let kept = succeeded(&kept.expect("nook should run"));
-    assert_eq!(kept, format!("nook {VERSION}\n"));
+    assert_eq!(kept, SAYS);
     machine.place_nook(&machine.installed());
     machine.assert_refused("rollback", "there is no earlier version");
 }

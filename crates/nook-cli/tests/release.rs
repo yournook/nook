@@ -18,6 +18,8 @@ const TRY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/try-releas
 const INSTALL_PAGE: &str = include_str!("../../../docs/install.md");
 const CARGO_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What `nook --version` of this build says.
+const SAYS: &str = concat!("nook ", env!("NOOK_SAYS_VERSION"), "\n");
 const LICENSES: &str = "The licenses of the libraries\n";
 
 const TARGETS: [&str; 4] = [
@@ -206,11 +208,31 @@ fn the_nook_of_this_build_is_installed_and_prints_its_version() {
 
     let said = succeeded(&script.expect("the script should run"));
     let nook = machine.installed();
-    let installed = format!("Installed nook {VERSION} as {}\n", nook.display());
+    let installed = format!("Installed {} as {}\n", SAYS.trim_end(), nook.display());
     assert!(said.contains(&installed), "{said}");
     let nook = machine.home.command(nook).arg("--version").output();
     let nook = nook.expect("nook should run");
-    assert_eq!(succeeded(&nook), format!("nook {VERSION}\n"));
+    assert_eq!(succeeded(&nook), SAYS);
+}
+
+#[test]
+fn only_a_nook_of_this_version_that_is_a_release_passes_the_check_of_the_workflow() {
+    let machine = Machine::without_files();
+    let says = |version: &str| {
+        write_executable(
+            &machine.path("program"),
+            &format!("#!/bin/sh\necho 'nook {version}'\n"),
+        );
+        machine.release(&["check", "./program"])
+    };
+    succeeded(&says(VERSION));
+    let developers = format!("{VERSION} (build for developers, c0ffee)");
+    for version in ["99.0.0", &developers] {
+        let output = says(version);
+        assert!(!output.status.success(), "{version}");
+        let error = stderr_of(&output);
+        assert!(error.contains(&format!("not nook {VERSION}")), "{error}");
+    }
 }
 
 #[test]

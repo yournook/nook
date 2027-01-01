@@ -116,8 +116,8 @@ actions! {
     Right "right" ["l", "right"], SIDES, "to the right";
     First "first" ["g", "home"], EVERYWHERE, "to the first, or to the start";
     Last "last" ["G", "end"], EVERYWHERE, "to the last, or to the end";
-    HalfDown "half_down" ["ctrl+d"], LONG, "3 cards or half of the height down";
-    HalfUp "half_up" ["ctrl+u"], LONG, "3 cards or half of the height up";
+    HalfDown "half_down" ["ctrl+d"], LONG, "3 tasks or half of the height down";
+    HalfUp "half_up" ["ctrl+u"], LONG, "3 tasks or half of the height up";
     NextNeeding "next_needing" ["tab"], &[Board, Details], "the next task that needs you";
     PreviousNeeding "previous_needing" ["shift+tab"], &[Board, Details], "the one before";
     Projects "projects" ["ctrl+p"], LISTS, "go to the list of projects, or back";
@@ -128,7 +128,7 @@ actions! {
     Usage "usage" ["u"], LISTS, "the usage of your plan";
     WaitingIssues "waiting_issues" ["A"], &[Board], "the issues that wait for you";
     ReadIssues "read_issues" ["S"], &[Board], "read the issues now";
-    Find "find" ["/"], SEARCH, "find";
+    Find "find" ["/", "ctrl+f"], SEARCH, "find";
     // Before `new`, which has the same key: this one counts only during a search.
     NextMatch "next_match" ["n"], SEARCH, "the next match, during a search";
     PreviousMatch "previous_match" ["N"], SEARCH, "the previous match, during a search";
@@ -138,6 +138,7 @@ actions! {
     // After `talk`, which they need for their defaults.
     TalkToTask "talk_to_task" ["i t"], &[Board], "talk to the agent of the task";
     TalkToProject "talk_to_project" ["i p"], &[Board], "talk to the lead of the project";
+    TalkToGroup "talk_to_group" ["i g"], &[Board], "talk to the lead of the group";
     Asked "asked" ["o"], TASK, "what the task was asked";
     Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
     IssueFromNote "issue_from_note" ["I"], TASK, "open an issue from the note";
@@ -195,7 +196,10 @@ impl KeyAction {
 
     /// The default is a key after each of [`KeyAction::Talk`], whichever that has.
     fn follows_talk(self) -> bool {
-        matches!(self, Self::TalkToTask | Self::TalkToProject)
+        matches!(
+            self,
+            Self::TalkToTask | Self::TalkToProject | Self::TalkToGroup
+        )
     }
 
     fn defaults(self, talk: &[Sequence]) -> Vec<Sequence> {

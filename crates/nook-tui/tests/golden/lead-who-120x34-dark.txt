@@ -31,7 +31,7 @@
                      │
                      │
   + Add a project    │
- Talk to  t Task 18   p Lead of app   esc Cancel
+ Talk to  t Task 18   p Lead of app   g Lead of shop   esc Cancel
 --- looks
 pqqqqphhhhhphhphprzrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .....................n..................................................................................................
@@ -66,7 +66,7 @@ irrrrrtmmtrccrrllrrrrn...................n.fff.fffff.fffff.n.n.wwwww.wwwwww.wwww
 .....................n..................................................................................................
 .....................n..................................................................................................
 ..f.fff.f.fffffff....n..................................................................................................
-phhhhphhprzrrrrrrrrrprzrrrrrrrrrrrrrprzzzrrrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+phhhhphhprzrrrrrrrrrprzrrrrrrrrrrrrrprzrrrrrrrrrrrrrrprzzzrrrrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppp
 
 a blue
 b blue bold

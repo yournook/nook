@@ -1,3 +1,5 @@
+use nook_protocol::project::group::GroupName;
+
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -6,7 +8,7 @@ use crate::app::App;
 use crate::form_view::{VALUE_AT, WIDTH, centered, field, find_row, finder, foot, put_error};
 use crate::issues_view::around;
 use crate::parts::{Button, out_of_view, scrolled};
-use crate::project_form::{Change, PATH_HINT, ProjectForm};
+use crate::project_form::{Change, PATH_HINT, ProjectForm, quoted};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area as _, Does, Ui};
@@ -121,6 +123,13 @@ fn wrapped(said: &str, room: usize, style: Style) -> impl Iterator<Item = (Line,
     rows.map(move |row| (Line::Text(row), style))
 }
 
+fn group_ends(group: &GroupName) -> String {
+    format!(
+        "The group {} has no other project and is gone then. A conversation with its lead ends.",
+        quoted(group)
+    )
+}
+
 fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
@@ -162,6 +171,9 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         let kept = "The repository, its branches, its worktrees, nook.toml, and the tasks stay as \
                     they are. A conversation with its lead ends.";
         lines.extend(wrapped(kept, text));
+        if let Some(group) = form.ends_group() {
+            lines.extend(wrapped(&group_ends(group), text));
+        }
         let again = "Add it again with n, and its tasks are back.";
         lines.push((Line::Text(again.to_owned()), dim));
         About {
@@ -188,6 +200,7 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
                      stay as they are. They are in no group then.";
         lines.push((Line::Text(String::new()), text));
         lines.extend(wrapped(stays, text));
+        lines.extend(wrapped("A conversation with its lead ends.", text));
         About {
             title: format!("Remove the group {name}"),
             hue: Hue::Red,
@@ -202,7 +215,10 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
         lines.extend((0..listed).map(|at| (Line::Choice(at), text)));
         let note = "A project is in one group at most. Its board shows the tasks of its \
                     projects together.";
-        lines.extend(wrapped(note, text));
+        let note = form
+            .ends_group()
+            .map_or_else(|| note.to_owned(), group_ends);
+        lines.extend(wrapped(&note, text));
         About {
             title: format!("Project {name}"),
             hue: Hue::Blue,

@@ -83,6 +83,9 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     fixture.release("checked");
     fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
+    // So `i` below is not taken for the rest of what is typed to the agent when that ends.
+    terminal.send(b"\x07");
+    terminal.wait_for_text(LONG, "f End talk, run gates");
     fixture.release("end");
     terminal.wait_for_text(LONG, "✓ Ready  Every check passed");
 

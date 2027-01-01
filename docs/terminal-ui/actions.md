@@ -37,7 +37,13 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
   - The task is being pushed. Try again when that is over.
   - nook can't tell whether the worktree is still there, for example because its disk isn't connected. The message names the path that can't be read.
   - While the teardown runs, somebody makes a commit in a submodule that may be nowhere else. The teardown has run by then, and the message [says what to do](../security-model.md#what-nook-protects).
-- After an action in the details, they stay open and show the new state. Only dropping the task, or a merge that closed it, takes you back to the board. On the board, the next task that needs you is chosen once this one doesn't need you anymore. If you approved a task that can get a pull request, it stays chosen, so that you see its pull request, or why there is none. After `n`, the new task is chosen.
+- **After an action in the details, you are back on the board,** and the next task that needs you is chosen, so `enter` opens it. The last row says what was done. It names a key for the task only while that task is chosen.
+  - The details stay open if the daemon refuses, and after `C`, `E`, `I`, and the `s` that keeps nook from resuming a task, because the task doesn't go on then.
+  - If no other task needs you, the same one stays chosen.
+  - If you closed the dialog before the daemon answered, nothing closes once you have pressed another key or clicked somewhere, or while [the conversation](talking.md) with the agent is open. The last row still says what was done.
+  - If you opened the details from [the closed tasks](closed-tasks.md), you are back in that list, or on the board if the task is open again.
+- **After an action on the board,** the next task that needs you is chosen once this one doesn't need you anymore. If you approved a task that can get a pull request, it stays chosen, so that you see its pull request, or why there is none.
+- After `n`, the new task is chosen.
 
 | Key in a dialog | What it does |
 |---|---|

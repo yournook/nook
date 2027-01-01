@@ -122,8 +122,15 @@ pub(crate) struct Form {
     pub(crate) shown: Option<u64>,
     pub(crate) error: Option<String>,
     pub(crate) sending: bool,
-    /// Among those that need the user, when they confirmed.
-    place: usize,
+    place: Place,
+}
+
+/// Where the user was when they confirmed.
+#[derive(Debug, Clone, Copy, Default)]
+struct Place {
+    in_details: bool,
+    /// Of the task among those that need the user.
+    among: usize,
 }
 
 impl Form {
@@ -162,7 +169,7 @@ impl Form {
             shown: None,
             error: None,
             sending: false,
-            place: 0,
+            place: Place::default(),
         };
         form.fill(first);
         if !typed.is_empty() {

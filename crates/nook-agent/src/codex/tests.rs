@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use super::Codex;
-use crate::{Adapter as _, Sandbox};
+use crate::{Adapter as _, Arg, Conversation, LeadContext, Sandbox};
 
 #[test]
 fn the_template_names_the_permissions_that_the_sandbox_needs() {
@@ -29,4 +31,24 @@ fn the_template_opens_what_it_is_given_except_this_machine() {
     assert_eq!(agent["sandbox_hosts"], vec!["a.io"].into());
     assert_eq!(agent["sandbox_write"], vec!["~/a"].into());
     assert!(agent.get("sandbox_localhost").is_none());
+}
+
+#[test]
+fn a_lead_may_write_in_each_directory_that_it_works_in() {
+    let args = ["--sandbox", "workspace-write"].map(str::to_owned);
+    let start = Codex.lead(&LeadContext {
+        args: &args,
+        dir: Path::new("/group"),
+        files: Path::new("/files"),
+        conversation: Conversation::New("1"),
+        also: &["/app".to_owned(), "/api".to_owned()],
+        about: None,
+        asks_before: &[],
+    });
+
+    let start = start.unwrap();
+    let nook = ["--add-dir", "/app", "--add-dir", "/api"].map(|arg| Arg::Nook(arg.to_owned()));
+    assert_eq!(start.args[..4], nook);
+    assert_eq!(start.args[4..], args.map(Arg::User));
+    assert!(!start.asks);
 }

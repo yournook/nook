@@ -290,13 +290,7 @@ impl App {
                 let said = "Without a project, there is no lead. <add_project> adds a project.";
                 self.bottom = Bottom::Message(fill(&self.keys(), said));
             }
-            KeyAction::Talk => match self.spaces.shown_entry() {
-                Entry::Project(project) => self.open_lead(project),
-                Entry::Group(_) => {
-                    let said = "A group has no lead. Choose one of its projects.";
-                    self.bottom = Bottom::Message(said.to_owned());
-                }
-            },
+            KeyAction::Talk => self.open_lead(self.spaces.shown_entry()),
             KeyAction::AddProject => {
                 let machine = self.spaces.shown().project.machine;
                 self.open_project_form(Change::Add(machine));

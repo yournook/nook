@@ -1,6 +1,7 @@
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
+use nook_protocol::lead::LeadOf;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{NookDir, is_there};
@@ -8,6 +9,7 @@ use crate::Error;
 use crate::records::task::TaskId;
 use crate::repository::branch;
 use crate::repository::project::ProjectName;
+use crate::repository::project::group::GroupId;
 use crate::system::error::describe;
 use crate::system::paths;
 
@@ -41,9 +43,14 @@ fn paths_follow_the_layout() {
     let on_build = nook.last_project_on("ssh://build/");
     assert_eq!(on_build, Path::new("/n/last-project@ssh:__build_"));
     assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
-    assert_eq!(nook.lead(&project), Path::new("/n/leads/app"));
-    let record = nook.lead_record(&project);
+    let of = LeadOf::Project(project.clone());
+    assert_eq!(nook.lead(&of), Path::new("/n/leads/app"));
+    let record = nook.lead_record(&of);
     assert_eq!(record, Path::new("/n/leads/app/lead.json"));
+    let group: GroupId = "app".parse().unwrap();
+    assert_eq!(nook.group_dir(&group), Path::new("/n/groups/app"));
+    let of = LeadOf::Group(group);
+    assert_eq!(nook.lead(&of), Path::new("/n/group-leads/app"));
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let branch = branch::parse(repo.path(), "feature/login").unwrap();

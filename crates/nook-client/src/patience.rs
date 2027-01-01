@@ -79,6 +79,10 @@ impl Patience {
             | Request::ProposeProject { .. }
             | Request::AddProject { .. }
             | Request::RemoveProject { .. }
+            // The lead of a group that is gone ends first.
+            | Request::ArrangeProject { .. }
+            | Request::AddGroup { .. }
+            | Request::RemoveGroup { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
             | Request::StartLead { .. }
@@ -99,10 +103,7 @@ impl Patience {
             | Request::ListProjects { .. }
             | Request::FindProject { .. }
             | Request::RenameProject { .. }
-            | Request::ArrangeProject { .. }
-            | Request::AddGroup { .. }
             | Request::RenameGroup { .. }
-            | Request::RemoveGroup { .. }
             | Request::ListAgents { .. }
             | Request::ListAccounts
             | Request::UseAccount(_)

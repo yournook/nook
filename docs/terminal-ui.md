@@ -41,7 +41,7 @@ Each feature has its own page:
 - [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and run the gates on your commits
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
-- [Talking with the lead](terminal-ui/lead.md): an agent in the project that belongs to no task, and its keys
+- [Talking with the lead](terminal-ui/lead.md): an agent in a project or a group that belongs to no task, and its keys
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that keep running after the setup, the agent, or a gate has ended
@@ -99,7 +99,7 @@ The fields for finding and for a command have one line. So do the note of an app
 
 ## Finding
 
-`/` ignores the difference between upper and lower case, between full and half width (`ガ` and `ｶﾞ`), and between an accent that is part of the letter and one that is a code point of its own.
+`/`, or `ctrl+f`, finds something on the board, in the details, and in the closed tasks. It ignores the difference between upper and lower case, between full and half width (`ガ` and `ｶﾞ`), and between an accent that is part of the letter and one that is a code point of its own.
 
 ## Keys outside a text field
 

@@ -45,7 +45,7 @@ j click: board docs; chosen None; projects have keys: false
   wheel: board app
 k click: project form true; asks for ["Repositories"]
   wheel: board app
-l click: bottom Message("A group has no lead. Choose one of its projects.")
+l click: asks for ["Lead"]
   wheel: 
 m click: project form true; asks for ["Repositories"]
   wheel: 

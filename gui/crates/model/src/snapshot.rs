@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use nook_protocol::account::AccountList;
 use nook_protocol::board::{Board, Group};
+use nook_protocol::lead::LeadOf;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{GroupId, ProjectGroup};
 use nook_protocol::stop::Stop;
@@ -52,6 +53,13 @@ impl ProjectKey {
             task,
         }
     }
+}
+
+/// A lead on one machine.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LeadKey {
+    pub machine: MachineId,
+    pub of: LeadOf,
 }
 
 /// The numbers of tasks begin again in each project.

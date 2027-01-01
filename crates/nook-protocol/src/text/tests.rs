@@ -2,7 +2,7 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::sample::select;
 
-use super::{lines, one_line};
+use super::{lines, one_line, shell_word};
 
 #[test]
 fn text_cannot_control_the_terminal() {
@@ -17,6 +17,17 @@ fn other_text_stays_as_it_is() {
         one_line("変更 e\u{301} 👩\u{200d}💻"),
         "変更 e\u{301} 👩\u{200d}💻"
     );
+}
+
+#[test]
+fn a_word_for_a_shell_does_nothing_but_be_one() {
+    for (text, expected) in [
+        ("shop", "'shop'"),
+        ("$(id) `id` \"a\" \\", "'$(id) `id` \"a\" \\'"),
+        ("Mika's; id", r"'Mika'\''s; id'"),
+    ] {
+        assert_eq!(shell_word(text), expected);
+    }
 }
 
 /// The characters with the property `Bidi_Control` of Unicode.

@@ -2,7 +2,8 @@ use std::fs;
 
 use nook_test_support::TempHome;
 
-use super::{GroupKey, GroupName, ToGroup, add, arrange, remove, rename};
+use super::{GroupKey, GroupName, ProjectGroup, ToGroup, add, arrange, remove, rename};
+use crate::Error;
 use crate::repository::project::{ProjectName, Registry, unregister};
 use crate::system::paths;
 use crate::system::paths::NookDir;
@@ -36,14 +37,14 @@ impl Fixture {
 
     fn add(&self, group: &str, projects: &[&str]) -> Result<Vec<String>, String> {
         let projects: Vec<_> = projects.iter().map(|it| project(it)).collect();
-        let added = add(&self.nook, name(group), &projects);
+        let added = add(&self.nook, name(group), &projects, &mut |_| Ok(()));
         let (added, gone) = added.map_err(|error| error.to_string())?;
         assert_eq!(added.name, name(group));
         Ok(gone.iter().map(ToString::to_string).collect())
     }
 
     fn arrange(&self, it: &str, to: ToGroup) -> Result<Option<String>, String> {
-        let gone = arrange(&self.nook, &project(it), None, Some(to));
+        let gone = arrange(&self.nook, &project(it), None, Some(to), &mut |_| Ok(()));
         let gone = gone.map_err(|error| error.to_string())?;
         Ok(gone.map(|name| name.to_string()))
     }
@@ -119,10 +120,10 @@ fn a_removed_project_leaves_its_group_and_comes_back_without_it() {
     let it = Fixture::new();
     it.add("shop", &["app", "api"]).unwrap();
 
-    let (_, gone) = unregister(&it.nook, &project("app")).unwrap();
+    let (_, gone) = unregister(&it.nook, &project("app"), &mut |_| Ok(())).unwrap();
     assert_eq!(gone, None);
     assert_eq!(it.groups(), ["shop: api"]);
-    let (_, gone) = unregister(&it.nook, &project("api")).unwrap();
+    let (_, gone) = unregister(&it.nook, &project("api"), &mut |_| Ok(())).unwrap();
 
     assert_eq!(gone, Some(name("shop")));
     assert!(!it.text().contains("group"), "{}", it.text());
@@ -134,12 +135,12 @@ fn removing_a_group_keeps_its_projects_and_the_other_groups() {
     it.add("shop", &["app", "api"]).unwrap();
     it.add("site", &["web"]).unwrap();
 
-    let removed = remove(&it.nook, &called("shop")).unwrap();
+    let removed = remove(&it.nook, &called("shop"), &mut |_| Ok(())).unwrap();
 
     assert_eq!(removed.projects, [project("app"), project("api")]);
     assert_eq!(it.groups(), ["site: web"]);
     assert_eq!(it.projects(), 4);
-    let again = remove(&it.nook, &GroupKey::Id(removed.id)).unwrap_err();
+    let again = remove(&it.nook, &GroupKey::Id(removed.id), &mut |_| Ok(())).unwrap_err();
     assert_eq!(again.to_string(), "this group was removed meanwhile");
 }
 
@@ -166,8 +167,15 @@ fn the_name_and_the_group_of_a_project_change_in_one_step() {
         let registry = Registry::load(&it.nook).unwrap();
         registry.find_by_name(&project("api")).unwrap().display_name
     };
-    let change =
-        |name: &str, to| arrange(&it.nook, &project("api"), Some(name.parse().unwrap()), to);
+    let change = |name: &str, to| {
+        arrange(
+            &it.nook,
+            &project("api"),
+            Some(name.parse().unwrap()),
+            to,
+            &mut |_| Ok(()),
+        )
+    };
 
     let taken = change("API", Some(ToGroup::New(name("shop")))).unwrap_err();
     assert_eq!(taken.to_string(), "there is a group \"shop\" already");
@@ -182,7 +190,7 @@ fn the_name_and_the_group_of_a_project_change_in_one_step() {
         .unwrap();
     assert_eq!(shown().as_str(), "Api");
     assert_eq!(it.groups(), ["shop: app api"]);
-    assert!(arrange(&it.nook, &project("ghost"), None, None).is_err());
+    assert!(arrange(&it.nook, &project("ghost"), None, None, &mut |_| Ok(())).is_err());
 }
 
 #[test]
@@ -230,4 +238,35 @@ fn what_nook_does_not_know_of_a_group_stays_and_a_group_without_a_project_is_not
     // The new one has a random ID, which can have `g2` in it.
     assert!(!it.text().contains("[groups.g2]"), "{}", it.text());
     assert_eq!(it.groups(), ["Shop: app", "old: api"]);
+}
+
+#[test]
+fn nothing_changes_if_a_group_may_not_go() {
+    let it = Fixture::new();
+    it.add("shop", &["app"]).unwrap();
+    it.add("site", &["web", "docs"]).unwrap();
+    let before = it.text();
+    let refuse = |group: &ProjectGroup| Err(Error::other(format!("{} stays", group.name)));
+    let (app, shop) = (project("app"), called("shop"));
+    let to_site = || Some(ToGroup::Existing(called("site")));
+
+    let refused = [
+        remove(&it.nook, &shop, &mut { refuse }).map(drop),
+        arrange(&it.nook, &app, None, to_site(), &mut { refuse }).map(drop),
+        add(
+            &it.nook,
+            name("new"),
+            &[app.clone(), project("web")],
+            &mut { refuse },
+        )
+        .map(drop),
+        unregister(&it.nook, &app, &mut { refuse }).map(drop),
+    ];
+
+    for refused in refused {
+        assert_eq!(refused.unwrap_err().to_string(), "shop stays");
+    }
+    assert_eq!(it.text(), before);
+    // Nobody is asked about one that keeps a project.
+    unregister(&it.nook, &project("web"), &mut { refuse }).unwrap();
 }

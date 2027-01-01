@@ -285,6 +285,25 @@ fn the_file_wins_over_a_default_and_says_what_has_no_key_then() {
     assert_eq!(changed(file), ["approve = \"r\"", "reject = []"]);
 }
 
+/// Who used `ctrl+f` before `find` had it keeps it.
+#[test]
+fn a_line_takes_one_key_of_find_and_it_keeps_the_other() {
+    for (lines, its_keys) in [
+        ("usage = \"ctrl+f\"", "/"),
+        ("half_down = \"ctrl+f\"", "/"),
+        ("usage = \"ctrl+f u\"", "/"),
+        ("usage = \"/\"", "ctrl+f"),
+    ] {
+        let file = format!("[keys.board]\n{lines}\n");
+        assert_eq!(problems(&file), [""; 0], "{lines}");
+        let used = of(&keys(&file), Window::Board, KeyAction::Find);
+        assert_eq!(used, [its_keys], "{lines}");
+    }
+    let file = "[keys.board]\nusage = \"/\"\nhalf_down = \"ctrl+f\"\n";
+    let lost = "keys.board.usage: it has / now, so keys.board.find has no key";
+    assert_eq!(problems(file), [format!("2: {lost}")]);
+}
+
 /// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
 #[test]
 fn a_key_is_not_an_action_and_the_beginning_of_two_in_one_window() {
@@ -355,30 +374,37 @@ fn a_beginning_takes_the_default_of_another_action_and_that_is_said() {
 /// `docs/terminal-ui/keys.md#who-to-talk-to`
 #[test]
 fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
-    let of_both = |file: &str| {
+    let of_each = |file: &str| {
         let used = keys(file);
-        [KeyAction::TalkToTask, KeyAction::TalkToProject]
-            .map(|action| of(&used, Window::Board, action).join(", "))
+        [
+            KeyAction::TalkToTask,
+            KeyAction::TalkToProject,
+            KeyAction::TalkToGroup,
+        ]
+        .map(|action| of(&used, Window::Board, action).join(", "))
     };
-    assert_eq!(of_both(""), ["i t", "i p"]);
+    assert_eq!(of_each(""), ["i t", "i p", "i g"]);
     for (lines, expected) in [
-        ("talk = \"w\"", ["w t", "w p"]),
-        ("talk = [\"i\", \"w\"]", ["i t, w t", "i p, w p"]),
-        ("talk = []", ["", ""]),
+        ("talk = \"w\"", ["w t", "w p", "w g"]),
+        (
+            "talk = [\"i\", \"w\"]",
+            ["i t, w t", "i p, w p", "i g, w g"],
+        ),
+        ("talk = []", ["", "", ""]),
         (
             "talk_to_task = \"i r\"\ntalk_to_project = \"L\"",
-            ["i r", "L"],
+            ["i r", "L", "i g"],
         ),
         // On the board, `talk` only waits, so that others can follow it too.
-        ("waiting_issues = \"i w\"", ["i t", "i p"]),
+        ("waiting_issues = \"i w\"", ["i t", "i p", "i g"]),
     ] {
         let file = format!("[keys.board]\n{lines}\n");
         assert_eq!(problems(&file), [""; 0], "{lines}");
-        assert_eq!(of_both(&file), expected, "{lines}");
+        assert_eq!(of_each(&file), expected, "{lines}");
     }
     let file = "[keys.details]\ntalk = \"w x\"\n";
     assert_eq!(problems(file), [""; 0]);
-    assert_eq!(of_both(file), ["i t", "i p"]);
+    assert_eq!(of_each(file), ["i t", "i p", "i g"]);
 
     let file = "[keys.board]\ntalk = \"w x\"\n";
     let why = "it needs a single key here, because on the board another one follows it";
@@ -392,17 +418,17 @@ fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
         problems(file),
         [format!("2: keys.board.talk_to_project: {lost}")]
     );
-    // In other windows, `talk` does something by itself, so it cannot keep `i`. The two can.
+    // In other windows, `talk` does something by itself, so it cannot keep `i`. Those after it can.
     let file = "[keys.board]\napprove = \"i a\"\n";
     let lost = "it has i a now, so keys.board.talk has no key";
     assert_eq!(problems(file), [format!("2: keys.board.approve: {lost}")]);
-    assert_eq!(of_both(file), ["i t", "i p"]);
+    assert_eq!(of_each(file), ["i t", "i p", "i g"]);
     let file = "[keys.board]\napprove = \"i\"\n";
-    let lost = ["talk", "talk_to_project", "talk_to_task"].map(|name| {
+    let lost = ["talk", "talk_to_group", "talk_to_project", "talk_to_task"].map(|name| {
         format!("2: keys.board.approve: it has i now, so keys.board.{name} has no key")
     });
     assert_eq!(problems(file), lost);
-    assert_eq!(of_both(file), ["", ""]);
+    assert_eq!(of_each(file), ["", "", ""]);
     let file = "[keys.board]\ntalk = \"w\"\ntalk_to_task = \"w\"\n";
     let why = "w is the key of keys.board.talk in line 2";
     assert_eq!(

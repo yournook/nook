@@ -109,7 +109,7 @@ impl TaskWindow {
         let reason = self.reason.and_then(|at| self.reasons().get(at));
         let about = reason.map(|reason| About {
             title: reason.title.clone(),
-            says: reason.says.clone().or_else(|| reason.about.clone()),
+            says: self.says(reason, cx).or_else(|| reason.about.clone()),
             is_bad,
         });
         let next = self.next_unseen(cx).filter(|at| Some(*at) != self.reason);
@@ -193,7 +193,8 @@ impl TaskWindow {
                                             .truncate(),
                                     )
                                     .children(
-                                        reason.says.clone().map(|says| line(says, 13., theme.body)),
+                                        self.says(reason, cx)
+                                            .map(|says| line(says, 13., theme.body)),
                                     ),
                             )
                             .children(about),

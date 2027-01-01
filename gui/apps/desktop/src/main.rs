@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use gpui::MenuItem;
 use nook_app::home::home;
 use nook_app::nook::Nook;
+use nook_app::screens::quit::quit;
 use nook_app::{devices, keys, menu_bar, notices, set_up, window};
 
 fn main() -> ExitCode {
@@ -21,7 +22,7 @@ fn main() -> ExitCode {
         devices::start(&home, cx);
         keys::set_menus(cx);
         cx.set_dock_menu(vec![MenuItem::action("New Task", keys::NewTask)]);
-        cx.on_action(|_: &keys::Quit, cx| cx.quit());
+        cx.on_action(|_: &keys::Quit, cx| quit(cx));
         cx.on_action(|_: &keys::Hide, cx| cx.hide());
         cx.on_action(|_: &keys::HideOthers, cx| cx.hide_other_apps());
         // For the Dock and the menus, if there is no window that hears of it.

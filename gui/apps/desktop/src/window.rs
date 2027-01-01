@@ -6,6 +6,7 @@ use gpui::{
     WindowOptions, point, px, size,
 };
 
+use crate::screens::quit::{quit, would_lose_text};
 use crate::shell::Shell;
 use crate::{mac, menu_bar, shell};
 
@@ -69,7 +70,12 @@ pub fn close(window: &mut Window, cx: &mut App) {
 /// in it.
 pub(crate) fn leave(window: &mut Window, cx: &mut App) -> bool {
     if !menu_bar::keeps(cx) {
-        return true;
+        // The app ends with it.
+        let ends = !would_lose_text(cx);
+        if !ends {
+            quit(cx);
+        }
+        return ends;
     }
     shell::with(window, cx, Shell::leave_screen);
     mac::hide(window, cx);

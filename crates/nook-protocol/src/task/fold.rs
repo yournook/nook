@@ -141,6 +141,7 @@ impl Task {
             account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
+            tried: None,
             limit_wait: LimitWait::default(),
             start_failed: None,
             activity: None,
@@ -310,6 +311,7 @@ impl Task {
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
         self.leave_check();
         self.keep_before_resume(change);
+        self.keep_what_is_tried(change);
         self.end_closing(change);
         self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());

@@ -19,6 +19,7 @@ use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
 use crate::screens::menu::Menu;
+use crate::screens::task::TaskWindow;
 use crate::screens::{self, decide};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
@@ -245,6 +246,12 @@ pub fn with(
 }
 
 impl Shell {
+    /// `None` without a window.
+    #[must_use]
+    pub fn current(cx: &App) -> Option<Entity<Self>> {
+        cx.try_global::<TheShell>()?.0.upgrade()
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         appearance::follow(window.appearance(), cx);
         window.on_window_should_close(cx, crate::window::leave);
@@ -578,6 +585,15 @@ impl Shell {
             window.focus(&keys, cx);
         }
         cx.notify();
+    }
+
+    /// Whether the person wrote something in what is open that would be lost.
+    pub(crate) fn has_text(&self, cx: &App) -> bool {
+        self.layers.iter().any(|layer| {
+            let task = layer.view.clone().downcast::<TaskWindow>();
+            layer.has_text.as_ref().is_some_and(|it| it(cx))
+                || task.is_ok_and(|task| task.read(cx).is_writing_note(cx))
+        })
     }
 
     /// Before the window goes away: what the person only read ends, such as a conversation, and what

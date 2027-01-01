@@ -29,6 +29,7 @@ pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
 pub use progress::{Progress, Sign};
 pub use stopped_by::StoppedBy;
+pub use tried::Tried;
 
 pub mod event;
 pub mod fold;
@@ -37,6 +38,7 @@ mod needs;
 mod possible;
 mod progress;
 mod stopped_by;
+mod tried;
 
 /// Sequential per project, starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -366,6 +368,10 @@ pub struct Task {
     pub stopped_at_limit: Option<LimitStop>,
     #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
     pub retries: AutoRetries,
+    /// Since the last run began, if there was something that it could help with.
+    /// [`Task::did_not_help`] says whether it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<Tried>,
     /// [`Task::next_start`] says when nook resumes it by itself.
     #[serde(default, skip_serializing_if = "LimitWait::is_empty")]
     pub limit_wait: LimitWait,
@@ -569,6 +575,7 @@ pub mod samples {
             account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
+            tried: None,
             limit_wait: LimitWait::default(),
             start_failed: None,
             activity: None,

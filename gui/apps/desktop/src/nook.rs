@@ -319,6 +319,14 @@ impl Nook {
             })
     }
 
+    /// The same about any task.
+    #[must_use]
+    pub fn has_unsent(&self) -> bool {
+        let with_notes = self.notes.keys().map(|(task, _)| task);
+        let mut tasks = self.drafts.keys().chain(with_notes);
+        tasks.any(|task| self.has_written(task))
+    }
+
     /// Whether the [draft](Self::draft) was begun in a run before `now`.
     #[must_use]
     pub fn is_draft_old(&self, task: &TaskKey, now: &Attempt) -> bool {

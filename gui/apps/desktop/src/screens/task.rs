@@ -222,6 +222,20 @@ pub struct TaskWindow {
 }
 
 impl TaskWindow {
+    /// More about the `reason`, as of now.
+    fn says(&self, reason: &Reason, cx: &App) -> Option<String> {
+        match self.task(cx) {
+            Some(task) => reason.says_now(task, Nook::read(cx).now()),
+            None => reason.says.clone(),
+        }
+    }
+
+    /// On a line of the diff.
+    #[must_use]
+    pub fn is_writing_note(&self, cx: &App) -> bool {
+        self.viewer.read(cx).is_writing(cx)
+    }
+
     fn new(key: TaskKey, names_project: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let viewer = cx.new(|cx| Viewer::new(key.clone(), window, cx));
         let draft = Nook::read(cx).draft(&key).to_owned();

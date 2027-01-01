@@ -9,6 +9,7 @@ use std::time::Duration;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
+use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::features;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
@@ -69,6 +70,8 @@ pub struct State {
     news: u64,
     pub decided: Vec<(ProjectName, TaskId)>,
     followers: Vec<(ProjectName, UnixStream)>,
+    /// Those who follow which projects and groups there are.
+    watchers: Vec<UnixStream>,
 }
 
 #[derive(Clone)]
@@ -179,6 +182,7 @@ impl Fake {
             news: 0,
             decided: Vec::new(),
             followers: Vec::new(),
+            watchers: Vec::new(),
         })))
     }
 
@@ -203,6 +207,34 @@ impl Fake {
             let of = |news: &&Response| matches!(news, Response::Followed { project: of, .. } if of == project);
             send(follower, news.iter().find(of).unwrap());
         }
+    }
+
+    /// Changes the groups, and tells those who follow them.
+    pub fn regroup(&self, groups: Vec<ProjectGroup>) {
+        self.state().groups = groups;
+        let news = self.projects();
+        for watcher in &mut self.state().watchers {
+            send(watcher, &news);
+        }
+    }
+
+    fn projects(&self) -> Response {
+        let project = r#"{"name":"app","display_name":"app","git_dir":"/app/.git"}"#;
+        Response::Projects(ProjectList {
+            projects: vec![
+                ListedProject {
+                    project: serde_json::from_str(project).unwrap(),
+                    label: "App".into(),
+                },
+                ListedProject {
+                    project: serde_json::from_str(&project.replace("app", "web")).unwrap(),
+                    label: "Web".into(),
+                },
+            ],
+            groups: self.state().groups.clone(),
+            place: Place::Elsewhere,
+            home: None,
+        })
     }
 
     fn tasks(&self, project: &ProjectName) -> Response {
@@ -270,24 +302,6 @@ impl Fake {
                 protocol,
                 version: "0.1.0".into(),
             },
-            Request::WatchProjects => {
-                let project = r#"{"name":"app","display_name":"app","git_dir":"/app/.git"}"#;
-                Response::Projects(ProjectList {
-                    projects: vec![
-                        ListedProject {
-                            project: serde_json::from_str(project).unwrap(),
-                            label: "App".into(),
-                        },
-                        ListedProject {
-                            project: serde_json::from_str(&project.replace("app", "web")).unwrap(),
-                            label: "Web".into(),
-                        },
-                    ],
-                    groups: self.state().groups.clone(),
-                    place: Place::Elsewhere,
-                    home: None,
-                })
-            }
             Request::ListTasks { project } => {
                 let is_stopped = { self.state().stops } && self.count("run") > 0;
                 if is_stopped {
@@ -370,10 +384,12 @@ impl Fake {
                 })
             }
             Request::StartLead { of } => {
-                let of = serde_json::to_string(&of).unwrap();
-                self.state().asked.push(format!("start lead {of}"));
+                let name = serde_json::to_string(&of).unwrap();
+                let mut state = self.state();
+                state.asked.push(format!("start lead {name}"));
+                let group = { state.groups.iter() }.find(|it| LeadOf::Group(it.id.clone()) == of);
                 Response::LeadStarted {
-                    projects: Vec::new(),
+                    projects: group.map_or_else(Vec::new, |group| group.projects.clone()),
                 }
             }
             Request::AttachLead { size, .. } => Response::SessionResized(size),
@@ -411,6 +427,10 @@ impl Fake {
                 let follower = stream.try_clone().unwrap();
                 self.state().followers.push((project.clone(), follower));
                 send(&mut stream, &self.tasks(&project));
+            } else if matches!(request, Request::WatchProjects) {
+                let watcher = stream.try_clone().unwrap();
+                self.state().watchers.push(watcher);
+                send(&mut stream, &self.projects());
             } else if !matches!(request, Request::WatchUsage) {
                 let Some(answer) = self.answer(request) else {
                     return;

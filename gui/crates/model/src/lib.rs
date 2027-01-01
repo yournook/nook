@@ -13,6 +13,7 @@ pub mod clean;
 pub mod details;
 pub mod dialog;
 pub mod diff;
+mod lead;
 pub mod log;
 pub mod machine;
 pub mod new_task;

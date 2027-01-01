@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use nook_protocol::activity::Activity;
 use nook_protocol::event::{LeftProcess, MadeEntry};
 use nook_protocol::next_start::{NextStart, StartReason};
+use nook_protocol::task::{Task, Tried};
 use nook_protocol::text::is_invisible;
 
 use crate::clock::Now;
@@ -64,6 +65,31 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
 pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
     let quiet = activity?.quiet_for(now)?;
     Some(format!("quiet {}", age(now - quiet, now)))
+}
+
+/// Why a task is Failed or in Error. If its last run was to help with that and did not, this says so
+/// and when, such as `still fails after the fix, 2m ago · checks failed: "test"`. Without it, that
+/// looks as if nothing had happened.
+#[must_use]
+pub fn why_it_stopped(task: &Task, now: SystemTime) -> String {
+    let reason = &task.reason;
+    match did_not_help(task, now) {
+        // It already says so.
+        Some(tried) if tried.starts_with(reason) => tried,
+        Some(tried) => format!("{tried} · {reason}"),
+        None => reason.clone(),
+    }
+}
+
+fn did_not_help(task: &Task, now: SystemTime) -> Option<String> {
+    let what = match task.did_not_help()? {
+        Tried::Fix => "still fails after the fix",
+        Tried::Agent => "still fails after another try of the agent",
+        Tried::Conversation => "still fails after the conversation",
+        Tried::Gates => "still fails after the gates ran again",
+        Tried::NothingChanged => "the agent changed nothing",
+    };
+    Some(format!("{what}, {} ago", age(task.state_since, now)))
 }
 
 /// Such as `retry in 40s`, or `retry due` once that is over, for example while the project is

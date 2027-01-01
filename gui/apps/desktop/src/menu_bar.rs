@@ -16,6 +16,7 @@ use crate::home::remember;
 use crate::mac::{Item, Row};
 use crate::nook::Nook;
 use crate::screens::new_task::NewTaskDialog;
+use crate::screens::quit::quit;
 use crate::shell::{self, Shell};
 use crate::window;
 
@@ -191,7 +192,7 @@ fn choose(entry: Entry, cx: &mut App) {
         }
         Entry::NewTask => new_task(cx),
         Entry::Window => window::bring(cx).detach(),
-        Entry::Quit => cx.quit(),
+        Entry::Quit => quit(cx),
     }
 }
 

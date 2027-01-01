@@ -3,8 +3,13 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_protocol::activity::Activity;
 use nook_protocol::event::LeftProcess;
 use nook_protocol::next_start::{NextStart, StartReason};
+use nook_protocol::retry::auto::samples::sample_retries;
+use nook_protocol::task::samples::task;
+use nook_protocol::task::{Task, TaskState, Tried};
 
-use super::{age, everything, left_command, next_start, next_start_within, one_line, quiet};
+use super::{
+    age, everything, left_command, next_start, next_start_within, one_line, quiet, why_it_stopped,
+};
 use crate::clock::tests::friday;
 
 #[test]
@@ -21,6 +26,26 @@ fn a_process_that_nobody_can_tell_from_another_one_says_so() {
     let said = format!("{command} (may be another program)");
     assert_eq!(left_command(&process), said);
     assert!(!said.contains(['\n', '\u{1b}']));
+}
+
+#[test]
+fn why_a_task_stopped_says_what_did_not_help_and_when() {
+    let now = friday().at;
+    let said = |tried, reason: &str| {
+        let task = Task {
+            tried,
+            reason: reason.to_owned(),
+            retries: sample_retries(),
+            state_since: now - Duration::from_secs(150),
+            ..task(TaskState::Failed)
+        };
+        why_it_stopped(&task, now)
+    };
+    let fixed = said(Some(Tried::Fix), "checks failed");
+    assert_eq!(fixed, "still fails after the fix, 2m ago · checks failed");
+    let nothing = said(Some(Tried::NothingChanged), "the agent changed nothing");
+    assert_eq!(nothing, "the agent changed nothing, 2m ago");
+    assert_eq!(said(None, "checks failed"), "checks failed");
 }
 
 #[test]

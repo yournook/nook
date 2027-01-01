@@ -13,6 +13,7 @@ use nook_protocol::event::{PullRequest, Verdict};
 use nook_protocol::fix::FixPlan;
 use nook_protocol::issue::{NamedIssue, OpenIssues};
 use nook_protocol::limit::GateLimit;
+use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
 use nook_protocol::pull_request::{MergeMethod, MergePlan, Plan};
@@ -558,10 +559,11 @@ impl Machine {
         )
     }
 
-    /// Starts the program of the lead unless it runs. [`Machine::attach_lead`] then shows it.
-    pub fn start_lead(&self, key: &LeadKey) -> Answer<()> {
+    /// Starts the program of the lead unless it runs. [`Machine::attach_lead`] then shows it. The
+    /// answer has the projects of its group that the program was told of when it started.
+    pub fn start_lead(&self, key: &LeadKey) -> Answer<Vec<ProjectName>> {
         let request = Request::StartLead { of: key.of.clone() };
-        expect!(self.ask(&key.machine, &request), Response::LeadStarted { .. } => ())
+        expect!(self.ask(&key.machine, &request), Response::LeadStarted { projects } => projects)
     }
 
     /// Ends the conversation with the lead. The next one begins anew.

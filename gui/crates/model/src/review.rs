@@ -1,6 +1,7 @@
 //! What to show first of a task, and the one button that stands out. The reasons, their order, and
 //! what helps are those of [`TaskReport::needs_you`](nook_protocol::status::TaskReport::needs_you).
 
+use nook_client::text::why_it_stopped;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
 use nook_protocol::event::{Signal, Subject};
 use nook_protocol::note::NOTE_LEFT;
@@ -10,6 +11,7 @@ use nook_protocol::task::Task;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Do, Step, possible, that_help};
+use crate::card::Now;
 use crate::clean::{everything, one_line, sentence};
 use crate::notes::Notes;
 
@@ -38,6 +40,21 @@ pub struct Reason {
     pub says: Option<String>,
     /// What shows it best is first. An app shows that one large.
     pub evidence: Vec<Evidence>,
+}
+
+impl Reason {
+    /// As [`says`](Self::says). If that is why the task stopped, also whether it was tried to help
+    /// with it since, and when.
+    #[must_use]
+    pub fn says_now(&self, task: &Task, now: Now<'_>) -> Option<String> {
+        let says = self.says.clone()?;
+        let shown = |text: &str| sentence(&one_line(&everything(text)));
+        if says == shown(&task.reason) {
+            Some(shown(&why_it_stopped(task, now.at)))
+        } else {
+            Some(says)
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

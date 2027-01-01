@@ -3,13 +3,12 @@
 
 use std::process::ExitCode;
 
-use nook_client::Address;
-use nook_core::system::paths::NookDir;
+use nook_client::{Address, data_dir};
 
 use crate::host;
 
 pub fn open(daemon: &Address) -> anyhow::Result<ExitCode> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     let mut connection = host::connect(daemon)?;
     // A directory that was deleted has no path, and the board does not need one.
     let dir = host::dir_there(daemon, &mut connection).ok();

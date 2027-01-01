@@ -2,12 +2,11 @@ use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
-use nook_client::{self as client, Address, Connection};
+use nook_client::{self as client, Address, Connection, data_dir};
 use nook_core::records::stop::{HOW_TO_START, StoppedBy};
 use nook_core::repository::project::group::{GroupKey, ToGroup};
 use nook_core::repository::project::{self, DisplayName, Project, Registry};
 use nook_core::service::protocol::{ProjectKey, Request, Response};
-use nook_core::system::paths::NookDir;
 
 use crate::group::say_it_is_gone;
 use crate::host;
@@ -245,7 +244,7 @@ fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Resul
 }
 
 fn relocate(name: &str) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let old = Registry::load(&nook)?.find(name)?;
     let relocation = project::relocate(&nook, &old.name, &dir)?;

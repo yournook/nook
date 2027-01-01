@@ -1,8 +1,10 @@
 //! After a pull request was closed without a merge, nothing starts its task by itself until a
-//! person has decided. A conversation or a recheck decides nothing.
+//! person has decided. A conversation or a recheck decides nothing, and neither does the base branch
+//! that nook or the agent takes in meanwhile.
 
 use super::{PullRequestState, PullRequestStatus};
 use crate::cause::CauseKind;
+use crate::earlier::event::Update;
 use crate::event::StateChanged;
 use crate::status::TaskReport;
 use crate::task::Task;
@@ -35,6 +37,14 @@ impl Task {
             && !change.asks_to_solve()
             && !change.is_by_nook();
         if change.to.is_closed() || does_it_again {
+            self.closed_undecided = false;
+        }
+    }
+
+    /// nook brings the changes of an earlier task in by itself only if the pull request of this
+    /// one is not closed.
+    pub(crate) fn note_update(&mut self, update: &Update) {
+        if update.base.is_none() {
             self.closed_undecided = false;
         }
     }

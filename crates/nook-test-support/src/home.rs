@@ -98,6 +98,7 @@ impl TempHome {
             .env("NOOK_NO_UPDATE_CHECK", "1")
             .env("NOOK_ROOM_FILE", self.room_file())
             .env_remove("CODEX_HOME")
+            .env_remove(nook_agent::DATA_DIR)
             .env_remove("NOOK_LOG");
         // The login of whoever runs the tests decides nothing.
         let logins = nook_agent::Kind::all().filter_map(|kind| kind.login());

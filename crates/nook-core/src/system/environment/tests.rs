@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::Path;
 
 use tokio::process::Command;
@@ -73,6 +74,26 @@ fn the_temporary_directory_of_a_task_is_its_tmpdir_unless_the_project_sets_one()
     let by_project = by_project.with_overrides(&overrides(&[("LANG", "C")]));
     let by_project = by_project.with_temporary("/n/tmp/app/7".into());
     assert_eq!(tmpdir(&by_project), Some("/ram".into()));
+}
+
+#[test]
+fn an_agent_finds_the_daemon_that_started_it_and_a_build_for_developers_no_other_one() {
+    let data_dir = |profile: Option<&str>, dir: &str, is_named| {
+        let profile = profile.map(|named| ("NOOK_DATA_DIR", named));
+        let login: Environment = profile.into_iter().chain([("HOME", "/home/me")]).collect();
+        let environment = login.with_data_in(Path::new(dir), is_named);
+        let named = environment.variables().get(OsStr::new("NOOK_DATA_DIR"));
+        named.map(|dir| dir.to_str().unwrap().to_owned())
+    };
+    let in_home = "/home/me/.nook";
+    assert_eq!(data_dir(None, in_home, false), None);
+    assert_eq!(data_dir(None, in_home, true).as_deref(), Some(in_home));
+    for profile in [None, Some("/other"), Some("/n")] {
+        assert_eq!(data_dir(profile, "/n", true).as_deref(), Some("/n"));
+    }
+    // The daemon was started without the variable of the profile.
+    let found = data_dir(Some("/other"), in_home, false);
+    assert_eq!(found.as_deref(), Some(in_home));
 }
 
 #[test]

@@ -344,6 +344,26 @@ async fn a_known_conflict_stays_if_the_agent_merges_what_was_there_before_it() {
     assert_eq!(start(&details).0, merged);
 }
 
+/// See `closing.rs`.
+#[tokio::test]
+async fn a_closed_pull_request_stays_undecided_if_a_conversation_takes_the_base_branch_in() {
+    let mut fixture = Fixture::closed().await;
+    fixture.take_in();
+    let theirs = fixture.new_on_github("theirs");
+
+    fixture.talk().await;
+    let task = fixture.say("echo more >> code").await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let parents = fixture.parents(&task.commit.unwrap());
+    assert!(parents.ends_with(&theirs), "{parents}");
+    assert!(task.closed_undecided);
+
+    fixture.github.reopen(1);
+    fixture.round().await;
+    assert_eq!(fixture.status().state, PullRequestState::Open);
+}
+
 #[tokio::test]
 async fn what_a_person_merges_after_the_agent_is_not_taken_for_what_is_checked() {
     let fixture = Fixture::taking_in("true");

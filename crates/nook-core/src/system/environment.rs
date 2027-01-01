@@ -20,6 +20,7 @@ use crate::Error;
 use crate::system::spawn::spawn;
 use crate::system::start_time::StartTime;
 use crate::system::supervisor::{KILL_DEADLINE, ProcessGroup, kill_within};
+use nook_protocol::paths::DATA_DIR;
 use nook_protocol::project::ProjectName;
 use nook_protocol::task::TaskId;
 
@@ -200,6 +201,20 @@ impl Environment {
             "loaded the environment of the login shell"
         );
         Ok(environment)
+    }
+
+    /// A command that runs `nook` has to find the daemon whose data is in `dir`, whatever the
+    /// profile of the login shell says. `is_named` is whether [`DATA_DIR`] named it for the daemon.
+    ///
+    /// Without need, the variable is not there: with it, a build for developers would take the data
+    /// of an installed nook for meant.
+    pub(crate) fn with_data_in(mut self, dir: &Path, is_named: bool) -> Self {
+        let value = |name: &str| self.variables.get(OsStr::new(name)).map(PathBuf::from);
+        let found = value(DATA_DIR).or_else(|| Some(value("HOME")?.join(".nook")));
+        if is_named || found.as_deref() != Some(dir) {
+            self.variables.insert(DATA_DIR.into(), dir.into());
+        }
+        self
     }
 
     /// A `TMPDIR` in the `overrides` is then that of every task.

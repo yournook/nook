@@ -2,6 +2,8 @@
 
 When you push the tag of a version, [a workflow](../.github/workflows/release.yml) builds `nook`, tries the files, and puts them into a draft on GitHub. It publishes nothing: you check the draft and publish it yourself.
 
+Only this workflow marks what it builds as a release, with the environment variable `NOOK_RELEASE`. Any other build is one [for developers](develop-nook-with-nook.md#try-a-build), which does not open `~/.nook` by itself. So never set the variable anywhere else. The workflow checks that each program it has built is marked, and a test that only the workflow sets it.
+
 ## Prepare the version
 
 Do this in one pull request, and merge it.
@@ -12,7 +14,7 @@ Do this in one pull request, and merge it.
 
 ### Raise the versions of the formats
 
-`VERSION` in [store.rs](../crates/nook-core/src/records/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-protocol/src/protocol.rs) is the version of the messages between `nook` and its daemon. An older `nook` refuses anything with a higher version, instead of failing on something it doesn't know. `nook` also refuses a database with a lower `VERSION`, because it reads only its own version and can't convert another. So after `VERSION` is raised, everybody [starts again without the old tasks](terminal-ui/projects.md).
+`VERSION` in [store.rs](../crates/nook-core/src/records/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-protocol/src/protocol.rs) is the version of the messages between `nook` and its daemon. An older `nook` refuses anything with a higher version, instead of failing on something it doesn't know. After an update, the daemon [converts](../crates/nook-core/src/records/store/convert.rs) a database with a lower `VERSION`, so nobody loses a task. It refuses one from before `0.1.0`.
 
 Only a release raises them. If each pull request did, all the open ones would conflict. So check what has changed since the last release, here `v0.1.0`:
 
@@ -26,13 +28,28 @@ git diff v0.1.0 -- crates/nook-core/src/records/store/ crates/nook-protocol/test
 | An event in the golden files: a new kind, a new field, or a new value, such as a state, a signal, or a kind of agent | `VERSION` and `PROTOCOL_VERSION` |
 | Another message in the golden files | `PROTOCOL_VERSION` |
 
-If none of this changed, leave both as they are. Raise each one only once, however much changed. Then write the golden files again, because two messages contain `PROTOCOL_VERSION`:
+If none of this changed, leave both as they are. Raise each one only once, however much changed.
+
+If you raised `VERSION`:
+
+1. Add a step to `EACH` in [convert.rs](../crates/nook-core/src/records/store/convert.rs). It changes the tables of the last release into those of this one. Without it, nook doesn't compile. If only events changed, the step does nothing.
+2. Add [a database of this version](../crates/nook-cli/tests/fixtures/releases/README.md) for the tests. The next releases convert it too, and compare what `nook status --json` says about its tasks.
+
+If you raised `PROTOCOL_VERSION`, write the golden files again, because two messages contain it. This also adds the events of this version in `tests/golden/events`, which every later version has to read:
 
 ```sh
 UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
-For `0.1.0`, raise both, `VERSION` to 60 and `PROTOCOL_VERSION` to 80. Then a database from an earlier build of `main` is refused instead of being mistaken for one from the release.
+For `0.1.0`, both were raised, `VERSION` to 60 and `PROTOCOL_VERSION` to 80.
+
+### Change an event
+
+No step changes the events of a task: what happened stays as it was written. So every version reads what the ones before it wrote, and a test fails if it can't:
+
+- **A new field** needs `#[serde(default)]`. The default means that an older nook did not say.
+- **A new name** of a kind, a field, or a value needs the one from before as `#[serde(alias = "…")]`. A query for a kind, such as `events_of_kind`, has to ask for both.
+- **A kind that nook no longer writes** stays in `Event`.
 
 ## Try the workflow
 
@@ -64,7 +81,7 @@ git push origin --delete release-test/1
 ## Check the draft
 
 1. The draft has seven files: four archives, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite.
-2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what users won't notice, combine what belongs together, and begin with anything people have to do after the update. If `VERSION` was raised, say that this `nook` can't read the tasks of an older one, or the other way round, and [what to do](terminal-ui/projects.md). For the first release, write the notes yourself.
+2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what users won't notice, combine what belongs together, and begin with anything people have to do after the update. If `VERSION` was raised, say that an older `nook` can't read the tasks after the update, and [how to go back](install.md#go-back). For the first release, write the notes yourself.
 3. Install from the files of the draft on your own machine, and run a task:
 
    ```sh
@@ -73,7 +90,7 @@ git push origin --delete release-test/1
    nook --version
    ```
 
-   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. The script also tries an update and the way back if you give it the files of a later version. To get some, raise `version` in `Cargo.toml` and `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both:
+   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. The script also tries an update and the way back if you give it the files of a later version. To get some, raise `version` in `Cargo.toml` and `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both, or the script can't go back:
 
    ```sh
    scripts/try-release.sh /tmp/nook-draft /tmp/nook-newer

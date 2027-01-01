@@ -13,7 +13,7 @@ use nook_protocol::event::{
 use tokio::sync::watch;
 
 use super::fixture::{Fixture, change, created};
-use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
+use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION, convert};
 use crate::Error;
 use crate::records::config::OnFail;
 use crate::records::hold::Limits;
@@ -932,7 +932,7 @@ const START_AGAIN: &str = "; to start again without its tasks, run `nook daemon 
 
 #[test]
 fn a_database_from_another_version_of_nook_is_refused() {
-    for (version, mode) in [(VERSION - 1, "wal"), (1, "delete")] {
+    for (version, mode) in [(convert::FIRST - 1, "wal"), (1, "delete")] {
         let old =
             format!("PRAGMA journal_mode = {mode}; {SCHEMA} PRAGMA user_version = {version};");
         let says = "the database DIR/nook.db was made by an older version of nook, and this \

@@ -8,6 +8,7 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
+use nook_client::data_dir;
 use nook_core::records::config::home_settings;
 use nook_core::system::paths::NookDir;
 use nook_core::system::update::{Version, keep_answer, look};
@@ -39,7 +40,7 @@ fn is_wanted() -> bool {
 }
 
 fn look_and_tell() -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     if !home_settings(&nook)?.update.check {
         return Ok(());
     }

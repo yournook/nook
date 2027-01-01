@@ -28,7 +28,7 @@ nook self update
 
 This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself without this command.
 
-nook can't convert its database to a new version yet. If a release changes the database, its notes begin with that, and the new version can't read your old tasks. [What to do then](terminal-ui/projects.md). Read [the notes](https://github.com/yournook/nook/releases) before you update.
+Your tasks stay. If the new version needs another database, the daemon [converts yours](terminal-ui/projects.md) when it opens it, and keeps a copy from before. Read [the notes](https://github.com/yournook/nook/releases) before you update.
 
 - **If no task is active,** the daemon restarts with the new version.
 - **If a task is active,** it continues with the previous version, and so does the daemon. The daemon also keeps starting queued tasks until nothing is active anymore, and then restarts with the new version. The command tells you so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. You can only update again after that.
@@ -42,7 +42,7 @@ nook can't convert its database to a new version yet. If a release changes the d
 nook self rollback
 ```
 
-nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has changed a database so that the older one can't read it, the command tells you and changes nothing.
+nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has [converted a database](terminal-ui/projects.md) so that the older one can't read it, the command changes nothing. It then lists the steps with which you can still go back: to the copy that nook made of each database before it converted it. You lose every task and every change since the update, and every task of a project that you added after it.
 
 ### Learn about a new version
 

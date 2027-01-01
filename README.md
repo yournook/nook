@@ -54,7 +54,6 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 ## What beta means
 
 - **Commands, settings, and the JSON of `nook status` can still change** between two versions. The notes of each release say what you have to do.
-- **After an update, nook may not be able to read your old tasks.** It can't convert its database to a new version yet. It then refuses the old one, and you [start again with task 1](docs/terminal-ui/projects.md). Your branches, commits, and pull requests stay. The notes of a release begin with this if it applies. [#601](https://github.com/yournook/nook/issues/601) will change it.
 - **Tell us what goes wrong.** Open [an issue](https://github.com/yournook/nook/issues/new/choose) for a bug, or ask in [Discussions](https://github.com/yournook/nook/discussions).
 
 ## Documents

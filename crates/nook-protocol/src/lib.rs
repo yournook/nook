@@ -72,3 +72,10 @@ pub mod worktree;
 pub use error::Error;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Whether this is a build for everybody, and not one for developers. Only the release workflow
+/// sets `NOOK_RELEASE`, when it builds nook.
+#[must_use]
+pub const fn is_release() -> bool {
+    option_env!("NOOK_RELEASE").is_some()
+}

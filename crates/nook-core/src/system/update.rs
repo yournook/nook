@@ -26,6 +26,12 @@ impl Version {
     pub fn own() -> Self {
         crate::VERSION.parse().expect("it is three numbers")
     }
+
+    /// Whether this nook looks for its data where [`DATA_DIR`](crate::system::paths::DATA_DIR) says.
+    #[must_use]
+    pub fn knows_data_dir(self) -> bool {
+        self > Self([0, 1, 0])
+    }
 }
 
 impl FromStr for Version {

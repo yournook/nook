@@ -15,7 +15,7 @@ use nook_app_model::{Scope, Snapshot, TaskKey};
 
 use crate::devices::{Devices, Paired};
 use crate::nook::{Nook, NookEvent};
-use crate::shell;
+use crate::{shell, window};
 
 /// For how long other tasks are gathered after the first one. The time is fixed, so that a steady
 /// stream of tasks cannot hold it up.
@@ -36,8 +36,7 @@ struct TheNotices(#[expect(dead_code, reason = "keeps it")] Entity<Notices>);
 
 impl Global for TheNotices {}
 
-/// `open` opens a window if there is none.
-pub fn follow(open: fn(&mut App) -> Task<Option<AnyWindowHandle>>, cx: &mut App) {
+pub fn follow(cx: &mut App) {
     let notices = cx.new(|cx: &mut Context<Notices>| {
         let nook = Nook::of(cx);
         cx.subscribe(&nook, |notices, _, event, cx| {
@@ -68,16 +67,7 @@ pub fn follow(open: fn(&mut App) -> Task<Option<AnyWindowHandle>>, cx: &mut App)
     let chosen = notices.clone();
     cx.on_system_notification_response(move |response, cx| {
         let task = chosen.read(cx).shown.get(&response.tag).cloned();
-        let first = cx.windows().first().copied();
-        let window = first.map_or_else(|| open(cx), |window| Task::ready(Some(window)));
-        cx.activate(true);
-        cx.spawn(async move |cx| {
-            if let Some(window) = window.await {
-                // The window can be closed by now.
-                let _ = window.update(cx, |_, window, cx| go_to(&response.tag, task, window, cx));
-            }
-        })
-        .detach();
+        window::bring_to(move |window, cx| go_to(&response.tag, task, window, cx), cx);
     });
     cx.set_global(TheNotices(notices));
 }
@@ -85,10 +75,7 @@ pub fn follow(open: fn(&mut App) -> Task<Option<AnyWindowHandle>>, cx: &mut App)
 /// What the notice was about.
 fn go_to(tag: &str, task: Option<TaskKey>, window: &mut Window, cx: &mut App) {
     match task {
-        Some(key) => shell::with(window, cx, move |shell, window, cx| {
-            shell.show(&key, window, cx);
-            crate::screens::task::open(key, window, cx);
-        }),
+        Some(key) => shell::open_task(key, window, cx),
         None if tag == DEVICES => crate::screens::devices::open(window, cx),
         None => shell::with(window, cx, |shell, window, cx| {
             shell.go_to(Scope::All, window, cx);
@@ -111,7 +98,14 @@ impl Notices {
         self.timer = None;
         let gathered = std::mem::take(&mut self.gathered);
         // Who looks at the app sees it there.
-        if cx.active_window().is_some() {
+        let looks_at = |window: AnyWindowHandle, cx: &mut Context<Self>| {
+            let is_visible = window.update(cx, |_, window, _| window.is_visible());
+            is_visible.unwrap_or(false)
+        };
+        if cx
+            .active_window()
+            .is_some_and(|window| looks_at(window, cx))
+        {
             return;
         }
         let nook = Nook::read(cx);

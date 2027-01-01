@@ -113,6 +113,10 @@ pub trait Sends: Sized + 'static {
             let Some((dialog, window)) = dialog else {
                 return Told::failed(failed, &failure).tell(window, cx);
             };
+            if !window.is_visible() {
+                // The dialog waits there with the text.
+                Told::failed(failed, &failure).tell(None, cx);
+            }
             dialog.update(cx, |dialog, cx| {
                 let sending = dialog.sending();
                 sending.end();

@@ -21,6 +21,8 @@ actions!(
         PreviousWaiting,
         NextProject,
         PreviousProject,
+        SwitchPlaces,
+        GoToBoard,
         NextReason,
         PreviousReason,
         NewTask,
@@ -58,13 +60,18 @@ actions!(
 #[action(namespace = nook, no_json)]
 pub struct Act(pub Do);
 
+/// Goes to the place with the number that this digit is a part of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Action)]
+#[action(namespace = nook, no_json)]
+pub struct Number(pub char);
+
 /// What stands under one heading in the help.
 pub struct Keys {
     pub about: &'static str,
     pub rows: &'static [(&'static str, &'static str)],
 }
 
-pub const HELP: [Keys; 4] = [
+pub const HELP: [Keys; 5] = [
     Keys {
         about: "Go around",
         rows: &[
@@ -72,9 +79,21 @@ pub const HELP: [Keys; 4] = [
             ("g, G", "First and last task of a column"),
             ("enter", "Open the task"),
             ("tab, shift+tab", "Next and previous task that needs you"),
-            ("ctrl+j, ctrl+k", "Next and previous project"),
             ("ctrl+f, /", "Find a task by its title"),
             ("esc, q", "Close what is in front"),
+        ],
+    },
+    Keys {
+        about: "Go to a project",
+        rows: &[
+            ("cmd+1 to cmd+9", "The one with this number, also with ctrl"),
+            ("cmd+0", "Needs you"),
+            ("hold cmd or ctrl", "Show the numbers"),
+            ("ctrl+j, ctrl+k", "Next and previous project"),
+            ("ctrl+p", "Choose in the sidebar, or go back"),
+            ("j k, 1 to 9", "Choose one there"),
+            ("enter, l", "Go from there to its board"),
+            ("esc, h", "Go back to the one from before"),
         ],
     },
     Keys {
@@ -117,11 +136,28 @@ pub const HELP: [Keys; 4] = [
     },
 ];
 
+/// Alone, they are for the sidebar.
+const DIGITS: [(char, [&str; 3]); 10] = [
+    ('0', ["0", "cmd-0", "ctrl-0"]),
+    ('1', ["1", "cmd-1", "ctrl-1"]),
+    ('2', ["2", "cmd-2", "ctrl-2"]),
+    ('3', ["3", "cmd-3", "ctrl-3"]),
+    ('4', ["4", "cmd-4", "ctrl-4"]),
+    ('5', ["5", "cmd-5", "ctrl-5"]),
+    ('6', ["6", "cmd-6", "ctrl-6"]),
+    ('7', ["7", "cmd-7", "ctrl-7"]),
+    ('8', ["8", "cmd-8", "ctrl-8"]),
+    ('9', ["9", "cmd-9", "ctrl-9"]),
+];
+
 /// Letters are for the board and for a task, and never for what is being written.
 pub fn bind(cx: &mut App) {
-    const BOARD: Option<&str> = Some("Board && !Field");
+    const BOARD: Option<&str> = Some("Board && !Field && !Places");
+    /// Also while the keys choose a place, because these are not about a task.
+    const PLACE: Option<&str> = Some("Board && !Field");
+    const PLACES: Option<&str> = Some("Places");
     const TASK: Option<&str> = Some("Task && !Field");
-    const BOTH: Option<&str> = Some("(Board || Task) && !Field");
+    const BOTH: Option<&str> = Some("(Board || Task) && !Field && !Places");
     const LIST: Option<&str> = Some("List && !Field");
     cx.bind_keys([
         KeyBinding::new("h", Left, BOARD),
@@ -143,18 +179,18 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("enter", OpenTask, BOARD),
         KeyBinding::new("tab", NextWaiting, BOTH),
         KeyBinding::new("shift-tab", PreviousWaiting, BOTH),
-        KeyBinding::new("ctrl-j", NextProject, BOARD),
-        KeyBinding::new("ctrl-down", NextProject, BOARD),
-        KeyBinding::new("ctrl-k", PreviousProject, BOARD),
-        KeyBinding::new("ctrl-up", PreviousProject, BOARD),
+        KeyBinding::new("ctrl-j", NextProject, PLACE),
+        KeyBinding::new("ctrl-down", NextProject, PLACE),
+        KeyBinding::new("ctrl-k", PreviousProject, PLACE),
+        KeyBinding::new("ctrl-up", PreviousProject, PLACE),
         KeyBinding::new("n", NewTask, BOARD),
-        KeyBinding::new("/", Find, BOARD),
-        KeyBinding::new("u", ShowUsage, BOARD),
-        KeyBinding::new("v", ShowClosed, BOARD),
-        KeyBinding::new("shift-s", ShowIssues, BOARD),
+        KeyBinding::new("/", Find, PLACE),
+        KeyBinding::new("u", ShowUsage, PLACE),
+        KeyBinding::new("v", ShowClosed, PLACE),
+        KeyBinding::new("shift-s", ShowIssues, PLACE),
         KeyBinding::new("space", ShowMenu, BOARD),
-        KeyBinding::new("?", ShowHelp, BOTH),
-        KeyBinding::new("shift-/", ShowHelp, BOTH),
+        KeyBinding::new("?", ShowHelp, Some("(Board || Task) && !Field")),
+        KeyBinding::new("shift-/", ShowHelp, Some("(Board || Task) && !Field")),
         KeyBinding::new("o", ReadIssue, BOTH),
         KeyBinding::new("shift-o", OpenOnGitHub, BOTH),
         KeyBinding::new("n", NextReason, TASK),
@@ -207,7 +243,7 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("pagedown", PageDown, Some("Talk && !Terminal")),
         KeyBinding::new("cmd-n", NewTask, None),
         KeyBinding::new("cmd-f", Find, Some("Board")),
-        KeyBinding::new("ctrl-f", Find, BOARD),
+        KeyBinding::new("ctrl-f", Find, PLACE),
         KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-h", Hide, None),
@@ -215,9 +251,35 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
         KeyBinding::new("cmd-q", Quit, None),
     ]);
+    cx.bind_keys([
+        KeyBinding::new("j", NextProject, PLACES),
+        KeyBinding::new("down", NextProject, PLACES),
+        KeyBinding::new("k", PreviousProject, PLACES),
+        KeyBinding::new("up", PreviousProject, PLACES),
+        KeyBinding::new("g", First, PLACES),
+        KeyBinding::new("home", First, PLACES),
+        KeyBinding::new("shift-g", Last, PLACES),
+        KeyBinding::new("end", Last, PLACES),
+        KeyBinding::new("enter", GoToBoard, PLACES),
+        KeyBinding::new("l", GoToBoard, PLACES),
+        KeyBinding::new("right", GoToBoard, PLACES),
+        KeyBinding::new("h", Close, PLACES),
+        KeyBinding::new("left", Close, PLACES),
+        KeyBinding::new("ctrl-p", SwitchPlaces, Some("Board")),
+    ]);
+    for (digit, [alone, cmd, ctrl]) in DIGITS {
+        cx.bind_keys([
+            KeyBinding::new(alone, Number(digit), PLACES),
+            KeyBinding::new(cmd, Number(digit), Some("Board")),
+            KeyBinding::new(ctrl, Number(digit), Some("Board")),
+        ]);
+    }
     cx.bind_keys(field::bindings());
-    // After those of every field, so that it goes before them.
-    cx.bind_keys([KeyBinding::new("down", GoToFound, Some("Find > Field"))]);
+    // After those of every field, so that they go before them.
+    cx.bind_keys([
+        KeyBinding::new("down", GoToFound, Some("Find > Field")),
+        KeyBinding::new("ctrl-p", SwitchPlaces, Some("Find > Field")),
+    ]);
     cx.bind_keys(lines::bindings());
     cx.bind_keys(terminal::bindings());
 }

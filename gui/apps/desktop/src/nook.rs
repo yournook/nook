@@ -16,9 +16,9 @@ use nook_app_model::review::{Attempt, Reason, Review, Seen};
 use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
 
-use crate::appearance;
 use crate::home::own_files;
 use crate::screens::project::stopped;
+use crate::{appearance, menu_bar};
 
 #[derive(Debug, Clone)]
 pub enum NookEvent {
@@ -132,6 +132,7 @@ impl Nook {
         });
         cx.set_global(TheNook(nook.clone()));
         appearance::start(files, cx);
+        menu_bar::start(files, cx);
         nook
     }
 

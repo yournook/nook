@@ -9,6 +9,7 @@ pub mod history;
 pub mod lead;
 mod lock_holder;
 mod patience;
+pub mod places;
 mod refusal;
 pub mod ssh;
 mod task_text;

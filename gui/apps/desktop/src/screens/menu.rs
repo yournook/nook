@@ -9,12 +9,12 @@ use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
 
 use crate::appearance::Appearance;
-use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{self, close, warn};
 use crate::ui::sheet::lift;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, words};
+use crate::{keys, menu_bar};
 
 type Does = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -70,6 +70,11 @@ impl Menu {
             let all = cx.new(|cx| Self::everything(chosen.as_ref(), button, cx));
             shell::open_menu(all, window, cx);
         };
+        let stays = if menu_bar::keeps(cx) {
+            "On: it stays there without a window"
+        } else {
+            "Off: it ends with its window"
+        };
         let mut items = vec![
             Item::action(
                 "Devices",
@@ -86,6 +91,15 @@ impl Menu {
                     shell::open_menu(all, window, cx);
                 },
             ),
+            Item::new("Keep nook in the menu bar", stays, |window, cx| {
+                if let Err(error) = menu_bar::keep(!menu_bar::keeps(cx), cx) {
+                    warn(
+                        format!("The next time it is as before: {error}."),
+                        window,
+                        cx,
+                    );
+                }
+            }),
             Item::new(
                 "Everything you can do",
                 "Every action of this screen",

@@ -18,6 +18,7 @@ pub mod machine;
 pub mod new_task;
 pub mod notes;
 pub mod open;
+pub mod places;
 pub mod review;
 pub mod session;
 pub mod snapshot;

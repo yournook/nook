@@ -19,11 +19,12 @@ use crate::keys;
 use crate::nook::Nook;
 use crate::screens::menu::Menu;
 use crate::screens::talk::LeadOf;
-use crate::screens::{self, decide, side};
+use crate::screens::{self, decide};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::line;
+use places::Places;
 use typed::Typed;
 
 /// A key that is held comes again earlier than this. Later, its end was not heard of, as when another
@@ -89,6 +90,7 @@ pub struct Shell {
     /// When it came last, as long as it is held.
     enter: Option<Instant>,
     typed: Typed,
+    pub(crate) places: Places,
     /// Only while somebody can see the window.
     ticks: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -210,6 +212,14 @@ pub fn give_keys<V: 'static>(
     });
 }
 
+/// Opens the window of the task, over the board of its project.
+pub fn open_task(key: TaskKey, window: &mut Window, cx: &mut App) {
+    with(window, cx, move |shell, window, cx| {
+        shell.show(&key, window, cx);
+        screens::task::open(key, window, cx);
+    });
+}
+
 /// One line at the bottom, for a while.
 pub fn say(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
     let text = text.into();
@@ -237,6 +247,7 @@ pub fn with(
 impl Shell {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         appearance::follow(window.appearance(), cx);
+        window.on_window_should_close(cx, crate::window::leave);
         cx.set_global(TheShell(cx.weak_entity()));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -254,6 +265,12 @@ impl Shell {
             cx.observe_window_visibility(window, |shell, visibility, window, cx| {
                 if visibility.is_visible() {
                     shell.follow_time(window, cx);
+                }
+            }),
+            cx.observe_window_activation(window, |shell, window, cx| {
+                // That a key goes up is not heard of in another app.
+                if !window.is_window_active() {
+                    shell.hide_numbers(cx);
                 }
             }),
             Self::heed_keys(cx),
@@ -279,6 +296,7 @@ impl Shell {
             said: None,
             enter: None,
             typed: Typed::default(),
+            places: Places::new(cx.focus_handle()),
             ticks: None,
             _subscriptions: subscriptions,
         };
@@ -357,7 +375,12 @@ impl Shell {
     }
 
     fn focus_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let front = self.layers.last().map_or(&self.focus, |layer| &layer.focus);
+        let board = if self.is_choosing_place() {
+            &self.places.keys
+        } else {
+            &self.focus
+        };
+        let front = self.layers.last().map_or(board, |layer| &layer.focus);
         window.focus(front, cx);
     }
 
@@ -372,6 +395,7 @@ impl Shell {
             window.focus(&part, cx);
         }
         self.keys = part;
+        self.places.leave();
         cx.notify();
     }
 
@@ -419,11 +443,7 @@ impl Shell {
     /// Keeps the chosen task, or the one that came into its place.
     fn settle(&mut self, nook: &Entity<Nook>, cx: &mut Context<Self>) {
         let snapshot = nook.read(cx).snapshot().clone();
-        let is_there = match &self.scope {
-            Scope::Project(name) => snapshot.project(name).is_some(),
-            Scope::Group(id) => snapshot.groups.iter().any(|group| group.id == *id),
-            Scope::All => self.has_arrived,
-        };
+        let is_there = self.is_there(&self.scope, &snapshot);
         if !is_there && let Some(project) = snapshot.projects.first() {
             self.scope = Scope::Project(project.key.project.clone());
             self.has_arrived = true;
@@ -442,12 +462,26 @@ impl Shell {
         cx.notify();
     }
 
+    fn is_there(&self, scope: &Scope, snapshot: &Snapshot) -> bool {
+        match scope {
+            Scope::Project(name) => snapshot.project(name).is_some(),
+            Scope::Group(id) => snapshot.groups.iter().any(|group| group.id == *id),
+            Scope::All => self.has_arrived,
+        }
+    }
+
     /// The columns as they are shown: what needs the person everywhere is one column.
     pub(crate) fn board(&self, snapshot: &Snapshot) -> Board<Spot> {
         snapshot.board(&self.scope)
     }
 
     pub(crate) fn go_to(&mut self, scope: Scope, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_board(scope, cx);
+        self.focus_on_board(self.focus.clone(), window, cx);
+    }
+
+    /// The keys stay where they are.
+    fn show_board(&mut self, scope: Scope, cx: &mut Context<Self>) {
         if self.scope != scope {
             self.scope = scope;
             self.chosen = None;
@@ -461,7 +495,7 @@ impl Shell {
             self.place = first.and_then(|spot| self.board(&snapshot).position(spot));
             self.chosen = first.and_then(|spot| snapshot.key(spot));
         }
-        self.focus_on_board(self.focus.clone(), window, cx);
+        cx.notify();
     }
 
     /// Shows the project of the task, and the task in it.
@@ -484,17 +518,6 @@ impl Shell {
             self.place = place;
         }
         self.chosen = Some(key);
-        cx.notify();
-    }
-
-    pub(crate) fn is_folded(&self, group: &GroupId) -> bool {
-        self.folded.contains(group)
-    }
-
-    pub(crate) fn fold(&mut self, group: &GroupId, cx: &mut Context<Self>) {
-        if !self.folded.remove(group) {
-            self.folded.insert(group.clone());
-        }
         cx.notify();
     }
 
@@ -550,6 +573,16 @@ impl Shell {
             let keys = self.keys().clone();
             window.focus(&keys, cx);
         }
+        cx.notify();
+    }
+
+    /// Before the window goes away: what the person only read ends, such as a conversation, and what
+    /// they wrote in is there again with the window.
+    pub(crate) fn leave_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let has_text = |layer: &Layer| layer.has_text.as_ref().is_some_and(|it| it(cx));
+        self.layers.retain(has_text);
+        let keys = self.keys().clone();
+        window.focus(&keys, cx);
         cx.notify();
     }
 
@@ -615,20 +648,6 @@ impl Shell {
         }
     }
 
-    fn next_project(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let snapshot = Nook::read(cx).snapshot().clone();
-        let all = side::scopes(&snapshot, |group| self.is_folded(group));
-        let at = all
-            .iter()
-            .position(|scope| *scope == self.scope)
-            .unwrap_or(0);
-        let Some(length) = isize::try_from(all.len()).ok().filter(|length| *length > 0) else {
-            return;
-        };
-        let next = at.cast_signed().saturating_add(by).rem_euclid(length);
-        self.go_to(all[next.cast_unsigned()].clone(), window, cx);
-    }
-
     fn act(&mut self, act: keys::Act, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(key) = self.chosen.clone() {
             decide::start(&key, act.0, None, window, cx);
@@ -682,10 +701,18 @@ impl Shell {
     fn back(&mut self, _: &keys::Close, window: &mut Window, cx: &mut Context<Self>) {
         if !self.layers.is_empty() {
             self.close_top(window, cx);
+        } else if self.is_choosing_place() {
+            self.leave_places(window, cx);
         } else if !self.find.read(cx).text().is_empty() {
             self.empty_find(cx);
         } else {
             self.focus_on_board(self.focus.clone(), window, cx);
+        }
+    }
+
+    pub(crate) fn new_task(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(project) = self.project_key(cx) {
+            screens::new_task::open(project, window, cx);
         }
     }
 
@@ -795,10 +822,16 @@ impl Render for Shell {
             .on_action(cx.listener(|it, _: &keys::First, _, cx| it.step((0, isize::MIN), cx)))
             .on_action(cx.listener(|it, _: &keys::Last, _, cx| it.step((0, isize::MAX), cx)))
             .on_action(cx.listener(|it, _: &keys::NextProject, window, cx| {
-                it.next_project(1, window, cx);
+                it.next_place(1, window, cx);
             }))
             .on_action(cx.listener(|it, _: &keys::PreviousProject, window, cx| {
-                it.next_project(-1, window, cx);
+                it.next_place(-1, window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::SwitchPlaces, window, cx| {
+                it.switch_places(window, cx);
+            }))
+            .on_action(cx.listener(|it, number: &keys::Number, window, cx| {
+                it.go_to_number(number.0, window, cx);
             }))
             .on_action(cx.listener(|it, _: &keys::OpenTask, window, cx| {
                 if let Some(key) = it.chosen.clone() {
@@ -852,11 +885,7 @@ impl Render for Shell {
             .on_action(cx.listener(|it, _: &keys::PreviousWaiting, window, cx| {
                 it.next_waiting(-1, window, cx);
             }))
-            .on_action(cx.listener(|it, _: &keys::NewTask, window, cx| {
-                if let Some(project) = it.project_key(cx) {
-                    screens::new_task::open(project, window, cx);
-                }
-            }))
+            .on_action(cx.listener(|it, _: &keys::NewTask, window, cx| it.new_task(window, cx)))
             .on_action(cx.listener(|it, _: &keys::ShowIssues, window, cx| {
                 if let Some(project) = it.project_key(cx) {
                     screens::issues::open(project, window, cx);
@@ -874,7 +903,7 @@ impl Render for Shell {
             .on_action(|_: &keys::ShowDevices, window, cx| screens::devices::open(window, cx))
             .on_action(|_: &keys::ShowHelp, window, cx| screens::help::open(window, cx))
             .on_action(cx.listener(|it, _: &keys::Find, window, cx| it.open_find(window, cx)))
-            .on_action(|_: &keys::CloseWindow, window, _| window.remove_window())
+            .on_action(|_: &keys::CloseWindow, window, cx| crate::window::close(window, cx))
             .on_action(|_: &keys::Minimize, window, _| window.minimize_window())
             .on_action(|_: &keys::ToggleFullScreen, window, _| window.toggle_fullscreen())
             .capture_key_up(cx.listener(|shell, event: &KeyUpEvent, _, _| {
@@ -883,10 +912,11 @@ impl Render for Shell {
                 }
             }))
             // macOS does not say that a key went up while `cmd` was down.
-            .on_modifiers_changed(cx.listener(|shell, event: &ModifiersChangedEvent, _, _| {
+            .on_modifiers_changed(cx.listener(|shell, event: &ModifiersChangedEvent, _, cx| {
                 if !event.modifiers.platform {
                     shell.enter = None;
                 }
+                shell.heed_modifiers(event.modifiers, cx);
             }))
             .child(board)
             .child(clicks(cx))
@@ -937,6 +967,7 @@ impl Render for Shell {
     }
 }
 
+pub(crate) mod places;
 mod typed;
 
 #[cfg(test)]

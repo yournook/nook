@@ -51,9 +51,9 @@ enum OpenList {
     Agents,
 }
 
-struct NewTaskDialog {
+pub(crate) struct NewTaskDialog {
     project: ProjectKey,
-    text: Entity<Field>,
+    pub(crate) text: Entity<Field>,
     /// The first one is the default of the project.
     agents: Vec<String>,
     agent: usize,

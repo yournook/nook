@@ -326,6 +326,8 @@ impl Shell {
             .flex_1()
             .min_h_0()
             .pt(px(10.))
+            // The keys are in the sidebar then.
+            .when(self.is_choosing_place(), |it| it.opacity(0.55))
             .children(self.notices(&snapshot, cx))
             .child(content)
     }

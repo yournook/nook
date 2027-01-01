@@ -5,13 +5,13 @@ use gpui::{
     Window, canvas, div, point, prelude::*, px,
 };
 use nook_app_model::card::Mark;
-use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
 
 use super::{project, usage};
 use crate::keys;
 use crate::nook::Nook;
+use crate::shell::places::Listed;
 use crate::shell::{self, Shell};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
@@ -19,32 +19,8 @@ use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, words};
 
 pub(crate) const WIDTH: f32 = 232.;
-
-/// The places in the order of the sidebar. A group stands where its first project would.
-#[must_use]
-pub fn scopes(snapshot: &Snapshot, is_folded: impl Fn(&GroupId) -> bool) -> Vec<Scope> {
-    let mut scopes = vec![Scope::All];
-    let mut shown: Vec<&GroupId> = Vec::new();
-    for project in &snapshot.projects {
-        let Some(group) = &project.group else {
-            scopes.push(Scope::Project(project.key.project.clone()));
-            continue;
-        };
-        if shown.contains(&group) {
-            continue;
-        }
-        shown.push(group);
-        scopes.push(Scope::Group(group.clone()));
-        if !is_folded(group) {
-            let members = snapshot
-                .projects
-                .iter()
-                .filter(|it| it.group.as_ref() == Some(group));
-            scopes.extend(members.map(|it| Scope::Project(it.key.project.clone())));
-        }
-    }
-    scopes
-}
+/// How high the name of a place is, with the room around it.
+const ROW: f32 = 34.;
 
 fn is_busy(project: &ProjectView) -> bool {
     project.tasks().any(Task::takes_slot)
@@ -58,10 +34,8 @@ impl Shell {
     ) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let snapshot = Nook::read(cx).snapshot().clone();
-        let scopes = scopes(&snapshot, |group| self.is_folded(group));
-        let mut rows = scopes
-            .into_iter()
-            .map(|scope| self.place(scope, &snapshot, cx));
+        let mut rows =
+            { self.listed(&snapshot).into_iter() }.map(|listed| self.place(listed, &snapshot, cx));
         let all = rows.next();
         let rows: Vec<_> = rows.collect();
         let shell = cx.entity();
@@ -74,6 +48,17 @@ impl Shell {
             .left_0()
             .size_full();
         div()
+            .key_context("Places")
+            .track_focus(&self.places.keys)
+            .on_action(cx.listener(|it, _: &keys::First, window, cx| {
+                it.end_place(false, window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::Last, window, cx| {
+                it.end_place(true, window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::GoToBoard, window, cx| {
+                it.go_to(it.scope().clone(), window, cx);
+            }))
             .flex()
             .flex_col()
             .flex_none()
@@ -120,7 +105,13 @@ impl Shell {
             .child(usage::row(cx))
     }
 
-    fn place(&self, scope: Scope, snapshot: &Snapshot, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn place(&self, listed: Listed, snapshot: &Snapshot, cx: &mut Context<Self>) -> Stateful<Div> {
+        let Listed {
+            scope,
+            number,
+            is_member,
+        } = listed;
+        let number = number.filter(|_| self.has_numbers());
         let theme = cx.theme().clone();
         let is_here = *self.scope() == scope;
         let here = |project: &&ProjectView| match &scope {
@@ -130,9 +121,12 @@ impl Shell {
         };
         let projects = || snapshot.projects.iter().filter(here);
         let needs_you: usize = projects().map(ProjectView::needs_you).sum();
-        let (is_busy, is_member, stop) = match &scope {
-            Scope::All => (false, false, None),
-            Scope::Group(id) => (self.is_folded(id) && projects().any(is_busy), false, None),
+        let (is_busy, stop) = match &scope {
+            Scope::All => (false, None),
+            Scope::Group(id) => {
+                let is_folded = self.is_folded(id, snapshot);
+                (is_folded && projects().any(is_busy), None)
+            }
             Scope::Project(_) => {
                 let project = projects().next();
                 let stop = project.and_then(ProjectView::stop);
@@ -140,18 +134,14 @@ impl Shell {
                     Some(at) => format!("Stopped {at}"),
                     None => "Stopped".to_owned(),
                 });
-                (
-                    project.is_some_and(is_busy),
-                    project.is_some_and(|it| it.group.is_some()),
-                    stop,
-                )
+                (project.is_some_and(is_busy), stop)
             }
         };
         let name = shell::name_of(&scope, snapshot);
         let hovered = theme.pick.opacity(0.55);
         let fold = match &scope {
-            Scope::Group(id) => {
-                let (id, is_folded) = (id.clone(), self.is_folded(id));
+            Scope::Group(id) if number.is_none() => {
+                let (id, is_folded) = (id.clone(), self.is_folded(id, snapshot));
                 Some(
                     div()
                         .id("fold")
@@ -160,9 +150,9 @@ impl Shell {
                         .top(px(7.))
                         .size(px(20.))
                         .child(chevron(is_folded, theme.muted))
-                        .on_click(cx.listener(move |shell, _, _, cx| {
+                        .on_click(cx.listener(move |shell, _, window, cx| {
                             cx.stop_propagation();
-                            shell.fold(&id, cx);
+                            shell.fold(&id, window, cx);
                         })),
                 )
             }
@@ -197,7 +187,22 @@ impl Shell {
             .cursor_pointer()
             .when(is_here, |it| it.bg(theme.pick))
             .when(!is_here, |it| it.hover(move |style| style.bg(hovered)))
+            .when(is_here && self.is_choosing_place(), |it| {
+                // Inside, because what scrolls is cut at its edge.
+                let ring = div().absolute().inset_0().rounded(px(8.));
+                it.child(ring.border_2().border_color(theme.blue))
+            })
             .children(fold)
+            .children(number.map(|number| {
+                { div().absolute().left_0().top_0() }
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .pr(px(if inset < 20. { 3. } else { 0. }))
+                    .w(px(inset))
+                    .h(px(ROW))
+                    .child(mono(number.to_string(), 11.5, theme.muted))
+            }))
             .child(
                 div()
                     .flex()

@@ -13,7 +13,8 @@ use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::features;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
 use nook_app_model::nook_protocol::protocol::{
-    ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response, Snapshot,
+    ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectGroup, ProjectList, Request,
+    Response, Snapshot,
 };
 use nook_app_model::nook_protocol::pull_request::event::samples::{
     sample_pull_request, sample_status,
@@ -42,6 +43,8 @@ pub enum Tells {
 pub struct State {
     pub run: u32,
     pub titles: [&'static str; 2],
+    /// How many tasks the first project has besides.
+    pub more: usize,
     /// Of every task that was not decided about.
     pub phase: TaskState,
     /// The agents wait for an answer.
@@ -58,6 +61,7 @@ pub struct State {
     pub tells: Tells,
     /// What a step printed.
     pub log: &'static str,
+    pub groups: Vec<ProjectGroup>,
     /// What is asked about a task is refused.
     pub fails: bool,
     /// Whatever was asked about a task, such as `details 1`.
@@ -160,6 +164,7 @@ impl Fake {
         Self(Arc::new(Mutex::new(State {
             run: 2,
             titles: ["one", "two"],
+            more: 0,
             phase: TaskState::NeedsReview,
             waits: false,
             created: Vec::new(),
@@ -168,6 +173,7 @@ impl Fake {
             holds: None,
             tells: Tells::AtOnce,
             log: "",
+            groups: Vec::new(),
             fails: false,
             asked: Vec::new(),
             news: 0,
@@ -215,6 +221,11 @@ impl Fake {
             task
         }));
         if project.as_str() == "app" {
+            tasks.extend(
+                (100..)
+                    .take(state.more)
+                    .map(|id| task_of(TaskId::new(id).unwrap(), &state, state.phase).0),
+            );
             tasks.extend(state.created.iter().zip(7..).map(|(text, id)| {
                 let (mut task, _) = task_of(TaskId::new(id).unwrap(), &state, TaskState::Queued);
                 task.prompt = Some(text.clone());
@@ -272,7 +283,7 @@ impl Fake {
                             label: "Web".into(),
                         },
                     ],
-                    groups: Vec::new(),
+                    groups: self.state().groups.clone(),
                     place: Place::Elsewhere,
                     home: None,
                 })

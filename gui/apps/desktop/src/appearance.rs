@@ -2,11 +2,11 @@
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
 use gpui::{App, Global, WindowAppearance};
 
+use crate::home::remember;
 use crate::ui::theme::Theme;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -51,14 +51,6 @@ impl Appearance {
         all.find(|it| it.word() == text.trim()).unwrap_or_default()
     }
 
-    fn write(self, file: &Path) -> io::Result<()> {
-        if let Some(dir) = file.parent() {
-            let mut private = fs::DirBuilder::new();
-            private.recursive(true).mode(0o700).create(dir)?;
-        }
-        fs::write(file, self.word())
-    }
-
     #[must_use]
     pub fn chosen(cx: &App) -> Self {
         cx.global::<Chosen>().appearance
@@ -68,7 +60,7 @@ impl Appearance {
     pub fn choose(self, cx: &mut App) -> io::Result<()> {
         cx.global_mut::<Chosen>().appearance = self;
         show(cx);
-        self.write(&cx.global::<Chosen>().file)
+        remember(&cx.global::<Chosen>().file, self.word())
     }
 }
 

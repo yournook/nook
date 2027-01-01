@@ -1,5 +1,5 @@
-//! What came of something that the person decided. They hear of it also if its window is closed by
-//! then.
+//! What came of something that the person decided. They hear of it also if its window is closed or
+//! away by then.
 
 use gpui::{App, SystemNotification, Window};
 use nook_app_model::Failure;
@@ -36,10 +36,10 @@ impl Told {
         Self::wrong(what, said(failure))
     }
 
-    /// In the window, or else as a notification of the system.
+    /// In the window if it can be seen, or else as a notification of the system.
     pub fn tell(self, window: Option<&mut Window>, cx: &mut App) {
         let Self { what, why } = self;
-        match (window, why) {
+        match (window.filter(|window| window.is_visible()), why) {
             (Some(window), None) => say(what, window, cx),
             (Some(window), Some(why)) => warn(format!("{what} {why}"), window, cx),
             (None, why) => cx.show_system_notification(SystemNotification {

@@ -1,8 +1,5 @@
 # Install nook
 
-> [!NOTE]
-> There is no release yet. For now, [build nook yourself](develop-nook-with-nook.md#before-the-first-task).
-
 ```sh
 curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh | sh
 ```
@@ -31,11 +28,11 @@ nook self update
 
 This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself without this command.
 
+nook can't convert its database to a new version yet. If a release changes the database, its notes begin with that, and the new version can't read your old tasks. [What to do then](terminal-ui/projects.md). Read [the notes](https://github.com/yournook/nook/releases) before you update.
+
 - **If no task is active,** the daemon restarts with the new version.
 - **If a task is active,** it continues with the previous version, and so does the daemon. The daemon also keeps starting queued tasks until nothing is active anymore, and then restarts with the new version. The command tells you so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. You can only update again after that.
 - **If the terminal UI is open,** it keeps working as long as it understands the daemon. If it doesn't, it asks you to close and reopen it.
-
-If you installed nook with Homebrew, `nook self update` changes nothing. Run `brew upgrade nook` instead, then `nook daemon stop` once no task is active. The next command starts the daemon with the new version.
 
 `NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which contains the version, and the address must start with `https://` or `file:///`. A `nook.toml` can't set this variable, so a repository can't decide where your update comes from. For the same reason, a task can't update nook.
 
@@ -67,15 +64,13 @@ check = false
 | macOS | Apple silicon, Intel | Built for macOS 11 or later. Each release is tested on macOS 15. |
 | Linux | x86-64, ARM (64 bits) | Any distribution, because the program includes its own C library (musl). Each release is started on Debian 10, Ubuntu 18.04, AlmaLinux 8, and Alpine 3.12. |
 
-The Linux distributions run in containers on a new kernel, so the kernels of the old distributions are not tested.
-
 nook uses your system's `git` and needs Git 2.43 or later, including on another machine that you reach with `nook --host`. `git --version` shows yours. Ubuntu 24.04 and Debian 13 come with a new enough version. Ubuntu 22.04, Debian 12, and the older distributions in the table don't, so install a newer Git there first, for example from [the Git website](https://git-scm.com/downloads/linux). On macOS, the Git in the Xcode command line tools before version 26 is also too old. Update the tools, or run `brew install git`.
 
 With an older Git, `nook init` changes nothing, and `nook run`, `nook task retry`, and the terminal UI don't start tasks. They tell you which version they found. Issues with [a label](terminal-ui/issues.md#tasks-from-a-label) don't get a task either, and `nook status` tells you why. Tasks that you started earlier keep running, and so does the daemon. Only a Git older than 2.31 stops these tasks: it can't [keep an agent from pushing](security-model.md#what-nook-protects), so nook doesn't start a new run of the agent, and the task tells you why.
 
 nook checks two versions: the Git that the daemon found when it started, and the one that the tasks find. Tasks use the `PATH` of your login shell, which can differ from the one in your terminal, or the `PATH` under `[env]` in a `nook.toml`. The message tells you which of the two is too old. If there is a newer Git in another directory, run `nook daemon stop` once no task is active. The next command starts the daemon again.
 
-The macOS program is not notarized by Apple. That makes no difference if you install it with the script or Homebrew. If you download the archive in a browser instead, macOS refuses to open the program.
+The macOS program is not notarized by Apple. That makes no difference if you install it with the script. If you download the archive in a browser instead, macOS refuses to open the program.
 
 ## Remove it
 
@@ -86,7 +81,7 @@ nook daemon stop
 rm ~/.local/bin/nook
 ```
 
-Your tasks and settings stay in `~/.nook`.
+Your tasks and settings stay in `~/.nook`. To remove them too, delete this directory. It also contains the worktrees of your tasks, and files that nook [took out of them and kept](terminal-ui/kept-output.md). So first look for anything that you still want. If you [added accounts](terminal-ui/accounts.md), remove them with `nook account remove` before you stop the daemon, because that also signs them out. Then run `git worktree prune` in each repository. The branches of the tasks stay there until you delete them.
 
 ## What comes next
 

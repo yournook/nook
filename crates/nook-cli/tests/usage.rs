@@ -21,7 +21,7 @@ impl Project {
         let asked = home.path().join("asked");
         let text = format!("#!/bin/sh\necho asked >> '{}'\n{script}\n", asked.display());
         write_executable(&home.path().join("claude"), &text);
-        let settings = "[[agent]]\nname = \"main\"\ncommand = \"{home}/claude\"\n\
+        let settings = "[[agent]]\nname = \"main\"\nkind = \"claude-code\"\ncommand = \"{home}/claude\"\n\
                         args = [\"{prompt}\"]\n\
                         [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
         Self::create(home, &[], settings)

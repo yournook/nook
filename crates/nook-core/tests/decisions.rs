@@ -206,7 +206,8 @@ fn wrong_links(root: &Path, path: &str, text: &str) -> Vec<String> {
             let is_there = link.contains("://")
                 || match fs::read_to_string(&place) {
                     Ok(page) => heading.is_empty() || anchors(&page).iter().any(|it| it == heading),
-                    Err(_) => place.is_dir(),
+                    // A directory, or a file that is no text, such as a picture.
+                    Err(_) => heading.is_empty() && place.exists(),
                 };
             if !is_there {
                 wrong.push(format!("{path}:{}: {link}", index + 1));
@@ -235,11 +236,12 @@ fn every_link_in_a_document_leads_somewhere() {
         wrong.join("\n")
     );
     let text = "[a](install.md) [b](gone.md)\n[c](#gone) [d](../README.md#gone) [e](https://a.b)\n\
-                ```\n[f](gone.md)\n```\n";
+                ```\n[f](gone.md)\n```\n![g](images/board.png) ![h](images/gone.png)\n";
     let expected = [
         "docs/x.md:1: gone.md",
         "docs/x.md:2: #gone",
         "docs/x.md:2: ../README.md#gone",
+        "docs/x.md:6: images/gone.png",
     ];
     assert_eq!(wrong_links(&root, "docs/x.md", text), expected);
 }

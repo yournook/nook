@@ -1,5 +1,4 @@
-//! Codex of `OpenAI`. Section 2 of `docs/agent-behavior.md` describes how it behaves, and what
-//! nobody has tried with it.
+//! Codex of `OpenAI`. Section 2 of `docs/agent-behavior.md` describes how it behaves.
 
 mod args;
 mod hook;

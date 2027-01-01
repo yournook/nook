@@ -151,13 +151,18 @@ jobs:
     name: Install (${{ matrix.runner }})
     needs: assemble
     runs-on: ${{ matrix.runner }}
-    permissions: {}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       matrix:
         runner: [macos-15, macos-15-intel, ubuntu-24.04-arm, ubuntu-24.04]
     env:
       NOOK_INSTALL_DIR: ${{ github.workspace }}/bin
     steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: release
@@ -167,6 +172,8 @@ jobs:
           NOOK_DOWNLOAD_URL="file://$PWD/files" sh files/install.sh
           version="$(sed -n 's/^  version "\(.*\)"$/\1/p' files/nook.rb)"
           test "$("$NOOK_INSTALL_DIR/nook" --version)" = "nook $version"
+      - name: Go the way of a new user
+        run: scripts/try-release.sh files
       # docs/install.md names them.
       - name: Run on old distributions
         if: runner.os == 'Linux'

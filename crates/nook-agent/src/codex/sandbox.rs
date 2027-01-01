@@ -2,7 +2,7 @@
 //! `nook hook` reaches the daemon without an opening.
 //!
 //! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by one.
-//! Nobody has tried what it does with both, so whatever else chooses one is an error.
+//! Nook uses one of them for a run, so whatever else chooses one is an error.
 
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
@@ -10,8 +10,7 @@ use crate::StartContext;
 use crate::options::take;
 use crate::sandbox::{Sandbox, check_programs};
 
-/// On Linux, with its package. Without it, Codex uses one of its own, which may not start, and
-/// nobody knows what then happens to a command.
+/// On Linux, with its package. Without it, Codex uses one of its own, which may not start.
 const PROGRAMS: [(&str, &str); 1] = [("bwrap", "bubblewrap")];
 
 const WRITES: &str = "workspace-write";
@@ -58,8 +57,8 @@ pub(super) fn turn_on(
     }
     if sandbox.localhost {
         return Err(
-            "`sandbox_localhost` of its [[agent]] is true, and nobody has tried how Codex opens \
-             only this machine: take it out, or set sandbox = false"
+            "`sandbox_localhost` of its [[agent]] is true, and nook opens no server on \
+             this machine in the sandbox of Codex: take it out"
                 .to_owned(),
         );
     }
@@ -67,7 +66,7 @@ pub(super) fn turn_on(
     if !writable.is_empty() && (mode != WRITES || !sandbox.hosts.is_empty()) {
         return Err(format!(
             "`sandbox_write` of its [[agent]] needs `--sandbox {WRITES}` in its args and no \
-             `sandbox_hosts`: nobody has tried what Codex makes of anything else"
+             `sandbox_hosts`: change these, or take `sandbox_write` out"
         ));
     }
     let mut added = if sandbox.hosts.is_empty() {
@@ -96,8 +95,8 @@ fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     }
     if let Some(host) = hosts.iter().find(|host| host.contains('*')) {
         return Err(format!(
-            "`sandbox_hosts` of its [[agent]] has {host:?}, and nobody has tried what Codex makes \
-             of a `*`: name each host"
+            "`sandbox_hosts` of its [[agent]] has {host:?}, and with Codex it needs the \
+             full name of each host, without a `*`"
         ));
     }
     let domains = hosts
@@ -170,8 +169,8 @@ fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
         if settings.contains_key(key) {
             return Err(format!(
                 "`{key}` in {shown} chooses a sandbox in another way than nook does here, and \
-                 nobody has tried which one counts: take it out, or set sandbox = false in its \
-                 [[agent]]"
+                 only one of them may choose it: take it out, or set sandbox = false in its \
+                 [[agent]] and take `--sandbox` out of its args"
             ));
         }
     }

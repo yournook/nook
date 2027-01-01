@@ -53,7 +53,7 @@ fn recorded() -> Report {
 
 impl Fixture {
     fn new(script: Option<&str>) -> Self {
-        Self::with_program(known_program(), "", script)
+        Self::with_program(known_program(), &kind_line(Kind::of_template()), script)
     }
 
     fn with_program(program: &str, kind: &str, script: Option<&str>) -> Self {
@@ -254,7 +254,11 @@ async fn each_kind_is_asked_only_for_its_own_usage() {
 async fn without_an_agent_that_can_be_asked_nothing_is_asked() {
     let never = || panic!("nothing is asked");
     let kind = kind_line(Kind::of_template());
-    for (command, kind) in [("codex", ""), ("./tools/agent", &kind)] {
+    for (command, kind) in [
+        ("codex", ""),
+        (known_program(), ""),
+        ("./tools/agent", &kind),
+    ] {
         let fixture = Fixture::with_agent(TempHome::new(), command, kind);
         let finding = fixture.ask(never).await;
         assert_eq!(finding, Finding::NotUsed, "{command}");

@@ -1,6 +1,6 @@
 # The usage of your agents
 
-If an agent of one of your projects runs Claude Code or Codex, the right side of the board's last row shows how much of your plan is used, and how long it is until each limit starts again:
+If an agent of one of your projects runs Claude Code or Codex and [has a `kind`](agents.md#the-kind-of-an-agent), the right side of the board's last row shows how much of your plan is used, and how long it is until each limit starts again:
 
 ```text
 claude  5% 3h41m   49% 1d8h
@@ -112,13 +112,10 @@ Every question starts the agent for a moment. That is why [an account](accounts.
 
 The question runs in the data directory of nook, outside your repositories, and takes no slot. nook doesn't read your login. It uses the command and the `[env]` of the first agent of [each kind](agents.md#the-kind-of-an-agent), whatever the agent is called.
 
-- **Claude Code** is asked with `claude -p /usage`. That calls no model, costs nothing, and leaves no session behind. It runs without your hooks, plugins, and MCP servers. Until the first release, an agent without a `kind` counts too if its command is `claude` or an absolute path that ends in `/claude`. You get numbers only with a login that has a plan, not with an API key.
+- **Claude Code** is asked with `claude -p /usage`. That calls no model, costs nothing, and leaves no session behind. It runs without your hooks, plugins, and MCP servers. It is asked only for an agent with `kind = "claude-code"`. You get numbers only with a login that has a plan, not with an API key.
 - **Codex** is asked with `codex app-server`, only for an agent with `kind = "codex"`. The question names no conversation, so it changes none. You get numbers only with a login with ChatGPT.
 
-### What is not known about Codex
+### The limits of Codex
 
-Nobody has tried this with a real login of Codex. It follows [what was found out](../agent-behavior.md#27-usage-limits) about codex-cli 0.179.0. Three things are open:
-
-- **Whether the question costs anything.** Nothing says that it does, and nothing says that it doesn't.
-- **Which limits your plan has.** A limit is named after its length. One that isn't exactly 5 hours or 7 days long is in the dialog, for example as `30 days`. The board shows it only if you have used the most of it, and doesn't say that no agent can work once it is reached.
-- **When a limit ends, if Codex doesn't say it.** nook then shows the percentage without a time, and doesn't say that the limit is reached.
+- **A limit is named after its length.** One that isn't exactly 5 hours or 7 days long is in the dialog, for example as `30 days`. The board shows it only if you have used the most of it, and doesn't say that no agent can work once it is reached.
+- **If Codex doesn't say when a limit ends,** nook shows the percentage without a time, and doesn't say that the limit is reached.

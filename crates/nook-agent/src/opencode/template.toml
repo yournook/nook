@@ -1,8 +1,7 @@
 [[agent]]
 name = "opencode"
 # Which agent this is, so that nook can refuse what is forbidden before it happens. Any
-# other agent works without this key. It has to be OpenCode 2. Nobody has tried this
-# kind with a real model yet.
+# other agent works without this key. It has to be OpenCode 2.
 kind = "opencode"
 command = "opencode"
 # OpenCode has no sandbox. Its commands run as you, and can write and reach what you can.
@@ -20,9 +19,9 @@ command = "opencode"
 #     { "action": "shell", "resource": "npm test", "effect": "allow" } ] }
 args = ["run", "--standalone", "--auto", "--", "{prompt}"]
 # The arguments for `nook run --interactive`, where you talk to the agent in your
-# terminal. Here OpenCode asks you for permission. It is not known how it takes a first
-# prompt there, so start it without one and type it yourself. A conversation about a
-# task that has run needs a first prompt, and is refused until {prompt} is in here.
+# terminal. Here OpenCode asks you for permission. Start it without a prompt and type
+# it yourself. For a conversation with a prompt, or about a task that has run, add
+# "--prompt={prompt}" here.
 interactive_args = ["--standalone"]
 # How long the agent may run. While you talk to it, only the time without any
 # input or output counts.

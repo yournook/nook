@@ -140,7 +140,7 @@ pub(crate) fn run(args: &[String]) {
         let started = json!({ "type": "thread.started", "thread_id": session });
         say(format!("{started}\n"));
     }
-    // Nobody knows whether the hooks of a run reach a server that is already there.
+    // A server in the background can have started before this run, without its hooks.
     if !options.is_exec && !options.is_alone {
         options.given = Value::Null;
     }

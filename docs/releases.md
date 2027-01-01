@@ -73,13 +73,17 @@ git push origin --delete release-test/1
    nook --version
    ```
 
+   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. The script also tries an update and the way back if you give it the files of a later version. To get some, raise `version` in `Cargo.toml` and `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both:
+
+   ```sh
+   scripts/try-release.sh /tmp/nook-draft /tmp/nook-newer
+   ```
+
 If something is wrong, delete the draft and the tag, fix the problem on `main`, and start again. Once a release is published, never change its files or its tag. Make a new version instead.
 
 ## Publish
 
-1. Publish the draft on GitHub as the latest release. From then on, [the command to install nook](install.md) and `nook self update` download it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
-2. Copy `nook.rb` from the release to `Formula/nook.rb` in the repository for the formula, which Homebrew calls a tap. Its version and checksums are already filled in from the files of the release. After that, `brew install <owner>/<tap>/nook` works. The template is [scripts/nook.rb](../scripts/nook.rb).
-3. After the first release, remove the note at the top of [Install nook](install.md).
+Publish the draft on GitHub as the latest release. From then on, [the command to install nook](install.md) and `nook self update` download it. An installed `nook` reads the version of the latest release from its `nook.rb`, so every release needs this file.
 
 ## When a new license appears
 

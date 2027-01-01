@@ -22,8 +22,8 @@ pub(super) const SANDBOX: WithValue = WithValue {
 /// The subcommand that works alone. Its options come after it.
 const EXEC: &str = "exec";
 
-/// Without it, the interactive program talks to a server in the background, and nobody knows
-/// whether the hooks of this run get there.
+/// Without it, the interactive program talks to a server in the background, which can have started
+/// before this run and its hooks.
 pub(super) const NO_DAEMON: &str = "--no-daemon";
 
 pub(super) fn config(key: &str, value: &str) -> [String; 2] {

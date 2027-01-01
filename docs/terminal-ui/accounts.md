@@ -92,8 +92,6 @@ Don't move a home. On macOS, Claude Code finds the login by the path.
 
 ## OpenCode
 
-**Not tried with real logins.** nook was tested with a program that behaves as [these findings](../agent-behavior.md#410-more-than-one-login) say. The sign-in of the real OpenCode 2.6.7 was tried only with a made-up key, on macOS, and only touched the database of the account.
-
 - **An account is a set of logins.** OpenCode can have a login for each of several providers, and an account of nook has all of those that you add in it. One sign-in adds one login. For another provider in the same account, run `OPENCODE_DB=<home>/opencode.db XDG_DATA_HOME=<home>/data XDG_STATE_HOME=<home>/state opencode auth login --standalone`, where `<home>` is the directory of the account in `~/.nook/accounts/`. An account doesn't get the logins that you have from OpenCode 1.
 - **Your own `opencode` stays as it is.** nook doesn't use `opencode auth switch`, because that also changes which login OpenCode uses in your terminal.
 - **It has to be OpenCode 2.** OpenCode 1 doesn't know the variable, so a sign-in would replace your own login. nook asks the program `opencode` for its version before each sign-in, and before each run with an account that you added. If that isn't version 2, or if there is no answer within 30 seconds, nook starts nothing and says why. With `default`, it doesn't ask. It doesn't ask a command with another name either, such as a script or `opencode2`, so make sure yourself that it starts OpenCode 2. The dialog names it, like every script.

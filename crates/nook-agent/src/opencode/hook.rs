@@ -1,7 +1,7 @@
 //! What `plugin.js` sends to `nook hook opencode`, see section 4.2 of `docs/agent-behavior.md`.
 //!
-//! `OpenCode` also has a hook after an operation, but the values of its status are not known, so
-//! Nook does not say how an operation ended.
+//! `OpenCode` also has a hook after an operation, which Nook does not use, so it does not say how
+//! an operation ended.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -75,14 +75,14 @@ fn operation(call: Call) -> Result<Operation, String> {
         "subagent" => Operation::Subagent {
             description: field("description")?,
         },
-        // It is not known how such a tool names its files, and one could be a file of Nook.
+        // Nook does not read the files out of their input, and one could be a file of Nook.
         "patch" | "apply_patch" => {
             return Err(format!(
-                "it is not known which files a {tool} of OpenCode changes, so use `edit` or \
+                "nook cannot tell which files a {tool} of OpenCode changes, so use `edit` or \
                  `write`"
             ));
         }
-        // They only search. How they name the directory is not known.
+        // They only search.
         "glob" | "grep" => Operation::Other {
             name: tool,
             input: call.input,

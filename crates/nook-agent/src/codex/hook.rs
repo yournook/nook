@@ -18,7 +18,7 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
-    // It has a hook at the end of a turn, but what an answer to that does was never tried.
+    // It has a hook at the end of a turn, which Nook does not use.
 };
 
 /// In seconds. `nook hook` gives up earlier by itself. Codex starts it through the login shell of
@@ -39,8 +39,7 @@ struct EventHook {
     blocks: bool,
 }
 
-/// Codex also has an event after an operation, but nobody has seen that it says how the operation
-/// ended.
+/// Codex also has an event after an operation, which Nook does not use.
 fn hooks(context: &StartContext<'_>) -> Result<Vec<EventHook>, String> {
     let command = hook_command(context.nook, &Codex)?;
     let usual = |name, key| EventHook {
@@ -169,7 +168,7 @@ struct Call {
 fn read(input: &[u8]) -> Result<Message, String> {
     let input: Input = serde_json::from_slice(input)
         .map_err(|error| format!("what Codex sent has an unknown form: {error}"))?;
-    // Nobody has seen which conversation such an agent names, and it is not the one of the task.
+    // The conversation of such an agent is not the one of the task.
     let is_main = input.agent_id.is_none();
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
@@ -194,13 +193,13 @@ fn operation(call: Call) -> Result<Operation, String> {
             command: command()?,
         },
         "apply_patch" => {
-            // It is not known which of the two a path in the patch starts from.
+            // A path in the patch is looked at from both, so that no change gets by.
             let dirs = [Some(&call.cwd), call.workspace_cwd.as_ref()];
             Operation::Edit {
                 paths: paths_in(&command()?, &dirs.into_iter().flatten().collect::<Vec<_>>())?,
             }
         }
-        // What Codex says about it is not known, so this names only the tool.
+        // This names only the tool.
         "spawn_agent" => Operation::Subagent { description: tool },
         _ => unknown(tool, call.tool_input),
     })

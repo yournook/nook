@@ -10,8 +10,8 @@ command = "codex"
 # reach only the hosts named here, such as "crates.io". A host is open for everything:
 # with "github.com", a script can push. So install dependencies with `setup` below,
 # which runs before the agent and outside of the sandbox. The gates run outside of it
-# too, with whatever code the agent wrote. For Codex, nook cannot open the servers on
-# this machine. A test that needs a database or starts a server fails when the agent
+# too, with whatever code the agent wrote. The servers on this machine are closed
+# for the commands. A test that needs a database or starts a server fails when the agent
 # runs it, and still works as a gate.
 sandbox = true
 sandbox_hosts = {hosts}

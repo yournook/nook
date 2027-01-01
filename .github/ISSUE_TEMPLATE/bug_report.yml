@@ -36,6 +36,12 @@ body:
     validations:
       required: true
   - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: The agent of the task and its version, such as the output of `claude --version`. Leave it empty if the bug has nothing to do with an agent.
+      placeholder: Claude Code 2.1.358
+  - type: input
     id: os
     attributes:
       label: Operating system

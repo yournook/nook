@@ -79,8 +79,8 @@ fn check(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<()
     }
     if sandbox.is_some_and(|sandbox| !sandbox.hosts.is_empty()) {
         return Err(
-            "its [[agent]] has `sandbox_hosts`, and nobody has tried whether Codex opens only \
-             these when it goes on in a conversation"
+            "its [[agent]] has `sandbox_hosts`, and with these nook starts Codex only in a new \
+             conversation"
                 .to_owned(),
         );
     }

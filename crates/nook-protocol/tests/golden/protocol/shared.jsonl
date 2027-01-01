@@ -1,13 +1,13 @@
 {
   "type": "hello",
-  "protocol": 79
+  "protocol": 80
 }
 {
   "type": "ping"
 }
 {
   "type": "welcome",
-  "protocol": 79,
+  "protocol": 80,
   "version": "0.1.0"
 }
 {

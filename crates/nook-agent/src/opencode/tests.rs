@@ -157,7 +157,8 @@ fn settings_that_cannot_take_the_plugin_are_an_error() {
         (r#"{"plugins":"/own"}"#, "`plugins` in OPENCODE_CONFIG"),
         (
             r#"{"plugin":["/own"]}"#,
-            "OPENCODE_CONFIG_CONTENT has `plugin`",
+            "OPENCODE_CONFIG_CONTENT has `plugin`, the key of OpenCode 1: name your plugins in \
+             `plugins` instead of `plugin`",
         ),
     ] {
         let error = started(&["--standalone"], &[("OPENCODE_CONFIG_CONTENT", own)]);
@@ -183,6 +184,8 @@ fn the_template_can_start_and_only_what_works_alone_allows_everything() {
     assert_eq!(agent["kind"].as_str(), Some(OpenCode.name()));
     assert_eq!(agent["command"].as_str(), Some(OpenCode.program()));
     assert!(agent.get("sandbox").is_none());
+    // As one argument, because only what contains `{prompt}` is left out without a prompt.
+    assert!(template.contains("\"--prompt={prompt}\""), "{template}");
     for (key, expected) in [
         (
             "args",

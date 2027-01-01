@@ -41,14 +41,25 @@ pub struct Reason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Evidence {
     /// The changes of a file, see [`Machine::file`](crate::Machine::file).
-    File { path: String, line: Option<u32> },
+    File {
+        path: String,
+        line: Option<u32>,
+    },
     /// All changes, see [`Machine::diff`](crate::Machine::diff).
     Changes,
     /// See [`Machine::log`](crate::Machine::log).
-    Log { step: String, name: String },
-    Text { title: String, text: String },
+    Log {
+        step: String,
+        name: String,
+    },
+    Text {
+        title: String,
+        text: String,
+    },
     /// On GitHub. An app opens it only if the person asks for it.
-    Page { url: String },
+    Page {
+        url: String,
+    },
 }
 
 impl Evidence {
@@ -85,9 +96,13 @@ pub struct Review {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lead<'a> {
     /// With the notes on lines, and how many there are.
-    Reject { notes: usize },
+    Reject {
+        notes: usize,
+    },
     /// To the reason with this place, which was not seen.
-    Next { reason: usize },
+    Next {
+        reason: usize,
+    },
     Do(&'a Step),
 }
 
@@ -127,7 +142,11 @@ impl Review {
 
     /// The first one after `current` that was not seen, and around the end.
     #[must_use]
-    pub fn next_unseen(&self, current: Option<usize>, is_seen: impl Fn(&Reason) -> bool) -> Option<usize> {
+    pub fn next_unseen(
+        &self,
+        current: Option<usize>,
+        is_seen: impl Fn(&Reason) -> bool,
+    ) -> Option<usize> {
         let count = self.reasons.len();
         let start = current.map_or(0, |at| at + 1);
         let all = (0..count).map(|after| (start + after) % count);
@@ -232,7 +251,10 @@ fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -
     }
     let detail = cause.detail.as_deref().filter(|it| !it.trim().is_empty());
     let detail = detail.map(|detail| {
-        let is_name = matches!(cause.kind, CauseKind::CiFailed | CauseKind::ChangesRequested);
+        let is_name = matches!(
+            cause.kind,
+            CauseKind::CiFailed | CauseKind::ChangesRequested
+        );
         let capital = |text: &str| {
             if is_name {
                 text.to_owned()
@@ -271,7 +293,9 @@ fn sources(kind: CauseKind, status: &PullRequestStatus) -> Vec<String> {
         CauseKind::CiFailed => {
             let failed = { status.checks.iter() }
                 .filter(|check| check.outcome == PullRequestCheckOutcome::Failed);
-            failed.map(|check| format!("{:?} {:?}", check.job, check.url)).collect()
+            failed
+                .map(|check| format!("{:?} {:?}", check.job, check.url))
+                .collect()
         }
         CauseKind::ChangesRequested => {
             let asks = { status.reviews.iter() }
@@ -343,7 +367,9 @@ fn message(details: &TaskDetails, run: u32) -> Option<Evidence> {
     let report = details.agent_runs.iter().find(|report| report.run == run)?;
     let (title, text) = match (&report.note, &report.last_message) {
         (Some(note), _) => {
-            let caveat = note.caveat().map(|caveat| format!("({})\n\n", sentence(&caveat)));
+            let caveat = note
+                .caveat()
+                .map(|caveat| format!("({})\n\n", sentence(&caveat)));
             let text = caveat.unwrap_or_default() + &note.text;
             ("Note of the agent", text)
         }

@@ -167,18 +167,14 @@ impl Known {
         Ok(())
     }
 
-    pub(super) fn take_usage(&mut self, message: Response) -> Result<(), String> {
-        match message {
-            Response::Usage { usages, accounts } => {
-                self.usage = Some(UsageView {
-                    usages: Arc::new(usages),
-                    accounts: Arc::new(accounts),
-                });
-                self.changed();
-                Ok(())
-            }
-            // Without the usage, everything else still works.
-            _ => Ok(()),
+    /// Without the usage, everything else still works, so a refusal of it changes nothing.
+    pub(super) fn take_usage(&mut self, message: Response) {
+        if let Response::Usage { usages, accounts } = message {
+            self.usage = Some(UsageView {
+                usages: Arc::new(usages),
+                accounts: Arc::new(accounts),
+            });
+            self.changed();
         }
     }
 }

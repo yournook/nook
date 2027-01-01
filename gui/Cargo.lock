@@ -3270,8 +3270,12 @@ name = "nook-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "gpui",
  "gpui_platform",
+ "nook-app-model",
+ "serde",
+ "serde_json",
  "unicode-segmentation",
 ]
 
@@ -3290,7 +3294,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
  "if-addrs",
- "nook-client",
+ "nook-app-model",
  "nook-protocol",
  "qrcode",
  "rustix",

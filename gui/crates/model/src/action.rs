@@ -280,8 +280,7 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
     for by in Do::ALL {
         // What the core knows and does not name would be refused or does not help. Without any
         // name, it could not find out what helps.
-        let is_left_out =
-            by.kind().is_some() && by != Do::Change && !needs_you.actions.is_empty();
+        let is_left_out = by.kind().is_some() && by != Do::Change && !needs_you.actions.is_empty();
         if !is_left_out && by.is_possible(task) && !has(&steps, by) {
             steps.push(Step::of(by, task, reasons));
         }

@@ -9,11 +9,29 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-nook-client.workspace = true
+nook-app-model.workspace = true
 nook-protocol.workspace = true
-anyhow.workspace = true
+base64 = "0.22"
+getrandom = "0.4"
+if-addrs = "0.16"
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+rustix = { version = "1", features = ["event", "net"] }
 serde.workspace = true
 serde_json.workspace = true
+snow = { version = "0.10", default-features = false, features = [
+    "default-resolver",
+    "std",
+    "use-blake2",
+    "use-chacha20poly1305",
+    "use-curve25519",
+    "use-getrandom",
+] }
+thiserror = "2"
+zeroize = "1"
+
+[dev-dependencies]
+nook-protocol = { workspace = true, features = ["samples"] }
+tempfile.workspace = true
 
 [lints]
 workspace = true

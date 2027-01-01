@@ -17,8 +17,8 @@ const LEAST_IN_COMMON: usize = 35;
 pub(super) fn mark(removed: &mut [Line], added: &mut [Line]) {
     let mut first_free = 0;
     let has_few = removed.len() * added.len() <= MOST_PAIRS;
-    for at in 0..removed.len() {
-        let old = &removed[at].text;
+    for (at, removed) in removed.iter_mut().enumerate() {
+        let old = &removed.text;
         let chosen = if has_few {
             let free = added.iter().enumerate().skip(first_free);
             let likeness = free.map(|(at, line)| (ends_in_common(old, &line.text), at));
@@ -30,7 +30,7 @@ pub(super) fn mark(removed: &mut [Line], added: &mut [Line]) {
         };
         let Some(chosen) = chosen else { continue };
         if let Some([before, after]) = changed(old, &added[chosen].text) {
-            removed[at].marks = before;
+            removed.marks = before;
             added[chosen].marks = after;
             first_free = chosen + 1;
         }
@@ -89,7 +89,10 @@ fn changed(old: &str, new: &str) -> Option<[Vec<Range<usize>>; 2]> {
     whole(&mut new_keeps);
     // Spaces alone are nothing in common.
     let size = |word: &&str| word.trim().len();
-    let kept = old_words.iter().zip(&old_keeps).filter(|(_, keeps)| **keeps);
+    let kept = old_words
+        .iter()
+        .zip(&old_keeps)
+        .filter(|(_, keeps)| **keeps);
     let kept: usize = kept.map(|(word, _)| size(word)).sum();
     let all: usize = old_words.iter().chain(&new_words).map(size).sum();
     let is_alike = kept * 200 >= all * LEAST_IN_COMMON;

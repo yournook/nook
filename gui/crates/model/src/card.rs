@@ -299,7 +299,9 @@ fn reason_of_passed(task: &Task, now: SystemTime, names_pull_request: bool) -> S
     let changed_nothing = task.previous_state == Some(TaskState::Running) && !task.interactive;
     let text = match task.pull_request_readiness() {
         Readiness::NeedsYou(problems) => {
-            let problem = problems.first().map_or_else(String::new, ToString::to_string);
+            let problem = problems
+                .first()
+                .map_or_else(String::new, ToString::to_string);
             let before = if changed_nothing {
                 "the agent changed nothing, "
             } else {

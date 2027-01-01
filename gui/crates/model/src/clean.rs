@@ -96,13 +96,17 @@ mod tests {
     #[test]
     fn what_shows_nothing_is_escaped_in_code() {
         assert_eq!(code("a\tb\t\tc"), "a   b       c");
-        assert_eq!(code("x\u{202e}y\u{200b}z\u{1b}"), "x\\u{202e}y\\u{200b}z\\u{1b}");
+        assert_eq!(
+            code("x\u{202e}y\u{200b}z\u{1b}"),
+            "x\\u{202e}y\\u{200b}z\\u{1b}"
+        );
         assert_eq!(code("日本語"), "日本語");
     }
 
     #[test]
     fn a_log_has_no_colors_and_only_the_last_progress() {
-        let bytes = b"\x1b[31mred\x1b[0m\r\n10%\r20%\n\x1b]8;;http://x\x07link\x1b]8;;\x1b\\!\n\xff";
+        let bytes =
+            b"\x1b[31mred\x1b[0m\r\n10%\r20%\n\x1b]8;;http://x\x07link\x1b]8;;\x1b\\!\n\xff";
         assert_eq!(log(bytes), ["red", "20%", "link!", "\u{fffd}"]);
     }
 

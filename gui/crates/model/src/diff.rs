@@ -301,7 +301,9 @@ impl Hunk {
 
 /// Git puts a name with special characters in quotes.
 fn path(name: &[u8]) -> String {
-    let inside = name.strip_prefix(b"\"").and_then(|it| it.strip_suffix(b"\""));
+    let inside = name
+        .strip_prefix(b"\"")
+        .and_then(|it| it.strip_suffix(b"\""));
     let name = inside.map_or_else(|| name.to_vec(), unescaped);
     String::from_utf8_lossy(&name).into_owned()
 }

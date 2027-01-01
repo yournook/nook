@@ -295,7 +295,11 @@ impl Shared {
             scope.spawn(|| self.read(|| projects.next(), Known::take_projects));
             scope.spawn(|| self.read(|| news.next(), Known::take_news));
             if let Some(mut usage) = usage {
-                scope.spawn(move || self.read(|| usage.next(), Known::take_usage));
+                let take = |known: &mut Known, message| {
+                    known.take_usage(message);
+                    Ok(())
+                };
+                scope.spawn(move || self.read(|| usage.next(), take));
             }
             self.wait_for_the_end()
         })

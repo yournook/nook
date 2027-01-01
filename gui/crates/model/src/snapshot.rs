@@ -78,13 +78,19 @@ pub enum Link {
     Connecting,
     Online,
     /// It is tried again and again by itself.
-    Offline { why: String },
+    Offline {
+        why: String,
+    },
     /// Nobody starts it by itself. [`Machine::connect_again`](crate::Machine::connect_again) does.
     NotRunning,
     /// What to update.
-    OtherVersion { says: String },
+    OtherVersion {
+        says: String,
+    },
     /// A person has to do something, such as to pair again.
-    Refused { why: String },
+    Refused {
+        why: String,
+    },
 }
 
 impl Link {

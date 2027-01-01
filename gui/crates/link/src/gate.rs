@@ -8,8 +8,6 @@ use nook_protocol::protocol::{
 };
 use serde::Serialize;
 
-use crate::Rights;
-
 /// What comes next on the connection. The daemon can still be a step behind, such as when it refuses
 /// to attach, but what may be sent here means nothing else to it then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,13 +17,9 @@ enum Due {
     Input,
     /// The daemon only talks from here on.
     Nothing,
-    /// A request that would take over the connection was refused. What was sent for it before the
-    /// device knew that is thrown away.
-    Refused,
 }
 
 pub(crate) struct Gate {
-    rights: Rights,
     active_tasks: u32,
     due: Due,
     line: Vec<u8>,
@@ -43,9 +37,8 @@ pub(crate) enum Step {
 impl Gate {
     /// The daemon has to speak [`PROTOCOL_VERSION`], or what is parsed here would not be all that
     /// the device said.
-    pub(crate) fn new(rights: Rights, active_tasks: u32) -> Self {
+    pub(crate) fn new(active_tasks: u32) -> Self {
         Self {
-            rights,
             active_tasks,
             due: Due::Requests,
             line: Vec::new(),
@@ -87,14 +80,12 @@ impl Gate {
     fn too_long(&self) -> io::Result<Option<Step>> {
         match self.due {
             Due::Requests => Ok(Some(Step::Answer(line_of(&Response::line_too_long())?))),
-            Due::Refused => Ok(None),
             Due::Subscriptions | Due::Input | Due::Nothing => Err(not_due()),
         }
     }
 
     fn check(&mut self, line: &[u8]) -> io::Result<Option<Step>> {
         match self.due {
-            Due::Refused => return Ok(None),
             Due::Nothing => return Err(not_due()),
             Due::Input => {
                 let input: SessionInput = serde_json::from_slice(line)?;
@@ -125,7 +116,11 @@ impl Gate {
             );
             return answer(&Response::error(code, why)).map(Some);
         }
-        let due = match request {
+        if is_for_the_computer(&request) {
+            let why = "only nook on the computer itself does that";
+            return answer(&Response::error(ErrorCode::RequestFailed, why)).map(Some);
+        }
+        self.due = match request {
             Request::Subscribe { .. } => Due::Subscriptions,
             Request::Attach { .. } | Request::AttachLead { .. } | Request::AddAccount { .. } => {
                 Due::Input
@@ -133,16 +128,14 @@ impl Gate {
             Request::WatchUsage | Request::WatchProjects => Due::Nothing,
             _ => self.due,
         };
-        if !self.rights.allows(&request) {
-            if due != self.due {
-                self.due = Due::Refused;
-            }
-            let why = "this device may not do that; change its rights in nook on the computer";
-            return answer(&Response::error(ErrorCode::RequestFailed, why)).map(Some);
-        }
-        self.due = due;
         pass(&request).map(Some)
     }
+}
+
+/// Only the program of an agent says something about itself, and only the computer restarts its
+/// daemon.
+fn is_for_the_computer(request: &Request) -> bool {
+    matches!(request, Request::HearAgent { .. } | Request::RestartDaemon)
 }
 
 /// What was written shorter than it is written here could become too long for the daemon.

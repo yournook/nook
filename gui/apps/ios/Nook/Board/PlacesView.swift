@@ -90,7 +90,7 @@ struct ClosedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title: "Closed tasks") { dismiss() }
+            SheetHead(title: computer.board.closedTitle) { dismiss() }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             ScrollView {

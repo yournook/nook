@@ -162,9 +162,16 @@ impl Dialog {
                     .gap(px(12.))
                     .px(px(26.))
                     .py(px(8.))
-                    .children(self.body)
-                    .children(self.problem.map(|problem| words(problem, 13., theme.red))),
+                    .children(self.body),
             )
+            // Above the buttons, also where the rest has to be scrolled.
+            .children(self.problem.map(|problem| {
+                div()
+                    .flex_none()
+                    .px(px(26.))
+                    .pt(px(4.))
+                    .child(words(problem, 13., theme.red).line_clamp(6))
+            }))
             .child(
                 div()
                     .flex()

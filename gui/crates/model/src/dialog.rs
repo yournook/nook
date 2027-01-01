@@ -82,7 +82,43 @@ pub struct Choice {
     /// At least two.
     pub options: Vec<String>,
     pub chosen: usize,
+    /// Only the one that is chosen is named, next to a quiet button for the others.
+    is_folded: bool,
     what: Chooses,
+}
+
+/// What a person has made of a [`Choice`] so far. It counts for this question only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Picked {
+    pub chosen: usize,
+    /// Every option is shown. Otherwise it is only the chosen one, with a button `Change`.
+    pub is_open: bool,
+}
+
+impl Choice {
+    /// Before the person does anything.
+    #[must_use]
+    pub fn begin(&self) -> Picked {
+        self.pick(self.chosen)
+    }
+
+    /// The person wants to see the others.
+    #[must_use]
+    pub fn change(&self, now: Picked) -> Picked {
+        Picked {
+            is_open: true,
+            ..now
+        }
+    }
+
+    /// The person takes one of the options.
+    #[must_use]
+    pub fn pick(&self, chosen: usize) -> Picked {
+        Picked {
+            chosen,
+            is_open: !self.is_folded,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,6 +225,7 @@ impl Question {
                 label: label.to_owned(),
                 options,
                 chosen,
+                is_folded: what == Chooses::Method,
                 what,
             });
         }
@@ -752,9 +789,9 @@ fn pull_request(task: &Task, plan: PullRequestPlan) -> Question {
 
 fn method_name(method: MergeMethod) -> &'static str {
     match method {
-        MergeMethod::Merge => "Merge commit",
-        MergeMethod::Squash => "Squash",
-        MergeMethod::Rebase => "Rebase",
+        MergeMethod::Merge => "As a merge commit",
+        MergeMethod::Squash => "Squashed into one commit",
+        MergeMethod::Rebase => "Rebased, without a merge commit",
     }
 }
 

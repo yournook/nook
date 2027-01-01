@@ -13,6 +13,7 @@ use nook_app_model::{Link, Scope, Snapshot, Spot};
 
 use super::card::CardFace;
 use super::{issues, new_task, project, talk};
+use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{Shell, name_of};
 use crate::ui::button::button;
@@ -32,6 +33,19 @@ const NARROWEST_WITHOUT_CARDS: f32 = 150.;
 const FIND_WIDTH: f32 = 220.;
 /// Its text and its key have room.
 const FIND_NARROWEST: f32 = 150.;
+
+/// Between the parts of the head.
+const GAP: f32 = 12.;
+/// How much room `Closed tasks` takes, with its gap. If it took more than is counted here, it would
+/// come and go without an end.
+const CLOSED_WIDTH: f32 = 112.;
+
+/// Whether the head has room for `Closed tasks` too, without taking any from the search. The `room`
+/// is what the search has, next to it if `is_there`.
+fn has_room_for_closed(room: Pixels, is_there: bool) -> bool {
+    let taken = if is_there { CLOSED_WIDTH } else { 0. };
+    room + px(taken) >= px(FIND_WIDTH + CLOSED_WIDTH)
+}
 
 /// `None` if there is only room for an icon. While it `is_used`, other things make room.
 fn find_width(room: Pixels, is_used: bool) -> Option<Pixels> {
@@ -70,7 +84,7 @@ impl Shell {
             let empty = div()
                 .id("empty-find")
                 .role(gpui::Role::Button)
-                .aria_label("Show every card")
+                .aria_label("Show every task")
                 .flex_none()
                 .px(px(4.))
                 .text_size(px(13.))
@@ -114,7 +128,7 @@ impl Shell {
             div()
                 .id("open-find")
                 .role(gpui::Role::Button)
-                .aria_label("Find a card")
+                .aria_label("Find a task")
                 .flex()
                 .flex_none()
                 .items_center()
@@ -135,6 +149,8 @@ impl Shell {
                 let _ = shell.update(cx, |shell, cx| {
                     if shell.find_room != bounds.size.width {
                         shell.find_room = bounds.size.width;
+                        shell.shows_closed =
+                            has_room_for_closed(shell.find_room, shell.shows_closed);
                         cx.notify();
                     }
                 });
@@ -174,6 +190,18 @@ impl Shell {
             .quiet()
             .on_click(move |_, window, cx| talk::open_lead(of.clone(), window, cx))
         });
+        let closed = self.shows_closed.then(|| {
+            let closed = button("closed", "Closed tasks")
+                .height(px(30.))
+                .quiet()
+                .on_click(|_, window, cx| {
+                    window.dispatch_action(Box::new(keys::ShowClosed), cx);
+                });
+            let width = px(CLOSED_WIDTH - GAP);
+            { div().flex().flex_none().justify_center() }
+                .w(width)
+                .child(closed)
+        });
         let new = self.project(&snapshot).map(|project| {
             let key = project.key.clone();
             button("new", "New task")
@@ -185,7 +213,7 @@ impl Shell {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(12.))
+            .gap(px(GAP))
             .h(px(44.))
             .pl(px(34.))
             .pr(px(12.))
@@ -195,7 +223,8 @@ impl Shell {
             }))
             .children(about.map(|about| words(about, 12.5, theme.muted).flex_none()))
             .child(self.find(window, cx))
-            .children(lead.map(|lead| div().px(px(8.)).child(lead)))
+            .children(closed)
+            .children(lead.map(|lead| div().flex_none().px(px(8.)).child(lead)))
             .children(new)
     }
 
@@ -559,6 +588,20 @@ fn nothing(says: &'static str, cx: &Context<Shell>) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
+        let all = FIND_WIDTH + CLOSED_WIDTH;
+        // It stays where it is although it changes the room itself.
+        for (room, is_there, has_room) in [
+            (all, false, true),
+            (FIND_WIDTH, true, true),
+            (all - 1., false, false),
+            (FIND_WIDTH - 1., true, false),
+        ] {
+            assert_eq!(has_room_for_closed(px(room), is_there), has_room, "{room}");
+        }
+    }
 
     #[test]
     fn the_search_gets_narrower_and_then_it_is_an_icon_until_it_is_used() {

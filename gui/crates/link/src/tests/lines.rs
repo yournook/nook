@@ -12,8 +12,8 @@ const ATTACH: &str = r#"{"type":"attach","project":"app","task":7,"rows":24,"col
 const INPUT: &str = r#"{"type":"input","bytes":"bHM="}"#;
 
 /// What goes to the daemon, what is answered, and whether the connection goes on.
-fn taken(rights: Rights, sent: &[u8]) -> (Vec<String>, Vec<Response>, bool) {
-    let mut gate = Gate::new(rights, 3);
+fn taken(sent: &[u8]) -> (Vec<String>, Vec<Response>, bool) {
+    let mut gate = Gate::new(3);
     let (mut passed, mut answers) = (Vec::new(), Vec::new());
     let mut act = |step| -> io::Result<()> {
         match step {
@@ -32,15 +32,15 @@ fn lines(lines: &[&str]) -> Vec<u8> {
     lines.collect::<String>().into_bytes()
 }
 
-fn passes(rights: Rights, sent: &[&str]) -> (usize, bool) {
-    let (passed, _, goes_on) = taken(rights, &lines(sent));
+fn passes(sent: &[&str]) -> (usize, bool) {
+    let (passed, _, goes_on) = taken(&lines(sent));
     (passed.len(), goes_on)
 }
 
 #[test]
 fn the_daemon_gets_what_was_understood_and_not_what_was_sent() {
     let sent = r#" { "type" : "ping", "secret": 1 } "#;
-    let (passed, answers, _) = taken(Rights::Look, &lines(&[sent]));
+    let (passed, answers, _) = taken(&lines(&[sent]));
     assert_eq!(passed, [format!("{PING}\n")]);
     assert_eq!(answers, []);
 }
@@ -48,10 +48,10 @@ fn the_daemon_gets_what_was_understood_and_not_what_was_sent() {
 #[test]
 fn a_broken_line_ends_the_connection_and_one_that_was_cut_goes_nowhere() {
     for broken in ["", "nonsense", r#"{"type":"nope"}"#, INPUT] {
-        let (passed, goes_on) = passes(Rights::Everything, &[broken]);
+        let (passed, goes_on) = passes(&[broken]);
         assert!(passed == 0 && !goes_on, "{broken}");
     }
-    let (passed, answers, goes_on) = taken(Rights::Everything, PING.as_bytes());
+    let (passed, answers, goes_on) = taken(PING.as_bytes());
     assert!(passed.is_empty() && answers.is_empty() && goes_on);
 }
 
@@ -59,14 +59,14 @@ fn a_broken_line_ends_the_connection_and_one_that_was_cut_goes_nowhere() {
 fn a_line_that_is_too_long_is_refused_and_the_next_one_counts() {
     let mut sent = vec![b'a'; 3 * MAX_LINE_BYTES];
     sent.extend(lines(&["", PING]));
-    let (passed, answers, goes_on) = taken(Rights::Look, &sent);
+    let (passed, answers, goes_on) = taken(&sent);
     assert_eq!(answers, [Response::line_too_long()]);
     assert!(passed.len() == 1 && goes_on);
 
     // The longest that is allowed.
     let spaces = " ".repeat(MAX_LINE_BYTES - PING.len());
     let longest = format!("{PING}{spaces}");
-    assert_eq!(passes(Rights::Look, &[&longest]), (1, true));
+    assert_eq!(passes(&[&longest]), (1, true));
 }
 
 #[test]
@@ -74,20 +74,11 @@ fn after_a_request_that_takes_over_only_its_own_lines_pass() {
     let subscribe = r#"{"type":"subscribe","project":"app"}"#;
     let unsubscribe = r#"{"type":"unsubscribe","project":"app"}"#;
     let watch = r#"{"type":"watch_usage"}"#;
-    let all = Rights::Everything;
-    assert_eq!(passes(all, &[subscribe, unsubscribe, subscribe]), (3, true));
-    assert_eq!(passes(all, &[subscribe, PING]), (1, false));
-    assert_eq!(passes(all, &[watch, PING]), (1, false));
-    assert_eq!(passes(all, &[ATTACH, INPUT, INPUT]), (3, true));
-    assert_eq!(passes(all, &[ATTACH, INPUT, PING]), (2, false));
-}
-
-/// A client sends the size and the first keys before it knows whether it may.
-#[test]
-fn input_for_a_session_that_was_refused_goes_nowhere() {
-    let sent = lines(&[ATTACH, INPUT, INPUT]);
-    let (passed, answers, goes_on) = taken(Rights::Decide, &sent);
-    assert!(passed.is_empty() && answers.len() == 1 && goes_on);
+    assert_eq!(passes(&[subscribe, unsubscribe, subscribe]), (3, true));
+    assert_eq!(passes(&[subscribe, PING]), (1, false));
+    assert_eq!(passes(&[watch, PING]), (1, false));
+    assert_eq!(passes(&[ATTACH, INPUT, INPUT]), (3, true));
+    assert_eq!(passes(&[ATTACH, INPUT, PING]), (2, false));
 }
 
 #[test]
@@ -96,7 +87,7 @@ fn a_hello_that_would_stop_the_daemon_never_reaches_it() {
         protocol: PROTOCOL_VERSION + 1,
     };
     let newer = serde_json::to_string(&newer).unwrap();
-    let (passed, answers, goes_on) = taken(Rights::Everything, &lines(&[&newer]));
+    let (passed, answers, goes_on) = taken(&lines(&[&newer]));
     assert!(passed.is_empty() && goes_on);
     let expected = ErrorCode::VersionMismatch {
         daemon_protocol: PROTOCOL_VERSION,
@@ -110,7 +101,7 @@ fn a_hello_that_would_stop_the_daemon_never_reaches_it() {
 fn what_was_typed_before_a_detach_still_arrives() {
     let fake = Fake::new();
     let host = fake.host();
-    let connection = ready(remote(&host, Rights::Everything).connect().unwrap());
+    let connection = ready(remote(&host).connect().unwrap());
     let task = TaskId::new(7).unwrap();
     let (mut session, keys) = connection
         .attach("app".parse().unwrap(), task, TerminalSize::DEFAULT)

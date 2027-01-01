@@ -18,7 +18,7 @@ use crate::code::{Invitation, PairingCode};
 use crate::key::{KEY, random};
 use crate::store::{Kept, KeptDevice, Store, seconds, time};
 use crate::words::clean_name;
-use crate::{Error, PrivateKey, PublicKey, Result, Rights, here};
+use crate::{Error, PrivateKey, PublicKey, Result, here};
 
 pub(crate) mod serve;
 
@@ -64,7 +64,6 @@ pub enum State {
 pub struct Device {
     pub id: PublicKey,
     pub name: String,
-    pub rights: Rights,
     pub paired_at: SystemTime,
     pub last_seen: Option<SystemTime>,
     pub is_connected: bool,
@@ -107,7 +106,6 @@ struct Listening {
 
 pub(crate) struct Code {
     token: Zeroizing<[u8; KEY]>,
-    rights: Rights,
     made: Instant,
     pub(crate) valid_until: SystemTime,
 }
@@ -298,8 +296,8 @@ impl Host {
         }
     }
 
-    /// A code for one device, which gets `rights`. An earlier code does not work anymore.
-    pub fn make_code(&self, rights: Rights) -> Result<PairingCode> {
+    /// A code for one device. An earlier code does not work anymore.
+    pub fn make_code(&self) -> Result<PairingCode> {
         let hosts = if self.shared.settings.only_this_computer {
             vec![Ipv4Addr::LOCALHOST.to_string()]
         } else {
@@ -312,7 +310,6 @@ impl Host {
             let port = inner.listening.as_ref().ok_or(Error::Off)?.port;
             inner.code = Some(Code {
                 token: token.clone(),
-                rights,
                 made: Instant::now(),
                 valid_until,
             });
@@ -322,7 +319,6 @@ impl Host {
             computer: self.shared.key.public(),
             token,
             name: self.shared.settings.name.clone(),
-            rights,
             hosts,
             port,
         };
@@ -376,19 +372,6 @@ impl Host {
         self.change(|inner| {
             let device = inner.device(device).ok_or(Error::UnknownDevice)?;
             device.name = clean_name(name, &device.name);
-            Ok(())
-        })
-    }
-
-    /// Every connection of the device is closed when this returns, and it connects again with the
-    /// new rights.
-    pub fn set_rights(&self, device: PublicKey, rights: Rights) -> Result<()> {
-        self.change(|inner| {
-            let kept = inner.device(device).ok_or(Error::UnknownDevice)?;
-            if kept.rights != rights {
-                kept.rights = rights;
-                inner.close(device);
-            }
             Ok(())
         })
     }
@@ -470,7 +453,6 @@ impl Inner {
         let devices = devices.iter().map(|device| Device {
             id: device.key,
             name: device.name.clone(),
-            rights: device.rights,
             paired_at: time(device.paired_at),
             last_seen: device.last_seen.map(time),
             is_connected: self.of_device(device.key).any(|entry| entry.is_proved),

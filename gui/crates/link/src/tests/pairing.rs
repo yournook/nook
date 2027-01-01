@@ -13,17 +13,15 @@ fn new_key() -> PrivateKey {
 fn a_device_pairs_once_and_then_talks_to_the_daemon() {
     let fake = Fake::new();
     let host = fake.host();
-    let invitation = invitation(&host, Rights::Look);
+    let invitation = invitation(&host);
     assert!(host.has_valid_code());
     assert_eq!(invitation.computer_name(), "My Mac");
-    assert_eq!(invitation.rights(), Rights::Look);
 
     let key = new_key();
     let record = pair(&invitation, &key, "My\n phone\u{202e}").unwrap();
 
     assert!(!host.has_valid_code());
     assert_eq!(record.name, "My Mac");
-    assert_eq!(record.rights, Rights::Look);
     let devices = host.devices();
     assert_eq!(devices.len(), 1);
     assert_eq!(devices[0].name, "My  phone");
@@ -50,22 +48,22 @@ fn a_code_that_was_used_or_is_over_or_wrong_pairs_nobody() {
         matches!(result, Err(Error::CodeNotAccepted))
     };
 
-    let used = invitation(&host, Rights::Look);
+    let used = invitation(&host);
     pair(&used, &new_key(), "First").unwrap();
     assert!(refused(&used));
 
-    let replaced = invitation(&host, Rights::Look);
-    let canceled = invitation(&host, Rights::Look);
+    let replaced = invitation(&host);
+    let canceled = invitation(&host);
     assert!(refused(&replaced));
     host.cancel_code();
     assert!(refused(&canceled));
 
-    let mut wrong = invitation(&host, Rights::Look);
+    let mut wrong = invitation(&host);
     wrong.token[31] ^= 1;
     assert!(refused(&wrong));
     assert!(host.has_valid_code(), "a wrong one does not use it up");
 
-    let over = invitation(&host, Rights::Look);
+    let over = invitation(&host);
     lock(&host.shared.inner).code.as_mut().unwrap().valid_until = SystemTime::now();
     assert!(!host.has_valid_code());
     assert!(refused(&over));
@@ -77,7 +75,7 @@ fn a_code_that_was_used_or_is_over_or_wrong_pairs_nobody() {
 fn only_one_of_two_devices_that_use_a_code_at_once_is_paired() {
     let fake = Fake::new();
     let host = fake.host();
-    let invitation = invitation(&host, Rights::Look);
+    let invitation = invitation(&host);
     let both = [(); 2].map(|()| {
         let invitation = invitation.clone();
         thread::spawn(move || pair(&invitation, &new_key(), "x").is_ok())
@@ -88,10 +86,10 @@ fn only_one_of_two_devices_that_use_a_code_at_once_is_paired() {
 }
 
 #[test]
-fn a_device_that_pairs_again_is_in_the_list_once_with_its_new_rights() {
+fn a_device_that_pairs_again_is_in_the_list_once() {
     let fake = Fake::new();
     let host = fake.host();
-    let (key, record) = paired(&host, Rights::Everything);
+    let (key, record) = paired(&host);
     let computer = RemoteComputer::new(key.clone(), record, |_| {});
     let mut before = Raw::new(&computer);
 
@@ -100,14 +98,13 @@ fn a_device_that_pairs_again_is_in_the_list_once_with_its_new_rights() {
         devices.map(|it| it.name).collect::<Vec<_>>()
     };
     assert_eq!(newly(), ["My phone"]);
-    assert!(pair(&invitation(&host, Rights::Look), &key, "Again").is_ok());
+    assert!(pair(&invitation(&host), &key, "Again").is_ok());
     assert_eq!(newly(), ["Again"]);
     assert_eq!(newly(), [] as [&str; 0]);
 
     assert!(before.answer().is_none());
     let devices = host.devices();
     assert_eq!(devices.len(), 1);
-    assert_eq!(devices[0].rights, Rights::Look);
 }
 
 /// The first message, as somebody in the network can record it.
@@ -127,8 +124,8 @@ fn recorded(key: &PrivateKey, computer: PublicKey, token: Option<&[u8; 32]>) -> 
 fn a_first_message_that_is_sent_again_does_nothing() {
     let fake = Fake::new();
     let host = fake.host();
-    let (key, record) = paired(&host, Rights::Everything);
-    let code = invitation(&host, Rights::Everything);
+    let (key, record) = paired(&host);
+    let code = invitation(&host);
     for first in [
         recorded(&key, record.key, None),
         recorded(&new_key(), record.key, Some(&code.token)),
@@ -151,7 +148,7 @@ fn a_first_message_that_is_sent_again_does_nothing() {
 fn a_device_that_nobody_paired_is_not_accepted() {
     let fake = Fake::new();
     let host = fake.host();
-    let (key, record) = paired(&host, Rights::Everything);
+    let (key, record) = paired(&host);
     let stranger = RemoteComputer::new(new_key(), record.clone(), |_| {});
     let error = stranger.connect().unwrap_err();
     assert!(matches!(error, Error::NotAccepted { .. }), "{error}");
@@ -172,7 +169,7 @@ fn a_device_that_nobody_paired_is_not_accepted() {
 fn a_computer_without_a_daemon_or_with_another_one_says_so() {
     let fake = Fake::without_daemon();
     let host = fake.host();
-    let computer = remote(&host, Rights::Look);
+    let computer = remote(&host);
     let has_no_daemon = || matches!(computer.connect(), Err(Error::NoDaemon { .. }));
     assert!(has_no_daemon());
     // A daemon that was killed leaves its socket.
@@ -188,6 +185,6 @@ fn a_computer_without_a_daemon_or_with_another_one_says_so() {
 
     let fake = Fake::speaking(PROTOCOL_VERSION + 1);
     let host = fake.host();
-    let error = remote(&host, Rights::Look).connect().unwrap_err();
+    let error = remote(&host).connect().unwrap_err();
     assert!(matches!(error, Error::OtherVersion { .. }), "{error}");
 }

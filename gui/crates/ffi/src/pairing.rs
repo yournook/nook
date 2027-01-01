@@ -1,8 +1,8 @@
-use nook_app_link::{Invitation, PrivateKey, Rights, pair};
+use nook_app_link::{Invitation, PrivateKey, pair};
 
 use crate::Problem;
 
-/// The key of this device. Whoever has it can do what this device may do, so the app keeps it in
+/// The key of this device. Whoever has it can do what this device can do, so the app keeps it in
 /// the Keychain and nowhere else.
 #[uniffi::export]
 pub fn new_key() -> Result<Vec<u8>, Problem> {
@@ -14,19 +14,14 @@ pub fn new_key() -> Result<Vec<u8>, Problem> {
 #[derive(uniffi::Record)]
 pub struct Invite {
     pub computer: String,
-    pub rights: String,
-    pub explanation: String,
 }
 
 /// Returns at once and connects to nothing.
 #[uniffi::export]
 pub fn read_code(link: &str) -> Result<Invite, Problem> {
     let invitation: Invitation = link.trim().parse()?;
-    let rights: Rights = invitation.rights();
     Ok(Invite {
         computer: invitation.computer_name().to_owned(),
-        rights: rights.name().to_owned(),
-        explanation: rights.in_full().to_owned(),
     })
 }
 

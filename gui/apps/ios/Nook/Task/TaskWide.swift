@@ -114,7 +114,10 @@ struct TaskWide: View {
             }
             if let item {
                 Text(item.title).face(.semibold, 20).foregroundStyle(Palette.ink)
-                LookBlock(task: task, item: item).id(item.id)
+                LookedAt(task: task, item: item) { task.writing = $0 }
+                    .padding(.vertical, 10)
+                    .background(Palette.card, in: .rect(cornerRadius: 12))
+                    .id(item.id)
             } else if let current = view.current {
                 let reason = view.reasons[Int(current)]
                 Flow(gap: 8) {
@@ -141,32 +144,5 @@ struct TaskWide: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
-    }
-}
-
-/// What an item of the list shows, beside the list.
-private struct LookBlock: View {
-    let task: TaskModel
-    let item: OpenLook
-    @State private var loaded = Loaded.reading
-    @State private var attempt: Attempt?
-    @State private var tries = 0
-
-    var body: some View {
-        LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { tries += 1 }
-            .padding(.vertical, 10)
-            .background(Palette.card, in: .rect(cornerRadius: 12))
-            .task(id: [tries, task.returns]) { await read() }
-    }
-
-    private var notes: NoteWriter? {
-        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt)
-    }
-
-    private func read() async {
-        if case .ready = loaded, !item.grows { return }
-        attempt = task.view?.attempt
-        guard case .look(let look) = item.source else { return }
-        await task.show(look) { if !Task.isCancelled { loaded = $0 } }
     }
 }

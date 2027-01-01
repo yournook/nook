@@ -9,7 +9,7 @@ use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
 
-use super::{closed, project, usage};
+use super::{project, usage};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{self, Shell};
@@ -64,7 +64,6 @@ impl Shell {
             .map(|scope| self.place(scope, &snapshot, cx));
         let all = rows.next();
         let rows: Vec<_> = rows.collect();
-        let closed = self.board(&snapshot).closed;
         let shell = cx.entity();
         let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
             shell.update(cx, |shell, _| shell.more = bounds.origin);
@@ -111,21 +110,6 @@ impl Shell {
                     .min_h_0()
                     .gap(px(2.))
                     .children(rows),
-            )
-            .child(
-                side_row("closed", "Closed tasks", cx)
-                    .child(mono(
-                        if closed == 0 {
-                            String::new()
-                        } else {
-                            closed.to_string()
-                        },
-                        12.,
-                        theme.muted,
-                    ))
-                    .on_click(cx.listener(|shell, _, window, cx| {
-                        closed::open(shell.scope().clone(), window, cx);
-                    })),
             )
             .child(
                 side_row("more", "More", cx)

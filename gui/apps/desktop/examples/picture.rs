@@ -17,7 +17,7 @@ use nook_app::nook::Nook;
 use nook_app::set_up;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
-use nook_app_link::{PrivateKey, RemoteComputer, Rights};
+use nook_app_link::{PrivateKey, RemoteComputer};
 
 /// A daemon of the same computer has answered by then.
 const WAIT: Duration = Duration::from_millis(900);
@@ -146,7 +146,7 @@ fn connect_as(name: &str, cx: &mut HeadlessAppContext) -> anyhow::Result<UnixStr
     let code = cx.update(|cx| {
         let devices = Devices::of(cx).read(cx);
         let host = devices.host().map_err(|why| anyhow::anyhow!("{why}"))?;
-        anyhow::Ok(host.make_code(Rights::default())?)
+        anyhow::Ok(host.make_code()?)
     })?;
     let key = PrivateKey::generate()?;
     let computer = nook_app_link::pair(&code.link().parse()?, &key, name)?;

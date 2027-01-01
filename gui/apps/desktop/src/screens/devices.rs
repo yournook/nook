@@ -1,11 +1,11 @@
-//! Which phones and other computers can use nook on this Mac, and what each may do.
+//! Which phones and other computers can use nook on this Mac.
 
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, ClipboardItem, Context, Div, FocusHandle, Focusable,
     Render, SharedString, Subscription, Window, black, canvas, div, fill, point, prelude::*, px,
     size, white,
 };
-use nook_app_link::{Device, Host, PairingCode, PublicKey, Qr, Rights, State};
+use nook_app_link::{Device, Host, PairingCode, PublicKey, Qr, State};
 use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_client::text::age;
 
@@ -14,7 +14,7 @@ use super::sending::Sending;
 use crate::devices::Devices;
 use crate::keys;
 use crate::nook::{Nook, NookEvent};
-use crate::shell::{self, close, close_view, say};
+use crate::shell::{self, close, say};
 use crate::ui::button::button;
 use crate::ui::sheet::{Dialog, label};
 use crate::ui::theme::ActiveTheme as _;
@@ -23,6 +23,9 @@ use crate::ui::words::{line, medium, words};
 
 /// The square with the code, with its border.
 const CODE: f32 = 200.;
+/// What somebody has to know before they let a device in.
+const MAY: &str =
+    "A paired device can do what you can do with nook, and so run anything on this computer.";
 /// How many modules the white border needs.
 const BORDER: usize = 4;
 
@@ -33,7 +36,6 @@ pub fn open(window: &mut Window, cx: &mut App) {
 
 struct DevicesDialog {
     focus: FocusHandle,
-    rights: Rights,
     code: Option<(PairingCode, Qr)>,
     problem: Option<SharedString>,
     /// Removed while it could not be saved, so it has to be done once more.
@@ -45,7 +47,6 @@ impl DevicesDialog {
     fn new(cx: &mut Context<Self>) -> Self {
         let mut dialog = Self {
             focus: cx.focus_handle(),
-            rights: Rights::default(),
             code: None,
             problem: None,
             unsaved: None,
@@ -91,9 +92,10 @@ impl DevicesDialog {
 
     fn make_code(&mut self, cx: &mut Context<Self>) {
         self.code = None;
-        if Devices::of(cx).read(cx).is_on() {
-            let rights = self.rights;
-            let code = self.with_host(cx, |host| host.make_code(rights));
+        let devices = Devices::of(cx);
+        let devices = devices.read(cx);
+        if devices.is_on() && !devices.only_this_computer() {
+            let code = self.with_host(cx, Host::make_code);
             self.code = code.map(|code| {
                 let qr = code.qr();
                 (code, qr)
@@ -111,64 +113,6 @@ impl DevicesDialog {
         if self.with_host(cx, |host| host.revoke(device)).is_some() {
             self.unsaved = None;
         }
-    }
-
-    fn rights(&self, cx: &mut Context<Self>) -> Div {
-        let theme = cx.theme().clone();
-        let ground = if theme.is_dark {
-            theme.card_hover
-        } else {
-            theme.card
-        };
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .gap(px(6.))
-            .children(Rights::ALL.map(|rights| {
-                let is_chosen = rights == self.rights;
-                let dot = div().size(px(6.)).rounded(px(3.)).bg(theme.ink);
-                div()
-                    .id(rights.name())
-                    .role(gpui::Role::RadioButton)
-                    .aria_label(rights.name())
-                    .flex()
-                    .items_center()
-                    .gap(px(13.))
-                    .px(px(16.))
-                    .py(px(10.))
-                    .rounded(px(8.))
-                    .cursor_pointer()
-                    .when(is_chosen, |it| it.bg(theme.card_hover))
-                    .when(!is_chosen, |it| it.hover(move |style| style.bg(ground)))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(px(11.))
-                            .rounded(px(5.5))
-                            .border_1()
-                            .border_color(if is_chosen { theme.ink } else { theme.dim })
-                            .children(is_chosen.then_some(dot)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .min_w_0()
-                            .child(medium(rights.name(), 14., theme.ink))
-                            .child(words(rights.explanation(), 13., theme.muted)),
-                    )
-                    .on_click(cx.listener(move |dialog, _, _, cx| {
-                        if dialog.rights != rights {
-                            dialog.rights = rights;
-                            dialog.make_code(cx);
-                        }
-                    }))
-            }))
     }
 
     fn code(&self, cx: &mut Context<Self>) -> Div {
@@ -223,7 +167,6 @@ impl DevicesDialog {
             Some(seen) => format!("seen {} ago", age(seen, now)),
             None => format!("paired {} ago", age(device.paired_at, now)),
         };
-        let about = format!("{} · {seen}", device.rights.name());
         let (key, name) = (device.id, device.name.clone());
         let view = cx.entity();
         let remove =
@@ -250,7 +193,7 @@ impl DevicesDialog {
                     .flex_1()
                     .min_w_0()
                     .child(medium(device.name.clone(), 14., theme.ink).truncate())
-                    .child(line(about, 12.5, theme.muted)),
+                    .child(line(seen, 12.5, theme.muted)),
             )
             .child(remove)
             .into_any_element()
@@ -289,6 +232,7 @@ impl Render for DevicesDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let devices = Devices::of(cx);
+        let only_this_computer = devices.read(cx).only_this_computer();
         let found = devices
             .read(cx)
             .host()
@@ -316,9 +260,13 @@ impl Render for DevicesDialog {
                 dialog = dialog.child(switch);
                 match state {
                     State::Off => {
-                        let says = "A phone can then show the board and decide, as long as this \
-                                    app is open here and the phone reaches this Mac.";
-                        dialog = dialog.child(words(says, 14., theme.muted));
+                        let when = "It works as long as this app is open and the device reaches \
+                                    this Mac.";
+                        dialog = dialog.child(words(MAY, 14., theme.muted)).child(words(
+                            when,
+                            14.,
+                            theme.muted,
+                        ));
                     }
                     State::Failed { why } if self.problem.is_none() => {
                         let again = button("try", "Try again")
@@ -329,6 +277,11 @@ impl Render for DevicesDialog {
                             .child(div().flex().child(again));
                     }
                     State::Failed { .. } => {}
+                    State::On { .. } if only_this_computer => {
+                        let says = "This build accepts devices only from this Mac. Start it with \
+                                    NOOK_APP_NETWORK=1 to let a phone in.";
+                        dialog = dialog.child(words(says, 14., theme.body));
+                    }
                     State::On { .. } => {
                         let says = "Scan this with the nook app on a phone. It works once, for 5 \
                                     minutes.";
@@ -339,7 +292,11 @@ impl Render for DevicesDialog {
                                 .gap(px(20.))
                                 .py(px(8.))
                                 .child(self.code(cx))
-                                .child(self.rights(cx)),
+                                .child(div().flex_1().min_w_0().child(words(
+                                    MAY,
+                                    14.,
+                                    theme.muted,
+                                ))),
                         );
                     }
                 }
@@ -393,7 +350,7 @@ impl Remove {
         if self.sending.begin() {
             let key = self.key;
             self.view.update(cx, |dialog, cx| dialog.remove(key, cx));
-            close_view(&cx.weak_entity(), window, cx);
+            close(window, cx);
         }
     }
 }

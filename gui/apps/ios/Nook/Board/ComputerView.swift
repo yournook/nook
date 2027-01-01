@@ -134,9 +134,7 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu {
-            if computer.rights.canStartTasks {
-                Button("New task", systemImage: "plus") { extra = .newTask }
-            }
+            Button("New task", systemImage: "plus") { extra = .newTask }
             Button("Closed tasks", systemImage: "archivebox") { extra = .closed }
             Button("Computers", systemImage: "desktopcomputer") { extra = .computers }
             AppearancePicker().pickerStyle(.menu)

@@ -6,16 +6,13 @@ use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, Window, div, prelude::*,
     px,
 };
-use nook_app_model::ask::Answer;
 use nook_app_model::clean::{one_line, sentence};
-use nook_app_model::dialog::created;
+use nook_app_model::new_task::Sent;
 use nook_app_model::nook_protocol::issue::Issue;
 use nook_app_model::nook_protocol::pattern::PathPattern;
 use nook_app_model::nook_protocol::queue::Priority;
 use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
-use nook_app_model::nook_protocol::status::TaskReport;
-use nook_app_model::nook_protocol::task::TaskId;
-use nook_app_model::{Failure, Machine, ProjectKey, Scope};
+use nook_app_model::{ProjectKey, Scope};
 
 use super::decide::cancel;
 use super::sending::{Sending, Sends};
@@ -76,82 +73,10 @@ impl Sends for NewTaskDialog {
     fn sending(&mut self) -> &mut Sending {
         &mut self.sending
     }
-
-    fn failed(&mut self, failure: &Failure, _: &mut Window, _: &mut Context<Self>) {
-        if lock(&self.sent).is_some() {
-            let said = said(failure);
-            let end = if said.ends_with(['.', '!', '?']) {
-                ""
-            } else {
-                "."
-            };
-            let again = "Press Start again. If the task is there already, nook opens it.";
-            self.sending.problem = Some(format!("{said}{end} {again}").into());
-        }
-    }
-}
-
-/// A task that was sent and has no answer yet, so nobody knows whether it was made.
-#[derive(Clone)]
-struct Sent {
-    project: ProjectKey,
-    prompt: String,
-    /// The newest one from before.
-    last: Option<TaskId>,
-}
-
-struct Made {
-    task: TaskReport,
-    /// By an earlier try, whose answer got lost.
-    was_there: bool,
 }
 
 fn lock(sent: &Mutex<Option<Sent>>) -> MutexGuard<'_, Option<Sent>> {
     sent.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// If the answer got lost the last time, it first looks whether the task is there. It blocks.
-fn make(
-    machine: &Machine,
-    project: &ProjectKey,
-    new: NewTask,
-    sent: &Mutex<Option<Sent>>,
-) -> Answer<Made> {
-    let made = |task, was_there| {
-        *lock(sent) = None;
-        Ok(Made { task, was_there })
-    };
-    let (Work::Prompt(prompt) | Work::Conversation(Some(prompt))) = &new.work else {
-        // Nothing tells it from another one.
-        return made(machine.new_task(new)?, false);
-    };
-    let prompt = prompt.clone();
-    let before = { lock(sent).clone() };
-    let before = before.filter(|it| it.project == *project && it.prompt == prompt);
-    let last = match before {
-        Some(before) => {
-            if let Some(task) = machine.made_since(project, before.last, &prompt)? {
-                return made(task, true);
-            }
-            before.last
-        }
-        None => machine.last_task(project)?,
-    };
-    *lock(sent) = Some(Sent {
-        project: project.clone(),
-        prompt: prompt.clone(),
-        last,
-    });
-    let failure = match machine.new_task(new) {
-        Ok(task) => return made(task, false),
-        Err(failure) => failure,
-    };
-    if failure.is_refusal() {
-        *lock(sent) = None;
-    } else if let Ok(Some(task)) = machine.made_since(project, last, &prompt) {
-        return made(task, true);
-    }
-    Err(failure)
 }
 
 impl NewTaskDialog {
@@ -276,18 +201,15 @@ impl NewTaskDialog {
             }
         };
         let key = self.project.clone();
-        let (project, sent) = (key.clone(), self.sent.clone());
+        let sent = self.sent.clone();
         let (talks, text) = (self.talks, self.text.read(cx).text().to_owned());
         self.send(
             "The new task is not started.",
-            move |machine| make(machine, &project, new, &sent),
-            |made| {
-                Told::done(if made.was_there {
-                    format!("Task {} was made already.", made.task.id)
-                } else {
-                    created(&made.task)
-                })
+            move |machine| {
+                let before = { lock(&sent).clone() };
+                machine.make_task(new, before, |now| *lock(&sent) = now)
             },
+            |made| Told::done(made.says()),
             move |dialog, made, window, cx| {
                 let stays = dialog.update(cx, |dialog, cx| dialog.go_on(&text, window, cx));
                 if stays.unwrap_or(false) {
@@ -630,7 +552,7 @@ mod tests {
         assert!(
             problem(cx)
                 .unwrap()
-                .ends_with("Press Start again. If the task is there already, nook opens it.")
+                .ends_with("Start it again. If the task is there already, nook opens it.")
         );
         fake.state().stops = false;
         press(cx);

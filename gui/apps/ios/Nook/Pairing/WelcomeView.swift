@@ -74,19 +74,11 @@ struct InviteView: View {
     @State private var problem: String?
 
     var body: some View {
-        FittedSheet {
+        FittedSheet(problem: problem) {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Connect to \(pending.invite.computer)?")
                     .face(.semibold, 22)
                     .foregroundStyle(Palette.ink)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(pending.invite.rights)
-                        .face(.semibold, 16)
-                        .foregroundStyle(Palette.ink)
-                    Text(pending.invite.explanation)
-                        .face(.regular, 15)
-                        .foregroundStyle(Palette.body)
-                }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Name of this device")
                         .face(.regular, 14)
@@ -98,9 +90,6 @@ struct InviteView: View {
                 Text("Go on only if you made this code yourself.")
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
-                if let problem {
-                    Notice(text: problem, tone: .stopped)
-                }
             }
         } buttons: {
             Button(isConnecting ? "Close" : "Cancel") { dismiss() }

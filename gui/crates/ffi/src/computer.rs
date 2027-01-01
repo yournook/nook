@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use jiff::tz::{Offset, TimeZone};
-use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer, Rights};
+use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer};
 use nook_app_model::card::Now;
 use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
 
@@ -17,7 +17,7 @@ use crate::task::TaskScreen;
 pub trait Listener: Send + Sync {
     /// Something new is to be drawn.
     fn changed(&self);
-    /// The computer has another name, other addresses, or gives other rights. Keep the record.
+    /// The computer has another name or other addresses. Keep the record.
     fn record_changed(&self, name: String, record: String);
 }
 
@@ -26,18 +26,9 @@ pub trait Listener: Send + Sync {
 #[derive(uniffi::Object)]
 pub struct Computer {
     pub(crate) machine: Machine,
-    remote: Arc<RemoteComputer>,
     kept: Mutex<Kept>,
     pub(crate) sending: Sending,
     zone: Mutex<TimeZone>,
-}
-
-/// What this device may do there.
-#[derive(uniffi::Record)]
-pub struct RightsView {
-    pub name: String,
-    pub explanation: String,
-    pub can_start_tasks: bool,
 }
 
 pub(crate) fn text_of(record: &ComputerRecord) -> String {
@@ -63,13 +54,12 @@ impl Computer {
         let remote = RemoteComputer::new(key, record, move |record| {
             keeps.record_changed(record.name.clone(), text_of(record));
         });
-        let remote = Arc::new(remote);
-        let way = Arc::clone(&remote);
         let follow = Follow { usage: false };
-        let machine = Machine::follow(id, &name, way, follow, move || listener.changed());
+        let machine = Machine::follow(id, &name, Arc::new(remote), follow, move || {
+            listener.changed();
+        });
         Ok(Arc::new(Self {
             machine,
-            remote,
             kept: Mutex::new(Kept::read(PathBuf::from(dir))),
             sending: Sending::default(),
             zone: Mutex::new(TimeZone::UTC),
@@ -89,15 +79,6 @@ impl Computer {
         self.machine.connect_again();
     }
 
-    pub fn rights(&self) -> RightsView {
-        let rights = self.may();
-        RightsView {
-            name: rights.name().to_owned(),
-            explanation: rights.in_full().to_owned(),
-            can_start_tasks: rights == Rights::Everything,
-        }
-    }
-
     pub fn task(self: Arc<Self>, project: &str, number: u64) -> Result<Arc<TaskScreen>, Problem> {
         let key = self.key(project, number)?;
         Ok(Arc::new(TaskScreen::new(self, key)))
@@ -105,10 +86,6 @@ impl Computer {
 }
 
 impl Computer {
-    pub(crate) fn may(&self) -> Rights {
-        self.remote.rights()
-    }
-
     pub(crate) fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }

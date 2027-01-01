@@ -12,6 +12,7 @@ pub struct Paired(pub Device);
 pub struct Devices {
     /// Or why there is none, such as when another app of nook has it.
     host: Result<Host, String>,
+    only_this_computer: bool,
     _follows: Task<()>,
 }
 
@@ -24,13 +25,15 @@ impl EventEmitter<Paired> for Devices {}
 /// Listens at once if the person turned it on before.
 pub fn start(home: &Path, cx: &mut App) {
     let (tell, told) = async_channel::bounded(1);
+    // A trial is open to the network only if somebody asks for that.
+    let only_this_computer =
+        !cfg!(feature = "installed") && std::env::var_os("NOOK_APP_NETWORK").is_none();
     let settings = HostSettings {
         // Agents may not write there, and who is in the list may approve.
         dir: home.join(".nook/devices"),
         daemon: LocalDaemon::new(home).nook().socket(),
         name: computer_name(),
-        // No trial is open to the network.
-        only_this_computer: !cfg!(feature = "installed"),
+        only_this_computer,
     };
     let changed = move || {
         // If one is waiting already, it stands for this one too.
@@ -39,6 +42,7 @@ pub fn start(home: &Path, cx: &mut App) {
     let host = Host::open(settings, changed).map_err(|error| error.to_string());
     let devices = cx.new(|cx| Devices {
         host,
+        only_this_computer,
         _follows: cx.spawn(async move |devices, cx| {
             while told.recv().await.is_ok() {
                 let told = devices.update(cx, |devices: &mut Devices, cx| {
@@ -65,6 +69,12 @@ impl Devices {
 
     pub fn host(&self) -> Result<&Host, &str> {
         self.host.as_ref().map_err(String::as_str)
+    }
+
+    /// Then a phone that reads a code does not get here.
+    #[must_use]
+    pub fn only_this_computer(&self) -> bool {
+        self.only_this_computer
     }
 
     #[must_use]

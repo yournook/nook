@@ -10,6 +10,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
 use nook_app_model::nook_protocol::project::ProjectName;
+use nook_app_model::nook_protocol::protocol::samples::features;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
 use nook_app_model::nook_protocol::protocol::{
     ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response, Snapshot,
@@ -18,7 +19,7 @@ use nook_app_model::nook_protocol::pull_request::event::samples::{
     sample_pull_request, sample_status,
 };
 use nook_app_model::nook_protocol::pull_request::{
-    MergeQueue, Mergeability, PullRequestStatus, Rules,
+    MergeMethod, MergeQueue, Mergeability, PullRequestStatus, Rules,
 };
 use nook_app_model::nook_protocol::requests::{AskedBy, AskedPart};
 use nook_app_model::nook_protocol::scheduler::Work;
@@ -31,6 +32,12 @@ use tempfile::TempDir;
 
 use crate::nook::Nook;
 use crate::shell::Shell;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tells {
+    AtOnce,
+    WithTheNext,
+}
 
 pub struct State {
     pub run: u32,
@@ -47,6 +54,8 @@ pub struct State {
     pub added: &'static str,
     /// What is asked and begins with this is answered later.
     pub holds: Option<&'static str>,
+    /// Whether those who follow the tasks hear of a change.
+    pub tells: Tells,
     /// What a step printed.
     pub log: &'static str,
     /// What is asked about a task is refused.
@@ -54,7 +63,7 @@ pub struct State {
     /// Whatever was asked about a task, such as `details 1`.
     pub asked: Vec<String>,
     news: u64,
-    decided: Vec<(ProjectName, TaskId)>,
+    pub decided: Vec<(ProjectName, TaskId)>,
     followers: Vec<(ProjectName, UnixStream)>,
 }
 
@@ -99,7 +108,9 @@ fn task_of(id: TaskId, state: &State, phase: TaskState) -> (Task, TaskDetails) {
     let mut details = details.unwrap();
     let mut now = task(phase);
     let run = state.run;
-    (now.id, now.runs, now.state_event) = (id, run, u64::from(run));
+    (now.id, now.runs) = (id, run);
+    // A decision is an event too.
+    now.state_event = 2 * u64::from(run) + u64::from(phase == TaskState::Passed);
     now.interactive = state.waits;
     now.activity = state.waits.then_some(Activity {
         last_output: None,
@@ -155,6 +166,7 @@ impl Fake {
             stops: false,
             added: "old",
             holds: None,
+            tells: Tells::AtOnce,
             log: "",
             fails: false,
             asked: Vec::new(),
@@ -177,6 +189,9 @@ impl Fake {
     /// Changes the tasks, and tells those who follow them.
     pub fn change(&self, change: impl FnOnce(&mut State)) {
         change(&mut self.state());
+        if self.state().tells == Tells::WithTheNext {
+            return;
+        }
         let news = ["app", "web"].map(|project| self.tasks(&project.parse().unwrap()));
         for (project, follower) in &mut self.state().followers {
             let of = |news: &&Response| matches!(news, Response::Followed { project: of, .. } if of == project);
@@ -333,6 +348,16 @@ impl Fake {
             Request::Run(_) => self.about_task("run", |state| {
                 Response::Task(task_of(TaskId::new(7).unwrap(), state, state.phase).1.task)
             }),
+            Request::PlanMerge { .. } => {
+                let samples = features().into_iter().flat_map(|(_, it)| it.responses);
+                { samples }.find(|it| matches!(it, Response::MergePlan(_)))?
+            }
+            Request::MergePullRequest { method, .. } => {
+                let method = method.map_or("", MergeMethod::as_str);
+                self.about_task(&format!("merge {method}"), |_| {
+                    Response::error(ErrorCode::RequestFailed, "GitHub is not there")
+                })
+            }
             Request::DecideTask { project, task, .. } => {
                 let of = if project.as_str() == "app" {
                     String::new()
@@ -382,6 +407,7 @@ impl Open for Fake {
 }
 
 /// Waits for what comes from another thread.
+#[track_caller]
 pub fn until(cx: &mut VisualTestContext, is: impl Fn(&mut VisualTestContext) -> bool) {
     for _ in 0..4000 {
         cx.run_until_parked();

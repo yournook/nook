@@ -68,12 +68,12 @@ pub const HELP: [Keys; 4] = [
     Keys {
         about: "Go around",
         rows: &[
-            ("h j k l, arrows", "Move between cards"),
-            ("g, G", "First and last card of a column"),
+            ("h j k l, arrows", "Move between tasks"),
+            ("g, G", "First and last task of a column"),
             ("enter", "Open the task"),
             ("tab, shift+tab", "Next and previous task that needs you"),
             ("ctrl+j, ctrl+k", "Next and previous project"),
-            ("ctrl+f, /", "Find a card by its title"),
+            ("ctrl+f, /", "Find a task by its title"),
             ("esc, q", "Close what is in front"),
         ],
     },

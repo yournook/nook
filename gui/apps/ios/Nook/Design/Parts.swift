@@ -188,6 +188,8 @@ struct Notice: View {
 
 /// A sheet that is as high as what it has, with the buttons always in sight.
 struct FittedSheet<Content: View, Buttons: View>: View {
+    /// What went wrong. It is above the buttons, so that no keyboard hides it.
+    var problem: String?
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
     @State private var contentHeight: CGFloat = 240
@@ -202,10 +204,13 @@ struct FittedSheet<Content: View, Buttons: View>: View {
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: 10) { buttons }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonsHeight = $0 }
+            VStack(spacing: 12) {
+                if let problem { Notice(text: problem, tone: .stopped) }
+                HStack(spacing: 10) { buttons }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonsHeight = $0 }
         }
         .background(Palette.background)
         .presentationDetents([.height(contentHeight + buttonsHeight)])

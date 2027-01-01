@@ -24,33 +24,21 @@ struct WideBoard: View {
             ScrollView {
                 PlaceList(computer: computer).padding(10).padding(.top, 8)
             }
-            railButton("Closed tasks", count: board.closed) { extra = .closed }
-            railButton("Computers", count: nil) { extra = .computers }
-            Menu { AppearancePicker().pickerStyle(.inline) } label: {
-                railRow("Appearance", count: nil)
-            }
-            .buttonStyle(.plain)
+            Button { extra = .computers } label: { railRow("Computers") }
+                .buttonStyle(.plain)
+            Menu { AppearancePicker().pickerStyle(.inline) } label: { railRow("Appearance") }
+                .buttonStyle(.plain)
         }
         .padding(.bottom, 14)
     }
 
-    private func railButton(
-        _ name: String, count: UInt32?, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) { railRow(name, count: count) }.buttonStyle(.plain)
-    }
-
-    private func railRow(_ name: String, count: UInt32?) -> some View {
-        HStack {
-            Text(name).face(.regular, 15).foregroundStyle(Palette.body)
-            Spacer()
-            if let count {
-                Text(verbatim: "\(count)").face(.mono, 13).foregroundStyle(Palette.dim)
-            }
-        }
-        .padding(.horizontal, 22)
-        .frame(minHeight: 40)
-        .contentShape(.rect)
+    private func railRow(_ name: String) -> some View {
+        Text(name)
+            .face(.regular, 15)
+            .foregroundStyle(Palette.body)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .padding(.horizontal, 22)
+            .contentShape(.rect)
     }
 
     private var panel: some View {
@@ -90,10 +78,22 @@ struct WideBoard: View {
                 }
             }
             Spacer()
-            if computer.rights.canStartTasks {
-                Button("New task") { extra = .newTask }
-                    .buttonStyle(WideButton(fills: false))
+            // Without the rail, they are in the menu.
+            if hasRail {
+                Button { extra = .closed } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text("Closed tasks").face(.regular, 15).foregroundStyle(Palette.muted)
+                        Text(verbatim: "\(board.closed)")
+                            .face(.mono, 13)
+                            .foregroundStyle(Palette.dim)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
+            Button("New task") { extra = .newTask }
+                .buttonStyle(WideButton(fills: false))
             if !hasRail { MoreMenu(computer: computer, extra: $extra) }
         }
         .padding(.leading, 34)

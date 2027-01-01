@@ -6,7 +6,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 use nook_app_model::TaskKey;
-use nook_app_model::nook_protocol::task::TaskId;
+use nook_app_model::new_task::Sent;
 use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::Seen;
 use serde::de::DeserializeOwned;
@@ -29,16 +29,7 @@ pub(crate) struct Kept {
 #[derive(Default, Serialize, Deserialize)]
 struct Begun {
     draft: Option<TaskToStart>,
-    sent: Option<SentTask>,
-}
-
-/// It was sent, and there was no answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct SentTask {
-    pub(crate) project: String,
-    pub(crate) prompt: String,
-    /// The newest task of the project before.
-    pub(crate) last: Option<TaskId>,
+    sent: Option<Sent>,
 }
 
 /// What a text is for that a person writes.
@@ -104,12 +95,11 @@ impl Kept {
         let _ = self.write("new-task", &self.new_task);
     }
 
-    pub(crate) fn sent_task(&self) -> Option<&SentTask> {
+    pub(crate) fn sent_task(&self) -> Option<&Sent> {
         self.new_task.sent.as_ref()
     }
 
-    /// Before it is sent, because the app can end before the answer.
-    pub(crate) fn sends_task(&mut self, sent: Option<SentTask>) {
+    pub(crate) fn set_sent_task(&mut self, sent: Option<Sent>) {
         self.new_task.sent = sent;
         let _ = self.write("new-task", &self.new_task);
     }
@@ -118,8 +108,8 @@ impl Kept {
     pub(crate) fn made_task(&mut self, made: &TaskToStart) {
         if self.new_task.draft.as_ref() == Some(made) {
             self.new_task.draft = None;
+            let _ = self.write("new-task", &self.new_task);
         }
-        self.sends_task(None);
     }
 
     pub(crate) fn notes(&self, task: &TaskKey, run: u32) -> Notes {
@@ -355,14 +345,14 @@ pub(crate) mod tests {
             }),
             ..TaskToStart::default()
         };
-        let sent = SentTask {
-            project: "shop".to_owned(),
-            prompt: "Resolve issue #52.".to_owned(),
-            last: TaskId::new(7),
-        };
+        let sent: Sent = serde_json::from_value(serde_json::json!({
+            "project": { "machine": "studio", "project": "shop" },
+            "prompt": "Resolve issue #52.", "last": 7,
+        }))
+        .unwrap();
         let mut kept = Kept::read(dir.path().to_owned());
         kept.set_new_task(draft.clone());
-        kept.sends_task(Some(sent.clone()));
+        kept.set_sent_task(Some(sent.clone()));
 
         let mut kept = Kept::read(dir.path().to_owned());
         assert_eq!(kept.new_task(), Some(&draft));
@@ -374,7 +364,7 @@ pub(crate) mod tests {
         };
         kept.set_new_task(later.clone());
         kept.made_task(&draft);
-        assert_eq!((kept.new_task(), kept.sent_task()), (Some(&later), None));
+        assert_eq!(kept.new_task(), Some(&later));
         kept.made_task(&later);
         assert_eq!(kept.new_task(), None);
     }

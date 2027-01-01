@@ -7,9 +7,9 @@ use nook_app_model::nook_protocol::task::TaskState;
 use nook_app_model::notes::Side;
 
 use super::{TaskWindow, open};
-use crate::fake::{Fake, key, key_in, until, window};
+use crate::fake::{Fake, Tells, key, key_in, until, window};
 use crate::nook::Nook;
-use crate::screens::decide::Asking;
+use crate::screens::decide::{self, Asking};
 use crate::screens::talk::Talk;
 use crate::shell::tests::said;
 use crate::shell::{Shell, close};
@@ -71,14 +71,31 @@ fn opens_next(is_on: bool, cx: &mut VisualTestContext) {
     cx.update(|_, cx| Nook::of(cx).update(cx, |nook, cx| nook.open_next_task(is_on, cx)));
 }
 
-/// Waits for the question of an approval and answers it, without waiting for the daemon.
-fn approve(asked: &str, fake: &Fake, cx: &mut VisualTestContext) {
-    press(cx, "a");
+/// In the middle of what is in front.
+fn click(cx: &mut VisualTestContext) {
+    let size = cx.update(|window, _| window.viewport_size());
+    cx.simulate_click(size.center(), Modifiers::none());
+}
+
+/// Waits for the question that is in front, and until an enter can be meant for it.
+#[track_caller]
+fn question(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Asking> {
+    let front =
+        |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.front::<Asking>());
     until(cx, |cx| {
-        cx.executor().advance_clock(READ);
-        cx.simulate_keystrokes("cmd-enter");
-        fake.count(asked) > 0
+        front(cx).is_some_and(|it| it.read_with(cx, |it, _| it.asked.is_some()))
     });
+    cx.executor().advance_clock(READ);
+    front(cx).unwrap()
+}
+
+/// Waits for the question of an approval and answers it once, without waiting for the daemon.
+#[track_caller]
+fn approve(asked: &str, shell: &Entity<Shell>, fake: &Fake, cx: &mut VisualTestContext) {
+    press(cx, "a");
+    question(shell, cx);
+    press(cx, "cmd-enter");
+    until(cx, |_| fake.count(asked) > 0);
 }
 
 #[gpui::test]
@@ -122,7 +139,7 @@ fn after_another_project_a_key_still_decides_about_what_is_shown(cx: &mut TestAp
     press(cx, "tab");
     assert_eq!(shown(&view, cx), key_in("web", 1));
     front(&shell, cx);
-    approve("decide web 1", &fake, cx);
+    approve("decide web 1", &shell, &fake, cx);
     let asked = fake.state().asked.clone();
     assert!(
         !asked
@@ -257,7 +274,7 @@ fn a_decision_closes_the_window_that_asked(cx: &mut TestAppContext) {
     let fake = Fake::new();
     let (shell, _files, cx) = window(&fake, cx);
     open_task(&key(1), &shell, cx);
-    approve("decide 1", &fake, cx);
+    approve("decide 1", &shell, &fake, cx);
     until(cx, |cx| said(&shell, cx).starts_with("Approved task 1"));
     assert!(is_board(&shell, cx));
 
@@ -271,24 +288,37 @@ fn a_decision_closes_the_window_that_asked(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_decision_goes_on_to_the_task_after_it_until_none_is_left(cx: &mut TestAppContext) {
-    let fake = Fake::new();
-    let (shell, _files, cx) = window(&fake, cx);
-    opens_next(true, cx);
-    let view = open_task(&key(2), &shell, cx);
-    for (now, next) in [
-        ("decide 2", Some(key(1))),
-        ("decide 1", Some(key_in("web", 2))),
-        ("decide web 2", Some(key_in("web", 1))),
-        ("decide web 1", None),
-    ] {
-        approve(now, &fake, cx);
-        let Some(next) = next else {
-            break;
-        };
-        until(cx, |cx| shown(&view, cx) == next);
-        assert_eq!(front(&shell, cx), view);
+    // The news about a decision can also come after the answer to it.
+    for tells in [Tells::AtOnce, Tells::WithTheNext] {
+        let fake = Fake::new();
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        fake.state().tells = tells;
+        opens_next(true, cx);
+        let view = open_task(&key(2), &shell, cx);
+        for (now, next) in [
+            ("decide 2", Some(key(1))),
+            ("decide 1", Some(key_in("web", 2))),
+            ("decide web 2", Some(key_in("web", 1))),
+            ("decide web 1", None),
+        ] {
+            approve(now, &shell, &fake, cx);
+            let Some(next) = next else {
+                break;
+            };
+            until(cx, |cx| shown(&view, cx) == next);
+            assert_eq!(front(&shell, cx), view);
+        }
+        until(cx, |cx| is_board(&shell, cx));
+        // With a new run, they need the person again.
+        fake.change(|state| {
+            state.tells = Tells::AtOnce;
+            state.run += 1;
+            state.decided.clear();
+        });
+        let left = |cx: &mut VisualTestContext| cx.update(|_, cx| Nook::read(cx).left_to_decide());
+        until(cx, |cx| left(cx).len() == 4);
     }
-    until(cx, |cx| is_board(&shell, cx));
 }
 
 #[gpui::test]
@@ -297,13 +327,8 @@ fn a_failure_leaves_everything_open(cx: &mut TestAppContext) {
     let (shell, _files, cx) = window(&fake, cx);
     opens_next(true, cx);
     let view = open_task(&key(1), &shell, cx);
-    press(cx, "a");
-    until(cx, |cx| {
-        cx.executor().advance_clock(READ);
-        fake.state().holds = Some("decide");
-        cx.simulate_keystrokes("cmd-enter");
-        fake.count("decide 1") > 0
-    });
+    fake.state().holds = Some("decide");
+    approve("decide 1", &shell, &fake, cx);
     fake.state().fails = true;
     fake.state().holds = None;
     until(cx, |cx| {
@@ -374,7 +399,7 @@ fn an_enter_that_is_doubled_or_held_decides_nothing_about_the_next_task(cx: &mut
         let (shell, _files, cx) = window(&fake, &mut app);
         opens_next(true, cx);
         let view = open_task(&key(2), &shell, cx);
-        approve("decide 2", &fake, cx);
+        approve("decide 2", &shell, &fake, cx);
         let is_read = |cx: &mut VisualTestContext| {
             view.read_with(cx, |view, _| view.key == key(1) && view.read.is_some())
         };
@@ -549,4 +574,193 @@ fn a_question_that_is_open_while_the_task_goes_on_is_asked_anew(cx: &mut TestApp
             Some(asks)
         );
     }
+}
+
+#[gpui::test]
+fn what_is_typed_when_a_window_closes_by_itself_goes_nowhere(cx: &mut TestAppContext) {
+    for is_next in [false, true] {
+        let fake = Fake::new();
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        opens_next(is_next, cx);
+        let view = open_task(&key(2), &shell, cx);
+        fake.state().holds = Some("decide");
+        approve("decide 2", &shell, &fake, cx);
+        // Somebody writes, for whatever it is.
+        cx.simulate_input("wh");
+        fake.state().holds = None;
+        let is_over = |cx: &mut VisualTestContext| {
+            if is_next {
+                shown(&view, cx) == key(1)
+            } else {
+                is_board(&shell, cx)
+            }
+        };
+        until(cx, is_over);
+        let asks = |cx: &mut VisualTestContext| {
+            shell.read_with(cx, |shell, _| shell.front::<Asking>().is_some())
+        };
+        for typed in [
+            "a",
+            "n",
+            "space",
+            "enter",
+            "cmd-enter",
+            "q",
+            "escape",
+            "n",
+            "a",
+        ] {
+            cx.executor().advance_clock(Duration::from_millis(600));
+            press(cx, typed);
+            assert!(is_over(cx) && !asks(cx), "{typed}");
+        }
+        // They have looked up.
+        cx.executor().advance_clock(READ);
+        press(cx, if is_next { "a" } else { "n" });
+        assert_eq!((is_over(cx), asks(cx)), (is_next, is_next));
+    }
+}
+
+#[gpui::test]
+fn without_any_writing_the_keys_are_back_in_a_moment(cx: &mut TestAppContext) {
+    for from in [
+        "a dialog over the board",
+        "a dialog over the task",
+        "the task",
+    ] {
+        let fake = Fake::new();
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        if from == "a dialog over the board" {
+            cx.update(|window, cx| decide::start(&key(2), Do::Approve, None, window, cx));
+            question(&shell, cx);
+            press(cx, "cmd-enter");
+        } else {
+            let view = open_task(&key(2), &shell, cx);
+            if from == "the task" {
+                write(&view, "wrong", cx);
+                reject(&view, cx);
+            } else {
+                approve("decide 2", &shell, &fake, cx);
+            }
+        }
+        until(cx, |cx| is_board(&shell, cx));
+        press(cx, "n");
+        assert!(is_board(&shell, cx), "{from}");
+        cx.executor().advance_clock(Duration::from_millis(400));
+        press(cx, "n");
+        assert!(!is_board(&shell, cx), "{from}");
+    }
+}
+
+#[gpui::test]
+fn an_answer_closes_nothing_in_which_the_person_goes_on(cx: &mut TestAppContext) {
+    for (does, stays) in [("", false), ("j", true), ("click", true)] {
+        let fake = Fake::new();
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        open_task(&key(2), &shell, cx);
+        fake.state().holds = Some("decide");
+        approve("decide 2", &shell, &fake, cx);
+        press(cx, "escape");
+        match does {
+            "" => {}
+            "click" => click(cx),
+            key => press(cx, key),
+        }
+        fake.state().holds = None;
+        until(cx, |cx| said(&shell, cx).starts_with("Approved task 2"));
+        assert_eq!(!is_board(&shell, cx), stays, "{does}");
+    }
+    // The same without a dialog.
+    for (does, stays) in [("", false), ("click", true), ("write", true)] {
+        let fake = Fake::new();
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        let view = open_task(&key(2), &shell, cx);
+        write(&view, "wrong", cx);
+        fake.state().holds = Some("decide");
+        reject(&view, cx);
+        until(cx, |_| fake.count("decide 2") > 0);
+        match does {
+            "click" => click(cx),
+            "write" => write(&view, "wrong, and more", cx),
+            _ => {}
+        }
+        fake.state().holds = None;
+        until(cx, |cx| said(&shell, cx).starts_with("Rejected task 2"));
+        assert_eq!(!is_board(&shell, cx), stays, "{does}");
+        if does == "write" {
+            assert_eq!(text(&view, cx), "wrong, and more");
+        }
+    }
+}
+
+#[gpui::test]
+fn an_answer_closes_nothing_under_a_conversation_and_its_end_no_window(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    open_task(&key(2), &shell, cx);
+    fake.state().holds = Some("decide");
+    approve("decide 2", &shell, &fake, cx);
+    press(cx, "escape");
+    cx.update(|window, cx| crate::screens::talk::open(key(2), window, cx));
+    cx.run_until_parked();
+    let front = |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.front::<Talk>());
+    let talk = front(cx).unwrap();
+    let writes = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let keys = talk.read(cx).terminal.focus_handle(cx);
+            window.focus(&keys, cx);
+        });
+        cx.simulate_input("so");
+    };
+    writes(cx);
+    fake.state().holds = None;
+    until(cx, |cx| said(&shell, cx).starts_with("Approved task 2"));
+    assert_eq!(front(cx).as_ref(), Some(&talk));
+    // The session ends while they write. `q` closes the window, and on the board `a` asks.
+    writes(cx);
+    cx.update(|window, cx| talk.update(cx, |talk, cx| talk.end(window, cx)));
+    cx.run_until_parked();
+    cx.simulate_input("q a");
+    assert_eq!(front(cx).as_ref(), Some(&talk));
+    cx.executor().advance_clock(READ);
+    press(cx, "q");
+    assert!(front(cx).is_none());
+}
+
+#[gpui::test]
+fn a_way_to_merge_is_chosen_with_the_keys_alone(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().phase = TaskState::Passed;
+    let (shell, _files, cx) = window(&fake, cx);
+    open_task(&key(2), &shell, cx);
+    press(cx, "m");
+    let asks = question(&shell, cx);
+    let made = |cx: &mut VisualTestContext| {
+        let picked = |it: &Asking, _: &gpui::App| it.asked.as_ref().unwrap().made[0].picked;
+        let picked = asks.read_with(cx, picked);
+        (picked.chosen, picked.is_open)
+    };
+    let enter = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(READ);
+        press(cx, "enter");
+    };
+    assert_eq!(made(cx), (0, false));
+    // The keys are on `Cancel` at first, and `Change` is before it.
+    press(cx, "shift-tab");
+    enter(cx);
+    assert_eq!(made(cx), (0, true));
+    press(cx, "right");
+    enter(cx);
+    assert_eq!(made(cx), (1, false));
+    // On `Change` again.
+    enter(cx);
+    assert_eq!(made(cx), (1, true));
+    enter(cx);
+    press(cx, "tab tab");
+    enter(cx);
+    until(cx, |_| fake.count("merge merge") > 0);
 }

@@ -1,14 +1,11 @@
 use nook_app_model::clean::{one_line, sentence};
-use nook_app_model::dialog::created;
 use nook_app_model::nook_protocol::pattern::PathPattern;
 use nook_app_model::nook_protocol::queue::Priority;
 use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
-use nook_app_model::nook_protocol::status::TaskReport;
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
 use crate::computer::Computer;
-use crate::kept::SentTask;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 pub struct IssueView {
@@ -102,21 +99,6 @@ impl Computer {
             Problem::new(format!("{said}. Change it under Files."))
         })?;
 
-        let before = self.kept().sent_task().cloned();
-        let before = before.filter(|it| it.project == new.project && it.prompt == prompt);
-        let sent = match before {
-            Some(sent) => {
-                if let Some(task) = self.machine.made_since(&project, sent.last, &prompt)? {
-                    return Ok(self.was_made(new, &task));
-                }
-                sent
-            }
-            None => SentTask {
-                project: new.project.clone(),
-                last: self.machine.last_task(&project)?,
-                prompt: prompt.clone(),
-            },
-        };
         // Its text is recorded as it is now.
         let issue = new.issue.as_ref().map(|it| it.number);
         let issue = issue.map(|number| self.machine.issue(&project, number));
@@ -129,52 +111,17 @@ impl Computer {
                 Urgency::Normal => Priority::Normal,
                 Urgency::Urgent => Priority::Urgent,
             },
-            ..NewTask::new(project.project.clone(), Work::Prompt(prompt.clone()))
+            ..NewTask::new(project.project, Work::Prompt(prompt))
         };
-        let last = sent.last;
-        self.kept().sends_task(Some(sent));
-        let failure = match self.machine.new_task(task) {
-            Ok(task) => {
-                self.kept().made_task(new);
-                return Ok(Started {
-                    project: new.project.clone(),
-                    number: task.id.get(),
-                    says: created(&task),
-                    opens: false,
-                });
-            }
-            Err(failure) => failure,
-        };
-        if failure.is_refusal() {
-            self.kept().sends_task(None);
-            return Err(failure.into());
-        }
-        match self.machine.made_since(&project, last, &prompt) {
-            Ok(Some(task)) => Ok(self.was_made(new, &task)),
-            _ => Err(Problem::new(format!(
-                "{} Press Start again. If the task is there already, nook opens it.",
-                ended(failure.says())
-            ))),
-        }
-    }
-}
-
-impl Computer {
-    fn was_made(&self, new: &TaskToStart, task: &TaskReport) -> Started {
+        let sent = self.kept().sent_task().cloned();
+        let keep = |sent| self.kept().set_sent_task(sent);
+        let made = self.machine.make_task(task, sent, keep)?;
         self.kept().made_task(new);
-        Started {
+        Ok(Started {
             project: new.project.clone(),
-            number: task.id.get(),
-            says: format!("Task {} was made already.", task.id),
-            opens: true,
-        }
-    }
-}
-
-fn ended(says: &str) -> String {
-    if says.ends_with(['.', '!', '?']) {
-        says.to_owned()
-    } else {
-        format!("{says}.")
+            number: made.task.id.get(),
+            says: made.says(),
+            opens: made.was_there,
+        })
     }
 }

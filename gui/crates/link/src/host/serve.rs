@@ -17,8 +17,8 @@ use crate::key::KEY;
 use crate::noise::{Greeting, HANDSHAKE_LIMIT, Kind, Opener, PING_EVERY, Purpose, SILENCE, Sealer};
 use crate::pump::{Aside, send_all};
 use crate::store::seconds;
-use crate::words::{FromComputer, FromDevice, Why, clean_name};
-use crate::{PublicKey, Rights, here};
+use crate::words::{FromComputer, FromDevice, Rights, Why, clean_name};
+use crate::{PublicKey, here};
 
 /// How long a device may take to read the last answers after the daemon has closed.
 const LAST_ANSWERS: Duration = Duration::from_secs(10);
@@ -124,16 +124,15 @@ impl Registered {
         // Another device can have used the code since, or the person has made a new one. Who gets
         // here knows its token, so the comparison tells nobody anything about that.
         let code = { inner.code.as_ref() }.filter(|code| code.is_valid() && *code.token == *token);
-        let rights = code.filter(|_| is_open).ok_or_else(closed)?.rights;
+        code.filter(|_| is_open).ok_or_else(closed)?;
         inner.code = None;
         let before = inner.kept.devices.clone();
-        // One that is paired again is not twice in the list, and its old rights are over.
+        // One that is paired again is not twice in the list.
         inner.close(device);
         inner.kept.devices.retain(|it| it.key != device);
         inner.kept.devices.push(KeptDevice {
             key: device,
             name: clean_name(name, "Device"),
-            rights,
             paired_at: seconds(SystemTime::now()),
             last_seen: None,
         });
@@ -144,13 +143,16 @@ impl Registered {
         let paired = inner.kept.devices.last().cloned();
         inner.newly_paired.extend(paired);
         let name = self.shared.settings.name.clone();
-        Ok(FromComputer::Paired { name, rights })
+        Ok(FromComputer::Paired {
+            name,
+            rights: Rights::Everything,
+        })
     }
 
     fn connect(&self, greeting: &Greeting, deadline: Instant) -> io::Result<()> {
         let stream = &self.connection.device;
         let (claim, device) = greeting.open(&self.shared.key, None)?;
-        let (rights, has_room) = self.identify(device).ok_or_else(closed)?;
+        let has_room = self.identify(device).ok_or_else(closed)?;
         let (mut sealer, mut opener) = claim.answer(stream)?;
         let FromDevice::Open = opener.hear(stream, deadline)? else {
             return Err(closed());
@@ -183,7 +185,7 @@ impl Registered {
         };
         let welcome = FromComputer::Opened {
             name: self.shared.settings.name.clone(),
-            rights,
+            rights: Rights::Everything,
             hosts,
         };
         sealer.say(stream, &welcome)?;
@@ -192,16 +194,16 @@ impl Registered {
         stream.set_write_timeout(None)?;
         // So often it looks whether the device is still there while the daemon takes nothing.
         daemon.set_write_timeout(Some(PING_EVERY))?;
-        self.join(&daemon, sealer, opener, Gate::new(rights, active_tasks))
+        self.join(&daemon, sealer, opener, Gate::new(active_tasks))
     }
 
-    /// In one step, so that revoking a device finds every connection that got its rights before.
-    fn identify(&self, device: PublicKey) -> Option<(Rights, bool)> {
+    /// In one step, so that revoking a device finds every connection that was let in before.
+    fn identify(&self, device: PublicKey) -> Option<bool> {
         let mut inner = lock(&self.shared.inner);
-        let rights = inner.device(device)?.rights;
+        inner.device(device)?;
         let has_room = inner.of_device(device).count() < MOST_OF_A_DEVICE;
         inner.connections.get_mut(&self.id)?.device = Some(device);
-        Some((rights, has_room))
+        Some(has_room)
     }
 
     fn prove(&self, device: PublicKey) -> bool {

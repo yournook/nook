@@ -1,9 +1,9 @@
 //! The buttons of a task, what is asked before, and what is done then.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nook_app_model::action::{Do, Step};
-use nook_app_model::dialog::{Given, Question};
+use nook_app_model::dialog::{Choice, Given, Picked, Question};
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Lead, Review};
 
@@ -104,7 +104,6 @@ pub struct QuestionView {
     /// What the person should not overlook.
     pub warns: Vec<String>,
     pub field: Option<FieldView>,
-    pub choices: Vec<ChoiceView>,
     pub button: String,
     pub is_harsh: bool,
     /// The task closes then, or the next one opens.
@@ -132,6 +131,8 @@ pub struct ChoiceView {
     pub label: String,
     pub options: Vec<String>,
     pub chosen: u32,
+    /// Every option is shown. Otherwise it is only the chosen one, with a button `Change`.
+    pub is_open: bool,
 }
 
 /// What was asked about a task, until it is answered. A later question is another one.
@@ -144,6 +145,8 @@ pub struct Asked {
     run: u32,
     /// Those that the reason of a rejection began with.
     notes: Notes,
+    /// One for each choice of the question.
+    picked: Mutex<Vec<Picked>>,
 }
 
 #[uniffi::export]
@@ -185,6 +188,28 @@ impl Asked {
         kept.text(&self.about(), &self.begins, &self.notes)
     }
 
+    /// As the person has left them.
+    pub fn choices(&self) -> Vec<ChoiceView> {
+        let picked = self.picked();
+        let all = self.question.choices.iter().zip(picked.iter());
+        let views = all.map(|(choice, picked)| ChoiceView {
+            label: choice.label.clone(),
+            options: choice.options.clone(),
+            chosen: count(picked.chosen),
+            is_open: picked.is_open,
+        });
+        views.collect()
+    }
+
+    /// The person wants to see the other options.
+    pub fn change(&self, choice: u32) {
+        self.set(choice, Choice::change);
+    }
+
+    pub fn pick(&self, choice: u32, option: u32) {
+        self.set(choice, |choice, _| choice.pick(option as usize));
+    }
+
     /// What the person has written so far. It is there again after the question was closed.
     pub fn keep(&self, text: &str) {
         let mut kept = self.screen.computer.kept();
@@ -193,12 +218,12 @@ impl Asked {
     }
 
     /// Does it, with what the person wrote and chose. Returns what to say. It blocks.
-    pub fn answer(&self, text: &str, chosen: &[u32]) -> Result<String, Problem> {
+    pub fn answer(&self, text: &str) -> Result<String, Problem> {
         let (computer, task) = (&self.screen.computer, &self.screen.key);
         let _on_its_way = computer.sending.begin(Some(task))?;
         let given = Given {
             text: text.trim_end().to_owned(),
-            chosen: chosen.iter().map(|&at| at as usize).collect(),
+            chosen: self.picked().iter().map(|picked| picked.chosen).collect(),
         };
         // What was kept can still be without the notes that were written since.
         self.keep(text);
@@ -225,12 +250,26 @@ impl Asked {
             Some(field) => field.text.clone(),
             None => String::new(),
         };
+        let picked = question.choices.iter().map(Choice::begin).collect();
         Self {
             screen,
             question,
             begins,
             run,
             notes,
+            picked: Mutex::new(picked),
+        }
+    }
+
+    fn picked(&self) -> MutexGuard<'_, Vec<Picked>> {
+        self.picked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set(&self, at: u32, change: impl FnOnce(&Choice, Picked) -> Picked) {
+        let mut all = self.picked();
+        let picked = all.get_mut(at as usize);
+        if let Some((choice, picked)) = self.question.choices.get(at as usize).zip(picked) {
+            *picked = change(choice, *picked);
         }
     }
 
@@ -247,11 +286,6 @@ fn view(question: &Question) -> QuestionView {
         name: fact.name.clone(),
         value: fact.value.clone(),
     });
-    let choices = question.choices.iter().map(|choice| ChoiceView {
-        label: choice.label.clone(),
-        options: choice.options.clone(),
-        chosen: count(choice.chosen),
-    });
     QuestionView {
         title: question.title.clone(),
         facts: facts.collect(),
@@ -264,7 +298,6 @@ fn view(question: &Question) -> QuestionView {
             is_needed: field.is_needed,
             is_one_line: field.is_one_line,
         }),
-        choices: choices.collect(),
         button: question.button.clone(),
         is_harsh: question.is_harsh(),
         ends_turn: question.by.ends_turn(),

@@ -281,7 +281,8 @@ struct EvidenceBlock: View {
     @Environment(\.scenePhase) private var phase
     @State private var chosen: UInt32 = 0
     @State private var open: OpenLook?
-    @State private var isOnScreen = false
+    /// That whose part about the reason is on the screen.
+    @State private var sight: EvidenceKey?
 
     /// The reason can have less evidence once it is read again.
     private var at: UInt32 { chosen < names.count ? chosen : 0 }
@@ -303,11 +304,18 @@ struct EvidenceBlock: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            LoadedView(loaded: task.evidence[key] ?? .reading, limit: 160, notes: notes) {
+            LoadedView(
+                loaded: task.evidence[key] ?? .reading, isExcerpt: true, notes: notes,
+                onSight: { [key] isOnScreen in
+                    if isOnScreen { sight = key } else if sight == key { sight = nil }
+                }
+            ) {
                 open = OpenLook(title: names.isEmpty ? "" : names[Int(at)], source: .evidence(key))
             } retry: {
                 Task { await task.load(key) }
             }
+            // So that what is on the screen is told anew for each.
+            .id(key)
             .padding(.vertical, names.count > 1 ? 0 : 10)
             .padding(.bottom, 10)
             if let next = view.next, let onNext { nextBar(next, onNext) }
@@ -315,12 +323,6 @@ struct EvidenceBlock: View {
         .background(Palette.card)
         .clipShape(.rect(cornerRadius: 14))
         .padding(.bottom, 10)
-        .overlay(alignment: .top) {
-            Color.clear
-                .frame(height: 40)
-                .onScrollVisibilityChange(threshold: 0.5) { isOnScreen = $0 }
-                .allowsHitTesting(false)
-        }
         // What was read is thrown away when the task goes on, and what failed when the connection
         // is back.
         .task(id: Need(key: key, isMissing: task.evidence[key] == nil)) { await task.load(key) }
@@ -335,14 +337,14 @@ struct EvidenceBlock: View {
 
     /// What the person has in front of them now.
     private var seen: EvidenceKey? {
-        guard isOnScreen, phase == .active, !isCovered, task.acting.question == nil,
-              case .ready = task.evidence[key]
+        guard sight == key, phase == .active, !isCovered, open == nil, task.writing == nil,
+              task.acting.question == nil, case .ready = task.evidence[key]
         else { return nil }
         return key
     }
 
     private var notes: NoteWriter? {
-        NoteWriter(task, showing: view.attempt)
+        NoteWriter(task, showing: view.attempt) { task.writing = $0 }
     }
 
     private func choice(_ at: UInt32, _ name: String) -> some View {

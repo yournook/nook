@@ -5,8 +5,9 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyView, App, AppContext as _, Context, Entity, EntityId, FocusHandle, Focusable, Global,
-    KeyContext, KeyUpEvent, ModifiersChangedEvent, Pixels, Point, Render, ScrollHandle,
-    SharedString, Subscription, Task, WeakEntity, Window, div, prelude::*, px,
+    KeyContext, KeyUpEvent, ModifiersChangedEvent, MouseDownEvent, Pixels, Point, Render,
+    ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*,
+    px,
 };
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::nook_protocol::project::ProjectName;
@@ -16,12 +17,14 @@ use nook_app_model::{ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
 use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
+use crate::screens::menu::Menu;
 use crate::screens::talk::LeadOf;
 use crate::screens::{self, decide, side};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::line;
+use typed::Typed;
 
 /// A key that is held comes again earlier than this. Later, its end was not heard of, as when another
 /// app came to the front.
@@ -34,6 +37,9 @@ const TICK: Duration = Duration::from_secs(1);
 
 /// Marks what the person sees in front, for the keys.
 const FRONT: &str = "Front";
+
+/// What closes a dialog that waits for an answer: esc, or a click.
+const CLOSING: u64 = 1;
 
 const STAYS: &str = "This stays open, because you wrote something here. Press esc to close it.";
 
@@ -74,12 +80,15 @@ pub struct Shell {
     pub(crate) find: Entity<Field>,
     /// How much room the head has for it.
     pub(crate) find_room: Pixels,
+    /// Whether the head has room for `Closed tasks`, which otherwise is in the menu.
+    pub(crate) shows_closed: bool,
     /// Where the button `More` is.
     pub(crate) more: Point<Pixels>,
     layers: Vec<Layer>,
     said: Option<Said>,
     /// When it came last, as long as it is held.
     enter: Option<Instant>,
+    typed: Typed,
     /// Only while somebody can see the window.
     ticks: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -142,7 +151,7 @@ pub fn close(window: &mut Window, cx: &mut App) {
     with(window, cx, Shell::close_top);
 }
 
-/// Closes this one, also if another one is in front of it by now.
+/// Closes this one after an answer, also if another one is in front of it by now.
 pub fn close_view<V: 'static>(view: &WeakEntity<V>, window: &mut Window, cx: &mut App) {
     close_then(view, window, cx, |_, _, _, _| {});
 }
@@ -162,8 +171,23 @@ pub fn close_then<V: 'static>(
         if let Some(at) = at {
             shell.close_at(at, window, cx);
         }
+        if was_in_front {
+            shell.hush(cx);
+        }
         then(was_in_front, shell, window, cx);
     });
+}
+
+/// What the person types just now was for something that is over, so it goes nowhere.
+pub fn hush(window: &mut Window, cx: &mut App) {
+    with(window, cx, |shell, _, cx| shell.hush(cx));
+}
+
+/// How often the person did something so far, for [`Shell::went_on`].
+#[must_use]
+pub fn touches(cx: &App) -> u64 {
+    let shell = cx.global::<TheShell>().0.upgrade();
+    shell.map_or(0, |shell| shell.read(cx).typed.touches())
 }
 
 /// Lets the keys go to this part of the `view`, for everything that the person did not do just now:
@@ -217,7 +241,7 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let nook = Nook::of(cx);
-        let find = cx.new(|cx| Field::new("Find a card", cx));
+        let find = cx.new(|cx| Field::new("Find a task", cx));
         let subscriptions = vec![
             cx.subscribe_in(&find, window, |shell, _, event, window, cx| match event {
                 FieldEvent::Changed => shell.choose_found(cx),
@@ -232,6 +256,7 @@ impl Shell {
                     shell.follow_time(window, cx);
                 }
             }),
+            Self::heed_keys(cx),
             Self::keep_keys_in_front(cx),
             Self::let_enter_go(cx),
         ];
@@ -248,10 +273,12 @@ impl Shell {
             side_scroll: ScrollHandle::new(),
             find,
             find_room: px(0.),
+            shows_closed: false,
             more: Point::default(),
             layers: Vec::new(),
             said: None,
             enter: None,
+            typed: Typed::default(),
             ticks: None,
             _subscriptions: subscriptions,
         };
@@ -280,6 +307,30 @@ impl Shell {
                 }
             }
         }));
+    }
+
+    /// Has to be the first one that hears of a key.
+    fn heed_keys(cx: &mut Context<Self>) -> Subscription {
+        let shell = cx.weak_entity();
+        cx.intercept_keystrokes(move |event, _, cx| {
+            let now = cx.background_executor().now();
+            let goes_nowhere =
+                shell.update(cx, |shell, _| shell.typed.press(&event.keystroke, now));
+            if goes_nowhere.unwrap_or(false) {
+                cx.stop_propagation();
+            }
+        })
+    }
+
+    pub(crate) fn hush(&mut self, cx: &App) {
+        self.typed.hush(cx.background_executor().now());
+    }
+
+    /// Whether the person did something since these `touches` other than closing a dialog, if there
+    /// was one.
+    pub(crate) fn went_on(&self, touches: u64, had_dialog: bool) -> bool {
+        let own = if had_dialog { CLOSING } else { 0 };
+        self.typed.touches() > touches + own
     }
 
     /// What a key does is about what the person sees in front. This holds wherever the keys would go,
@@ -714,6 +765,19 @@ fn context(name: &'static str, is_in_front: bool) -> KeyContext {
     context
 }
 
+/// Counts every click. The root itself does not hear of those on a layer, which covers it.
+fn clicks(cx: &Context<Shell>) -> impl IntoElement {
+    let shell = cx.weak_entity();
+    let listen = move |_, (), window: &mut Window, _: &mut App| {
+        window.on_mouse_event(move |_: &MouseDownEvent, phase, _, cx| {
+            if phase.capture() {
+                let _ = shell.update(cx, |shell, _| shell.typed.click());
+            }
+        });
+    };
+    canvas(|_, _, _| {}, listen).absolute().size_0()
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
@@ -746,7 +810,8 @@ impl Render for Shell {
             )
             .on_action(cx.listener(|it, act: &keys::Act, window, cx| it.act(*act, window, cx)))
             .on_action(cx.listener(|it, _: &keys::ShowMenu, window, cx| {
-                let more = cx.new(|cx| screens::menu::Menu::new(it.chosen.clone(), it.more, cx));
+                let (chosen, has_closed) = (it.chosen.clone(), !it.shows_closed);
+                let more = cx.new(|cx| Menu::new(chosen, has_closed, it.more, cx));
                 open_menu(more, window, cx);
             }))
             .on_action(cx.listener(|it, _: &keys::ReadIssue, window, cx| {
@@ -824,6 +889,7 @@ impl Render for Shell {
                 }
             }))
             .child(board)
+            .child(clicks(cx))
             .children(self.layers.iter().enumerate().map(|(at, layer)| {
                 let is_top = at + 1 == self.layers.len();
                 div()
@@ -870,6 +936,8 @@ impl Render for Shell {
             }))
     }
 }
+
+mod typed;
 
 #[cfg(test)]
 pub(crate) mod tests;

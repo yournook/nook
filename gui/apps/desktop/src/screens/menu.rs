@@ -57,14 +57,20 @@ pub struct Menu {
 }
 
 impl Menu {
-    /// What the button `More` lists, over the button.
+    /// What the button `More` lists, over the button. It `has_closed` tasks if they have no room on
+    /// the board.
     #[must_use]
-    pub fn new(chosen: Option<TaskKey>, button: Point<Pixels>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        chosen: Option<TaskKey>,
+        has_closed: bool,
+        button: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let everything = move |window: &mut Window, cx: &mut App| {
             let all = cx.new(|cx| Self::everything(chosen.as_ref(), button, cx));
             shell::open_menu(all, window, cx);
         };
-        let items = vec![
+        let mut items = vec![
             Item::action(
                 "Devices",
                 "Pair a phone or another computer",
@@ -87,6 +93,10 @@ impl Menu {
             ),
             Item::action("Help", "Words, marks, and keys", keys::ShowHelp),
         ];
+        if has_closed {
+            let about = "Merged, cleaned, or dropped";
+            items.insert(0, Item::action("Closed tasks", about, keys::ShowClosed));
+        }
         Self {
             title: None,
             items,

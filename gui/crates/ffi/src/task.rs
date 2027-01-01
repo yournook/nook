@@ -15,7 +15,6 @@ use crate::act::{Action, StepView};
 use crate::board::{CardView, Tone, count};
 use crate::computer::Computer;
 use crate::kept::About;
-use crate::rights::allows;
 use crate::shown::{self, LogReader, Shown, Side};
 
 /// Everything that a screen shows of one task, and what was done on it.
@@ -78,8 +77,6 @@ pub struct TaskView {
     /// The ones that go on first.
     pub steps: Vec<StepView>,
     pub then: Option<ThenView>,
-    /// What this device may not do, if something that helps is left out because of it.
-    pub may_not: Option<String>,
     /// What was asked beyond the title, which is above it.
     pub asked_more: Option<String>,
     /// What was asked is first.
@@ -236,19 +233,18 @@ impl TaskScreen {
             next: None,
             steps: Vec::new(),
             then: None,
-            may_not: None,
             asked_more,
             sections: { sections.into_iter() }
                 .map(|section| section_view(section, &notes))
                 .collect(),
-            can_note: rejects && allows(self.computer.may(), &self.key, Do::Reject),
+            can_note: rejects,
             notes: note_views(&notes),
             page: review.as_ref().and_then(|review| review.page.clone()),
         };
         if let Some(review) = &review {
             self.take_review(&mut view, review, state.current, &notes);
         } else {
-            (view.steps, view.may_not) = self.steps_here(&possible(task), None);
+            view.steps = steps_here(&possible(task), None);
         }
         Some(view)
     }
@@ -489,30 +485,17 @@ impl TaskScreen {
         view.seen = count(view.reasons.len() - left);
         view.next = next.map(count);
         drop(kept);
-        (view.steps, view.may_not) = self.steps_here(&review.steps, lead.as_ref());
+        view.steps = steps_here(&review.steps, lead.as_ref());
         if !view.reasons.is_empty() {
             view.then = then(&view.steps, &review.steps, left);
         }
     }
+}
 
-    /// Without what the computer would refuse, and why something is left out.
-    fn steps_here(
-        &self,
-        steps: &[Step],
-        lead: Option<&Lead<'_>>,
-    ) -> (Vec<StepView>, Option<String>) {
-        let rights = self.computer.may();
-        let may = |by: Option<Do>| by.is_none_or(|by| allows(rights, &self.key, by));
-        // The conversation is in the apps of the computer.
-        let here = steps.iter().filter(|step| step.by != Some(Do::Talk));
-        let (may_do, may_not): (Vec<&Step>, Vec<&Step>) = here.partition(|step| may(step.by));
-        let steps = may_do.into_iter().map(|step| StepView::of(step, lead));
-        let may_not = may_not.iter().any(|step| step.goes_on).then(|| {
-            let name = rights.name();
-            format!("This device has the rights “{name}”. You can change that on the computer.")
-        });
-        (steps.collect(), may_not)
-    }
+/// The conversation is in the apps of the computer.
+fn steps_here(steps: &[Step], lead: Option<&Lead<'_>>) -> Vec<StepView> {
+    let here = steps.iter().filter(|step| step.by != Some(Do::Talk));
+    here.map(|step| StepView::of(step, lead)).collect()
 }
 
 /// What comes of the first button that takes the task on.
@@ -593,7 +576,7 @@ fn note_views(notes: &Notes) -> Vec<NoteView> {
 
 #[cfg(test)]
 mod tests {
-    use nook_app_link::{ComputerRecord, PrivateKey, Rights};
+    use nook_app_link::{ComputerRecord, PrivateKey};
     use nook_app_model::action::{Do, that_help};
     use nook_protocol::cause::{Action as Helps, ActionKind, NeedsYou};
     use nook_protocol::protocol::Response;
@@ -619,7 +602,6 @@ mod tests {
         let record = ComputerRecord {
             key: PrivateKey::generate().unwrap().public(),
             name: "Studio".to_owned(),
-            rights: Rights::Everything,
             hosts: Vec::new(),
             port: 1,
         };
@@ -702,8 +684,6 @@ mod tests {
     /// The conversation is only on the computer.
     #[test]
     fn a_task_that_waits_for_an_answer_says_where_to_give_it() {
-        let dir = tempfile::tempdir().unwrap();
-        let screen = screen(dir.path());
         let mut task = task(TaskState::Running);
         task.interactive = true;
         let needs_you = NeedsYou {
@@ -716,7 +696,7 @@ mod tests {
             }],
         };
         let steps = that_help(&task, &needs_you, 0);
-        let (here, _) = screen.steps_here(&steps, None);
+        let here = steps_here(&steps, None);
         let actions: Vec<_> = here.iter().map(|step| step.action).collect();
         assert_eq!(actions, [Some(Action::Stop)]);
         let says = then(&here, &steps, 0).unwrap();

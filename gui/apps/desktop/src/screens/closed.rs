@@ -85,6 +85,7 @@ impl Render for Closed {
         let nook = Nook::read(cx);
         let tasks = closed(nook.snapshot(), &self.scope);
         let count = tasks.len();
+        let title = nook.snapshot().closed_title(&self.scope);
         let names_project = !matches!(self.scope, Scope::Project(_));
         let rows: Vec<_> = tasks
             .into_iter()
@@ -176,7 +177,7 @@ impl Render for Closed {
                     .h(px(48.))
                     .pl(px(20.))
                     .pr(px(12.))
-                    .child(strong("Closed tasks", 16., theme.ink))
+                    .child(strong(title, 16., theme.ink).truncate())
                     .child(mono(count.to_string(), 11.5, theme.muted))
                     .child(div().flex_1())
                     .child(cross(cx)),

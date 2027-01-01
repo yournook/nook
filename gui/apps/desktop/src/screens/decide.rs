@@ -10,7 +10,7 @@ use nook_app_model::TaskKey;
 use nook_app_model::action::Do;
 use nook_app_model::ask::{Answer, Failure};
 use nook_app_model::clean::one_line;
-use nook_app_model::dialog::{Given, Question};
+use nook_app_model::dialog::{Choice, Given, Picked, Question};
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::review::{Reason, Review};
 
@@ -120,8 +120,28 @@ pub fn open_on_github(key: &TaskKey, window: &mut Window, cx: &mut App) {
 /// The question, once the daemon has said what would happen.
 pub(super) struct Asked {
     question: Question,
-    chosen: Vec<usize>,
+    /// One for each choice of the question.
+    pub(super) made: Vec<Made>,
     field: Option<Entity<Field>>,
+}
+
+/// What the person made of a choice.
+pub(super) struct Made {
+    pub(super) picked: Picked,
+    /// The keys of the button that shows the other options, and of each option.
+    change: FocusHandle,
+    options: Vec<FocusHandle>,
+}
+
+impl Made {
+    /// What can have the keys now.
+    fn parts(&self) -> &[FocusHandle] {
+        if self.picked.is_open {
+            &self.options
+        } else {
+            std::slice::from_ref(&self.change)
+        }
+    }
 }
 
 pub(super) struct Asking {
@@ -289,14 +309,15 @@ impl Asking {
         if let Some(keys) = keys {
             give_keys(&cx.weak_entity(), keys, window, cx);
         }
-        let chosen = question
-            .choices
-            .iter()
-            .map(|choice| choice.chosen)
-            .collect();
+        let made = question.choices.iter().map(|choice| Made {
+            picked: choice.begin(),
+            change: cx.focus_handle(),
+            options: choice.options.iter().map(|_| cx.focus_handle()).collect(),
+        });
+        let made = made.collect();
         self.asked = Some(Asked {
             question,
-            chosen,
+            made,
             field,
         });
         cx.notify();
@@ -307,17 +328,63 @@ impl Asking {
             return;
         }
         if self.cancel.is_focused(window) {
-            close(window, cx);
-        } else {
-            self.perform(window, cx);
+            return close(window, cx);
+        }
+        let mut made = self.asked.iter().flat_map(|asked| &asked.made).enumerate();
+        let focused = made.find_map(|(at, made)| {
+            let mut parts = made.parts().iter();
+            let option = parts.position(|part| part.is_focused(window))?;
+            Some((at, made.picked.is_open.then_some(option)))
+        });
+        match focused {
+            Some((at, Some(option))) => self.pick(at, option, window, cx),
+            Some((at, None)) => self.change(at, window, cx),
+            None => self.perform(window, cx),
         }
     }
 
-    /// The keys go to the field, to `Cancel`, and to the button that does it, in a circle.
+    /// Shows the other options of this choice.
+    fn change(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.put(at, Choice::change, window, cx);
+    }
+
+    fn pick(&mut self, at: usize, option: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.put(at, |choice, _| choice.pick(option), window, cx);
+    }
+
+    fn put(
+        &mut self,
+        at: usize,
+        put: impl FnOnce(&Choice, Picked) -> Picked,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(asked) = &mut self.asked else {
+            return;
+        };
+        let pair = asked.question.choices.get(at).zip(asked.made.get_mut(at));
+        let Some((choice, made)) = pair else {
+            return;
+        };
+        made.picked = put(choice, made.picked);
+        // What had the keys can be gone.
+        let keys = match made.parts() {
+            [only] => only,
+            options => &options[made.picked.chosen],
+        };
+        window.focus(keys, cx);
+        cx.notify();
+    }
+
+    /// The keys go to the field, to each choice, to `Cancel`, and to the button that does it, in a
+    /// circle.
     fn step(&self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let field = self.field().map(|field| field.focus_handle(cx));
+        let choices = self.asked.iter().flat_map(|asked| &asked.made);
+        let choices = choices.flat_map(|made| made.parts().iter().cloned());
         let parts: Vec<_> = field
             .into_iter()
+            .chain(choices)
             .chain([self.cancel.clone(), self.does.clone()])
             .collect();
         let at = parts.iter().position(|part| part.is_focused(window));
@@ -345,7 +412,7 @@ impl Asking {
             .map(|field| field.read(cx).text().to_owned());
         let given = Given {
             text: text.unwrap_or_default(),
-            chosen: asked.chosen.clone(),
+            chosen: asked.made.iter().map(|it| it.picked.chosen).collect(),
         };
         let (key, by) = (self.key.clone(), self.by);
         let to = key.clone();
@@ -360,7 +427,7 @@ impl Asking {
                         talk::open(to, window, cx);
                     }
                     if let Some(turn) = turn {
-                        turn.end(window, cx);
+                        turn.end_with_dialog(was_in_front, window, cx);
                     }
                 });
             },
@@ -488,22 +555,34 @@ impl Render for Asking {
                     .child(well(field.clone(), cx)),
             );
         }
-        for (at, choice) in question.choices.iter().enumerate() {
+        for (at, (choice, made)) in question.choices.iter().zip(&asked.made).enumerate() {
             let view = cx.entity().downgrade();
-            let names = choice.options.iter().map(|option| one_line(option));
-            let chosen = asked.chosen.get(at).copied().unwrap_or(choice.chosen);
-            let choose = switch("choice", names, chosen, move |to, _, cx| {
-                let _ = view.update(cx, |asking, cx| {
-                    let chosen = asking
-                        .asked
-                        .as_mut()
-                        .and_then(|asked| asked.chosen.get_mut(at));
-                    if let Some(chosen) = chosen {
-                        *chosen = to;
-                        cx.notify();
-                    }
-                });
-            });
+            let choose = if made.picked.is_open {
+                let names = choice.options.iter().map(|option| one_line(option));
+                switch(
+                    "options",
+                    names,
+                    made.picked.chosen,
+                    move |to, window, cx| {
+                        let _ = view.update(cx, |asking, cx| asking.pick(at, to, window, cx));
+                    },
+                )
+                .focus(&made.options)
+                .into_any_element()
+            } else {
+                let change = button("change", "Change").quiet().focus(&made.change);
+                let change = change.on_click(cx.listener(move |asking, _, window, cx| {
+                    asking.change(at, window, cx);
+                }));
+                let chosen = one_line(&choice.options[made.picked.chosen]);
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(14.))
+                    .child(words(chosen, 13.5, theme.ink))
+                    .child(change)
+                    .into_any_element()
+            };
             dialog = dialog.child(
                 div()
                     .id(("choice", at))

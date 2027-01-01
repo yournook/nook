@@ -106,7 +106,7 @@ final class Home {
             throw error
         }
         keep(KnownComputer(id: paired.id, name: paired.name, record: paired.record))
-        // It can have been open with the rights from before.
+        // It can have been open with the record from before.
         if open?.id == paired.id { open = nil }
         // The person can have closed the question, and use another one.
         if open == nil || self.pending?.id == pending.id { select(paired.id) }

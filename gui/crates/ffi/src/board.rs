@@ -107,6 +107,8 @@ pub struct BoardView {
     pub first_column: u32,
     pub needs_you: u32,
     pub closed: u32,
+    /// Above them, with whose they are.
+    pub closed_title: String,
     /// Before the first answer, nothing is known of the computer.
     pub is_connecting: bool,
     /// If not, this is what was known last.
@@ -158,6 +160,7 @@ impl Computer {
             columns: columns.into(),
             needs_you: count(snapshot.needs_you()),
             closed: count(board.closed),
+            closed_title: snapshot.closed_title(&scope),
             is_connecting: snapshot.link == Link::Connecting,
             is_online: snapshot.link.is_online(),
             notice,

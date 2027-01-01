@@ -20,7 +20,6 @@ use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::stop::Stop;
-use nook_protocol::task::TaskId;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
@@ -399,36 +398,11 @@ impl Machine {
         expect!(self.request(&Request::Run(new)), Response::Task(task) => task)
     }
 
-    fn tasks(&self, key: &ProjectKey) -> Answer<Vec<TaskReport>> {
+    pub(crate) fn tasks(&self, key: &ProjectKey) -> Answer<Vec<TaskReport>> {
         let request = Request::ListTasks {
             project: key.project.clone(),
         };
         expect!(self.ask(&key.machine, &request), Response::Tasks { tasks, .. } => tasks)
-    }
-
-    /// The newest one of the project. It is asked for before a task is made, for
-    /// [`Machine::made_since`].
-    pub fn last_task(&self, key: &ProjectKey) -> Answer<Option<TaskId>> {
-        Ok(self.tasks(key)?.iter().map(|task| task.id).max())
-    }
-
-    /// The task with this prompt that was made after the `last` one. Without an answer to
-    /// [`Machine::new_task`], nobody knows whether the task is there.
-    pub fn made_since(
-        &self,
-        key: &ProjectKey,
-        last: Option<TaskId>,
-        prompt: &str,
-    ) -> Answer<Option<TaskReport>> {
-        let tasks = self.tasks(key)?.into_iter();
-        for task in tasks.filter(|task| Some(task.id) > last) {
-            let details = self.details(&key.task(task.id))?;
-            let asked = details.asked.first().map(|part| part.text.trim());
-            if asked == Some(prompt.trim()) {
-                return Ok(Some(task));
-            }
-        }
-        Ok(None)
     }
 
     pub fn plan_pull_request(&self, key: &TaskKey) -> Answer<Plan> {

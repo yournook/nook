@@ -12,7 +12,6 @@ mod computer;
 mod kept;
 mod new_task;
 mod pairing;
-mod rights;
 mod sending;
 mod shown;
 mod task;

@@ -6,7 +6,9 @@ import XCTest
 /// `TEST_RUNNER_NOOK_LINK=nook://... xcodebuild test ...`
 ///
 /// `NOOK_HOST` names the pipe that the example `host` reads, and `NOOK_PICTURES` a directory for
-/// pictures of the screens. `NOOK_LANDSCAPE` turns the device.
+/// pictures of the screens. `NOOK_LANDSCAPE` turns the device. `NOOK_TASKS` names a pipe whose reader
+/// does what another app would: after the line `retry TITLE`, it runs that task again, and writes the
+/// file with `.done` behind the name of the pipe once the run has ended.
 @MainActor
 final class Walk: XCTestCase {
     private let app = XCUIApplication()
@@ -18,9 +20,8 @@ final class Walk: XCTestCase {
 
     override func tearDown() async throws {
         if (testRun?.failureCount ?? 0) > 0 { picture("failed-\(name.filter(\.isLetter))") }
-        // The next test begins with a computer that answers and allows everything.
+        // The next test begins with a computer that answers.
         try? say("on")
-        try? say("everything")
     }
 
     func testShowsWhyATaskNeedsAPerson() throws {
@@ -89,6 +90,77 @@ final class Walk: XCTestCase {
         picture("retried")
     }
 
+    func testAsksAnewIfTheTaskHasGoneOn() throws {
+        try begin()
+        press("Export the customer list")
+        choose("Retry")
+        write("Keep the commas")
+        try retryElsewhere("Export the customer list")
+        answer("Retry").tap()
+        wait(for: "The task has gone on since you opened this.")
+        // It asks again about what is there now, and what was written is still there.
+        wait(for: "Written about an earlier run.")
+        picture("anew")
+        XCTAssertEqual(field.value as? String, "Keep the commas")
+        answer("Retry").tap()
+        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+    }
+
+    func testReadsTheChangesAnewAfterAnotherRun() throws {
+        try begin()
+        press("Limit the login")
+        press("src/rate-limit.ts")
+        wait(for: "LIMIT = 5")
+        try retryElsewhere("Limit the login")
+        wait(for: "LIMIT = 7", timeout: 30)
+        picture("another-run")
+        XCTAssertFalse(text("LIMIT = 5").exists)
+    }
+
+    func testCountsAReasonOnlyOnceItsLineIsOnTheScreen() throws {
+        try begin()
+        press("Add rate limiting")
+        // Its log is short, so its end is in sight.
+        wait(for: "2 survived")
+        wait(for: "Look at, 1 of 6 looked at")
+        press("Protected file changed")
+        wait(for: "ten failed")
+        XCTAssert(text("ten failed").isHittable)
+        wait(for: "Look at, 2 of 6 looked at")
+    }
+
+    func testAsksAboutALinkAlsoOverASheet() throws {
+        try begin()
+        let link = try XCTUnwrap(environment["NOOK_LINK"].flatMap(URL.init))
+        openMore()
+        press("New task")
+        // A run that did not end can have left some.
+        erase()
+        write("Sort by name")
+        app.open(link)
+        XCTAssert(app.buttons["Connect"].waitForExistence(timeout: 20))
+        picture("link-over-sheet")
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Connect"].waitForNonExistence(timeout: 10))
+
+        press("Add rate limiting")
+        XCTAssert(app.buttons["Approve all 6"].waitForExistence(timeout: 10))
+        app.open(link)
+        XCTAssert(app.buttons["Connect"].waitForExistence(timeout: 20))
+        app.buttons["Cancel"].tap()
+        XCTAssert(app.buttons["Connect"].waitForNonExistence(timeout: 10))
+
+        // What was written for a new task is still there.
+        try begin()
+        openMore()
+        press("New task")
+        XCTAssert(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, "Sort by name")
+        erase()
+        XCTAssertEqual(field.value as? String, "Describe the task")
+        app.buttons["Cancel"].tap()
+    }
+
     func testAsksBeforeItDrops() throws {
         try begin()
         press("Export the customer list")
@@ -125,6 +197,14 @@ final class Walk: XCTestCase {
         choose("Merge")
         XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 20))
         picture("merge")
+        XCTAssertFalse(card("Squashed into one commit").exists)
+        app.buttons["Change"].tap()
+        press("Squashed into one commit")
+        XCTAssert(app.buttons["Change"].waitForExistence(timeout: 10))
+        XCTAssertFalse(card("As a merge commit").exists)
+        app.buttons["Change"].tap()
+        picture("merge-ways")
+        press("As a merge commit")
         answer("Merge").tap()
         XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 30))
         picture("merged")
@@ -216,11 +296,12 @@ final class Walk: XCTestCase {
         app.buttons["Reject"].tap()
         XCTAssert(field.waitForExistence(timeout: 10))
         XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        field.typeText(" too")
         let before = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = before == .portrait ? .landscapeLeft : .portrait
         XCTAssert(answer("Reject").waitForExistence(timeout: 10))
         picture("turned")
-        XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        XCTAssert((field.value as? String ?? "").hasSuffix("This stays too"))
         XCUIDevice.shared.orientation = before
         app.buttons["Cancel"].tap()
     }
@@ -257,26 +338,13 @@ final class Walk: XCTestCase {
         XCTAssert(text("No connection").waitForNonExistence(timeout: 60))
     }
 
-    func testShowsOnlyWhatTheDeviceMayDo() throws {
+    func testShowsItsComputers() throws {
         try begin()
-        try say("look")
-        press("Add rate limiting")
-        wait(for: "Initial test run succeeded")
-        XCTAssert(app.buttons["Reject"].waitForNonExistence(timeout: 20))
-        picture("look")
-        XCTAssertFalse(app.buttons["Approve all 6"].exists)
-        app.buttons["Close"].firstMatch.tap()
         openMore()
-        XCTAssert(app.buttons["Computers"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["New task"].exists)
-        app.buttons["Computers"].tap()
+        press("Computers")
+        wait(for: "Add a computer")
+        XCTAssert(app.buttons["Studio"].isSelected)
         picture("computers")
-        app.buttons["Close"].firstMatch.tap()
-
-        try say("decide")
-        press("Add rate limiting")
-        XCTAssert(app.buttons["Reject"].waitForExistence(timeout: 30))
-        picture("decide")
     }
 
     func testStartsATask() throws {
@@ -362,6 +430,18 @@ final class Walk: XCTestCase {
         try pipe.close()
     }
 
+    /// As a person does in another app. It waits until that run has ended.
+    private func retryElsewhere(_ title: String) throws {
+        let pipe = try XCTUnwrap(environment["NOOK_TASKS"])
+        let done = "\(pipe).done"
+        try? FileManager.default.removeItem(atPath: done)
+        let file = try FileHandle(forWritingTo: URL(filePath: pipe))
+        try file.write(contentsOf: Data("retry \(title)\n".utf8))
+        try file.close()
+        let isDone = NSPredicate { _, _ in FileManager.default.fileExists(atPath: done) }
+        wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: nil)], timeout: 60)
+    }
+
     /// With room for it, what is in there is on the screen already.
     private func openMore() {
         XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
@@ -428,6 +508,16 @@ final class Walk: XCTestCase {
         XCTAssert(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(text)
+    }
+
+    /// An empty field has its prompt as the value.
+    private func erase() {
+        let field = self.field
+        XCTAssert(field.waitForExistence(timeout: 10))
+        guard let text = field.value as? String, text != "Describe the task" else { return }
+        // At its end, and not where the middle of the field is in the text.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count))
     }
 
     private func wait(for label: String, timeout: TimeInterval = 15) {

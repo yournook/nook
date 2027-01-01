@@ -56,9 +56,11 @@ struct NewTaskView: View {
                     DisclosureGroup(isExpanded: $hasMore) { advanced } label: {
                         Text("Advanced").face(.medium, 15).foregroundStyle(Palette.muted)
                     }
-                    if let problem { Notice(text: problem, tone: .stopped) }
                 }
                 .padding(20)
+            }
+            if let problem {
+                Notice(text: problem, tone: .stopped).padding(.horizontal, 20).padding(.top, 12)
             }
             HStack(spacing: 10) {
                 Button("Cancel") { dismiss() }.buttonStyle(WideButton())

@@ -20,7 +20,7 @@ use super::sending::Drawn;
 use super::{decide, issues};
 use crate::keys;
 use crate::nook::{Nook, Rejection, ask, said};
-use crate::shell::{self, next_waiting, waiting_after};
+use crate::shell::{self, Shell, next_waiting, waiting_after};
 use crate::ui::button::switch;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{cross, sheet};
@@ -74,6 +74,11 @@ pub(super) struct Turn {
     task: TaskKey,
     /// What needed the person after the task, as it was then: the task leaves that row.
     after: Vec<TaskKey>,
+    /// What the person had done and written by then.
+    touches: u64,
+    draft: String,
+    /// The state that they decided about.
+    state_event: Option<u64>,
 }
 
 impl Turn {
@@ -82,12 +87,39 @@ impl Turn {
             window,
             task: task.clone(),
             after: waiting_after(task, cx),
+            touches: shell::touches(cx),
+            draft: Nook::read(cx).draft(task).to_owned(),
+            state_event: { Nook::read(cx).snapshot().task(task) }.map(|task| task.state_event),
         }
     }
 
-    /// Closes the window, or goes on in it to the next task, unless the person went on to something
-    /// else by now.
+    /// Once it is sent and done, without a dialog.
     pub fn end(self, window: &mut Window, cx: &mut App) {
+        self.leave(
+            |shell, turn| !shell.went_on(turn.touches, false),
+            window,
+            cx,
+        );
+    }
+
+    /// Once its dialog is closed. If that `was_in_front` until then, what the person did was there.
+    pub fn end_with_dialog(self, was_in_front: bool, window: &mut Window, cx: &mut App) {
+        let may =
+            move |shell: &Shell, turn: &Self| was_in_front || !shell.went_on(turn.touches, true);
+        self.leave(may, window, cx);
+    }
+
+    /// Closes the window, or goes on in it to the next task, unless the person went on to something
+    /// else by now, or does something in it.
+    fn leave(
+        self,
+        may: impl FnOnce(&Shell, &Self) -> bool + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(state_event) = self.state_event {
+            Nook::of(cx).update(cx, |nook, _| nook.note_done(&self.task, state_event));
+        }
         shell::with(window, cx, move |shell, window, cx| {
             let Some(view) = shell.front::<TaskWindow>() else {
                 return;
@@ -95,10 +127,16 @@ impl Turn {
             if view.downgrade() != self.window || view.read(cx).key != self.task {
                 return;
             }
+            let draft = Nook::read(cx).draft(&self.task);
+            let writes_more = !draft.is_empty() && draft != self.draft;
+            if writes_more || !may(shell, &self) {
+                return;
+            }
             match self.next(cx) {
                 Some(next) => view.update(cx, |view, cx| view.go_to(next, window, cx)),
                 None => shell.close_top(window, cx),
             }
+            shell.hush(cx);
         });
     }
 
@@ -107,7 +145,7 @@ impl Turn {
         if !nook.opens_next_task() {
             return None;
         }
-        let waiting = nook.snapshot().waiting();
+        let waiting = nook.left_to_decide();
         let mut still = self.after.iter().filter(|key| waiting.contains(key));
         let next = still.next();
         next.or_else(|| waiting.iter().find(|key| **key != self.task))

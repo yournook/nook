@@ -7,7 +7,6 @@ final class OpenComputer {
     let id: String
     let core: Computer
     private(set) var board: BoardView
-    private(set) var rights: RightsView
     /// The task that is on the screen.
     var task: TaskModel?
     /// What to say for a moment.
@@ -34,7 +33,6 @@ final class OpenComputer {
         )
         core.setUtcOffset(seconds: Int32(TimeZone.current.secondsFromGMT()))
         board = core.board(place: Place(kept: UserDefaults.standard.string(forKey: placeKey)))
-        rights = core.rights()
         newTask = core.taskToStart() ?? .blank
         bridge.onChange = { [weak self] in
             Task { @MainActor in self?.refresh() }
@@ -48,9 +46,8 @@ final class OpenComputer {
     /// Everything here is known already, so this does not wait for the computer.
     func refresh() {
         let (isFirst, wasLost) = (board.isConnecting, board.notice != nil)
-        let (newBoard, newRights) = (core.board(place: board.place), core.rights())
+        let newBoard = core.board(place: board.place)
         if newBoard != board { board = newBoard }
-        if newRights != rights { rights = newRights }
         // With only one project, a list of all of them says nothing more.
         let projects = board.places.filter { if case .project = $0.place { true } else { false } }
         if isFirst, !board.isConnecting, projects.count == 1, board.place == .all {

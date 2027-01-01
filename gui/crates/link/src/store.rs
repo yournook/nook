@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::{Error, PrivateKey, PublicKey, Result, Rights};
+use crate::{Error, PrivateKey, PublicKey, Result};
 
 const KEY_FILE: &str = "computer.key";
 const DEVICES_FILE: &str = "devices.json";
@@ -28,7 +28,6 @@ pub(crate) struct Kept {
 pub(crate) struct KeptDevice {
     pub(crate) key: PublicKey,
     pub(crate) name: String,
-    pub(crate) rights: Rights,
     /// In seconds since 1970, as `last_seen`.
     pub(crate) paired_at: u64,
     pub(crate) last_seen: Option<u64>,

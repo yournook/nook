@@ -3,16 +3,15 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 
 use nook_protocol::project::{Project, ProjectName};
-use nook_protocol::protocol::samples::status::all;
+use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
     ErrorCode, ListedProject, Place, ProjectList, Request, Response, Snapshot as Tasks,
 };
-use nook_protocol::status::TaskReport;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
-use crate::snapshot::{ProjectKey, TaskKey};
+use crate::snapshot::{ProjectKey, Scope, TaskKey};
 
 /// Only a test that fails waits so long.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -63,6 +62,10 @@ impl Fake {
     /// To every request but those that follow something.
     pub(crate) fn answer(&self, answer: Response) {
         self.state().answer = Some(answer);
+    }
+
+    pub(crate) fn answer_in_turn(&self, answers: impl Into<VecDeque<Response>>) {
+        self.state().answers = answers.into();
     }
 
     pub(crate) fn requests(&self) -> Vec<Request> {
@@ -249,6 +252,23 @@ fn the_projects_and_their_tasks_come_by_themselves() {
 }
 
 #[test]
+fn closed_tasks_say_whose_they_are() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let mut snapshot = followed.with_tasks().as_ref().clone();
+    let group = sample_group();
+    snapshot.groups = vec![group.clone()];
+    let title = |scope| snapshot.closed_title(&scope);
+    assert_eq!(
+        title(Scope::Project(app().project)),
+        "Closed tasks of The app"
+    );
+    let of_group = format!("Closed tasks of {}", group.name);
+    assert_eq!(title(Scope::Group(group.id)), of_group);
+    assert_eq!(title(Scope::All), "Closed tasks");
+}
+
+#[test]
 fn what_was_known_stays_and_goes_on_after_the_last_event() {
     let fake = Fake::new(vec![task(TaskState::NeedsReview)]);
     let followed = Followed::new(&fake);
@@ -361,50 +381,6 @@ fn a_request_is_sent_once_also_if_its_answer_gets_lost() {
     assert!(!failure.is_refusal());
     assert!(failure.says().contains("check what was done"), "{failure}");
     assert_eq!(fake.requests().len(), 1);
-}
-
-/// To ask for it again would make a second one.
-#[test]
-fn a_task_is_found_again_if_the_answer_to_it_got_lost() {
-    let fake = Fake::new(Vec::new());
-    let followed = Followed::new(&fake);
-    let report = |id: u64| TaskReport {
-        id: TaskId::new(id).unwrap(),
-        ..task(TaskState::Running).into()
-    };
-    let three = || Response::Tasks {
-        tasks: vec![report(1), report(2), report(3)],
-        next: None,
-        issues: None,
-        hints: Vec::new(),
-        stop: None,
-    };
-    let asked = |id: u64, text: &str| {
-        let mut samples = all().responses.into_iter();
-        let mut details = samples
-            .find_map(|response| match response {
-                Response::TaskDetails(details) => Some(details),
-                _ => None,
-            })
-            .unwrap();
-        details.task.id = TaskId::new(id).unwrap();
-        details.asked[0].text = text.to_owned();
-        Response::TaskDetails(details)
-    };
-    fake.state().answers = [three(), asked(2, "Another"), asked(3, "Sort it\n")].into();
-    let made = |last| {
-        followed
-            .machine
-            .made_since(&app(), TaskId::new(last), "Sort it")
-    };
-    assert_eq!(made(1).unwrap().unwrap().id, TaskId::new(3).unwrap());
-
-    // The ones from before are not looked at.
-    fake.state().answers = [three()].into();
-    assert_eq!(made(3), Ok(None));
-    fake.state().answers = [three()].into();
-    let last = followed.machine.last_task(&app());
-    assert_eq!(last, Ok(TaskId::new(3)));
 }
 
 #[test]

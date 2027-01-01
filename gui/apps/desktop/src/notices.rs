@@ -166,11 +166,10 @@ fn of_tasks(
 }
 
 fn of_device(device: &Device) -> SystemNotification {
-    let rights = device.rights.name();
     SystemNotification {
         tag: DEVICES.into(),
         title: format!("{} is paired with this Mac", device.name).into(),
-        body: format!("{rights}. If that was not you, remove it in Devices.").into(),
+        body: "If that was not you, remove it in Devices.".into(),
         actions: Vec::new(),
     }
 }

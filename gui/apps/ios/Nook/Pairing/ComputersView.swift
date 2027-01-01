@@ -41,18 +41,11 @@ struct ComputersView: View {
                 home.select(computer.id)
                 dismiss()
             } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(computer.name)
-                        .face(.semibold, 16)
-                        .foregroundStyle(Palette.ink)
-                    if isOpen, let open = home.open {
-                        Text(open.rights.name)
-                            .face(.regular, 14)
-                            .foregroundStyle(Palette.dim)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+                Text(computer.name)
+                    .face(.semibold, 16)
+                    .foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isOpen ? .isSelected : [])

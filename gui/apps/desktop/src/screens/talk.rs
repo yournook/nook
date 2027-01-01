@@ -23,7 +23,7 @@ use super::task::sources::Text;
 use super::task::{self, TaskWindow, window_size};
 use crate::keys;
 use crate::nook::{Nook, ask, order, said};
-use crate::shell::{self, close, close_view, give_keys, say, warn};
+use crate::shell::{self, close, close_then, close_view, give_keys, hush, say, warn};
 use crate::told::Told;
 use crate::ui::button::button;
 use crate::ui::lines::{Lines, Source as _};
@@ -98,7 +98,7 @@ enum Phase {
 pub(super) struct Talk {
     whom: Whom,
     phase: Phase,
-    terminal: Entity<Terminal>,
+    pub(super) terminal: Entity<Terminal>,
     /// For the keys while they do not go to the program.
     focus: FocusHandle,
     session: Option<Session>,
@@ -273,8 +273,11 @@ impl Talk {
         cx.notify();
     }
 
-    fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.phase, self.session, self.is_lost) = (Phase::Ended, None, false);
+        if self.terminal.focus_handle(cx).is_focused(window) {
+            hush(window, cx);
+        }
         give_keys(&cx.weak_entity(), self.focus.clone(), window, cx);
         cx.notify();
     }
@@ -805,8 +808,12 @@ impl Clear {
             move |machine| machine.clear_lead(&key),
             |()| Told::done(cleared),
             move |dialog, (), window, cx| {
-                close_view(dialog, window, cx);
-                close_view(&talk, window, cx);
+                close_then(dialog, window, cx, move |was_in_front, _, window, cx| {
+                    // Otherwise the person went back to it, and it says itself that it has ended.
+                    if was_in_front {
+                        close_view(&talk, window, cx);
+                    }
+                });
             },
             window,
             cx,

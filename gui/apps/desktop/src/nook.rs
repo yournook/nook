@@ -35,6 +35,9 @@ pub struct Nook {
     /// Those on lines, for the attempt that they are about.
     notes: HashMap<(TaskKey, Attempt), Notes>,
     drafts: HashMap<TaskKey, Draft>,
+    /// With the event that each was in when the person decided. The answer to a decision can come
+    /// before the news about it, and until then the task still looks as if it needed them.
+    done: HashMap<TaskKey, u64>,
     /// Their rejection is on its way.
     rejected: HashSet<TaskKey>,
     /// The conversations in which the person says that it is decided, each with its beginning.
@@ -116,6 +119,7 @@ impl Nook {
                 seen: Seen::read(&files.join("seen.json")),
                 notes: HashMap::new(),
                 drafts: HashMap::new(),
+                done: HashMap::new(),
                 rejected: HashSet::new(),
                 decided: HashSet::new(),
                 files: files.to_owned(),
@@ -135,6 +139,8 @@ impl Nook {
         let snapshot = self.machine.snapshot();
         let waiting = snapshot.new_since(&self.snapshot);
         self.snapshot = snapshot;
+        let now = Arc::clone(&self.snapshot);
+        self.done.retain(|key, event| is_in(&now, key, *event));
         self.now = SystemTime::now();
         if !waiting.is_empty() {
             cx.emit(NookEvent::Waiting(waiting));
@@ -215,6 +221,21 @@ impl Nook {
     pub fn open_next_task(&mut self, opens: bool, cx: &mut Context<Self>) {
         self.opens_next_task = opens;
         cx.notify();
+    }
+
+    /// What needs the person and was not decided by them just now, in the order of the board.
+    #[must_use]
+    pub fn left_to_decide(&self) -> Vec<TaskKey> {
+        let mut waiting = self.snapshot.waiting();
+        waiting.retain(|key| !self.done.contains_key(key));
+        waiting
+    }
+
+    /// The decision about the task in this state was done.
+    pub fn note_done(&mut self, task: &TaskKey, state_event: u64) {
+        if is_in(&self.snapshot, task, state_event) {
+            self.done.insert(task.clone(), state_event);
+        }
     }
 
     #[must_use]
@@ -352,6 +373,10 @@ impl Nook {
         }
         cx.notify();
     }
+}
+
+fn is_in(snapshot: &Snapshot, task: &TaskKey, state_event: u64) -> bool {
+    { snapshot.task(task) }.is_some_and(|task| task.state_event == state_event)
 }
 
 /// Lets a thread of its own do `work`, because the daemon can take minutes to answer, and gives the

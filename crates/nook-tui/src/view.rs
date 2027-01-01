@@ -15,8 +15,8 @@ use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area as _, Does, Hits, Ui};
 use crate::ui_settings::KeyAction;
 use crate::{
-    agree_view, closed, dialog, help_view, lead_view, menu, new_project_view, notice,
-    project_form_view, projects_view, talk_view, usage,
+    agree_view, closed, dialog, help_view, lead_view, menu, new_project_view, new_version_view,
+    notice, project_form_view, projects_view, talk_view, usage,
 };
 
 use ratatui::Frame;
@@ -147,6 +147,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     let cursor = cursor.or(project_form_view::draw(app, ui, below));
     new_project_view::draw(app, ui, below);
     menu::draw(app, ui, below);
+    new_version_view::draw(app, ui, area);
     help_view::draw(app, ui, area);
     agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.

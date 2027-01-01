@@ -12,7 +12,6 @@ use super::{
     Worktree, file_issue, invalid,
 };
 use crate::Error;
-use crate::system::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
 /// A build of Nook made 4.3 GB, see section 17 of `docs/platform-behavior.md`.
@@ -39,8 +38,6 @@ pub struct Settings {
     pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
-    /// An update is about the person, so it is not part of a [`Config`].
-    pub update: Update,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

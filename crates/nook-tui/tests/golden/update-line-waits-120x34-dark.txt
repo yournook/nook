@@ -1,0 +1,98 @@
+ app  ? Help                                              nook 0.2.0 waits for active tasks  6 need you  4 of 4 running
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
+                     ││ Waits for a s… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed         │
+                     │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
+                     │
+                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+                     │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
+                     │
+                     │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
+                     │                   │ Sort the searc… │ │ Fix the crash when the… │
+                     │                   │ The agent works │ │ The task changed nothi… │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
+                     │
+                     │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
+                     │                   │ Replace the ha… │ │ Delete accounts never … │
+                     │                   │ Gate 2 of 4: l… │ │ High risk: deletes data │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
+                     │
+                     │                                       ╭─ ✗ 17 ─ #49 ────── 25m ─╮
+                     │                                       │ Export the customer li… │
+                     │                                       │ test: exit code 101     │
+                     │                                       ╰ ✓Agent ✗Gates ?You ·PR ─╯
+                     │                                         ↓ 1 more
+                     │
+                     │
+                     │
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
+--- looks
+qrrrqsBssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqccccqcccccqcccccqcccqccccccqcccccqununnnnunnnuqiqiiqiqiiiiiiiq
+.....................o..................................................................................................
+..pppppppp...........o.hhhhhh.........h...bbbbbbb.........b...zzzzz.zzz...............z...lllll......................l..
+.....................o.gggggggggggggggg...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..
+jsjstttssssssssssssssooo.h.gg.oooo.gg.oo.oo.b.gg.ooooo.gg.oo.AAsBsjjsAsjjjsAAAAAAsjjjsAA.oo.l.gg.oooooooooooooooo.gg.oo.
+jssunnusddssjjssmmsssoo................o.o.................o.AstttsttttsttttttttsttsttsA.o............................o.
+.....................oo.ggggg.ggg.g.gg.o.o.ggggg...........o.AsAAAAAsAAAsAAAAAAAAsAsAAsA.o.ggggg.ggggg.gggggg.........o.
+.....................ooooooooooooooooooo.ooooooooooooooooooo.AsmmmmmmsxxxxxxsBBBBsjjjsAA.o.kkkkkk.kkkkkk.gggg.ggg.ooooo.
+.....................o..................................................................................................
+.....................o...................oo.b.gg.oooo.ggg.oo.oo.z.gg.oooooooooooo.ggg.oo.oo.l.gg.oooooooooooooooo.gg.oo.
+.....................o...................o.................o.o.eeeeeeeeee.eee.eee.eeee.o.o............................o.
+.....................o...................o.ggg.ggggg.ggggg.o.o.yyyyy.yyyyyy.yyyyyyy.yy.o.o.ggggg.ggggg.gggggg.........o.
+.....................o...................ooooooooooooooooooo.o.kkkkkk.wwwwww.zzzz.ggg.oo.o.kkkkkk.kkkkkk.gggg.ggg.ooooo.
+.....................o..................................................................................................
+.....................o...................oo.b.gg.ooooo.gg.oo.oo.z.gg.o.ggg.ooooooo.gg.oo................................
+.....................o...................o.................o.o.eee.eee.eeeee.eeee.eeee.o................................
+.....................o...................o.ggg.ggggg.ggggg.o.o.yyy.yyyy.yyyyyyy.yyyyyy.o................................
+.....................o...................ooooooooooooooooooo.o.kkkkkk.kkkkkk.zzzz.ggg.oo................................
+.....................o..................................................................................................
+.....................o...................oo.f.gg.ooooo.gg.oo.oo.z.gg.o.ggg.ooooooo.gg.oo................................
+.....................o...................o.................o.o.eeeeee.eeeeeeee.eeeee.e.o................................
+.....................o...................o.gggg.g.gg.gg.gg.o.o.yyyy.yyyyy.yyyyyyy.yyyy.o................................
+.....................o...................ooooooooooooooooooo.o.kkkkkk.kkkkkk.zzzz.ggg.oo................................
+.....................o..................................................................................................
+.....................o.......................................vv.w.gg.v.ggg.vvvvvv.ggg.vv................................
+.....................o.......................................v.eeeeee.eee.eeeeeeee.eee.v................................
+.....................o.......................................v.vvvvv.vvvv.vvvv.vvv.....v................................
+.....................o.......................................v.kkkkkk.wwwwww.zzzz.ggg.vv................................
+.....................o.........................................g.g.gggg.................................................
+.....................o..................................................................................................
+.....................o..................................................................................................
+.....................o..................................................................................................
+..g.ggg.g.ggggggg....o..................................................................................................
+qsBBBBBssssssqsBBBBBssssssqsBsssssssqsBsssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+
+a blue
+b blue bold
+c blue on panel
+d blue on surface
+e bold
+f cyan bold
+g dim
+h dim bold
+i dim on panel
+j dim on surface
+k green
+l green bold
+m green on surface
+n ink on yellow bold
+o line
+p mauve bold
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u on yellow
+v red
+w red bold
+x red on surface bold
+y yellow
+z yellow bold
+A yellow on surface
+B yellow on surface bold

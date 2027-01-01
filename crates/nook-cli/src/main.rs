@@ -46,6 +46,10 @@ struct Cli {
     /// NAME is what you give to `ssh`. The agents, the worktrees, and the checks are there.
     #[arg(long, value_name = "NAME")]
     host: Option<String>,
+    /// What an update had on the screen before it. Each later nook has to take it, because the one
+    /// before starts it.
+    #[arg(long, value_name = "PLACE", hide = true)]
+    open_at: Option<String>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -144,13 +148,18 @@ fn main() -> ExitCode {
     if args.next().is_some_and(|first| first == wait::NAME) {
         return wait::run(args);
     }
-    let Cli { host, command } = Cli::parse();
+    let Cli {
+        host,
+        open_at,
+        command,
+    } = Cli::parse();
     // The others run in the background, or are about the version already.
     let is_for_tasks = !matches!(
         command,
         Some(Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_))
     );
-    let code = run(host.as_deref(), command).unwrap_or_else(|error| report(&error));
+    let code =
+        run(host.as_deref(), open_at.as_deref(), command).unwrap_or_else(|error| report(&error));
     if is_for_tasks {
         update::notice::show();
     }
@@ -167,13 +176,17 @@ fn report(error: &anyhow::Error) -> ExitCode {
     }
 }
 
-fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode> {
+fn run(
+    host: Option<&str>,
+    open_at: Option<&str>,
+    command: Option<Command>,
+) -> anyhow::Result<ExitCode> {
     if command.is_none() && !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
         return print_help();
     }
     let daemon = &host::address(host, command.as_ref())?;
     match command {
-        None => return board::open(daemon),
+        None => return board::open(daemon, open_at),
         Some(Command::Ui(args)) => return ui::run(&args),
         Some(Command::Init(args)) => init::init(args)?,
         Some(Command::Run(args)) => return run::run(daemon, args),

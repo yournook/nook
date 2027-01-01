@@ -1,6 +1,7 @@
 use nook_protocol::board::{Board, Group};
 
 use crate::app::{App, Link};
+use crate::new_version_view;
 use crate::parts::{Button, columns};
 use crate::project_group::Card;
 use crate::theme::Hue;
@@ -128,8 +129,10 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     if !app.spaces.is_empty() && !app.list_has_keys() {
         ui.hits.push((name, Does::OpenProjects));
     }
+    rest.take_left(name.width + u16::from(name.width > 0));
     if has_help {
-        rest.take_left(name.width + u16::from(name.width > 0));
-        ui.buttons(rest, &[help]);
+        let used = ui.buttons(rest, &[help]);
+        rest.take_left(used);
     }
+    new_version_view::line(app, ui, &mut rest);
 }

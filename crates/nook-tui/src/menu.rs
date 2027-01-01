@@ -67,6 +67,10 @@ fn shows_usage(keys: &Keys) -> Entry {
     acts(keys, KeyAction::Usage, "Usage of your plan")
 }
 
+fn updates(keys: &Keys) -> Entry {
+    acts(keys, KeyAction::UpdateNook, "Update nook")
+}
+
 fn leaves() -> Entry {
     does("ctrl+c x2", control('c'), "Leave nook")
 }
@@ -209,7 +213,12 @@ impl App {
         });
         all.push(Section {
             title: "Go".to_owned(),
-            entries: vec![shows_usage(keys), explains(keys), leaves_twice(keys)],
+            entries: vec![
+                shows_usage(keys),
+                updates(keys),
+                explains(keys),
+                leaves_twice(keys),
+            ],
         });
         all
     }
@@ -452,6 +461,7 @@ impl App {
                 all.push(moves("ctrl+1-9", "A project by its number"));
             }
             all.push(shows_usage(keys));
+            all.push(updates(keys));
             all.push(leaves_twice(keys));
         } else {
             all.push(leaves());

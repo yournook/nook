@@ -316,6 +316,7 @@ impl App {
             KeyAction::Closed if self.closed.is_some() => self.closed = None,
             KeyAction::Closed => self.open_closed(),
             KeyAction::Usage => self.open_usage(),
+            KeyAction::UpdateNook => self.open_new_version(),
             KeyAction::WaitingIssues => self.open_waiting_issues(),
             KeyAction::ReadIssues => self.read_issues_now(),
             KeyAction::Find => self.bottom = Bottom::Find(Field::line()),

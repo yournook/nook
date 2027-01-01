@@ -14,6 +14,7 @@ pub mod ssh;
 mod task_text;
 mod tell;
 pub mod text;
+pub mod update;
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
@@ -452,23 +453,71 @@ pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Re
         Address::Local(nook) => nook,
         Address::Ssh(host) => return host.attempt(limit),
     };
+    match connect_to(&nook)? {
+        Some(stream) => handshake(stream, limit),
+        None => Ok(Attempt::NotRunning),
+    }
+}
+
+/// `None` if no daemon listens.
+fn connect_to(nook: &NookDir) -> anyhow::Result<Option<UnixStream>> {
     let socket = nook.socket();
-    let stream = match UnixStream::connect(&socket) {
-        Ok(stream) => stream,
+    match UnixStream::connect(&socket) {
+        Ok(stream) => Ok(Some(stream)),
         Err(error)
             if matches!(
                 error.kind(),
                 io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
             ) =>
         {
-            return Ok(Attempt::NotRunning);
+            Ok(None)
         }
         Err(error) => {
-            return Err(error)
-                .with_context(|| format!("could not connect to {}", socket.display()));
+            Err(error).with_context(|| format!("could not connect to {}", socket.display()))
         }
-    };
-    handshake(stream, limit)
+    }
+}
+
+/// What a daemon says to a hello with a version that none stops for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Probed {
+    pub protocol: u32,
+    pub active_tasks: u32,
+}
+
+/// Unlike [`attempt`], this never makes the daemon of another version stop. `None` if none runs.
+pub fn probe(nook: &NookDir) -> anyhow::Result<Option<Probed>> {
+    match connect_to(nook)? {
+        Some(stream) => probe_over(&mut BufReader::new(stream), START_TIMEOUT),
+        None => Ok(None),
+    }
+}
+
+/// `None` if the daemon is stopping.
+fn probe_over(
+    reader: &mut BufReader<UnixStream>,
+    limit: Duration,
+) -> anyhow::Result<Option<Probed>> {
+    const FAILED: &str = "the handshake with the daemon failed";
+    let set = reader.get_ref().set_read_timeout(Some(limit));
+    set.context(FAILED)?;
+    match exchange(reader, &Request::Hello { protocol: 0 }) {
+        Ok(Response::Error {
+            code:
+                ErrorCode::VersionMismatch {
+                    daemon_protocol: protocol,
+                    active_tasks,
+                    ..
+                },
+            ..
+        }) => Ok(Some(Probed {
+            protocol,
+            active_tasks,
+        })),
+        Ok(other) => Err(anyhow!("the daemon answered the handshake with {other:?}")),
+        Err(error) if has_hung_up(&error) => Ok(None),
+        Err(error) => Err(error).context(FAILED),
+    }
 }
 
 /// For a client that has a way of its own to the daemon, such as an app that is updated apart from
@@ -477,37 +526,23 @@ pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Re
 ///
 /// The `limit` is for each of the two answers and must not be zero.
 pub fn attempt_over(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
-    stream
-        .set_read_timeout(Some(limit))
-        .context("the handshake with the daemon failed")?;
     let mut reader = BufReader::new(stream);
-    match exchange(&mut reader, &Request::Hello { protocol: 0 }) {
-        Ok(Response::Error {
-            code:
-                ErrorCode::VersionMismatch {
-                    daemon_protocol,
-                    active_tasks,
-                    ..
-                },
-            ..
-        }) if daemon_protocol != PROTOCOL_VERSION => Ok(Attempt::OtherVersion {
-            daemon_protocol,
-            active_tasks,
-        }),
-        Ok(Response::Error {
-            code: ErrorCode::VersionMismatch { .. },
-            ..
-        }) => Ok(match handshake(reader.into_inner(), limit)? {
-            Attempt::Ready(connection) => Attempt::Ready(Connection {
-                is_carried: true,
-                ..connection
-            }),
-            other => other,
-        }),
-        Ok(other) => Err(anyhow!("the daemon answered the handshake with {other:?}")),
-        Err(error) if has_hung_up(&error) => Ok(Attempt::Stopping),
-        Err(error) => Err(error).context("the handshake with the daemon failed"),
+    let Some(probed) = probe_over(&mut reader, limit)? else {
+        return Ok(Attempt::Stopping);
+    };
+    if probed.protocol != PROTOCOL_VERSION {
+        return Ok(Attempt::OtherVersion {
+            daemon_protocol: probed.protocol,
+            active_tasks: probed.active_tasks,
+        });
     }
+    Ok(match handshake(reader.into_inner(), limit)? {
+        Attempt::Ready(connection) => Attempt::Ready(Connection {
+            is_carried: true,
+            ..connection
+        }),
+        other => other,
+    })
 }
 
 /// A connection that is welcome has no timeout afterwards.

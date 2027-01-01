@@ -1,35 +1,13 @@
 use std::fs;
-use std::time::{Duration, UNIX_EPOCH};
 
 use nook_test_support::TempHome;
 
-use super::{Found, State, Version, keep_answer, look};
-use crate::system::paths;
-use crate::system::paths::NookDir;
+use super::*;
 
 const DAY: u64 = 24 * 60 * 60;
 
 fn version(text: &str) -> Version {
     text.parse().unwrap()
-}
-
-#[test]
-fn the_first_release_does_not_know_that_its_data_can_be_elsewhere() {
-    assert!(!version("0.1.0").knows_data_dir());
-    assert!(version("0.1.1").knows_data_dir());
-    assert!(version("1.0.0").knows_data_dir());
-}
-
-#[test]
-fn versions_are_compared_by_their_numbers() {
-    let mut versions = ["0.10.0", "1.0.0", "0.9.1", "0.9.0"].map(version);
-    versions.sort();
-    let sorted = versions.map(|version| version.to_string());
-    assert_eq!(sorted, ["0.9.0", "0.9.1", "0.10.0", "1.0.0"]);
-    for wrong in ["", "1.2", "1.2.3.4", "v1.2.3", "1.2.3-rc.1"] {
-        let error = wrong.parse::<Version>().unwrap_err().to_string();
-        assert!(error.contains("is not a version"), "{error}");
-    }
 }
 
 #[test]
@@ -58,7 +36,7 @@ fn only_a_newer_version_is_told_and_once_for_each_answer() {
         let state = State {
             asked_at: Some(5),
             newest: Some(version(newest)),
-            is_told: false,
+            ..State::default()
         };
         let (found, after) = state.look(own, 5);
         assert_eq!(found.newer, is_newer.then(|| version(newest)));
@@ -73,7 +51,7 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
     let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
     look(&nook, now).unwrap_err();
     assert!(!home.nook_dir().exists(), "no directory was created");
-    paths::create(&nook).unwrap();
+    fs::create_dir(home.nook_dir()).unwrap();
     let found = |newer: Option<&str>, is_due| Found {
         newer: newer.map(version),
         is_due,
@@ -81,11 +59,11 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
 
     assert_eq!(look(&nook, now).unwrap(), found(None, true));
     assert_eq!(look(&nook, now).unwrap(), found(None, false));
-    keep_answer(&nook, version("99.0.0")).unwrap();
+    keep_answer(&nook, version("99.0.0"), None).unwrap();
     assert_eq!(look(&nook, now).unwrap(), found(Some("99.0.0"), false));
     assert_eq!(look(&nook, now).unwrap(), found(None, false));
-    keep_answer(&nook, version("99.0.0")).unwrap();
-    keep_answer(&nook, version("9.0.0")).unwrap();
+    keep_answer(&nook, version("99.0.0"), None).unwrap();
+    keep_answer(&nook, version("9.0.0"), None).unwrap();
     assert_eq!(look(&nook, now).unwrap(), found(Some("9.0.0"), false));
 
     fs::write(nook.update_check(), "{").unwrap();
@@ -97,9 +75,62 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
 fn a_command_does_not_wait_for_another_one_that_looks() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    paths::create(&nook).unwrap();
+    fs::create_dir(home.nook_dir()).unwrap();
     let other = super::open(&nook).unwrap();
     other.lock().unwrap();
 
     assert_eq!(look(&nook, UNIX_EPOCH).unwrap(), Found::default());
+}
+
+#[test]
+fn a_version_for_later_is_not_told_of_but_the_next_one_is() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    fs::create_dir(home.nook_dir()).unwrap();
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let told = || look(&nook, now).unwrap().newer;
+    keep_answer(&nook, version("99.0.0"), None).unwrap();
+
+    hide(&nook, version("99.0.0")).unwrap();
+
+    assert_eq!(told(), None);
+    keep_answer(&nook, version("99.0.0"), None).unwrap();
+    assert_eq!(told(), None, "the same answer again");
+    keep_answer(&nook, version("99.0.1"), None).unwrap();
+    assert_eq!(told(), Some(version("99.0.1")));
+}
+
+#[test]
+fn the_notes_of_a_version_stay_until_there_are_others_and_are_not_endless() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    fs::create_dir(home.nook_dir()).unwrap();
+    let notes = |of: &str| {
+        let state = read(&nook).unwrap();
+        state.notes_of(version(of)).map(str::to_owned)
+    };
+    keep_answer(&nook, version("99.0.0"), Some("Faster")).unwrap();
+    keep_answer(&nook, version("99.0.0"), None).unwrap();
+    assert_eq!(notes("99.0.0").as_deref(), Some("Faster"));
+
+    keep_answer(&nook, version("99.0.1"), None).unwrap();
+    assert_eq!(notes("99.0.1"), None, "they are of another version");
+
+    let endless = "ä".repeat(MAX_NOTES + 1);
+    keep_answer(&nook, version("99.0.1"), Some(&endless)).unwrap();
+    assert_eq!(notes("99.0.1").unwrap().chars().count(), MAX_NOTES);
+}
+
+#[test]
+fn a_command_and_a_screen_do_not_both_ask() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    fs::create_dir(home.nook_dir()).unwrap();
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+
+    assert!(take_question(&nook, now).unwrap());
+
+    assert!(!take_question(&nook, now).unwrap());
+    assert!(!look(&nook, now).unwrap().is_due);
+    assert!(take_question(&nook, now + ASK_EVERY).unwrap());
 }

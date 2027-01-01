@@ -7,32 +7,36 @@
 pub mod notice;
 mod release;
 
-use std::fs::{self, File, Permissions};
-use std::os::unix::fs::PermissionsExt as _;
+use std::fs::{self, File, OpenOptions, Permissions};
+use std::io::Write as _;
+use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
 use std::time::SystemTime;
 
 use anyhow::{Context, bail, ensure};
-use clap::Subcommand;
+use clap::{Args, Subcommand};
 use nook_client::clock::{Now, TimeZone};
+use nook_client::ssh::Host;
 use nook_client::text::at;
-use nook_client::{self as client, Attempt, data_dir, unexpected};
+use nook_client::update::{
+    Step, Version, ensure_fits, is_in_task, keep_waiting, other_command, output_of, own_program,
+    version_of,
+};
+use nook_client::{self as client, Address, Attempt, LockHolder, data_dir, unexpected};
 use nook_core::records::store::{ensure_readable, is_too_new, newer};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::{self, DATA_DIR, NookDir};
-use nook_core::system::update::Version;
 use tempfile::TempPath;
 
 use self::release::Source;
 
-#[derive(Debug, Clone, Copy, Subcommand)]
+#[derive(Debug, Clone, Subcommand)]
 pub enum SelfCommand {
     /// Update nook to the newest release.
     ///
     /// Active tasks go on with the version that they started with, and the daemon starts
     /// again with the new one after them. The version before is kept for `nook self rollback`.
-    Update,
+    Update(UpdateArgs),
     /// Go back to the version before the last update.
     ///
     /// This works once, and not if the newer version has changed a database in a way that the
@@ -44,20 +48,112 @@ pub enum SelfCommand {
     /// Fail if this nook cannot read a database that is there.
     #[command(hide = true)]
     CheckDatabases,
+    /// Fail if the screen of this nook cannot work with the daemon that runs.
+    #[command(hide = true)]
+    CanOpen {
+        /// The machine of the daemon, if it is another one.
+        #[arg(long)]
+        on: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct UpdateArgs {
+    /// Say each step as a line of JSON, for a screen.
+    #[arg(long, hide = true)]
+    steps: bool,
 }
 
 pub fn run(command: SelfCommand) -> anyhow::Result<()> {
     let nook = data_dir::own()?;
     match command {
-        SelfCommand::Update => update(&nook),
+        SelfCommand::Update(args) if args.steps => update_in_steps(&nook),
+        SelfCommand::Update(_) => update_in_words(&nook),
         SelfCommand::Rollback => rollback(&nook),
         SelfCommand::Ask => notice::ask(&nook),
         SelfCommand::CheckDatabases => Ok(ensure_readable(&nook)?),
+        SelfCommand::CanOpen { on } => ensure_fits(&match on {
+            Some(name) => Address::Ssh(Host::new(&name, &nook)?),
+            None => nook.into(),
+        }),
     }
 }
 
-fn update(nook: &NookDir) -> anyhow::Result<()> {
+fn update_in_words(nook: &NookDir) -> anyhow::Result<()> {
+    let done = update(nook, &|step| {
+        if let Step::Downloading { version } = step {
+            println!("Downloading nook {version} ...");
+        }
+    })?;
+    match done {
+        Done::UpToDate { version, newest } => {
+            println!("nook {version} is up to date. The newest release is {newest}.");
+            Ok(())
+        }
+        Done::Updated {
+            before,
+            version,
+            daemon,
+        } => {
+            println!("Updated nook from {before} to {version}. `nook self rollback` goes back.");
+            say_when_the_daemon_changes(daemon?, version);
+            Ok(())
+        }
+    }
+}
+
+/// The screen that reads it may end meanwhile, and the update goes on.
+fn update_in_steps(nook: &NookDir) -> anyhow::Result<()> {
+    let tell = |step| {
+        if let Ok(line) = serde_json::to_string(&step) {
+            let _ = writeln!(std::io::stdout(), "{line}");
+        }
+    };
+    let done = update(nook, &tell);
+    tell(match &done {
+        Ok(Done::UpToDate { version, newest }) => Step::UpToDate {
+            version: *version,
+            newest: *newest,
+        },
+        Ok(Done::Updated {
+            version, daemon, ..
+        }) => Step::Updated {
+            version: *version,
+            active_tasks: daemon.as_ref().ok().copied().flatten().unwrap_or_default(),
+            problem: daemon.as_ref().err().map(|error| format!("{error:#}")),
+        },
+        Err(error) => Step::Failed {
+            why: format!("{error:#}"),
+        },
+    });
+    done.map(drop)
+}
+
+enum Done {
+    UpToDate {
+        version: Version,
+        newest: Version,
+    },
+    Updated {
+        before: Version,
+        version: Version,
+        /// What [`restart_daemon`] has returned.
+        daemon: anyhow::Result<Option<u32>>,
+    },
+}
+
+fn update(nook: &NookDir, tell: &dyn Fn(Step)) -> anyhow::Result<Done> {
     let program = replaceable_program()?;
+    let source = Source::from_environment()?;
+    let _lock = lock(nook)?;
+    // Another update may have been faster, and this process is still the program before.
+    let (before, newest) = (version_of(&program)?, source.newest()?);
+    if newest <= before {
+        return Ok(Done::UpToDate {
+            version: before,
+            newest,
+        });
+    }
     // Its agents need the program that is kept now, see the documentation of the module.
     if let Attempt::OtherVersion {
         active_tasks: active @ 1..,
@@ -70,27 +166,43 @@ fn update(nook: &NookDir) -> anyhow::Result<()> {
              `nook daemon stop`."
         );
     }
-    let source = Source::from_environment()?;
-    let (own, newest) = (Version::own(), source.newest()?);
-    if newest <= own {
-        println!("nook {own} is up to date. The newest release is {newest}.");
-        return Ok(());
-    }
-    println!("Downloading nook {newest} ...");
+    tell(Step::Downloading { version: newest });
     let download = source.download(newest)?;
+    tell(Step::Checking);
+    let download = download.checked()?;
     let new = stage(&download.program(), &program)?;
     let version = version_of(&new)?;
     ensure!(
         version == newest,
         "the release {newest} has the program of nook {version}"
     );
+    tell(Step::Replacing);
     replace(nook, &program, new)?;
-    println!("Updated nook from {own} to {newest}. `nook self rollback` goes back.");
-    restart_daemon(nook, newest)
+    Ok(Done::Updated {
+        before,
+        version,
+        daemon: restart_daemon(nook, version),
+    })
+}
+
+/// With two updates at once, the second would keep the new program in the place of the one before.
+/// The lock is free again when the file is closed.
+fn lock(nook: &NookDir) -> anyhow::Result<File> {
+    let path = nook.update_lock();
+    let lock = || {
+        paths::create(nook)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(false);
+        let file = options.mode(0o600).open(&path)?;
+        file.lock()?;
+        std::io::Result::Ok(file)
+    };
+    lock().with_context(|| format!("could not lock {}", path.display()))
 }
 
 fn rollback(nook: &NookDir) -> anyhow::Result<()> {
     let program = replaceable_program()?;
+    let _lock = lock(nook)?;
     let own = Version::own();
     let kept = nook.replaced_program();
     // After going back, the newer one is kept.
@@ -120,7 +232,8 @@ fn rollback(nook: &NookDir) -> anyhow::Result<()> {
     let staged = stage(&kept, &program)?;
     replace(nook, &program, staged)?;
     println!("Went back from nook {own} to {earlier}.");
-    restart_daemon(nook, earlier)
+    say_when_the_daemon_changes(restart_daemon(nook, earlier)?, earlier);
+    Ok(())
 }
 
 /// How a person can still go back to the version `earlier`, which refused a database with `error`.
@@ -181,27 +294,13 @@ fn replaceable_program() -> anyhow::Result<PathBuf> {
         "nook cannot be updated from a task. A person has to do that."
     );
     let program = own_program()?;
-    ensure!(
-        !is_from_homebrew(&program),
-        "nothing was changed, because Homebrew has installed this nook. Run `brew upgrade nook` \
-         for the newest version."
-    );
+    if let Some(command) = other_command(&program) {
+        bail!(
+            "nothing was changed, because Homebrew has installed this nook. Run `{command}` for \
+             the newest version."
+        );
+    }
     Ok(program)
-}
-
-fn is_in_task() -> bool {
-    std::env::var_os("NOOK_TASK_ID").is_some()
-}
-
-pub fn own_program() -> anyhow::Result<PathBuf> {
-    std::env::current_exe()
-        .and_then(fs::canonicalize)
-        .context("could not find the nook executable")
-}
-
-/// Homebrew links to the program, which is in a directory `Cellar`.
-fn is_from_homebrew(program: &Path) -> bool {
-    program.iter().any(|part| part == "Cellar")
 }
 
 /// Copies `program` into a file next to `place`, so that a rename can put it there. The file
@@ -228,40 +327,15 @@ fn stage(program: &Path, place: &Path) -> anyhow::Result<TempPath> {
 }
 
 fn replace(nook: &NookDir, program: &Path, new: TempPath) -> anyhow::Result<()> {
-    paths::create(nook)?;
     let kept = nook.replaced_program();
     stage(program, &kept)?.persist(kept)?;
     new.persist(program)?;
     Ok(())
 }
 
-fn output_of(program: &Path, args: &[&str]) -> anyhow::Result<Output> {
-    Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .output()
-        .with_context(|| format!("could not run {}", program.display()))
-}
-
-/// The version that `program` says it is. So it also shows whether the program runs here.
-fn version_of(program: &Path) -> anyhow::Result<Version> {
-    let output = output_of(program, &["--version"])?;
-    let said = String::from_utf8_lossy(&output.stdout);
-    // A build for developers adds its commit.
-    let version = said.strip_prefix("nook ").unwrap_or_default();
-    let version = version.split_whitespace().next().unwrap_or_default();
-    version.parse().with_context(|| {
-        format!(
-            "{} does not run as nook ({}): {}",
-            program.display(),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        )
-    })
-}
-
-/// Lets the daemon start again with `version`, which is in place, and says when that is.
-fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<()> {
+/// Lets the daemon start again with `version`, which is in place. Returns how many tasks and leads
+/// it waits for, or `None` if none runs.
+fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<Option<u32>> {
     let planned = || match client::attempt(nook)? {
         // The next command starts one.
         Attempt::NotRunning | Attempt::Stopping => Ok(None),
@@ -275,6 +349,16 @@ fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<()> {
     let planned = planned().context(
         "the daemon goes on with the version before. Run `nook daemon stop` when no task is active",
     )?;
+    if planned.is_some_and(|active| active > 0)
+        && let Ok(LockHolder::Daemon(Some(daemon))) = LockHolder::find(nook)
+    {
+        // Without it, only the line on the screens is missing.
+        let _ = keep_waiting(nook, daemon.as_raw_nonzero().get(), version);
+    }
+    Ok(planned)
+}
+
+fn say_when_the_daemon_changes(planned: Option<u32>, version: Version) {
     match planned {
         None => {}
         Some(0) => println!("The daemon starts again with nook {version}."),
@@ -286,8 +370,4 @@ fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<()> {
              active."
         ),
     }
-    Ok(())
 }
-
-#[cfg(test)]
-mod tests;

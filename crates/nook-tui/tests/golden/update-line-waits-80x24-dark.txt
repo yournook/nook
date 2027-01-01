@@ -1,0 +1,73 @@
+ app  ? Help      nook 0.2.0 waits for active tasks  6 need you  4 of 4 running
+ Needs you 6
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ Working 4
+  ⠋ 22  Show unread messages in the side… Setup                              0s
+  ⠋ 21  Rework the settings page          The agent works                   21m
+  ⠋ 20  Sort the search results by newes… The agent works                    8m
+  ⠋ 19  Replace the hand-written date pa… Gate 2 of 4: lint                  1m
+ Queued 1
+  · 23  Update the changelog for 0.4.0    Waits for a slot                   1m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  Every check passed                 5h
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
+
+
+
+
+
+  space More   enter Open   i Talk…   n New
+--- looks
+mnnnmowoooooommmmmbbbbmbbbbbmbbbbbmbbbmbbbbbbmbbbbbmqjqjjjjqjjjqmgmggmgmgggggggm
+.uuuuu.uuu.e....................................................................
+ovwohholohhhopppoppppoppppppppoppopppopppovvvvvovvvovvvvvvvvovvovvvvvvovvooohhho
+..u.ee..cccccccccc.ccc.ccc.cccccc.cccc.cc.ttttt.tttttt.ttttttt.tttt.tttt.tt.eee.
+..u.ee.k.eee.ccc.ccc.ccccc.cccc.ccc.ccccc.ttt.tttt.ttttttt.ttttttt...........ee.
+..u.ee.k.eee.cccccc.cccccccc.ccccc.cccccc.tttt.ttttt.ttttttt.tttt............ee.
+..s.ee.k.eee.cccccc.ccc.cccccccc.cccc.ccc.rrrrr.rrrr.rrrr.rrr...............eee.
+..s.ee..cccc.ccccc.ccccccc.cc.c.ccccccccc.rrrrrr.rrrr.rrrr.r.................ee.
+.aaaaaaa.e......................................................................
+..a.ee....................................eeeee..............................ee.
+..a.ee....................................eee.eeeee.eeeee...................eee.
+..a.ee....................................eee.eeeee.eeeee....................ee.
+..d.ee....................................eeee.e.ee.ee.eeee..................ee.
+.ffffff.e.......................................................................
+..f.ee....................................eeeee.eee.e.eeee...................ee.
+.iiiii.e........................................................................
+..i.ee....................................eeeee.eeeee.eeeeee.................ee.
+..i.ee....................................eeeee.eeeee.eeeeee.................ee.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+mowwwwwoooooomowwwwwoooooomowooooooomowooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+a blue bold
+b blue on panel
+c bold
+d cyan bold
+e dim
+f dim bold
+g dim on panel
+h dim on surface
+i green bold
+j ink on yellow bold
+k line
+l line on surface
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r red
+s red bold
+t yellow
+u yellow bold
+v yellow on surface
+w yellow on surface bold

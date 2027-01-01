@@ -418,7 +418,10 @@ const KEYS: Page = Page {
             says("<menu>", "Lists what you can do here."),
             says("<help>", "Explains the words and marks."),
             says("<open>", "Opens what is chosen."),
-            says("<usage>", "How much of your plan is used."),
+            says(
+                "<usage> <update_nook>",
+                "Shows your usage, or updates nook.",
+            ),
             says("<back> esc", "Goes one step back."),
             says(
                 "ctrl+c x2",

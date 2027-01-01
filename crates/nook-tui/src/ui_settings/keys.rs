@@ -126,6 +126,7 @@ actions! {
     SwitchList "switch_list" ["b"], LISTS, "hide or show the list of projects";
     Closed "closed" ["v"], &[Board, Screen::Closed], "the closed tasks";
     Usage "usage" ["u"], LISTS, "the usage of your plan";
+    UpdateNook "update_nook" ["V"], LISTS, "update nook, or look for a new version";
     WaitingIssues "waiting_issues" ["A"], &[Board], "the issues that wait for you";
     ReadIssues "read_issues" ["S"], &[Board], "read the issues now";
     Find "find" ["/", "ctrl+f"], SEARCH, "find";

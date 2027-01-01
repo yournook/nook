@@ -808,6 +808,24 @@ fn a_busy_daemon_of_an_older_version_goes_on_and_the_other_machine_is_to_be_upda
     daemon.assert_untouched();
 }
 
+/// The screen of the version before then goes on.
+#[test]
+fn a_new_version_that_does_not_fit_the_other_machine_names_it_before_it_opens_there() {
+    let fixture = Fixture::new();
+    let daemon = OtherDaemon::start(&fixture.there, PROTOCOL_VERSION - 1, 1);
+    let path = format!("{}/bin:/usr/bin:/bin", fixture.here.path().display());
+    let mut nook = fixture.here.command(NOOK);
+    // The screen that asks is there already.
+    fs::create_dir(fixture.here.nook_dir()).expect("the directory should be created");
+    nook.args(["self", "can-open", "--on=there"])
+        .env("PATH", path);
+
+    let said = fail(&nook.output().expect("nook should run"));
+
+    assert!(said.contains("Update nook on there too"), "{said}");
+    daemon.assert_untouched();
+}
+
 #[test]
 fn an_idle_daemon_is_replaced_by_the_newer_nook_beside_it() {
     let fixture = Fixture::new();

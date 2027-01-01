@@ -802,7 +802,9 @@ dependencies = [
  "nook-test-support",
  "nook-words",
  "rustix",
+ "serde",
  "serde_json",
+ "toml",
  "unicode-width",
 ]
 

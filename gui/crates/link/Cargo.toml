@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 nook-app-model.workspace = true
 nook-protocol.workspace = true
+nook-words.workspace = true
 base64 = "0.22"
 getrandom = "0.4"
 if-addrs = "0.16"
@@ -26,7 +27,6 @@ snow = { version = "0.10", default-features = false, features = [
     "use-curve25519",
     "use-getrandom",
 ] }
-thiserror = "2"
 zeroize = "1"
 
 [dev-dependencies]

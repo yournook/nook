@@ -1,5 +1,8 @@
 //! Whose nook it is. Only the app that a person installs may open the one of that person.
 
+use std::fs;
+use std::io;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
 /// The home directory in which `.nook` is.
@@ -21,4 +24,13 @@ pub fn home() -> Result<PathBuf, String> {
 #[must_use]
 pub fn own_files(home: &Path) -> PathBuf {
     home.join("Library/Application Support/nook")
+}
+
+/// Writes one of the [`own_files`], with what the person chose.
+pub(crate) fn keep(file: &Path, chosen: &str) -> io::Result<()> {
+    if let Some(dir) = file.parent() {
+        let mut private = fs::DirBuilder::new();
+        private.recursive(true).mode(0o700).create(dir)?;
+    }
+    fs::write(file, chosen)
 }

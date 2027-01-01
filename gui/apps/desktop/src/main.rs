@@ -1,13 +1,13 @@
 use std::process::ExitCode;
 
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Bounds, MenuItem, Task, TitlebarOptions, WindowBounds,
+    AnyWindowHandle, App, AppContext as _, Bounds, Task, TitlebarOptions, WindowBounds,
     WindowOptions, point, px, size,
 };
-use nook_app::home::home;
+use nook_app::home::{home, own_files};
 use nook_app::nook::Nook;
 use nook_app::shell::Shell;
-use nook_app::{devices, keys, notices, set_up};
+use nook_app::{devices, keys, language, notices, set_up};
 
 fn main() -> ExitCode {
     let home = match home() {
@@ -25,10 +25,9 @@ fn main() -> ExitCode {
     });
     app.run(move |cx| {
         set_up(cx);
+        language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         devices::start(&home, cx);
-        keys::set_menus(cx);
-        cx.set_dock_menu(vec![MenuItem::action("New Task", keys::NewTask)]);
         cx.on_action(|_: &keys::Quit, cx| cx.quit());
         cx.on_action(|_: &keys::Hide, cx| cx.hide());
         cx.on_action(|_: &keys::HideOthers, cx| cx.hide_other_apps());

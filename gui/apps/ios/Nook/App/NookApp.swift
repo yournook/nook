@@ -2,7 +2,13 @@ import SwiftUI
 
 @main
 struct NookApp: App {
-    @State private var home = Home()
+    @State private var home: Home
+
+    init() {
+        // Before the first text is asked for.
+        _ = Words.shared
+        _home = State(initialValue: Home())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -37,7 +43,7 @@ struct RootView: View {
         .onOpenURL { home.receive($0.absoluteString) }
         .sheet(item: $home.pending) { InviteView(pending: $0) }
         .alert(
-            "That did not work",
+            say("That did not work"),
             isPresented: Binding(get: { home.problem != nil }, set: { if !$0 { home.problem = nil } })
         ) {
             Button("OK") {}
@@ -45,6 +51,7 @@ struct RootView: View {
             Text(home.problem ?? "")
         }
         .onChange(of: appearance, initial: true) { appearance.apply() }
+        .onChange(of: Words.shared.language) { home.open?.sayAnew() }
         .onChange(of: phase) { _, phase in
             if phase == .active { home.openChosen() }
             switch phase {

@@ -2,6 +2,7 @@ use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_protocol::pattern::PathPattern;
 use nook_app_model::nook_protocol::queue::Priority;
 use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
@@ -88,7 +89,8 @@ impl Computer {
 
     /// If the answer got lost the last time, it first looks whether the task is there. It blocks.
     pub fn start_task(&self, new: &TaskToStart) -> Result<Started, Problem> {
-        let prompt = { new.prompt() }.ok_or_else(|| Problem::new("Say what the agent should do."));
+        let prompt =
+            { new.prompt() }.ok_or_else(|| Problem::new(say!("Say what the agent should do.")));
         let prompt = prompt?;
         let _on_its_way = self.sending.begin(None)?;
         let project = self.project(&new.project)?;
@@ -96,7 +98,7 @@ impl Computer {
         let scope: Result<Vec<PathPattern>, _> = scope.collect();
         let scope = scope.map_err(|error| {
             let said = sentence(&one_line(&error.to_string()));
-            Problem::new(format!("{said}. Change it under Files."))
+            Problem::new(say!("{said}. Change it under Files.", said))
         })?;
 
         // Its text is recorded as it is now.

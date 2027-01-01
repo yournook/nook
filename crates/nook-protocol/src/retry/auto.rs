@@ -3,6 +3,7 @@
 
 use std::time::SystemTime;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::config::OnFail;
@@ -197,9 +198,17 @@ impl Stop {
 impl AutoRetryReport {
     #[must_use]
     pub fn describe(&self) -> String {
-        let of = format!("{} of {}", self.had, self.had.saturating_add(self.left));
+        let (count, total) = (self.had, self.had.saturating_add(self.left));
+        let of = say!("{count} of {total}", count, total);
         match &self.same_gate {
-            Some(gate) => format!("{of}, no more because {gate:?} failed twice in a row"),
+            Some(gate) => {
+                let gate = format!("{gate:?}");
+                say!(
+                    "{of}, no more because {gate} failed twice in a row",
+                    of,
+                    gate
+                )
+            }
             None => of,
         }
     }

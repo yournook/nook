@@ -3,14 +3,15 @@
 use std::time::SystemTime;
 
 pub use nook_client::clock::{Now, TimeZone};
-use nook_client::text::{WAITS_FOR_YOU, age, next_start, quiet};
+use nook_client::text::{age, next_start, quiet, waits_for_you};
 use nook_protocol::dependency::describe_stuck;
 use nook_protocol::hold::without_lack;
 use nook_protocol::judgment::first_cause;
 use nook_protocol::note::NOTE_LEFT;
-use nook_protocol::pull_request::{PullRequestStatus, Readiness, YOU_DECIDE};
+use nook_protocol::pull_request::{PullRequestStatus, Readiness, you_decide};
 use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskId, TaskState};
+use nook_words::{said_by_daemon, say};
 
 use crate::clean::{one_line, sentence};
 
@@ -159,22 +160,25 @@ pub fn stages(task: &Task) -> [Stage; 4] {
         },
     };
     let pull_request = match task.pull_request_readiness() {
-        Readiness::Merged => stage("PR", Mark::Good),
-        Readiness::NeedsYou(_) => stage("PR", Mark::Asks),
-        Readiness::Open(open) if open.waits() => stage("PR", Mark::Goes),
-        Readiness::Open(open) if open.can_be_merged() => stage("PR", Mark::Good),
+        Readiness::Merged => stage(say!("PR"), Mark::Good),
+        Readiness::NeedsYou(_) => stage(say!("PR"), Mark::Asks),
+        Readiness::Open(open) if open.waits() => stage(say!("PR"), Mark::Goes),
+        Readiness::Open(open) if open.can_be_merged() => stage(say!("PR"), Mark::Good),
         // A rule of GitHub or a commit that nook did not push stops the merge.
         Readiness::Open(_) => Stage {
             tone: Tone::Waits,
-            ..stage("PR", Mark::Open)
+            ..stage(say!("PR"), Mark::Open)
         },
-        Readiness::NotPushed => stage("PR", Mark::Open),
+        Readiness::NotPushed => stage(say!("PR"), Mark::Open),
     };
     let progress = task.progress();
     [
-        stage("Agent", progress.agent.into()),
-        stage("Gates", progress.gates.into()),
-        stage("You", progress.person.into()),
+        stage(say!("Agent"), progress.agent.into()),
+        stage(say!("Gates"), progress.gates.into()),
+        stage(
+            say!("You", as "the step of the person"),
+            progress.person.into(),
+        ),
         pull_request,
     ]
 }
@@ -189,8 +193,6 @@ pub fn reason(task: &Task, now: Now<'_>, names_pull_request: bool) -> String {
     with_capital(task, &one_line(&said))
 }
 
-const NOTE: &str = "note: ";
-
 /// The name of a gate stays as it is, and so does what the person wrote.
 pub(crate) fn with_capital(task: &Task, said: &str) -> String {
     let is_from_person = match task.state {
@@ -204,10 +206,11 @@ pub(crate) fn with_capital(task: &Task, said: &str) -> String {
     if gate.into_iter().chain(own).any(stays) {
         return said.to_owned();
     }
-    match said.strip_prefix(NOTE) {
-        Some(note) => format!("Note: {note}"),
-        None => sentence(said),
+    // The note of the agent stays as it is too.
+    if task.note.is_some() && task.state == TaskState::NeedsReview {
+        return said.to_owned();
     }
+    sentence(said)
 }
 
 fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> String {
@@ -216,32 +219,43 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
         None => text,
     };
     if task.is_left_in_the_queue() {
-        return YOU_DECIDE.to_owned();
+        return you_decide().to_owned();
     }
     match task.state {
-        TaskState::Preparing => "setup".to_owned(),
-        TaskState::Running if task.waits_for_user() => WAITS_FOR_YOU.to_owned(),
-        TaskState::Running if task.interactive => with_quiet("talking with you".to_owned()),
+        TaskState::Preparing => say!("setup").to_owned(),
+        TaskState::Running if task.waits_for_user() => waits_for_you().to_owned(),
+        TaskState::Running if task.interactive => with_quiet(say!("talking with you").to_owned()),
         TaskState::Running => with_quiet(task.solves_conflict_with().map_or_else(
-            || "the agent works".to_owned(),
-            |it| format!("the agent solves the conflict with {}", it.whose()),
+            || say!("the agent works").to_owned(),
+            |it| {
+                say!(
+                    "the agent solves the conflict with {tasks}",
+                    tasks = it.whose()
+                )
+            },
         )),
         TaskState::Verifying => match (&task.waiting_check, &task.running_check) {
             (Some(waiting), _) => waiting.to_string(),
-            (None, Some(gate)) => with_quiet(format!(
-                "gate {} of {}: {}",
-                gate.number, gate.total, gate.name
+            (None, Some(gate)) => with_quiet(say!(
+                "gate {number} of {total}: {gate}",
+                number = gate.number,
+                total = gate.total,
+                gate = gate.name
             )),
-            (None, None) => "verifying".to_owned(),
+            (None, None) => TaskState::Verifying.words().to_owned(),
         },
         TaskState::NeedsReview => first_and_others(task),
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error => {
             let parts = [
-                task.note.as_ref().map(|_| "note".to_owned()),
+                task.note.as_ref().map(|_| say!("note").to_owned()),
                 task.start_failed.as_ref().map(ToString::to_string),
                 task.no_resume().map(|why| why.to_string()),
-                Some(task.reason.clone()),
+                Some(match task.rejection() {
+                    // Otherwise, it was rejected before its conversation was lost.
+                    Some(written) if written == task.reason => written.to_owned(),
+                    _ => of_daemon(&task.reason),
+                }),
                 task.next_start().map(|next| next_start(next, now)),
             ];
             parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
@@ -254,12 +268,16 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
         TaskState::Queued => {
             let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
             { same_files.map(|hold| hold.to_string()) }
-                .or_else(|| Some(task.no_room.as_ref()?.reason.clone()))
-                .unwrap_or_else(|| without_lack(&task.reason))
+                .or_else(|| Some(of_daemon(&task.no_room.as_ref()?.reason)))
+                .unwrap_or_else(|| of_daemon(&without_lack(&task.reason)))
         }
-        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => task.reason.clone(),
+        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => of_daemon(&task.reason),
         TaskState::Passed => reason_of_passed(task, now.at, names_pull_request),
     }
+}
+
+fn of_daemon(said: &str) -> String {
+    said_by_daemon(said).into_owned()
 }
 
 /// How many others there are is said as ` +2`. A note goes before the first cause, wherever it is
@@ -267,11 +285,11 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
 fn first_and_others(task: &Task) -> String {
     let (first, mut others) = first_cause(&task.reason);
     let text = match &task.note {
-        None => first.to_owned(),
-        Some(note) if first.starts_with(NOTE_LEFT) => format!("{NOTE}{note}"),
+        None => of_daemon(first),
+        Some(note) if first.starts_with(NOTE_LEFT) => say!("Note: {note}", note),
         Some(note) => {
             others -= usize::from(others > 0 && task.reason.contains(NOTE_LEFT));
-            format!("{NOTE}{note} · {first}")
+            format!("{} · {}", say!("Note: {note}", note), of_daemon(first))
         }
     };
     if others > 0 {
@@ -287,14 +305,14 @@ fn reason_of_passed(task: &Task, now: SystemTime, names_pull_request: bool) -> S
     }
     let Some(open) = &task.pull_request else {
         return match &task.push_failed {
-            Some(failed) => format!("no PR: {}", failed.told()),
-            None => task.reason.clone(),
+            Some(failed) => say!("no PR: {why}", why = failed.told()),
+            None => of_daemon(&task.reason),
         };
     };
     let name = if names_pull_request {
-        format!("PR #{}", open.number)
+        say!("PR #{number}", number = open.number)
     } else {
-        "PR".to_owned()
+        say!("PR").to_owned()
     };
     let changed_nothing = task.previous_state == Some(TaskState::Running) && !task.interactive;
     let text = match task.pull_request_readiness() {
@@ -302,29 +320,39 @@ fn reason_of_passed(task: &Task, now: SystemTime, names_pull_request: bool) -> S
             let problem = problems
                 .first()
                 .map_or_else(String::new, ToString::to_string);
-            let before = if changed_nothing {
-                "the agent changed nothing, "
+            if changed_nothing {
+                say!("the agent changed nothing, {name} {problem}", name, problem)
             } else {
-                ""
-            };
-            format!("{before}{name} {problem}")
+                say!("{name} {state}", as "of a pull request", name, state = problem)
+            }
         }
-        Readiness::Open(how) => format!("{name} {how}"),
+        Readiness::Open(how) => {
+            say!("{name} {state}", as "of a pull request", name, state = how)
+        }
         Readiness::NotPushed | Readiness::Merged => {
             let status = task.pull_request_status.as_ref();
-            let why = match &task.push_failed {
-                Some(failed) => format!(": {}", failed.told()),
-                None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
-                    " and is in the merge queue".to_owned()
+            match &task.push_failed {
+                Some(failed) => {
+                    let why = failed.told();
+                    say!("{name} lacks the last commit: {why}", name, why)
                 }
-                None => String::new(),
-            };
-            format!("{name} lacks the last commit{why}")
+                None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
+                    say!(
+                        "{name} lacks the last commit and is in the merge queue",
+                        name
+                    )
+                }
+                None => say!("{name} lacks the last commit", name),
+            }
         }
     };
     // GitHub cannot be asked now.
     match &task.pull_request_unreachable {
-        Some(since) => format!("{text}, as of {} ago", age(since.last_answer, now)),
+        Some(since) => say!(
+            "{text}, as of {time} ago",
+            text,
+            time = age(since.last_answer, now)
+        ),
         None => text,
     }
 }

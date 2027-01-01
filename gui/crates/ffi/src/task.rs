@@ -9,6 +9,7 @@ use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{self, Evidence, Lead, Reading, Review};
 use nook_app_model::status::Status;
+use nook_words::say;
 
 use crate::Problem;
 use crate::act::{Action, StepView};
@@ -209,7 +210,7 @@ impl TaskScreen {
         let rejects = task.allows(nook_app_model::nook_protocol::cause::ActionKind::Reject);
         let mut view = TaskView {
             card,
-            place: at.map(|at| format!("{} of {}", at + 1, waiting.len())),
+            place: at.map(|at| say!("{seen} of {count}", seen = at + 1, count = waiting.len())),
             next_waiting: next.map(|key| TaskPlace {
                 project: key.project.to_string(),
                 number: key.task.get(),
@@ -294,7 +295,7 @@ impl TaskScreen {
     /// What shows the reason in the `edition`. It fails if the task goes on meanwhile, because the
     /// answer can be from after that. It blocks.
     pub fn evidence(&self, edition: u64, reason: u32, at: u32) -> Result<Shown, Problem> {
-        let gone = || Problem::new("The task has gone on since. It is read again.");
+        let gone = || Problem::new(say!("The task has gone on since. It is read again."));
         let review = self.review_of(edition).ok_or_else(gone)?;
         let shown = self.evidence_of(&review, reason, at)?;
         self.review_of(edition).map(|_| shown).ok_or_else(gone)
@@ -357,16 +358,16 @@ impl TaskScreen {
         text: &str,
     ) -> Result<(), Problem> {
         if self.attempt().as_ref() != Some(attempt) {
-            return Err(Problem::new(
+            return Err(Problem::new(say!(
                 "The task has gone on since, so this line can be another one now. Copy your note, \
-                 and open the file again.",
-            ));
+                 and open the file again."
+            )));
         }
         let mut kept = self.computer.kept();
         let mut notes = kept.notes(&self.key, attempt.run);
         notes.write(path, (side.into(), line), text);
         let set = kept.set_notes(&self.key, attempt.run, notes);
-        set.map_err(|error| Problem::new(format!("The note could not be kept: {error}.")))?;
+        set.map_err(|error| Problem::new(say!("The note could not be kept: {error}.", error)))?;
         kept.sent_text(&self.about_note(attempt.run, path, side, line), text);
         Ok(())
     }
@@ -428,7 +429,7 @@ impl TaskScreen {
     fn evidence_of(&self, review: &Review, reason: u32, at: u32) -> Result<Shown, Problem> {
         let reason = review.reasons.get(reason as usize);
         let evidence = reason.and_then(|reason| reason.evidence.get(at as usize));
-        let evidence = evidence.ok_or_else(|| Problem::new("This is not there anymore."))?;
+        let evidence = evidence.ok_or_else(|| Problem::new(say!("This is not there anymore.")))?;
         let machine = &self.computer.machine;
         Ok(match evidence {
             Evidence::File { path, line } => shown::changes(&machine.file(&self.key, path)?, *line),
@@ -507,11 +508,11 @@ fn then(here: &[StepView], all: &[Step], left: usize) -> Option<ThenView> {
     let Some(first) = here.iter().find(|step| step.goes_on) else {
         let talks = |step: &Step| step.goes_on && step.by == Some(Do::Talk);
         let talks = all.iter().any(talks);
-        return talks.then(|| says("Answer it on the computer".to_owned()));
+        return talks.then(|| says(say!("Answer it on the computer").to_owned()));
     };
     if left > 0 && first.action == Some(Action::Approve) {
         return Some(ThenView {
-            text: format!("{left} not looked at yet"),
+            text: say!("{left} not looked at yet", left),
             is_early: true,
         });
     }

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::{iter, mem};
 
+use nook_words::{Language, and, say, with_language};
 use serde::{Deserialize, Serialize};
 
 use crate::pull_request::{PullRequestState, lacks_commit};
@@ -41,14 +42,14 @@ impl Earlier {
     #[must_use]
     pub fn change(&self) -> String {
         let short = |commit: &Option<String>| match commit {
-            Some(commit) => format!("commit {}", commit.get(..8).unwrap_or(commit)),
-            None => "no changes".to_owned(),
+            Some(commit) => say!("commit {hash}", hash = commit.get(..8).unwrap_or(commit)),
+            None => say!("no changes").to_owned(),
         };
-        format!(
-            "task {} has {} now, and this one has its {}",
-            self.task,
-            short(&self.now),
-            short(&self.had)
+        say!(
+            "task {id} has {now} now, and this one has its {had}",
+            id = self.task,
+            now = short(&self.now),
+            had = short(&self.had)
         )
     }
 }
@@ -132,12 +133,16 @@ impl Task {
         let waits_for: Vec<_> = { self.earlier.iter() }
             .filter(|earlier| !earlier.is_merged() && earlier.now.is_some())
             .map(|earlier| match earlier.closed {
-                Some(state) => format!("task {} ({state})", earlier.task),
-                None => format!("task {}", earlier.task),
+                Some(state) => format!(
+                    "{} ({})",
+                    say!("task {id}", id = earlier.task),
+                    state.words()
+                ),
+                None => say!("task {id}", id = earlier.task),
             })
             .collect();
         (!waits_for.is_empty())
-            .then(|| format!("it waits for the merge of {}", waits_for.join(" and ")))
+            .then(|| say!("it waits for the merge of {tasks}", tasks = and(waits_for)))
     }
 
     /// This is `None` if the reason of the state says it already, because the last run found it.
@@ -145,9 +150,12 @@ impl Task {
     pub fn about_earlier(&self) -> Option<String> {
         let is_open = self.state.is_finished() && !self.state.is_closed();
         let matters = self.is_behind() || self.base_conflict().is_some() || lacks_commit(self);
-        { self.too_early() }
-            .filter(|_| is_open && matters)
-            .filter(|about| !self.reason.contains(about))
+        if !is_open || !matters {
+            return None;
+        }
+        // The reason is from the daemon, so it is in English.
+        let in_reason = with_language(Language::English, || self.too_early())?;
+        { self.too_early() }.filter(|_| !self.reason.contains(&in_reason))
     }
 
     #[must_use]

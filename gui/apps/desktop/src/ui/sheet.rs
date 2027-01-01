@@ -4,6 +4,7 @@ use gpui::{
     App, BoxShadow, Div, FontWeight, Hsla, IntoElement, SharedString, Stateful, div, hsla, point,
     prelude::*, px,
 };
+use nook_words::say;
 
 use super::button::Button;
 use super::fonts;
@@ -56,7 +57,7 @@ pub fn cross(cx: &App) -> Stateful<Div> {
     div()
         .id("close")
         .role(gpui::Role::Button)
-        .aria_label("Close")
+        .aria_label(say!("Close"))
         .flex()
         .flex_none()
         .items_center()

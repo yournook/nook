@@ -15,6 +15,7 @@ use nook_app_model::nook_protocol::project::protocol::{AddedProject, HowAdded, P
 use nook_app_model::nook_protocol::protocol::{Request, Response};
 use nook_app_model::nook_protocol::stop::Stop;
 use nook_app_model::{Failure, Machine, ProjectKey, Scope};
+use nook_words::{said_by_daemon, say};
 
 use super::decide::cancel;
 use super::issues;
@@ -30,13 +31,20 @@ use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{mono, strong, words};
 
-const NOT_ADDED: &str = "The project is not added.";
+fn not_added() -> &'static str {
+    say!("The project is not added.")
+}
 
 /// The sentence over the board while nothing of the project starts.
 #[must_use]
 pub fn stopped(project: &str, stop: &Stop, now: Now<'_>) -> String {
     let why = sentence(&one_line(&stop.to_string()));
-    format!("{project}: {why}, {} ago.", age(stop.at, now.at))
+    say!(
+        "{project}: {why}, {age} ago.",
+        project,
+        why,
+        age = age(stop.at, now.at)
+    )
 }
 
 /// The menu of a project in the sidebar.
@@ -48,31 +56,43 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
     let (show, of_issues, to_change) = (key.clone(), key.clone(), key.clone());
     let change = if project.stop().is_some() {
         Item::new(
-            "Start",
-            "Lets agents and gates start again",
+            say!("Start"),
+            say!("Lets agents and gates start again"),
             move |window, cx| {
                 let key = to_change.clone();
                 shell::with(window, cx, move |_, window, cx| start(key, window, cx));
             },
         )
     } else {
-        Item::new("Stop", "No agent and no gate starts", move |window, cx| {
-            let key = to_change.clone();
-            let view = cx.new(|cx| StopProject::new(key, window, cx));
-            let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
-            shell::open_to_write(view, has_text, window, cx);
-        })
+        Item::new(
+            say!("Stop"),
+            say!("No agent and no gate starts"),
+            move |window, cx| {
+                let key = to_change.clone();
+                let view = cx.new(|cx| StopProject::new(key, window, cx));
+                let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
+                shell::open_to_write(view, has_text, window, cx);
+            },
+        )
     };
     let items = vec![
-        Item::new("Show", "The board of this project", move |window, cx| {
-            let scope = Scope::Project(show.project.clone());
-            shell::with(window, cx, move |shell, window, cx| {
-                shell.go_to(scope, window, cx);
-            });
-        }),
-        Item::new("Issues", "The open ones on GitHub", move |window, cx| {
-            issues::open(of_issues.clone(), window, cx);
-        }),
+        Item::new(
+            say!("Show"),
+            say!("The board of this project"),
+            move |window, cx| {
+                let scope = Scope::Project(show.project.clone());
+                shell::with(window, cx, move |shell, window, cx| {
+                    shell.go_to(scope, window, cx);
+                });
+            },
+        ),
+        Item::new(
+            say!("Issues"),
+            say!("The open ones on GitHub"),
+            move |window, cx| {
+                issues::open(of_issues.clone(), window, cx);
+            },
+        ),
         change,
     ];
     let menu = cx.new(|cx| Menu::at(place, project.label.clone(), items, cx));
@@ -85,8 +105,8 @@ pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
         move |machine| machine.start_project(&key),
         |_, answer, window, cx| {
             let told = match answer {
-                Ok(()) => Told::done("The project goes on."),
-                Err(failure) => Told::failed("The project does not go on.", &failure),
+                Ok(()) => Told::done(say!("The project goes on.")),
+                Err(failure) => Told::failed(say!("The project does not go on."), &failure),
             };
             told.tell(window, cx);
         },
@@ -109,7 +129,7 @@ impl Sends for StopProject {
 
 impl StopProject {
     fn new(key: ProjectKey, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let why = cx.new(|cx| Field::new("", cx));
+        let why = cx.new(|cx| Field::new(|| "", cx));
         cx.subscribe_in(&why, window, |view, _, event, window, cx| {
             if matches!(event, FieldEvent::Submitted) && view.sending.takes_enter(cx) {
                 view.stop(window, cx);
@@ -126,9 +146,9 @@ impl StopProject {
     fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (key, why) = (self.key.clone(), self.why.read(cx).text().to_owned());
         self.send(
-            "The project is not stopped.",
+            say!("The project is not stopped."),
             move |machine| machine.stop_project(&key, &why),
-            |_| Told::done("The project is stopped. What runs now goes on."),
+            |_| Told::done(say!("The project is stopped. What runs now goes on.")),
             |dialog, _, window, cx| close_view(dialog, window, cx),
             window,
             cx,
@@ -148,14 +168,15 @@ impl Render for StopProject {
         let theme = cx.theme().clone();
         let name = { Nook::read(cx).snapshot().project(&self.key.project) }
             .map_or_else(String::new, |project| project.label.clone());
-        let about = "No agent and no gate starts until you start the project again. What runs now \
-                     goes on.";
-        let mut dialog = Dialog::new(format!("Stop {name}?"))
+        let about = say!(
+            "No agent and no gate starts until you start the project again. What runs now goes on."
+        );
+        let mut dialog = Dialog::new(say!("Stop {name}?", name))
             .child(words(about, 14., theme.body))
-            .child(label("Why, if you want to keep it", cx))
+            .child(label(say!("Why, if you want to keep it"), cx))
             .child(well(self.why.clone(), cx));
         dialog.problem.clone_from(&self.sending.problem);
-        let stop = button("stop", "Stop")
+        let stop = button("stop", say!("Stop"))
             .main(true)
             .disabled(self.sending.is_sent());
         let stop = stop.on_click(cx.listener(|view, _, window, cx| view.stop(window, cx)));
@@ -171,7 +192,7 @@ pub fn add(window: &mut Window, cx: &mut App) {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Add".into()),
+            prompt: Some(say!("Add").into()),
         });
         cx.spawn_in(window, async move |shell, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -199,8 +220,9 @@ fn propose(dir: PathBuf, window: &Window, cx: &Context<Shell>) {
         },
         move |shell, answer, window, cx| match answer {
             Ok(Some(_)) if !shell.is_board_in_front() => {
-                let why = "You went on to something else. Close it, and add the project again.";
-                Told::wrong(NOT_ADDED, why).tell(Some(window), cx);
+                let why =
+                    say!("You went on to something else. Close it, and add the project again.");
+                Told::wrong(not_added(), why).tell(Some(window), cx);
             }
             Ok(Some(file)) => {
                 let view = cx.new(|cx| NewProject::new(dir, file, cx));
@@ -211,7 +233,7 @@ fn propose(dir: PathBuf, window: &Window, cx: &Context<Shell>) {
                 |_, answer, mut window, cx| {
                     let told = match &answer {
                         Ok(added) => arrived(added),
-                        Err(failure) => Told::failed(NOT_ADDED, failure),
+                        Err(failure) => Told::failed(not_added(), failure),
                     };
                     told.tell(window.as_deref_mut(), cx);
                     if let (Ok(added), Some(window)) = (answer, window) {
@@ -251,17 +273,17 @@ fn show(added: AddedProject, shell: &mut Shell, window: &mut Window, cx: &mut Co
 fn arrived(added: &AddedProject) -> Told {
     let name = &added.project;
     let how = match added.how {
-        HowAdded::New => format!("Added {name}."),
-        HowAdded::Again => format!("Added {name} again, with its tasks."),
-        HowAdded::Already => format!("{name} is here already."),
+        HowAdded::New => say!("Added {name}.", name),
+        HowAdded::Again => say!("Added {name} again, with its tasks.", name),
+        HowAdded::Already => say!("{name} is here already.", name),
     };
     match &added.nook_toml {
         Ok(NookToml::Created(path)) => {
             let path = one_line(&path.display().to_string());
-            Told::done(format!("{how} Review {path} and commit it."))
+            Told::done(say!("{how} Review {path} and commit it.", how, path))
         }
         Ok(_) => Told::done(how),
-        Err(why) => Told::wrong(how, format!("But its nook.toml was not written: {why}.")),
+        Err(why) => Told::wrong(how, say!("But its nook.toml was not written: {why}.", why)),
     }
 }
 
@@ -293,7 +315,7 @@ impl NewProject {
         let dir = self.dir.clone();
         let draft = with_file.then(|| self.file.draft.clone());
         self.send(
-            NOT_ADDED,
+            not_added(),
             move |machine| add_project(machine, dir, draft),
             arrived,
             |dialog, added, window, cx| {
@@ -334,11 +356,13 @@ impl Render for NewProject {
         } else {
             theme.card
         };
-        let mut dialog = Dialog::new("Add a project")
+        let mut dialog = Dialog::new(say!("Add a project"))
             .child(strong(one_line(&self.dir.display().to_string()), 14., theme.ink).truncate())
             .child(words(
-                "nook would write this file, which says what agents and gates do there. Nothing \
-                 is committed.",
+                say!(
+                    "nook would write this file, which says what agents and gates do there. \
+                     Nothing is committed."
+                ),
                 14.,
                 theme.body,
             ))
@@ -357,18 +381,21 @@ impl Render for NewProject {
                 self.file
                     .draft
                     .copies()
-                    .map(|copies| words(copies, 13., theme.body)),
+                    .map(|copies| words(said_by_daemon(&copies).into_owned(), 13., theme.body)),
             )
-            .children((!self.file.draft.has_gate).then(|| words(NO_GATE, 13., theme.body)));
+            .children(
+                (!self.file.draft.has_gate)
+                    .then(|| words(said_by_daemon(NO_GATE).into_owned(), 13., theme.body)),
+            );
         dialog.width = 680.;
         dialog.problem.clone_from(&self.sending.problem);
-        let without = button("without", "Add without it")
+        let without = button("without", say!("Add without it"))
             .quiet()
             .disabled(self.sending.is_sent());
         let without =
             without.on_click(cx.listener(|view, _, window, cx| view.add(false, window, cx)));
         dialog.left = Some(without.into_any_element());
-        let add = button("add", "Write it and add")
+        let add = button("add", say!("Write it and add"))
             .main(true)
             .disabled(self.sending.is_sent());
         let add = add.on_click(cx.listener(|view, _, window, cx| view.add(true, window, cx)));

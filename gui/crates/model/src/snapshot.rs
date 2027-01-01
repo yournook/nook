@@ -14,6 +14,7 @@ use nook_protocol::stop::Stop;
 use nook_protocol::subscription::{LiveTasks, Slots};
 use nook_protocol::task::{Task, TaskId};
 use nook_protocol::usage::Usage;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::clean::one_line;
@@ -24,7 +25,7 @@ use crate::clean::one_line;
 pub struct MachineId(pub String);
 
 impl MachineId {
-    /// The one that the app runs on.
+    /// The one that the app runs on. This is no text for a person, and the same in each language.
     #[must_use]
     pub fn this_computer() -> Self {
         Self("this computer".to_owned())
@@ -114,10 +115,10 @@ impl Link {
     pub fn says(&self) -> Option<String> {
         Some(match self {
             Self::Connecting | Self::Online => return None,
-            Self::Offline { why } => format!("No connection, trying again: {why}."),
-            Self::NotRunning => "The nook daemon does not run.".to_owned(),
+            Self::Offline { why } => say!("No connection, trying again: {why}.", why),
+            Self::NotRunning => say!("The nook daemon does not run.").to_owned(),
             Self::OtherVersion { says } => says.clone(),
-            Self::Refused { why } => format!("No connection: {why}."),
+            Self::Refused { why } => say!("No connection: {why}.", why),
         })
     }
 }
@@ -232,8 +233,8 @@ impl Snapshot {
             Scope::All => None,
         };
         of.map_or_else(
-            || "Closed tasks".to_owned(),
-            |name| format!("Closed tasks of {name}"),
+            || say!("Closed tasks").to_owned(),
+            |name| say!("Closed tasks of {name}", name),
         )
     }
 

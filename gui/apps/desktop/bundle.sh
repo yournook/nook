@@ -32,7 +32,7 @@ trap 'rm -rf "$made"' EXIT
 contents=$made/nook.app/Contents
 mkdir -p "$contents/MacOS" "$contents/Resources/Fonts"
 cp "$gui/target/release/nook-app" "$contents/MacOS/nook"
-cp "$here/assets/bundle/nook.icns" "$contents/Resources/"
+cp -R "$here/assets/bundle/nook.icns" "$here"/assets/bundle/*.lproj "$contents/Resources/"
 # The other fonts are in the program, and their licenses are here.
 cp "$here"/assets/fonts/LINESeedJP-*.ttf "$here"/assets/fonts/*.txt "$contents/Resources/Fonts/"
 cp "$plist" "$contents/Info.plist"

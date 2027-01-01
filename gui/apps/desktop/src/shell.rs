@@ -14,6 +14,7 @@ use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::{LeadKey, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+use nook_words::say;
 
 use crate::appearance;
 use crate::keys;
@@ -41,7 +42,9 @@ const FRONT: &str = "Front";
 /// What closes a dialog that waits for an answer: esc, or a click.
 const CLOSING: u64 = 1;
 
-const STAYS: &str = "This stays open, because you wrote something here. Press esc to close it.";
+fn stays() -> &'static str {
+    say!("This stays open, because you wrote something here. Press esc to close it.")
+}
 
 struct Layer {
     view: AnyView,
@@ -241,7 +244,7 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let nook = Nook::of(cx);
-        let find = cx.new(|cx| Field::new("Find a task", cx));
+        let find = cx.new(|cx| Field::new(|| say!("Find a task"), cx));
         let subscriptions = vec![
             cx.subscribe_in(&find, window, |shell, _, event, window, cx| match event {
                 FieldEvent::Changed => shell.choose_found(cx),
@@ -561,7 +564,7 @@ impl Shell {
     fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let top = self.layers.last().and_then(|layer| layer.has_text.as_ref());
         if top.is_some_and(|has_text| has_text(cx)) {
-            self.say(STAYS.into(), false, cx);
+            self.say(stays().into(), false, cx);
         } else {
             self.close_top(window, cx);
         }
@@ -745,7 +748,7 @@ pub fn name_of(scope: &Scope, snapshot: &Snapshot) -> String {
             .map_or_else(|| name.to_string(), |project| project.label.clone())
     };
     match scope {
-        Scope::All => "Needs you".to_owned(),
+        Scope::All => say!("Needs you").to_owned(),
         Scope::Project(name) => project(name),
         Scope::Group(id) => {
             let group = snapshot.groups.iter().find(|group| group.id == *id);

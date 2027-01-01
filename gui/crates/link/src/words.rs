@@ -17,26 +17,13 @@ pub(crate) enum FromDevice {
 pub(crate) enum FromComputer {
     Opened {
         name: String,
-        rights: Rights,
         /// Where the computer can be reached now.
         hosts: Vec<String>,
     },
     Paired {
         name: String,
-        rights: Rights,
     },
     Refused(Why),
-}
-
-/// An app from before every device could do everything reads this word, and hides what it does not
-/// allow. It goes with #718, when both sides are installed anew.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Rights {
-    Everything,
-    /// Such an app on the computer says it, and still refuses the rest.
-    #[serde(other)]
-    Less,
 }
 
 #[derive(Serialize, Deserialize)]

@@ -10,6 +10,7 @@
 
 use std::time::SystemTime;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 pub use self::action::{Action, ActionKind};
@@ -107,42 +108,48 @@ impl CauseKind {
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {
-            Self::StuckBehind => "a task that it waits for was dropped or cleaned",
-            Self::StartConflict => "the changes that it starts with conflict",
-            Self::NotPlanned => "an issue that blocks its issue was closed as not planned",
-            Self::Answer => "the agent waits for your answer",
-            Self::Review => "the changes need your decision",
-            Self::NoteLeft => "the agent left you a note",
-            Self::NothingChanged => "the agent changed nothing",
-            Self::ResultChanged => "a gate had another result on the same commit before",
-            Self::Rejected => "a person rejected the changes",
-            Self::ConversationGone => "the agent could not go on in its conversation",
-            Self::GateFailed => "a gate did not pass",
-            Self::GateTimedOut => "a gate ran out of time",
-            Self::LimitReached => "the agent reached a limit of its plan",
-            Self::PreparationFailed => "the worktree could not be prepared",
-            Self::AgentFailed => "the run failed before its gates",
-            Self::AgentTimedOut => "the agent ran out of time",
-            Self::StoppedByPerson => "a person stopped it",
-            Self::DaemonStopped => "the daemon stopped while the task ran",
-            Self::GitSettingsChanged => "a Git setting or a branch changed while the task ran",
-            Self::CommitFailed => "the changes could not be committed",
-            Self::GateNotRun => "the gates came to no result",
-            Self::Unknown => "nook does not know for sure what stopped it",
-            Self::StartFailed => "nook could not start it again by itself",
-            Self::EarlierChanged => "an earlier task has other changes now",
-            Self::UpdateConflict => "the last changes of an earlier task conflict with its own",
-            Self::UpdateFailed => "the last changes of an earlier task could not be brought in",
-            Self::PullRequestClosed => "the pull request was closed without a merge",
-            Self::PullRequestMerged => "the pull request was merged, but the task is open",
-            Self::NotClosed => {
-                "the pull request was merged, but nook cannot close the task and tries again"
+            Self::StuckBehind => say!("a task that it waits for was dropped or cleaned"),
+            Self::StartConflict => say!("the changes that it starts with conflict"),
+            Self::NotPlanned => say!("an issue that blocks its issue was closed as not planned"),
+            Self::Answer => say!("the agent waits for your answer"),
+            Self::Review => say!("the changes need your decision"),
+            Self::NoteLeft => say!("the agent left you a note"),
+            Self::NothingChanged => say!("the agent changed nothing"),
+            Self::ResultChanged => say!("a gate had another result on the same commit before"),
+            Self::Rejected => say!("a person rejected the changes"),
+            Self::ConversationGone => say!("the agent could not go on in its conversation"),
+            Self::GateFailed => say!("a gate did not pass"),
+            Self::GateTimedOut => say!("a gate ran out of time"),
+            Self::LimitReached => say!("the agent reached a limit of its plan"),
+            Self::PreparationFailed => say!("the worktree could not be prepared"),
+            Self::AgentFailed => say!("the run failed before its gates"),
+            Self::AgentTimedOut => say!("the agent ran out of time"),
+            Self::StoppedByPerson => say!("a person stopped it"),
+            Self::DaemonStopped => say!("the daemon stopped while the task ran"),
+            Self::GitSettingsChanged => {
+                say!("a Git setting or a branch changed while the task ran")
             }
-            Self::PullRequestConflict => "the pull request conflicts with its base branch",
-            Self::ChangesRequested => "changes were requested on the pull request",
-            Self::CiFailed => "CI failed",
-            Self::TakenOutOfQueue => "GitHub took it out of the merge queue",
-            Self::PushFailed => "nook could not push the task or open its pull request",
+            Self::CommitFailed => say!("the changes could not be committed"),
+            Self::GateNotRun => say!("the gates came to no result"),
+            Self::Unknown => say!("nook does not know for sure what stopped it"),
+            Self::StartFailed => say!("nook could not start it again by itself"),
+            Self::EarlierChanged => say!("an earlier task has other changes now"),
+            Self::UpdateConflict => {
+                say!("the last changes of an earlier task conflict with its own")
+            }
+            Self::UpdateFailed => {
+                say!("the last changes of an earlier task could not be brought in")
+            }
+            Self::PullRequestClosed => say!("the pull request was closed without a merge"),
+            Self::PullRequestMerged => say!("the pull request was merged, but the task is open"),
+            Self::NotClosed => {
+                say!("the pull request was merged, but nook cannot close the task and tries again")
+            }
+            Self::PullRequestConflict => say!("the pull request conflicts with its base branch"),
+            Self::ChangesRequested => say!("changes were requested on the pull request"),
+            Self::CiFailed => say!("CI failed"),
+            Self::TakenOutOfQueue => say!("GitHub took it out of the merge queue"),
+            Self::PushFailed => say!("nook could not push the task or open its pull request"),
         }
     }
 
@@ -225,7 +232,11 @@ impl Cause {
                 let conflict = task.update_conflict.as_ref();
                 let detail = conflict.map(|conflict| {
                     let tasks = conflict.built_on.tasks();
-                    format!("with {tasks} in {}", conflict.files.join(", "))
+                    say!(
+                        "with {tasks} in {files}",
+                        tasks,
+                        files = conflict.files.join(", ")
+                    )
                 });
                 Self::new(CauseKind::UpdateConflict, detail)
             }
@@ -242,7 +253,7 @@ impl Cause {
             Problem::Conflict(base) => (CauseKind::PullRequestConflict, Some(base.to_string())),
             Problem::ChangesRequested(by) => (
                 CauseKind::ChangesRequested,
-                Some(format!("by {}", by.join(", "))),
+                Some(say!("by {people}", people = by.join(", "))),
             ),
             Problem::ChecksFailed(names) => (CauseKind::CiFailed, Some(names.join(", "))),
             Problem::TakenOutOfQueue(reason) => {

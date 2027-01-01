@@ -4,6 +4,7 @@ use std::str::FromStr;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 use snow::params::DHChoice;
 use snow::resolvers::{CryptoResolver as _, DefaultResolver};
@@ -17,7 +18,7 @@ pub(crate) fn random() -> Result<Zeroizing<[u8; KEY]>> {
     let mut bytes = Zeroizing::new([0; KEY]);
     getrandom::fill(&mut *bytes)
         .map_err(io::Error::other)
-        .map_err(Error::io("the system gave no random numbers"))?;
+        .map_err(Error::io(say!("the system gave no random numbers")))?;
     Ok(bytes)
 }
 

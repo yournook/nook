@@ -135,6 +135,8 @@ jobs:
         run: cargo clippy --workspace --exclude nook-app --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --exclude nook-app --locked
+      - name: Test that the apps have their texts in every language
+        run: cargo test --manifest-path ../Cargo.toml -p nook-words --locked --target-dir target
 
   # Not required, because few jobs with macOS run at the same time.
   gui-macos:

@@ -33,8 +33,8 @@ use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
-    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, left_command, made_rule, next_start,
-    one_line, quiet,
+    age, kept_advice, left_command, made_advice, made_rule, next_start, not_found, one_line, quiet,
+    waits_for_you,
 };
 use nook_client::{self as client, Address};
 
@@ -319,7 +319,7 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
         .activity
         .is_some_and(|activity| activity.waits_for_user)
     {
-        return WAITS_FOR_YOU.to_owned();
+        return waits_for_you().to_owned();
     }
     let about = task.about_earlier.as_deref().map(one_line);
     let mut parts: Vec<_> = by_hand::note(task).into_iter().collect();
@@ -373,7 +373,7 @@ fn waits_for(task: &TaskReport) -> Option<String> {
 
 fn activity(task: &TaskReport, now: SystemTime) -> Option<String> {
     let activity = task.activity?;
-    let waits = activity.waits_for_user.then(|| WAITS_FOR_YOU.to_owned());
+    let waits = activity.waits_for_user.then(|| waits_for_you().to_owned());
     let facts: Vec<_> = waits
         .into_iter()
         .chain(quiet(Some(activity), now))
@@ -641,7 +641,7 @@ fn made_section(made_by_setup: &[MadeEntry]) -> String {
         .map(|made| [one_line(&made.ignore), made_rule(made).to_owned()])
         .collect();
     let title = "made by the setup and left out of the change";
-    section(title, &rows) + &format!("  {MADE_ADVICE}\n")
+    section(title, &rows) + &format!("  {}\n", made_advice())
 }
 
 /// What Nook moved out of the worktree and does not delete, or nothing if there is none.
@@ -652,7 +652,7 @@ fn kept_section(kept_output: &[PathBuf]) -> String {
     let rows: Vec<_> = { kept_output.iter() }
         .map(|place| [one_line(&place.to_string_lossy())])
         .collect();
-    section("taken out of the worktree and kept", &rows) + &format!("  {KEPT_ADVICE}\n")
+    section("taken out of the worktree and kept", &rows) + &format!("  {}\n", kept_advice())
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
@@ -815,7 +815,7 @@ fn left_section(left: &[LeftRunning]) -> String {
 fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
     let name = step_name(&left.name, left.run);
     if left.processes.is_empty() {
-        return vec![[name, "?".to_owned(), NOT_FOUND.to_owned()]];
+        return vec![[name, "?".to_owned(), not_found().to_owned()]];
     }
     let processes = left.processes.iter();
     processes

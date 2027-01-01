@@ -1,5 +1,5 @@
 use nook_client::clock::Now;
-use nook_client::text::{WAITS_FOR_YOU, quiet};
+use nook_client::text::{quiet, waits_for_you};
 use nook_protocol::event::Verdict;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskState};
@@ -103,7 +103,7 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
         TaskState::Waiting if overview.needs_person() => ("Stuck", ""),
         TaskState::Waiting => ("Waiting", "Next: the agent, once they are done"),
         TaskState::Queued => ("Queued", "Next: the agent"),
-        TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, ""),
+        TaskState::Running if overview.waits_for_user() => (waits_for_you(), ""),
         TaskState::Running if overview.interactive => ("Talking with you", "Next: the gates"),
         TaskState::Preparing | TaskState::Running => ("Working", "Next: the gates"),
         TaskState::Verifying if overview.waiting_check.is_some() => {

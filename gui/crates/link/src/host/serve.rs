@@ -17,7 +17,7 @@ use crate::key::KEY;
 use crate::noise::{Greeting, HANDSHAKE_LIMIT, Kind, Opener, PING_EVERY, Purpose, SILENCE, Sealer};
 use crate::pump::{Aside, send_all};
 use crate::store::seconds;
-use crate::words::{FromComputer, FromDevice, Rights, Why, clean_name};
+use crate::words::{FromComputer, FromDevice, Why, clean_name};
 use crate::{PublicKey, here};
 
 /// How long a device may take to read the last answers after the daemon has closed.
@@ -143,10 +143,7 @@ impl Registered {
         let paired = inner.kept.devices.last().cloned();
         inner.newly_paired.extend(paired);
         let name = self.shared.settings.name.clone();
-        Ok(FromComputer::Paired {
-            name,
-            rights: Rights::Everything,
-        })
+        Ok(FromComputer::Paired { name })
     }
 
     fn connect(&self, greeting: &Greeting, deadline: Instant) -> io::Result<()> {
@@ -185,7 +182,6 @@ impl Registered {
         };
         let welcome = FromComputer::Opened {
             name: self.shared.settings.name.clone(),
-            rights: Rights::Everything,
             hosts,
         };
         sealer.say(stream, &welcome)?;

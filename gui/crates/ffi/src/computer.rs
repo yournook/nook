@@ -6,6 +6,7 @@ use jiff::tz::{Offset, TimeZone};
 use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer};
 use nook_app_model::card::Now;
 use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
+use nook_words::say;
 
 use crate::Problem;
 use crate::kept::Kept;
@@ -47,7 +48,9 @@ impl Computer {
     ) -> Result<Arc<Self>, Problem> {
         let key = PrivateKey::from_bytes(key)?;
         let record: ComputerRecord = serde_json::from_str(record).map_err(|_| {
-            Problem::new("What is known of this computer is broken. Pair it again.")
+            Problem::new(say!(
+                "What is known of this computer is broken. Pair it again."
+            ))
         })?;
         let (id, name) = (MachineId(record.key.to_string()), record.name.clone());
         let keeps = Arc::clone(&listener);
@@ -95,7 +98,7 @@ impl Computer {
     }
 
     pub(crate) fn project(&self, name: &str) -> Result<ProjectKey, Problem> {
-        let gone = || Problem::new("This project is not there anymore.");
+        let gone = || Problem::new(say!("This project is not there anymore."));
         Ok(ProjectKey {
             machine: self.machine.id(),
             project: name.parse().map_err(|_| gone())?,
@@ -104,7 +107,7 @@ impl Computer {
 
     fn key(&self, project: &str, number: u64) -> Result<TaskKey, Problem> {
         let id = nook_app_model::nook_protocol::task::TaskId::new(number);
-        let id = id.ok_or_else(|| Problem::new("This task is not there anymore."))?;
+        let id = id.ok_or_else(|| Problem::new(say!("This task is not there anymore.")))?;
         Ok(self.project(project)?.task(id))
     }
 

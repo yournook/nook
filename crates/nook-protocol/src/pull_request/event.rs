@@ -1,5 +1,6 @@
 //! What GitHub says about the pull request is in `status.rs`.
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
@@ -35,7 +36,7 @@ impl PushFailed {
     pub fn told(&self) -> String {
         let detail = &self.detail;
         if self.tries_again {
-            format!("nook tries again: {detail}")
+            say!("nook tries again: {detail}", detail)
         } else {
             detail.clone()
         }

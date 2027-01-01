@@ -8,6 +8,7 @@ use nook_app_model::card::Card;
 use nook_app_model::clean::sentence;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot, TaskKey};
+use nook_words::say;
 
 use super::task;
 use crate::keys;
@@ -93,11 +94,11 @@ impl Render for Closed {
             .map(|(at, (project, task))| {
                 let card = Card::of(task, nook.now());
                 let color = theme.of_tone(card.tone);
-                let state = sentence(task.state.as_str());
+                let state = sentence(task.state.words());
                 let is_chosen = at == self.at;
                 let hovered = theme.card_hover.opacity(0.5);
                 let says = match card.pull_request {
-                    Some(number) => format!("PR #{number}"),
+                    Some(number) => format!("{} #{number}", say!("PR")),
                     None => card.reason,
                 };
                 div()
@@ -153,8 +154,8 @@ impl Render for Closed {
             })
             .collect();
         let about = match count {
-            0 => "No task is closed yet.",
-            _ => "Their worktrees are gone. A dropped task can run again from its branch.",
+            0 => say!("No task is closed yet."),
+            _ => say!("Their worktrees are gone. A dropped task can run again from its branch."),
         };
         sheet(cx)
             .key_context("List")
@@ -211,12 +212,12 @@ impl Render for Closed {
                     .pt(px(18.))
                     .px(px(22.))
                     .child(
-                        button("back", "Back to the board")
+                        button("back", say!("Back to the board"))
                             .quiet()
                             .on_click(|_, window, cx| close(window, cx)),
                     )
                     .when(count > 0, |it| {
-                        it.child(button("open", "Open").quiet().on_click(
+                        it.child(button("open", say!("Open")).quiet().on_click(
                             cx.listener(|view, _, window, cx| view.open_task(window, cx)),
                         ))
                     }),

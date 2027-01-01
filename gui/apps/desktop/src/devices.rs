@@ -1,0 +1,74 @@
+//! The connection for phones and other computers, which is there as long as the app runs.
+
+use std::path::Path;
+
+use gpui::{App, AppContext as _, Entity, EventEmitter, Global, Task};
+use nook_app_link::{Device, Host, HostSettings, State, computer_name};
+use nook_app_model::LocalDaemon;
+
+/// This device was paired just now, also if it was in the list before.
+pub struct Paired(pub Device);
+
+pub struct Devices {
+    /// Or why there is none, such as when another app of nook has it.
+    host: Result<Host, String>,
+    _follows: Task<()>,
+}
+
+struct TheDevices(Entity<Devices>);
+
+impl Global for TheDevices {}
+
+impl EventEmitter<Paired> for Devices {}
+
+/// Listens at once if the person turned it on before.
+pub fn start(home: &Path, cx: &mut App) {
+    let (tell, told) = async_channel::bounded(1);
+    let settings = HostSettings {
+        // Agents may not write there, and who is in the list may approve.
+        dir: home.join(".nook/devices"),
+        daemon: LocalDaemon::new(home).nook().socket(),
+        name: computer_name(),
+        // No trial is open to the network.
+        only_this_computer: !cfg!(feature = "installed"),
+    };
+    let changed = move || {
+        // If one is waiting already, it stands for this one too.
+        let _ = tell.try_send(());
+    };
+    let host = Host::open(settings, changed).map_err(|error| error.to_string());
+    let devices = cx.new(|cx| Devices {
+        host,
+        _follows: cx.spawn(async move |devices, cx| {
+            while told.recv().await.is_ok() {
+                let told = devices.update(cx, |devices: &mut Devices, cx| {
+                    let host = devices.host.as_ref();
+                    for device in host.map(Host::take_newly_paired).unwrap_or_default() {
+                        cx.emit(Paired(device));
+                    }
+                    cx.notify();
+                });
+                if told.is_err() {
+                    return;
+                }
+            }
+        }),
+    });
+    cx.set_global(TheDevices(devices));
+}
+
+impl Devices {
+    #[must_use]
+    pub fn of(cx: &App) -> Entity<Self> {
+        cx.global::<TheDevices>().0.clone()
+    }
+
+    pub fn host(&self) -> Result<&Host, &str> {
+        self.host.as_ref().map_err(String::as_str)
+    }
+
+    #[must_use]
+    pub fn is_on(&self) -> bool {
+        self.host.as_ref().is_ok_and(|host| matches!(host.state(), State::On { .. }))
+    }
+}

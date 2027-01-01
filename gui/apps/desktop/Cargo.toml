@@ -8,9 +8,28 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# For the person: opens `~/.nook`. Every other build refuses to.
+installed = []
+
 [dependencies]
 nook-app-model.workspace = true
 nook-app-link.workspace = true
+async-channel = "2.5"
+gpui = { version = "0.3.0", default-features = false, features = ["font-kit"] }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders"] }
+anyhow.workspace = true
+unicode-segmentation = "1"
+base64 = "0.22"
+vt100 = "0.18"
+# For the number in the Dock, which GPUI does not have. The versions are those of GPUI.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSDockTile", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+
+[dev-dependencies]
+gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "test-support"] }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "test-support"] }
 
 [lints]
 workspace = true

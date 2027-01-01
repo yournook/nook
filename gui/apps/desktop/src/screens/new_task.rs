@@ -1,0 +1,413 @@
+//! The dialog for a new task.
+
+use gpui::{
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, SharedString, Window,
+    div, prelude::*, px,
+};
+use nook_app_model::clean::{one_line, sentence};
+use nook_app_model::dialog::created;
+use nook_app_model::nook_protocol::issue::Issue;
+use nook_app_model::nook_protocol::pattern::PathPattern;
+use nook_app_model::nook_protocol::queue::Priority;
+use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
+use nook_app_model::{ProjectKey, Scope};
+
+use super::decide::cancel;
+use super::{issues, talk};
+use crate::keys;
+use crate::nook::{Nook, ask, said};
+use crate::shell::{self, close, say};
+use crate::ui::button::{button, switch};
+use crate::ui::field::{Field, FieldEvent};
+use crate::ui::pick::{Choice, Picked, pick};
+use crate::ui::sheet::{Dialog, label, well};
+use crate::ui::theme::ActiveTheme as _;
+use crate::ui::toggle::toggle;
+use crate::ui::words::{line, mono, words};
+
+const URGENCY: [(Priority, &str); 3] = [
+    (Priority::Low, "Low"),
+    (Priority::Normal, "Normal"),
+    (Priority::Urgent, "Urgent"),
+];
+
+pub fn open(project: ProjectKey, window: &mut Window, cx: &mut App) {
+    let view = cx.new(|cx| NewTaskDialog::new(project, None, window, cx));
+    shell::open(view, window, cx);
+}
+
+pub fn open_for(project: ProjectKey, issue: Issue, window: &mut Window, cx: &mut App) {
+    let view = cx.new(|cx| NewTaskDialog::new(project, Some(issue), window, cx));
+    shell::open(view, window, cx);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OpenList {
+    Projects,
+    Agents,
+}
+
+struct NewTaskDialog {
+    project: ProjectKey,
+    text: Entity<Field>,
+    /// The first one is the default of the project.
+    agents: Vec<String>,
+    agent: usize,
+    issue: Option<Issue>,
+    talks: bool,
+    creates_more: bool,
+    is_advanced: bool,
+    scope: Entity<Field>,
+    branch: Entity<Field>,
+    urgency: usize,
+    list: Option<OpenList>,
+    problem: Option<SharedString>,
+    is_sent: bool,
+}
+
+impl NewTaskDialog {
+    fn new(
+        project: ProjectKey,
+        issue: Option<Issue>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let text = cx.new(|cx| {
+            let mut field = Field::new("Describe the task", cx).rows(6, 14).enter_is_new_line();
+            if let Some(issue) = &issue {
+                field.set_text(issue.text(), cx);
+            }
+            field
+        });
+        let scope = cx.new(|cx| Field::new("src/** tests/**", cx).mono());
+        let branch = cx.new(|cx| Field::new("Named after the task", cx).mono());
+        for field in [&text, &scope, &branch] {
+            cx.subscribe_in(field, window, |view, _, event, window, cx| match event {
+                FieldEvent::Submitted => view.start(window, cx),
+                FieldEvent::Changed => view.problem = None,
+            })
+            .detach();
+        }
+        let mut dialog = Self {
+            project,
+            text,
+            agents: Vec::new(),
+            agent: 0,
+            issue,
+            talks: false,
+            creates_more: false,
+            is_advanced: false,
+            scope,
+            branch,
+            urgency: 1,
+            list: None,
+            problem: None,
+            is_sent: false,
+        };
+        dialog.ask_agents(window, cx);
+        dialog
+    }
+
+    fn ask_agents(&mut self, window: &Window, cx: &Context<Self>) {
+        (self.agents, self.agent) = (Vec::new(), 0);
+        let of = self.project.clone();
+        ask(
+            move |machine| machine.agents(&of).map(|agents| (of, agents)),
+            |view: &mut Self, answer, _, cx| {
+                match answer {
+                    Ok((of, agents)) if of == view.project => view.agents = agents,
+                    Ok(_) => {}
+                    Err(failure) => view.problem = Some(said(&failure).into()),
+                }
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn new_task(&self, cx: &App) -> Result<NewTask, String> {
+        let text = self.text.read(cx).text().to_owned();
+        let is_empty = text.trim().is_empty();
+        if is_empty && !self.talks {
+            return Err("Say what the agent should do.".to_owned());
+        }
+        let scope = self.scope.read(cx).text().split_whitespace().map(str::parse);
+        let scope: Result<Vec<PathPattern>, _> = scope.collect();
+        let scope = scope.map_err(|error| {
+            format!("{}. Change it under Files.", sentence(&one_line(&error.to_string())))
+        })?;
+        let branch = self.branch.read(cx).text().trim().to_owned();
+        let work = if self.talks {
+            Work::Conversation((!is_empty).then_some(text))
+        } else {
+            Work::Prompt(text)
+        };
+        Ok(NewTask {
+            agent: self.agents.get(self.agent).cloned(),
+            issue: self.issue.clone(),
+            scope,
+            branch: (!branch.is_empty()).then_some(branch),
+            priority: URGENCY[self.urgency].0,
+            ..NewTask::new(self.project.project.clone(), work)
+        })
+    }
+
+    fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_sent {
+            return;
+        }
+        let new = match self.new_task(cx) {
+            Ok(new) => new,
+            Err(problem) => {
+                self.problem = Some(problem.into());
+                return cx.notify();
+            }
+        };
+        (self.is_sent, self.problem) = (true, None);
+        ask(
+            move |machine| machine.new_task(new),
+            |view: &mut Self, answer, window, cx| {
+                view.is_sent = false;
+                match answer {
+                    Ok(task) => view.started(&task, window, cx),
+                    Err(failure) => view.problem = Some(said(&failure).into()),
+                }
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+        cx.notify();
+    }
+
+    fn started(
+        &mut self,
+        task: &nook_app_model::nook_protocol::status::TaskReport,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        say(created(task), window, cx);
+        if self.creates_more {
+            self.issue = None;
+            self.text.update(cx, |text, cx| text.set_text("", cx));
+            window.focus(&self.text.focus_handle(cx), cx);
+            return;
+        }
+        close(window, cx);
+        let key = self.project.task(task.id);
+        let talks = self.talks;
+        shell::with(window, cx, move |shell, window, cx| {
+            if *shell.scope() != Scope::All {
+                shell.show(&key, window, cx);
+            }
+            if talks {
+                talk::open(key, window, cx);
+            }
+        });
+    }
+
+    fn choose_project(&mut self, picked: Picked, window: &mut Window, cx: &mut Context<Self>) {
+        self.list = match picked {
+            Picked::Opened(is_open) => is_open.then_some(OpenList::Projects),
+            Picked::One(at) => {
+                let snapshot = Nook::read(cx).snapshot().clone();
+                if let Some(project) = snapshot.projects.get(at)
+                    && project.key != self.project
+                {
+                    self.project = project.key.clone();
+                    // It is one of the other repository.
+                    self.issue = None;
+                    self.ask_agents(window, cx);
+                }
+                None
+            }
+        };
+        cx.notify();
+    }
+
+    fn advanced(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.entity().downgrade();
+        let urgency = switch("urgency", URGENCY.map(|(_, name)| name), self.urgency, move |to, _, cx| {
+            let _ = view.update(cx, |view, cx| {
+                view.urgency = to;
+                cx.notify();
+            });
+        });
+        let part = |name: &'static str, field: &Entity<Field>, cx: &App| {
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(px(6.))
+                .child(label(name, cx))
+                .child(well(field.clone(), cx))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(12.))
+                    .child(part("Files that it may change", &self.scope, cx))
+                    .child(part("Branch", &self.branch, cx)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(14.))
+                    .child(label("Priority", cx).flex_none())
+                    .child(urgency),
+            )
+    }
+}
+
+impl Focusable for NewTaskDialog {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.text.focus_handle(cx)
+    }
+}
+
+impl Render for NewTaskDialog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let snapshot = Nook::read(cx).snapshot().clone();
+        let projects = snapshot.projects.iter().map(|project| {
+            let name = project.key.project.to_string();
+            let about = if name == project.label { String::new() } else { name };
+            Choice { name: project.label.clone().into(), about: about.into() }
+        });
+        let chosen = { snapshot.projects.iter() }
+            .position(|project| project.key == self.project)
+            .unwrap_or_default();
+        let agents = self.agents.iter().enumerate().map(|(at, agent)| Choice {
+            name: one_line(agent).into(),
+            about: if at == 0 { "The default of the project" } else { "" }.into(),
+        });
+        let (of_projects, of_agents) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let (of_talks, of_more) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let project = pick(
+            "project",
+            projects.collect(),
+            chosen,
+            self.list == Some(OpenList::Projects),
+            move |picked, window, cx| {
+                let _ = of_projects.update(cx, |view, cx| view.choose_project(picked, window, cx));
+            },
+        );
+        let agent = pick(
+            "agent",
+            agents.collect(),
+            self.agent,
+            self.list == Some(OpenList::Agents),
+            move |picked, _, cx| {
+                let _ = of_agents.update(cx, |view, cx| {
+                    view.list = match picked {
+                        Picked::Opened(is_open) => is_open.then_some(OpenList::Agents),
+                        Picked::One(at) => {
+                            view.agent = at;
+                            None
+                        }
+                    };
+                    cx.notify();
+                });
+            },
+        );
+        let key = self.project.clone();
+        let from_issue = div()
+            .id("from-issue")
+            .flex_none()
+            .cursor_pointer()
+            .child(label("From a GitHub issue", cx).text_color(theme.ink))
+            .on_click(move |_, window, cx| {
+                close(window, cx);
+                issues::open(key.clone(), window, cx);
+            });
+        let issue = self.issue.as_ref().map(|issue| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(mono(format!("Issue #{}", issue.number), 11.5, theme.muted).flex_none())
+                .child(line(one_line(&issue.title), 13., theme.ink).flex_1())
+                .child(button("no-issue", "Leave it out").quiet().on_click(cx.listener(
+                    |view, _, _, cx| {
+                        view.issue = None;
+                        cx.notify();
+                    },
+                )))
+        });
+        let part = |name: &'static str| {
+            div().flex().flex_col().gap(px(6.)).child(
+                div().flex().child(label(name, cx).flex_1()),
+            )
+        };
+        let mark = if self.is_advanced { "⌄" } else { "›" };
+        let advanced = div()
+            .id("advanced")
+            .flex()
+            .flex_none()
+            .gap(px(8.))
+            .cursor_pointer()
+            .child(words(mark, 13., theme.muted).w(px(8.)))
+            .child(words("Advanced", 13., theme.body))
+            .on_click(cx.listener(|view, _, _, cx| {
+                view.is_advanced = !view.is_advanced;
+                cx.notify();
+            }));
+        let talks = toggle(
+            "talks",
+            "Talk with the agent instead of letting it work alone",
+            self.talks,
+            move |is_on, _, cx| {
+                let _ = of_talks.update(cx, |view, cx| {
+                    view.talks = is_on;
+                    cx.notify();
+                });
+            },
+        );
+        let more = toggle("more", "Create more", self.creates_more, move |is_on, _, cx| {
+            let _ = of_more.update(cx, |view, cx| {
+                view.creates_more = is_on;
+                cx.notify();
+            });
+        });
+        let mut dialog = Dialog::new("New task")
+            .child(part("Project").child(project))
+            .children(issue)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .flex()
+                            .child(label("What should the agent do?", cx).flex_1())
+                            .child(from_issue),
+                    )
+                    .child(well(self.text.clone(), cx)),
+            )
+            .child(part("Agent").child(agent))
+            .child(talks)
+            .child(advanced);
+        if self.is_advanced {
+            dialog = dialog.child(self.advanced(cx));
+        }
+        dialog.problem.clone_from(&self.problem);
+        dialog.width = 540.;
+        dialog.has_cross = true;
+        dialog.left = Some(more.into_any_element());
+        let start = button("start", "Start").main(true).disabled(self.is_sent);
+        let start = start.on_click(cx.listener(|view, _, window, cx| view.start(window, cx)));
+        dialog.buttons = vec![cancel(), start];
+        div()
+            .key_context("Dialog")
+            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.start(window, cx)))
+            .child(dialog.build(cx))
+    }
+}

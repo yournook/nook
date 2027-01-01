@@ -27,7 +27,9 @@ pub mod usage;
 pub use ask::Failure;
 pub use machine::{Follow, Machine};
 pub use open::{LocalDaemon, NoWay, Open};
-pub use snapshot::{Link, MachineId, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+pub use snapshot::{
+    LeadKey, Link, MachineId, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey,
+};
 
 /// For the types in the answers.
 pub use nook_client;

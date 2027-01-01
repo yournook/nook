@@ -9,7 +9,7 @@ use nook_protocol::terminal::TerminalSize;
 use crate::Machine;
 use crate::ask::{Answer, Failure};
 use crate::clean::one_line;
-use crate::snapshot::{ProjectKey, TaskKey};
+use crate::snapshot::{LeadKey, TaskKey};
 
 /// In this order from the start of the session, so that the screen is the same for everybody.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,15 +68,15 @@ impl Machine {
         Ok(follow(opened.map_err(Failure::from)?, show))
     }
 
-    /// Like [`Machine::attach`], with the lead of a project, which has to run.
+    /// Like [`Machine::attach`], with a lead, which has to run.
     pub fn attach_lead(
         &self,
-        key: &ProjectKey,
+        key: &LeadKey,
         size: TerminalSize,
         show: impl FnMut(Shown) + Send + 'static,
     ) -> Answer<Session> {
         let daemon = self.connect_to(&key.machine)?;
-        let opened = daemon.attach_lead(key.project.clone(), size);
+        let opened = daemon.attach_lead(key.of.clone(), size);
         Ok(follow(opened.map_err(Failure::from)?, show))
     }
 }

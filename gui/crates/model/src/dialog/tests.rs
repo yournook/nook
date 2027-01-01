@@ -1,0 +1,259 @@
+use nook_protocol::by_hand::samples::sample_by_hand;
+use nook_protocol::protocol::samples::status::all;
+use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::pull_request::{MergePlan, MergeTarget};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::samples::task;
+
+use super::*;
+use crate::machine::tests::{Fake, Followed};
+use crate::snapshot::{MachineId, ProjectKey};
+
+fn details() -> TaskDetails {
+    let responses = all().responses.into_iter();
+    let mut found = responses.filter_map(|response| match response {
+        Response::TaskDetails(details) => Some(*details),
+        _ => None,
+    });
+    found.next().unwrap()
+}
+
+fn key() -> TaskKey {
+    let project = ProjectKey {
+        machine: MachineId::this_computer(),
+        project: "app".parse().unwrap(),
+    };
+    project.task(task(TaskState::Passed).id)
+}
+
+#[test]
+fn an_approval_says_what_was_not_looked_at_and_names_the_run() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let (task, details) = (task(TaskState::NeedsReview), details());
+    let ask = |left| {
+        followed
+            .machine
+            .question(&key(), &task, &details, left, Do::Approve)
+    };
+
+    let question = ask(3).unwrap();
+    let count = details.signals.len();
+    assert_eq!(
+        question.title,
+        format!("Approve task 1 with all {count} reasons?")
+    );
+    assert!(question.warns[0].contains(&format!("not looked at 3 of {count}")));
+    assert_eq!(ask(0).unwrap().says[0], "You have looked at every reason.");
+
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    followed
+        .machine
+        .perform(&key(), &question, &Given::default())
+        .unwrap_err();
+    let requests = fake.requests();
+    let [Request::DecideTask { run, .. }] = &requests[..] else {
+        panic!("{requests:?}");
+    };
+    assert_eq!(*run, Some(details.runs));
+}
+
+#[test]
+fn a_rejection_without_a_reason_is_not_sent() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let task = task(TaskState::NeedsReview);
+    let question = followed
+        .machine
+        .question(&key(), &task, &details(), 0, Do::Reject);
+    let given = Given {
+        text: " \n".to_owned(),
+        chosen: Vec::new(),
+    };
+    let failure = followed.machine.perform(&key(), &question.unwrap(), &given);
+    assert!(failure.unwrap_err().says().starts_with("Say why"));
+    assert_eq!(fake.requests().len(), 0);
+}
+
+/// A person can leave a question open for hours, and the task goes on in another app.
+#[test]
+fn a_question_is_answered_only_about_the_task_that_it_was_asked_about() {
+    let now = task(TaskState::Passed);
+    let fake = Fake::new(vec![now.clone()]);
+    let followed = Followed::new(&fake);
+    followed.with_tasks();
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    let perform = |seen: &Task, runs: u32, by: Do| {
+        let details = TaskDetails { runs, ..details() };
+        let machine = &followed.machine;
+        let question = machine.question(&key(), seen, &details, 0, by).unwrap();
+        machine.perform(&key(), &question, &Given::default())
+    };
+    let all = [Do::Drop, Do::Clean, Do::Resume, Do::Update, Do::Stop];
+    let seen = [
+        Task {
+            state: TaskState::Failed,
+            ..now.clone()
+        },
+        Task {
+            commit: Some("before".to_owned()),
+            ..now.clone()
+        },
+        // It went on and came back.
+        Task {
+            state_event: now.state_event + 1,
+            ..now.clone()
+        },
+    ];
+    for by in all {
+        for seen in &seen {
+            let failure = perform(seen, now.runs, by).unwrap_err();
+            assert!(failure.asks_anew(), "{by:?}");
+            assert_eq!(
+                failure.says(),
+                "The task has gone on since you opened this."
+            );
+        }
+        // The details were read in the run before.
+        assert!(perform(&now, now.runs + 1, by).unwrap_err().asks_anew());
+    }
+    assert_eq!(fake.requests().len(), 0);
+
+    for by in all {
+        let failure = perform(&now, now.runs, by).unwrap_err();
+        assert!(failure.is_refusal() && !failure.asks_anew(), "{by:?}");
+    }
+    assert_eq!(fake.requests().len(), all.len());
+}
+
+/// Something else could be there by then.
+#[test]
+fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let plan = MergePlan {
+        target: MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+            into_queue: false,
+        },
+        title: "Fix it".to_owned(),
+        checks: 2,
+        reviews: Vec::new(),
+        methods: vec![MergeMethod::Merge, MergeMethod::Squash],
+    };
+    fake.answer(Response::MergePlan(Box::new(plan.clone())));
+    let task = task(TaskState::Passed);
+    let question = followed
+        .machine
+        .question(&key(), &task, &details(), 0, Do::Merge);
+    let question = question.unwrap();
+    assert_eq!(question.title, "Merge pull request #40?");
+    assert_eq!(question.warns, ["A merge cannot be undone."]);
+
+    let given = Given {
+        text: String::new(),
+        chosen: vec![1],
+    };
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    followed
+        .machine
+        .perform(&key(), &question, &given)
+        .unwrap_err();
+    let requests = fake.requests();
+    let Some(Request::MergePullRequest { target, method, .. }) = requests.last() else {
+        panic!("{requests:?}");
+    };
+    assert_eq!((target, *method), (&plan.target, Some(MergeMethod::Squash)));
+}
+
+fn merge_by(methods: &[MergeMethod]) -> Question {
+    let plan = MergePlan {
+        target: MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+            into_queue: false,
+        },
+        title: "Fix it".to_owned(),
+        checks: 2,
+        reviews: Vec::new(),
+        methods: methods.to_vec(),
+    };
+    merge(&task(TaskState::Passed), plan)
+}
+
+#[test]
+fn the_only_way_to_merge_is_named_and_cannot_be_changed() {
+    let question = merge_by(&[MergeMethod::Squash]);
+    assert_eq!(question.choices, []);
+    let how = question.facts.iter().find(|fact| fact.name == "How");
+    assert_eq!(how.unwrap().value, "Squashed into one commit");
+}
+
+#[test]
+fn of_several_ways_to_merge_only_one_is_shown_until_the_person_changes_it() {
+    let question = merge_by(&[MergeMethod::Merge, MergeMethod::Squash, MergeMethod::Rebase]);
+    let [how] = &question.choices[..] else {
+        panic!("{:?}", question.choices);
+    };
+    let begins = how.begin();
+    assert_eq!((begins.chosen, begins.is_open), (0, false));
+    assert_eq!(how.options[begins.chosen], "As a merge commit");
+
+    let open = how.change(begins);
+    assert_eq!((open.chosen, open.is_open), (0, true));
+
+    // It is the one way then, and the one that is sent.
+    let changed = how.pick(1);
+    assert_eq!((changed.chosen, changed.is_open), (1, false));
+    let given = Given {
+        text: String::new(),
+        chosen: vec![changed.chosen],
+    };
+    assert_eq!(question.chosen(Chooses::Method, &given).unwrap().1, 1);
+    // The next question begins as the repository says.
+    assert_eq!(how.begin(), begins);
+}
+
+/// There is room for them, and each of them is as usual as the others.
+#[test]
+fn another_choice_shows_all_of_its_options() {
+    let question = change(&task(TaskState::Queued));
+    let priority = &question.choices[0];
+    assert!(priority.begin().is_open && priority.pick(2).is_open);
+}
+
+#[test]
+fn a_recheck_of_a_rewritten_branch_names_what_is_lost_and_is_harsh() {
+    let task = task(TaskState::NeedsReview);
+    let mut details = details();
+    let mut found = sample_by_hand();
+    details.task.by_hand = Some(Box::new(found.clone()));
+    let now = WorktreeNow {
+        uncommitted: vec!["a.rs".to_owned()],
+        ..WorktreeNow::default()
+    };
+    details.worktree_now = Some(now);
+    let question = recheck(&task, &details);
+    assert!(question.is_harsh());
+    assert_eq!(question.says[0], "The branch was rewritten.");
+    assert!(
+        question.facts[0]
+            .value
+            .contains("ba5eba1 Correct the name (Ada)")
+    );
+    let lost = "Not in the branch anymore, so the task loses them:\n  c0ffee Add the name (Ada)";
+    let way = "Not committed, so the gates cannot start: a.rs";
+    assert_eq!(question.warns, [lost, way]);
+
+    (found.lost, found.from_base) = (Vec::new(), false);
+    details.task.by_hand = Some(Box::new(found));
+    details.worktree_now = None;
+    let question = recheck(&task, &details);
+    assert!(!question.is_harsh() && question.warns.is_empty());
+    assert_eq!(question.says[0], "1 commit by you.");
+}

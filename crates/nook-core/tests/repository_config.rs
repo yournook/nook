@@ -5,10 +5,16 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-const ONLY_IN_CI: [&str; 13] = [
+const ONLY_IN_CI: [&str; 18] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
-    "test \"$LINT $E2E $TEST\" = \"success success success\"",
+    "scripts/changed-parts.sh \"$BASE\" >> \"$GITHUB_OUTPUT\"",
+    "test \"$CHANGES $LINT $E2E $TEST $GUI_TEST\" = \"success $CORE $CORE $CORE $GUI\"",
+    // The graphical interface is a workspace of its own. Its app for the Mac needs a Mac.
+    "cargo clippy --workspace --exclude nook-app --all-targets --locked -- -D warnings",
+    "cargo test --workspace --exclude nook-app --locked",
+    "cargo clippy -p nook-app --all-targets --locked -- -D warnings",
+    "cargo test -p nook-app --locked",
     // The mutation tests are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.py build 'HEAD^1'",
@@ -110,6 +116,26 @@ fn the_gates_are_the_commands_of_ci() {
     in_ci.dedup();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
+}
+
+/// Otherwise CI would leave out the checks of the graphical interface for a change that breaks it.
+#[test]
+fn ci_checks_the_graphical_interface_after_a_change_of_each_crate_that_it_uses() {
+    let lock = fs::read_to_string(root().join("gui/Cargo.lock")).expect("the lock file exists");
+    let script = fs::read_to_string(root().join("scripts/changed-parts.sh")).expect("it exists");
+    let used: Vec<_> = lock
+        .lines()
+        .filter_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"'))
+        .filter(|name| root().join("crates").join(name).exists())
+        .collect();
+    assert_ne!(
+        used.len(),
+        0,
+        "the graphical interface uses no crate of nook"
+    );
+    for name in used {
+        assert!(script.contains(&format!("crates/{name}/*")), "{name}");
+    }
 }
 
 #[test]

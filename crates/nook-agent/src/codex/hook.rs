@@ -193,7 +193,7 @@ fn operation(call: Call) -> Result<Operation, String> {
             command: command()?,
         },
         "apply_patch" => {
-            // A path in the patch can start from either of the two, so both are looked at.
+            // A path in the patch is looked at from both, so that no change gets by.
             let dirs = [Some(&call.cwd), call.workspace_cwd.as_ref()];
             Operation::Edit {
                 paths: paths_in(&command()?, &dirs.into_iter().flatten().collect::<Vec<_>>())?,

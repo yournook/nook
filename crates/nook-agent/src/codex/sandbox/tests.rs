@@ -205,7 +205,10 @@ fn codex_does_not_start_if_only_this_machine_is_to_be_open() {
     };
     let error = fixture.started_in(&sandbox, &["exec", "-s", "workspace-write"]);
     let error = error.unwrap_err();
-    assert!(error.starts_with("`sandbox_localhost` of its "), "{error}");
+    let (why, advice) = error.split_once(": ").unwrap();
+    assert!(why.starts_with("`sandbox_localhost` of its "), "{error}");
+    // Without the sandbox, `--sandbox` in its args would still close this machine.
+    assert_eq!(advice, "take it out");
 }
 
 #[test]

@@ -57,8 +57,8 @@ pub(super) fn turn_on(
     }
     if sandbox.localhost {
         return Err(
-            "`sandbox_localhost` of its [[agent]] is true, and with Codex that needs \
-             sandbox = false: set that, or take `sandbox_localhost` out"
+            "`sandbox_localhost` of its [[agent]] is true, and nook opens no server on \
+             this machine in the sandbox of Codex: take it out"
                 .to_owned(),
         );
     }

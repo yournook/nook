@@ -115,8 +115,8 @@ fn settings(context: &StartContext<'_>) -> Result<String, String> {
     };
     if settings.contains_key("plugin") {
         return Err(format!(
-            "{SETTINGS} has `plugin`, the key of OpenCode 1: name your plugins in `plugins`, \
-             the key of OpenCode 2"
+            "{SETTINGS} has `plugin`, the key of OpenCode 1: name your plugins in `plugins` \
+             instead of `plugin`"
         ));
     }
     let plugins = settings

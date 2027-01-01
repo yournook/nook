@@ -116,7 +116,7 @@ interactive_args = ["--standalone"]
 - **A tool that nook doesn't know has `mcp__` in front of its name,** because OpenCode doesn't say which tools are those of an MCP server. If a branch changes in the meantime, nook doesn't take that for your own work.
 - **The tools `patch` and `apply_patch` are refused,** because nook can't tell which files they change. The agent is told to use `edit` or `write`.
 - **Its commands end a moment after OpenCode.** Each one has its own process group, which nook doesn't know. They end once the server of OpenCode is gone, which took up to 6 seconds.
-- **You type the first prompt of a conversation yourself.** Start it with `nook run --interactive`, without a text. To give it a text, or to talk about a task that has already run, add the argument for a prompt to `interactive_args`, with `{prompt}` in it.
+- **You type the first prompt of a conversation yourself.** Start it with `nook run --interactive`, without a text. To give it a text, or to talk about a task that has already run, add `"--prompt={prompt}"` to `interactive_args`.
 - **Without a provider, OpenCode doesn't use its free hosted models.** They would get your prompt and the output of commands. nook sets `OPENCODE_DISABLE_FREE_MODELS=1` for this, unless you have set that variable yourself.
 - **What you run yourself with `!` in a conversation** doesn't reach nook.
 - **nook doesn't show how much of your plan is used.**
@@ -132,12 +132,12 @@ Some settings of Codex and OpenCode 2 have a condition. If it isn't met, nook re
 | Codex | `sandbox = true` | `args` and `interactive_args` have `--sandbox workspace-write` or `--sandbox read-only`, and [nothing else decides about the sandbox](#codex) |
 | Codex | `sandbox_hosts` | `--sandbox workspace-write`, and the full name of each host, without a `*`. You can [retry](../resume.md) such a task, which starts a new conversation, but not resume it |
 | Codex | `sandbox_write` | `--sandbox workspace-write`, and no `sandbox_hosts` |
-| Codex | `sandbox_localhost = true` | `sandbox = false`, because nook opens no server on your machine in the sandbox of Codex |
+| Codex | `sandbox_localhost` | Left out or `false`, because nook opens no server on your machine in the sandbox of Codex |
 | Codex | `sandbox_mode` in a `config.toml` of Codex | No `sandbox_hosts`, or `sandbox = false` |
 | Codex | `default_permissions` in a `config.toml` of Codex | `sandbox_hosts`, or `sandbox = false` |
 | OpenCode 2 | `sandbox` | Left out or `false`, because [OpenCode has no sandbox](#opencode) |
 | OpenCode 2 | `args` and `interactive_args` | [`--standalone`](#opencode) in both |
-| OpenCode 2 | A conversation with a text, or about a task that has already run | `interactive_args` has an argument with `{prompt}` |
+| OpenCode 2 | A conversation with a text, or about a task that has already run | `interactive_args` has `"--prompt={prompt}"`, as one argument |
 | OpenCode 2 | The variable `OPENCODE_CONFIG_CONTENT` | A JSON object without comments. Your own plugins are in the list `plugins`, not in `plugin`, the key of OpenCode 1 |
 
 ## What an agent did
@@ -174,7 +174,7 @@ sandbox_localhost = true
 - **It applies to [conversations](talking.md) too.** There, Claude Code can ask you whether a command may reach another host. Without `--restricted`, it also reads your own settings files, which can open more.
 - **Commands can read one file of nook in `~/.nook/tmp`,** which [keeps Git from pushing](../security-model.md#what-nook-protects). Without it, no Git command would work. nook opens it even if your own settings of Claude Code close the directory with `denyRead`. If you turn on the sandbox only in your own settings, and not with `sandbox = true`, leave `~/.nook/tmp` readable there.
 - **Install dependencies in `worktree.setup`.** It runs before the agent and outside of the sandbox.
-- **If the sandbox can't start, neither does the agent.** The task is then an Error. If a command fails in the sandbox, it is never tried again outside of it.
+- **If the sandbox can't start, no command runs.** Claude Code doesn't start then, and the task is an Error. Codex starts, but its commands fail. A command that fails in the sandbox is never tried again outside of it.
 - **It gives no permissions.** A command that your `args` don't allow is still refused.
 - **Without `sandbox`, nothing changes.** For an agent whose kind has no sandbox, or without a kind, `sandbox = true` is an error.
 

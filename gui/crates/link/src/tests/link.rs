@@ -199,13 +199,18 @@ fn a_device_that_opens_many_at_once_gets_them_all() {
 fn a_device_that_is_gone_is_not_waited_for_when_the_daemon_takes_nothing() {
     let line = vec![b'x'; 4 * 1024 * 1024];
     let [mut device, computer] = connected();
-    let (mut daemon, from) = UnixStream::pair().unwrap();
-    let look = Some(Duration::from_millis(10));
-    from.set_write_timeout(look).unwrap();
+    let daemon = || {
+        let (daemon, from) = UnixStream::pair().unwrap();
+        let look = Some(Duration::from_millis(10));
+        from.set_write_timeout(look).unwrap();
+        (daemon, from)
+    };
+    let (_daemon, from) = daemon();
     let error = write_line(&from, &computer, &line, Duration::from_millis(50)).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::TimedOut);
 
     // One that still says that it is there is waited for, past the silence.
+    let (mut daemon, from) = daemon();
     let silence = Duration::from_secs(1);
     thread::scope(|scope| {
         scope.spawn(|| {

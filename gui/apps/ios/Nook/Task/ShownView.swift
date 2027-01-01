@@ -19,6 +19,26 @@ struct OpenLook: Identifiable {
     var grows: Bool {
         if case .look(.log(_, grows: true)) = source { true } else { false }
     }
+
+    var isEvidence: Bool {
+        if case .evidence = source { true } else { false }
+    }
+}
+
+/// A row of a file, in all that is shown.
+struct RowPlace: Hashable {
+    let file: Int
+    let row: Int
+}
+
+extension Shown {
+    /// `nil` if the reason is about no line of a change.
+    var rowOfReason: RowPlace? {
+        guard case .changes(let files) = self,
+              let file = files.firstIndex(where: { $0.about != nil }), let row = files[file].about
+        else { return nil }
+        return RowPlace(file: file, row: Int(row))
+    }
 }
 
 /// Writes notes on lines, which are sent with a rejection.
@@ -28,9 +48,13 @@ struct NoteWriter {
     /// What the lines are about that are on the screen.
     let attempt: Attempt
     let notes: [NoteView]
+    /// Opens the sheet for a note. It belongs to what stays on the screen if the lines are read
+    /// again.
+    let open: (NoteTarget) -> Void
 
     /// `nil` if the lines are not those of the task as it is now, or nothing can be rejected.
-    init?(_ task: TaskModel, showing attempt: Attempt?) {
+    init?(_ task: TaskModel, showing attempt: Attempt?, open: @escaping (NoteTarget) -> Void) {
+        self.open = open
         guard let view = task.view, view.canNote, let attempt, view.attempt == attempt else {
             return nil
         }
@@ -54,9 +78,8 @@ struct LookSheet: View {
     @Environment(\.dismiss) private var dismiss
     let task: TaskModel
     let item: OpenLook
-    @State private var loaded = Loaded.reading
-    @State private var attempt: Attempt?
-    @State private var tries = 0
+    @State private var writing: NoteTarget?
+    @State private var isLog = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,32 +87,82 @@ struct LookSheet: View {
                 .lineLimit(2)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { tries += 1 }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LookedAt(task: task, item: item) { writing = $0 } onReady: { shown in
+                        if case .log = shown { isLog = true }
+                        guard case .evidence = item.source, let row = shown.rowOfReason else {
+                            return
+                        }
+                        scroll.scrollTo(row, anchor: .center)
+                    }
+                    .padding(.bottom, 24)
                 }
-                .padding(.bottom, 24)
+                .staysAtEnd(item.grows || isLog && item.isEvidence)
             }
-            .staysAtEnd(item.grows)
         }
         .background(Palette.panel)
         .presentationSizing(.page)
-        .task(id: [tries, task.returns]) { await read() }
+        .sheet(item: $writing) { NoteSheet(target: $0) }
+    }
+}
+
+/// What an item shows. It is read again once the agent has made something else.
+struct LookedAt: View {
+    let task: TaskModel
+    let item: OpenLook
+    let write: (NoteTarget) -> Void
+    var onReady: (Shown) -> Void = { _ in }
+    @State private var loaded = Loaded.reading
+    @State private var attempt: Attempt?
+    @State private var tries = 0
+
+    private struct Need: Hashable {
+        let tries: Int
+        let returns: Int
+        let attempt: Attempt?
+    }
+
+    var body: some View {
+        LoadedView(loaded: loaded, isExcerpt: false, notes: notes, onSight: saw, showAll: {}) {
+            tries += 1
+        }
+        .task(id: Need(tries: tries, returns: task.returns, attempt: now)) { await read() }
+        .onChange(of: isReady) { if case .ready(let shown) = loaded { onReady(shown) } }
+    }
+
+    private var isReady: Bool { if case .ready = loaded { true } else { false } }
+
+    /// What is shown is about this. A log is that of its step, whatever is committed since.
+    private var now: Attempt? {
+        guard let attempt = task.view?.attempt else { return nil }
+        if case .look(.log) = item.source { return Attempt(run: attempt.run, commit: nil) }
+        return attempt
     }
 
     private var notes: NoteWriter? {
-        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt)
+        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt, open: write)
+    }
+
+    private func saw(_ isOnScreen: Bool) {
+        if isOnScreen, case .evidence(let key) = item.source { task.saw(key) }
     }
 
     private func read() async {
-        if case .ready = loaded, !item.grows { return }
-        attempt = task.view?.attempt
+        if attempt != now {
+            loaded = .reading
+        } else if isReady, !item.grows {
+            return
+        }
+        attempt = now
         switch item.source {
         case .look(let look):
             await task.show(look) { if !Task.isCancelled { loaded = $0 } }
         case .evidence(let key):
+            let gone = Loaded.failed(say("The task has gone on since. Close this to see it."))
+            guard key.edition == task.view?.edition else { return loaded = gone }
             await task.load(key)
-            loaded = task.evidence[key] ?? .failed("The task has gone on since. Close this to see it.")
+            loaded = task.evidence[key] ?? gone
         }
     }
 }
@@ -102,11 +175,24 @@ extension View {
     }
 }
 
-/// `limit` is how many rows are drawn before a button that shows all of them.
+extension View {
+    /// Whether this is on the screen, if it is what a person has to see.
+    @ViewBuilder fileprivate func tells(_ onSight: ((Bool) -> Void)?) -> some View {
+        if let onSight {
+            onScrollVisibilityChange(threshold: 0.5, onSight).onDisappear { onSight(false) }
+        } else {
+            self
+        }
+    }
+}
+
+/// An excerpt is next to its reason, with a button that shows all of it.
 struct LoadedView: View {
     let loaded: Loaded
-    let limit: Int?
+    let isExcerpt: Bool
     let notes: NoteWriter?
+    /// Called with whether the part that the reason is about is on the screen.
+    let onSight: (Bool) -> Void
     let showAll: () -> Void
     let retry: () -> Void
 
@@ -117,7 +203,7 @@ struct LoadedView: View {
         case .failed(let why):
             VStack(alignment: .leading, spacing: 10) {
                 Text(why).face(.regular, 15).foregroundStyle(Palette.red)
-                Button("Try again", action: retry).buttonStyle(WideButton(fills: false))
+                Button(say("Try again"), action: retry).buttonStyle(WideButton(fills: false))
             }
             .padding(16)
         case .ready(.text(let text)):
@@ -128,13 +214,20 @@ struct LoadedView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 6)
+                .overlay(alignment: .top) { beginning }
         case .ready(.page(let url)):
-            PageLink(url: url).padding(16)
+            PageLink(url: url).padding(16).overlay(alignment: .top) { beginning }
         case .ready(.log(let parts)):
-            LogView(parts: parts, limit: limit, showAll: showAll)
+            LogView(parts: parts, isExcerpt: isExcerpt, onSight: onSight, showAll: showAll)
         case .ready(.changes(let files)):
-            ChangesView(files: files, limit: limit, notes: notes, showAll: showAll)
+            ChangesView(
+                files: files, isExcerpt: isExcerpt, notes: notes, onSight: onSight, showAll: showAll
+            )
         }
+    }
+
+    private var beginning: some View {
+        Color.clear.frame(height: 40).tells(onSight).allowsHitTesting(false)
     }
 }
 
@@ -146,7 +239,7 @@ struct PageLink: View {
         if let link = URL(string: url), link.scheme == "https" {
             VStack(alignment: .leading, spacing: 8) {
                 Text(url).face(.mono, 13).foregroundStyle(Palette.dim)
-                Link("Open on GitHub", destination: link).buttonStyle(WideButton(fills: false))
+                Link(say("Open on GitHub"), destination: link).buttonStyle(WideButton(fills: false))
             }
         }
     }
@@ -154,34 +247,39 @@ struct PageLink: View {
 
 private struct LogView: View {
     let parts: [LogPart]
-    let limit: Int?
+    let isExcerpt: Bool
+    let onSight: (Bool) -> Void
     let showAll: () -> Void
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+            ForEach(Array(parts.enumerated()), id: \.offset) { at, part in
                 if let name = part.name {
                     Text(name)
                         .face(.monoBold, 12)
                         .foregroundStyle(Palette.dim)
                         .padding(.vertical, 6)
                 }
-                // Why it failed is at the end.
-                let lines = part.lines.suffix(limit ?? .max)
-                let hidden = part.lines.count - lines.count
-                if hidden > 0 {
-                    Button("Show \(hidden) lines before", action: showAll)
+                let first = isExcerpt ? Int(part.excerptFrom) : 0
+                if first > 0 {
+                    Button(say(one: "Show {count} line before", many: "Show {count} lines before", count: first), action: showAll)
                         .face(.medium, 14)
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 40)
                 } else if part.leftOut > 0 {
-                    Text("\(part.leftOut) lines before these are only on the computer")
+                    Text(say(
+                    one: "{count} line before these is only on the computer",
+                    many: "{count} lines before these are only on the computer", count: Int(part.leftOut)
+                ))
                         .face(.regular, 13)
                         .foregroundStyle(Palette.dim)
                         .padding(.vertical, 6)
                 }
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(line.isEmpty ? " " : line)
+                ForEach(first..<part.lines.count, id: \.self) { row in
+                    // Why it failed is at the end.
+                    let isLast = at == parts.count - 1 && row == part.lines.count - 1
+                    Text(part.lines[row].isEmpty ? " " : part.lines[row])
+                        .tells(isLast ? onSight : nil)
                         .face(.mono, 12.5)
                         .foregroundStyle(Palette.body)
                         .textSelection(.enabled)
@@ -196,43 +294,47 @@ private struct LogView: View {
 
 private struct ChangesView: View {
     let files: [FileView]
-    let limit: Int?
+    let isExcerpt: Bool
     let notes: NoteWriter?
+    let onSight: (Bool) -> Void
     let showAll: () -> Void
-    @State private var writing: NoteTarget?
 
     var body: some View {
+        let reason = Shown.changes(files: files).rowOfReason
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(files.enumerated()), id: \.offset) { _, file in
-                FileHead(file: file)
+            ForEach(Array(files.enumerated()), id: \.offset) { number, file in
+                FileHead(file: file).tells(reason == nil && number == 0 ? onSight : nil)
                 let rows = shown(of: file)
                 if rows.lowerBound > 0 {
-                    more("Show \(rows.lowerBound) lines before")
+                    more(say(
+                        one: "Show {count} line before", many: "Show {count} lines before",
+                        count: rows.lowerBound
+                    ))
                 }
-                ForEach(rows, id: \.self) { at in
+                ForEach(rows.map { RowPlace(file: number, row: $0) }, id: \.self) { place in
+                    let at = place.row
                     DiffRow(row: file.rows[at], isAbout: file.about.map(Int.init) == at)
+                        .tells(place == reason ? onSight : nil)
                         .onTapGesture { write(file.path, file.rows[at]) }
                         .accessibilityAddTraits(notes == nil ? [] : .isButton)
-                        .accessibilityHint(notes == nil ? "" : "Writes a note")
+                        .accessibilityHint(notes == nil ? "" : say("Writes a note"))
                     if let note = notes?.note(file.path, file.rows[at]) {
                         NoteLine(note: note) { write(file.path, file.rows[at]) }
                     }
                 }
                 if rows.upperBound < file.rows.count {
-                    more("Show \(file.rows.count - rows.upperBound) more lines")
+                    more(say(
+                        one: "Show {count} more line", many: "Show {count} more lines",
+                        count: file.rows.count - rows.upperBound
+                    ))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(item: $writing) { NoteSheet(target: $0) }
     }
 
-    /// Around what the reason is about.
     private func shown(of file: FileView) -> Range<Int> {
-        guard let limit, file.rows.count > limit else { return 0..<file.rows.count }
-        let about = Int(file.about ?? 0)
-        let first = about < limit - 20 ? 0 : about - 20
-        return first..<min(first + limit, file.rows.count)
+        isExcerpt ? Int(file.excerptFrom)..<Int(file.excerptTo) : 0..<file.rows.count
     }
 
     private func more(_ text: String) -> some View {
@@ -247,10 +349,10 @@ private struct ChangesView: View {
         guard let notes, let (side, line) = row.place else { return }
         let text = row.parts.map(\.text).joined()
         let before = notes.note(path, row)?.text ?? ""
-        writing = NoteTarget(
+        notes.open(NoteTarget(
             task: notes.task, attempt: notes.attempt, path: path, side: side, line: line,
             code: text, before: before
-        )
+        ))
     }
 }
 
@@ -322,7 +424,7 @@ private struct DiffRow: View {
             all += text
         }
         if row.lacksNewline {
-            var text = AttributedString("  No line break at the end")
+            var text = AttributedString("  " + say("No line break at the end"))
             text.foregroundColor = Palette.dim
             all += text
         }
@@ -349,9 +451,9 @@ private struct DiffRow: View {
 
     private var spoken: String {
         let kind = switch row.kind {
-        case .added: "Added line"
-        case .removed: "Removed line"
-        case .same, .place: "Line"
+        case .added: say("Added line")
+        case .removed: say("Removed line")
+        case .same, .place: say("Line")
         }
         let text = row.parts.map(\.text).joined()
         return "\(kind) \(row.place.map { "\($0.1)" } ?? ""): \(text)"
@@ -378,7 +480,7 @@ private struct NoteLine: View {
                 .padding(.vertical, 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Your note: \(note.text)")
+        .accessibilityLabel(say("Your note: {note}", ["note": note.text]))
     }
 }
 
@@ -393,7 +495,7 @@ struct NoteTarget: Identifiable {
     let before: String
 }
 
-private struct NoteSheet: View {
+struct NoteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isWriting: Bool
     let target: NoteTarget
@@ -401,25 +503,24 @@ private struct NoteSheet: View {
     @State private var problem: String?
 
     var body: some View {
-        FittedSheet {
+        FittedSheet(problem: problem) {
             VStack(alignment: .leading, spacing: 14) {
-                SheetHead(title: "Note on line \(target.line)") { dismiss() }
+                SheetHead(title: say("Note on line {line}", ["line": "\(target.line)"])) { dismiss() }
                 Text(target.code)
                     .face(.mono, 13)
                     .foregroundStyle(Palette.body)
                     .lineLimit(3)
-                WritingField(prompt: "What should change here?", text: $text, lines: 3)
+                WritingField(prompt: say("What should change here?"), text: $text, lines: 3)
                     .focused($isWriting)
-                Text("The notes are sent when you reject the task.")
+                Text(say("The notes are sent when you reject the task."))
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
-                if let problem { Notice(text: problem, tone: .stopped) }
             }
         } buttons: {
             if !target.before.isEmpty {
-                Button("Remove") { write("") }.buttonStyle(WideButton())
+                Button(say("Remove")) { write("") }.buttonStyle(WideButton())
             }
-            Button("Keep the note") { write(text) }
+            Button(say("Keep the note")) { write(text) }
                 .buttonStyle(WideButton(weight: .strong))
                 .disabled(text.allSatisfy(\.isWhitespace))
         }

@@ -10,7 +10,7 @@ use super::*;
 fn the_computer_remembers_its_key_its_port_and_its_devices() {
     let fake = Fake::new();
     let host = fake.host();
-    let computer = remote(&host, Rights::Decide);
+    let computer = remote(&host);
     host.rename(host.devices()[0].id, "Pad").unwrap();
     let state = host.state();
     assert!(matches!(fake.open(), Err(Error::InUse { .. })));
@@ -20,7 +20,6 @@ fn the_computer_remembers_its_key_its_port_and_its_devices() {
     let host = fake.open().unwrap();
     assert_eq!(host.state(), state);
     assert_eq!(host.devices()[0].name, "Pad");
-    assert_eq!(host.devices()[0].rights, Rights::Decide);
     Raw::new(&computer);
 
     host.stop().unwrap();
@@ -34,7 +33,7 @@ fn only_the_person_can_read_the_files() {
     let files = fake.files();
     fs::set_permissions(&files, fs::Permissions::from_mode(0o755)).unwrap();
     let host = fake.host();
-    paired(&host, Rights::Look);
+    paired(&host);
     let mode = |path: &PathBuf| fs::metadata(path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&files), 0o700);
     for file in fs::read_dir(&files).unwrap() {
@@ -68,7 +67,7 @@ impl Drop for ReadOnly {
 fn a_device_that_could_not_be_removed_from_the_file_can_be_revoked_again() {
     let fake = Fake::new();
     let host = fake.host();
-    let computer = remote(&host, Rights::Everything);
+    let computer = remote(&host);
     let id = host.devices()[0].id;
     let read_only = ReadOnly::new(&fake);
     for _ in 0..2 {
@@ -93,7 +92,7 @@ fn what_could_not_be_saved_is_saved_when_devices_are_turned_off_or_the_app_close
     for is_stopped in [true, false] {
         let fake = Fake::new();
         let host = fake.host();
-        paired(&host, Rights::Everything);
+        paired(&host);
         let read_only = ReadOnly::new(&fake);
         assert!(host.revoke(host.devices()[0].id).is_err());
         assert!(host.stop().is_err());
@@ -114,7 +113,7 @@ fn what_could_not_be_saved_is_saved_when_devices_are_turned_off_or_the_app_close
 fn the_next_app_can_open_it_at_once() {
     let fake = Fake::new();
     let mut host = fake.host();
-    let computer = remote(&host, Rights::Look);
+    let computer = remote(&host);
     for _ in 0..20 {
         let _open = Raw::new(&computer);
         drop(host);
@@ -126,7 +125,7 @@ fn the_next_app_can_open_it_at_once() {
 fn a_port_that_devices_know_is_not_changed() {
     let fake = Fake::new();
     let host = fake.host();
-    paired(&host, Rights::Look);
+    paired(&host);
     let state = host.state();
     let State::On { port } = state else {
         panic!("it listens");
@@ -176,7 +175,7 @@ fn assert_hides(said: &[u8], secrets: &[&[u8]], what: &str) {
 fn no_secret_is_in_a_debug_an_error_or_another_file() {
     let fake = Fake::new();
     let host = fake.host();
-    let code = host.make_code(Rights::Decide).unwrap();
+    let code = host.make_code().unwrap();
     let invitation: Invitation = code.link().parse().unwrap();
     let of_device = PrivateKey::generate().unwrap();
     let key_file = fake.files().join("computer.key");
@@ -211,7 +210,7 @@ fn no_secret_is_in_a_debug_an_error_or_another_file() {
 #[test]
 fn a_code_has_every_kind_of_address() {
     let fake = Fake::new();
-    let mut before = invitation(&fake.host(), Rights::Decide);
+    let mut before = invitation(&fake.host());
     let hosts = ["10.0.0.2", "fd7a:115c:a1e0::1", "My-Mac.local"];
     before.hosts = hosts.map(str::to_owned).into();
     let after: Invitation = before.link().parse().unwrap();
@@ -236,9 +235,9 @@ fn a_link_that_is_no_code_is_refused() {
         let parsed = link.parse::<Invitation>();
         assert!(matches!(parsed, Err(Error::NotACode)), "{link}");
     }
-    assert!(matches!(parse(&[2, 0]), Err(Error::NewerCode)));
+    assert!(matches!(parse(&[3, 0]), Err(Error::NewerCode)));
     let fake = Fake::new();
-    let code = fake.host().make_code(Rights::Look).unwrap();
+    let code = fake.host().make_code().unwrap();
     let (_, code) = code.link().split_once("c=").unwrap();
     let whole = URL_SAFE_NO_PAD.decode(code).unwrap();
     assert!(parse(&whole).is_ok());

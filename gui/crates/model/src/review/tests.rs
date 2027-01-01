@@ -170,6 +170,21 @@ fn what_the_agent_does_now_is_no_news() {
 }
 
 #[test]
+fn an_agent_that_got_its_answer_is_news() {
+    let waits = |waits_for_user| {
+        let mut task = task(TaskState::Running);
+        task.activity = Some(Activity {
+            last_output: None,
+            last_operation: None,
+            waits_for_user,
+        });
+        task
+    };
+    assert!(has_news(&waits(false), &waits(true)));
+    assert!(has_news(&waits(true), &waits(false)));
+}
+
+#[test]
 fn a_cause_shows_first_what_can_be_shown() {
     let (task, mut details) = needs_review();
     let needs_you = details.task.needs_you.as_mut().unwrap();

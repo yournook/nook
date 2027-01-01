@@ -4,23 +4,28 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, FocusHandle, Focusable, Global, KeyContext,
-    KeyUpEvent, Pixels, Point, Render, ScrollHandle, SharedString, Subscription, Task, WeakEntity,
-    Window, div, prelude::*, px,
+    AnyView, App, AppContext as _, Context, Entity, EntityId, FocusHandle, Focusable, Global,
+    KeyContext, KeyUpEvent, ModifiersChangedEvent, MouseDownEvent, Pixels, Point, Render,
+    ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*,
+    px,
 };
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::{ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+use nook_words::say;
 
+use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
+use crate::screens::menu::Menu;
 use crate::screens::talk::LeadOf;
 use crate::screens::{self, decide, side};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
-use crate::ui::theme::{ActiveTheme as _, Theme};
+use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::line;
+use typed::Typed;
 
 /// A key that is held comes again earlier than this. Later, its end was not heard of, as when another
 /// app came to the front.
@@ -31,15 +36,23 @@ const SAYS_FOR: Duration = Duration::from_secs(8);
 /// How often what depends on the time is looked at.
 const TICK: Duration = Duration::from_secs(1);
 
-const STAYS: &str = "This stays open, because you wrote something here. Press esc to close it.";
+/// Marks what the person sees in front, for the keys.
+const FRONT: &str = "Front";
+
+/// What closes a dialog that waits for an answer: esc, or a click.
+const CLOSING: u64 = 1;
+
+fn stays() -> &'static str {
+    say!("This stays open, because you wrote something here. Press esc to close it.")
+}
 
 struct Layer {
     view: AnyView,
     focus: FocusHandle,
+    /// Where the keys go while it is in front.
+    keys: FocusHandle,
     /// Whether the person wrote something in it that would be lost.
     has_text: Option<HasText>,
-    /// Where the keys went before.
-    before: Option<FocusHandle>,
     /// Lists that open beside a button have no veil.
     is_light: bool,
 }
@@ -54,6 +67,8 @@ struct Said {
 
 pub struct Shell {
     focus: FocusHandle,
+    /// Where the keys go while the board is in front.
+    keys: FocusHandle,
     scope: Scope,
     /// Not before the projects are known.
     has_arrived: bool,
@@ -65,13 +80,18 @@ pub struct Shell {
     /// In a narrow window, the columns do not all have room.
     pub(crate) across: ScrollHandle,
     pub(crate) side_scroll: ScrollHandle,
-    pub(crate) find: Option<Entity<Field>>,
+    pub(crate) find: Entity<Field>,
+    /// How much room the head has for it.
+    pub(crate) find_room: Pixels,
+    /// Whether the head has room for `Closed tasks`, which otherwise is in the menu.
+    pub(crate) shows_closed: bool,
     /// Where the button `More` is.
     pub(crate) more: Point<Pixels>,
     layers: Vec<Layer>,
     said: Option<Said>,
     /// When it came last, as long as it is held.
     enter: Option<Instant>,
+    typed: Typed,
     /// Only while somebody can see the window.
     ticks: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -113,14 +133,16 @@ fn put<V: Render + Focusable>(
     cx: &mut App,
 ) {
     with(window, cx, move |shell, window, cx| {
+        if let Some(keys) = window.focused(cx) {
+            *shell.keys() = keys;
+        }
         let focus = view.focus_handle(cx);
-        let before = window.focused(cx);
         window.focus(&focus, cx);
         shell.layers.push(Layer {
             view: view.into(),
+            keys: focus.clone(),
             focus,
             has_text,
-            before,
             is_light,
         });
         cx.notify();
@@ -132,14 +154,62 @@ pub fn close(window: &mut Window, cx: &mut App) {
     with(window, cx, Shell::close_top);
 }
 
-/// Closes this one, also if another one is in front of it by now.
+/// Closes this one after an answer, also if another one is in front of it by now.
 pub fn close_view<V: 'static>(view: &WeakEntity<V>, window: &mut Window, cx: &mut App) {
+    close_then(view, window, cx, |_, _, _, _| {});
+}
+
+/// As [`close_view`]. `then` learns whether it was in front. If not, the person has closed it or
+/// went on to something else, and nothing may come in their way.
+pub fn close_then<V: 'static>(
+    view: &WeakEntity<V>,
+    window: &mut Window,
+    cx: &mut App,
+    then: impl FnOnce(bool, &mut Shell, &mut Window, &mut Context<Shell>) + 'static,
+) {
     let view = view.entity_id();
     with(window, cx, move |shell, window, cx| {
-        let mut layers = shell.layers.iter();
-        if let Some(at) = layers.position(|layer| layer.view.entity_id() == view) {
+        let at = shell.place_of(view);
+        let was_in_front = at.is_some_and(|at| at + 1 == shell.layers.len());
+        if let Some(at) = at {
             shell.close_at(at, window, cx);
         }
+        if was_in_front {
+            shell.hush(cx);
+        }
+        then(was_in_front, shell, window, cx);
+    });
+}
+
+/// What the person types just now was for something that is over, so it goes nowhere.
+pub fn hush(window: &mut Window, cx: &mut App) {
+    with(window, cx, |shell, _, cx| shell.hush(cx));
+}
+
+/// How often the person did something so far, for [`Shell::went_on`].
+#[must_use]
+pub fn touches(cx: &App) -> u64 {
+    let shell = cx.global::<TheShell>().0.upgrade();
+    shell.map_or(0, |shell| shell.read(cx).typed.touches())
+}
+
+/// Lets the keys go to this part of the `view`, for everything that the person did not do just now:
+/// if something else is in front, they go there once it is closed.
+pub fn give_keys<V: 'static>(
+    view: &WeakEntity<V>,
+    part: FocusHandle,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = view.entity_id();
+    with(window, cx, move |shell, window, cx| {
+        let Some(at) = shell.place_of(view) else {
+            return;
+        };
+        if at + 1 == shell.layers.len() {
+            window.focus(&part, cx);
+        }
+        shell.layers[at].keys = part;
     });
 }
 
@@ -169,25 +239,32 @@ pub fn with(
 
 impl Shell {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.set_global(Theme::of(window.appearance()));
+        appearance::follow(window.appearance(), cx);
         cx.set_global(TheShell(cx.weak_entity()));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let nook = Nook::of(cx);
+        let find = cx.new(|cx| Field::new(|| say!("Find a task"), cx));
         let subscriptions = vec![
+            cx.subscribe_in(&find, window, |shell, _, event, window, cx| match event {
+                FieldEvent::Changed => shell.choose_found(cx),
+                FieldEvent::Submitted => shell.go_to_found(window, cx),
+            }),
             cx.observe(&nook, |shell, nook, cx| shell.settle(&nook, cx)),
             cx.observe_window_appearance(window, |_, window, cx| {
-                cx.set_global(Theme::of(window.appearance()));
-                cx.refresh_windows();
+                appearance::follow(window.appearance(), cx);
             }),
             cx.observe_window_visibility(window, |shell, visibility, window, cx| {
                 if visibility.is_visible() {
                     shell.follow_time(window, cx);
                 }
             }),
+            Self::heed_keys(cx),
+            Self::keep_keys_in_front(cx),
             Self::let_enter_go(cx),
         ];
         let mut shell = Self {
+            keys: focus.clone(),
             focus,
             scope: Scope::All,
             has_arrived: false,
@@ -197,11 +274,14 @@ impl Shell {
             columns: Default::default(),
             across: ScrollHandle::new(),
             side_scroll: ScrollHandle::new(),
-            find: None,
+            find,
+            find_room: px(0.),
+            shows_closed: false,
             more: Point::default(),
             layers: Vec::new(),
             said: None,
             enter: None,
+            typed: Typed::default(),
             ticks: None,
             _subscriptions: subscriptions,
         };
@@ -232,17 +312,92 @@ impl Shell {
         }));
     }
 
+    /// Has to be the first one that hears of a key.
+    fn heed_keys(cx: &mut Context<Self>) -> Subscription {
+        let shell = cx.weak_entity();
+        cx.intercept_keystrokes(move |event, _, cx| {
+            let now = cx.background_executor().now();
+            let goes_nowhere =
+                shell.update(cx, |shell, _| shell.typed.press(&event.keystroke, now));
+            if goes_nowhere.unwrap_or(false) {
+                cx.stop_propagation();
+            }
+        })
+    }
+
+    pub(crate) fn hush(&mut self, cx: &App) {
+        self.typed.hush(cx.background_executor().now());
+    }
+
+    /// Whether the person did something since these `touches` other than closing a dialog, if there
+    /// was one.
+    pub(crate) fn went_on(&self, touches: u64, had_dialog: bool) -> bool {
+        let own = if had_dialog { CLOSING } else { 0 };
+        self.typed.touches() > touches + own
+    }
+
+    /// What a key does is about what the person sees in front. This holds wherever the keys would go,
+    /// so that none of them decides about a task that is hidden.
+    fn keep_keys_in_front(cx: &mut Context<Self>) -> Subscription {
+        let shell = cx.weak_entity();
+        let mut is_again = false;
+        cx.intercept_keystrokes(move |event, window, cx| {
+            let was_again = std::mem::take(&mut is_again);
+            if event.context_stack.iter().any(|it| it.contains(FRONT)) {
+                return;
+            }
+            cx.stop_propagation();
+            let _ = shell.update(cx, |shell, cx| shell.focus_front(window, cx));
+            // Once, so that it ends also if nothing in front takes keys.
+            if !was_again {
+                is_again = true;
+                let key = event.keystroke.clone();
+                window.defer(cx, move |window, cx| {
+                    window.dispatch_keystroke(key, cx);
+                });
+            }
+        })
+    }
+
+    fn focus_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let front = self.layers.last().map_or(&self.focus, |layer| &layer.focus);
+        window.focus(front, cx);
+    }
+
+    fn keys(&mut self) -> &mut FocusHandle {
+        let front = self.layers.last_mut();
+        front.map_or(&mut self.keys, |layer| &mut layer.keys)
+    }
+
+    /// Lets the keys go to this part of the board, once that is in front.
+    fn focus_on_board(&mut self, part: FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
+        if self.layers.is_empty() {
+            window.focus(&part, cx);
+        }
+        self.keys = part;
+        cx.notify();
+    }
+
+    fn place_of(&self, view: EntityId) -> Option<usize> {
+        let mut layers = self.layers.iter();
+        layers.position(|layer| layer.view.entity_id() == view)
+    }
+
     /// Enter goes on to the next thing, and at last it decides. Held, it would do all of that with
     /// nothing read, so it has to be pressed for each.
     fn let_enter_go(cx: &mut Context<Self>) -> Subscription {
         let shell = cx.weak_entity();
         cx.intercept_keystrokes(move |event, _, cx| {
-            let is_enter = event.keystroke.key == "enter" && !event.keystroke.modifiers.modified();
+            let modifiers = event.keystroke.modifiers;
+            let is_line = modifiers.shift || modifiers.alt || modifiers.control;
+            let is_enter = event.keystroke.key == "enter" && !is_line;
             let is_typed = event
                 .context_stack
                 .iter()
                 .any(|it| it.contains(terminal::CONTEXT));
-            if !is_enter || is_typed {
+            // That of a key that did not go to what is in front comes once more.
+            let is_in_front = event.context_stack.iter().any(|it| it.contains(FRONT));
+            if !is_enter || is_typed || !is_in_front {
                 return;
             }
             let now = cx.background_executor().now();
@@ -300,7 +455,7 @@ impl Shell {
             self.scope = scope;
             self.chosen = None;
             self.place = None;
-            self.find = None;
+            self.empty_find(cx);
             for column in &self.columns {
                 column.set_offset(gpui::Point::default());
             }
@@ -309,8 +464,7 @@ impl Shell {
             self.place = first.and_then(|spot| self.board(&snapshot).position(spot));
             self.chosen = first.and_then(|spot| snapshot.key(spot));
         }
-        window.focus(&self.focus, cx);
-        cx.notify();
+        self.focus_on_board(self.focus.clone(), window, cx);
     }
 
     /// Shows the project of the task, and the task in it.
@@ -376,27 +530,28 @@ impl Shell {
         }
     }
 
-    /// Whether the one in front is of this kind.
+    /// What is in front, if it is of this kind.
     #[must_use]
-    pub fn shows<V: 'static>(&self) -> bool {
-        self.layers
-            .last()
-            .is_some_and(|layer| layer.view.clone().downcast::<V>().is_ok())
+    pub fn front<V: 'static>(&self) -> Option<Entity<V>> {
+        self.layers.last()?.view.clone().downcast::<V>().ok()
     }
 
-    fn close_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    #[must_use]
+    pub fn is_board_in_front(&self) -> bool {
+        self.layers.is_empty()
+    }
+
+    pub(crate) fn close_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(at) = self.layers.len().checked_sub(1) {
             self.close_at(at, window, cx);
         }
     }
 
     fn close_at(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let layer = self.layers.remove(at);
-        if let Some(above) = self.layers.get_mut(at) {
-            above.before = layer.before;
-        } else {
-            let under = self.layers.last().map_or(&self.focus, |layer| &layer.focus);
-            window.focus(layer.before.as_ref().unwrap_or(under), cx);
+        self.layers.remove(at);
+        if at == self.layers.len() {
+            let keys = self.keys().clone();
+            window.focus(&keys, cx);
         }
         cx.notify();
     }
@@ -405,7 +560,7 @@ impl Shell {
     fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let top = self.layers.last().and_then(|layer| layer.has_text.as_ref());
         if top.is_some_and(|has_text| has_text(cx)) {
-            self.say(STAYS.into(), false, cx);
+            self.say(stays().into(), false, cx);
         } else {
             self.close_top(window, cx);
         }
@@ -483,52 +638,57 @@ impl Shell {
         }
     }
 
-    pub(crate) fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = match &self.find {
-            Some(field) => field.clone(),
-            None => cx.new(|cx| Field::new("Find a card by its title", cx)),
-        };
-        cx.subscribe_in(
-            &field,
-            window,
-            |shell, field, event, window, cx| match event {
-                FieldEvent::Changed => {
-                    let words = field.read(cx).text().to_lowercase();
-                    shell.choose_found(&words, cx);
-                }
-                FieldEvent::Submitted => {
-                    window.focus(&shell.focus, cx);
-                    shell.find = None;
-                    cx.notify();
-                }
-            },
-        )
-        .detach();
-        window.focus(&field.focus_handle(cx), cx);
-        self.find = Some(field);
-        cx.notify();
+    /// What the person looks for, in small letters.
+    pub(crate) fn searched(&self, cx: &App) -> Option<String> {
+        let words = self.find.read(cx).text().trim().to_lowercase();
+        (!words.is_empty()).then_some(words)
     }
 
-    fn choose_found(&mut self, words: &str, cx: &mut Context<Self>) {
+    pub(crate) fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_on_board(self.find.focus_handle(cx), window, cx);
+    }
+
+    /// The card is chosen already.
+    fn go_to_found(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose_found(cx);
+        self.focus_on_board(self.focus.clone(), window, cx);
+    }
+
+    fn choose_found(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let Some(words) = self.searched(cx) else {
+            return;
+        };
         let snapshot = Nook::read(cx).snapshot().clone();
         let all = self.board(&snapshot).in_list_order();
         let found = all.into_iter().find(|spot| {
             let task = snapshot.at(*spot);
-            task.is_some_and(|(_, task)| task.title().to_lowercase().contains(words))
+            task.is_some_and(|(_, task)| task.title().to_lowercase().contains(&words))
         });
         if let Some(key) = found.and_then(|spot| snapshot.key(spot)) {
             self.choose(key, cx);
         }
+    }
+
+    pub(crate) fn empty_find(&mut self, cx: &mut Context<Self>) {
+        self.find.update(cx, |find, cx| find.set_text("", cx));
         cx.notify();
     }
 
+    pub(crate) fn open_card(&mut self, key: TaskKey, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose(key.clone(), cx);
+        // With the keys in the search, a letter would go there after the task.
+        self.focus_on_board(self.focus.clone(), window, cx);
+        screens::task::open(key, window, cx);
+    }
+
     fn back(&mut self, _: &keys::Close, window: &mut Window, cx: &mut Context<Self>) {
-        if self.layers.is_empty() {
-            self.find = None;
-            window.focus(&self.focus, cx);
-            cx.notify();
-        } else {
+        if !self.layers.is_empty() {
             self.close_top(window, cx);
+        } else if !self.find.read(cx).text().is_empty() {
+            self.empty_find(cx);
+        } else {
+            self.focus_on_board(self.focus.clone(), window, cx);
         }
     }
 
@@ -536,6 +696,17 @@ impl Shell {
         self.project(Nook::read(cx).snapshot())
             .map(|project| project.key.clone())
     }
+}
+
+/// What needs the person after `task`, in the order in which [`next_waiting`] goes through it.
+#[must_use]
+pub fn waiting_after(task: &TaskKey, cx: &App) -> Vec<TaskKey> {
+    let mut waiting = Nook::read(cx).snapshot().waiting();
+    if let Some(at) = waiting.iter().position(|key| key == task) {
+        waiting.rotate_left(at);
+        waiting.remove(0);
+    }
+    waiting
 }
 
 /// From `from` on, or the first one.
@@ -573,7 +744,7 @@ pub fn name_of(scope: &Scope, snapshot: &Snapshot) -> String {
             .map_or_else(|| name.to_string(), |project| project.label.clone())
     };
     match scope {
-        Scope::All => "Needs you".to_owned(),
+        Scope::All => say!("Needs you").to_owned(),
         Scope::Project(name) => project(name),
         Scope::Group(id) => {
             let group = snapshot.groups.iter().find(|group| group.id == *id);
@@ -588,17 +759,33 @@ impl Focusable for Shell {
     }
 }
 
-fn context(name: &str) -> KeyContext {
+fn context(name: &'static str, is_in_front: bool) -> KeyContext {
     let mut context = KeyContext::default();
-    context.add(name.to_owned());
+    context.add(name);
+    if is_in_front {
+        context.add(FRONT);
+    }
     context
+}
+
+/// Counts every click. The root itself does not hear of those on a layer, which covers it.
+fn clicks(cx: &Context<Shell>) -> impl IntoElement {
+    let shell = cx.weak_entity();
+    let listen = move |_, (), window: &mut Window, _: &mut App| {
+        window.on_mouse_event(move |_: &MouseDownEvent, phase, _, cx| {
+            if phase.capture() {
+                let _ = shell.update(cx, |shell, _| shell.typed.click());
+            }
+        });
+    };
+    canvas(|_, _, _| {}, listen).absolute().size_0()
 }
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let board = div()
-            .key_context(context("Board"))
+            .key_context(context("Board", self.layers.is_empty()))
             .track_focus(&self.focus)
             .size_full()
             .flex()
@@ -618,12 +805,16 @@ impl Render for Shell {
             }))
             .on_action(cx.listener(|it, _: &keys::OpenTask, window, cx| {
                 if let Some(key) = it.chosen.clone() {
-                    screens::task::open(key, window, cx);
+                    it.open_card(key, window, cx);
                 }
             }))
+            .on_action(
+                cx.listener(|it, _: &keys::GoToFound, window, cx| it.go_to_found(window, cx)),
+            )
             .on_action(cx.listener(|it, act: &keys::Act, window, cx| it.act(*act, window, cx)))
             .on_action(cx.listener(|it, _: &keys::ShowMenu, window, cx| {
-                let more = cx.new(|cx| screens::menu::Menu::new(it.chosen.clone(), it.more, cx));
+                let (chosen, has_closed) = (it.chosen.clone(), !it.shows_closed);
+                let more = cx.new(|cx| Menu::new(chosen, has_closed, it.more, cx));
                 open_menu(more, window, cx);
             }))
             .on_action(cx.listener(|it, _: &keys::ReadIssue, window, cx| {
@@ -652,7 +843,7 @@ impl Render for Shell {
             );
         div()
             .id("nook")
-            .key_context(context("nook"))
+            .key_context("nook")
             .relative()
             .size_full()
             .bg(theme.rail)
@@ -694,12 +885,19 @@ impl Render for Shell {
                     shell.enter = None;
                 }
             }))
+            // macOS does not say that a key went up while `cmd` was down.
+            .on_modifiers_changed(cx.listener(|shell, event: &ModifiersChangedEvent, _, _| {
+                if !event.modifiers.platform {
+                    shell.enter = None;
+                }
+            }))
             .child(board)
+            .child(clicks(cx))
             .children(self.layers.iter().enumerate().map(|(at, layer)| {
                 let is_top = at + 1 == self.layers.len();
                 div()
                     .id(("layer", at))
-                    .key_context(context("Layer"))
+                    .key_context(context("Layer", is_top))
                     .absolute()
                     .inset_0()
                     .occlude()
@@ -742,5 +940,7 @@ impl Render for Shell {
     }
 }
 
+mod typed;
+
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

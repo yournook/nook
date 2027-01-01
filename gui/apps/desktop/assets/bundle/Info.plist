@@ -12,6 +12,12 @@
 	<string>dev.yournook.nook</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<!-- The system draws some of the menus and the dialog for a directory. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ja</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>nook</string>
 	<key>CFBundlePackageType</key>

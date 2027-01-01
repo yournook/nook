@@ -5,7 +5,8 @@ import SwiftUI
 @MainActor @Observable
 final class Acting {
     struct Question: Identifiable {
-        let id = UUID()
+        /// It stays if the same is asked again about what the task is now.
+        let id: UUID
         let action: Action
         let core: Asked
         let view: QuestionView
@@ -13,6 +14,7 @@ final class Acting {
 
     /// The question on the screen.
     var question: Question?
+    private(set) var choices: [ChoiceView] = []
     /// Why the answer to it did not work.
     private(set) var problem: String?
     /// The button that waits for the computer.
@@ -26,7 +28,7 @@ final class Acting {
             do {
                 let asked = try await offMain { try core.ask(action: action) }
                 problem = nil
-                question = Question(action: action, core: asked, view: asked.view())
+                show(asked, as: UUID(), for: action)
             } catch {
                 computer.failed(task, error.says)
             }
@@ -34,19 +36,44 @@ final class Acting {
         }
     }
 
+    private func show(_ asked: Asked, as id: UUID, for action: Action) {
+        choices = asked.choices()
+        question = Question(id: id, action: action, core: asked, view: asked.view())
+    }
+
+    /// The person wants to see the other options of a choice.
+    func change(_ choice: Int) {
+        question?.core.change(choice: UInt32(choice))
+        choices = question?.core.choices() ?? []
+    }
+
+    func pick(_ option: Int, of choice: Int) {
+        question?.core.pick(choice: UInt32(choice), option: UInt32(option))
+        choices = question?.core.choices() ?? []
+    }
+
     /// The answer can come when the person has closed the question, or is at another task.
     func answer(
-        _ asked: Question, _ text: String, _ chosen: [UInt32], opensNext: Bool,
+        _ asked: Question, _ text: String, opensNext: Bool,
         of task: TaskModel, in computer: OpenComputer
     ) {
         guard busy == nil else { return }
         busy = asked.action
         problem = nil
+        let core = task.core
         Task {
             var failure: String?
+            var anew: Asked?
             do {
                 computer.toast = try await offMain {
-                    try asked.core.answer(text: text, chosen: chosen)
+                    try asked.core.answer(text: text)
+                }
+            } catch Problem.GoneOn(let says) {
+                do {
+                    anew = try await offMain { try core.ask(action: asked.action) }
+                    failure = says
+                } catch {
+                    failure = "\(says) \(error.says)"
                 }
             } catch {
                 failure = error.says
@@ -54,8 +81,12 @@ final class Acting {
             busy = nil
             let isShown = computer.task === task
             if let failure {
-                let isOpen = isShown && question?.id == asked.id
-                if isOpen { problem = failure } else { computer.failed(task, failure) }
+                if isShown && question?.id == asked.id {
+                    if let anew { show(anew, as: asked.id, for: asked.action) }
+                    problem = failure
+                } else {
+                    computer.failed(task, failure)
+                }
             } else if question == nil || question?.id == asked.id {
                 question = nil
                 if isShown, asked.view.endsTurn { leave(task, in: computer, opensNext: opensNext) }
@@ -86,12 +117,15 @@ private struct TaskQuestions: ViewModifier {
     @Bindable var acting: Acting
 
     func body(content: Content) -> some View {
-        content.sheet(item: $acting.question) { asked in
-            QuestionSheet(task: task, asked: asked) { text, chosen in
-                acting.answer(
-                    asked, text, chosen, opensNext: home.opensNextTask, of: task, in: computer
-                )
+        @Bindable var task = task
+        content
+            .sheet(item: $task.writing) { NoteSheet(target: $0) }
+            .sheet(item: $acting.question) { asked in
+            QuestionSheet(task: task, asked: asked) { text in
+                acting.answer(asked, text, opensNext: home.opensNextTask, of: task, in: computer)
             }
+            // With the text that is kept, if it is asked again.
+            .id(ObjectIdentifier(asked.core))
         }
     }
 }
@@ -102,18 +136,15 @@ private struct QuestionSheet: View {
     @FocusState private var isWriting: Bool
     let task: TaskModel
     let asked: Acting.Question
-    let onAnswer: (String, [UInt32]) -> Void
+    let onAnswer: (String) -> Void
     @State private var text: String
-    @State private var chosen: [UInt32]
 
-    init(
-        task: TaskModel, asked: Acting.Question, onAnswer: @escaping (String, [UInt32]) -> Void
-    ) {
+    init(task: TaskModel, asked: Acting.Question, onAnswer: @escaping (String) -> Void) {
         self.task = task
         self.asked = asked
         self.onAnswer = onAnswer
-        _text = State(initialValue: asked.view.field?.text ?? "")
-        _chosen = State(initialValue: asked.view.choices.map(\.chosen))
+        // The sheet is made anew with another size of the window, and the person has written since.
+        _text = State(initialValue: asked.core.text())
     }
 
     private var question: QuestionView { asked.view }
@@ -121,7 +152,7 @@ private struct QuestionSheet: View {
 
     var body: some View {
         @Bindable var home = home
-        FittedSheet {
+        FittedSheet(problem: task.acting.problem) {
             VStack(alignment: .leading, spacing: 14) {
                 Text(question.title)
                     .face(.semibold, 20)
@@ -142,7 +173,7 @@ private struct QuestionSheet: View {
                 ForEach(question.warns, id: \.self) { warning in
                     Notice(text: warning)
                 }
-                ForEach(Array(question.choices.enumerated()), id: \.offset) { at, choice in
+                ForEach(Array(task.acting.choices.enumerated()), id: \.offset) { at, choice in
                     choiceView(at, choice)
                 }
                 if let field = question.field {
@@ -152,23 +183,24 @@ private struct QuestionSheet: View {
                                 .face(.regular, 14)
                                 .foregroundStyle(Palette.muted)
                         }
-                        WritingField(prompt: "", text: $text, lines: 4, isOneLine: field.isOneLine)
-                            .focused($isWriting)
-                            .accessibilityLabel(field.label)
+                        WritingField(
+                            prompt: "", name: field.label, text: $text, lines: 4,
+                            isOneLine: field.isOneLine
+                        )
+                        .focused($isWriting)
                         if let remark = field.remark {
                             Text(remark).face(.regular, 14).foregroundStyle(Palette.yellow)
                         }
                     }
                 }
                 if question.endsTurn {
-                    Toggle("Open the next task", isOn: $home.opensNextTask)
+                    Toggle(say("Open the next task"), isOn: $home.opensNextTask)
                         .toggleStyle(SwitchStyle())
                 }
-                if let problem = task.acting.problem { Notice(text: problem, tone: .stopped) }
             }
         } buttons: {
-            Button(isWaiting ? "Close" : "Cancel") { dismiss() }.buttonStyle(WideButton())
-            Button(question.button) { onAnswer(text, chosen) }
+            Button(isWaiting ? say("Close") : say("Cancel")) { dismiss() }.buttonStyle(WideButton())
+            Button(question.button) { onAnswer(text) }
                 .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
                 .disabled(isWaiting || lacksText)
         }
@@ -185,23 +217,43 @@ private struct QuestionSheet: View {
     private func choiceView(_ at: Int, _ choice: ChoiceView) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(choice.label).face(.regular, 14).foregroundStyle(Palette.muted)
-            ForEach(Array(choice.options.enumerated()), id: \.offset) { option, name in
-                let isOn = chosen[at] == UInt32(option)
-                Button { chosen[at] = UInt32(option) } label: {
-                    HStack {
-                        Text(name).face(.medium, 15).multilineTextAlignment(.leading)
-                        Spacer()
-                        if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
+            if choice.isOpen {
+                ForEach(Array(choice.options.enumerated()), id: \.offset) { option, name in
+                    optionView(name, isOn: choice.chosen == UInt32(option)) {
+                        task.acting.pick(option, of: at)
                     }
-                    .foregroundStyle(Palette.ink)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(isOn ? Palette.chosen : Palette.card, in: .rect(cornerRadius: 9))
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+            } else {
+                HStack(spacing: 12) {
+                    Text(choice.options[Int(choice.chosen)])
+                        .face(.medium, 15)
+                        .foregroundStyle(Palette.ink)
+                    Button(say("Change")) { task.acting.change(at) }
+                        .face(.regular, 14)
+                        .foregroundStyle(Palette.muted)
+                        .frame(minHeight: 44)
+                        .accessibilityHint(say("Shows the other ways"))
+                }
             }
         }
+    }
+
+    private func optionView(
+        _ name: String, isOn: Bool, choose: @escaping () -> Void
+    ) -> some View {
+        Button(action: choose) {
+            HStack {
+                Text(name).face(.medium, 15).multilineTextAlignment(.leading)
+                Spacer()
+                if isOn { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(isOn ? Palette.chosen : Palette.card, in: .rect(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -229,15 +281,12 @@ struct TaskButtons: View {
     }
 
     var body: some View {
-        if !all.isEmpty || view.then != nil || view.mayNot != nil || next != nil {
+        if !all.isEmpty || view.then != nil || next != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if let then = view.then {
-                    Text("\(Text("Then").foregroundStyle(Palette.yellow))  \(Text(then.text).foregroundStyle(then.isEarly ? Palette.yellow : Palette.dim))")
+                    Text("\(Text(say("Then")).foregroundStyle(Palette.yellow))  \(Text(then.text).foregroundStyle(then.isEarly ? Palette.yellow : Palette.dim))")
                         .face(.medium, 14)
                         .lineLimit(3)
-                }
-                if let mayNot = view.mayNot {
-                    Text(mayNot).face(.regular, 13).foregroundStyle(Palette.dim)
                 }
                 HStack(spacing: 8) {
                     if !others.isEmpty || view.page != nil { menu }
@@ -265,8 +314,8 @@ struct TaskButtons: View {
         let left = view.reasons.count { !$0.isSeen }
         return Button { onNext?(next) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Next to look at")
-                Text("\(left) left").face(.mono, 13).opacity(0.75)
+                Text(say("Next to look at"))
+                Text(say("{count} left", ["count": "\(left)"])).face(.mono, 13).opacity(0.75)
             }
         }
         .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal))
@@ -311,7 +360,7 @@ private struct StepMenu: View, Equatable {
                 }
             }
             if let page, let link = URL(string: page) {
-                Link("Open on GitHub", destination: link)
+                Link(say("Open on GitHub"), destination: link)
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -320,6 +369,6 @@ private struct StepMenu: View, Equatable {
                 .frame(width: 48, height: 46)
                 .background(Palette.button, in: .rect(cornerRadius: 9))
         }
-        .accessibilityLabel("More that you can do")
+        .accessibilityLabel(say("More that you can do"))
     }
 }

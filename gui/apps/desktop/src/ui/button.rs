@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use super::fonts;
-use super::theme::ActiveTheme as _;
+use super::theme::{ActiveTheme as _, Theme};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Weight {
@@ -106,6 +106,18 @@ impl Button {
     }
 }
 
+/// Around what has the keys.
+fn rings(theme: &Theme) -> Vec<BoxShadow> {
+    let ring = |color, width| BoxShadow {
+        color,
+        offset: Point::default(),
+        blur_radius: px(0.),
+        spread_radius: px(width),
+        inset: false,
+    };
+    vec![ring(theme.blue, 4.), ring(theme.panel, 2.)]
+}
+
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
@@ -117,14 +129,7 @@ impl RenderOnce for Button {
         };
         let strong = theme.ink;
         let is_quiet = self.weight == Weight::Quiet;
-        let ring = |color, width| BoxShadow {
-            color,
-            offset: Point::default(),
-            blur_radius: px(0.),
-            spread_radius: px(width),
-            inset: false,
-        };
-        let rings = vec![ring(theme.blue, 4.), ring(theme.panel, 2.)];
+        let rings = rings(theme);
         div()
             .id(self.id)
             .role(gpui::Role::Button)
@@ -177,7 +182,18 @@ pub struct Switch {
     id: &'static str,
     names: Vec<SharedString>,
     chosen: usize,
+    /// One for each of them, if the keys can go there.
+    focus: Vec<FocusHandle>,
     on_choose: OnChoose,
+}
+
+impl Switch {
+    /// Has a ring around the one that has the keys.
+    #[must_use]
+    pub fn focus(mut self, focus: &[FocusHandle]) -> Self {
+        self.focus = focus.to_vec();
+        self
+    }
 }
 
 #[must_use]
@@ -191,6 +207,7 @@ pub fn switch(
         id,
         names: names.into_iter().map(Into::into).collect(),
         chosen,
+        focus: Vec::new(),
         on_choose: std::rc::Rc::new(on_choose),
     }
 }
@@ -199,6 +216,7 @@ impl RenderOnce for Switch {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let (ink, muted, ground) = (theme.ink, theme.muted, theme.card_hover);
+        let rings = rings(theme);
         let names = self.names.into_iter().enumerate().map(move |(at, name)| {
             let is_chosen = at == self.chosen;
             let on_choose = std::rc::Rc::clone(&self.on_choose);
@@ -215,6 +233,10 @@ impl RenderOnce for Switch {
                 .text_size(px(11.5))
                 .text_color(if is_chosen { ink } else { muted })
                 .when(is_chosen, |it| it.bg(ground))
+                .when_some(self.focus.get(at).cloned(), |it, focus| {
+                    let rings = rings.clone();
+                    it.track_focus(&focus).focus(move |it| it.shadow(rings))
+                })
                 .when(!is_chosen, |it| {
                     it.cursor_pointer()
                         .hover(move |style| style.text_color(ink))

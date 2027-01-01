@@ -3,8 +3,6 @@
 use nook_protocol::text::is_invisible;
 use serde::{Deserialize, Serialize};
 
-use crate::Rights;
-
 /// The first message of a device after the handshake. That it can be read proves that the device is
 /// there now, and nothing happens for it before.
 #[derive(Serialize, Deserialize)]
@@ -19,13 +17,11 @@ pub(crate) enum FromDevice {
 pub(crate) enum FromComputer {
     Opened {
         name: String,
-        rights: Rights,
         /// Where the computer can be reached now.
         hosts: Vec<String>,
     },
     Paired {
         name: String,
-        rights: Rights,
     },
     Refused(Why),
 }

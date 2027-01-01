@@ -12,10 +12,10 @@ use zeroize::Zeroizing;
 
 use crate::key::{KEY, PublicKey};
 use crate::words::clean_name;
-use crate::{Error, Result, Rights};
+use crate::{Error, Result};
 
 const PREFIX: &str = "nook://pair?c=";
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 pub(crate) const MOST_HOSTS: usize = 12;
 const LONGEST_HOST: usize = 253;
 
@@ -29,7 +29,6 @@ pub struct Invitation {
     pub(crate) computer: PublicKey,
     pub(crate) token: Zeroizing<[u8; KEY]>,
     pub(crate) name: String,
-    pub(crate) rights: Rights,
     pub(crate) hosts: Vec<String>,
     pub(crate) port: u16,
 }
@@ -42,14 +41,8 @@ impl Invitation {
         &self.name
     }
 
-    /// The computer decides in the end, see [`ComputerRecord`](crate::ComputerRecord).
-    #[must_use]
-    pub fn rights(&self) -> Rights {
-        self.rights
-    }
-
     pub(crate) fn link(&self) -> Zeroizing<String> {
-        let mut bytes = Zeroizing::new(vec![VERSION, self.rights as u8]);
+        let mut bytes = Zeroizing::new(vec![VERSION]);
         bytes.extend(self.port.to_be_bytes());
         bytes.extend(self.computer.0);
         bytes.extend(*self.token);
@@ -109,8 +102,6 @@ impl FromStr for Invitation {
 }
 
 fn parse(mut rest: &[u8]) -> Option<Invitation> {
-    let [rights] = take(&mut rest)?;
-    let rights = Rights::ALL.into_iter().find(|it| *it as u8 == rights)?;
     let port = u16::from_be_bytes(take(&mut rest)?);
     let computer = PublicKey(take(&mut rest)?);
     let token = Zeroizing::new(take(&mut rest)?);
@@ -130,7 +121,6 @@ fn parse(mut rest: &[u8]) -> Option<Invitation> {
         computer,
         token,
         name,
-        rights,
         hosts,
         port,
     })

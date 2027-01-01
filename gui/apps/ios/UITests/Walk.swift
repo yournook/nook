@@ -6,35 +6,45 @@ import XCTest
 /// `TEST_RUNNER_NOOK_LINK=nook://... xcodebuild test ...`
 ///
 /// `NOOK_HOST` names the pipe that the example `host` reads, and `NOOK_PICTURES` a directory for
-/// pictures of the screens. `NOOK_LANDSCAPE` turns the device.
+/// pictures of the screens. `NOOK_LANDSCAPE` turns the device. `NOOK_TASKS` names a pipe whose reader
+/// does what another app would: after the line `retry TITLE`, it runs that task again, and writes the
+/// file with `.done` behind the name of the pipe once the run has ended.
+///
+/// `NOOK_LANGUAGE` is the tag of a language, and `NOOK_WORDS` a JSON file with its texts by the English
+/// ones. Then the app speaks it, and the names in these tests are looked up there.
 @MainActor
 final class Walk: XCTestCase {
     private let app = XCUIApplication()
     private let environment = ProcessInfo.processInfo.environment
 
+    private var words: [String: String] = [:]
+
     override func setUp() async throws {
         continueAfterFailure = false
+        guard let language = environment["NOOK_LANGUAGE"] else { return }
+        app.launchArguments = ["-language", language]
+        let file = URL(filePath: try XCTUnwrap(environment["NOOK_WORDS"]))
+        words = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: file))
     }
 
     override func tearDown() async throws {
         if (testRun?.failureCount ?? 0) > 0 { picture("failed-\(name.filter(\.isLetter))") }
-        // The next test begins with a computer that answers and allows everything.
+        // The next test begins with a computer that answers.
         try? say("on")
-        try? say("everything")
     }
 
     func testShowsWhyATaskNeedsAPerson() throws {
         try begin()
         picture("board")
         press("Add rate limiting")
-        XCTAssert(app.buttons["Approve all 6"].waitForExistence(timeout: 10))
+        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
         wait(for: "Initial test run succeeded")
         picture("task")
         press("Protected file changed")
         wait(for: "ten failed")
         picture("changes")
         press("Next to look at")
-        app.buttons["Close"].firstMatch.tap()
+        button("Close").firstMatch.tap()
         XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
     }
 
@@ -42,19 +52,20 @@ final class Walk: XCTestCase {
         try begin()
         press("Limit the login")
         press("Protected file changed")
-        press("Added line 3")
+        press(said("Added line") + " 3")
         write("The spec says five. 仕様は5回です")
         picture("note")
-        app.buttons["Keep the note"].tap()
-        XCTAssert(find(card("Your note")))
+        button("Keep the note").tap()
+        XCTAssert(find(text("Your note: {note}")))
         picture("noted")
 
-        press("Reject with 1 note")
+        press(words.isEmpty ? "Reject with 1 note" : said("Reject with 1 notes"))
         picture("reject")
         write("回数を5回に戻してください")
         answer("Reject").tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
-        wait(for: "ejected")
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 20))
+        // Its card says the line of the note.
+        wait(for: "docs/spec/auth.md:3")
         picture("rejected")
     }
 
@@ -62,13 +73,13 @@ final class Walk: XCTestCase {
         try begin()
         press("Fix the crash")
         press("Approve")
-        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        XCTAssert(button("Cancel").waitForExistence(timeout: 10))
         picture("approve")
         answer("Approve").tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 20))
         // The board is there again.
         XCTAssert(moreOfTask.waitForNonExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Approve"].exists)
+        XCTAssertFalse(button("Approve").exists)
         picture("approved")
     }
 
@@ -77,11 +88,11 @@ final class Walk: XCTestCase {
         press("Move image uploads")
         picture("stopped")
         choose("Retry")
-        if app.buttons["Cancel"].waitForExistence(timeout: 5) {
+        if button("Cancel").waitForExistence(timeout: 5) {
             picture("retry")
             answer("Retry").tap()
         }
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 20))
         XCTAssert(moreOfTask.waitForNonExistence(timeout: 10))
         // It shows why the new run stopped.
         press("Move image uploads")
@@ -89,31 +100,102 @@ final class Walk: XCTestCase {
         picture("retried")
     }
 
+    func testAsksAnewIfTheTaskHasGoneOn() throws {
+        try begin()
+        press("Export the customer list")
+        choose("Retry")
+        write("Keep the commas")
+        try retryElsewhere("Export the customer list")
+        answer("Retry").tap()
+        wait(for: "The task has gone on since you opened this.")
+        // It asks again about what is there now, and what was written is still there.
+        wait(for: "Written about an earlier run.")
+        picture("anew")
+        XCTAssertEqual(field.value as? String, "Keep the commas")
+        answer("Retry").tap()
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 20))
+    }
+
+    func testReadsTheChangesAnewAfterAnotherRun() throws {
+        try begin()
+        press("Limit the login")
+        press("src/rate-limit.ts")
+        wait(for: "LIMIT = 5")
+        try retryElsewhere("Limit the login")
+        wait(for: "LIMIT = 7", timeout: 30)
+        picture("another-run")
+        XCTAssertFalse(text("LIMIT = 5").exists)
+    }
+
+    func testCountsAReasonOnlyOnceItsLineIsOnTheScreen() throws {
+        try begin()
+        press("Add rate limiting")
+        // Its log is short, so its end is in sight.
+        wait(for: "2 survived")
+        wait(for: "Look at, 1 of 6 looked at")
+        press("Protected file changed")
+        wait(for: "ten failed")
+        XCTAssert(text("ten failed").isHittable)
+        wait(for: "Look at, 2 of 6 looked at")
+    }
+
+    func testAsksAboutALinkAlsoOverASheet() throws {
+        try begin()
+        let link = try XCTUnwrap(environment["NOOK_LINK"].flatMap(URL.init))
+        openMore()
+        press("New task")
+        // A run that did not end can have left some.
+        erase()
+        write("Sort by name")
+        app.open(link)
+        XCTAssert(button("Connect").waitForExistence(timeout: 20))
+        picture("link-over-sheet")
+        button("Cancel").tap()
+        XCTAssert(button("Connect").waitForNonExistence(timeout: 10))
+
+        press("Add rate limiting")
+        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
+        app.open(link)
+        XCTAssert(button("Connect").waitForExistence(timeout: 20))
+        button("Cancel").tap()
+        XCTAssert(button("Connect").waitForNonExistence(timeout: 10))
+
+        // What was written for a new task is still there.
+        try begin()
+        openMore()
+        press("New task")
+        XCTAssert(field.waitForExistence(timeout: 10))
+        XCTAssertEqual(field.value as? String, "Sort by name")
+        erase()
+        XCTAssertEqual(field.value as? String, said("Describe the task"))
+        button("Cancel").tap()
+    }
+
     func testAsksBeforeItDrops() throws {
         try begin()
         press("Export the customer list")
         choose("Drop")
-        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        XCTAssert(button("Cancel").waitForExistence(timeout: 10))
         picture("drop")
-        app.buttons["Cancel"].tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 10))
+        button("Cancel").tap()
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 10))
         choose("Drop")
-        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
-        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Drop task'"))
-        let dropped = title.firstMatch.label
-        let opensNext = app.switches["Open the next task"]
+        XCTAssert(button("Cancel").waitForExistence(timeout: 10))
+        let title = text("Drop task {id}?")
+        let dropped = title.label
+        let opensNext = app.switches[said("Open the next task")]
         XCTAssertEqual(opensNext.value as? String, "0")
         opensNext.tap()
         XCTAssertEqual(opensNext.value as? String, "1")
         answer("Drop").tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 20))
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 20))
         // Another task is there, and the switch stays as it was left.
         choose("Drop")
-        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        XCTAssert(button("Cancel").waitForExistence(timeout: 10))
         picture("dropped")
-        XCTAssertNotEqual(title.firstMatch.label, dropped)
+        XCTAssertNotEqual(title.label, dropped)
         XCTAssertEqual(opensNext.value as? String, "1")
-        app.buttons["Cancel"].tap()
+        button("Cancel").tap()
     }
 
     func testAsksBeforeItMerges() throws {
@@ -123,21 +205,29 @@ final class Walk: XCTestCase {
         press("Sort the search results")
         picture("ready")
         choose("Merge")
-        XCTAssert(app.buttons["Cancel"].waitForExistence(timeout: 20))
+        XCTAssert(button("Cancel").waitForExistence(timeout: 20))
         picture("merge")
+        XCTAssertFalse(card("Squashed into one commit").exists)
+        button("Change").tap()
+        press("Squashed into one commit")
+        XCTAssert(button("Change").waitForExistence(timeout: 10))
+        XCTAssertFalse(card("As a merge commit").exists)
+        button("Change").tap()
+        picture("merge-ways")
+        press("As a merge commit")
         answer("Merge").tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 30))
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 30))
         picture("merged")
     }
 
     func testShowsWhatItKnewWhileThereIsNoConnection() throws {
         try begin()
         try say("off")
-        wait(for: "No connection")
+        wait(for: "No connection, trying again: {why}.")
         picture("offline")
         XCTAssert(card("Add rate limiting").exists)
         try say("on")
-        XCTAssert(text("No connection").waitForNonExistence(timeout: 60))
+        XCTAssert(text("No connection, trying again: {why}.").waitForNonExistence(timeout: 60))
     }
 
     func testReadsWhatItCouldNotReadOnceTheConnectionIsBack() throws {
@@ -145,7 +235,7 @@ final class Walk: XCTestCase {
         press("Add rate limiting")
         wait(for: "Initial test run succeeded")
         try say("off")
-        wait(for: "No connection")
+        wait(for: "No connection, trying again: {why}.")
         press("Protected file changed")
         wait(for: "Try again")
         try say("on")
@@ -155,8 +245,8 @@ final class Walk: XCTestCase {
     func testKeepsWhatWasWrittenIfTheConnectionIsLost() throws {
         try begin()
         press("Add rate limiting")
-        XCTAssert(app.buttons["Reject"].waitForExistence(timeout: 10))
-        app.buttons["Reject"].tap()
+        XCTAssert(button("Reject").waitForExistence(timeout: 10))
+        button("Reject").tap()
         write("Please use five")
         try say("off")
         answer("Reject").tap()
@@ -164,34 +254,34 @@ final class Walk: XCTestCase {
         XCTAssert(answer("Reject").waitForExistence(timeout: 30))
         picture("lost")
         XCTAssertEqual(field.value as? String, "Please use five")
-        app.buttons["Cancel"].tap()
+        button("Cancel").tap()
     }
 
     func testSaysWhatFailedAfterTheQuestionWasClosed() throws {
         try begin()
         press("Add rate limiting")
-        XCTAssert(app.buttons["Reject"].waitForExistence(timeout: 10))
-        app.buttons["Reject"].tap()
+        XCTAssert(button("Reject").waitForExistence(timeout: 10))
+        button("Reject").tap()
         write(" 五回にしてください")
         try say("hold")
         answer("Reject").tap()
         closeQuestion()
         // Nothing can be sent twice, also if the task is opened anew.
-        XCTAssertFalse(app.buttons["Reject"].isEnabled)
-        app.buttons["Close"].firstMatch.tap()
+        XCTAssertFalse(button("Reject").isEnabled)
+        button("Close").firstMatch.tap()
         press("Add rate limiting")
-        XCTAssert(app.buttons["Close"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Reject"].exists && app.buttons["Reject"].isEnabled)
+        XCTAssert(button("Close").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(button("Reject").exists && button("Reject").isEnabled)
 
         try say("off")
-        wait(for: "Task ")
+        wait(for: "Task {id}: {says}")
         picture("late")
         try say("go")
         try say("on")
         pressOnceReady("Reject")
         XCTAssert(field.waitForExistence(timeout: 10))
         XCTAssert((field.value as? String ?? "").hasSuffix("五回にしてください"))
-        app.buttons["Cancel"].tap()
+        button("Cancel").tap()
     }
 
     func testALateAnswerLeavesAnotherQuestionAlone() throws {
@@ -201,7 +291,7 @@ final class Walk: XCTestCase {
         try say("hold")
         answer("Approve").tap()
         closeQuestion()
-        app.buttons["Close"].firstMatch.tap()
+        button("Close").firstMatch.tap()
 
         press("Limit the login")
         try say("go")
@@ -209,27 +299,33 @@ final class Walk: XCTestCase {
         pressOnceReady("Reject")
         write("This stays")
         XCTAssert(answer("Reject").isEnabled)
-        app.buttons["Cancel"].tap()
-        XCTAssert(app.buttons["Cancel"].waitForNonExistence(timeout: 10))
+        button("Cancel").tap()
+        XCTAssert(button("Cancel").waitForNonExistence(timeout: 10))
 
         // What was written is there again, also in a window of another size.
-        app.buttons["Reject"].tap()
+        button("Reject").tap()
         XCTAssert(field.waitForExistence(timeout: 10))
         XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        field.typeText(" too")
         let before = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = before == .portrait ? .landscapeLeft : .portrait
         XCTAssert(answer("Reject").waitForExistence(timeout: 10))
         picture("turned")
-        XCTAssert((field.value as? String ?? "").hasSuffix("This stays"))
+        XCTAssert((field.value as? String ?? "").hasSuffix("This stays too"))
         XCUIDevice.shared.orientation = before
-        app.buttons["Cancel"].tap()
+        button("Cancel").tap()
     }
 
     func testFollowsALogThatIsStillWritten() throws {
         try begin()
         if card("Working").exists { press("Working") }
         press("Show unread messages")
-        press("Agent")
+        // In Japanese, the row of the prompt begins with the same word.
+        let log = NSPredicate(
+            format: "label BEGINSWITH %@ AND NOT label BEGINSWITH %@", said("Agent"), said("The whole text for the agent"))
+        let agent = app.buttons.matching(log).firstMatch
+        XCTAssert(find(agent), "no log of the agent")
+        agent.tap()
         wait(for: "reading the messages")
         let lines = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Step '"))
         let last = {
@@ -245,7 +341,7 @@ final class Walk: XCTestCase {
     func testComesBackFromTheBackground() throws {
         try begin()
         press("Add rate limiting")
-        XCTAssert(app.buttons["Approve all 6"].waitForExistence(timeout: 10))
+        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
         let isAway = NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue)
         wait(for: [XCTNSPredicateExpectation(predicate: isAway, object: app)], timeout: 10)
@@ -253,30 +349,17 @@ final class Walk: XCTestCase {
         try say("on")
         app.activate()
         // The same task is still open, and what it shows is alive again.
-        XCTAssert(app.buttons["Approve all 6"].waitForExistence(timeout: 20))
-        XCTAssert(text("No connection").waitForNonExistence(timeout: 60))
+        XCTAssert(button("Approve all 6").waitForExistence(timeout: 20))
+        XCTAssert(text("No connection, trying again: {why}.").waitForNonExistence(timeout: 60))
     }
 
-    func testShowsOnlyWhatTheDeviceMayDo() throws {
+    func testShowsItsComputers() throws {
         try begin()
-        try say("look")
-        press("Add rate limiting")
-        wait(for: "Initial test run succeeded")
-        XCTAssert(app.buttons["Reject"].waitForNonExistence(timeout: 20))
-        picture("look")
-        XCTAssertFalse(app.buttons["Approve all 6"].exists)
-        app.buttons["Close"].firstMatch.tap()
         openMore()
-        XCTAssert(app.buttons["Computers"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["New task"].exists)
-        app.buttons["Computers"].tap()
+        press("Computers")
+        wait(for: "Add a computer")
+        XCTAssert(button("Studio").isSelected)
         picture("computers")
-        app.buttons["Close"].firstMatch.tap()
-
-        try say("decide")
-        press("Add rate limiting")
-        XCTAssert(app.buttons["Reject"].waitForExistence(timeout: 30))
-        picture("decide")
     }
 
     func testStartsATask() throws {
@@ -285,8 +368,8 @@ final class Walk: XCTestCase {
         press("New task")
         write("並べ替えを直す")
         picture("new")
-        app.buttons["Start"].tap()
-        XCTAssert(app.buttons["Start"].waitForNonExistence(timeout: 20))
+        button("Start").tap()
+        XCTAssert(button("Start").waitForNonExistence(timeout: 20))
         wait(for: "並べ替えを直す")
         picture("started")
     }
@@ -332,6 +415,43 @@ final class Walk: XCTestCase {
         }
     }
 
+    func testFollowsTheChosenLanguage() throws {
+        try XCTSkipUnless(words.isEmpty, "the language is given")
+        try begin()
+        openMore()
+        press("Language")
+        press("日本語")
+        // What comes from the core is said anew too.
+        XCTAssert(card("新しいタスク").waitForExistence(timeout: 10) || app.buttons["その他"].exists)
+        wait(for: "が終了コード1で")
+        picture("language")
+
+        try begin()
+        if app.buttons["その他"].exists { app.buttons["その他"].tap() }
+        press("言語")
+        press("システムに合わせる")
+        XCTAssert(card("Needs you").waitForExistence(timeout: 10))
+    }
+
+    /// What the app says instead of an English text. What is none of its texts stays as it is, such
+    /// as the title of a task.
+    private func said(_ english: String) -> String {
+        if let same = words[english] { return same }
+        guard english.contains(where: \.isNumber) else { return english }
+        // With a number in the place of a value.
+        let form = english.replacing(/\d+/, with: "#")
+        for (key, other) in words where key.replacing(/\{\w+\}/, with: "#") == form {
+            let names = key.matches(of: /\{\w+\}/).map { String($0.output) }
+            let values = english.matches(of: /\d+/).map { String($0.output) }
+            // The catalogues have the text for many as the key of both forms.
+            let form = values == ["1"] ? words[key + " (one)"] ?? other : other
+            return zip(names, values).reduce(form) { $0.replacing($1.0, with: $1.1) }
+        }
+        return english
+    }
+
+    private func button(_ name: String) -> XCUIElement { app.buttons[said(name)] }
+
     /// Opens the app with a computer. It pairs it first if it knows none yet.
     private func begin() throws {
         guard let link = environment["NOOK_LINK"], let url = URL(string: link) else {
@@ -346,7 +466,7 @@ final class Walk: XCTestCase {
         if app.staticTexts["nook"].waitForExistence(timeout: 3) {
             picture("welcome")
             app.open(url)
-            let connect = app.buttons["Connect"]
+            let connect = button("Connect")
             XCTAssert(connect.waitForExistence(timeout: 10))
             picture("invite")
             connect.tap()
@@ -362,10 +482,22 @@ final class Walk: XCTestCase {
         try pipe.close()
     }
 
+    /// As a person does in another app. It waits until that run has ended.
+    private func retryElsewhere(_ title: String) throws {
+        let pipe = try XCTUnwrap(environment["NOOK_TASKS"])
+        let done = "\(pipe).done"
+        try? FileManager.default.removeItem(atPath: done)
+        let file = try FileHandle(forWritingTo: URL(filePath: pipe))
+        try file.write(contentsOf: Data("retry \(title)\n".utf8))
+        try file.close()
+        let isDone = NSPredicate { _, _ in FileManager.default.fileExists(atPath: done) }
+        wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: nil)], timeout: 60)
+    }
+
     /// With room for it, what is in there is on the screen already.
     private func openMore() {
         XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
-        if app.buttons["More"].exists { app.buttons["More"].tap() }
+        if button("More").exists { button("More").tap() }
     }
 
     private func press(_ label: String) {
@@ -376,7 +508,7 @@ final class Walk: XCTestCase {
 
     /// The button is there before the task is read.
     private func pressOnceReady(_ name: String) {
-        let button = app.buttons[name]
+        let button = button(name)
         let isReady = NSPredicate(format: "exists == true AND isEnabled == true")
         wait(for: [XCTNSPredicateExpectation(predicate: isReady, object: button)], timeout: 60)
         button.tap()
@@ -391,9 +523,9 @@ final class Walk: XCTestCase {
 
     /// The button of the question, which is over that of the task.
     private func answer(_ name: String) -> XCUIElement {
-        let cancel = app.buttons["Cancel"]
+        let cancel = button("Cancel")
         XCTAssert(cancel.waitForExistence(timeout: 20))
-        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", said(name)))
         let row = cancel.frame.midY
         let isInQuestion = { (button: XCUIElement) in
             abs(button.frame.midY - row) < 4 && button.isHittable
@@ -403,7 +535,7 @@ final class Walk: XCTestCase {
 
     /// While it waits for the computer.
     private func closeQuestion() {
-        let close = app.buttons.matching(NSPredicate(format: "label == 'Close'"))
+        let close = app.buttons.matching(NSPredicate(format: "label == %@", said("Close")))
         let isText = { (button: XCUIElement) in button.isHittable && button.frame.width > 60 }
         let all = { close.allElementsBoundByIndex.first(where: isText) }
         let isThere = NSPredicate { _, _ in all() != nil }
@@ -413,7 +545,7 @@ final class Walk: XCTestCase {
     }
 
     /// It is there as long as a task is open.
-    private var moreOfTask: XCUIElement { app.buttons["More that you can do"] }
+    private var moreOfTask: XCUIElement { button("More that you can do") }
 
     private var field: XCUIElement {
         let isField = NSPredicate(
@@ -428,6 +560,16 @@ final class Walk: XCTestCase {
         XCTAssert(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(text)
+    }
+
+    /// An empty field has its prompt as the value.
+    private func erase() {
+        let field = self.field
+        XCTAssert(field.waitForExistence(timeout: 10))
+        guard let text = field.value as? String, text != said("Describe the task") else { return }
+        // At its end, and not where the middle of the field is in the text.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count))
     }
 
     private func wait(for label: String, timeout: TimeInterval = 15) {
@@ -445,12 +587,15 @@ final class Walk: XCTestCase {
     }
 
     private func text(_ label: String) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        // With `{id}` in it, the value can be any.
+        let parts = said(label).split(separator: /\{\w+\}/)
+            .map { NSRegularExpression.escapedPattern(for: String($0)) }
+        let isIt = NSPredicate(format: "label MATCHES %@", "(?s).*\(parts.joined(separator: ".+")).*")
+        return app.descendants(matching: .any).matching(isIt).firstMatch
     }
 
     private func card(_ title: String) -> XCUIElement {
-        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", said(title))).firstMatch
     }
 
     private func picture(_ name: String) {

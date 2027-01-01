@@ -6,10 +6,11 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
-use crate::{Error, PrivateKey, PublicKey, Result, Rights};
+use crate::{Error, PrivateKey, PublicKey, Result};
 
 const KEY_FILE: &str = "computer.key";
 const DEVICES_FILE: &str = "devices.json";
@@ -28,7 +29,6 @@ pub(crate) struct Kept {
 pub(crate) struct KeptDevice {
     pub(crate) key: PublicKey,
     pub(crate) name: String,
-    pub(crate) rights: Rights,
     /// In seconds since 1970, as `last_seen`.
     pub(crate) paired_at: u64,
     pub(crate) last_seen: Option<u64>,
@@ -42,7 +42,12 @@ pub(crate) struct Store {
 
 impl Store {
     pub(crate) fn open(dir: &Path) -> Result<(Self, PrivateKey, Kept)> {
-        let failed = || Error::io(format!("could not use the directory {}", dir.display()));
+        let failed = || {
+            Error::io(say!(
+                "could not use the directory {path}",
+                path = dir.display()
+            ))
+        };
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
@@ -91,7 +96,7 @@ impl Store {
 
     pub(crate) fn save(&self, kept: &Kept) -> Result<()> {
         let bytes = serde_json::to_vec_pretty(kept).map_err(io::Error::other);
-        let bytes = bytes.map_err(Error::io("could not keep the devices"))?;
+        let bytes = bytes.map_err(Error::io(say!("could not keep the devices")))?;
         self.write(DEVICES_FILE, &bytes)
     }
 
@@ -101,7 +106,7 @@ impl Store {
             Ok(bytes) => Ok(Some(bytes.into())),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => {
-                let what = format!("could not read {}", path.display());
+                let what = say!("could not read {path}", path = path.display());
                 Err(Error::io(what)(error))
             }
         }
@@ -127,14 +132,17 @@ impl Store {
             fs::rename(&beside, &path)?;
             File::open(&self.dir)?.sync_all()
         })();
-        written.map_err(Error::io(format!("could not write {}", path.display())))
+        written.map_err(Error::io(say!(
+            "could not write {path}",
+            path = path.display()
+        )))
     }
 
     fn is_broken(&self, name: &str) -> Error {
         let path = self.dir.join(name);
-        let what = format!(
-            "could not read {}; delete it, and pair your devices again",
-            path.display()
+        let what = say!(
+            "could not read {path}; delete it, and pair your devices again",
+            path = path.display()
         );
         Error::io(what)(io::ErrorKind::InvalidData.into())
     }

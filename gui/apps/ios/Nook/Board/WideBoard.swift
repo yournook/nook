@@ -24,33 +24,23 @@ struct WideBoard: View {
             ScrollView {
                 PlaceList(computer: computer).padding(10).padding(.top, 8)
             }
-            railButton("Closed tasks", count: board.closed) { extra = .closed }
-            railButton("Computers", count: nil) { extra = .computers }
-            Menu { AppearancePicker().pickerStyle(.inline) } label: {
-                railRow("Appearance", count: nil)
-            }
-            .buttonStyle(.plain)
+            Button { extra = .computers } label: { railRow(say("Computers")) }
+                .buttonStyle(.plain)
+            Menu { AppearancePicker().pickerStyle(.inline) } label: { railRow(say("Appearance")) }
+                .buttonStyle(.plain)
+            Menu { LanguagePicker().pickerStyle(.inline) } label: { railRow(say("Language")) }
+                .buttonStyle(.plain)
         }
         .padding(.bottom, 14)
     }
 
-    private func railButton(
-        _ name: String, count: UInt32?, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) { railRow(name, count: count) }.buttonStyle(.plain)
-    }
-
-    private func railRow(_ name: String, count: UInt32?) -> some View {
-        HStack {
-            Text(name).face(.regular, 15).foregroundStyle(Palette.body)
-            Spacer()
-            if let count {
-                Text(verbatim: "\(count)").face(.mono, 13).foregroundStyle(Palette.dim)
-            }
-        }
-        .padding(.horizontal, 22)
-        .frame(minHeight: 40)
-        .contentShape(.rect)
+    private func railRow(_ name: String) -> some View {
+        Text(name)
+            .face(.regular, 15)
+            .foregroundStyle(Palette.body)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .padding(.horizontal, 22)
+            .contentShape(.rect)
     }
 
     private var panel: some View {
@@ -60,7 +50,7 @@ struct WideBoard: View {
                 Notice(text: notice).padding(.horizontal, 20).padding(.bottom, 8)
             }
             if board.isConnecting {
-                ProgressView("Connecting").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(say("Connecting")).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 columns.opacity(board.isOnline ? 1 : 0.6)
             }
@@ -84,16 +74,28 @@ struct WideBoard: View {
                 .buttonStyle(.plain)
                 let here = board.columns[2].cards.count
                 if board.needsYou > here {
-                    Text(verbatim: "+\(Int(board.needsYou) - here) elsewhere")
+                    Text(verbatim: say("+{count} elsewhere", ["count": "\(Int(board.needsYou) - here)"]))
                         .face(.medium, 14)
                         .foregroundStyle(Palette.yellow)
                 }
             }
             Spacer()
-            if computer.rights.canStartTasks {
-                Button("New task") { extra = .newTask }
-                    .buttonStyle(WideButton(fills: false))
+            // Without the rail, they are in the menu.
+            if hasRail {
+                Button { extra = .closed } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text(say("Closed tasks")).face(.regular, 15).foregroundStyle(Palette.muted)
+                        Text(verbatim: "\(board.closed)")
+                            .face(.mono, 13)
+                            .foregroundStyle(Palette.dim)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
             }
+            Button(say("New task")) { extra = .newTask }
+                .buttonStyle(WideButton(fills: false))
             if !hasRail { MoreMenu(computer: computer, extra: $extra) }
         }
         .padding(.leading, 34)
@@ -127,7 +129,7 @@ struct WideBoard: View {
                     .face(.monoBold, 13)
                     .foregroundStyle(column.tone.color)
                 if let slots = column.slots {
-                    Text(verbatim: "of \(slots)").face(.mono, 13).foregroundStyle(Palette.dim)
+                    Text(verbatim: say("of {total}", ["total": "\(slots)"])).face(.mono, 13).foregroundStyle(Palette.dim)
                 }
             }
             .lineLimit(1)

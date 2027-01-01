@@ -1,0 +1,202 @@
+every check passed
+checks failed: {why}
+the gate {why}
+{name} exited with code {code}
+{name} was killed by signal {code}
+{name} was killed
+{name} did not finish in {time}
+the agent exited with code {code}
+the agent was killed by signal {code}
+the agent timed out after {time}
+the agent was interrupted by the user
+the task was interrupted by the user
+the user finished the conversation
+the user started a conversation
+the user asked for a fix: {note}
+the daemon stopped while the agent ran
+the worktree is ready
+approved by the user
+dropped by the user
+cancelled by the user while {state}
+running the checks
+recorded the commit to verify
+the agent cannot start: {why}
+nothing changed compared to the base commit {commit}
+nothing was checked, because neither nook.toml nor ~/.nook/nook.toml has a [[gate]]
+the gate {name} ran no test
+the protected file {path} changed ({how})
+it sets how nook runs and checks tasks
+it sets how Git converts files when it commits them
+the risk is high because {path} changed ({how})
+outside the scope {patterns}
+{change} while the task ran
+{change} while the task ran, {how}
+{count} branches or tags changed while the task ran, {how}: {names}
+probably by the agent, which ran something that can do this
+probably by you or another program, because nook heard of nothing that the agent ran to do this
+by the agent, by you, or by another program: nook does not know what the agent ran
+the check {name} {before} in run {run} and {after} in this run, on the same commit
+the check {name} {before} before the daemon stopped and {after} after it, on the same commit
+timed out
+the test {name} was removed from {path}:{line}
+only focused tests run, because {name} at {path}:{line} is focused
+gives the agent what is wrong, with the end of the logs
+gives the review to the agent
+lets the agent merge the base branch
+lets the agent merge the new changes
+lets the agent do it another way
+gives the agent what is wrong
+shows the agent, so that you can answer it
+says that you have read it
+accepts that nothing was to change
+accepts the changes as they are
+says that the result is not good, and why
+lets the agent go on in its conversation
+once the limit is over, lets the agent go on in its conversation
+once what failed is corrected outside of nook, lets the agent go on in its conversation
+runs the gates again, without the agent
+runs the gates that ran out of time again, with more of it
+runs the gates on the commits that a person made
+brings the changes in and runs the gates again
+tries the push again
+opens a new pull request
+puts the same commit into the merge queue again
+tries at once to close the task
+closes the task and removes its worktree
+gives the task up, and keeps its branch
+remove {issue} from what blocks the issue on GitHub
+does not let it wait for what was given up
+correct {open}, and this one starts by itself
+starts it without the changes of task {id}
+reopen the pull request on GitHub
+correct the settings of nook: {why}
+let task {id} pass, so that this one can get its changes
+only nook on the computer itself does that
+nook asked its agent once, and that did not solve it
+its agent could not be asked to solve that: {why}
+the agent {name} has no `kind`, so nook does not know how to resume it
+starts the agent in a new conversation
+starts the agent in a new conversation, because it cannot go on: {why}
+once the limit is over, starts the agent in a new conversation
+once the limit is over, starts the agent in a new conversation, because it cannot go on: {why}
+once what failed is corrected outside of nook, starts the agent in a new conversation
+once what failed is corrected outside of nook, starts the agent in a new conversation, because it cannot go on: {why}
+wait with `{command}`, which {does}: {why}
+free {tasks}, which this one waits for
+nook cannot resume a conversation of {title} yet
+the ID of its last conversation is not known
+the agent {name} has another `kind` than in its last conversation
+its agent never said where it keeps its last conversation
+the record of its last conversation is gone: {path}
+the test {name} at {path}:{line} {weaker}
+a case of the test {test} at {path}:{line} {weaker}
+the case {name} of the test {test} at {path}:{line} {weaker}
+each of {count} tests {weaker}, because of the marker at {path}:{line}: {names}
+the test {name} at {path}:{line} now has only cases that are ignored or run under a condition
+the test {name} at {path}:{line} now has only cases that are skipped or run under a condition
+a case of the test {test} was removed from {path}:{line}
+the case {name} of the test {test} was removed from {path}:{line}
+the test {name} was removed from {path}:{line} and one with the same name added at {place}
+the test {name} was removed from {path}:{line} and one with the same name added at {place}, which has fewer or weaker cases
+the test {name} was removed from {path}:{line} and one with the same name added at {place}, which {weaker}
+{count} test moved to another file with the same code
+{count} tests moved to another file with the same code
+{count} tests moved to {files} other files with the same code
+is now ignored
+is now skipped
+now runs only under a condition
+now runs only under another condition
+is now #[should_panic]
+is no longer #[should_panic]
+has {count} assertion instead of {before_count}
+has {count} assertions instead of {before_count}
+may show less than before, because its code changed and it cannot be told from another test with the same name that shows less
+the tests in {path} were not compared, because in the base commit {reason}
+the tests in {path} were not compared, because in the commit of the task {reason}
+its code is nested too deeply
+it is not valid {language} near line {line}
+{agent} never told nook in run {run} that it had started, so nook does not know what it did and could not have refused anything
+{agent} never told nook in run {run} that it had started, so nook does not know what it did and could not have refused anything. {advice}
+its text is not the one that you agreed to
+{author}, who wrote it, is no member of the repository
+read it and agree to it with `nook issue agree {number}`
+it would wait for itself: {circle}
+its task could not be created: {reason}
+issue #{number} was closed
+issue #{number} was deleted or moved
+issue #{number} lost the label {label}
+the text of issue #{number} changed, and nobody has agreed to the new one
+the text of issue #{number} changed: {reason}
+GitHub shows no open issue #{number} in {repository}
+task {id} ran again since you looked at it, so nothing was decided about run {shown}
+look at the results of run {last} and decide again
+task {id} is {state}
+only a task that needs review can be approved or rejected
+only a task that failed, ended in an error, or was dropped can be retried
+only a task that needs review, failed, or ended in an error can be rechecked
+only a task that needs review, passed, or failed can be updated
+only a preparing, running, or verifying task can be stopped
+only the logs of a closed task can be deleted
+task {id} was rejected by the user, so it is not rechecked
+task {id} was rejected by the user, so it is not updated
+task {id} has no recorded commit
+task {id} has no recorded prompt
+the branch of task {id} has changed: {reason}. Look at it, and then recheck the task again
+the branch {branch} of task {id} points to {current}, but the commit that was checked is {checked}, so the task was not approved
+the branch {branch} of task {id} points to {current}, but the commit that was checked is {checked}, so the task was not pushed
+the branch {branch} of the dropped task {id} is gone, so the task cannot run again
+the worktree {path} of task {id} is gone, or is no longer a worktree of this repository, so the task cannot run again
+the worktree of task {id} was never ready, so there is nothing to talk about yet
+retry the task instead
+a conversation starts only about a task that has stopped
+its agent has not started yet
+its worktree is gone, so retry the task instead
+something else is wrong with task {id} by now, so no agent was started
+look at it again
+there is nothing left to fix about task {id}, so no agent was started
+nook could not get the last commit of {base} from GitHub
+try again in a moment
+task {id} already has the last changes of the tasks that it needs
+task {id} did not start from the changes of another task
+task {id} has another commit by now, so it was not updated
+try again
+task {id} would go elsewhere than you confirmed, so nothing was pushed
+the pull request of task {id} is not as you confirmed it, so nothing was merged
+pull request #{number} is not open anymore, so nothing was pushed
+pull request #{number} was not merged: {reason}
+a pull request needs a title
+an issue needs a title
+the prompt is empty
+the text is too long: it has {size} KiB, and an agent can get {limit} KiB
+put it in a file of the repository and name that
+the issue would go to {repository}, not to {shown} as shown, so nothing was sent
+issue #{number} was opened from this note of task {id} already
+the agent of task {id} still works and can replace this note
+open the issue once it has ended
+you are not logged in to GitHub
+run `gh auth login`
+the GitHub CLI `gh` was not found
+install it from https://cli.github.com and run `gh auth login`
+the repository has no remote "origin" to push to
+add one with `git remote add origin <url>`
+the remote "origin" has several push URLs, and nook pushes to one repository only
+the remote "origin" is not on github.com, so there is no pull request: {url}
+no answer after {seconds} seconds
+{path} is not a directory
+{path} is not in a Git repository
+nook needs Git, so run `git init` there first
+{path} is a bare repository
+register a repository that has a worktree
+the lead of this project does not run
+`nook lead` starts it
+the lead cannot start: {reason}
+there is no [[agent]] in nook.toml or ~/.nook/nook.toml
+there is a group {name} already
+a group needs at least one project
+this group was removed meanwhile
+the user asked for a retry
+the user asked for a recheck
+the user resumed the task
+the user gave more time: {gates}
+the user asked for the new changes of the tasks that it needs
+a slot is free, so it starts in a moment

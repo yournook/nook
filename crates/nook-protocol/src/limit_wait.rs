@@ -18,6 +18,7 @@
 use std::fmt;
 use std::time::{Duration, SystemTime};
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{StateChanged, unix_millis};
@@ -118,14 +119,14 @@ enum Plan {
 impl fmt::Display for NoResume {
     /// For a person: `no resume by itself: you turned that off`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("no resume by itself: ")?;
-        match self {
-            Self::TimeUnknown => f.write_str("the end of the limit is not known"),
-            Self::SameLimit => f.write_str("it stopped at the same limit again"),
-            Self::NoProgress => write!(f, "it got no further in {MAX_STARTS} starts"),
-            Self::SettingsChanged => f.write_str("a protected Git setting changed"),
-            Self::Declined => f.write_str("you turned that off"),
-        }
+        let why = match self {
+            Self::TimeUnknown => say!("the end of the limit is not known").to_owned(),
+            Self::SameLimit => say!("it stopped at the same limit again").to_owned(),
+            Self::NoProgress => say!("it got no further in {starts} starts", starts = MAX_STARTS),
+            Self::SettingsChanged => say!("a protected Git setting changed").to_owned(),
+            Self::Declined => say!("you turned that off").to_owned(),
+        };
+        f.write_str(&say!("no resume by itself: {why}", why))
     }
 }
 

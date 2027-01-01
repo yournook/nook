@@ -8,6 +8,7 @@ use nook_app_model::card::Card;
 use nook_app_model::clean::sentence;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot, TaskKey};
+use nook_words::say;
 
 use super::task;
 use crate::keys;
@@ -18,7 +19,7 @@ use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::sheet::{cross, sheet};
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong, words};
+use crate::ui::words::{line, mono, strong, words};
 
 pub fn open(scope: Scope, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| Closed {
@@ -85,6 +86,7 @@ impl Render for Closed {
         let nook = Nook::read(cx);
         let tasks = closed(nook.snapshot(), &self.scope);
         let count = tasks.len();
+        let title = nook.snapshot().closed_title(&self.scope);
         let names_project = !matches!(self.scope, Scope::Project(_));
         let rows: Vec<_> = tasks
             .into_iter()
@@ -92,11 +94,11 @@ impl Render for Closed {
             .map(|(at, (project, task))| {
                 let card = Card::of(task, nook.now());
                 let color = theme.of_tone(card.tone);
-                let state = sentence(task.state.as_str());
+                let state = sentence(task.state.words());
                 let is_chosen = at == self.at;
                 let hovered = theme.card_hover.opacity(0.5);
                 let says = match card.pull_request {
-                    Some(number) => format!("PR #{number}"),
+                    Some(number) => format!("{} #{number}", say!("PR")),
                     None => card.reason,
                 };
                 div()
@@ -131,7 +133,7 @@ impl Render for Closed {
                             .flex_1()
                             .min_w_0()
                             .pr(px(16.))
-                            .child(medium(card.title, 14., theme.ink).truncate())
+                            .child(words(card.title, 14., theme.ink).truncate())
                             .children(names_project.then(|| {
                                 line(project.label.clone(), 12.5, theme.muted).flex_none()
                             })),
@@ -152,8 +154,8 @@ impl Render for Closed {
             })
             .collect();
         let about = match count {
-            0 => "No task is closed yet.",
-            _ => "Their worktrees are gone. A dropped task can run again from its branch.",
+            0 => say!("No task is closed yet."),
+            _ => say!("Their worktrees are gone. A dropped task can run again from its branch."),
         };
         sheet(cx)
             .key_context("List")
@@ -176,7 +178,7 @@ impl Render for Closed {
                     .h(px(48.))
                     .pl(px(20.))
                     .pr(px(12.))
-                    .child(strong("Closed tasks", 16., theme.ink))
+                    .child(strong(title, 16., theme.ink).truncate())
                     .child(mono(count.to_string(), 11.5, theme.muted))
                     .child(div().flex_1())
                     .child(cross(cx)),
@@ -210,12 +212,12 @@ impl Render for Closed {
                     .pt(px(18.))
                     .px(px(22.))
                     .child(
-                        button("back", "Back to the board")
+                        button("back", say!("Back to the board"))
                             .quiet()
                             .on_click(|_, window, cx| close(window, cx)),
                     )
                     .when(count > 0, |it| {
-                        it.child(button("open", "Open").quiet().on_click(
+                        it.child(button("open", say!("Open")).quiet().on_click(
                             cx.listener(|view, _, window, cx| view.open_task(window, cx)),
                         ))
                     }),

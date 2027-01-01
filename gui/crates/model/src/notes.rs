@@ -75,6 +75,15 @@ impl Notes {
         self.notes.iter()
     }
 
+    /// Those that were not there `before`, or not with these words.
+    #[must_use]
+    pub fn since(&self, before: &Self) -> Self {
+        let is_new = |note: &&Note| !before.notes.contains(note);
+        Self {
+            notes: self.iter().filter(is_new).cloned().collect(),
+        }
+    }
+
     #[must_use]
     pub fn count_in(&self, path: &str) -> usize {
         self.iter().filter(|note| note.path == path).count()

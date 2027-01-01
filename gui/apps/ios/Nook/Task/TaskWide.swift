@@ -43,17 +43,17 @@ struct TaskWide: View {
                 .foregroundStyle(Palette.ink)
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: "Task \(view.card.number) · \(view.card.age)")
+            Text(verbatim: "\(say("Task {id}", ["id": "\(view.card.number)"])) · \(view.card.age)")
                 .face(.mono, 13)
                 .foregroundStyle(Palette.dim)
             Spacer()
             if let place = view.place, let next = view.nextWaiting {
-                Button("\(place), next task ›") { computer.openTask(next.project, next.number) }
+                Button(say("{place}, next task", ["place": place]) + " ›") { computer.openTask(next.project, next.number) }
                     .face(.regular, 14)
                     .foregroundStyle(Palette.muted)
                     .frame(minHeight: 40)
             }
-            SquareButton(symbol: "xmark", label: "Close") { computer.task = nil }
+            SquareButton(symbol: "xmark", label: say("Close")) { computer.task = nil }
         }
         .padding(.leading, 20)
         .padding(.trailing, 8)
@@ -88,7 +88,7 @@ struct TaskWide: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(reason.isSeen ? "Looked at" : "Not looked at")
+                .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
             }
             ForEach(Array(view.sections.enumerated()), id: \.offset) { _, section in
@@ -97,7 +97,7 @@ struct TaskWide: View {
                 }
             }
             if !showsSeldom, view.sections.contains(where: \.isSeldom) {
-                Button("Show all details") { showsSeldom = true }
+                Button(say("Show all details")) { showsSeldom = true }
                     .buttonStyle(WideButton())
                     .padding(.top, 12)
             }
@@ -110,11 +110,14 @@ struct TaskWide: View {
             if let notice = computer.board.notice { Notice(text: notice) }
             if let problem = view.problem {
                 Notice(text: problem, tone: .stopped)
-                Button("Try again") { task.read() }.buttonStyle(WideButton(fills: false))
+                Button(say("Try again")) { task.read() }.buttonStyle(WideButton(fills: false))
             }
             if let item {
                 Text(item.title).face(.semibold, 20).foregroundStyle(Palette.ink)
-                LookBlock(task: task, item: item).id(item.id)
+                LookedAt(task: task, item: item) { task.writing = $0 }
+                    .padding(.vertical, 10)
+                    .background(Palette.card, in: .rect(cornerRadius: 12))
+                    .id(item.id)
             } else if let current = view.current {
                 let reason = view.reasons[Int(current)]
                 Flow(gap: 8) {
@@ -141,32 +144,5 @@ struct TaskWide: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
-    }
-}
-
-/// What an item of the list shows, beside the list.
-private struct LookBlock: View {
-    let task: TaskModel
-    let item: OpenLook
-    @State private var loaded = Loaded.reading
-    @State private var attempt: Attempt?
-    @State private var tries = 0
-
-    var body: some View {
-        LoadedView(loaded: loaded, limit: nil, notes: notes, showAll: {}) { tries += 1 }
-            .padding(.vertical, 10)
-            .background(Palette.card, in: .rect(cornerRadius: 12))
-            .task(id: [tries, task.returns]) { await read() }
-    }
-
-    private var notes: NoteWriter? {
-        item.hasOtherLines ? nil : NoteWriter(task, showing: attempt)
-    }
-
-    private func read() async {
-        if case .ready = loaded, !item.grows { return }
-        attempt = task.view?.attempt
-        guard case .look(let look) = item.source else { return }
-        await task.show(look) { if !Task.isCancelled { loaded = $0 } }
     }
 }

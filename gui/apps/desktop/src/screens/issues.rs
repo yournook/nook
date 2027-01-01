@@ -12,13 +12,15 @@ use nook_app_model::nook_protocol::issue::agreement::AgreementPlan;
 use nook_app_model::nook_protocol::issue::known::LeftOut;
 use nook_app_model::nook_protocol::protocol::{Request, Response};
 use nook_app_model::{ProjectKey, ProjectView, TaskKey};
+use nook_words::{said_by_daemon, say};
 
 use super::decide::cancel;
 use super::new_task;
 use super::sending::{Sending, Sends};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, close_view, say, warn};
+use crate::shell::{self, close, close_view, warn};
+use crate::told::Told;
 use crate::ui::button::button;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{Dialog, label, well};
@@ -30,7 +32,10 @@ use crate::ui::words::{line, medium, mono, strong, words};
 pub fn waiting(project: &ProjectView) -> Option<String> {
     let issues = project.live.as_ref()?.issues()?;
     if let Some(problem) = issues.problem.as_ref().or(issues.no_tasks.as_ref()) {
-        return Some(format!("Issues make no tasks: {}.", one_line(problem)));
+        return Some(say!(
+            "Issues make no tasks: {problem}.",
+            problem = said_by_daemon(&one_line(problem))
+        ));
     }
     let waiting = issues
         .left_out
@@ -39,8 +44,11 @@ pub fn waiting(project: &ProjectView) -> Option<String> {
         .count();
     match waiting {
         0 => None,
-        1 => Some("An issue waits for your agreement.".to_owned()),
-        many => Some(format!("{many} issues wait for your agreement.")),
+        count => Some(say!(
+            one "{count} issue waits for your agreement.",
+            many "{count} issues wait for your agreement.",
+            count = count
+        )),
     }
 }
 
@@ -58,7 +66,8 @@ struct Issues {
 
 impl Issues {
     fn new(key: ProjectKey, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let find = cx.new(|cx| Field::new("Find an issue by its number, title, or label", cx));
+        let find =
+            cx.new(|cx| Field::new(|| say!("Find an issue by its number, title, or label"), cx));
         cx.subscribe_in(&find, window, |view, _, event, window, cx| match event {
             FieldEvent::Changed => cx.notify(),
             FieldEvent::Submitted => {
@@ -157,12 +166,12 @@ impl Render for Issues {
                         )),
                 )
                 .children(left.needs_agreement.then(|| {
-                    button(("read", at), "Read it").height(px(28.)).on_click(
-                        move |_, window, cx| {
+                    button(("read", at), say!("Read it"))
+                        .height(px(28.))
+                        .on_click(move |_, window, cx| {
                             let view = cx.new(|cx| Agree::new(key.clone(), number, window, cx));
                             shell::open(view, window, cx);
-                        },
-                    )
+                        })
                 }))
         });
         let waiting: Vec<_> = waiting.collect();
@@ -197,23 +206,29 @@ impl Render for Issues {
         let rows: Vec<_> = rows.collect();
         let has_more = self.open.as_ref().is_some_and(|open| open.has_more);
         let says = match &self.open {
-            None if self.problem.is_none() => Some("Asking GitHub…"),
-            Some(_) if is_empty => Some("No open issue fits."),
+            None if self.problem.is_none() => Some(say!("Asking GitHub…")),
+            Some(_) if is_empty => Some(say!("No open issue fits.")),
             _ => None,
         };
         let name = { Nook::read(cx).snapshot().project(&self.key.project) }
             .map_or_else(String::new, |project| project.label.clone());
-        let mut dialog = Dialog::new("Issues").about(name);
+        let mut dialog = Dialog::new(say!("Issues")).about(name);
         if !waiting.is_empty() {
-            dialog = dialog.child(label("Without a task", cx)).children(waiting);
+            dialog = dialog
+                .child(label(say!("Without a task"), cx))
+                .children(waiting);
         }
         dialog = dialog
             .child(well(self.find.clone(), cx))
             .children(says.map(|says| words(says, 13.5, theme.muted)))
             .child(div().flex().flex_col().mx(px(-10.)).children(rows))
-            .children(
-                has_more.then(|| words("There are more on GitHub than these.", 12.5, theme.muted)),
-            );
+            .children(has_more.then(|| {
+                words(
+                    say!("There are more on GitHub than these."),
+                    12.5,
+                    theme.muted,
+                )
+            }));
         dialog.problem.clone_from(&self.problem);
         dialog.width = 720.;
         dialog.has_cross = true;
@@ -268,17 +283,18 @@ impl Agree {
         let (project, issue) = (self.key.project.clone(), plan.issue.clone());
         let number = issue.number;
         self.send(
-            format!("You did not agree to issue #{number}."),
+            say!("You did not agree to issue #{number}.", number),
             move |machine| match machine.request(&Request::AgreeToIssue { project, issue })? {
                 Response::AgreementRecorded => Ok(()),
                 other => Err(unexpected(other).into()),
             },
-            move |agree, (), window, cx| {
-                close_view(agree, window, cx);
-                let done =
-                    format!("Agreed to issue #{number}. It gets a task while its text stays so.");
-                say(done, window, cx);
+            move |()| {
+                Told::done(say!(
+                    "Agreed to issue #{number}. It gets a task while its text stays so.",
+                    number
+                ))
             },
+            |agree, (), window, cx| close_view(agree, window, cx),
             window,
             cx,
         );
@@ -294,29 +310,29 @@ impl Focusable for Agree {
 impl Render for Agree {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let mut dialog = Dialog::new("Agree to an issue");
+        let mut dialog = Dialog::new(say!("Agree to an issue"));
         if let Some(plan) = &self.plan {
             self.sending.draw(cx);
             let is_enough = plan.agreement.is_enough();
             let about = if is_enough {
-                "Nobody has to agree to it.".to_owned()
+                say!("Nobody has to agree to it.").to_owned()
             } else {
-                format!(
-                    "{} wrote it, who is no member of the repository. An agent would get this text, \
-                     so look for what it should not do.",
-                    one_line(&plan.author)
+                say!(
+                    "{author} wrote it, who is no member of the repository. An agent would get \
+                     this text, so look for what it should not do.",
+                    author = one_line(&plan.author)
                 )
             };
             dialog = dialog
                 .child(words(about, 14., theme.body))
                 .child(text_of(&plan.issue, cx));
-            let agree = button("agree", "Agree")
+            let agree = button("agree", say!("Agree"))
                 .main(true)
                 .disabled(is_enough || self.sending.is_sent());
             let agree = agree.on_click(cx.listener(|view, _, window, cx| view.agree(window, cx)));
             dialog.buttons = vec![cancel(), agree];
         } else {
-            let says = { self.sending.problem.is_none() }.then_some("Asking GitHub…");
+            let says = { self.sending.problem.is_none() }.then_some(say!("Asking GitHub…"));
             dialog = dialog.children(says.map(|says| words(says, 14., theme.muted)));
             dialog.buttons = vec![cancel()];
         }
@@ -368,7 +384,7 @@ pub fn read_of_task(key: &TaskKey, window: &mut Window, cx: &mut App) {
     let snapshot = Nook::read(cx).snapshot().clone();
     let issue = snapshot.task(key).and_then(|task| task.issue.as_ref());
     let Some(number) = issue.map(|issue| issue.number) else {
-        return warn("The task has no issue.", window, cx);
+        return warn(say!("The task has no issue."), window, cx);
     };
     let key = key.of_project();
     let view = cx.new(|cx| ReadIssue::new(key, number, window, cx));
@@ -412,14 +428,14 @@ impl Focusable for ReadIssue {
 impl Render for ReadIssue {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let about = match &self.issue {
-            Some((_, true)) => "Closed on GitHub",
+            Some((_, true)) => say!("Closed on GitHub"),
             _ => "",
         };
-        let mut dialog = Dialog::new("The issue").about(about);
+        let mut dialog = Dialog::new(say!("The issue")).about(about);
         dialog = match &self.issue {
             Some((issue, _)) => dialog.child(text_of(issue, cx)),
             None if self.problem.is_none() => {
-                dialog.child(words("Asking GitHub…", 14., cx.theme().muted))
+                dialog.child(words(say!("Asking GitHub…"), 14., cx.theme().muted))
             }
             None => dialog,
         };
@@ -427,7 +443,7 @@ impl Render for ReadIssue {
             && issue.url.starts_with("https://github.com/")
         {
             let url = issue.url.clone();
-            let open = button("github", "Open on GitHub");
+            let open = button("github", say!("Open on GitHub"));
             dialog.buttons = vec![open.on_click(move |_, _, cx| cx.open_url(&url))];
         }
         dialog.problem.clone_from(&self.problem);

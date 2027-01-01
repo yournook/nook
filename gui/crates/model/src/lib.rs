@@ -15,6 +15,7 @@ pub mod dialog;
 pub mod diff;
 pub mod log;
 pub mod machine;
+pub mod new_task;
 pub mod notes;
 pub mod open;
 pub mod review;

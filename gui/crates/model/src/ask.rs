@@ -23,6 +23,7 @@ use nook_protocol::stop::Stop;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
+use nook_words::say;
 
 use crate::Machine;
 use crate::clean::{one_line, sentence};
@@ -34,6 +35,7 @@ use crate::snapshot::{MachineId, ProjectKey, TaskKey};
 pub struct Failure {
     says: String,
     is_refusal: bool,
+    asks_anew: bool,
 }
 
 impl Failure {
@@ -41,6 +43,14 @@ impl Failure {
         Self {
             says: sentence(&one_line(says.as_ref())),
             is_refusal: false,
+            asks_anew: false,
+        }
+    }
+
+    pub(crate) fn gone_on() -> Self {
+        Self {
+            asks_anew: true,
+            ..Self::new(say!("The task has gone on since you opened this."))
         }
     }
 
@@ -53,6 +63,13 @@ impl Failure {
     #[must_use]
     pub fn is_refusal(&self) -> bool {
         self.is_refusal
+    }
+
+    /// Whether the task is not what the person was asked about anymore. Nothing was sent. The
+    /// question has to be asked again about the task as it is now, with what the person wrote.
+    #[must_use]
+    pub fn asks_anew(&self) -> bool {
+        self.asks_anew
     }
 }
 
@@ -99,7 +116,7 @@ impl Machine {
     /// that has the same number.
     fn connect_for(&self, machine: &MachineId) -> Answer<Connection> {
         if self.id() != *machine {
-            return Err(Failure::new("this is a task of another computer"));
+            return Err(Failure::new(say!("this is a task of another computer")));
         }
         self.connect()
     }
@@ -208,9 +225,9 @@ impl Machine {
     /// The `run` is as for [`Machine::approve`].
     pub fn reject(&self, key: &TaskKey, run: u32, reason: &str) -> Answer<Decided> {
         let Some(reason) = some(reason) else {
-            return Err(Failure::new(
-                "Say why, so that the next attempt can do better.",
-            ));
+            return Err(Failure::new(say!(
+                "Say why, so that the next attempt can do better."
+            )));
         };
         self.decide(key, run, Verdict::Rejected { reason })
     }
@@ -260,7 +277,7 @@ impl Machine {
         agent: Option<String>,
     ) -> Answer<TaskReport> {
         if prompt.trim().is_empty() {
-            return Err(Failure::new("The prompt is empty."));
+            return Err(Failure::new(say!("The prompt is empty.")));
         }
         self.ask_task(
             key,
@@ -382,6 +399,13 @@ impl Machine {
         expect!(self.request(&Request::Run(new)), Response::Task(task) => task)
     }
 
+    pub(crate) fn tasks(&self, key: &ProjectKey) -> Answer<Vec<TaskReport>> {
+        let request = Request::ListTasks {
+            project: key.project.clone(),
+        };
+        expect!(self.ask(&key.machine, &request), Response::Tasks { tasks, .. } => tasks)
+    }
+
     pub fn plan_pull_request(&self, key: &TaskKey) -> Answer<Plan> {
         let request = Request::PlanPullRequest {
             project: key.project.clone(),
@@ -428,7 +452,7 @@ impl Machine {
         method: Option<MergeMethod>,
     ) -> Answer<TaskReport> {
         if method.is_none() && !plan.target.into_queue {
-            return Err(Failure::new("The repository allows no merge."));
+            return Err(Failure::new(say!("The repository allows no merge.")));
         }
         self.ask_task(
             key,

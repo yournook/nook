@@ -6,24 +6,26 @@ use nook_protocol::pull_request::{
     Readiness, reviews_said,
 };
 use nook_protocol::status::TaskDetails;
+use nook_protocol::task::TaskState;
+use nook_words::{list, say};
 
 use crate::clean::{one_line, sentence};
 
 pub(super) fn short(problem: &Problem<'_>) -> &'static str {
     match problem {
-        Problem::Closed => "closed",
-        Problem::Merged => "merged",
-        Problem::Conflict(_) => "conflict",
-        Problem::ChangesRequested(_) => "changes requested",
-        Problem::ChecksFailed(_) => "check failed",
-        Problem::TakenOutOfQueue(_) => "taken out of the merge queue",
+        Problem::Closed => say!("closed"),
+        Problem::Merged => TaskState::Merged.words(),
+        Problem::Conflict(_) => say!("conflict"),
+        Problem::ChangesRequested(_) => say!("changes requested"),
+        Problem::ChecksFailed(_) => say!("check failed"),
+        Problem::TakenOutOfQueue(_) => say!("taken out of the merge queue"),
     }
 }
 
 pub(super) fn text(details: &TaskDetails, open: &PullRequest, commits: usize) -> String {
     let mut lines = vec![one_line(&open.title)];
     let closes = details.issue.as_ref();
-    let closes = closes.map(|issue| format!("Closes issue #{}", issue.number));
+    let closes = closes.map(|issue| say!("Closes issue #{number}", number = issue.number));
     if let Some(status) = &details.pull_request_status {
         lines.push(state(details, status, commits));
         lines.extend(closes);
@@ -37,17 +39,17 @@ pub(super) fn text(details: &TaskDetails, open: &PullRequest, commits: usize) ->
             lines.extend(said(comment));
         }
         if status.has_more {
-            let more = "GitHub has more checks, reviews, or comments than are shown here.";
+            let more = say!("GitHub has more checks, reviews, or comments than are shown here.");
             lines.extend([String::new(), more.to_owned()]);
         }
     } else {
         lines.extend(closes);
-        lines.extend([String::new(), "GitHub was not asked yet".to_owned()]);
+        lines.extend([String::new(), say!("GitHub was not asked yet").to_owned()]);
     }
     lines.extend([
         String::new(),
         one_line(&open.url),
-        format!("Pushed {}", one_line(&open.commit)),
+        say!("Pushed {commit}", commit = one_line(&open.commit)),
     ]);
     lines.join("\n")
 }
@@ -60,28 +62,23 @@ fn state(details: &TaskDetails, status: &PullRequestStatus, commits: usize) -> S
         details.pull_request_readiness(),
     ) {
         (Some(problem), _, _) => short(problem).to_owned(),
-        (None, PullRequestState::Merged, _) => "merged".to_owned(),
-        (None, PullRequestState::Closed, _) => "closed".to_owned(),
+        (None, PullRequestState::Merged, _) => TaskState::Merged.words().to_owned(),
+        (None, PullRequestState::Closed, _) => say!("closed").to_owned(),
         (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
         (None, PullRequestState::Open, _) if status.is_in_merge_queue() => {
-            "in the merge queue".to_owned()
+            say!("in the merge queue").to_owned()
         }
-        (None, PullRequestState::Open, _) => "open".to_owned(),
+        (None, PullRequestState::Open, _) => say!("open").to_owned(),
     };
-    let count = match commits {
-        0 => String::new(),
-        1 => ", 1 commit".to_owned(),
-        _ => format!(", {commits} commits"),
-    };
-    let text = format!(
-        "{what}, {} into {}{count}",
-        details.task.branch, status.base
-    );
-    sentence(&one_line(&text))
+    let (branch, base) = (&details.task.branch, &status.base);
+    let count =
+        (commits > 0).then(|| say!(one "{count} commit", many "{count} commits", count = commits));
+    let parts = [what, say!("{branch} into {base}", branch, base)];
+    sentence(&one_line(&list(parts.into_iter().chain(count))))
 }
 
 fn checks(status: &PullRequestStatus) -> Vec<String> {
-    let mut lines = vec!["Checks on GitHub".to_owned()];
+    let mut lines = vec![say!("Checks on GitHub").to_owned()];
     lines.extend(status.checks.iter().map(|check| {
         let mark = match check.outcome {
             PullRequestCheckOutcome::Passed => "✓",
@@ -91,19 +88,20 @@ fn checks(status: &PullRequestStatus) -> Vec<String> {
         format!("  {mark} {}", one_line(&check.name))
     }));
     if status.checks.is_empty() {
-        lines.push("  None".to_owned());
+        lines.push(format!("  {}", say!("None")));
     }
     let reviews = sentence(&one_line(&reviews_said(&status.reviews)));
-    lines.push(format!("Review: {reviews}"));
+    lines.push(say!("Review: {reviews}", reviews));
     if let Mergeability::Conflict(conflict) = &status.mergeability {
         let base = one_line(&status.base.to_string());
         match conflict.files.as_deref() {
             Some(files) if !files.is_empty() => {
-                lines.push(format!("Conflicts with {base} in"));
+                lines.push(say!("Conflicts with {base} in", base));
                 lines.extend(files.iter().map(|file| format!("  {}", one_line(file))));
             }
-            _ => lines.push(format!(
-                "Conflicts with {base}, but nook could not find the files"
+            _ => lines.push(say!(
+                "Conflicts with {base}, but nook could not find the files",
+                base
             )),
         }
     }

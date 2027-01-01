@@ -17,6 +17,7 @@ glob.workspace = true
 nook-agent.workspace = true
 nook-presets.workspace = true
 nook-shell.workspace = true
+nook-words.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 strum.workspace = true

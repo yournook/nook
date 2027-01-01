@@ -7,15 +7,18 @@
 
 use gpui::App;
 
+pub mod appearance;
 pub mod devices;
 #[cfg(test)]
 mod fake;
 pub mod home;
 pub mod keys;
+pub mod language;
 pub mod nook;
 pub mod notices;
 pub mod screens;
 pub mod shell;
+pub mod told;
 pub mod ui;
 
 /// What has to be there before the first window.

@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::SystemTime;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Event, unix_millis};
@@ -31,8 +32,8 @@ pub enum StoppedBy {
 impl fmt::Display for Stop {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self.by {
-            StoppedBy::User => "the project is stopped",
-            StoppedBy::Nook => "nook stopped the project",
+            StoppedBy::User => say!("the project is stopped"),
+            StoppedBy::Nook => say!("nook stopped the project"),
         })?;
         match &self.reason {
             Some(reason) => write!(f, ": {reason}"),

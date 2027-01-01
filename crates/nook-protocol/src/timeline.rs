@@ -2,6 +2,7 @@
 
 use std::time::SystemTime;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{StateChanged, unix_millis};
@@ -107,28 +108,28 @@ impl What {
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {
-            Self::Stopped | Self::Paused => "stopped",
-            Self::Unreadable => "unreadable",
-            Self::Retried => "retried",
-            Self::WentOn => "went on",
-            Self::Fixing => "fixing",
-            Self::Solved => "solved",
-            Self::NotSolved => "not solved",
-            Self::Talked => "talked",
-            Self::Rechecked => "rechecked",
-            Self::Updated => "updated",
-            Self::BeganAnew => "began anew",
-            Self::AsBefore => "as before",
-            Self::Waits => "waits",
-            Self::GatesPassed => "gates passed",
-            Self::ToReview => "to review",
-            Self::Approved => "approved",
-            Self::Rejected => "rejected",
-            Self::NoStart => "no start",
-            Self::NoResume => "no resume",
-            Self::Merged => "merged",
-            Self::Dropped => "dropped",
-            Self::Cleaned => "cleaned",
+            Self::Stopped | Self::Paused => say!("stopped", as "of the history"),
+            Self::Unreadable => say!("unreadable", as "of the history"),
+            Self::Retried => say!("retried", as "of the history"),
+            Self::WentOn => say!("went on", as "of the history"),
+            Self::Fixing => say!("fixing", as "of the history"),
+            Self::Solved => say!("solved", as "of the history"),
+            Self::NotSolved => say!("not solved", as "of the history"),
+            Self::Talked => say!("talked", as "of the history"),
+            Self::Rechecked => say!("rechecked", as "of the history"),
+            Self::Updated => say!("updated", as "of the history"),
+            Self::BeganAnew => say!("began anew", as "of the history"),
+            Self::AsBefore => say!("as before", as "of the history"),
+            Self::Waits => say!("waits", as "of the history"),
+            Self::GatesPassed => say!("gates passed", as "of the history"),
+            Self::ToReview => say!("to review", as "of the history"),
+            Self::Approved => say!("approved", as "of the history"),
+            Self::Rejected => say!("rejected", as "of the history"),
+            Self::NoStart => say!("no start", as "of the history"),
+            Self::NoResume => say!("no resume", as "of the history"),
+            Self::Merged => say!("merged", as "of the history"),
+            Self::Dropped => say!("dropped", as "of the history"),
+            Self::Cleaned => say!("cleaned", as "of the history"),
         }
     }
 

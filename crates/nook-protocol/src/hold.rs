@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroUsize;
 
+use nook_words::{and, list, say};
+
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::YOU_DECIDE;
@@ -94,11 +96,15 @@ impl Hold {
         let short = match self {
             Self::Disk { disks, .. } => {
                 let free = |disk: &ShortDisk| {
-                    format!("{} free on {}", size::show_free(disk.free), disk.name)
+                    say!(
+                        "{size} free on {disk}",
+                        size = size::show_free(disk.free),
+                        disk = disk.name
+                    )
                 };
                 disks.iter().map(free).collect::<Vec<_>>().join(", ")
             }
-            Self::Memory => "memory is short".to_owned(),
+            Self::Memory => say!("memory is short").to_owned(),
             _ => self.to_string(),
         };
         NoRoom {
@@ -111,43 +117,51 @@ impl Hold {
 impl fmt::Display for Hold {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Stopped => f.write_str("the project is stopped"),
+            Self::Stopped => f.write_str(say!("the project is stopped")),
             Self::Review { limit, tasks } => {
-                let verb = if tasks.len() == 1 { "needs" } else { "need" };
+                let is_one = tasks.len() == 1;
                 let tasks = names(tasks);
-                write!(f, "{tasks} {verb} review, and max_in_review is {limit}")
+                f.write_str(&if is_one {
+                    say!("{tasks} needs review, and max_in_review is {limit}", tasks, limit)
+                } else {
+                    say!("{tasks} need review, and max_in_review is {limit}", tasks, limit)
+                })
             }
-            Self::Slots { limit } if limit.get() == 1 => f.write_str("the only slot is in use"),
-            Self::Slots { limit } => write!(f, "all {limit} slots are in use"),
-            Self::Total { limit } => write!(
-                f,
-                "as many tasks run over all projects as max_parallel_total allows, which is {limit}"
-            ),
+            Self::Slots { limit } if limit.get() == 1 => f.write_str(say!("the only slot is in use")),
+            Self::Slots { limit } => f.write_str(&say!("all {limit} slots are in use", limit)),
+            Self::Total { limit } => f.write_str(&say!(
+                "as many tasks run over all projects as max_parallel_total allows, which is {limit}",
+                limit
+            )),
             Self::Disk {
                 disks,
                 min,
                 can_reclaim,
             } => {
-                for ShortDisk { name, free, .. } in disks {
-                    write!(
-                        f,
-                        "the disk of {name} has {} free, ",
-                        size::show_free(*free)
-                    )?;
-                }
-                write!(f, "and min_free_disk is {}", size::show(*min))?;
+                let each = disks.iter().map(|ShortDisk { name, free, .. }| {
+                    let size = size::show_free(*free);
+                    say!("the disk of {name} has {size} free", name, size)
+                });
+                let (each, min) = (list(each), size::show(*min));
+                f.write_str(&say!("{disks}, and min_free_disk is {min}", disks = each, min))?;
                 let has_worktrees = disks.iter().any(|disk| disk.place == Place::Worktrees);
                 if has_worktrees && !can_reclaim {
-                    f.write_str(" (with worktree.reclaim, nook could remove old build output)")?;
+                    let could = say!("with worktree.reclaim, nook could remove old build output");
+                    write!(f, " ({could})")?;
                 }
                 Ok(())
             }
-            Self::Memory => f.write_str("memory is short, and wait_for_memory is true"),
+            Self::Memory => f.write_str(say!("memory is short, and wait_for_memory is true")),
             Self::SameFiles(tasks) => {
-                let verb = if tasks.len() == 1 { "runs" } else { "run" };
-                write!(f, "{} {verb} and may change the same files", names(tasks))
+                let is_one = tasks.len() == 1;
+                let tasks = names(tasks);
+                f.write_str(&if is_one {
+                    say!("{tasks} runs and may change the same files", tasks)
+                } else {
+                    say!("{tasks} run and may change the same files", tasks)
+                })
             }
-            Self::Others => f.write_str("other tasks come first"),
+            Self::Others => f.write_str(say!("other tasks come first")),
         }
     }
 }
@@ -156,8 +170,7 @@ pub const DISK: &str = "space on the disk";
 pub const MEMORY: &str = "memory";
 
 fn names(tasks: &[TaskId]) -> String {
-    let names: Vec<_> = tasks.iter().map(|id| format!("task {id}")).collect();
-    names.join(" and ")
+    and(tasks.iter().map(|id| say!("task {id}", id)))
 }
 
 /// Nobody knows the files of a task without a scope, so it is none of them, and has none.

@@ -4,23 +4,22 @@ import SwiftUI
 @MainActor
 private final class Presence {
     var isOpen = true
+    /// The task to open once the sheet has gone.
+    var found: Started?
 }
 
 struct NewTaskView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var computer: OpenComputer
 
-    @State private var project = ""
     @State private var presence = Presence()
     @State private var agents: [String] = []
-    @State private var agent: String?
-    @State private var issue: IssueView?
-    @State private var urgency = Urgency.normal
-    @State private var scope = ""
     @State private var hasMore = false
     @State private var findsIssue = false
     @State private var isStarting = false
     @State private var problem: String?
+
+    private var new: TaskToStart { computer.newTask }
 
     private var projects: [(name: String, label: String)] {
         computer.board.places.compactMap { place in
@@ -31,23 +30,23 @@ struct NewTaskView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title: "New task") { dismiss() }
+            SheetHead(title: say("New task")) { dismiss() }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
                 .padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    field("Project") {
-                        choice(projects.first { $0.name == project }?.label ?? "None") {
-                            Picker("Project", selection: $project) {
+                    field(say("Project")) {
+                        choice(projects.first { $0.name == new.project }?.label ?? say("None")) {
+                            Picker(say("Project"), selection: $computer.newTask.project) {
                                 ForEach(projects, id: \.name) { Text($0.label).tag($0.name) }
                             }
                         }
                     }
                     what
-                    field("Agent") {
-                        choice(agent ?? agents.first ?? "Default") {
-                            Picker("Agent", selection: $agent) {
+                    field(say("Agent")) {
+                        choice(new.agent ?? agents.first ?? say("Default")) {
+                            Picker(say("Agent"), selection: $computer.newTask.agent) {
                                 ForEach(Array(agents.enumerated()), id: \.element) { at, name in
                                     Text(name).tag(at == 0 ? nil : name as String?)
                                 }
@@ -55,71 +54,95 @@ struct NewTaskView: View {
                         }
                     }
                     DisclosureGroup(isExpanded: $hasMore) { advanced } label: {
-                        Text("Advanced").face(.medium, 15).foregroundStyle(Palette.muted)
+                        Text(say("Advanced")).face(.medium, 15).foregroundStyle(Palette.muted)
                     }
-                    if let problem { Notice(text: problem, tone: .stopped) }
                 }
                 .padding(20)
             }
+            if let problem {
+                Notice(text: problem, tone: .stopped).padding(.horizontal, 20).padding(.top, 12)
+            }
             HStack(spacing: 10) {
-                Button("Cancel") { dismiss() }.buttonStyle(WideButton())
-                Button(isStarting ? "Starting" : "Start", action: start)
+                Button(say("Cancel")) { dismiss() }.buttonStyle(WideButton())
+                Button(isStarting ? say("Starting") : say("Start"), action: start)
                     .buttonStyle(WideButton(weight: .strong))
-                    .disabled(isStarting || project.isEmpty)
+                    .disabled(isStarting || new.project.isEmpty)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
         .background(Palette.background)
-        .interactiveDismissDisabled(!computer.newText.isEmpty)
+        .interactiveDismissDisabled(!new.isBlank)
         .onAppear {
-            if case .project(let name) = computer.board.place { project = name }
-            if project.isEmpty { project = projects.first?.name ?? "" }
+            // What was written stays with its project.
+            if new.isBlank {
+                computer.newTask = .blank
+                if case .project(let name) = computer.board.place { computer.newTask.project = name }
+            }
+            if !projects.contains(where: { $0.name == new.project }) {
+                computer.newTask.project = projects.first?.name ?? ""
+            }
+            hasMore = !new.scope.isEmpty || new.urgency != .normal
         }
-        .onDisappear { presence.isOpen = false }
-        .task(id: project) { await readAgents() }
+        .onDisappear {
+            presence.isOpen = false
+            if let found = presence.found { computer.openTask(found.project, found.number) }
+        }
+        .onChange(of: new.project) {
+            // They are of the other project.
+            computer.newTask.agent = nil
+            computer.newTask.issue = nil
+        }
+        .task(id: new.project) { await readAgents() }
         .sheet(isPresented: $findsIssue) {
-            IssuesView(computer: computer, project: project) { issue = $0 }
+            IssuesView(computer: computer, project: new.project) { computer.newTask.issue = $0 }
         }
     }
 
     private var what: some View {
         VStack(alignment: .leading, spacing: 6) {
             Flow(gap: 12) {
-                Text("What should the agent do?").face(.regular, 14).foregroundStyle(Palette.muted)
-                Button("From a GitHub issue") { findsIssue = true }
+                Text(say("What should the agent do?")).face(.regular, 14).foregroundStyle(Palette.muted)
+                Button(say("From a GitHub issue")) { findsIssue = true }
                     .face(.medium, 14)
                     .foregroundStyle(Palette.ink)
-                    .disabled(project.isEmpty)
+                    .disabled(new.project.isEmpty)
             }
-            if let issue {
+            if let issue = new.issue {
                 HStack {
                     Text(verbatim: "#\(issue.number) \(issue.title)")
                         .face(.medium, 15)
                         .foregroundStyle(Palette.ink)
                     Spacer()
-                    SquareButton(symbol: "xmark", label: "Without the issue") { self.issue = nil }
+                    SquareButton(symbol: "xmark", label: say("Without the issue")) {
+                        computer.newTask.issue = nil
+                    }
                 }
                 .padding(.leading, 12)
                 .background(Palette.surface, in: .rect(cornerRadius: 9))
             }
-            WritingField(prompt: issue == nil ? "Describe the task" : "Say more, if the issue is not enough",
-                         text: $computer.newText, lines: 5)
+            WritingField(
+                prompt: new.issue == nil ? say("Describe the task") : say("Say more, if the issue is not enough"),
+                name: say("What should the agent do?"), text: $computer.newTask.text, lines: 5
+            )
         }
     }
 
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("Priority", selection: $urgency) {
-                Text("Low").tag(Urgency.low)
-                Text("Normal").tag(Urgency.normal)
-                Text("Urgent").tag(Urgency.urgent)
+            Picker(say("Priority"), selection: $computer.newTask.urgency) {
+                Text(say("Low")).tag(Urgency.low)
+                Text(say("Normal")).tag(Urgency.normal)
+                Text(say("Urgent")).tag(Urgency.urgent)
             }
             .pickerStyle(.segmented)
-            field("Files that the agent may change") {
-                WritingField(prompt: "src/** docs/**", text: $scope, isMono: true, isOneLine: true)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+            field(say("Files that the agent may change")) {
+                WritingField(
+                    prompt: "src/** docs/**", name: say("Files that the agent may change"),
+                    text: $computer.newTask.scope, isMono: true, isOneLine: true
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
             }
         }
         .padding(.top, 12)
@@ -148,15 +171,15 @@ struct NewTaskView: View {
     }
 
     private func readAgents() async {
-        guard !project.isEmpty else { return }
-        agent = nil
-        issue = nil
+        guard !new.project.isEmpty else { return }
         problem = nil
-        let (core, project) = (computer.core, project)
+        let (core, project) = (computer.core, new.project)
         do {
             let found = try await offMain { try core.agents(project: project) }
             // Of another project, if the person has chosen one since.
-            if !Task.isCancelled { agents = found }
+            guard !Task.isCancelled else { return }
+            agents = found
+            if let agent = new.agent, !found.contains(agent) { computer.newTask.agent = nil }
         } catch {
             guard !Task.isCancelled else { return }
             agents = []
@@ -168,21 +191,17 @@ struct NewTaskView: View {
         guard !isStarting else { return }
         isStarting = true
         problem = nil
-        // The issue alone can say all that there is to do.
-        let text = computer.newText
-        let said = text.isEmpty ? issue.map { "Resolve issue #\($0.number)." } ?? "" : text
-        let new = TaskToStart(
-            project: project, text: said, agent: agent, issue: issue?.number,
-            urgency: urgency, scope: scope
-        )
-        let (core, computer, presence) = (computer.core, computer, presence)
+        let (core, computer, presence, new) = (computer.core, computer, presence, new)
         Task {
             do {
                 let started = try await offMain { try core.startTask(new: new) }
                 computer.toast = started.says
                 // The next one can be written already.
-                if computer.newText == text { computer.newText = "" }
-                if presence.isOpen { dismiss() }
+                if computer.newTask == new { computer.newTask = .blank }
+                if presence.isOpen {
+                    if started.opens { presence.found = started }
+                    dismiss()
+                }
             } catch {
                 if presence.isOpen { problem = error.says } else { computer.failed(error.says) }
             }
@@ -210,8 +229,8 @@ private struct IssuesView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SheetHead(title: "Open issues") { dismiss() }
-            WritingField(prompt: "Find an issue", text: $search, isOneLine: true)
+            SheetHead(title: say("Open issues")) { dismiss() }
+            WritingField(prompt: say("Find an issue"), text: $search, isOneLine: true)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if let problem { Notice(text: problem, tone: .stopped) }

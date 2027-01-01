@@ -24,6 +24,7 @@ bindgen = ["uniffi/cli"]
 [dependencies]
 nook-app-link.workspace = true
 nook-app-model.workspace = true
+nook-words.workspace = true
 jiff = { version = "0.2", default-features = false }
 serde.workspace = true
 serde_json.workspace = true

@@ -1,8 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 
 use nook_protocol::project::{Project, ProjectName};
+use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
     ErrorCode, ListedProject, Place, ProjectList, Request, Response, Snapshot as Tasks,
 };
@@ -10,7 +11,7 @@ use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
-use crate::snapshot::{ProjectKey, TaskKey};
+use crate::snapshot::{ProjectKey, Scope, TaskKey};
 
 /// Only a test that fails waits so long.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -30,6 +31,8 @@ struct FakeState {
     /// The project and the event after which each subscription began.
     subscribed: Vec<(String, Option<u64>)>,
     requests: Vec<Request>,
+    /// Each of them once, before the `answer`.
+    answers: VecDeque<Response>,
     answer: Option<Response>,
     /// Those that follow the projects, to tell them more.
     watchers: Vec<UnixStream>,
@@ -48,6 +51,7 @@ impl Fake {
                 tasks,
                 subscribed: Vec::new(),
                 requests: Vec::new(),
+                answers: VecDeque::new(),
                 answer: None,
                 watchers: Vec::new(),
                 streams: Vec::new(),
@@ -58,6 +62,10 @@ impl Fake {
     /// To every request but those that follow something.
     pub(crate) fn answer(&self, answer: Response) {
         self.state().answer = Some(answer);
+    }
+
+    pub(crate) fn answer_in_turn(&self, answers: impl Into<VecDeque<Response>>) {
+        self.state().answers = answers.into();
     }
 
     pub(crate) fn requests(&self) -> Vec<Request> {
@@ -121,7 +129,8 @@ impl Fake {
                 other => {
                     state.requests.push(other);
                     // Without an answer, the connection ends.
-                    let Some(answer) = state.answer.clone() else {
+                    let next = state.answers.pop_front().or_else(|| state.answer.clone());
+                    let Some(answer) = next else {
                         let _ = stream.shutdown(Shutdown::Both);
                         return;
                     };
@@ -213,7 +222,7 @@ impl Followed {
         }
     }
 
-    fn with_tasks(&self) -> Arc<Snapshot> {
+    pub(crate) fn with_tasks(&self) -> Arc<Snapshot> {
         self.until(|it| it.link.is_online() && it.projects.iter().all(|it| it.live.is_some()))
     }
 }
@@ -240,6 +249,23 @@ fn the_projects_and_their_tasks_come_by_themselves() {
     assert_eq!(snapshot.needs_you(), 1);
     assert_eq!(snapshot.waiting(), [first()]);
     assert_eq!(snapshot.link.says(), None);
+}
+
+#[test]
+fn closed_tasks_say_whose_they_are() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let mut snapshot = followed.with_tasks().as_ref().clone();
+    let group = sample_group();
+    snapshot.groups = vec![group.clone()];
+    let title = |scope| snapshot.closed_title(&scope);
+    assert_eq!(
+        title(Scope::Project(app().project)),
+        "Closed tasks of The app"
+    );
+    let of_group = format!("Closed tasks of {}", group.name);
+    assert_eq!(title(Scope::Group(group.id)), of_group);
+    assert_eq!(title(Scope::All), "Closed tasks");
 }
 
 #[test]

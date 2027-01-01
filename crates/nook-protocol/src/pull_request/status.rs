@@ -5,6 +5,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Event, PullRequest, RecordedEvent, unix_millis};
@@ -133,18 +134,19 @@ pub fn reviews_said(reviews: &[Review]) -> String {
     let approved = names(&|review| review.verdict == ReviewVerdict::Approved);
     let mut parts = Vec::new();
     if !waits.is_empty() {
-        parts.push(format!("changes requested by {waits}"));
+        parts.push(say!("changes requested by {people}", people = waits));
     }
     if !answered.is_empty() {
-        parts.push(format!(
-            "changes requested by {answered}, before the last push"
+        parts.push(say!(
+            "changes requested by {people}, before the last push",
+            people = answered
         ));
     }
     if !approved.is_empty() {
-        parts.push(format!("approved by {approved}"));
+        parts.push(say!("approved by {people}", people = approved));
     }
     if parts.is_empty() {
-        return "none yet".to_owned();
+        return say!("none yet").to_owned();
     }
     parts.join("; ")
 }
@@ -264,13 +266,15 @@ pub enum Problem<'a> {
 impl fmt::Display for Problem<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Closed => f.write_str("was closed without a merge"),
-            Self::Merged => f.write_str("was merged, but the task is open"),
-            Self::Conflict(base) => write!(f, "conflicts with {base}"),
-            Self::ChangesRequested(_) => f.write_str("changes requested"),
-            Self::ChecksFailed(names) => write!(f, "CI failed: {}", names.join(", ")),
+            Self::Closed => f.write_str(say!("was closed without a merge")),
+            Self::Merged => f.write_str(say!("was merged, but the task is open")),
+            Self::Conflict(base) => f.write_str(&say!("conflicts with {base}", base)),
+            Self::ChangesRequested(_) => f.write_str(say!("changes requested")),
+            Self::ChecksFailed(names) => {
+                f.write_str(&say!("CI failed: {names}", names = names.join(", ")))
+            }
             Self::TakenOutOfQueue(reason) => {
-                f.write_str("was taken out of the merge queue")?;
+                f.write_str(say!("was taken out of the merge queue"))?;
                 reason.map_or(Ok(()), |reason| write!(f, ": {reason}"))
             }
         }

@@ -180,12 +180,16 @@ struct Notice: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(Palette.surface, in: .rect(cornerRadius: 9))
+            .onChange(of: text, initial: true) {
+                if tone == .stopped { AccessibilityNotification.Announcement(text).post() }
+            }
     }
 }
 
-/// Something that grows with its text, for a person who writes more than a line.
 /// A sheet that is as high as what it has, with the buttons always in sight.
 struct FittedSheet<Content: View, Buttons: View>: View {
+    /// What went wrong. It is above the buttons, so that no keyboard hides it.
+    var problem: String?
     @ViewBuilder let content: Content
     @ViewBuilder let buttons: Buttons
     @State private var contentHeight: CGFloat = 240
@@ -200,10 +204,13 @@ struct FittedSheet<Content: View, Buttons: View>: View {
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: 10) { buttons }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonsHeight = $0 }
+            VStack(spacing: 12) {
+                if let problem { Notice(text: problem, tone: .stopped) }
+                HStack(spacing: 10) { buttons }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { buttonsHeight = $0 }
         }
         .background(Palette.background)
         .presentationDetents([.height(contentHeight + buttonsHeight)])
@@ -211,8 +218,11 @@ struct FittedSheet<Content: View, Buttons: View>: View {
     }
 }
 
+/// It grows with its text, for a person who writes more than a line.
 struct WritingField: View {
     let prompt: String
+    /// What it is for, if the prompt is only an example.
+    var name: String?
     @Binding var text: String
     var lines = 4
     var isMono = false
@@ -220,6 +230,7 @@ struct WritingField: View {
 
     var body: some View {
         field
+            .accessibilityLabel(name ?? prompt)
             .face(isMono ? .mono : .regular, isMono ? 14 : 16)
             .foregroundStyle(Palette.ink)
             .padding(12)

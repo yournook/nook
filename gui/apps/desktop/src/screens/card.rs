@@ -4,11 +4,12 @@ use gpui::{
     App, FontWeight, Hsla, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px,
 };
 use nook_app_model::card::{Card, Stage, Tone};
+use nook_words::say;
 
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong};
+use crate::ui::words::{line, mono, words};
 
 #[derive(IntoElement)]
 pub struct CardFace {
@@ -51,7 +52,9 @@ pub fn stages(
         .map(|stage| {
             let color = theme.of_tone(stage.tone);
             let name = match pull_request {
-                Some(number) if stage.name == "PR" => format!("PR #{number}").into(),
+                Some(number) if stage.name == say!("PR") => {
+                    format!("{} #{number}", stage.name).into()
+                }
                 _ => SharedString::from(stage.name),
             };
             div()
@@ -76,11 +79,7 @@ impl RenderOnce for CardFace {
         let card = self.card;
         let (cause, more) = split(&card.reason);
         let color = color_of_reason(card.tone, cx);
-        let title = if card.needs_you {
-            strong(card.title, 14., theme.ink)
-        } else {
-            medium(card.title, 14., theme.ink)
-        };
+        let title = words(card.title, 14., theme.ink);
         div()
             .flex()
             .flex_col()
@@ -127,7 +126,7 @@ impl RenderOnce for CardFace {
                     .mt(px(3.))
                     .child(stages(&card.stages, card.pull_request, 10.5, cx))
                     .children(card.issue.map(|issue| {
-                        mono(format!("Issue #{issue}"), 10.5, theme.body).flex_none()
+                        mono(say!("Issue #{number}", number = issue), 10.5, theme.body).flex_none()
                     })),
             )
     }

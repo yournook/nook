@@ -3,8 +3,10 @@
 
 use std::time::{Duration, SystemTime};
 
-use jiff::Timestamp;
+use jiff::civil::Weekday;
 pub use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
+use nook_words::say;
 
 /// For how long the name of a day that comes says which one it is.
 const DAYS_WITH_NAMES: Duration = Duration::from_hours(6 * 24);
@@ -23,14 +25,22 @@ impl Now<'_> {
     pub fn clock(self, time: SystemTime) -> Option<String> {
         let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
         let (there, here) = (zoned(time)?, zoned(self.at)?);
-        let format = if there.date() == here.date() {
-            "%H:%M"
+        let clock = there.strftime("%H:%M").to_string();
+        let day = if there.date() == here.date() {
+            return Some(clock);
         } else if (self.at..self.at + DAYS_WITH_NAMES).contains(&time) {
-            "%a %H:%M"
+            weekday(there.date().weekday()).to_owned()
         } else {
-            "%b %-d %H:%M"
+            date(&there)
         };
-        Some(there.strftime(format).to_string())
+        Some(say!("{day} {time}", day, time = clock))
+    }
+
+    /// Whether [`clock`](Self::clock) has no day for it.
+    #[must_use]
+    pub fn is_today(self, time: SystemTime) -> bool {
+        let days = self.day_and_time(time).zip(self.day_and_time(self.at));
+        days.is_some_and(|((day, _), (today, _))| day == today)
     }
 
     /// Such as `Dec 28` and `09:31`. The day has its year unless that is this one. `None` for a
@@ -39,26 +49,62 @@ impl Now<'_> {
     pub fn day_and_time(self, time: SystemTime) -> Option<(String, String)> {
         let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
         let (there, here) = (zoned(time)?, zoned(self.at)?);
+        let day = date(&there);
         let day = if there.year() == here.year() {
-            "%b %-d"
+            day
         } else {
-            "%b %-d, %Y"
+            say!("{day}, {year}", day, year = there.year())
         };
-        let show = |format| there.strftime(format).to_string();
-        Some((show(day), show("%H:%M")))
+        Some((day, there.strftime("%H:%M").to_string()))
     }
 
     /// At most six columns: `09:31` today, `Dec 28` on another day of this year, and otherwise
     /// `2026`. `None` for a year that no calendar has.
     #[must_use]
     pub fn roughly(self, time: SystemTime) -> Option<String> {
+        let year = |time| {
+            let time = Timestamp::try_from(time).ok()?;
+            Some(time.to_zoned(self.zone.clone()).year())
+        };
         let (day, clock) = self.day_and_time(time)?;
-        let (today, _) = self.day_and_time(self.at)?;
-        Some(match day.rsplit_once(", ") {
-            Some((_, year)) => year.to_owned(),
-            None if day == today => clock,
-            None => day,
+        let there = year(time)?;
+        Some(if there != year(self.at)? {
+            there.to_string()
+        } else if self.is_today(time) {
+            clock
+        } else {
+            day
         })
+    }
+}
+
+fn date(there: &Zoned) -> String {
+    let month = match there.month() {
+        1 => say!("Jan"),
+        2 => say!("Feb"),
+        3 => say!("Mar"),
+        4 => say!("Apr"),
+        5 => say!("May"),
+        6 => say!("Jun"),
+        7 => say!("Jul"),
+        8 => say!("Aug"),
+        9 => say!("Sep"),
+        10 => say!("Oct"),
+        11 => say!("Nov"),
+        _ => say!("Dec"),
+    };
+    say!("{month} {day}", month, day = there.day())
+}
+
+fn weekday(day: Weekday) -> &'static str {
+    match day {
+        Weekday::Monday => say!("Mon"),
+        Weekday::Tuesday => say!("Tue"),
+        Weekday::Wednesday => say!("Wed"),
+        Weekday::Thursday => say!("Thu"),
+        Weekday::Friday => say!("Fri"),
+        Weekday::Saturday => say!("Sat"),
+        Weekday::Sunday => say!("Sun"),
     }
 }
 

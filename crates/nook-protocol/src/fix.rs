@@ -2,6 +2,7 @@
 
 use std::fmt::{self};
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::requests::asked_now;
@@ -38,16 +39,19 @@ pub enum Fault {
 impl fmt::Display for Fault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::GateNotPassed { name } => write!(f, "gate did not pass: {name}"),
+            Self::GateNotPassed { name } => f.write_str(&say!("gate did not pass: {name}", name)),
             Self::EarlierConflict { tasks } => {
-                write!(f, "conflict with the last changes of {tasks}")
+                f.write_str(&say!("conflict with the last changes of {tasks}", tasks))
             }
             Self::BaseConflict { base } | Self::Conflict { base } => {
-                write!(f, "conflict with {base}")
+                f.write_str(&say!("conflict with {base}", base))
             }
-            Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
-            Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
-            Self::Closed => f.write_str("the pull request was closed without a merge"),
+            Self::ChangesRequested { by } => f.write_str(&say!(
+                "changes requested by {people}",
+                people = by.join(", ")
+            )),
+            Self::CheckFailed { name } => f.write_str(&say!("CI failed: {names}", names = name)),
+            Self::Closed => f.write_str(say!("the pull request was closed without a merge")),
         }
     }
 }

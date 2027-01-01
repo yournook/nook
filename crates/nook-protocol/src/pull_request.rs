@@ -4,7 +4,7 @@ use crate::Error;
 use crate::task::{Task, TaskState};
 
 pub use base::BaseBranch;
-pub use closing::YOU_DECIDE;
+pub use closing::{YOU_DECIDE, you_decide};
 pub use end::{MergeMethod, MergePlan, MergeTarget, no_open_pull_request};
 pub use queue::MergeQueue;
 pub use readiness::{

@@ -16,11 +16,11 @@ use tempfile::TempDir;
 use crate::host::lock;
 use crate::*;
 
+mod devices;
 mod lines;
 mod link;
 mod pairing;
 mod revoking;
-mod rights;
 mod store;
 
 /// Longer than anything here takes. Only a test that fails waits for it.
@@ -186,18 +186,18 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
     }
 }
 
-fn paired(host: &Host, rights: Rights) -> (PrivateKey, ComputerRecord) {
+fn paired(host: &Host) -> (PrivateKey, ComputerRecord) {
     let key = PrivateKey::generate().unwrap();
-    let record = pair(&invitation(host, rights), &key, "My phone").unwrap();
+    let record = pair(&invitation(host), &key, "My phone").unwrap();
     (key, record)
 }
 
-fn invitation(host: &Host, rights: Rights) -> Invitation {
-    host.make_code(rights).unwrap().link().parse().unwrap()
+fn invitation(host: &Host) -> Invitation {
+    host.make_code().unwrap().link().parse().unwrap()
 }
 
-fn remote(host: &Host, rights: Rights) -> RemoteComputer {
-    let (key, record) = paired(host, rights);
+fn remote(host: &Host) -> RemoteComputer {
+    let (key, record) = paired(host);
     RemoteComputer::new(key, record, |_| {})
 }
 
@@ -235,14 +235,6 @@ impl Raw {
             _ => Some(serde_json::from_str(&line).unwrap()),
         }
     }
-}
-
-fn is_refused(answer: Option<Response>) -> bool {
-    matches!(
-        answer,
-        Some(Response::Error { code: ErrorCode::RequestFailed, message })
-            if message.starts_with("this device may not")
-    )
 }
 
 fn tcp(host: &Host) -> TcpStream {

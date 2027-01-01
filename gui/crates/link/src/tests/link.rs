@@ -115,7 +115,7 @@ fn a_side_with_nothing_to_send_says_that_it_is_there() {
 fn two_large_answers_at_once_arrive_whole() {
     let fake = Fake::new();
     let host = fake.host();
-    let computer = remote(&host, Rights::Look);
+    let computer = remote(&host);
     let read = Request::ReadText {
         project: "app".parse().unwrap(),
         task: TaskId::new(7).unwrap(),
@@ -144,7 +144,7 @@ fn two_large_answers_at_once_arrive_whole() {
 fn one_stranger_cannot_take_every_place() {
     let fake = Fake::new();
     let host = fake.host();
-    let computer = remote(&host, Rights::Look);
+    let computer = remote(&host);
     // They are accepted in their order.
     let strangers: Vec<_> = (0..MOST_UNKNOWN_OF_ONE).map(|_| tcp(&host)).collect();
     assert_eq!(tcp(&host).read(&mut [0]).unwrap(), 0);
@@ -187,7 +187,7 @@ fn another_address_still_has_a_place() {
 fn a_device_that_opens_many_at_once_gets_them_all() {
     let fake = Fake::new();
     let host = fake.host();
-    let computer = remote(&host, Rights::Look);
+    let computer = remote(&host);
     thread::scope(|scope| {
         for _ in 0..12 {
             scope.spawn(|| drop(ready(computer.connect().unwrap())));
@@ -230,7 +230,7 @@ fn a_device_that_is_gone_is_not_waited_for_when_the_daemon_takes_nothing() {
 fn the_address_that_answers_is_kept_as_the_first() {
     let fake = Fake::new();
     let host = fake.host();
-    let (key, record) = paired(&host, Rights::Look);
+    let (key, record) = paired(&host);
     let record = ComputerRecord {
         hosts: ["127.0.0.2", "127.0.0.1"].map(str::to_owned).into(),
         ..record
@@ -248,6 +248,6 @@ fn the_address_that_answers_is_kept_as_the_first() {
 fn writing_to_a_closed_stream_sends_no_signal() {
     let fake = Fake::new();
     let host = fake.host();
-    let stream = remote(&host, Rights::Look).connect().unwrap();
+    let stream = remote(&host).connect().unwrap();
     assert!(rustix::net::sockopt::socket_nosigpipe(&stream).unwrap());
 }

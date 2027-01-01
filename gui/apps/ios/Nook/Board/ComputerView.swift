@@ -94,7 +94,7 @@ struct Toast: View {
                         .foregroundStyle(Palette.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 10)
-                    SquareButton(symbol: "xmark", label: "Close") { computer.failure = nil }
+                    SquareButton(symbol: "xmark", label: say("Close")) { computer.failure = nil }
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 4)
@@ -134,12 +134,11 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu {
-            if computer.rights.canStartTasks {
-                Button("New task", systemImage: "plus") { extra = .newTask }
-            }
-            Button("Closed tasks", systemImage: "archivebox") { extra = .closed }
-            Button("Computers", systemImage: "desktopcomputer") { extra = .computers }
+            Button(say("New task"), systemImage: "plus") { extra = .newTask }
+            Button(say("Closed tasks"), systemImage: "archivebox") { extra = .closed }
+            Button(say("Computers"), systemImage: "desktopcomputer") { extra = .computers }
             AppearancePicker().pickerStyle(.menu)
+            LanguagePicker().pickerStyle(.menu)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
@@ -147,6 +146,6 @@ struct MoreMenu: View {
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
-        .accessibilityLabel("More")
+        .accessibilityLabel(say("More"))
     }
 }

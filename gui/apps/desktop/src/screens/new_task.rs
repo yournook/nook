@@ -1,23 +1,27 @@
 //! The dialog for a new task.
 
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, Window, div, prelude::*,
     px,
 };
 use nook_app_model::clean::{one_line, sentence};
-use nook_app_model::dialog::created;
+use nook_app_model::new_task::Sent;
 use nook_app_model::nook_protocol::issue::Issue;
 use nook_app_model::nook_protocol::pattern::PathPattern;
 use nook_app_model::nook_protocol::queue::Priority;
 use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
 use nook_app_model::{ProjectKey, Scope};
+use nook_words::say;
 
 use super::decide::cancel;
 use super::sending::{Sending, Sends};
-use super::{issues, talk};
+use super::{issues, talk, task};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, close_view, say};
+use crate::shell::{self, close, close_then, give_keys};
+use crate::told::Told;
 use crate::ui::button::{button, switch};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::pick::{Choice, Picked, pick};
@@ -26,11 +30,7 @@ use crate::ui::theme::ActiveTheme as _;
 use crate::ui::toggle::toggle;
 use crate::ui::words::{line, mono, words};
 
-const URGENCY: [(Priority, &str); 3] = [
-    (Priority::Low, "Low"),
-    (Priority::Normal, "Normal"),
-    (Priority::Urgent, "Urgent"),
-];
+const URGENCY: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Urgent];
 
 pub fn open(project: ProjectKey, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| NewTaskDialog::new(project, None, window, cx));
@@ -63,12 +63,17 @@ struct NewTaskDialog {
     urgency: usize,
     list: Option<OpenList>,
     sending: Sending,
+    sent: Arc<Mutex<Option<Sent>>>,
 }
 
 impl Sends for NewTaskDialog {
     fn sending(&mut self) -> &mut Sending {
         &mut self.sending
     }
+}
+
+fn lock(sent: &Mutex<Option<Sent>>) -> MutexGuard<'_, Option<Sent>> {
+    sent.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl NewTaskDialog {
@@ -79,7 +84,7 @@ impl NewTaskDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let text = cx.new(|cx| {
-            let mut field = Field::new("Describe the task", cx)
+            let mut field = Field::new(|| say!("Describe the task"), cx)
                 .rows(6, 14)
                 .enter_is_new_line();
             if let Some(issue) = &issue {
@@ -87,8 +92,8 @@ impl NewTaskDialog {
             }
             field
         });
-        let scope = cx.new(|cx| Field::new("src/** tests/**", cx).mono());
-        let branch = cx.new(|cx| Field::new("Named after the task", cx).mono());
+        let scope = cx.new(|cx| Field::new(|| "src/** tests/**", cx).mono());
+        let branch = cx.new(|cx| Field::new(|| say!("Named after the task"), cx).mono());
         for field in [&text, &scope, &branch] {
             cx.subscribe_in(field, window, |view, _, event, window, cx| match event {
                 FieldEvent::Submitted => view.start(window, cx),
@@ -110,6 +115,7 @@ impl NewTaskDialog {
             urgency: 1,
             list: None,
             sending: Sending::default(),
+            sent: Arc::default(),
         };
         dialog.ask_agents(window, cx);
         dialog
@@ -118,12 +124,16 @@ impl NewTaskDialog {
     fn ask_agents(&mut self, window: &Window, cx: &Context<Self>) {
         (self.agents, self.agent) = (Vec::new(), 0);
         let of = self.project.clone();
+        let asked = of.clone();
         ask(
-            move |machine| machine.agents(&of).map(|agents| (of, agents)),
-            |view: &mut Self, answer, _, cx| {
+            move |machine| machine.agents(&of),
+            move |view: &mut Self, answer, _, cx| {
+                // Those of another project are not waited for.
+                if view.project != asked {
+                    return;
+                }
                 match answer {
-                    Ok((of, agents)) if of == view.project => view.agents = agents,
-                    Ok(_) => {}
+                    Ok(agents) => view.agents = agents,
                     Err(failure) => view.sending.problem = Some(said(&failure).into()),
                 }
                 cx.notify();
@@ -145,7 +155,7 @@ impl NewTaskDialog {
         let text = self.text.read(cx).text().to_owned();
         let is_empty = text.trim().is_empty();
         if is_empty && !self.talks {
-            return Err("Say what the agent should do.".to_owned());
+            return Err(say!("Say what the agent should do.").to_owned());
         }
         let scope = self
             .scope
@@ -155,9 +165,9 @@ impl NewTaskDialog {
             .map(str::parse);
         let scope: Result<Vec<PathPattern>, _> = scope.collect();
         let scope = scope.map_err(|error| {
-            format!(
-                "{}. Change it under Files.",
-                sentence(&one_line(&error.to_string()))
+            say!(
+                "{error}. Change it under Files.",
+                error = sentence(&one_line(&error.to_string()))
             )
         })?;
         let branch = self.branch.read(cx).text().trim().to_owned();
@@ -171,12 +181,15 @@ impl NewTaskDialog {
             issue: self.issue.clone(),
             scope,
             branch: (!branch.is_empty()).then_some(branch),
-            priority: URGENCY[self.urgency].0,
+            priority: URGENCY[self.urgency],
             ..NewTask::new(self.project.project.clone(), work)
         })
     }
 
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sending.is_sent() {
+            return;
+        }
         let new = match self.new_task(cx) {
             Ok(new) => new,
             Err(problem) => {
@@ -185,27 +198,40 @@ impl NewTaskDialog {
             }
         };
         let key = self.project.clone();
+        let sent = self.sent.clone();
         let (talks, text) = (self.talks, self.text.read(cx).text().to_owned());
         self.send(
-            "The new task is not started.",
-            move |machine| machine.new_task(new),
-            move |dialog, task, window, cx| {
-                say(created(&task), window, cx);
+            say!("The new task is not started."),
+            move |machine| {
+                let before = { lock(&sent).clone() };
+                machine.make_task(new, before, |now| *lock(&sent) = now)
+            },
+            |made| Told::done(made.says()),
+            move |dialog, made, window, cx| {
                 let stays = dialog.update(cx, |dialog, cx| dialog.go_on(&text, window, cx));
                 if stays.unwrap_or(false) {
                     return;
                 }
-                close_view(dialog, window, cx);
-                let is_there = dialog.upgrade().is_some();
-                let key = key.task(task.id);
-                shell::with(window, cx, move |shell, window, cx| {
-                    if *shell.scope() != Scope::All {
-                        shell.show(&key, window, cx);
-                    }
-                    if talks && is_there {
-                        talk::open(key, window, cx);
-                    }
-                });
+                let key = key.task(made.task.id);
+                close_then(
+                    dialog,
+                    window,
+                    cx,
+                    move |was_in_front, shell, window, cx| {
+                        if !was_in_front {
+                            return;
+                        }
+                        if shell.is_board_in_front() && *shell.scope() != Scope::All {
+                            shell.show(&key, window, cx);
+                        }
+                        if talks {
+                            talk::open(key, window, cx);
+                        } else if made.was_there {
+                            // The person should see that it is the one that they mean.
+                            task::open(key, window, cx);
+                        }
+                    },
+                );
             },
             window,
             cx,
@@ -220,7 +246,7 @@ impl NewTaskDialog {
             if self.text.read(cx).text() == sent {
                 self.text.update(cx, |text, cx| text.set_text("", cx));
             }
-            window.focus(&self.text.focus_handle(cx), cx);
+            give_keys(&cx.weak_entity(), self.text.focus_handle(cx), window, cx);
             cx.notify();
         }
         self.creates_more
@@ -249,7 +275,7 @@ impl NewTaskDialog {
         let view = cx.entity().downgrade();
         let urgency = switch(
             "urgency",
-            URGENCY.map(|(_, name)| name),
+            [say!("Low"), say!("Normal"), say!("Urgent")],
             self.urgency,
             move |to, _, cx| {
                 let _ = view.update(cx, |view, cx| {
@@ -276,15 +302,15 @@ impl NewTaskDialog {
                 div()
                     .flex()
                     .gap(px(12.))
-                    .child(part("Files that it may change", &self.scope, cx))
-                    .child(part("Branch", &self.branch, cx)),
+                    .child(part(say!("Files that it may change"), &self.scope, cx))
+                    .child(part(say!("Branch"), &self.branch, cx)),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(14.))
-                    .child(label("Priority", cx).flex_none())
+                    .child(label(say!("Priority"), cx).flex_none())
                     .child(urgency),
             )
     }
@@ -318,7 +344,7 @@ impl Render for NewTaskDialog {
         let agents = self.agents.iter().enumerate().map(|(at, agent)| Choice {
             name: one_line(agent).into(),
             about: if at == 0 {
-                "The default of the project"
+                say!("The default of the project")
             } else {
                 ""
             }
@@ -358,7 +384,7 @@ impl Render for NewTaskDialog {
             .id("from-issue")
             .flex_none()
             .cursor_pointer()
-            .child(label("From a GitHub issue", cx).text_color(theme.ink))
+            .child(label(say!("From a GitHub issue"), cx).text_color(theme.ink))
             .on_click(move |_, window, cx| {
                 // What is written here is still here after the task for the issue.
                 if !has_text {
@@ -371,10 +397,17 @@ impl Render for NewTaskDialog {
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .child(mono(format!("Issue #{}", issue.number), 11.5, theme.muted).flex_none())
+                .child(
+                    mono(
+                        say!("Issue #{number}", number = issue.number),
+                        11.5,
+                        theme.muted,
+                    )
+                    .flex_none(),
+                )
                 .child(line(one_line(&issue.title), 13., theme.ink).flex_1())
                 .child(
-                    button("no-issue", "Leave it out")
+                    button("no-issue", say!("Leave it out"))
                         .quiet()
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.issue = None;
@@ -397,14 +430,14 @@ impl Render for NewTaskDialog {
             .gap(px(8.))
             .cursor_pointer()
             .child(words(mark, 13., theme.muted).w(px(8.)))
-            .child(words("Advanced", 13., theme.body))
+            .child(words(say!("Advanced"), 13., theme.body))
             .on_click(cx.listener(|view, _, _, cx| {
                 view.is_advanced = !view.is_advanced;
                 cx.notify();
             }));
         let talks = toggle(
             "talks",
-            "Talk with the agent instead of letting it work alone",
+            say!("Talk with the agent instead of letting it work alone"),
             self.talks,
             move |is_on, _, cx| {
                 let _ = of_talks.update(cx, |view, cx| {
@@ -415,7 +448,7 @@ impl Render for NewTaskDialog {
         );
         let more = toggle(
             "more",
-            "Create more",
+            say!("Create more"),
             self.creates_more,
             move |is_on, _, cx| {
                 let _ = of_more.update(cx, |view, cx| {
@@ -424,8 +457,8 @@ impl Render for NewTaskDialog {
                 });
             },
         );
-        let mut dialog = Dialog::new("New task")
-            .child(part("Project").child(project))
+        let mut dialog = Dialog::new(say!("New task"))
+            .child(part(say!("Project")).child(project))
             .children(issue)
             .child(
                 div()
@@ -435,12 +468,12 @@ impl Render for NewTaskDialog {
                     .child(
                         div()
                             .flex()
-                            .child(label("What should the agent do?", cx).flex_1())
+                            .child(label(say!("What should the agent do?"), cx).flex_1())
                             .child(from_issue),
                     )
                     .child(well(self.text.clone(), cx)),
             )
-            .child(part("Agent").child(agent))
+            .child(part(say!("Agent")).child(agent))
             .child(talks)
             .child(advanced);
         if self.is_advanced {
@@ -450,7 +483,7 @@ impl Render for NewTaskDialog {
         dialog.width = 540.;
         dialog.has_cross = true;
         dialog.left = Some(more.into_any_element());
-        let start = button("start", "Start")
+        let start = button("start", say!("Start"))
             .main(true)
             .disabled(self.sending.is_sent());
         let start = start.on_click(cx.listener(|view, _, window, cx| view.start(window, cx)));
@@ -459,5 +492,76 @@ impl Render for NewTaskDialog {
             .key_context("Dialog")
             .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.start(window, cx)))
             .child(dialog.build(cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use gpui::{TestAppContext, VisualTestContext};
+
+    use super::*;
+    use crate::fake::{Fake, key, until, window};
+    use crate::screens::task::TaskWindow;
+    use crate::shell::tests::said;
+
+    #[gpui::test]
+    fn a_conversation_opens_only_if_the_person_did_not_go_on_to_something_else(
+        cx: &mut TestAppContext,
+    ) {
+        for goes_on in [false, true] {
+            let mut app = cx.new_app();
+            let fake = Fake::new();
+            let (shell, _files, cx) = window(&fake, &mut app);
+            let dialog = |cx: &mut VisualTestContext| {
+                shell.read_with(cx, |shell, _| shell.front::<NewTaskDialog>())
+            };
+            cx.update(|window, cx| open(key(1).of_project(), window, cx));
+            let asked = dialog(cx).unwrap();
+            cx.update(|_, cx| asked.update(cx, |asked, _| asked.talks = true));
+            fake.state().holds = Some("run");
+            cx.update(|window, cx| asked.update(cx, |asked, cx| asked.start(window, cx)));
+            until(cx, |_| fake.count("run") > 0);
+            if goes_on {
+                cx.update(|window, cx| open(key(1).of_project(), window, cx));
+            }
+            fake.state().holds = None;
+            until(cx, |cx| said(&shell, cx).starts_with("Created task 7"));
+            cx.run_until_parked();
+            let talks = shell.read_with(cx, |shell, _| shell.front::<talk::Talk>().is_some());
+            assert_eq!(talks, !goes_on);
+            assert_eq!(dialog(cx).is_some(), goes_on);
+        }
+    }
+
+    #[gpui::test]
+    fn a_task_whose_answer_got_lost_is_not_created_twice(cx: &mut TestAppContext) {
+        let fake = Fake::new();
+        let (shell, _files, cx) = window(&fake, cx);
+        cx.simulate_keystrokes("cmd-n");
+        cx.simulate_input("fix it");
+        let problem = |cx: &mut VisualTestContext| {
+            let dialog = shell.read_with(cx, |shell, _| shell.front::<NewTaskDialog>());
+            dialog.and_then(|it| it.read_with(cx, |it, _| it.sending.problem.clone()))
+        };
+        let press = |cx: &mut VisualTestContext| {
+            cx.executor().advance_clock(Duration::from_secs(3));
+            cx.simulate_keystrokes("cmd-enter");
+        };
+        // The daemon is gone before it answers, and nobody can look.
+        fake.state().stops = true;
+        press(cx);
+        until(cx, |cx| problem(cx).is_some());
+        assert!(
+            problem(cx)
+                .unwrap()
+                .ends_with("Start it again. If the task is there already, nook opens it.")
+        );
+        fake.state().stops = false;
+        press(cx);
+        until(cx, |cx| said(&shell, cx) == "Task 7 was made already.");
+        assert_eq!(fake.count("run"), 1);
+        assert!(shell.read_with(cx, |shell, _| shell.front::<TaskWindow>().is_some()));
     }
 }

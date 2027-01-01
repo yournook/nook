@@ -12,12 +12,13 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, point, px, size,
 };
 use nook_app::devices::Devices;
-use nook_app::home::home;
+use nook_app::home::{home, own_files};
+use nook_app::language;
 use nook_app::nook::Nook;
 use nook_app::set_up;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
-use nook_app_link::{PrivateKey, RemoteComputer, Rights};
+use nook_app_link::{PrivateKey, RemoteComputer};
 
 /// A daemon of the same computer has answered by then.
 const WAIT: Duration = Duration::from_millis(900);
@@ -44,6 +45,7 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
+        language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
     });
@@ -146,7 +148,7 @@ fn connect_as(name: &str, cx: &mut HeadlessAppContext) -> anyhow::Result<UnixStr
     let code = cx.update(|cx| {
         let devices = Devices::of(cx).read(cx);
         let host = devices.host().map_err(|why| anyhow::anyhow!("{why}"))?;
-        anyhow::Ok(host.make_code(Rights::default())?)
+        anyhow::Ok(host.make_code()?)
     })?;
     let key = PrivateKey::generate()?;
     let computer = nook_app_link::pair(&code.link().parse()?, &key, name)?;

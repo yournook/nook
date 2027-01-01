@@ -75,6 +75,57 @@ fn a_rejection_without_a_reason_is_not_sent() {
     assert_eq!(fake.requests().len(), 0);
 }
 
+/// A person can leave a question open for hours, and the task goes on in another app.
+#[test]
+fn a_question_is_answered_only_about_the_task_that_it_was_asked_about() {
+    let now = task(TaskState::Passed);
+    let fake = Fake::new(vec![now.clone()]);
+    let followed = Followed::new(&fake);
+    followed.with_tasks();
+    fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
+    let perform = |seen: &Task, runs: u32, by: Do| {
+        let details = TaskDetails { runs, ..details() };
+        let machine = &followed.machine;
+        let question = machine.question(&key(), seen, &details, 0, by).unwrap();
+        machine.perform(&key(), &question, &Given::default())
+    };
+    let all = [Do::Drop, Do::Clean, Do::Resume, Do::Update, Do::Stop];
+    let seen = [
+        Task {
+            state: TaskState::Failed,
+            ..now.clone()
+        },
+        Task {
+            commit: Some("before".to_owned()),
+            ..now.clone()
+        },
+        // It went on and came back.
+        Task {
+            state_event: now.state_event + 1,
+            ..now.clone()
+        },
+    ];
+    for by in all {
+        for seen in &seen {
+            let failure = perform(seen, now.runs, by).unwrap_err();
+            assert!(failure.asks_anew(), "{by:?}");
+            assert_eq!(
+                failure.says(),
+                "The task has gone on since you opened this."
+            );
+        }
+        // The details were read in the run before.
+        assert!(perform(&now, now.runs + 1, by).unwrap_err().asks_anew());
+    }
+    assert_eq!(fake.requests().len(), 0);
+
+    for by in all {
+        let failure = perform(&now, now.runs, by).unwrap_err();
+        assert!(failure.is_refusal() && !failure.asks_anew(), "{by:?}");
+    }
+    assert_eq!(fake.requests().len(), all.len());
+}
+
 /// Something else could be there by then.
 #[test]
 fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {
@@ -116,6 +167,64 @@ fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {
         panic!("{requests:?}");
     };
     assert_eq!((target, *method), (&plan.target, Some(MergeMethod::Squash)));
+}
+
+fn merge_by(methods: &[MergeMethod]) -> Question {
+    let plan = MergePlan {
+        target: MergeTarget {
+            repository: "yournook/app".to_owned(),
+            number: 40,
+            base: "main".to_owned(),
+            commit: "c0ffee".to_owned(),
+            into_queue: false,
+        },
+        title: "Fix it".to_owned(),
+        checks: 2,
+        reviews: Vec::new(),
+        methods: methods.to_vec(),
+    };
+    merge(&task(TaskState::Passed), plan)
+}
+
+#[test]
+fn the_only_way_to_merge_is_named_and_cannot_be_changed() {
+    let question = merge_by(&[MergeMethod::Squash]);
+    assert_eq!(question.choices, []);
+    let how = question.facts.iter().find(|fact| fact.name == "How");
+    assert_eq!(how.unwrap().value, "Squashed into one commit");
+}
+
+#[test]
+fn of_several_ways_to_merge_only_one_is_shown_until_the_person_changes_it() {
+    let question = merge_by(&[MergeMethod::Merge, MergeMethod::Squash, MergeMethod::Rebase]);
+    let [how] = &question.choices[..] else {
+        panic!("{:?}", question.choices);
+    };
+    let begins = how.begin();
+    assert_eq!((begins.chosen, begins.is_open), (0, false));
+    assert_eq!(how.options[begins.chosen], "As a merge commit");
+
+    let open = how.change(begins);
+    assert_eq!((open.chosen, open.is_open), (0, true));
+
+    // It is the one way then, and the one that is sent.
+    let changed = how.pick(1);
+    assert_eq!((changed.chosen, changed.is_open), (1, false));
+    let given = Given {
+        text: String::new(),
+        chosen: vec![changed.chosen],
+    };
+    assert_eq!(question.chosen(Chooses::Method, &given).unwrap().1, 1);
+    // The next question begins as the repository says.
+    assert_eq!(how.begin(), begins);
+}
+
+/// There is room for them, and each of them is as usual as the others.
+#[test]
+fn another_choice_shows_all_of_its_options() {
+    let question = change(&task(TaskState::Queued));
+    let priority = &question.choices[0];
+    assert!(priority.begin().is_open && priority.pick(2).is_open);
 }
 
 #[test]

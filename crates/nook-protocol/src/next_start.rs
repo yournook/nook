@@ -6,6 +6,7 @@
 
 use std::time::SystemTime;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{StartFailed, unix_millis};
@@ -63,8 +64,8 @@ impl StartReason {
     #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
-            Self::AutoRetry => "retry",
-            Self::LimitOver => "resume",
+            Self::AutoRetry => say!("retry"),
+            Self::LimitOver => say!("resume"),
         }
     }
 }

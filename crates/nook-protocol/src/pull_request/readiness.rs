@@ -12,6 +12,8 @@ use super::status::{
     Mergeability, Problem, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Rules,
     problems,
 };
+use nook_words::{list, say};
+
 use crate::event::{Event, PullRequest, RecordedEvent};
 use crate::task::TaskState;
 
@@ -67,18 +69,17 @@ impl Open {
 impl fmt::Display for Open {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let checks = match self.checks {
-            Checks::Run => Some("▸ checks run"),
-            Checks::Undecided => Some("▸ waits for GitHub"),
-            Checks::Queued => Some("▸ in the merge queue"),
-            _ if self.can_be_merged() => Some("✓ ready to merge"),
-            Checks::Passed => Some("✓ checks passed"),
+            Checks::Run => Some(say!("▸ checks run")),
+            Checks::Undecided => Some(say!("▸ waits for GitHub")),
+            Checks::Queued => Some(say!("▸ in the merge queue")),
+            _ if self.can_be_merged() => Some(say!("✓ ready to merge")),
+            Checks::Passed => Some(say!("✓ checks passed")),
             Checks::None => None,
         };
         // The checks are those of the other commits, and a narrow card cuts the end.
-        let other = self.has_other_commits.then_some("has other commits");
+        let other = self.has_other_commits.then(|| say!("has other commits"));
         let stops = self.stops.iter().map(String::as_str);
-        let words: Vec<&str> = other.into_iter().chain(checks).chain(stops).collect();
-        f.write_str(&words.join(", "))
+        f.write_str(&list(other.into_iter().chain(checks).chain(stops)))
     }
 }
 
@@ -134,17 +135,17 @@ pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) ->
         Checks::Passed
     };
     let rule = match status.rules {
-        Rules::NeedsApproval => Some("needs an approval".to_owned()),
+        Rules::NeedsApproval => Some(say!("needs an approval").to_owned()),
         // The merge queue brings it up to date.
         Rules::Behind if status.has_merge_queue() => None,
-        Rules::Behind => Some(format!("behind {}", status.base)),
+        Rules::Behind => Some(say!("behind {base}", base = status.base)),
         // A check that is required and runs blocks it too, and is shown as running.
         Rules::Blocked if !matches!(checks, Checks::Run | Checks::Queued) => {
-            Some("blocked by a rule".to_owned())
+            Some(say!("blocked by a rule").to_owned())
         }
         Rules::Unknown | Rules::Met | Rules::Blocked => None,
     };
-    let draft = status.is_draft.then(|| "draft".to_owned());
+    let draft = status.is_draft.then(|| say!("draft").to_owned());
     Open {
         has_other_commits: has_other_commits(pull_request, status),
         checks,
@@ -168,8 +169,8 @@ pub fn about_other_commits(
         return None;
     }
     match readiness {
-        Readiness::Open(_) => Some("no gate checked them, so merge it on GitHub"),
-        Readiness::NeedsYou(_) => Some("no gate checked them"),
+        Readiness::Open(_) => Some(say!("no gate checked them, so merge it on GitHub")),
+        Readiness::NeedsYou(_) => Some(say!("no gate checked them")),
         Readiness::NotPushed | Readiness::Merged => None,
     }
 }

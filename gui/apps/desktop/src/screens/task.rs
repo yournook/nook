@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Pixels, Render, ScrollHandle,
-    Subscription, Window, div, prelude::*, px,
+    Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use nook_app_model::action::Do;
 use nook_app_model::clean::one_line;
@@ -15,16 +15,19 @@ use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Attempt, Lead, Reason, Review, has_news};
 use nook_app_model::{Scope, Snapshot, TaskKey};
+use nook_words::say;
 
+use super::sending::Drawn;
 use super::{decide, issues};
 use crate::keys;
 use crate::nook::{Nook, Rejection, ask, said};
-use crate::shell::{self, next_waiting};
+use crate::shell::{self, Shell, next_waiting, waiting_after};
 use crate::ui::button::switch;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{cross, sheet};
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, mono, strong, words};
+use crate::ui::toggle::{Toggle, toggle};
+use crate::ui::words::{line, mono, words};
 
 mod acts;
 pub mod evidence;
@@ -57,6 +60,111 @@ pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
         let view = cx.new(|cx| TaskWindow::new(key, names_project, window, cx));
         shell::open(view, window, cx);
     });
+}
+
+/// The window of a task that asks to do something about it.
+pub struct Asker {
+    pub window: WeakEntity<TaskWindow>,
+    /// Those that the person sees, if they see any.
+    pub details: Option<Arc<TaskDetails>>,
+}
+
+/// A decision that the person made in the window of a task, which ends their turn.
+pub(super) struct Turn {
+    window: WeakEntity<TaskWindow>,
+    task: TaskKey,
+    /// What needed the person after the task, as it was then: the task leaves that row.
+    after: Vec<TaskKey>,
+    /// What the person had done and written by then.
+    touches: u64,
+    draft: String,
+    /// The state that they decided about.
+    state_event: Option<u64>,
+}
+
+impl Turn {
+    pub fn of(window: WeakEntity<TaskWindow>, task: &TaskKey, cx: &App) -> Self {
+        Self {
+            window,
+            task: task.clone(),
+            after: waiting_after(task, cx),
+            touches: shell::touches(cx),
+            draft: Nook::read(cx).draft(task).to_owned(),
+            state_event: { Nook::read(cx).snapshot().task(task) }.map(|task| task.state_event),
+        }
+    }
+
+    /// Once it is sent and done, without a dialog.
+    pub fn end(self, window: &mut Window, cx: &mut App) {
+        self.leave(
+            |shell, turn| !shell.went_on(turn.touches, false),
+            window,
+            cx,
+        );
+    }
+
+    /// Once its dialog is closed. If that `was_in_front` until then, what the person did was there.
+    pub fn end_with_dialog(self, was_in_front: bool, window: &mut Window, cx: &mut App) {
+        let may =
+            move |shell: &Shell, turn: &Self| was_in_front || !shell.went_on(turn.touches, true);
+        self.leave(may, window, cx);
+    }
+
+    /// Closes the window, or goes on in it to the next task, unless the person went on to something
+    /// else by now, or does something in it.
+    fn leave(
+        self,
+        may: impl FnOnce(&Shell, &Self) -> bool + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(state_event) = self.state_event {
+            Nook::of(cx).update(cx, |nook, _| nook.note_done(&self.task, state_event));
+        }
+        shell::with(window, cx, move |shell, window, cx| {
+            let Some(view) = shell.front::<TaskWindow>() else {
+                return;
+            };
+            if view.downgrade() != self.window || view.read(cx).key != self.task {
+                return;
+            }
+            let draft = Nook::read(cx).draft(&self.task);
+            let writes_more = !draft.is_empty() && draft != self.draft;
+            if writes_more || !may(shell, &self) {
+                return;
+            }
+            match self.next(cx) {
+                Some(next) => view.update(cx, |view, cx| view.go_to(next, window, cx)),
+                None => shell.close_top(window, cx),
+            }
+            shell.hush(cx);
+        });
+    }
+
+    fn next(&self, cx: &App) -> Option<TaskKey> {
+        let nook = Nook::read(cx);
+        if !nook.opens_next_task() {
+            return None;
+        }
+        let waiting = nook.left_to_decide();
+        let mut still = self.after.iter().filter(|key| waiting.contains(key));
+        let next = still.next();
+        next.or_else(|| waiting.iter().find(|key| **key != self.task))
+            .cloned()
+    }
+}
+
+/// What happens to the window after a decision, the same for every task until the app quits.
+pub(super) fn next_task_switch(cx: &App) -> Toggle {
+    let is_on = Nook::read(cx).opens_next_task();
+    toggle(
+        "next-task",
+        say!("Open the next task"),
+        is_on,
+        |is_on, _, cx| {
+            Nook::of(cx).update(cx, |nook, cx| nook.open_next_task(is_on, cx));
+        },
+    )
 }
 
 /// Everything that was read of the task, and what follows from it.
@@ -111,6 +219,10 @@ pub struct TaskWindow {
     viewer: Entity<Viewer>,
     /// What should change.
     field: Entity<Field>,
+    /// The same, as it was kept last. Another window of the task can have changed or sent it.
+    kept: String,
+    /// What was read of the task.
+    drawn: Drawn,
     list: ScrollHandle,
     _subscriptions: [Subscription; 4],
 }
@@ -120,8 +232,8 @@ impl TaskWindow {
         let viewer = cx.new(|cx| Viewer::new(key.clone(), window, cx));
         let draft = Nook::read(cx).draft(&key).to_owned();
         let field = cx.new(|cx| {
-            let mut field = Field::new("Say what should change", cx).rows(1, 6);
-            field.set_text(draft, cx);
+            let mut field = Field::new(|| say!("Say what should change"), cx).rows(1, 6);
+            field.set_text(draft.as_str(), cx);
             field
         });
         let subscriptions = [
@@ -132,19 +244,12 @@ impl TaskWindow {
                 ViewerEvent::Shown(shown, attempt) => view.note_seen(shown, attempt, window, cx),
                 ViewerEvent::Next(reason) => view.show_reason(*reason, window, cx),
             }),
-            cx.subscribe_in(
-                &field,
-                window,
-                |view, field, event, window, cx| match event {
-                    FieldEvent::Submitted => view.reject(window, cx),
-                    FieldEvent::Changed => {
-                        let text = field.read(cx).text().to_owned();
-                        Nook::of(cx).update(cx, |nook, _| nook.keep_draft(&view.key, &text));
-                    }
-                },
-            ),
+            cx.subscribe_in(&field, window, |view, _, event, window, cx| match event {
+                FieldEvent::Submitted => view.reject(window, cx),
+                FieldEvent::Changed => view.keep_text(cx),
+            }),
             cx.observe_window_activation(window, |view, _, cx| {
-                view.viewer.update(cx, |viewer, cx| viewer.tell_again(cx));
+                view.viewer.update(cx, Viewer::tell_again);
             }),
         ];
         let mut view = Self {
@@ -161,6 +266,8 @@ impl TaskWindow {
             names_project,
             viewer,
             field,
+            kept: draft,
+            drawn: Drawn::default(),
             list: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
@@ -172,9 +279,30 @@ impl TaskWindow {
         Nook::read(cx).snapshot().task(&self.key)
     }
 
+    fn keep_text(&mut self, cx: &mut Context<Self>) {
+        self.field.read(cx).text().clone_into(&mut self.kept);
+        // Before the details are read, there is no field on the screen.
+        if let Some(attempt) = self.attempt() {
+            Nook::of(cx).update(cx, |nook, cx| {
+                nook.keep_draft(&self.key, &attempt, &self.kept, cx);
+            });
+        }
+    }
+
+    fn follow_text(&mut self, cx: &mut Context<Self>) {
+        let draft = Nook::read(cx).draft(&self.key);
+        if self.kept != draft {
+            draft.clone_into(&mut self.kept);
+            let text = self.kept.as_str();
+            self.field.update(cx, |field, cx| field.set_text(text, cx));
+        }
+    }
+
     /// Reads the details again once something happened to the task, or after a failure.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
+        self.follow_text(cx);
+        self.viewer.update(cx, Viewer::follow_notes);
         let Some(task) = self.task(cx).cloned() else {
             return;
         };
@@ -349,7 +477,7 @@ impl TaskWindow {
             },
             Look::Log { step, grows } => Shown::Log {
                 step: step.clone(),
-                title: format!("Log of {}", item.name),
+                title: say!("Log of {name}", name = item.name),
                 has_failed,
                 grows: *grows,
             },
@@ -397,14 +525,11 @@ impl TaskWindow {
         });
         self.viewer
             .update(cx, |viewer, cx| viewer.go_to(key.clone(), cx));
-        let written = self.field.read(cx).text().to_owned();
-        let draft = Nook::of(cx).update(cx, |nook, _| {
-            nook.keep_draft(&self.key, &written);
-            nook.draft(&key).to_owned()
-        });
+        self.keep_text(cx);
         self.key = key;
-        self.field.update(cx, |field, cx| field.set_text(draft, cx));
+        self.follow_text(cx);
         (self.read, self.reason, self.look) = (None, None, None);
+        self.drawn = Drawn::default();
         (self.failure, self.shows_seldom) = (None, false);
         (self.reading, self.is_stale) = (None, false);
         window.focus(&self.focus, cx);
@@ -415,7 +540,7 @@ impl TaskWindow {
     fn next_task(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         match next_waiting(Some(&self.key), by, cx) {
             Some(key) if key != self.key => self.go_to(key, window, cx),
-            _ => shell::say("Nothing else needs you.", window, cx),
+            _ => shell::say(say!("Nothing else needs you."), window, cx),
         }
     }
 
@@ -425,24 +550,35 @@ impl TaskWindow {
             self.viewer
                 .update(cx, |viewer, cx| viewer.finish_note(true, window, cx));
         }
-        let written = self.rejection(cx);
-        if by == Do::Reject && written.is_some_and(|it| !it.reason().is_empty()) {
-            return self.reject(window, cx);
+        let written = self.rejection(cx).filter(|_| by == Do::Reject);
+        if let Some(written) = written.filter(|it| !it.reason().is_empty()) {
+            if written.text.trim().is_empty() || self.is_review(cx) {
+                return self.reject(window, cx);
+            }
+            // Only there can the person read what they would send.
+            Self::change_view(cx);
+            return window.focus(&self.field.focus_handle(cx), cx);
         }
-        let details = self.read.as_ref().map(|read| Arc::clone(&read.details));
-        decide::start(&self.key, by, details, window, cx);
+        let asker = Asker {
+            window: cx.weak_entity(),
+            details: self.read.as_ref().map(|read| Arc::clone(&read.details)),
+        };
+        decide::start(&self.key, by, Some(asker), window, cx);
+    }
+
+    fn attempt(&self) -> Option<Attempt> {
+        Some(Attempt::of(&self.read.as_ref()?.details))
     }
 
     fn notes<'a>(&self, cx: &'a App) -> Option<&'a Notes> {
-        let attempt = Attempt::of(&self.read.as_ref()?.details);
-        Nook::read(cx).notes(&self.key, &attempt)
+        Nook::read(cx).notes(&self.key, &self.attempt()?)
     }
 
     /// Everything that the person wrote about what is shown.
     fn rejection(&self, cx: &App) -> Option<Rejection> {
         Some(Rejection {
             task: self.key.clone(),
-            attempt: Attempt::of(&self.read.as_ref()?.details),
+            attempt: self.attempt()?,
             notes: self.notes(cx).cloned().unwrap_or_default(),
             text: self.field.read(cx).text().to_owned(),
         })
@@ -463,21 +599,14 @@ impl TaskWindow {
             return self.act(Do::Reject, window, cx);
         }
         let details = Arc::clone(&read.details);
-        decide::reject(sent, details, Self::empty_field, window, cx);
-    }
-
-    /// Only what was sent leaves the field: the person can be at another task by now, or have
-    /// written more.
-    fn empty_field(&mut self, sent: &Rejection, is_done: bool, cx: &mut Context<Self>) {
-        let is_sent = self.key == sent.task && self.field.read(cx).text() == sent.text;
-        if is_done && is_sent {
-            self.field.update(cx, |field, cx| field.set_text("", cx));
-        }
-        cx.notify();
+        decide::reject(sent, details, window, cx);
     }
 
     /// Does what the button that stands out says.
     fn go_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.drawn.takes_enter(cx) {
+            return;
+        }
         let (Some(read), notes) = (&self.read, self.notes(cx).cloned().unwrap_or_default()) else {
             return;
         };
@@ -534,12 +663,11 @@ impl TaskWindow {
         let title = task.map_or_else(String::new, |task| one_line(&task.title()));
         let about = task.map(|task| {
             let project = snapshot.project(&self.key.project);
-            let mut parts = vec![match project.filter(|_| self.names_project) {
-                Some(project) => format!("{} · Task {}", project.label, task.id),
-                None => format!("Task {}", task.id),
-            }];
+            let mut parts = { project.filter(|_| self.names_project) }
+                .map_or_else(Vec::new, |project| vec![project.label.clone()]);
+            parts.push(say!("Task {id}", id = task.id));
             if task.runs > 1 {
-                parts.push(format!("run {}", task.runs));
+                parts.push(say!("run {number}", number = task.runs));
             }
             parts.push(nook_app_model::card::Card::of(task, nook.now()).age);
             let diff = self
@@ -548,8 +676,9 @@ impl TaskWindow {
                 .and_then(|read| read.details.diff.as_ref());
             match diff.map_or(0, |diff| diff.files.len()) {
                 0 => {}
-                1 => parts.push("1 file".to_owned()),
-                files => parts.push(format!("{files} files")),
+                files => {
+                    parts.push(say!(one "{count} file", many "{count} files", count = files));
+                }
             }
             parts.join(" · ")
         });
@@ -557,15 +686,23 @@ impl TaskWindow {
         let place = waiting.iter().position(|key| *key == self.key);
         let next = match (place, waiting.len()) {
             (_, 0) | (Some(_), 1) => None,
-            (Some(at), count) => Some(format!("{} of {count}, next task ›", at + 1)),
-            (None, count) => Some(format!("{count} need you, next task ›")),
+            (Some(at), count) => Some(say!(
+                "{place} of {total}, next task ›",
+                place = at + 1,
+                total = count
+            )),
+            (None, count) => Some(say!(
+                one "{count} needs you, next task ›",
+                many "{count} need you, next task ›",
+                count = count
+            )),
         };
         let view = cx.entity().downgrade();
         let views = (!self.reasons().is_empty()).then(|| {
             let shown = usize::from(!self.is_review(cx));
             switch(
                 "view",
-                ["Review", "All details"],
+                [say!("Review"), say!("All details")],
                 shown,
                 move |to, _, cx| {
                     let _ = view.update(cx, |view, cx| {
@@ -585,7 +722,7 @@ impl TaskWindow {
             .h(px(48.))
             .pl(px(20.))
             .pr(px(12.))
-            .child(strong(title, 16., theme.ink).truncate())
+            .child(words(title, 16., theme.ink).truncate())
             .children(about.map(|about| mono(about, 11.5, theme.muted).flex_none()))
             .child(div().flex_1())
             .children(next.map(|next| {
@@ -611,17 +748,20 @@ impl Render for TaskWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let (width, height) = window_size(window);
+        if self.read.is_some() {
+            self.drawn.draw(cx);
+        }
         let body = match (&self.failure, &self.read) {
             (Some(failed), None) => says(&failed.why, theme.red).into_any_element(),
             (None, None) if self.task(cx).is_none() => {
-                says("The task is not there anymore.", theme.muted).into_any_element()
+                says(say!("The task is not there anymore."), theme.muted).into_any_element()
             }
-            (None, None) => says("Reading…", theme.dim).into_any_element(),
+            (None, None) => says(say!("Reading…"), theme.dim).into_any_element(),
             _ if self.is_review(cx) => self.review(cx).into_any_element(),
             _ => self.everything(cx).into_any_element(),
         };
         let old = self.failure.as_ref().filter(|_| self.read.is_some());
-        let old = old.map(|failed| format!("What is below is from before. {}", failed.why));
+        let old = old.map(|failed| say!("What is below is from before. {why}", why = failed.why));
         let key = self.key.clone();
         let on_github = self.key.clone();
         sheet(cx)
@@ -688,3 +828,6 @@ fn says(text: &str, color: gpui::Hsla) -> gpui::Div {
         .p(px(40.))
         .child(line(text.to_owned(), 15., color).whitespace_normal())
 }
+
+#[cfg(test)]
+mod tests;

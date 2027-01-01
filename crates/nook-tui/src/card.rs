@@ -1,7 +1,7 @@
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
+use nook_client::text::{next_start, next_start_within, quiet, waits_for_you};
 use nook_protocol::dependency;
 use nook_protocol::hold;
 use nook_protocol::judgment::first_cause;
@@ -118,7 +118,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
     }
     let text = match overview.state {
         TaskState::Preparing => "setup".to_owned(),
-        TaskState::Running if overview.waits_for_user() => WAITS_FOR_YOU.to_owned(),
+        TaskState::Running if overview.waits_for_user() => waits_for_you().to_owned(),
         TaskState::Running if overview.interactive => {
             return ("talking with you".to_owned(), quiet());
         }

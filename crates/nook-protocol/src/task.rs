@@ -4,6 +4,7 @@ use std::str::FromStr;
 use std::time::SystemTime;
 
 use nook_agent::ReachedLimit;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -180,8 +181,21 @@ impl TaskState {
     }
 
     #[must_use]
-    pub fn words(self) -> String {
-        self.as_str().replace('_', " ")
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Waiting => say!("waiting"),
+            Self::Queued => say!("queued"),
+            Self::Preparing => say!("preparing"),
+            Self::Running => say!("running"),
+            Self::Verifying => say!("verifying"),
+            Self::NeedsReview => say!("needs review"),
+            Self::Passed => say!("passed"),
+            Self::Failed => say!("failed"),
+            Self::Error => say!("error"),
+            Self::Cleaned => say!("cleaned"),
+            Self::Dropped => say!("dropped"),
+            Self::Merged => say!("merged"),
+        }
     }
 
     #[must_use]

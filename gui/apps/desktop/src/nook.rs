@@ -15,7 +15,9 @@ use nook_app_model::notes::Notes;
 use nook_app_model::review::{Attempt, Reason, Review, Seen};
 use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
+use nook_words::say;
 
+use crate::appearance;
 use crate::home::own_files;
 use crate::screens::project::stopped;
 
@@ -33,8 +35,10 @@ pub struct Nook {
     seen: Seen,
     /// Those on lines, for the attempt that they are about.
     notes: HashMap<(TaskKey, Attempt), Notes>,
-    /// What should change, until it is sent.
-    drafts: HashMap<TaskKey, String>,
+    drafts: HashMap<TaskKey, Draft>,
+    /// With the event that each was in when the person decided. The answer to a decision can come
+    /// before the news about it, and until then the task still looks as if it needed them.
+    done: HashMap<TaskKey, u64>,
     /// Their rejection is on its way.
     rejected: HashSet<TaskKey>,
     /// The conversations in which the person says that it is decided, each with its beginning.
@@ -42,9 +46,19 @@ pub struct Nook {
     files: PathBuf,
     /// How the person likes to look at a task.
     shows_all_details: bool,
+    /// After a decision, for a whole round of them.
+    opens_next_task: bool,
     now: SystemTime,
     zone: TimeZone,
     _follows: Task<()>,
+}
+
+/// What should change about a task, until it is sent.
+#[derive(Debug, Clone)]
+struct Draft {
+    text: String,
+    /// The one that the person saw when they began to write.
+    about: Attempt,
 }
 
 /// What a person wrote about an attempt, at the moment of sending.
@@ -87,7 +101,7 @@ impl Nook {
         };
         let machine = Machine::follow(
             MachineId::this_computer(),
-            "This Mac",
+            say!("This Mac"),
             way,
             Follow { usage: true },
             changed,
@@ -106,16 +120,19 @@ impl Nook {
                 seen: Seen::read(&files.join("seen.json")),
                 notes: HashMap::new(),
                 drafts: HashMap::new(),
+                done: HashMap::new(),
                 rejected: HashSet::new(),
                 decided: HashSet::new(),
                 files: files.to_owned(),
                 shows_all_details: false,
+                opens_next_task: false,
                 now: SystemTime::now(),
                 zone: TimeZone::system(),
                 _follows: follows,
             }
         });
         cx.set_global(TheNook(nook.clone()));
+        appearance::start(files, cx);
         nook
     }
 
@@ -123,6 +140,8 @@ impl Nook {
         let snapshot = self.machine.snapshot();
         let waiting = snapshot.new_since(&self.snapshot);
         self.snapshot = snapshot;
+        let now = Arc::clone(&self.snapshot);
+        self.done.retain(|key, event| is_in(&now, key, *event));
         self.now = SystemTime::now();
         if !waiting.is_empty() {
             cx.emit(NookEvent::Waiting(waiting));
@@ -193,6 +212,33 @@ impl Nook {
         cx.notify();
     }
 
+    /// Whether the window of a task goes on to the next one that needs the person, once they have
+    /// decided.
+    #[must_use]
+    pub fn opens_next_task(&self) -> bool {
+        self.opens_next_task
+    }
+
+    pub fn open_next_task(&mut self, opens: bool, cx: &mut Context<Self>) {
+        self.opens_next_task = opens;
+        cx.notify();
+    }
+
+    /// What needs the person and was not decided by them just now, in the order of the board.
+    #[must_use]
+    pub fn left_to_decide(&self) -> Vec<TaskKey> {
+        let mut waiting = self.snapshot.waiting();
+        waiting.retain(|key| !self.done.contains_key(key));
+        waiting
+    }
+
+    /// The decision about the task in this state was done.
+    pub fn note_done(&mut self, task: &TaskKey, state_event: u64) {
+        if is_in(&self.snapshot, task, state_event) {
+            self.done.insert(task.clone(), state_event);
+        }
+    }
+
     #[must_use]
     pub fn is_decided(&self, key: &TaskKey, task: &TaskOfNook) -> bool {
         task.is_talking() && self.decided.contains(&(key.clone(), task.state_since))
@@ -259,15 +305,47 @@ impl Nook {
     /// What should change about the task, as far as it is written.
     #[must_use]
     pub fn draft(&self, task: &TaskKey) -> &str {
-        self.drafts.get(task).map_or("", String::as_str)
+        self.drafts.get(task).map_or("", |draft| &draft.text)
     }
 
-    pub fn keep_draft(&mut self, task: &TaskKey, text: &str) {
+    /// Whether the person wrote something about the last run of the task and did not send it.
+    #[must_use]
+    pub fn has_written(&self, task: &TaskKey) -> bool {
+        let runs = self.snapshot.task(task).map(|task| task.runs);
+        let mut notes = self.notes.iter();
+        !self.draft(task).trim().is_empty()
+            || notes.any(|((of, attempt), notes)| {
+                of == task && Some(attempt.run) == runs && !notes.is_empty()
+            })
+    }
+
+    /// Whether the [draft](Self::draft) was begun in a run before `now`.
+    #[must_use]
+    pub fn is_draft_old(&self, task: &TaskKey, now: &Attempt) -> bool {
+        let draft = self.drafts.get(task);
+        draft.is_some_and(|draft| draft.about.run < now.run)
+    }
+
+    /// What goes on with an older text is still about the older attempt.
+    pub fn keep_draft(
+        &mut self,
+        task: &TaskKey,
+        about: &Attempt,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) {
+        if self.draft(task) == text {
+            return;
+        }
         if text.is_empty() {
             self.drafts.remove(task);
+        } else if let Some(draft) = self.drafts.get_mut(task) {
+            text.clone_into(&mut draft.text);
         } else {
-            self.drafts.insert(task.clone(), text.to_owned());
+            let (text, about) = (text.to_owned(), about.clone());
+            self.drafts.insert(task.clone(), Draft { text, about });
         }
+        cx.notify();
     }
 
     #[must_use]
@@ -298,6 +376,10 @@ impl Nook {
     }
 }
 
+fn is_in(snapshot: &Snapshot, task: &TaskKey, state_event: u64) -> bool {
+    { snapshot.task(task) }.is_some_and(|task| task.state_event == state_event)
+}
+
 /// Lets a thread of its own do `work`, because the daemon can take minutes to answer, and gives the
 /// answer to the view. Nobody waits for it if the view is gone.
 pub fn ask<V: 'static, T: Send + 'static>(
@@ -306,16 +388,19 @@ pub fn ask<V: 'static, T: Send + 'static>(
     window: &Window,
     cx: &Context<V>,
 ) {
-    let then = |view: &WeakEntity<V>, answer, window: &mut Window, cx: &mut App| {
-        let _ = view.update(cx, |view, cx| then(view, answer, window, cx));
+    let then = |view: &WeakEntity<V>, answer, window: Option<&mut Window>, cx: &mut App| {
+        if let Some(window) = window {
+            let _ = view.update(cx, |view, cx| then(view, answer, window, cx));
+        }
     };
     order(work, then, window, cx);
 }
 
-/// As [`ask`], for what the person decided: the answer comes also if the view is gone.
+/// As [`ask`], for what the person decided: the answer comes also if the view is gone, and if the
+/// window is.
 pub fn order<V: 'static, T: Send + 'static>(
     work: impl FnOnce(&Machine) -> Answer<T> + Send + 'static,
-    then: impl FnOnce(&WeakEntity<V>, Answer<T>, &mut Window, &mut App) + 'static,
+    then: impl FnOnce(&WeakEntity<V>, Answer<T>, Option<&mut Window>, &mut App) + 'static,
     window: &Window,
     cx: &Context<V>,
 ) {
@@ -325,10 +410,22 @@ pub fn order<V: 'static, T: Send + 'static>(
         // The app can be closing.
         let _ = answer.send_blocking(work(&machine));
     });
-    cx.spawn_in(window, async move |view, cx| {
-        if let Ok(answer) = answered.recv().await {
-            // The window can be closed by now.
-            let _ = cx.update(|window, cx| then(&view, answer, window, cx));
+    let window = window.window_handle();
+    cx.spawn(async move |view, cx| {
+        let Ok(answer) = answered.recv().await else {
+            return;
+        };
+        let mut left = Some((then, answer));
+        let mut end = |window: Option<&mut Window>, cx: &mut App| {
+            if let Some((then, answer)) = left.take() {
+                then(&view, answer, window, cx);
+            }
+        };
+        if window
+            .update(cx, |_, window, cx| end(Some(window), cx))
+            .is_err()
+        {
+            cx.update(|cx| end(None, cx));
         }
     })
     .detach();

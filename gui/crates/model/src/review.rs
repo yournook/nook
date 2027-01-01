@@ -7,10 +7,12 @@ use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestStatus, ReviewVerdict};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::Task;
+use nook_words::{Language, said_by_daemon, say, with_language};
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Do, Step, possible, that_help};
 use crate::clean::{everything, one_line, sentence};
+use crate::details::{name_of, name_of_step, of_run};
 use crate::notes::Notes;
 
 mod reading;
@@ -73,10 +75,10 @@ impl Evidence {
                 path,
                 line: Some(line),
             } => format!("{}:{line}", one_line(path)),
-            Self::Changes => "What the task changed".to_owned(),
-            Self::Log { name, .. } => format!("Log of {name}"),
+            Self::Changes => say!("What the task changed").to_owned(),
+            Self::Log { name, .. } => say!("Log of {name}", name),
             Self::Text { title, .. } => title.clone(),
-            Self::Page { .. } => "Page on GitHub".to_owned(),
+            Self::Page { .. } => say!("Page on GitHub").to_owned(),
         }
     }
 }
@@ -113,9 +115,12 @@ impl Lead<'_> {
     #[must_use]
     pub fn name(self) -> String {
         match self {
-            Self::Reject { notes: 1 } => "Reject with 1 note".to_owned(),
-            Self::Reject { notes } => format!("Reject with {notes} notes"),
-            Self::Next { .. } => "Next to look at".to_owned(),
+            Self::Reject { notes } => say!(
+                one "Reject with {count} note",
+                many "Reject with {count} notes",
+                count = notes
+            ),
+            Self::Next { .. } => say!("Next to look at").to_owned(),
             Self::Do(step) => step.name.clone(),
         }
     }
@@ -181,14 +186,15 @@ impl Review {
 }
 
 /// Whether something happened to the task, so that its details have to be read again. What its agent
-/// does just now is not in the details.
+/// does just now is not in the details, but that it waits for an answer is.
 #[must_use]
 pub fn has_news(before: &Task, now: &Task) -> bool {
     let without_activity = |task: &Task| Task {
         activity: None,
         ..task.clone()
     };
-    without_activity(before) != without_activity(now)
+    before.waits_for_user() != now.waits_for_user()
+        || without_activity(before) != without_activity(now)
 }
 
 /// Whether the `details` say why the `task` needs a person as it is now.
@@ -199,7 +205,8 @@ pub fn is_current(task: &Task, details: &TaskDetails) -> bool {
         return false;
     }
     let read = read.needs_you.as_deref().map_or(&[][..], |it| &it.causes);
-    let now = task.causes();
+    // The details are from the daemon, so they are in English.
+    let now = with_language(Language::English, || task.causes());
     let is_same = |(now, read): (&Cause, &Cause)| {
         // Only the details know more than that the task needs a review, or that a gate failed.
         let known = match read.kind {
@@ -257,33 +264,32 @@ fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -
             cause.kind,
             CauseKind::CiFailed | CauseKind::ChangesRequested
         );
-        let capital = |text: &str| {
-            if is_name {
-                text.to_owned()
-            } else {
-                sentence(text)
-            }
+        let said = match cause.kind {
+            _ if is_name => detail.to_owned(),
+            // The words of the person.
+            CauseKind::Rejected => sentence(detail),
+            _ => sentence(&said_by_daemon(detail)),
         };
-        (detail.trim().contains('\n'), capital(&everything(detail)))
+        (detail.trim().contains('\n'), everything(&said))
     });
     if let Some((true, whole)) = &detail {
         evidence.push(Evidence::Text {
-            title: "The whole reason".to_owned(),
+            title: say!("The whole reason").to_owned(),
             text: whole.clone(),
         });
     }
     if evidence.is_empty() {
         let text = detail.as_ref().map(|(_, whole)| whole.clone());
         evidence.push(Evidence::Text {
-            title: "Why".to_owned(),
-            text: text.unwrap_or_else(|| sentence(&cause.text)),
+            title: say!("Why").to_owned(),
+            text: text.unwrap_or_else(|| sentence(cause.kind.text())),
         });
     }
     // The next jobs and reviews can fail or say the same again.
     let of_github = status.map(|status| sources(cause.kind, status));
     Reason {
         id: id_of(&(cause.kind, &cause.detail, of_github)),
-        title: sentence(&one_line(&cause.text)),
+        title: sentence(cause.kind.text()),
         about: None,
         says: detail.map(|(_, whole)| one_line(&whole)),
         evidence,
@@ -323,7 +329,7 @@ fn on_github(kind: CauseKind, status: &PullRequestStatus) -> Option<Evidence> {
         format!("{author}{place}\n{}", everything(&comment.body))
     });
     Some(Evidence::Text {
-        title: "What the reviewers wrote".to_owned(),
+        title: say!("What the reviewers wrote").to_owned(),
         text: comments.collect::<Vec<_>>().join("\n\n"),
     })
 }
@@ -336,16 +342,20 @@ fn of_place(details: &TaskDetails, place: &Place) -> (Evidence, bool) {
     };
     match place {
         Place::Log { name, run, files } => {
-            let name = of_run(&one_line(name), run.unwrap_or(1));
             let log = { details.logs.iter() }.find(|log| files.first() == Some(&log.stdout));
+            let name = log.map_or_else(|| one_line(name), |log| name_of_step(&log.step, &log.name));
+            let name = of_run(&name, run.unwrap_or(1));
             if let Some(log) = log {
                 let step = log.step.clone();
                 return (Evidence::Log { step, name }, true);
             }
             let files = files.iter().map(|file| one_line(&file.to_string_lossy()));
             let files = files.collect::<Vec<_>>().join("\n");
-            let text = format!("It is in this file on the computer of the task:\n\n{files}");
-            says(&format!("Log of {name}"), text)
+            let text = format!(
+                "{}\n\n{files}",
+                say!("It is in this file on the computer of the task:")
+            );
+            says(&say!("Log of {name}", name), text)
         }
         Place::File { path, line } => {
             let (path, line) = (path.clone(), *line);
@@ -353,14 +363,17 @@ fn of_place(details: &TaskDetails, place: &Place) -> (Evidence, bool) {
         }
         Place::Message { run } => match message(details, *run) {
             Some(evidence) => (evidence, true),
-            None => says("Last message", "The agent left no message.".to_owned()),
+            None => says(
+                say!("Last message"),
+                say!("The agent left no message.").to_owned(),
+            ),
         },
         Place::Diff => (Evidence::Changes, true),
         Place::Page { url } if url.starts_with(GITHUB) => {
             (Evidence::Page { url: url.clone() }, false)
         }
-        Place::Page { url } => says("Page", one_line(url)),
-        Place::Worktree { path } => says("Worktree", one_line(&path.to_string_lossy())),
+        Place::Page { url } => says(say!("Page"), one_line(url)),
+        Place::Worktree { path } => says(say!("Worktree"), one_line(&path.to_string_lossy())),
     }
 }
 
@@ -373,9 +386,9 @@ fn message(details: &TaskDetails, run: u32) -> Option<Evidence> {
                 .caveat()
                 .map(|caveat| format!("({})\n\n", sentence(&caveat)));
             let text = caveat.unwrap_or_default() + &note.text;
-            ("Note of the agent", text)
+            (say!("Note of the agent"), text)
         }
-        (None, Some(message)) => ("Last message", message.text.clone()),
+        (None, Some(message)) => (say!("Last message"), message.text.clone()),
         (None, None) => return None,
     };
     Some(Evidence::Text {
@@ -384,21 +397,13 @@ fn message(details: &TaskDetails, run: u32) -> Option<Evidence> {
     })
 }
 
-fn of_run(name: &str, run: u32) -> String {
-    if run > 1 {
-        format!("{name}, run {run}")
-    } else {
-        name.to_owned()
-    }
-}
-
 fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
-    let detail = one_line(&signal.detail);
+    let detail = one_line(&said_by_daemon(&signal.detail));
     let text = |title: &str, text: String| {
         let title = title.to_owned();
         Evidence::Text { title, text }
     };
-    let why = || text("Why", sentence(&detail));
+    let why = || text(say!("Why"), sentence(&detail));
     let about = match &signal.subject {
         None
         | Some(
@@ -420,28 +425,36 @@ fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
         Some(Subject::Check { name }) => log_of_gate(details, name).unwrap_or_else(why),
         Some(Subject::Note { run }) => message(details, *run).unwrap_or_else(why),
         Some(Subject::Ref { name, old, new }) => {
-            let held = |value: &Option<String>| value.clone().unwrap_or("nothing".to_owned());
-            let changed = format!("Before  {}\nAfter   {}", held(old), held(new));
+            let held = |value: &Option<String>| {
+                let nothing = || say!("nothing", as "before or after a change").to_owned();
+                value.clone().unwrap_or_else(nothing)
+            };
+            let before = say!("Before  {commit}", commit = held(old));
+            let after = say!("After   {commit}", commit = held(new));
+            let changed = format!("{before}\n{after}");
             text(&one_line(name), everything(&changed))
         }
         Some(Subject::Refs { refs }) => {
             let refs = refs.iter().map(ToString::to_string).collect::<Vec<_>>();
-            text("Changed branches and tags", everything(&refs.join("\n")))
+            text(
+                say!("Changed branches and tags"),
+                everything(&refs.join("\n")),
+            )
         }
         Some(Subject::MovedTests { tests }) => {
             let tests = tests.iter().map(ToString::to_string).collect::<Vec<_>>();
-            let why = "nook cannot tell whether the files that they are in now are compiled.";
+            let why = say!("nook cannot tell whether the files that they are in now are compiled.");
             let moved = format!("{why}\n\n{}", tests.join("\n"));
-            text("Moved tests", everything(&moved))
+            text(say!("Moved tests"), everything(&moved))
         }
         Some(Subject::File { .. } | Subject::Agent { .. }) | None => why(),
     };
-    let note = detail.strip_prefix(NOTE_LEFT);
+    let note = signal.detail.strip_prefix(NOTE_LEFT).map(one_line);
     Reason {
         id: id_of(signal),
-        title: sentence(&signal.kind.as_str().replace('_', " ")),
+        title: name_of(signal.kind).to_owned(),
         about,
-        says: Some(note.map_or_else(|| sentence(&detail), str::to_owned)),
+        says: Some(note.unwrap_or_else(|| sentence(&detail))),
         evidence: vec![evidence],
     }
 }

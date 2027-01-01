@@ -37,21 +37,21 @@ struct TaskPage: View {
 
     private func head(_ view: TaskView) -> some View {
         HStack(spacing: 0) {
-            Text(view.place ?? "Task \(view.card.number)")
+            Text(view.place ?? say("Task {id}", ["id": "\(view.card.number)"]))
                 .face(.monoBold, 13)
                 .foregroundStyle(view.card.tone.color)
             if view.place != nil {
-                Text(verbatim: "  Task \(view.card.number)")
+                Text(verbatim: "  " + say("Task {id}", ["id": "\(view.card.number)"]))
                     .face(.mono, 13)
                     .foregroundStyle(Palette.dim)
             }
             Spacer()
             if let next = view.nextWaiting {
-                SquareButton(symbol: "chevron.right", label: "Next task that needs you") {
+                SquareButton(symbol: "chevron.right", label: say("Next task that needs you")) {
                     computer.openTask(next.project, next.number)
                 }
             }
-            SquareButton(symbol: "xmark", label: "Close") { computer.task = nil }
+            SquareButton(symbol: "xmark", label: say("Close")) { computer.task = nil }
         }
         .padding(.leading, 20)
         .padding(.trailing, 6)
@@ -68,7 +68,7 @@ struct TaskPage: View {
         if let notice = computer.board.notice { Notice(text: notice) }
         if let problem = view.problem {
             Notice(text: problem, tone: .stopped)
-            Button("Try again") { task.read() }.buttonStyle(WideButton(fills: false))
+            Button(say("Try again")) { task.read() }.buttonStyle(WideButton(fills: false))
         }
         if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
         if view.reasons.isEmpty {
@@ -96,7 +96,7 @@ struct TaskPage: View {
             }
         }
         if !showsSeldom, view.sections.contains(where: \.isSeldom) {
-            Button("Show all details") { showsSeldom = true }
+            Button(say("Show all details")) { showsSeldom = true }
                 .buttonStyle(WideButton())
                 .padding(.top, 14)
         }
@@ -108,10 +108,10 @@ struct Gone: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("This task is not there anymore.")
+            Text(say("This task is not there anymore."))
                 .face(.regular, 16)
                 .foregroundStyle(Palette.muted)
-            Button("Close", action: close).buttonStyle(WideButton(fills: false))
+            Button(say("Close"), action: close).buttonStyle(WideButton(fills: false))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -153,7 +153,7 @@ struct AskedView: View {
             ForEach(Array(section.items.enumerated()), id: \.offset) { at, item in
                 if at == 0 || isWhole, case .text(let text) = item.look {
                     Flow(gap: 8) {
-                        Text(at == 0 ? "Asked" : item.name)
+                        Text(at == 0 ? say("Asked") : item.name)
                             .face(.semibold, 14)
                             .foregroundStyle(Palette.ink)
                         if at == 0 {
@@ -170,7 +170,7 @@ struct AskedView: View {
                 }
             }
             if isLong {
-                Button(isWhole ? "Show less" : "Show all") { isWhole.toggle() }
+                Button(isWhole ? say("Show less") : say("Show all")) { isWhole.toggle() }
                     .face(.medium, 14)
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 32)
@@ -191,7 +191,7 @@ struct LookAtHead: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Look at")
+            Text(say("Look at"))
                 .face(.semibold, 14)
                 .foregroundStyle(Palette.yellow)
             HStack(spacing: 3) {
@@ -201,14 +201,17 @@ struct LookAtHead: View {
                         .frame(maxWidth: 14, maxHeight: 5)
                 }
             }
-            Text(verbatim: "\(view.seen) of \(view.reasons.count)")
+            Text(verbatim: say("{seen} of {count}", ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]))
                 .face(.regular, 14)
                 .foregroundStyle(Palette.dim)
         }
         .padding(.horizontal, 10)
         .padding(.top, 16)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Look at, \(view.seen) of \(view.reasons.count) looked at")
+        .accessibilityLabel(say(
+            "Look at, {seen} of {count} looked at",
+            ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]
+        ))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -248,7 +251,7 @@ struct ReasonRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(reason.isSeen ? "Looked at" : "Not looked at")
+        .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
         .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -281,7 +284,8 @@ struct EvidenceBlock: View {
     @Environment(\.scenePhase) private var phase
     @State private var chosen: UInt32 = 0
     @State private var open: OpenLook?
-    @State private var isOnScreen = false
+    /// That whose part about the reason is on the screen.
+    @State private var sight: EvidenceKey?
 
     /// The reason can have less evidence once it is read again.
     private var at: UInt32 { chosen < names.count ? chosen : 0 }
@@ -303,11 +307,18 @@ struct EvidenceBlock: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            LoadedView(loaded: task.evidence[key] ?? .reading, limit: 160, notes: notes) {
+            LoadedView(
+                loaded: task.evidence[key] ?? .reading, isExcerpt: true, notes: notes,
+                onSight: { [key] isOnScreen in
+                    if isOnScreen { sight = key } else if sight == key { sight = nil }
+                }
+            ) {
                 open = OpenLook(title: names.isEmpty ? "" : names[Int(at)], source: .evidence(key))
             } retry: {
                 Task { await task.load(key) }
             }
+            // So that what is on the screen is told anew for each.
+            .id(key)
             .padding(.vertical, names.count > 1 ? 0 : 10)
             .padding(.bottom, 10)
             if let next = view.next, let onNext { nextBar(next, onNext) }
@@ -315,12 +326,6 @@ struct EvidenceBlock: View {
         .background(Palette.card)
         .clipShape(.rect(cornerRadius: 14))
         .padding(.bottom, 10)
-        .overlay(alignment: .top) {
-            Color.clear
-                .frame(height: 40)
-                .onScrollVisibilityChange(threshold: 0.5) { isOnScreen = $0 }
-                .allowsHitTesting(false)
-        }
         // What was read is thrown away when the task goes on, and what failed when the connection
         // is back.
         .task(id: Need(key: key, isMissing: task.evidence[key] == nil)) { await task.load(key) }
@@ -335,14 +340,14 @@ struct EvidenceBlock: View {
 
     /// What the person has in front of them now.
     private var seen: EvidenceKey? {
-        guard isOnScreen, phase == .active, !isCovered, task.acting.question == nil,
-              case .ready = task.evidence[key]
+        guard sight == key, phase == .active, !isCovered, open == nil, task.writing == nil,
+              task.acting.question == nil, case .ready = task.evidence[key]
         else { return nil }
         return key
     }
 
     private var notes: NoteWriter? {
-        NoteWriter(task, showing: view.attempt)
+        NoteWriter(task, showing: view.attempt) { task.writing = $0 }
     }
 
     private func choice(_ at: UInt32, _ name: String) -> some View {
@@ -365,7 +370,7 @@ struct EvidenceBlock: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Flow(gap: 8) {
-                        Text("Next to look at").face(.regular, 14)
+                        Text(say("Next to look at")).face(.regular, 14)
                         HStack(spacing: 8) {
                             Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
                             Text(reason.title).face(.semibold, 15)
@@ -466,10 +471,10 @@ private struct ItemRow: View {
     @ViewBuilder private func counts(_ file: FileCounts) -> some View {
         HStack(spacing: 6) {
             if file.notes > 0 {
-                Text(file.notes == 1 ? "1 note" : "\(file.notes) notes")
+                Text(say(one: "{count} note", many: "{count} notes", count: Int(file.notes)))
                     .foregroundStyle(Palette.yellow)
             }
-            if file.isNew { Text("New").foregroundStyle(Palette.green) }
+            if file.isNew { Text(say("New")).foregroundStyle(Palette.green) }
             if let added = file.added {
                 Text(verbatim: "+\(added)").foregroundStyle(Palette.green)
             }

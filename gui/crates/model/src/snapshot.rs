@@ -13,7 +13,10 @@ use nook_protocol::stop::Stop;
 use nook_protocol::subscription::{LiveTasks, Slots};
 use nook_protocol::task::{Task, TaskId};
 use nook_protocol::usage::Usage;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
+
+use crate::clean::one_line;
 
 /// It never changes for the same daemon, because what is kept on the device is known by it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -21,7 +24,7 @@ use serde::{Deserialize, Serialize};
 pub struct MachineId(pub String);
 
 impl MachineId {
-    /// The one that the app runs on.
+    /// The one that the app runs on. This is no text for a person, and the same in each language.
     #[must_use]
     pub fn this_computer() -> Self {
         Self("this computer".to_owned())
@@ -104,10 +107,10 @@ impl Link {
     pub fn says(&self) -> Option<String> {
         Some(match self {
             Self::Connecting | Self::Online => return None,
-            Self::Offline { why } => format!("No connection, trying again: {why}."),
-            Self::NotRunning => "The nook daemon does not run.".to_owned(),
+            Self::Offline { why } => say!("No connection, trying again: {why}.", why),
+            Self::NotRunning => say!("The nook daemon does not run.").to_owned(),
             Self::OtherVersion { says } => says.clone(),
-            Self::Refused { why } => format!("No connection: {why}."),
+            Self::Refused { why } => say!("No connection: {why}.", why),
         })
     }
 }
@@ -207,6 +210,24 @@ impl Snapshot {
                 (at, spot, task)
             })
         }))
+    }
+
+    /// Above the closed tasks of a board, which names whose they are. The board of every project has
+    /// them all.
+    #[must_use]
+    pub fn closed_title(&self, scope: &Scope) -> String {
+        let of = match scope {
+            Scope::Project(name) => self.project(name).map(|project| project.label.clone()),
+            Scope::Group(id) => {
+                let group = self.groups.iter().find(|group| group.id == *id);
+                group.map(|group| one_line(&group.name.to_string()))
+            }
+            Scope::All => None,
+        };
+        of.map_or_else(
+            || say!("Closed tasks").to_owned(),
+            |name| say!("Closed tasks of {name}", name),
+        )
     }
 
     /// Every task that waits for the person, in the order of the board.

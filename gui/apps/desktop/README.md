@@ -21,7 +21,7 @@ HOME=/tmp/nook-dev target/debug/nook daemon start
 NOOK_APP_HOME=/tmp/nook-dev cargo run --manifest-path gui/Cargo.toml -p nook-app
 ```
 
-`bundle.sh DIRECTORY --trial` makes an app of such a build, which macOS keeps apart from the installed one. Notifications, the icon, and the Japanese font are only in an app. Devices can connect to a trial only from the same Mac.
+`bundle.sh DIRECTORY --trial` makes an app of such a build, which macOS keeps apart from the installed one. Notifications, the icon, and the Japanese font are only in an app. Devices can connect to a trial only from the same Mac, unless it is started with `NOOK_APP_NETWORK=1`.
 
 `examples/picture.rs` draws the app to a file without a window, and presses keys and clicks before:
 
@@ -35,7 +35,7 @@ NOOK_APP_HOME=/tmp/nook-dev cargo run --manifest-path gui/Cargo.toml -p nook-app
 | Path | What it is |
 | --- | --- |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
-| `~/Library/Application Support/nook` | What you have looked at |
+| `~/Library/Application Support/nook` | What you have looked at, and the appearance and the language that you chose |
 
 ## Where the code is
 

@@ -20,6 +20,7 @@ nook-shell = { path = "crates/nook-shell" }
 nook-test-reader = { path = "crates/nook-test-reader" }
 nook-test-support = { path = "crates/nook-test-support" }
 nook-tui = { path = "crates/nook-tui" }
+nook-words = { path = "crates/nook-words" }
 clap = { version = "4", features = ["derive"] }
 thiserror = "2"
 anyhow = "1"

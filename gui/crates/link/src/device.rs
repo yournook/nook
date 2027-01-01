@@ -17,7 +17,7 @@ use crate::key::KEY;
 use crate::noise::{HANDSHAKE_LIMIT, Kind, Opener, SILENCE, Sealer, greet};
 use crate::pump::send_all;
 use crate::words::{FromComputer, FromDevice, Why, clean_name};
-use crate::{Error, PrivateKey, PublicKey, Result, Rights};
+use crate::{Error, PrivateKey, PublicKey, Result};
 
 /// For all addresses together.
 const REACH_LIMIT: Duration = Duration::from_secs(8);
@@ -35,7 +35,6 @@ const AT_ONCE: usize = 2;
 pub struct ComputerRecord {
     pub key: PublicKey,
     pub name: String,
-    pub rights: Rights,
     /// Names and addresses. The one that worked last comes first.
     pub hosts: Vec<String>,
     pub port: u16,
@@ -67,10 +66,9 @@ pub fn pair(
     let name = device_name.to_owned();
     let answer = reached.say(&FromDevice::Pair { name });
     match answer.and_then(|()| reached.hear()) {
-        Ok(FromComputer::Paired { name, rights }) => Ok(ComputerRecord {
+        Ok(FromComputer::Paired { name }) => Ok(ComputerRecord {
             key: invitation.computer,
             name: clean_name(&name, "Computer"),
-            rights,
             hosts: first_of(&invitation.hosts, &reached.host),
             port: invitation.port,
         }),
@@ -98,8 +96,8 @@ struct Route {
 }
 
 impl RemoteComputer {
-    /// `on_change` gets the record to keep whenever the computer has other rights, another name, or
-    /// other addresses for this device. It is called in the thread that opens a stream.
+    /// `on_change` gets the record to keep whenever the computer has another name or other
+    /// addresses for this device. It is called in the thread that opens a stream.
     pub fn new(
         key: PrivateKey,
         record: ComputerRecord,
@@ -124,11 +122,6 @@ impl RemoteComputer {
         self.route().record.clone()
     }
 
-    #[must_use]
-    pub fn rights(&self) -> Rights {
-        self.route().record.rights
-    }
-
     /// A stream that behaves like a new connection to the socket of the daemon, for
     /// `nook_client::attempt_over`. It ends when the connection does, and closing it closes the
     /// connection. This takes up to half a minute if the computer is hard to reach.
@@ -143,11 +136,9 @@ impl RemoteComputer {
             reached
         };
         match reached.hear().map_err(lost)? {
-            FromComputer::Opened {
-                name,
-                rights,
-                hosts,
-            } => self.heard(&reached.host, &name, rights, &hosts),
+            FromComputer::Opened { name, hosts } => {
+                self.heard(&reached.host, &name, &hosts);
+            }
             FromComputer::Refused(why) => return Err(refusal(&why, self.record().name)),
             FromComputer::Paired { .. } => return Err(lost(io::ErrorKind::InvalidData.into())),
         }
@@ -216,7 +207,7 @@ impl RemoteComputer {
         }
     }
 
-    fn heard(&self, host: &str, name: &str, rights: Rights, hosts: &[String]) {
+    fn heard(&self, host: &str, name: &str, hosts: &[String]) {
         let mut all = vec![host.to_owned()];
         let told = hosts.iter().filter(|it| is_host(it));
         let mut route = self.route();
@@ -228,7 +219,6 @@ impl RemoteComputer {
         }
         let now = ComputerRecord {
             name: clean_name(name, &route.record.name),
-            rights,
             hosts: all,
             ..route.record.clone()
         };

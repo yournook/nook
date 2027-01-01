@@ -3,6 +3,7 @@ use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_protocol::board::Group;
 use nook_app_model::nook_protocol::task::{Task, TaskState};
 use nook_app_model::{Link, ProjectView, Scope, Snapshot};
+use nook_words::say;
 
 use crate::computer::Computer;
 
@@ -107,6 +108,8 @@ pub struct BoardView {
     pub first_column: u32,
     pub needs_you: u32,
     pub closed: u32,
+    /// Above them, with whose they are.
+    pub closed_title: String,
     /// Before the first answer, nothing is known of the computer.
     pub is_connecting: bool,
     /// If not, this is what was known last.
@@ -158,6 +161,7 @@ impl Computer {
             columns: columns.into(),
             needs_you: count(snapshot.needs_you()),
             closed: count(board.closed),
+            closed_title: snapshot.closed_title(&scope),
             is_connecting: snapshot.link == Link::Connecting,
             is_online: snapshot.link.is_online(),
             notice,
@@ -209,11 +213,14 @@ impl Computer {
     }
 }
 
+/// Its place among the stages of a task.
+const PULL_REQUEST: usize = 3;
+
 fn stages(task: &Task) -> Vec<StageView> {
     let number = task.pull_request.as_ref().map(|open| open.number);
-    let stages = card::stages(task).into_iter().map(|stage| StageView {
+    let stages = { card::stages(task).into_iter().enumerate() }.map(|(at, stage)| StageView {
         name: match number {
-            Some(number) if stage.name == "PR" => format!("PR #{number}"),
+            Some(number) if at == PULL_REQUEST => say!("PR #{number}", number),
             _ => stage.name.to_owned(),
         },
         symbol: stage.mark.symbol().to_owned(),
@@ -237,10 +244,10 @@ pub(crate) fn split_others(reason: &str) -> (&str, u32) {
 
 fn of_column(group: Group) -> (Tone, &'static str) {
     match group {
-        Group::Queued => (Tone::Quiet, "Nothing waits for a slot."),
-        Group::Working => (Tone::Works, "No agent is working."),
-        Group::NeedsYou => (Tone::Waits, "Nothing needs you."),
-        Group::Ready => (Tone::Done, "Nothing is ready yet."),
+        Group::Queued => (Tone::Quiet, say!("Nothing waits for a slot.")),
+        Group::Working => (Tone::Works, say!("No agent is working.")),
+        Group::NeedsYou => (Tone::Waits, say!("Nothing needs you.")),
+        Group::Ready => (Tone::Done, say!("Nothing is ready yet.")),
     }
 }
 
@@ -262,16 +269,21 @@ fn find(snapshot: &Snapshot, place: Place) -> (Place, Scope, String) {
             }
         }
     }
-    (Place::All, Scope::All, ALL.to_owned())
+    (Place::All, Scope::All, all_places())
 }
 
-const ALL: &str = "Needs you";
+fn all_places() -> String {
+    say!("Needs you").to_owned()
+}
 
 fn places(snapshot: &Snapshot) -> Vec<PlaceView> {
     let works = |project: &ProjectView| project.tasks().any(|task| task.state.is_active());
     let of_project = |project: &ProjectView, is_under| {
-        let stopped = project.stop().map(|_| "Stopped".to_owned());
-        let refused = project.refused.as_ref().map(|_| "Not readable".to_owned());
+        let stopped = project.stop().map(|_| say!("Stopped").to_owned());
+        let refused = project
+            .refused
+            .as_ref()
+            .map(|_| say!("Not readable").to_owned());
         PlaceView {
             place: Place::Project {
                 name: project.key.project.to_string(),
@@ -285,7 +297,7 @@ fn places(snapshot: &Snapshot) -> Vec<PlaceView> {
     };
     let mut places = vec![PlaceView {
         place: Place::All,
-        name: ALL.to_owned(),
+        name: all_places(),
         about: None,
         is_under: false,
         needs_you: count(snapshot.needs_you()),

@@ -3,6 +3,7 @@
 
 pub use nook_client::text::{everything, lines, one_line};
 use nook_protocol::text::is_invisible;
+use nook_words::chosen;
 
 const TAB: usize = 4;
 
@@ -79,6 +80,7 @@ pub fn sentence(said: &str) -> String {
             && word.chars().all(has_only_letters)
             && !word.starts_with("nook")
     };
+    let first = first.filter(|_| chosen().has_capitals());
     let Some(at) = first.filter(is_word).and_then(|word| said.find(word)) else {
         return said.to_owned();
     };

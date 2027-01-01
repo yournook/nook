@@ -9,7 +9,7 @@ struct PlaceList: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(computer.board.places.enumerated()), id: \.offset) { at, place in
                 if at == 1 {
-                    Text("Projects")
+                    Text(say("Projects"))
                         .face(.medium, 13)
                         .foregroundStyle(Palette.dim)
                         .padding(.leading, 12)
@@ -59,7 +59,7 @@ struct PlaceList: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            [place.name, place.about, "\(place.needsYou) need you"]
+            [place.name, place.about, say(one: "{count} needs you", many: "{count} need you", count: Int(place.needsYou))]
                 .compactMap { $0 }.joined(separator: ", ")
         )
         .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
@@ -90,13 +90,13 @@ struct ClosedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title: "Closed tasks") { dismiss() }
+            SheetHead(title: computer.board.closedTitle) { dismiss() }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             ScrollView {
                 LazyVStack(spacing: 10) {
                     if cards.isEmpty {
-                        Text("No closed tasks.")
+                        Text(say("No closed tasks."))
                             .face(.regular, 15)
                             .foregroundStyle(Palette.dim)
                             .padding(.top, 48)

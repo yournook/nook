@@ -18,6 +18,7 @@ use nook_app_model::nook_client::history::{Part, Room, of_task};
 use nook_app_model::nook_protocol::timeline::Timeline;
 use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::{Attempt, Evidence};
+use nook_words::say;
 
 use super::review::is_path;
 use super::sources::{Diff, Kind, Text};
@@ -71,7 +72,7 @@ impl From<&Evidence> for Shown {
             Evidence::Changes => Self::Changes,
             Evidence::Log { step, name } => Self::Log {
                 step: step.clone(),
-                title: format!("Log of {name}"),
+                title: say!("Log of {name}", name),
                 // It is there because it says what is wrong.
                 has_failed: true,
                 grows: false,
@@ -92,9 +93,9 @@ impl Shown {
                 title.clone()
             }
             Self::File { path, .. } => one_line(path),
-            Self::Changes => "All changes".to_owned(),
-            Self::History => "History".to_owned(),
-            Self::Page { .. } => "On GitHub".to_owned(),
+            Self::Changes => say!("All changes").to_owned(),
+            Self::History => say!("History").to_owned(),
+            Self::Page { .. } => say!("On GitHub").to_owned(),
         }
     }
 }
@@ -158,10 +159,14 @@ pub struct Viewer {
     count: usize,
     /// The first line that says what is wrong.
     marked: Option<usize>,
+    /// The line that it is about was on the screen.
+    is_shown: bool,
     is_split: bool,
     /// The task can be rejected, so its lines can have notes.
     takes_notes: bool,
     writing: Option<Writing>,
+    /// Those that are drawn.
+    pub(super) notes: Notes,
     about: Option<About>,
     next: Option<Next>,
     /// Answers to an earlier question are not shown.
@@ -174,9 +179,9 @@ impl EventEmitter<ViewerEvent> for Viewer {}
 impl Viewer {
     pub fn new(task: TaskKey, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lines = cx.new(|cx| Lines::new(Rc::new(Text::prose("")), cx));
-        cx.subscribe_in(&lines, window, |viewer, _, event, window, cx| {
-            let LinesEvent::Note(row) = event;
-            viewer.write_on(*row, window, cx);
+        cx.subscribe_in(&lines, window, |viewer, _, event, window, cx| match event {
+            LinesEvent::Note(row) => viewer.write_on(*row, window, cx),
+            LinesEvent::Shown => viewer.tell(cx),
         })
         .detach();
         cx.on_release(Self::keep_note).detach();
@@ -188,9 +193,11 @@ impl Viewer {
             lines,
             count: 0,
             marked: None,
+            is_shown: false,
             is_split: false,
             takes_notes: false,
             writing: None,
+            notes: Notes::default(),
             about: None,
             next: None,
             asked: 0,
@@ -241,6 +248,7 @@ impl Viewer {
         self.shown = None;
         self.content = Content::Reading;
         self.set_lines(Rc::new(Text::prose("")), None, cx);
+        self.await_line(None, cx);
     }
 
     /// Reads it unless it is shown already.
@@ -255,17 +263,22 @@ impl Viewer {
             self.shown = Some(shown);
             return self.read(window, cx);
         }
+        let marks = match &shown {
+            Shown::Log { has_failed, .. } => Some(*has_failed),
+            _ => None,
+        };
         self.shown = Some(shown);
         match &self.content {
             Content::Reading => {}
             Content::Log(log) => {
-                if log.marks.is_some() {
-                    self.tell(cx);
+                // Otherwise the failure is looked for first.
+                if log.marks == marks {
+                    self.tell_again(cx);
                 }
                 self.read_log(window, cx);
             }
             // It can be for another reason now.
-            _ => self.tell(cx),
+            _ => self.tell_again(cx),
         }
     }
 
@@ -276,12 +289,12 @@ impl Viewer {
         self.asked += 1;
         self.grows = None;
         self.content = Content::Reading;
+        self.await_line(None, cx);
         let key = self.task.clone();
         match shown {
             Shown::Text { text, .. } => {
                 self.content = Content::Lines;
                 self.set_lines(Rc::new(Text::prose(&text)), None, cx);
-                self.tell(cx);
             }
             Shown::Page { url } => {
                 self.content = Content::Page(url);
@@ -352,21 +365,23 @@ impl Viewer {
         );
     }
 
+    fn await_line(&mut self, line: Option<usize>, cx: &mut Context<Self>) {
+        self.is_shown = false;
+        self.lines
+            .update(cx, |lines, cx| lines.await_line(line, cx));
+    }
+
     /// Says that it is on the screen, and of which attempt.
-    fn tell(&self, cx: &mut Context<Self>) {
+    fn tell(&mut self, cx: &mut Context<Self>) {
+        self.is_shown = true;
         if let Some((shown, attempt)) = self.shown.clone().zip(self.attempt.clone()) {
             cx.emit(ViewerEvent::Shown(shown, attempt));
         }
     }
 
     /// As [`Self::tell`], for somebody who did not look before.
-    pub fn tell_again(&self, cx: &mut Context<Self>) {
-        let is_there = match &self.content {
-            Content::Reading | Content::Failed(_) => false,
-            Content::Log(log) => log.marks.is_some(),
-            Content::Patch(_) | Content::Lines | Content::Page(_) => true,
-        };
-        if is_there {
+    pub fn tell_again(&mut self, cx: &mut Context<Self>) {
+        if self.is_shown {
             self.tell(cx);
         }
     }
@@ -378,10 +393,19 @@ impl Viewer {
         attempt.filter(|_| self.takes_notes && is_whole)
     }
 
+    /// Another window of the task can have written or sent some.
+    pub fn follow_notes(&mut self, cx: &mut Context<Self>) {
+        let notes = self
+            .notes_of()
+            .and_then(|of| Nook::read(cx).notes(&self.task, of));
+        if notes.map_or(!self.notes.is_empty(), |notes| *notes != self.notes) {
+            self.draw_patch(false, cx);
+        }
+    }
+
     fn take_patch(&mut self, patch: Patch, _: &mut Window, cx: &mut Context<Self>) {
         self.content = Content::Patch(Arc::new(patch));
         self.draw_patch(true, cx);
-        self.tell(cx);
     }
 
     fn take_history(&mut self, history: &Timeline, cx: &mut Context<Self>) {
@@ -408,7 +432,6 @@ impl Viewer {
         });
         self.content = Content::Lines;
         self.set_lines(Rc::new(Text::of(lines.collect())), None, cx);
-        self.tell(cx);
     }
 
     fn set_lines(&mut self, source: Rc<dyn Source>, marked: Option<usize>, cx: &mut Context<Self>) {
@@ -430,6 +453,7 @@ impl Viewer {
                 lines.scroll_to(marked, cx);
             }
         });
+        self.await_line(Some(marked.unwrap_or(0)), cx);
     }
 
     /// From its start, or with the same lines at the same place.
@@ -445,15 +469,14 @@ impl Viewer {
             _ => None,
         };
         let mut diff = Diff::new(Arc::clone(patch), self.is_split, place);
-        if let Some(attempt) = self.notes_of() {
+        let of = self.notes_of();
+        let notes = of.and_then(|of| Nook::read(cx).notes(&self.task, of));
+        let notes = notes.cloned().unwrap_or_default();
+        if of.is_some() {
             diff.takes_notes = true;
             let places = Diff::new(Arc::clone(patch), self.is_split, None);
             let writing = self.writing.as_ref().map(|it| (it.row, it.field.clone()));
-            let task = self.task.clone();
-            let notes = Nook::read(cx)
-                .notes(&task, attempt)
-                .cloned()
-                .unwrap_or_default();
+            let notes = notes.clone();
             let viewer = cx.entity().downgrade();
             diff.below = Box::new(move |row| {
                 let writes = writing.as_ref().filter(|(at, _)| *at == row);
@@ -484,6 +507,7 @@ impl Viewer {
             });
         }
         let marked = (!diff.marked.is_empty()).then_some(diff.marked.start);
+        self.notes = notes;
         if is_new {
             self.set_lines(Rc::new(diff), marked, cx);
         } else {
@@ -513,7 +537,7 @@ impl Viewer {
             .unwrap_or_default()
             .to_owned();
         let field = cx.new(|cx| {
-            let mut field = Field::new("What should change here?", cx).rows(2, 10);
+            let mut field = Field::new(|| say!("What should change here?"), cx).rows(2, 10);
             field.set_text(text, cx);
             field
         });
@@ -570,12 +594,16 @@ impl Viewer {
 
     /// Goes on with what is there already, and again and again while the log grows.
     fn read_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(Shown::Log { has_failed, .. }), Content::Log(log)) =
-            (&self.shown, &mut self.content)
+        let (
+            Some(Shown::Log {
+                has_failed, grows, ..
+            }),
+            Content::Log(log),
+        ) = (&self.shown, &mut self.content)
         else {
             return;
         };
-        let (marks, before) = (*has_failed, log.marks);
+        let (marks, before, grew) = (*has_failed, log.marks, *grows);
         // If it is on its way, that goes on with it.
         let Some(mut read) = log.read.take() else {
             return;
@@ -594,16 +622,15 @@ impl Viewer {
                     marks: Some(marks),
                 });
                 if let Some(text) = text {
-                    viewer.draw_log(text, before.is_none(), cx);
-                }
-                if before.is_none() {
-                    viewer.tell(cx);
+                    // Once it has failed, that is what it is about.
+                    viewer.draw_log(text, before != Some(marks), cx);
                 }
                 match viewer.shown {
                     Some(Shown::Log { has_failed, .. }) if has_failed != marks => {
                         viewer.read_log(window, cx);
                     }
-                    // Once the step has ended, this was the last time.
+                    // The step has ended since, and can have written more before that.
+                    Some(Shown::Log { grows: false, .. }) if grew => viewer.read_log(window, cx),
                     Some(Shown::Log { grows: true, .. }) => {
                         viewer.grows = Some(cx.spawn_in(window, async move |viewer, cx| {
                             cx.background_executor().timer(GROWS).await;
@@ -626,6 +653,7 @@ impl Viewer {
             // The end says how it went.
             if marked.is_none() && last > 0 {
                 self.lines.update(cx, Lines::scroll_to_end);
+                self.await_line(Some(last - 1), cx);
             }
             return;
         }
@@ -668,7 +696,7 @@ impl Render for Viewer {
             let chosen = usize::from(self.is_split);
             let sides = switch(
                 "sides",
-                ["Lines", "Side by side"],
+                [say!("Lines"), say!("Side by side")],
                 chosen,
                 move |to, _, cx| {
                     let _ = view.update(cx, |viewer, cx| viewer.set_split(to == 1, cx));
@@ -722,7 +750,7 @@ impl Render for Viewer {
                 .px(px(16.))
                 .cursor_pointer()
                 .hover(move |style| style.bg(hovered))
-                .child(words("Next to look at", 12.5, theme.muted).flex_none())
+                .child(words(say!("Next to look at"), 12.5, theme.muted).flex_none())
                 .child(dot(theme.yellow_line, false))
                 .child(strong(next.title, 13., theme.ink).flex_none())
                 .children(next.about.map(|about| {
@@ -736,7 +764,7 @@ impl Render for Viewer {
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(ViewerEvent::Next(reason))))
         });
         let failure = self.marked.filter(|_| is_log).map(|at| {
-            button("failure", "First failure")
+            button("failure", say!("First failure"))
                 .height(px(21.))
                 .quiet()
                 .on_click(cx.listener(move |viewer, _, _, cx| {
@@ -754,8 +782,7 @@ impl Render for Viewer {
             {
                 None
             }
-            1 => Some("1 line".to_owned()),
-            count => Some(format!("{count} lines")),
+            count => Some(say!(one "{count} line", many "{count} lines", count = count)),
         };
         let says = |text: SharedString, color| {
             div()
@@ -765,7 +792,7 @@ impl Render for Viewer {
         };
         let content = match &self.content {
             Content::Reading | Content::Log(Log { marks: None, .. }) => {
-                says("Reading…".into(), theme.dim)
+                says(say!("Reading…").into(), theme.dim)
             }
             Content::Failed(why) => says(why.clone(), theme.red),
             Content::Page(url) => {
@@ -778,13 +805,16 @@ impl Render for Viewer {
                     .p(px(18.))
                     .child(mono(one_line(url), 12.5, theme.body).whitespace_normal())
                     .child(
-                        button("page", "Open on GitHub").on_click(move |_, _, cx| cx.open_url(&to)),
+                        button("page", say!("Open on GitHub"))
+                            .on_click(move |_, _, cx| cx.open_url(&to)),
                     )
                     .into_any_element()
             }
-            Content::Patch(_) if self.count == 0 => says("Nothing changed.".into(), theme.dim),
+            Content::Patch(_) if self.count == 0 => {
+                says(say!("Nothing changed.").into(), theme.dim)
+            }
             Content::Log(_) | Content::Lines if self.count == 0 => {
-                says("There is nothing in it.".into(), theme.dim)
+                says(say!("There is nothing in it.").into(), theme.dim)
             }
             _ => self.lines.clone().into_any_element(),
         };
@@ -868,12 +898,12 @@ impl RenderOnce for NoteBox {
                 .justify_end()
                 .gap(px(8.))
                 .child(
-                    button("leave", "Cancel")
+                    button("leave", say!("Cancel"))
                         .height(px(26.))
                         .on_click(move |_, window, cx| leave(false, window, cx)),
                 )
                 .child(
-                    button("keep", "Keep the note")
+                    button("keep", say!("Keep the note"))
                         .height(px(26.))
                         .main(true)
                         .on_click(move |_, window, cx| keep(true, window, cx)),

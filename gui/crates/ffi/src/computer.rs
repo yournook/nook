@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use jiff::tz::{Offset, TimeZone};
-use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer, Rights};
+use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer};
 use nook_app_model::card::Now;
 use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
+use nook_words::say;
 
 use crate::Problem;
 use crate::kept::Kept;
@@ -17,7 +18,7 @@ use crate::task::TaskScreen;
 pub trait Listener: Send + Sync {
     /// Something new is to be drawn.
     fn changed(&self);
-    /// The computer has another name, other addresses, or gives other rights. Keep the record.
+    /// The computer has another name or other addresses. Keep the record.
     fn record_changed(&self, name: String, record: String);
 }
 
@@ -26,18 +27,9 @@ pub trait Listener: Send + Sync {
 #[derive(uniffi::Object)]
 pub struct Computer {
     pub(crate) machine: Machine,
-    remote: Arc<RemoteComputer>,
     kept: Mutex<Kept>,
     pub(crate) sending: Sending,
     zone: Mutex<TimeZone>,
-}
-
-/// What this device may do there.
-#[derive(uniffi::Record)]
-pub struct RightsView {
-    pub name: String,
-    pub explanation: String,
-    pub can_start_tasks: bool,
 }
 
 pub(crate) fn text_of(record: &ComputerRecord) -> String {
@@ -56,20 +48,21 @@ impl Computer {
     ) -> Result<Arc<Self>, Problem> {
         let key = PrivateKey::from_bytes(key)?;
         let record: ComputerRecord = serde_json::from_str(record).map_err(|_| {
-            Problem::new("What is known of this computer is broken. Pair it again.")
+            Problem::new(say!(
+                "What is known of this computer is broken. Pair it again."
+            ))
         })?;
         let (id, name) = (MachineId(record.key.to_string()), record.name.clone());
         let keeps = Arc::clone(&listener);
         let remote = RemoteComputer::new(key, record, move |record| {
             keeps.record_changed(record.name.clone(), text_of(record));
         });
-        let remote = Arc::new(remote);
-        let way = Arc::clone(&remote);
         let follow = Follow { usage: false };
-        let machine = Machine::follow(id, &name, way, follow, move || listener.changed());
+        let machine = Machine::follow(id, &name, Arc::new(remote), follow, move || {
+            listener.changed();
+        });
         Ok(Arc::new(Self {
             machine,
-            remote,
             kept: Mutex::new(Kept::read(PathBuf::from(dir))),
             sending: Sending::default(),
             zone: Mutex::new(TimeZone::UTC),
@@ -89,15 +82,6 @@ impl Computer {
         self.machine.connect_again();
     }
 
-    pub fn rights(&self) -> RightsView {
-        let rights = self.may();
-        RightsView {
-            name: rights.name().to_owned(),
-            explanation: rights.in_full().to_owned(),
-            can_start_tasks: rights == Rights::Everything,
-        }
-    }
-
     pub fn task(self: Arc<Self>, project: &str, number: u64) -> Result<Arc<TaskScreen>, Problem> {
         let key = self.key(project, number)?;
         Ok(Arc::new(TaskScreen::new(self, key)))
@@ -105,10 +89,6 @@ impl Computer {
 }
 
 impl Computer {
-    pub(crate) fn may(&self) -> Rights {
-        self.remote.rights()
-    }
-
     pub(crate) fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -118,7 +98,7 @@ impl Computer {
     }
 
     pub(crate) fn project(&self, name: &str) -> Result<ProjectKey, Problem> {
-        let gone = || Problem::new("This project is not there anymore.");
+        let gone = || Problem::new(say!("This project is not there anymore."));
         Ok(ProjectKey {
             machine: self.machine.id(),
             project: name.parse().map_err(|_| gone())?,
@@ -127,7 +107,7 @@ impl Computer {
 
     fn key(&self, project: &str, number: u64) -> Result<TaskKey, Problem> {
         let id = nook_app_model::nook_protocol::task::TaskId::new(number);
-        let id = id.ok_or_else(|| Problem::new("This task is not there anymore."))?;
+        let id = id.ok_or_else(|| Problem::new(say!("This task is not there anymore.")))?;
         Ok(self.project(project)?.task(id))
     }
 

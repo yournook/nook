@@ -1,6 +1,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::config::OnFail;
@@ -50,8 +51,12 @@ impl CheckResult {
     /// Such as `did not finish in 45m`. `None` if the check did.
     #[must_use]
     pub fn did_not_finish(&self) -> Option<String> {
-        (self.outcome == CheckOutcome::TimedOut)
-            .then(|| format!("did not finish in {}", crate::limit::show(self.timeout)))
+        (self.outcome == CheckOutcome::TimedOut).then(|| {
+            say!(
+                "did not finish in {time}",
+                time = crate::limit::show(self.timeout)
+            )
+        })
     }
 }
 
@@ -114,7 +119,7 @@ impl WaitsFor {
 impl fmt::Display for WaitsFor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Memory { .. } => f.write_str("memory"),
+            Self::Memory { .. } => f.write_str(say!("memory")),
             Self::Task(task) => task.fmt(f),
         }
     }
@@ -139,17 +144,18 @@ impl OtherTask {
 
 impl fmt::Display for OtherTask {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "task {}", self.task)?;
-        match &self.project {
-            Some(project) => write!(f, " of {project}"),
-            None => Ok(()),
-        }
+        let id = self.task;
+        f.write_str(&match &self.project {
+            Some(project) => say!("task {id} of {project}", id, project),
+            None => say!("task {id}", id),
+        })
     }
 }
 
 impl fmt::Display for CheckWaiting {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} waits for {}", self.name, self.waits_for)
+        let (gate, other) = (&self.name, &self.waits_for);
+        f.write_str(&say!("{gate} waits for {other}", gate, other))
     }
 }
 

@@ -127,6 +127,8 @@ struct Painted {
 pub enum LinesEvent {
     /// The person wants to write a note on this line.
     Note(usize),
+    /// The line of [`Lines::await_line`] is on the screen.
+    Shown,
 }
 
 pub struct Lines {
@@ -138,7 +140,18 @@ pub struct Lines {
     drag: Option<Point<Pixels>>,
     painted: Rc<RefCell<Vec<Painted>>>,
     ticks: Rc<[Tick]>,
+    awaited: Option<Awaited>,
 }
+
+#[derive(Clone, Copy)]
+struct Awaited {
+    line: usize,
+    /// The lines before it can be higher than the window.
+    has_moved: bool,
+}
+
+/// So much of a line can be read.
+const READABLE: Pixels = px(16.);
 
 impl EventEmitter<LinesEvent> for Lines {}
 
@@ -154,6 +167,7 @@ impl Lines {
             drag: None,
             painted: Rc::default(),
             ticks: Rc::new([]),
+            awaited: None,
         }
     }
 
@@ -200,6 +214,49 @@ impl Lines {
             offset_in_item: px(0.),
         });
         cx.notify();
+    }
+
+    /// Tells once when this line was on the screen, and brings it there at first. Any earlier one is
+    /// not waited for anymore.
+    pub fn await_line(&mut self, line: Option<usize>, cx: &mut Context<Self>) {
+        self.awaited = line.map(|line| Awaited {
+            line,
+            has_moved: false,
+        });
+        cx.notify();
+    }
+
+    fn is_shown(&self, line: usize) -> bool {
+        if self.list.item_count() == 0 {
+            return true;
+        }
+        let window = self.list.viewport_bounds();
+        self.list.bounds_for_item(line).is_some_and(|line| {
+            let shown = line.intersect(&window).size.height;
+            shown > px(0.) && shown >= READABLE.min(line.size.height)
+        })
+    }
+
+    /// After a frame.
+    fn look_for_awaited(&mut self, cx: &mut Context<Self>) {
+        let Some(awaited) = &mut self.awaited else {
+            return;
+        };
+        let line = awaited.line;
+        if !awaited.has_moved {
+            awaited.has_moved = true;
+            if !self.is_shown(line) {
+                self.list.scroll_to(ListOffset {
+                    item_ix: line,
+                    offset_in_item: px(0.),
+                });
+                return cx.notify();
+            }
+        }
+        if self.is_shown(line) {
+            self.awaited = None;
+            cx.emit(LinesEvent::Shown);
+        }
     }
 
     pub fn scroll_by(&mut self, distance: Pixels, cx: &mut Context<Self>) {
@@ -509,7 +566,7 @@ impl Render for Lines {
         self.scroll_while_dragging(window, cx);
         self.painted.borrow_mut().clear();
         let entity = cx.entity();
-        let is_dragging = self.drag.is_some();
+        let (is_dragging, is_awaited) = (self.drag.is_some(), self.awaited.is_some());
         let rows = list(self.list.clone(), move |at, _, cx| {
             let to_note = entity.downgrade();
             let on_note = move |at, cx: &mut App| {
@@ -521,7 +578,11 @@ impl Render for Lines {
         let entity = cx.entity();
         let outside = canvas(
             |_, _, _| {},
-            move |_, (), window, _| {
+            move |_, (), window, cx| {
+                if is_awaited {
+                    let lines = entity.clone();
+                    cx.defer(move |cx| lines.update(cx, Self::look_for_awaited));
+                }
                 if is_dragging {
                     window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
                         if phase.capture() && event.dragging() {
@@ -645,11 +706,15 @@ impl Element for CellText {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell as Count;
     use std::rc::Rc;
 
-    use gpui::{Modifiers, MouseButton, SharedString, TestAppContext, point, px};
+    use gpui::{
+        AnyElement, App, Modifiers, MouseButton, SharedString, TestAppContext, div, point,
+        prelude::*, px,
+    };
 
-    use super::{Cell, Line, Lines, Side, Source, bindings};
+    use super::{Cell, Line, Lines, LinesEvent, Side, Source, bindings};
     use crate::ui::theme::Theme;
 
     /// The left side has no second line.
@@ -701,5 +766,45 @@ mod tests {
             let all = lines.read(cx).selected().unwrap_or_default();
             assert!(all.starts_with("left 0\nleft 2\n") && all.ends_with("left 999"));
         });
+    }
+
+    /// A note of a person is below each of the first lines.
+    struct Tall;
+
+    impl Source for Tall {
+        fn count(&self) -> usize {
+            100
+        }
+
+        fn line(&self, at: usize, theme: &Theme) -> Line {
+            Pairs.line(at, theme)
+        }
+
+        fn text(&self, at: usize, side: Side) -> Option<SharedString> {
+            Pairs.text(at, side)
+        }
+
+        fn below(&self, at: usize) -> Option<AnyElement> {
+            (at < 10).then(|| div().h(px(900.)).into_any_element())
+        }
+    }
+
+    #[gpui::test]
+    fn a_line_that_is_awaited_comes_onto_the_screen_and_is_told_once(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_global(Theme::light()));
+        let (lines, cx) = cx.add_window_view(|_, cx| Lines::new(Rc::new(Tall), cx));
+        let told = Rc::new(Count::new(0));
+        let count = told.clone();
+        cx.update(|_, cx| {
+            let count = move |_, _: &LinesEvent, _: &mut App| count.set(count.get() + 1);
+            cx.subscribe(&lines, count).detach();
+        });
+        lines.update(cx, |lines, cx| {
+            lines.scroll_to(9, cx);
+            lines.await_line(Some(9), cx);
+        });
+        cx.run_until_parked();
+        assert!(lines.read_with(cx, |lines, _| lines.is_shown(9)));
+        assert_eq!(told.get(), 1);
     }
 }

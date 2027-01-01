@@ -1,5 +1,6 @@
 use std::fmt;
 
+use nook_words::{and, say};
 use serde::{Deserialize, Serialize};
 
 use crate::task::{TaskId, TaskState};
@@ -55,20 +56,20 @@ impl StartConflict {
 impl fmt::Display for StartConflict {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let tasks = self.tasks.iter().map(|it| {
-            let merged = if it.state == TaskState::Merged {
-                " (merged)"
+            let task = say!("task {id}", id = it.task);
+            if it.state == TaskState::Merged {
+                format!("{task} ({})", it.state.words())
             } else {
-                ""
-            };
-            format!("task {}{merged}", it.task)
+                task
+            }
         });
-        let tasks: Vec<_> = tasks.collect();
+        let tasks = and(tasks);
         let files = one_line(&self.files.join(", "));
-        write!(
-            f,
-            "the changes of {} conflict in {files}",
-            tasks.join(" and ")
-        )
+        f.write_str(&say!(
+            "the changes of {tasks} conflict in {files}",
+            tasks,
+            files
+        ))
     }
 }
 

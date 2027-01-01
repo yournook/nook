@@ -8,6 +8,7 @@ use nook_app_model::diff::{FileDiff, LineKind, Patch};
 use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_protocol::task_log::reports_failure;
 use nook_app_model::notes;
+use nook_words::say;
 
 use crate::ui::lines::{Cell, Line, Side, Source};
 use crate::ui::theme::Theme;
@@ -206,9 +207,13 @@ fn marked(patch: &Patch, rows: &[Row], name: &str, line: u32) -> Option<Range<us
 
 fn why_without(file: &FileDiff) -> String {
     match &file.modes {
-        _ if file.is_binary => "A binary file, which has no lines to show.".to_owned(),
-        Some((before, now)) => format!("Only its mode changed, from {before} to {now}."),
-        None => "It has no changed lines.".to_owned(),
+        _ if file.is_binary => say!("A binary file, which has no lines to show.").to_owned(),
+        Some((before, now)) => say!(
+            "Only its mode changed, from {before} to {now}.",
+            before,
+            now
+        ),
+        None => say!("It has no changed lines.").to_owned(),
     }
 }
 
@@ -248,7 +253,10 @@ impl Source for Diff {
             }
             Row::Hunk { file, hunk } => {
                 let hunk = &self.patch.files[file].hunks[hunk];
-                let text = format!("@@ line {} @@ {}", hunk.new_start, hunk.heading);
+                let text = {
+                    let place = say!("line {number}", number = hunk.new_start);
+                    format!("@@ {place} @@ {}", hunk.heading)
+                };
                 vec![whole(text, theme.cyan, None, false)]
             }
             Row::Line { file, hunk, line } => {
@@ -356,9 +364,12 @@ impl Text {
         for (_, tail) in log.streams() {
             all.lines.extend(match tail.left_out() {
                 0 => None,
-                1 => Some(("1 line before this is left out".into(), Kind::Heading)),
-                many => {
-                    let says = format!("{many} lines before this are left out");
+                count => {
+                    let says = say!(
+                        one "{count} line before this is left out",
+                        many "{count} lines before this are left out",
+                        count = count
+                    );
                     Some((says.into(), Kind::Heading))
                 }
             });

@@ -8,8 +8,9 @@ use nook_app_model::card::Mark;
 use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
+use nook_words::say;
 
-use super::{closed, project, usage};
+use super::{project, usage};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{self, Shell};
@@ -64,7 +65,6 @@ impl Shell {
             .map(|scope| self.place(scope, &snapshot, cx));
         let all = rows.next();
         let rows: Vec<_> = rows.collect();
-        let closed = self.board(&snapshot).closed;
         let shell = cx.entity();
         let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
             shell.update(cx, |shell, _| shell.more = bounds.origin);
@@ -95,7 +95,7 @@ impl Shell {
                     .mt(px(14.))
                     .mb(px(6.))
                     .child(
-                        medium("Projects", 12.5, theme.muted)
+                        medium(say!("Projects"), 12.5, theme.muted)
                             .font(fonts::sans(FontWeight::SEMIBOLD)),
                     )
                     .child(add(cx)),
@@ -113,22 +113,7 @@ impl Shell {
                     .children(rows),
             )
             .child(
-                side_row("closed", "Closed tasks", cx)
-                    .child(mono(
-                        if closed == 0 {
-                            String::new()
-                        } else {
-                            closed.to_string()
-                        },
-                        12.,
-                        theme.muted,
-                    ))
-                    .on_click(cx.listener(|shell, _, window, cx| {
-                        closed::open(shell.scope().clone(), window, cx);
-                    })),
-            )
-            .child(
-                side_row("more", "More", cx)
+                side_row("more", say!("More"), cx)
                     .relative()
                     .child(where_it_is)
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(keys::ShowMenu), cx)),
@@ -153,8 +138,8 @@ impl Shell {
                 let project = projects().next();
                 let stop = project.and_then(ProjectView::stop);
                 let stop = stop.map(|stop| match Nook::read(cx).now().clock(stop.at) {
-                    Some(at) => format!("Stopped {at}"),
-                    None => "Stopped".to_owned(),
+                    Some(at) => say!("Stopped {at}", at),
+                    None => say!("Stopped").to_owned(),
                 });
                 (
                     project.is_some_and(is_busy),
@@ -201,7 +186,12 @@ impl Shell {
         div()
             .id(id)
             .role(gpui::Role::Button)
-            .aria_label(SharedString::from(format!("{name}, {needs_you} need you")))
+            .aria_label(SharedString::from(say!(
+                one "{name}, {count} needs you",
+                many "{name}, {count} need you",
+                count = needs_you,
+                name
+            )))
             .relative()
             .flex()
             .flex_col()
@@ -267,7 +257,7 @@ fn add(cx: &Context<Shell>) -> impl IntoElement + use<> {
     div()
         .id("add-project")
         .role(gpui::Role::Button)
-        .aria_label("Add a project")
+        .aria_label(say!("Add a project"))
         .size(px(26.))
         .rounded(px(6.))
         .cursor_pointer()

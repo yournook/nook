@@ -3,17 +3,20 @@
 use std::rc::Rc;
 
 use gpui::{
-    Context, Div, FontWeight, IntoElement, SharedString, Stateful, Window, div, linear_color_stop,
-    linear_gradient, prelude::*, px,
+    App, Bounds, Context, Div, Focusable as _, FontWeight, Hsla, IntoElement, PathBuilder, Pixels,
+    SharedString, Stateful, Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::*, px, size,
 };
 use nook_app_model::card::{Card, Mark};
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::{Link, Scope, Snapshot, Spot};
+use nook_words::say;
 
 use super::card::CardFace;
 use super::{issues, new_task, project, talk};
-use crate::nook::{Nook, ask, said};
-use crate::shell::{self, Shell, name_of};
+use crate::keys;
+use crate::nook::Nook;
+use crate::shell::{Shell, name_of};
 use crate::ui::button::button;
 use crate::ui::fonts;
 use crate::ui::mark::sign;
@@ -28,29 +31,181 @@ const WIDTHS_WITHOUT_QUEUE: [f32; 4] = [0., 29., 45., 26.];
 /// The stages of a card have room, and in a column without cards the heading.
 const NARROWEST: f32 = 200.;
 const NARROWEST_WITHOUT_CARDS: f32 = 150.;
+const FIND_WIDTH: f32 = 220.;
+/// Its text and its key have room.
+const FIND_NARROWEST: f32 = 150.;
+
+/// Between the parts of the head.
+const GAP: f32 = 12.;
+/// How much room `Closed tasks` takes, with its gap. If it took more than is counted here, it would
+/// come and go without an end.
+const CLOSED_WIDTH: f32 = 112.;
+
+/// Whether the head has room for `Closed tasks` too, without taking any from the search. The `room`
+/// is what the search has, next to it if `is_there`.
+fn has_room_for_closed(room: Pixels, is_there: bool) -> bool {
+    let taken = if is_there { CLOSED_WIDTH } else { 0. };
+    room + px(taken) >= px(FIND_WIDTH + CLOSED_WIDTH)
+}
+
+/// `None` if there is only room for an icon. While it `is_used`, other things make room.
+fn find_width(room: Pixels, is_used: bool) -> Option<Pixels> {
+    let narrowest = px(FIND_NARROWEST);
+    (is_used || room >= narrowest).then(|| room.clamp(narrowest, px(FIND_WIDTH)))
+}
+
+fn lens(color: Hsla) -> impl IntoElement {
+    let paint = move |bounds: Bounds<Pixels>, (), window: &mut Window, _: &mut App| {
+        let at = |x: f32, y: f32| bounds.origin + point(px(x), px(y));
+        let ring = Bounds::new(at(0., 0.), size(px(10.), px(10.)));
+        window.paint_quad(
+            fill(ring, gpui::transparent_black())
+                .corner_radii(px(5.))
+                .border_widths(px(1.5))
+                .border_color(color),
+        );
+        let mut handle = PathBuilder::stroke(px(1.5));
+        handle.move_to(at(8.5, 8.5));
+        handle.line_to(at(12.5, 12.5));
+        if let Ok(handle) = handle.build() {
+            window.paint_path(handle, color);
+        }
+    };
+    canvas(|_, _, _| {}, paint).size(px(13.))
+}
 
 impl Shell {
-    pub(crate) fn head(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// Takes the room that the head has left: as a field, and if that is too narrow as an icon.
+    fn find(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme().clone();
+        let has_words = !self.find.read(cx).text().is_empty();
+        let has_keys = self.find.focus_handle(cx).is_focused(window);
+        let is_used = has_words || has_keys;
+        let content = if let Some(width) = find_width(self.find_room, is_used) {
+            let empty = div()
+                .id("empty-find")
+                .role(gpui::Role::Button)
+                .aria_label(say!("Show every task"))
+                .flex_none()
+                .px(px(4.))
+                .text_size(px(13.))
+                .text_color(theme.ink)
+                .cursor_pointer()
+                .child("×")
+                .on_click(cx.listener(|shell, _, _, cx| {
+                    // The click on the field gives it the keys.
+                    cx.stop_propagation();
+                    shell.empty_find(cx);
+                }));
+            let key = mono("ctrl+f", 11., theme.dim).flex_none();
+            div()
+                .id("find")
+                .key_context("Find")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.))
+                .w(width)
+                .h(px(30.))
+                .pl(px(10.))
+                .pr(px(if has_words { 4. } else { 10. }))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(if has_words {
+                    theme.yellow_line
+                } else if has_keys {
+                    theme.frame
+                } else {
+                    gpui::transparent_black()
+                })
+                .bg(if has_words { theme.marked } else { theme.card })
+                .child(div().flex_1().min_w_0().child(self.find.clone()))
+                .children((!is_used).then_some(key))
+                .children(has_words.then_some(empty))
+                // Also beside the text.
+                .on_click(cx.listener(|shell, _, window, cx| shell.open_find(window, cx)))
+        } else {
+            let hovered = theme.card_hover;
+            div()
+                .id("open-find")
+                .role(gpui::Role::Button)
+                .aria_label(say!("Find a task"))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(px(30.))
+                .rounded(px(8.))
+                .bg(theme.card)
+                .cursor_pointer()
+                .hover(move |style| style.bg(hovered))
+                .child(lens(theme.body))
+                .on_click(cx.listener(|shell, _, window, cx| shell.open_find(window, cx)))
+        };
+        let shell = cx.entity().downgrade();
+        let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
+            let shell = shell.clone();
+            // Not while it is drawn.
+            cx.defer(move |cx| {
+                let _ = shell.update(cx, |shell, cx| {
+                    if shell.find_room != bounds.size.width {
+                        shell.find_room = bounds.size.width;
+                        shell.shows_closed =
+                            has_room_for_closed(shell.find_room, shell.shows_closed);
+                        cx.notify();
+                    }
+                });
+            });
+        };
+        let room = canvas(note, |_, (), _, _| {}).absolute().size_full();
+        let narrowest = if is_used { FIND_NARROWEST } else { 30. };
+        div()
+            .relative()
+            .flex()
+            .flex_1()
+            .min_w(px(narrowest))
+            .justify_end()
+            .child(room)
+            .child(content)
+    }
+
+    pub(crate) fn head(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
         let snapshot = Nook::read(cx).snapshot().clone();
         let about = match self.scope() {
             Scope::All | Scope::Project(_) => None,
             Scope::Group(id) => { snapshot.groups.iter().find(|group| group.id == *id) }
-                .map(|group| format!("group of {}", group.projects.len())),
+                .map(|group| say!("group of {number}", number = group.projects.len())),
         };
         let needs_you = (*self.scope() == Scope::All).then(|| snapshot.needs_you());
         let lead = self.leads(&snapshot).map(|of| {
             button(
                 "lead",
-                format!("Lead of {}", name_of(self.scope(), &snapshot)),
+                say!("Lead of {name}", name = name_of(self.scope(), &snapshot)),
             )
             .height(px(30.))
             .quiet()
             .on_click(move |_, window, cx| talk::open_lead(of.clone(), window, cx))
         });
+        let closed = self.shows_closed.then(|| {
+            let closed = button("closed", say!("Closed tasks"))
+                .height(px(30.))
+                .quiet()
+                .on_click(|_, window, cx| {
+                    window.dispatch_action(Box::new(keys::ShowClosed), cx);
+                });
+            let width = px(CLOSED_WIDTH - GAP);
+            { div().flex().flex_none().justify_center() }
+                .w(width)
+                .child(closed)
+        });
         let new = self.project(&snapshot).map(|project| {
             let key = project.key.clone();
-            button("new", "New task")
+            button("new", say!("New task"))
                 .height(px(30.))
                 .on_click(move |_, window, cx| new_task::open(key.clone(), window, cx))
         });
@@ -59,7 +214,7 @@ impl Shell {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(12.))
+            .gap(px(GAP))
             .h(px(44.))
             .pl(px(34.))
             .pr(px(12.))
@@ -68,17 +223,9 @@ impl Shell {
                 mono(count.to_string(), 13., theme.yellow).font(fonts::mono(FontWeight::BOLD))
             }))
             .children(about.map(|about| words(about, 12.5, theme.muted).flex_none()))
-            .child(div().flex_1())
-            .children(self.find.clone().map(|field| {
-                div()
-                    .w(px(240.))
-                    .px(px(10.))
-                    .py(px(4.))
-                    .rounded(px(8.))
-                    .bg(theme.card)
-                    .child(field)
-            }))
-            .children(lead.map(|lead| div().px(px(8.)).child(lead)))
+            .child(self.find(window, cx))
+            .children(closed)
+            .children(lead.map(|lead| div().flex_none().px(px(8.)).child(lead)))
             .children(new)
     }
 
@@ -93,7 +240,7 @@ impl Shell {
             Self::without_projects(&snapshot, cx).into_any_element()
         } else if *self.scope() == Scope::All {
             if board.column(Group::NeedsYou).is_empty() {
-                nothing("Nothing needs you.", cx).into_any_element()
+                nothing(say!("Nothing needs you."), cx).into_any_element()
             } else {
                 let cards = self.cards(Group::NeedsYou, &board, &snapshot, window, cx);
                 let cards = div()
@@ -114,14 +261,14 @@ impl Shell {
         } else if board.is_empty() {
             let has_closed = board.closed > 0;
             let says = if has_closed {
-                "No open tasks."
+                say!("No open tasks.")
             } else {
-                "No tasks yet."
+                say!("No tasks yet.")
             };
             let key = self.project(&snapshot).map(|project| project.key.clone());
             nothing(says, cx)
                 .children(key.map(|key| {
-                    button("first", "New task")
+                    button("first", say!("New task"))
                         .main(true)
                         .on_click(move |_, window, cx| new_task::open(key.clone(), window, cx))
                 }))
@@ -187,13 +334,13 @@ impl Shell {
     /// Before the first project.
     fn without_projects(snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
         match snapshot.link {
-            Link::Online => nothing("No projects yet.", cx).child(
-                button("add-first", "Add a project")
+            Link::Online => nothing(say!("No projects yet."), cx).child(
+                button("add-first", say!("Add a project"))
                     .main(true)
                     .on_click(|_, window, cx| project::add(window, cx)),
             ),
             Link::Connecting => nothing("", cx),
-            _ => nothing("No connection to nook.", cx),
+            _ => nothing(say!("No connection to nook."), cx),
         }
     }
 
@@ -236,7 +383,11 @@ impl Shell {
                     .child(
                         mono(number.to_string(), 12.5, color).font(fonts::mono(FontWeight::BOLD)),
                     )
-                    .children(slots.map(|slots| mono(format!("of {slots}"), 12.5, theme.muted))),
+                    .children(
+                        slots.map(|slots| {
+                            mono(say!("of {total}", total = slots), 12.5, theme.muted)
+                        }),
+                    ),
             )
     }
 
@@ -261,10 +412,7 @@ impl Shell {
     ) -> Div {
         let theme = cx.theme().clone();
         let scroll = &self.columns[group.column()];
-        let searched = self
-            .find
-            .as_ref()
-            .map(|field| field.read(cx).text().to_lowercase());
+        let searched = self.searched(cx);
         let names_projects = !matches!(self.scope(), Scope::Project(_));
         let cards: Vec<Stateful<Div>> = { board.column(group).iter() }
             .filter_map(|&spot| {
@@ -279,8 +427,13 @@ impl Shell {
                 } else {
                     (theme.card, theme.card_hover)
                 };
-                let name: SharedString =
-                    format!("Task {}: {}. {}", card.task, card.title, card.reason).into();
+                let name: SharedString = say!(
+                    "Task {id}: {title}. {reason}",
+                    id = card.task,
+                    title = card.title,
+                    reason = card.reason
+                )
+                .into();
                 Some(
                     div()
                         .id(SharedString::from(format!("{}/{}", key.project, key.task)))
@@ -300,8 +453,7 @@ impl Shell {
                             project: names_projects.then(|| project.label.clone().into()),
                         })
                         .on_click(cx.listener(move |shell, _, window, cx| {
-                            shell.choose(key.clone(), cx);
-                            super::task::open(key.clone(), window, cx);
+                            shell.open_card(key.clone(), window, cx);
                         })),
                 )
             })
@@ -383,9 +535,9 @@ impl Shell {
             let again = button(
                 "again",
                 if snapshot.link == Link::NotRunning {
-                    "Start it"
+                    say!("Start it")
                 } else {
-                    "Try now"
+                    say!("Try now")
                 },
             )
             .height(px(28.))
@@ -393,7 +545,7 @@ impl Shell {
             let text = if snapshot.projects.is_empty() {
                 says
             } else {
-                format!("{says} What you see can be old.")
+                say!("{says} What you see can be old.", says)
             };
             rows.push(row(Mark::Broken, theme.red, text).child(again));
         }
@@ -409,26 +561,16 @@ impl Shell {
         if let Some(stop) = project.stop() {
             let key = project.key.clone();
             let text = project::stopped(&project.label, stop, Nook::read(cx).now());
-            let start = button("start", "Start")
+            let start = button("start", say!("Start"))
                 .height(px(28.))
                 .on_click(cx.listener(move |_, _, window, cx| {
-                    let key = key.clone();
-                    ask(
-                        move |machine| machine.start_project(&key),
-                        |_, answer, window, cx| {
-                            if let Err(failure) = answer {
-                                shell::warn(said(&failure), window, cx);
-                            }
-                        },
-                        window,
-                        cx,
-                    );
+                    project::start(key.clone(), window, cx);
                 }));
             rows.push(row(Mark::Asks, theme.yellow, text).child(start));
         }
         if let Some(text) = issues::waiting(project) {
             let key = project.key.clone();
-            let look = button("waiting-issues", "Look")
+            let look = button("waiting-issues", say!("Look"))
                 .height(px(28.))
                 .on_click(move |_, window, cx| issues::open(key.clone(), window, cx));
             rows.push(row(Mark::Asks, theme.yellow, text).child(look));
@@ -451,4 +593,32 @@ fn nothing(says: &'static str, cx: &Context<Shell>) -> Div {
         .justify_center()
         .gap(px(16.))
         .child(words(says, 19.5, theme.dim))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
+        let all = FIND_WIDTH + CLOSED_WIDTH;
+        // It stays where it is although it changes the room itself.
+        for (room, is_there, has_room) in [
+            (all, false, true),
+            (FIND_WIDTH, true, true),
+            (all - 1., false, false),
+            (FIND_WIDTH - 1., true, false),
+        ] {
+            assert_eq!(has_room_for_closed(px(room), is_there), has_room, "{room}");
+        }
+    }
+
+    #[test]
+    fn the_search_gets_narrower_and_then_it_is_an_icon_until_it_is_used() {
+        let width = |room, is_used| find_width(px(room), is_used).map(f32::from);
+        assert_eq!(width(600., false), Some(220.));
+        assert_eq!(width(180., false), Some(180.));
+        assert_eq!(width(149., false), None);
+        assert_eq!(width(149., true), Some(150.));
+    }
 }

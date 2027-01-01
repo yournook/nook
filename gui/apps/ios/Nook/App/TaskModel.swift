@@ -27,7 +27,9 @@ final class TaskModel: Identifiable {
     let acting = Acting()
     private(set) var view: TaskView?
     private(set) var evidence: [EvidenceKey: Loaded] = [:]
-    /// How often the connection came back.
+    /// The line on which the person writes a note. What shows the line can be made anew meanwhile.
+    var writing: NoteTarget?
+    /// How often everything has to be read anew, such as after the connection came back.
     private(set) var returns = 0
 
     @ObservationIgnored let core: TaskScreen
@@ -72,6 +74,13 @@ final class TaskModel: Identifiable {
     func connectionIsBack() {
         returns += 1
         evidence = evidence.filter { if case .failed = $0.value { false } else { true } }
+    }
+
+    /// In another language.
+    func sayAnew() {
+        returns += 1
+        evidence = [:]
+        draw()
     }
 
     func open(reason: UInt32?) {
@@ -123,7 +132,7 @@ final class TaskModel: Identifiable {
                     show(.ready(next))
                     isShown = true
                 } else if !isShown {
-                    show(.ready(.text(text: grows ? "Nothing is printed yet." : "It printed nothing.")))
+                    show(.ready(.text(text: grows ? say("Nothing is printed yet.") : say("It printed nothing."))))
                 }
             } catch {
                 if !isShown { show(.failed(error.says)) }

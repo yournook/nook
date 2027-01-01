@@ -7,7 +7,6 @@ final class OpenComputer {
     let id: String
     let core: Computer
     private(set) var board: BoardView
-    private(set) var rights: RightsView
     /// The task that is on the screen.
     var task: TaskModel?
     /// What to say for a moment.
@@ -15,7 +14,7 @@ final class OpenComputer {
     /// What failed while the person was somewhere else. It stays until the person has read it.
     var failure: String?
     /// What is written for a new task.
-    var newText: String { didSet { core.keepNewTaskText(text: newText) } }
+    var newTask: TaskToStart { didSet { core.keepTaskToStart(new: newTask) } }
 
     private let placeKey: String
     private let onFailure: @MainActor (OpenComputer, String) -> Void
@@ -34,8 +33,7 @@ final class OpenComputer {
         )
         core.setUtcOffset(seconds: Int32(TimeZone.current.secondsFromGMT()))
         board = core.board(place: Place(kept: UserDefaults.standard.string(forKey: placeKey)))
-        rights = core.rights()
-        newText = core.newTaskText()
+        newTask = core.taskToStart() ?? .blank
         bridge.onChange = { [weak self] in
             Task { @MainActor in self?.refresh() }
         }
@@ -48,9 +46,8 @@ final class OpenComputer {
     /// Everything here is known already, so this does not wait for the computer.
     func refresh() {
         let (isFirst, wasLost) = (board.isConnecting, board.notice != nil)
-        let (newBoard, newRights) = (core.board(place: board.place), core.rights())
+        let newBoard = core.board(place: board.place)
         if newBoard != board { board = newBoard }
-        if newRights != rights { rights = newRights }
         // With only one project, a list of all of them says nothing more.
         let projects = board.places.filter { if case .project = $0.place { true } else { false } }
         if isFirst, !board.isConnecting, projects.count == 1, board.place == .all {
@@ -60,7 +57,13 @@ final class OpenComputer {
         task?.refresh()
     }
 
-    func failed(_ task: TaskModel, _ says: String) { failed("Task \(task.number): \(says)") }
+    /// Some texts come from the core together with what they are about.
+    func sayAnew() {
+        refresh()
+        task?.sayAnew()
+    }
+
+    func failed(_ task: TaskModel, _ says: String) { failed(say("Task {id}: {says}", ["id": "\(task.number)", "says": says])) }
 
     func failed(_ says: String) { onFailure(self, says) }
 
@@ -83,6 +86,15 @@ final class OpenComputer {
             toast = error.says
         }
     }
+}
+
+extension TaskToStart {
+    static let blank = TaskToStart(
+        project: "", text: "", agent: nil, issue: nil, urgency: .normal, scope: ""
+    )
+
+    /// The person has written nothing.
+    var isBlank: Bool { text.isEmpty && scope.isEmpty && issue == nil }
 }
 
 extension Place {

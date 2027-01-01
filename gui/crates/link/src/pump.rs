@@ -63,12 +63,9 @@ pub(crate) fn send_all(
     let mut in_a_line = false;
     let mut waiting = Vec::new();
     loop {
-        let readable = match wait(from, aside)? {
-            Some(readable) => readable,
-            None => {
-                sealer.send(to, Kind::Ping, &[])?;
-                continue;
-            }
+        let Some(readable) = wait(from, aside)? else {
+            sealer.send(to, Kind::Ping, &[])?;
+            continue;
         };
         if let Some(aside) = aside {
             waiting.extend(aside.take());

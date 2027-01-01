@@ -28,3 +28,6 @@ pub use here::computer_name;
 pub use host::{Device, Host, HostSettings, State};
 pub use key::{PrivateKey, PublicKey};
 pub use rights::Rights;
+
+#[cfg(test)]
+mod tests;

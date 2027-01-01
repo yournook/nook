@@ -66,13 +66,12 @@ impl Store {
             dir: dir.to_owned(),
             _lock: lock,
         };
-        let key = match store.read(KEY_FILE)? {
-            Some(bytes) => PrivateKey::from_bytes(&bytes).map_err(|_| store.is_broken(KEY_FILE))?,
-            None => {
-                let key = PrivateKey::generate()?;
-                store.write(KEY_FILE, key.as_bytes())?;
-                key
-            }
+        let key = if let Some(bytes) = store.read(KEY_FILE)? {
+            PrivateKey::from_bytes(&bytes).map_err(|_| store.is_broken(KEY_FILE))?
+        } else {
+            let key = PrivateKey::generate()?;
+            store.write(KEY_FILE, key.as_bytes())?;
+            key
         };
         let kept = match store.read(DEVICES_FILE)? {
             Some(bytes) => {

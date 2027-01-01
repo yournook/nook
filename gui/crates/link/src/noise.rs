@@ -28,7 +28,7 @@ const LONGEST: usize = 1 + MOST_DATA + TAG;
 /// The handshake, together with the first message after it.
 pub(crate) const HANDSHAKE_LIMIT: Duration = Duration::from_secs(10);
 /// A side that has nothing to send says so this often.
-pub(crate) const PING_EVERY: Duration = Duration::from_secs(5);
+pub(crate) const PING_EVERY: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 5_000 });
 /// A side from which nothing came for this long is gone.
 pub(crate) const SILENCE: Duration = Duration::from_secs(15);
 

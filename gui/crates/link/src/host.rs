@@ -25,7 +25,7 @@ mod serve;
 const FIRST_PORT: u16 = 47600;
 /// How many ports are tried.
 const PORTS: u16 = 100;
-const CODE_IS_VALID: Duration = Duration::from_secs(5 * 60);
+const CODE_IS_VALID: Duration = Duration::from_mins(5);
 /// Connections of which nobody knows yet whose they are.
 pub(crate) const MOST_UNKNOWN: usize = 16;
 /// Each needs several open files, and an app of the Mac has only 256.

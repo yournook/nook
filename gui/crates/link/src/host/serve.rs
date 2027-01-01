@@ -179,7 +179,7 @@ impl Registered {
         let hosts = if self.shared.settings.only_this_computer {
             Vec::new()
         } else {
-            here::hosts()
+            here::hosts_lately()
         };
         let welcome = FromComputer::Opened {
             name: self.shared.settings.name.clone(),

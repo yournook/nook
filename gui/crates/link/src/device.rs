@@ -160,8 +160,14 @@ impl RemoteComputer {
             Missed::Silent => Error::Unreachable { computer },
         })?;
         let mut route = self.route();
-        route.record.hosts = first_of(&route.record.hosts, &reached.host);
+        let before = route.record.clone();
+        route.record.hosts = first_of(&before.hosts, &reached.host);
         route.is_known = true;
+        let now = route.record.clone();
+        drop(route);
+        if now != before {
+            (self.on_change)(&now);
+        }
         Ok(reached)
     }
 

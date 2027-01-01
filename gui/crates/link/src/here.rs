@@ -2,6 +2,8 @@
 
 use std::net::IpAddr;
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// The name that the person gave this computer.
 #[must_use]
@@ -24,6 +26,20 @@ pub(crate) fn hosts() -> Vec<String> {
     let mut hosts: Vec<String> = addresses.map(|it| it.to_string()).collect();
     hosts.extend(system_name("LocalHostName").map(|name| format!("{name}.local")));
     hosts.truncate(crate::code::MOST_HOSTS);
+    hosts
+}
+
+/// As it was at most a minute ago. It takes some milliseconds to find out, and a device opens a
+/// connection for each request.
+pub(crate) fn hosts_lately() -> Vec<String> {
+    static LATELY: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
+    let mut lately = LATELY.lock().unwrap_or_else(PoisonError::into_inner);
+    let is_new = |(at, _): &&(Instant, _)| at.elapsed() < Duration::from_mins(1);
+    if let Some((_, hosts)) = lately.as_ref().filter(is_new) {
+        return hosts.clone();
+    }
+    let hosts = hosts();
+    *lately = Some((Instant::now(), hosts.clone()));
     hosts
 }
 

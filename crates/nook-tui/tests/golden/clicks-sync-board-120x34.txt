@@ -79,7 +79,7 @@ v click: menu Some(0)
   wheel: 
 w click: details of 18; pane List; item None; text from None
   wheel: 
-x click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")) }), leaves: false })
+x click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }), leaves: false })
   wheel: 
 y click: form Some(New); asks for ["Agents"]
   wheel: 

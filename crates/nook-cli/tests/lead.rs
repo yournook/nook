@@ -6,7 +6,9 @@ use std::fs;
 
 use common::project::Project;
 use common::{LONG, fail, is_alive, pid_in_lock};
-use nook_test_support::{TempHome, Terminal, TerminalOptions, fakes, wait_until, write_executable};
+use nook_test_support::{
+    TempHome, Terminal, TerminalOptions, TestRepo, fakes, wait_until, write_executable,
+};
 use rustix::process::{Pid, Signal, kill_process};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
@@ -147,6 +149,70 @@ fn a_person_talks_with_the_lead_in_the_terminal_ui_and_clears_it() {
     screen.wait_for_text(LONG, "The conversation with the lead of app is cleared.");
     screen.send(b"i");
     screen.wait_for_text(LONG, "is new");
+}
+
+#[test]
+fn a_person_talks_with_the_lead_of_a_group_from_anywhere_and_it_works_in_each_project() {
+    let fixture = Project::new();
+    let api = TestRepo::init(fixture.home.path().join("api"));
+    api.set_user()
+        .write("nook.toml", "")
+        .commit("initial commit");
+    fixture.home.register_project("api", api.path());
+    // The agent of a group is in the settings for every project.
+    let settings = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    fs::write(fixture.home.path().join(".nook/nook.toml"), settings).unwrap();
+    fixture.nook(&["group", "add", "My shop", "app", "api"], 0);
+    let anywhere = fixture.home.path();
+    let options = TerminalOptions::default().size(40, 240);
+    let talk = |text: &str| {
+        let command = fixture.command_in(anywhere, &["lead", "--group", "my shop"]);
+        let terminal = Terminal::spawn(command, &options);
+        terminal.wait_for_text(LONG, text);
+        terminal
+    };
+    let terminal = talk("is new");
+    asks(&terminal, "run cat CLAUDE.md");
+    let lists = format!(
+        "- `api`: `{}`",
+        fs::canonicalize(api.path()).unwrap().display()
+    );
+    assert!(
+        terminal.screen_text().contains(&lists),
+        "{}",
+        terminal.screen_text()
+    );
+    let makes = format!(
+        "run cd '{}' && '{NOOK}' run 'Fix it'",
+        fixture.repo.path().display()
+    );
+    asks(&terminal, &makes);
+    fixture.wait_for_state(1, "needs_review");
+    let screen = leaves(terminal);
+    assert!(
+        screen.contains("left the lead of My shop, which goes on"),
+        "{screen}"
+    );
+
+    // The group changes during the first talk, and stays so during the second one.
+    let terminal = talk("answer to");
+    fixture.nook(&["group", "add", "site", "api"], 0);
+    for terminal in [terminal, talk("answer to")] {
+        let screen = leaves(terminal);
+        let says =
+            "it was started with api, app; that the group has changed counts from its next start";
+        assert!(screen.contains(says), "{screen}");
+        assert!(
+            screen.contains("`nook lead --group='My shop'` comes back to it"),
+            "{screen}"
+        );
+    }
+    let clear = ["lead", "clear", "--group", "My shop"];
+    let cleared = fixture.nook_in(anywhere, &clear, 0);
+    let says = "ended the conversation with the lead of My shop; the next one is new\n";
+    assert_eq!(String::from_utf8_lossy(&cleared.stdout), says);
+    let refused = fixture.refused(&["lead", "clear", "--group", "shop"]);
+    assert!(refused.contains("there is no group \"shop\""), "{refused}");
 }
 
 #[test]

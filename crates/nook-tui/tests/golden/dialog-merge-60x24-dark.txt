@@ -13,7 +13,7 @@
  ┃│ nook then closes task 12. It removes the worktree    │┃
  ┃│ and deletes the branch here. The logs are kept.      │┃
  ┃│                                                      │┃
- ┃│ How      squash   merge commit   rebase              │┃
+ ┃│ How     Squash                                       │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
  ┃│  enter Merge   esc Cancel   ← → Another way          │┃
@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space More   enter Open   m Merge   i Talk…   n New
 --- looks
-obbbopdpccccpoooooooooooooooooooqaqaaaaqaaaqokokkokokkkkkkko
-.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.eeee.ee.e.ee.gvyvgvwvgg.
-.g.g.ggggg.n.g.ggggg.n.e.eee.n.g.gg...........e.eeeeee.ee.g.
-.giitjjjjjtjjjjtjjjjjjjtjjjjtiiiiiiiiiiiiiiiiiiiiiiiivwviig.
-.gituuutuuutuuutuuuuuutuutuuutuuuuuutttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gitutuuuuutuuuuuutuutuuuuuuuttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-pgitxxxtttttrllllllrtvvvvvvvvvvvvvvtvvvvvvvvtttttttttttttigp
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gittttttttttttttttttttttttttttttttttttttttttttttttttttttig.
-.gitsmmmmmsmmmmmstvyyyvvvvvvvvttftftffffffftfffttttttttttig.
+nbbbnodocccconnnnnnnnnnnnnnnnnnnpapaaaapaaapnknkknknkkkkkkkn
+.gg.h..hhhhhh.hhhhhhhh.hhhhh.hhh.gg.eeee.ee.e.ee.gtwtgtutgg.
+.g.g.ggggg.m.g.ggggg.m.e.eee.m.g.gg...........e.eeeeee.ee.g.
+.giirjjjjjrjjjjrjjjjjjjrjjjjriiiiiiiiiiiiiiiiiiiiiiiitutiig.
+.girsssrsssrsssrssssssrssrsssrssssssrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girsrsssssrssssssrssrsssssssrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+ogirvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrigo
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrig.
+.girqlllllqlllllqrtwwwttttttttrrfrfrfffffffrfffrrrrrrrrrrig.
 .giiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiig.
 .g........................................................g.
-.gtvyyyyyvvvvvvtvyvvvvvvvtvyyyvvvvvvtvyvvvvvvvtvyvvvvvvtttg.
+.grtwwwwwttttttrtwtttttttrtwwwttttttrtwtttttttrtwttttttrrrg.
 .gggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
-opdddddpccccpopdddddpccccpopdpcccccpopdpcccccpopdpcccpoooooo
+nodddddocccconodddddocccconodoccccconodoccccconodoccconnnnnn
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
@@ -59,17 +59,15 @@ h green bold
 i green on panel
 j green on panel bold
 k hover on #1c1c2b
-l ink on blue bold
-m ink on green bold
-n line
-o on #1c1c2b
-p on #252536
-q on #6b635b
-r on blue
-s on green
-t on panel
-u on panel bold
-v on surface
-w on surface bold
-x yellow on panel bold
-y yellow on surface bold
+l ink on green bold
+m line
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on green
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v yellow on panel bold
+w yellow on surface bold

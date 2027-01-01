@@ -2,18 +2,19 @@ use std::time::{Duration, SystemTime};
 
 use nook_protocol::cause::{self, ActionKind};
 use nook_protocol::changes::{Change, ChangesSoFar};
-use nook_protocol::protocol::{Request, Response};
+use nook_protocol::protocol::{Request, Response, Snapshot};
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::terminal::TerminalSize;
 use nook_protocol::transition::{Trigger, transitions};
 
 use super::{AGAIN_AFTER, Answered, Phase, SessionOutput, control};
 use crate::action::Action;
-use crate::app::{App, Bottom, Link};
+use crate::app::{self, App, Bottom, Link};
 use crate::asker::Ask;
 use crate::asker::{Then, Want};
 use crate::fixtures::*;
 use crate::form::Purpose;
+use crate::input::Top;
 use crate::keys::Press;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
@@ -531,6 +532,7 @@ fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
 #[test]
 fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     let mut app = talk("bye");
+    press(&mut app, control('g'));
     tell(&mut app, What::Message(Response::SessionEnded));
     let shown = status(&mut app, now());
     assert!(shown.contains("⠋ The session ends"), "{shown}");
@@ -665,6 +667,60 @@ fn a_lost_agent_is_attached_again_and_no_key_becomes_one_of_the_ui() {
     app.to_session.clear();
     press(&mut app, KeyCode::Char('q'));
     assert_eq!(typed(&mut app), b"q");
+}
+
+#[test]
+fn what_is_typed_on_after_the_conversation_is_gone_does_nothing() {
+    let without_the_task = |app: &mut App| {
+        let mut tasks: Vec<_> = app.spaces.shown().live.tasks().cloned().collect();
+        tasks.retain(|task| task.id != id(5));
+        let snapshot = Snapshot { seq: 9, tasks };
+        from_daemon(app, app::Update::Message(Response::Snapshot(snapshot)));
+    };
+    let ended = |app: &mut App| tell(app, What::Message(Response::SessionEnded));
+    let ends_while_lost = |app: &mut App| {
+        tell(app, What::Lost("gone".to_owned()));
+        let passed = task(5, TaskState::NeedsReview, "all gates passed", 1);
+        put(app, passed);
+        app.settle_talk();
+    };
+    let gone = "The agent is gone, so it did not get this.";
+    let closed = "The conversation is closed, so the agent did not get this.";
+    for (ends, says) in [
+        (&without_the_task as &dyn Fn(&mut App), closed),
+        (&ended, gone),
+        (&ends_while_lost, gone),
+    ] {
+        let mut app = talk("ready");
+        put(
+            &mut app,
+            task(7, TaskState::NeedsReview, "all gates passed", 1),
+        );
+        assert_eq!(app.top(), Top::Talk);
+        ends(&mut app);
+        app.asks.clear();
+        // All of the letters take longer than the pause.
+        for letter in "a fix, and D\n".chars() {
+            app.clock += Duration::from_millis(600);
+            type_keys(&mut app, &letter.to_string());
+            assert_eq!(app.bottom, Bottom::Wrong(says.to_owned()));
+        }
+        app.event(Event::Paste("a".to_owned()));
+        assert!(app.form.is_none() && app.asks.is_empty());
+        app.clock += Duration::from_secs(1);
+        press(&mut app, KeyCode::Char('?'));
+        assert!(
+            app.help.is_some(),
+            "after a pause, the keys are those of the UI"
+        );
+    }
+
+    // Who does not type means the UI at once.
+    let mut app = talk("ready");
+    press(&mut app, control('g'));
+    ended(&mut app);
+    press(&mut app, KeyCode::Char('?'));
+    assert!(app.help.is_some());
 }
 
 /// Returns the size of the area where the agent is drawn, and what was sent to the session.
@@ -878,7 +934,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
             Ok(()),
         ));
     };
-    let said = "The agent of task 6 waits for you. On the board, i t opens the conversation.";
+    let said = "The agent of task 6 waits for you. Choose it to open the conversation.";
     let said = Bottom::Message(said.to_owned());
 
     let mut app = board();
@@ -908,7 +964,10 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     assert!(app.lead.is_some());
     accept(&mut app);
     assert!(app.talk.is_none());
-    assert_eq!(app.bottom, said);
+    // It is still the chosen one.
+    let waits = "The agent of task 6 waits for you. On the board, i t opens the conversation.";
+    assert_eq!(app.bottom, Bottom::Message(waits.to_owned()));
+    app.spaces.shown_mut().select(id(5));
     app.open_followed(id(5));
     assert!(app.talk.is_none());
     let waits = "The agent of task 5 waits for you. On the board, i t opens the conversation.";

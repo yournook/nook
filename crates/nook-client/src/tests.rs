@@ -259,3 +259,12 @@ fn a_daemon_that_answers_the_first_hello_with_something_else_gets_no_second() {
     assert_eq!(error, "the daemon answered the handshake with Pong");
     assert_eq!(asked, [FIRST]);
 }
+
+#[test]
+fn a_daemon_that_does_not_answer_the_first_hello_in_time_is_not_stopping() {
+    let (client, _daemon) = UnixStream::pair().expect("a pair of sockets should open");
+
+    let error = attempt_over(client, Duration::from_millis(1)).unwrap_err();
+
+    assert_eq!(error.to_string(), "the handshake with the daemon failed");
+}

@@ -15,6 +15,13 @@ pub const NO_GROUP: &str = "no group";
 #[serde(transparent)]
 pub struct GroupId(ProjectName);
 
+impl GroupId {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
 impl From<ProjectName> for GroupId {
     fn from(name: ProjectName) -> Self {
         Self(name)

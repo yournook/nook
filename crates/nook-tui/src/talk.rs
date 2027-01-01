@@ -15,7 +15,6 @@ use nook_protocol::terminal::TerminalSize;
 use nook_protocol::turn::Turn;
 
 use crate::action::Action;
-use crate::app::choice::waits_for_you;
 use crate::app::{App, Bottom, Layout, Link};
 use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
@@ -460,8 +459,8 @@ impl App {
                 let warns = (!but.is_empty())
                     .then(|| Bottom::Message(format!("Task {id} talks with you.{but}")));
                 if is_elsewhere {
-                    let keys = self.settings.keys();
-                    let says = warns.unwrap_or_else(|| Bottom::Message(waits_for_you(id, keys)));
+                    let says =
+                        warns.unwrap_or_else(|| Bottom::Message(self.waits_for_you(project, id)));
                     self.tell_about(project, says);
                 } else {
                     self.bottom = warns.unwrap_or(Bottom::Keys);
@@ -672,6 +671,10 @@ impl App {
     }
 
     pub(crate) fn session(&mut self, update: Update) {
+        self.with_the_keys_kept(|app| app.hear_session(update));
+    }
+
+    fn hear_session(&mut self, update: Update) {
         if self.lead.is_some() {
             return self.lead_session(update);
         }
@@ -722,6 +725,10 @@ impl App {
 
     /// Tries a lost way to the agent again only once the board has its daemon back.
     pub(crate) fn settle_talk(&mut self) {
+        self.with_the_keys_kept(Self::settle_what_is_open);
+    }
+
+    fn settle_what_is_open(&mut self) {
         if self.lead.is_some() {
             return self.settle_lead();
         }

@@ -1,25 +1,35 @@
 use std::sync::Arc;
 
+use nook_protocol::lead::LeadOf;
+
 use super::Scheduler;
 use crate::Error;
-use crate::repository::project::group::GroupName;
+use crate::repository::project::group::{GroupName, MayGo, ProjectGroup};
 use crate::repository::project::{self, ProjectName, Registry};
 use crate::run::lead::Seat;
 use crate::system::error::describe;
 
 impl Scheduler {
     /// Refused while one of its tasks is waiting, queued, active, or being pushed, or its lead
-    /// works. The conversation with a lead that waits for the person ends. Returns the name of the
+    /// works, or the lead of its group if that is gone too. The conversation with a lead that waits for
+    /// the person ends. Returns the name of the
     /// group if that is gone too.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
-        let seat = self.seat_of(&project).await?;
+        let of = LeadOf::Project(project.clone());
+        let seat = self.seat_of(&of).await?;
         self.lead_goes_on(async move |this| {
             let _alone = seat.alone().await;
             let (name, of_seat) = (project.clone(), Arc::clone(&seat));
-            let group = this.blocking(move |this| this.remove_project_now(&name, &of_seat));
-            let group = group.await?;
+            let gone = this.blocking(move |this| {
+                let mut held = Vec::new();
+                let may_go = &mut |group: &ProjectGroup| this.hold_lead(group, &mut held);
+                let group = this.remove_project_now(&name, &of_seat, may_go)?;
+                Ok::<_, Error>((group, held))
+            });
+            let (group, held) = gone.await?;
+            this.end_held(held).await;
             // A lead that cannot be stopped keeps nothing of the project.
-            if let Err(error) = this.end_lead(&project, &seat).await {
+            if let Err(error) = this.end_lead(&of, &seat).await {
                 let error = describe(&error);
                 tracing::warn!(%project, error, "something of a lead is left");
             }
@@ -32,6 +42,7 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         seat: &Seat,
+        may_go: MayGo<'_>,
     ) -> Result<Option<GroupName>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
@@ -76,7 +87,7 @@ impl Scheduler {
                  `nook lead clear`",
             ));
         }
-        let (_, group) = project::unregister(&self.0.nook, project)?;
+        let (_, group) = project::unregister(&self.0.nook, project, may_go)?;
         self.projects_changed();
         Ok(group)
     }

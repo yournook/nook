@@ -55,7 +55,7 @@ fn what_an_agent_started_is_refused_and_everything_else_is_not() {
     }
 }
 
-/// docs/security-model.md#the-lead-of-a-project
+/// docs/security-model.md#the-lead-of-a-project-or-a-group
 #[test]
 fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
     let decides = Allowed::WithYes("nook task merge 7 --pr 9".to_owned());

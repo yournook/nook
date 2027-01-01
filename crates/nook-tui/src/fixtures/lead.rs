@@ -6,6 +6,7 @@ use crate::app::App;
 use crate::asker::{Answer, Got, Then, Want};
 use crate::lead_talk::{Asked, LeadTalk};
 use crate::parts::control;
+use crate::project_group::Entry;
 use crate::session::{Command, Update as SessionUpdate, What};
 use crate::theme::Scheme;
 
@@ -68,16 +69,17 @@ pub(crate) fn attached(app: &mut App) -> Option<TerminalSize> {
 }
 
 /// The keys go to the conversation.
-pub(crate) fn talk_to_lead(
-    app: &mut App,
-    of: crate::machine::ProjectKey,
-    size: (u16, u16),
-    output: &str,
-) {
+pub(crate) fn talk_to_lead(app: &mut App, of: impl Into<Entry>, size: (u16, u16), output: &str) {
     app.asks.clear();
     app.clock = now();
     app.open_lead(of);
-    answer_lead(app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     render(app, size.0, size.1);
     let given = attached(app).expect("nobody attached");
     tell_lead(app, What::Message(Response::SessionResized(given)));

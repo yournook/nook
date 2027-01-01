@@ -9,7 +9,7 @@
           │ The columns            │ ● ○         A reason not seen yet, a seen one.                          │
           │ The projects           │ a Approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
           │ Groups of projects     │             merged.                                                     │eature… │
-          │ The line on a card     │ r Reject    Says what is wrong. The task stays.                         │        │
+          │ The line of a task     │ r Reject    Says what is wrong. The task stays.                         │        │
           │ Gates                  │ f Fix       The agent fixes what is wrong.                              │·PR ────╯
           │ Approve, reject, drop  │ t Resume    The agent goes on and remembers.                            │
           │ Talking to the agent   │ T Retry     It starts over, on the same files.                          │

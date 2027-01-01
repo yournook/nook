@@ -59,20 +59,20 @@ After the first key, the last row names what can follow it, even with [`hints = 
 
 - **Any other key cancels this and does nothing else,** such as `esc` or a number. A click elsewhere and pasted text do the same.
 - **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
-- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task` and `talk_to_project` stay with those that the row names, even if you choose another task.
+- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, even if you choose another task.
 - **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys don't.
 - **In the same window, a key can't be both an action and the beginning of two keys.** The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
 
 ## Who to talk to
 
-On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task` and `talk_to_project` are `i t` and `i p`, and they follow the key of `talk`: with `talk = "w"`, they are `w t` and `w p`. Each can have another key, after `talk` or without it:
+On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task`, `talk_to_project`, and `talk_to_group` are `i t`, `i p`, and `i g`, and they follow the key of `talk`: with `talk = "w"`, they are `w t`, `w p`, and `w g`. Each can have another key, after `talk` or without it:
 
 ```toml
 [keys.board]
 talk_to_project = "L" # the lead of the project at once
 ```
 
-Other actions that only the board has can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the two have no key either until each gets a line, and you choose them in the list after `space`.
+Other actions that only the board has can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the three have no key either until each gets a line, and you choose them in the list after `space`.
 
 ## How a key is written
 
@@ -125,8 +125,8 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `right` | `l`, `right` | to the right | board, details, projects |
 | `first` | `g`, `home` | to the first, or to the start | all |
 | `last` | `G`, `end` | to the last, or to the end | all |
-| `half_down` | `ctrl+d` | 3 cards or half of the height down | board, details, closed, talk, lead |
-| `half_up` | `ctrl+u` | 3 cards or half of the height up | board, details, closed, talk, lead |
+| `half_down` | `ctrl+d` | 3 tasks or half of the height down | board, details, closed, talk, lead |
+| `half_up` | `ctrl+u` | 3 tasks or half of the height up | board, details, closed, talk, lead |
 | `next_needing` | `tab` | the next task that needs you | board, details |
 | `previous_needing` | `shift+tab` | the one before | board, details |
 | `projects` | `ctrl+p` | go to the list of projects, or back | board, projects |
@@ -137,7 +137,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `usage` | `u` | the usage of your plan | board, projects |
 | `waiting_issues` | `A` | the issues that wait for you | board |
 | `read_issues` | `S` | read the issues now | board |
-| `find` | `/` | find | board, details, closed |
+| `find` | `/`, `ctrl+f` | find | board, details, closed |
 | `next_match` | `n` | the next match, during a search | board, details, closed |
 | `previous_match` | `N` | the previous match, during a search | board, details, closed |
 | `new` | `n` | a new task | board, details, closed, talk |
@@ -145,6 +145,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `talk` | `i` | talk to an agent or a lead | all |
 | `talk_to_task` | `i t` | talk to the agent of the task | board |
 | `talk_to_project` | `i p` | talk to the lead of the project | board |
+| `talk_to_group` | `i g` | talk to the lead of the group | board |
 | `asked` | `o` | what the task was asked | board, details, closed, talk |
 | `page` | `O` | open the pull request or the issue on GitHub | board, details, closed, talk |
 | `issue_from_note` | `I` | open an issue from the note | board, details, closed, talk |

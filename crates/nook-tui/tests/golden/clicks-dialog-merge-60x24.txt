@@ -13,10 +13,10 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-aa...................bbbbbbbbbbbbbb.cccccccc..............aa
+aa..........bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
 aa........................................................aa
 aa........................................................aa
-aa..ddddddddddddd.eeeeeeeeeeee............................aa
+aa..ccccccccccccc.dddddddddddd............................aa
 aa........................................................aa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -25,11 +25,9 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How merge commit │┃]
-  wheel: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How squash  merge commit │┃]
-c click: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How rebase │┃]
-  wheel: row 15 ┃│ How      squash   merge commit   rebase              │┃ [┃│How squash  rebase │┃]
-d click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
+b click: row 15 ┃│ How      Squash   Merge commit   Rebase              │┃ [┃│How Squash │┃]
   wheel: 
-e click: form None; selects Some(Text)
+c click: asks for ["Do"]; row 18 ┃│ Merging…                                             │┃ [┃│Merging…│┃]
+  wheel: 
+d click: form None; selects Some(Text)
   wheel: row 18 ┃│  enter Merge   esc Cancel   ← → Another way          │┃ [┃│ enter Merge escCancel│┃]

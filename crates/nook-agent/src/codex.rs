@@ -8,7 +8,8 @@ mod sandbox;
 mod usage;
 
 use crate::{
-    Adapter, Arg, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery,
+    Adapter, Arg, Hook, LeadContext, LeadStart, Login, ReachedLimit, Resume, Sandbox, Start,
+    StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -98,6 +99,19 @@ impl Adapter for Codex {
 
     fn hook(&self) -> Option<Hook> {
         Some(hook::HOOK)
+    }
+
+    /// It can read everywhere, but its sandbox lets it write only in the directories that it knows.
+    fn lead(&self, context: &LeadContext<'_>) -> Result<LeadStart, String> {
+        let also = context.also.iter();
+        let mut args: Vec<_> = also
+            .flat_map(|dir| ["--add-dir", dir].map(|arg| Arg::Nook(arg.to_owned())))
+            .collect();
+        args.extend(context.args.iter().cloned().map(Arg::User));
+        Ok(LeadStart {
+            args,
+            ..LeadStart::default()
+        })
     }
 
     fn has_sandbox(&self) -> bool {

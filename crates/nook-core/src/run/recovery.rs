@@ -132,7 +132,12 @@ async fn recover_with(
     }
     let mut leads = lead::find(nook, &registry, boot);
     let found = orphans.iter_mut().flat_map(|found| &mut found.groups);
-    stop(found.chain(&mut leads).collect()).await;
+    let programs = leads.iter_mut().filter_map(|lead| lead.program.as_mut());
+    stop(found.chain(programs).collect()).await;
+    lead::forget_of_gone(nook, &registry, &leads);
+    for program in leads.into_iter().filter_map(|lead| lead.program) {
+        unsaid.add_if_unmistakable(program, is_open);
+    }
     for project in registry.projects() {
         // Not while nobody can tell where its directory is.
         if has_database(nook, &project.name).is_ok() {

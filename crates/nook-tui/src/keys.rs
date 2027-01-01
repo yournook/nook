@@ -329,7 +329,7 @@ impl App {
             KeyAction::Talk if self.top() == Top::Board => self.ask_who_to_talk_to(),
             KeyAction::Talk | KeyAction::Fix if self.talk_takes(action) => {}
             KeyAction::Talk => self.talk_to_current(),
-            KeyAction::TalkToTask | KeyAction::TalkToProject => {
+            KeyAction::TalkToTask | KeyAction::TalkToProject | KeyAction::TalkToGroup => {
                 self.talk_to(self.who_is_there(), action);
             }
             KeyAction::Asked => self.show_asked(),

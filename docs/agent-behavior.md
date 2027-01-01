@@ -733,6 +733,43 @@ How to try it: run `nook lead` in a project with a task that needs review, with 
 with `--permission-mode bypassPermissions` in `interactive_args`, and with `dontAsk`, where the daemon has to
 refuse a `nook task approve` in a script.
 
+### 1.13 The lead of a group
+
+A lead of a group is the same `claude`, in a directory of its own, without `--append-system-prompt`, and with
+`--add-dir <clone>...` in front.
+
+**tried** with 2.1.358 on 2027-01-01, with `-p`, a separate `CLAUDE_CONFIG_DIR`, an invented API key, and a
+server on this Mac that kept each request:
+
+- Loaded from a directory given with `--add-dir`: skills, commands, and subagents.
+- Not loaded: `CLAUDE.md`, `CLAUDE.local.md`, `.claude/rules`, hooks, and `.mcp.json`. With
+  `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1`, `CLAUDE.md`, `CLAUDE.local.md`, and the rules are.
+- `--add-dir` takes every value up to the next option, and can be given again.
+- **A conversation that goes on keeps its first system prompt.** `--resume <ID> --append-system-prompt <new>`
+  sent the text of the first start. With `--system-prompt-snapshot off`, it sent the new one.
+- A `CLAUDE.md` or `AGENTS.md` in the directory of the start that has changed is sent again in a
+  conversation that goes on, after the old one.
+- In a terminal, `claude` asks whether the directory of the start is trusted, and then the same for each
+  added directory that is not. The screen says that the answer for an added one "holds this session".
+  If all are trusted in `.claude.json`, it asks nothing.
+
+**docs** (code.claude.com/docs/en/permissions and /memory, read on 2027-01-01):
+
+- Of the `settings.json` of an added directory, only `enabledPlugins` and `extraKnownMarketplaces` count.
+- `AGENTS.md` is read since 2.1.277, and only if there is no `CLAUDE.md` in the directory or above it. So nook
+  writes both.
+
+**Codex, docs** (learn.chatgpt.com, read on 2027-01-01): `--add-dir` gives "additional directories write access
+alongside the main workspace", once for each. Outside of a Git repository, only the `AGENTS.md` in the current
+directory is read. **not found:** whether the one of an added directory is.
+
+**OpenCode, docs** (opencode.ai/docs, read on 2027-01-01): `external_directory` is allowed by default, and
+`AGENTS.md` comes before `CLAUDE.md` in the same directory.
+
+**Not tried:** a conversation with a login. How to try it: put two projects into a group and run `nook lead
+--group <name>`. Ask something about both, and then for a task in one of them. Ask it to approve that task:
+Claude Code has to ask, also after `cd <clone> &&`.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run

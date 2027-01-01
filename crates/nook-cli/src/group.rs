@@ -32,9 +32,11 @@ pub enum GroupCommand {
         /// The new name.
         name: GroupName,
     },
-    /// Remove a group and nothing else.
+    /// Remove a group, but not its projects.
     ///
     /// Its projects, their tasks, and their worktrees stay. The projects are in no group then.
+    /// The conversation with the lead of the group ends. While that lead is working, the group
+    /// cannot be removed.
     Remove {
         /// The name of the group.
         group: String,
@@ -124,7 +126,7 @@ fn names(connection: &mut Connection, group: &ProjectGroup) -> anyhow::Result<St
     Ok(labels(&list.projects, &group.projects))
 }
 
-fn labels(all: &[ListedProject], of: &[ProjectName]) -> String {
+pub fn labels(all: &[ListedProject], of: &[ProjectName]) -> String {
     let listed = all.iter().filter(|it| of.contains(&it.project.name));
     let labels: Vec<_> = listed.map(|it| one_line(&it.label)).collect();
     labels.join(", ")

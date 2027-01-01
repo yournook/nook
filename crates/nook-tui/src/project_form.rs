@@ -116,6 +116,8 @@ pub(crate) struct ProjectForm {
     /// Where its repository is, as it is shown. For a group, the names of its projects.
     pub(crate) folder: String,
     pub(crate) group: Option<GroupRow>,
+    /// The group that has no other project than this one.
+    last_of: Option<GroupName>,
     pub(crate) stop: String,
     pub(crate) field: Field,
     first: String,
@@ -138,6 +140,7 @@ impl ProjectForm {
             label: String::new(),
             folder: String::new(),
             group: None,
+            last_of: None,
             stop: String::new(),
             field,
             first,
@@ -162,13 +165,40 @@ impl ProjectForm {
             group = Some(GroupRow::new(spaces, &space.project));
         }
         let stop = space.live.stop().map(stop_sentence);
-        Self {
+        let mut form = Self {
             label: space.label.clone(),
             folder: shown_path(&space.folder, home),
             group,
             stop: stop.unwrap_or_default(),
             ..Self::new(number, change, field)
+        };
+        form.take_groups(spaces);
+        form
+    }
+
+    pub(crate) fn take_groups(&mut self, spaces: &Spaces) {
+        let (Change::Rename(project)
+        | Change::Remove(project)
+        | Change::Stop(project)
+        | Change::Start(project)) = &self.change
+        else {
+            return;
+        };
+        let last_of = { spaces.group_of(project) }.filter(|group| group.members.len() == 1);
+        self.last_of = last_of.map(|group| group.name.clone());
+        if let Some(group) = &mut self.group {
+            group.take_groups(spaces, project);
         }
+    }
+
+    /// The group that is gone after this, because it loses its last project.
+    pub(crate) fn ends_group(&self) -> Option<&GroupName> {
+        let leaves = match self.change {
+            Change::Remove(_) => true,
+            Change::Rename(_) => { self.group.as_ref() }.is_some_and(|it| it.change().is_some()),
+            _ => false,
+        };
+        self.last_of.as_ref().filter(|_| leaves)
     }
 
     fn about_group(
@@ -696,7 +726,7 @@ impl App {
     }
 }
 
-fn quoted(group: &GroupName) -> String {
+pub(crate) fn quoted(group: &GroupName) -> String {
     format!("“{}”", fit(group.as_str(), SAID_NAME))
 }
 

@@ -10,7 +10,7 @@ use crate::machine::ProjectKey;
 use crate::project_group::Entry;
 use crate::reader::Reading;
 use crate::text::fold;
-use crate::ui_settings::{KeyAction, Keys, Window};
+use crate::ui_settings::{KeyAction, Screen, Window};
 
 impl App {
     pub(crate) fn open_details(&mut self) {
@@ -81,11 +81,37 @@ impl App {
     pub(crate) fn open_followed(&mut self, id: TaskId) {
         if self.list_has_keys() || self.lead.is_some() {
             // The conversation opens neither over the list of projects nor over one with a lead.
-            let says = waits_for_you(id, self.settings.keys());
+            let project = self.spaces.shown().project.clone();
+            let says = self.waits_for_you(&project, id);
             self.tell(Bottom::Message(says));
         } else {
             self.open_talk(id);
         }
+    }
+
+    /// Whether `task` is the chosen one, and stays so until something is said about it now.
+    fn is_chosen(&self, project: &ProjectKey, task: TaskId) -> bool {
+        let is_shown = self.spaces.shown().project == *project;
+        is_shown && self.current() == Some(task) && !self.is_covered() && !self.bottom.asks()
+    }
+
+    /// Whether the keys for a task act on `task` now, so that a message can name one.
+    pub(crate) fn keys_are_for(&self, project: &ProjectKey, task: TaskId) -> bool {
+        let of_a_task = match self.in_front() {
+            Screen::Board | Screen::Details | Screen::Closed | Screen::Ended => true,
+            Screen::Talk | Screen::Lead | Screen::Projects => false,
+        };
+        of_a_task && self.is_chosen(project, task)
+    }
+
+    pub(crate) fn waits_for_you(&self, project: &ProjectKey, task: TaskId) -> String {
+        let then = if self.is_chosen(project, task) {
+            let opens = name(self.settings.keys(), KeyAction::TalkToTask);
+            format!("On the board, {opens} opens the conversation.")
+        } else {
+            "Choose it to open the conversation.".to_owned()
+        };
+        format!("The agent of task {task} waits for you. {then}")
     }
 
     pub(crate) fn show(&mut self, project: &ProjectKey) {
@@ -213,9 +239,4 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
     let from = from.and_then(|from| all.iter().position(|it| *it == from));
     all.rotate_left(from.map_or(0, |at| at + 1));
     all
-}
-
-pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
-    let opens = name(keys, KeyAction::TalkToTask);
-    format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")
 }

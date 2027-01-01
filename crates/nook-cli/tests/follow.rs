@@ -65,7 +65,8 @@ impl GitHubProject {
         let told = self.path("told");
         let told = wait_until(LONG, || fs::read_to_string(&told));
         terminal.wait_for_text(LONG, "ready");
-        terminal.send(format!("{line}\r").as_bytes());
+        // With ctrl+g, the keys that follow are not taken for more text to the agent, which ends.
+        terminal.send(format!("{line}\r\x07").as_bytes());
         terminal.wait_for_text(LONG, "PR #1 lacks the last commit");
         assert_eq!(self.task(1).state, TaskState::Passed);
         told
@@ -184,6 +185,9 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     assert_eq!(parent, first);
     assert_eq!(fixture.github.pull_requests().len(), 1);
 
+    // The push went back to the board, which the merge takes the card from.
+    terminal.send(b"\r");
+    terminal.wait_for_text(LONG, "Changes requested by mika");
     fixture.github.merge(1, Merge::Squash);
     terminal.wait_for_text(LONG, "✓ Merged  PR #1");
     assert_eq!(fixture.task(1).state, TaskState::Merged);

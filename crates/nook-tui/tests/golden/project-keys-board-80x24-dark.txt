@@ -7,9 +7,9 @@
 │  o         What was asked            tab       Next that needs you       │25m
 │  O         Issue #52 on GitHub       shift+tab The one before            │ 1h
 │ Move                                 n         New task                  │
-│  j k       Card                      /         Find a task               │ 0s
-│  gg G      First, last card          :         Type a command            │21m
-│  ctrl+d/u  3 cards down, up          ?         What it all means         │ 8m
+│  j k       Task                      / ctrl+f  Find a task               │ 0s
+│  gg G      First, last task          :         Type a command            │21m
+│  ctrl+d/u  3 tasks down, up          ?         What it all means         │ 8m
 │  0-9       A task by its number      v         Closed tasks              │ 1m
 │                                      ctrl+p    Projects                  │
 │                                      h         Projects too              │ 1m
@@ -32,7 +32,7 @@ mgipppppiiiiijjjjiiiiiiiiiiiiiiiiiiiiggngggggggggggggggggggggggggggggggggggm.bb.
 mggngggggggggggggggggggggggggggggggggggnnngggggggggggggggggggggggggggggggggmbbb.
 mggngggggggggggggggggggggggggggggggggggnnnnnnnnngggggggggggggggggggggggggggm.bb.
 mgaaaagggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
-mggngngggggggccccggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggngngggggggccccggggggggggggggggggggggngnnnnnnggggggggggggggggggggggggggggm.bb.
 mggnngnggggggccccccgccccgccccggggggggggngggggggggggggggggggggggggggggggggggmbbb.
 mggnnnnnnnnggcgcccccgcccccgccggggggggggngggggggggggggggggggggggggggggggggggm.bb.
 mggnnngggggggcgccccgccgcccgccccccggggggngggggggggggggggggggggggggggggggggggm.bb.

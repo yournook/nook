@@ -5,6 +5,7 @@ use std::time::SystemTime;
 
 use nook_client::places::{self, DIGITS_GO_ON, Place};
 use nook_protocol::board::{Board, Group};
+use nook_protocol::lead::LeadOf;
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_protocol::task::{Task, TaskId};
@@ -13,7 +14,6 @@ use crate::app::{App, Bottom};
 use crate::keys::fill;
 use crate::last::Last;
 use crate::machine::{MachineGroup, MachineId, ProjectKey};
-use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
 
 #[derive(Debug)]
@@ -34,6 +34,34 @@ pub(crate) struct Digits {
 pub(crate) enum Entry {
     Project(ProjectKey),
     Group(MachineGroup),
+}
+
+impl From<ProjectKey> for Entry {
+    fn from(project: ProjectKey) -> Self {
+        Self::Project(project)
+    }
+}
+
+impl From<MachineGroup> for Entry {
+    fn from(group: MachineGroup) -> Self {
+        Self::Group(group)
+    }
+}
+
+impl Entry {
+    pub(crate) fn machine(&self) -> MachineId {
+        match self {
+            Self::Project(project) => project.machine,
+            Self::Group(group) => group.machine,
+        }
+    }
+
+    pub(crate) fn lead(&self) -> LeadOf {
+        match self {
+            Self::Project(project) => LeadOf::Project(project.name.clone()),
+            Self::Group(group) => LeadOf::Group(group.id.clone()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -484,10 +512,8 @@ impl App {
             }
         }
         self.sync();
-        if let Some(form) = &mut self.project_form
-            && let (Change::Rename(project), Some(group)) = (&form.change, &mut form.group)
-        {
-            group.take_groups(&self.spaces, project);
+        if let Some(form) = &mut self.project_form {
+            form.take_groups(&self.spaces);
         }
         // What was shown before is gone, so going back goes to what is shown now.
         let before = self.choosing.as_ref();
@@ -499,6 +525,10 @@ impl App {
     }
 
     pub(crate) fn projects_told(&mut self, machine: MachineId, list: &ProjectList) {
+        self.with_the_keys_kept(|app| app.take_projects(machine, list));
+    }
+
+    fn take_projects(&mut self, machine: MachineId, list: &ProjectList) {
         let (project, label) = {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())

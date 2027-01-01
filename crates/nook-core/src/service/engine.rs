@@ -113,8 +113,8 @@ impl Engine {
                 task,
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
-            Request::AttachLead { project, size } => {
-                return Ok(Reply::Session(s.attach_lead(project, size).await?));
+            Request::AttachLead { of, size } => {
+                return Ok(Reply::Session(s.attach_lead(of, size).await?));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -383,12 +383,11 @@ impl Engine {
                 s.start_project(project).await?;
                 Response::ProjectStop { stop: None }
             }
-            Request::StartLead { project } => {
-                s.start_lead(project).await?;
-                Response::LeadStarted
-            }
-            Request::ClearLead { project } => Response::LeadCleared {
-                was_there: s.clear_lead(project).await?,
+            Request::StartLead { of } => Response::LeadStarted {
+                projects: s.start_lead(of).await?,
+            },
+            Request::ClearLead { of } => Response::LeadCleared {
+                was_there: s.clear_lead(of).await?,
             },
             Request::HearAgent { secret, message } => {
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));

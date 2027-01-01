@@ -162,9 +162,7 @@ impl App {
                 acts(keys, KeyAction::Open, "Go to the board"),
                 does("esc", KeyCode::Esc, "Back to the project from before"),
             ]);
-            if self.spaces.shown_group().is_none() {
-                entries.push(acts(keys, KeyAction::Talk, "Talk to its lead"));
-            }
+            entries.push(acts(keys, KeyAction::Talk, "Talk to its lead"));
             if self.is_docked() {
                 entries.push(acts(keys, KeyAction::SwitchList, "Hide the list"));
             }
@@ -361,9 +359,9 @@ impl App {
                     Layout::Columns => moves_with(keys, sides, "Column"),
                     Layout::List => Vec::new(),
                 };
-                entries.extend(moves_with(keys, STEPS, "Card"));
-                entries.extend(moves_with(keys, ENDS, "First, last card"));
-                entries.extend(moves_with(keys, HALVES, "3 cards down, up"));
+                entries.extend(moves_with(keys, STEPS, "Task"));
+                entries.extend(moves_with(keys, ENDS, "First, last task"));
+                entries.extend(moves_with(keys, HALVES, "3 tasks down, up"));
                 entries.push(moves("0-9", "A task by its number"));
                 entries
             }
@@ -427,7 +425,14 @@ impl App {
         } else {
             "Find a task"
         };
-        all.push(acts(keys, KeyAction::Find, find));
+        // Each of its keys is one that people look for.
+        let of_find: Vec<_> = { keys.of(KeyAction::Find).iter() }
+            .map(ToString::to_string)
+            .collect();
+        all.push(Entry {
+            label: of_find.join(" "),
+            ..acts(keys, KeyAction::Find, find)
+        });
         all.push(acts(keys, KeyAction::Command, "Type a command"));
         all.push(explains(keys));
         if self.is_on_the_board() {
@@ -858,6 +863,7 @@ pub(crate) mod tests {
                 "ctrl+d/u" => vec!["ctrl+d", "ctrl+u"],
                 "ctrl+j/k" => vec!["ctrl+j", "ctrl+k"],
                 "0-9" => DIGITS.to_vec(),
+                "/ ctrl+f" => vec!["/", "ctrl+f"],
                 moves if entry.key.is_none() => moves.split(' ').collect(),
                 label => vec![label],
             })

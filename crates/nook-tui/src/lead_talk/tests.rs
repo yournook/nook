@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use nook_protocol::lead::LeadOf;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::terminal::TerminalSize;
 
@@ -104,18 +105,24 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     assert_eq!(
         asked,
         [Request::StartLead {
-            project: project.name.clone()
+            of: LeadOf::Project(project.name.clone())
         }]
     );
 
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     shown(&mut app);
     let area = app.hits.text(Place::Agent).unwrap();
     let size = terminal(area.height, area.width);
     let number = open_lead(&app).number;
     let opens = Command::OpenLead {
         number,
-        project,
+        of: project.into(),
         size,
     };
     assert_eq!(app.to_session, [opens]);
@@ -163,7 +170,13 @@ fn who_left_before_the_start_was_refused_is_told_why() {
 
     app.open_lead(name("app"));
     press(&mut app, KeyCode::Esc);
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     assert!(app.lead.is_none(), "nobody is there anymore");
     assert_eq!(app.to_session.last(), Some(&Command::Close));
 }
@@ -566,7 +579,13 @@ fn an_ended_conversation_can_be_cleared_and_one_that_starts_cannot() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
     app.open_lead(name("app"));
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     tell_lead(&mut app, lost());
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "The lead has not started yet.");
@@ -740,7 +759,13 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
 
     pauses(&mut app);
     press(&mut app, KeyCode::Char('i'));
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     shown(&mut app);
     app.settle_lead();
     assert!(attached(&mut app).is_some());
@@ -853,7 +878,13 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
         app
     };
     let mut app = opens();
-    answer_lead(&mut app, Asked::Start, Ok(Response::LeadStarted));
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted {
+            projects: Vec::new(),
+        }),
+    );
     type_keys(&mut app, "cq");
     tell_lead(&mut app, resized(20, 80));
     assert_eq!(typed(&mut app), b"");
@@ -955,4 +986,61 @@ fn a_long_name_leaves_the_buttons_in_view() {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
     }
     assert!(!screen.contains('\u{1b}'));
+}
+
+/// The lead of `shop`, which has `app` and `api`.
+fn of_shop(at_its_start: &[&str]) -> App {
+    let mut app = grouped(Scheme::Plain);
+    app.asks.clear();
+    app.open_lead(group("shop"));
+    let projects = at_its_start.iter().map(|it| it.parse().unwrap()).collect();
+    answer_lead(
+        &mut app,
+        Asked::Start,
+        Ok(Response::LeadStarted { projects }),
+    );
+    render(&mut app, SIZE.0, SIZE.1);
+    let given = attached(&mut app).expect("nobody attached");
+    tell_lead(&mut app, What::Message(Response::SessionResized(given)));
+    app
+}
+
+#[test]
+fn the_lead_of_a_group_says_that_the_group_has_changed_since_its_start() {
+    let mut app = of_shop(&["app", "api"]);
+    let screen = shown(&mut app);
+    assert!(screen.contains("◆  The lead of shop"), "{screen}");
+    assert!(!screen.contains("changed after"), "{screen}");
+
+    tell_groups(&mut app, &[("shop", "Market", &["app", "api", "docs"])]);
+    let screen = shown(&mut app);
+    assert!(screen.contains("◆  The lead of Market"), "{screen}");
+    let says = "The group changed after its start with app, api";
+    assert!(screen.contains(says), "{screen}");
+    tell_lead(&mut app, ended());
+    assert!(!shown(&mut app).contains(says), "the next one knows it");
+
+    let screen = shown(&mut of_shop(&["app", "gone"]));
+    assert!(screen.contains("its start with app, gone"), "{screen}");
+}
+
+#[test]
+fn a_conversation_closes_when_its_group_is_gone() {
+    let mut app = of_shop(&["app", "api"]);
+    tell_groups(&mut app, &[]);
+    assert!(app.lead.is_none());
+    let says = "The group shop is gone, and so the conversation with its lead is closed.";
+    assert_eq!(said(&app), says);
+}
+
+#[test]
+fn the_lead_of_a_group_is_cleared_as_one() {
+    let mut app = of_shop(&["app", "api"]);
+    press(&mut app, KeyCode::Char('c'));
+    app.lead_event(&Event::Key(control('g')));
+    app.asks.clear();
+    press(&mut app, KeyCode::Char('c'));
+    let of = LeadOf::Group("shop".parse().unwrap());
+    let asked: Vec<_> = lead_asks(&mut app).into_iter().map(|(_, it)| it).collect();
+    assert_eq!(asked, [Request::ClearLead { of }]);
 }

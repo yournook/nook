@@ -288,7 +288,8 @@ fn a_log_is_read_again_only_until_its_step_has_ended(cx: &mut TestAppContext) {
         let before = count();
         cx.executor().advance_clock(GROWS);
         cx.run_until_parked();
-        let has_asked = !is_waiting(cx);
+        // The answer can be there already.
+        let has_asked = !is_waiting(cx) || count() > before;
         until(cx, is_waiting);
         has_asked && count() > before
     };

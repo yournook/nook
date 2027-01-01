@@ -369,6 +369,19 @@ impl Fake {
                     Response::error(ErrorCode::RequestFailed, "GitHub is not there")
                 })
             }
+            Request::StartLead { of } => {
+                let of = serde_json::to_string(&of).unwrap();
+                self.state().asked.push(format!("start lead {of}"));
+                Response::LeadStarted {
+                    projects: Vec::new(),
+                }
+            }
+            Request::AttachLead { size, .. } => Response::SessionResized(size),
+            Request::ClearLead { of } => {
+                let of = serde_json::to_string(&of).unwrap();
+                self.state().asked.push(format!("clear lead {of}"));
+                Response::LeadCleared { was_there: true }
+            }
             Request::DecideTask { project, task, .. } => {
                 let of = if project.as_str() == "app" {
                     String::new()

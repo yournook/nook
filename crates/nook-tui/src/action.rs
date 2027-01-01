@@ -103,6 +103,12 @@ impl Action {
         ) || self.is_beside_a_decision(overview)
     }
 
+    /// Whether the task goes on without the person then. What only changes the task, or keeps nook
+    /// from going on with it, does not.
+    pub(crate) fn ends_the_turn(self) -> bool {
+        !matches!(self, Self::Change | Self::Prompt | Self::NoResume)
+    }
+
     /// What stops a task that works also stops the plan to resume one.
     pub(crate) fn of_key(key: KeyAction, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;

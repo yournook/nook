@@ -132,8 +132,8 @@ pub(crate) struct App {
     pub(crate) talk: Option<Talk>,
     /// Never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
     pub(crate) lead: Option<Box<LeadTalk>>,
-    /// When the lead that the user typed to was gone, or when they typed last to one that is not
-    /// there.
+    /// When the agent or the lead that the user typed to was gone, or when they typed last to one
+    /// that is not there.
     pub(crate) unheard: Option<SystemTime>,
     pub(crate) to_session: Vec<Command>,
     pub(crate) form: Option<Form>,
@@ -299,6 +299,10 @@ impl App {
 
     /// An update for a space that is gone is ignored.
     pub(crate) fn daemon(&mut self, number: u64, update: Update) {
+        self.with_the_keys_kept(|app| app.take_update(number, update));
+    }
+
+    fn take_update(&mut self, number: u64, update: Update) {
         let is_shown = self.spaces.shown().number == number;
         let mut on_the_board = self.spaces.on_the_board().into_iter();
         let is_on_the_board = on_the_board.any(|space| space.number == number);

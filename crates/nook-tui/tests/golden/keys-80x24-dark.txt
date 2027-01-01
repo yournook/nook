@@ -8,14 +8,14 @@
 │  a         Approve all 5 reasons     tab       Next that needs you       │ 1h
 │  r         Reject                    shift+tab The one before            │
 │  c         Run the gates again       n         New task                  │ 0s
-│  D         Drop                      /         Find a task               │21m
+│  D         Drop                      / ctrl+f  Find a task               │21m
 │  t         Resume the conversation   :         Type a command            │ 8m
 │  o         What was asked            ?         What it all means         │ 1m
 │  O         Issue #52 on GitHub       v         Closed tasks              │
 │ Move                                 ctrl+p    Projects                  │ 1m
-│  j k       Card                      h         Projects too              │
-│  gg G      First, last card          b         Hide or show the list     │ 5h
-│  ctrl+d/u  3 cards down, up          ctrl+j/k  Next, previous project    │ 1d
+│  j k       Task                      h         Projects too              │
+│  gg G      First, last task          b         Hide or show the list     │ 5h
+│  ctrl+d/u  3 tasks down, up          ctrl+j/k  Next, previous project    │ 1d
 │  0-9       A task by its number      u         Usage of your plan        │
 │                                      q q       Leave nook                │
 │                                                                          │
@@ -33,7 +33,7 @@ ohjrrrrrjjjjjkkkkjjjjjjjjjjjjjjjjjjjjhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppppppppphhhhhhhhhhhhhhhhhhhhhhhhhhho....
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
+ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphpppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
 ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....

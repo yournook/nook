@@ -1,4 +1,4 @@
-//! Claude Code as the lead of a project: the permissions of the person, and rules that always ask
+//! Claude Code as the lead of a project or a group: the permissions of the person, and rules that always ask
 //! before a decision that is theirs, see section 1.12 of `docs/agent-behavior.md`.
 
 use serde_json::Value;
@@ -36,8 +36,15 @@ pub(super) fn start(context: &LeadContext<'_>) -> Result<LeadStart, String> {
         .to_str()
         .ok_or("the path of its settings is not UTF-8")?;
     let (conversation, session) = resume::arguments(context.conversation, &user)?;
-    let added = ["--append-system-prompt", context.about, SETTINGS.long, file];
-    let added = added.map(str::to_owned).into_iter().chain(conversation);
+    // It takes each value up to the next option, which is there in any case.
+    let also = (!context.also.is_empty())
+        .then_some("--add-dir")
+        .into_iter();
+    let also = also.chain(context.also.iter().map(String::as_str));
+    let about = context.about.map(|about| ["--append-system-prompt", about]);
+    let added = also.chain(about.into_iter().flatten());
+    let added = added.chain([SETTINGS.long, file]).map(str::to_owned);
+    let added = added.chain(conversation);
     Ok(LeadStart {
         args: { added.map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))

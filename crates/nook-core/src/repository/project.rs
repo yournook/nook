@@ -34,7 +34,7 @@ use toml::Table;
 
 use crate::Error;
 use crate::repository::git::git;
-use crate::repository::project::group::{GroupEntry, GroupId, GroupName};
+use crate::repository::project::group::{GroupEntry, GroupId, GroupName, MayGo};
 use crate::system::lock::ProjectLock;
 use crate::system::paths::has_database;
 use crate::system::paths::{NookDir, is_there};
@@ -365,10 +365,11 @@ pub fn rename(
 pub(crate) fn unregister(
     nook: &NookDir,
     name: &ProjectName,
+    may_go: MayGo<'_>,
 ) -> Result<(Project, Option<GroupName>), Error> {
     let removed_at_ms = Some(now_ms());
     let (project, groups) = Registry::change(nook, |registry| {
-        registry.regroup(|registry| {
+        registry.regroup(may_go, |registry| {
             registry.update(name, |entry| {
                 entry.removed_at_ms = removed_at_ms;
                 entry.group = None;

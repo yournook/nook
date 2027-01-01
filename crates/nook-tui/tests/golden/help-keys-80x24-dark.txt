@@ -3,7 +3,7 @@
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
   │ Groups of projects     │ enter       Opens what is chosen.               │h
-  │ The line on a card     │ u           How much of your plan is used.      │h
+  │ The line of a task     │ u           How much of your plan is used.      │h
   │ Gates                  │ q esc       Goes one step back.                 │m
   │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ Talking to the agent   │                                                 │

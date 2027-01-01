@@ -24,9 +24,11 @@ struct WideBoard: View {
             ScrollView {
                 PlaceList(computer: computer).padding(10).padding(.top, 8)
             }
-            Button { extra = .computers } label: { railRow("Computers") }
+            Button { extra = .computers } label: { railRow(say("Computers")) }
                 .buttonStyle(.plain)
-            Menu { AppearancePicker().pickerStyle(.inline) } label: { railRow("Appearance") }
+            Menu { AppearancePicker().pickerStyle(.inline) } label: { railRow(say("Appearance")) }
+                .buttonStyle(.plain)
+            Menu { LanguagePicker().pickerStyle(.inline) } label: { railRow(say("Language")) }
                 .buttonStyle(.plain)
         }
         .padding(.bottom, 14)
@@ -48,7 +50,7 @@ struct WideBoard: View {
                 Notice(text: notice).padding(.horizontal, 20).padding(.bottom, 8)
             }
             if board.isConnecting {
-                ProgressView("Connecting").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(say("Connecting")).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 columns.opacity(board.isOnline ? 1 : 0.6)
             }
@@ -72,7 +74,7 @@ struct WideBoard: View {
                 .buttonStyle(.plain)
                 let here = board.columns[2].cards.count
                 if board.needsYou > here {
-                    Text(verbatim: "+\(Int(board.needsYou) - here) elsewhere")
+                    Text(verbatim: say("+{count} elsewhere", ["count": "\(Int(board.needsYou) - here)"]))
                         .face(.medium, 14)
                         .foregroundStyle(Palette.yellow)
                 }
@@ -82,7 +84,7 @@ struct WideBoard: View {
             if hasRail {
                 Button { extra = .closed } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text("Closed tasks").face(.regular, 15).foregroundStyle(Palette.muted)
+                        Text(say("Closed tasks")).face(.regular, 15).foregroundStyle(Palette.muted)
                         Text(verbatim: "\(board.closed)")
                             .face(.mono, 13)
                             .foregroundStyle(Palette.dim)
@@ -92,7 +94,7 @@ struct WideBoard: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button("New task") { extra = .newTask }
+            Button(say("New task")) { extra = .newTask }
                 .buttonStyle(WideButton(fills: false))
             if !hasRail { MoreMenu(computer: computer, extra: $extra) }
         }
@@ -127,7 +129,7 @@ struct WideBoard: View {
                     .face(.monoBold, 13)
                     .foregroundStyle(column.tone.color)
                 if let slots = column.slots {
-                    Text(verbatim: "of \(slots)").face(.mono, 13).foregroundStyle(Palette.dim)
+                    Text(verbatim: say("of {total}", ["total": "\(slots)"])).face(.mono, 13).foregroundStyle(Palette.dim)
                 }
             }
             .lineLimit(1)

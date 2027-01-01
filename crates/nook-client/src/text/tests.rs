@@ -4,7 +4,7 @@ use nook_protocol::activity::Activity;
 use nook_protocol::event::LeftProcess;
 use nook_protocol::next_start::{NextStart, StartReason};
 
-use super::{age, everything, left_command, next_start, next_start_within, one_line, quiet};
+use super::{age, at, everything, left_command, next_start, next_start_within, one_line, quiet};
 use crate::clock::tests::friday;
 
 #[test]
@@ -53,6 +53,17 @@ fn a_resume_after_a_limit_says_at_what_time_it_is() {
     // No calendar has that year.
     let never = now.at + Duration::from_hours(24 * 4_000_000);
     assert_eq!(said(never), "resumes");
+    let long_ago = now.at - Duration::from_hours(24 * 5_000_000);
+    assert_eq!(said(long_ago), "resume due");
+}
+
+#[test]
+fn a_time_behind_a_verb_has_its_day_unless_that_is_today() {
+    let now = friday();
+    let after = |hours| at(now.at + Duration::from_hours(hours), now);
+    assert_eq!(after(1), " at 09:00");
+    assert_eq!(after(24), " Sat 08:00");
+    assert_eq!(after(24 * 4_000_000), "");
 }
 
 #[test]

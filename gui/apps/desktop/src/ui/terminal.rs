@@ -16,6 +16,7 @@ use gpui::{
 };
 use nook_app_model::nook_protocol::terminal::TerminalSize;
 use nook_app_model::nook_protocol::text::plain;
+use nook_words::say;
 use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
 
 use super::buffer::{from_utf16, word_at};
@@ -872,7 +873,7 @@ impl Render for Terminal {
                     .bg(theme.ink)
                     .cursor_pointer()
                     .child(super::words::mono(
-                        format!("↓ {back} more"),
+                        say!("↓ {count} more", count = back),
                         11.,
                         theme.panel,
                     ))

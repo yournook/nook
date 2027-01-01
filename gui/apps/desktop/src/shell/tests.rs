@@ -56,7 +56,7 @@ fn a_late_answer_closes_the_dialog_that_asked_and_not_the_one_in_front(cx: &mut 
     cx.simulate_input(" and more");
     cx.simulate_click(point(px(5.), px(5.)), Modifiers::default());
     assert_eq!(count(&shell, cx), 1);
-    assert_eq!(said(&shell, cx), STAYS);
+    assert_eq!(said(&shell, cx), stays());
     cx.simulate_keystrokes("escape");
     assert_eq!(count(&shell, cx), 0);
 }

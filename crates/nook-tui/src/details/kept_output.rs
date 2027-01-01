@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use nook_client::text::{KEPT_ADVICE, one_line};
+use nook_client::text::{kept_advice, one_line};
 
 use super::{Item, ItemId, Section, Show, Tone, section};
 
@@ -17,7 +17,7 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
         ..Item::new(
             ItemId::KeptOutput,
             first.clone(),
-            Show::Text(format!("{}\n\n{KEPT_ADVICE}\n", paths.join("\n"))),
+            Show::Text(format!("{}\n\n{}\n", paths.join("\n"), kept_advice())),
         )
     };
     Some(section(

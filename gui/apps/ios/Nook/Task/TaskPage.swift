@@ -37,21 +37,21 @@ struct TaskPage: View {
 
     private func head(_ view: TaskView) -> some View {
         HStack(spacing: 0) {
-            Text(view.place ?? "Task \(view.card.number)")
+            Text(view.place ?? say("Task {id}", ["id": "\(view.card.number)"]))
                 .face(.monoBold, 13)
                 .foregroundStyle(view.card.tone.color)
             if view.place != nil {
-                Text(verbatim: "  Task \(view.card.number)")
+                Text(verbatim: "  " + say("Task {id}", ["id": "\(view.card.number)"]))
                     .face(.mono, 13)
                     .foregroundStyle(Palette.dim)
             }
             Spacer()
             if let next = view.nextWaiting {
-                SquareButton(symbol: "chevron.right", label: "Next task that needs you") {
+                SquareButton(symbol: "chevron.right", label: say("Next task that needs you")) {
                     computer.openTask(next.project, next.number)
                 }
             }
-            SquareButton(symbol: "xmark", label: "Close") { computer.task = nil }
+            SquareButton(symbol: "xmark", label: say("Close")) { computer.task = nil }
         }
         .padding(.leading, 20)
         .padding(.trailing, 6)
@@ -68,7 +68,7 @@ struct TaskPage: View {
         if let notice = computer.board.notice { Notice(text: notice) }
         if let problem = view.problem {
             Notice(text: problem, tone: .stopped)
-            Button("Try again") { task.read() }.buttonStyle(WideButton(fills: false))
+            Button(say("Try again")) { task.read() }.buttonStyle(WideButton(fills: false))
         }
         if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
         if view.reasons.isEmpty {
@@ -96,7 +96,7 @@ struct TaskPage: View {
             }
         }
         if !showsSeldom, view.sections.contains(where: \.isSeldom) {
-            Button("Show all details") { showsSeldom = true }
+            Button(say("Show all details")) { showsSeldom = true }
                 .buttonStyle(WideButton())
                 .padding(.top, 14)
         }
@@ -108,10 +108,10 @@ struct Gone: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("This task is not there anymore.")
+            Text(say("This task is not there anymore."))
                 .face(.regular, 16)
                 .foregroundStyle(Palette.muted)
-            Button("Close", action: close).buttonStyle(WideButton(fills: false))
+            Button(say("Close"), action: close).buttonStyle(WideButton(fills: false))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -153,7 +153,7 @@ struct AskedView: View {
             ForEach(Array(section.items.enumerated()), id: \.offset) { at, item in
                 if at == 0 || isWhole, case .text(let text) = item.look {
                     Flow(gap: 8) {
-                        Text(at == 0 ? "Asked" : item.name)
+                        Text(at == 0 ? say("Asked") : item.name)
                             .face(.semibold, 14)
                             .foregroundStyle(Palette.ink)
                         if at == 0 {
@@ -170,7 +170,7 @@ struct AskedView: View {
                 }
             }
             if isLong {
-                Button(isWhole ? "Show less" : "Show all") { isWhole.toggle() }
+                Button(isWhole ? say("Show less") : say("Show all")) { isWhole.toggle() }
                     .face(.medium, 14)
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: 32)
@@ -191,7 +191,7 @@ struct LookAtHead: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("Look at")
+            Text(say("Look at"))
                 .face(.semibold, 14)
                 .foregroundStyle(Palette.yellow)
             HStack(spacing: 3) {
@@ -201,14 +201,17 @@ struct LookAtHead: View {
                         .frame(maxWidth: 14, maxHeight: 5)
                 }
             }
-            Text(verbatim: "\(view.seen) of \(view.reasons.count)")
+            Text(verbatim: say("{seen} of {count}", ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]))
                 .face(.regular, 14)
                 .foregroundStyle(Palette.dim)
         }
         .padding(.horizontal, 10)
         .padding(.top, 16)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Look at, \(view.seen) of \(view.reasons.count) looked at")
+        .accessibilityLabel(say(
+            "Look at, {seen} of {count} looked at",
+            ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]
+        ))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -248,7 +251,7 @@ struct ReasonRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(reason.isSeen ? "Looked at" : "Not looked at")
+        .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
         .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -367,7 +370,7 @@ struct EvidenceBlock: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Flow(gap: 8) {
-                        Text("Next to look at").face(.regular, 14)
+                        Text(say("Next to look at")).face(.regular, 14)
                         HStack(spacing: 8) {
                             Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
                             Text(reason.title).face(.semibold, 15)
@@ -468,10 +471,10 @@ private struct ItemRow: View {
     @ViewBuilder private func counts(_ file: FileCounts) -> some View {
         HStack(spacing: 6) {
             if file.notes > 0 {
-                Text(file.notes == 1 ? "1 note" : "\(file.notes) notes")
+                Text(say(one: "{count} note", many: "{count} notes", count: Int(file.notes)))
                     .foregroundStyle(Palette.yellow)
             }
-            if file.isNew { Text("New").foregroundStyle(Palette.green) }
+            if file.isNew { Text(say("New")).foregroundStyle(Palette.green) }
             if let added = file.added {
                 Text(verbatim: "+\(added)").foregroundStyle(Palette.green)
             }

@@ -145,7 +145,7 @@ final class Home {
             let list = try JSONEncoder().encode(computers)
             try list.write(to: folder.appending(path: "computers.json"), options: .atomic)
         } catch {
-            problem = "The list of computers could not be kept: \(error.says)"
+            problem = say("The list of computers could not be kept: {why}", ["why": error.says])
         }
     }
 

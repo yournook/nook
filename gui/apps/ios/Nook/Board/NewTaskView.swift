@@ -30,23 +30,23 @@ struct NewTaskView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHead(title: "New task") { dismiss() }
+            SheetHead(title: say("New task")) { dismiss() }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
                 .padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    field("Project") {
-                        choice(projects.first { $0.name == new.project }?.label ?? "None") {
-                            Picker("Project", selection: $computer.newTask.project) {
+                    field(say("Project")) {
+                        choice(projects.first { $0.name == new.project }?.label ?? say("None")) {
+                            Picker(say("Project"), selection: $computer.newTask.project) {
                                 ForEach(projects, id: \.name) { Text($0.label).tag($0.name) }
                             }
                         }
                     }
                     what
-                    field("Agent") {
-                        choice(new.agent ?? agents.first ?? "Default") {
-                            Picker("Agent", selection: $computer.newTask.agent) {
+                    field(say("Agent")) {
+                        choice(new.agent ?? agents.first ?? say("Default")) {
+                            Picker(say("Agent"), selection: $computer.newTask.agent) {
                                 ForEach(Array(agents.enumerated()), id: \.element) { at, name in
                                     Text(name).tag(at == 0 ? nil : name as String?)
                                 }
@@ -54,7 +54,7 @@ struct NewTaskView: View {
                         }
                     }
                     DisclosureGroup(isExpanded: $hasMore) { advanced } label: {
-                        Text("Advanced").face(.medium, 15).foregroundStyle(Palette.muted)
+                        Text(say("Advanced")).face(.medium, 15).foregroundStyle(Palette.muted)
                     }
                 }
                 .padding(20)
@@ -63,8 +63,8 @@ struct NewTaskView: View {
                 Notice(text: problem, tone: .stopped).padding(.horizontal, 20).padding(.top, 12)
             }
             HStack(spacing: 10) {
-                Button("Cancel") { dismiss() }.buttonStyle(WideButton())
-                Button(isStarting ? "Starting" : "Start", action: start)
+                Button(say("Cancel")) { dismiss() }.buttonStyle(WideButton())
+                Button(isStarting ? say("Starting") : say("Start"), action: start)
                     .buttonStyle(WideButton(weight: .strong))
                     .disabled(isStarting || new.project.isEmpty)
             }
@@ -102,8 +102,8 @@ struct NewTaskView: View {
     private var what: some View {
         VStack(alignment: .leading, spacing: 6) {
             Flow(gap: 12) {
-                Text("What should the agent do?").face(.regular, 14).foregroundStyle(Palette.muted)
-                Button("From a GitHub issue") { findsIssue = true }
+                Text(say("What should the agent do?")).face(.regular, 14).foregroundStyle(Palette.muted)
+                Button(say("From a GitHub issue")) { findsIssue = true }
                     .face(.medium, 14)
                     .foregroundStyle(Palette.ink)
                     .disabled(new.project.isEmpty)
@@ -114,7 +114,7 @@ struct NewTaskView: View {
                         .face(.medium, 15)
                         .foregroundStyle(Palette.ink)
                     Spacer()
-                    SquareButton(symbol: "xmark", label: "Without the issue") {
+                    SquareButton(symbol: "xmark", label: say("Without the issue")) {
                         computer.newTask.issue = nil
                     }
                 }
@@ -122,23 +122,23 @@ struct NewTaskView: View {
                 .background(Palette.surface, in: .rect(cornerRadius: 9))
             }
             WritingField(
-                prompt: new.issue == nil ? "Describe the task" : "Say more, if the issue is not enough",
-                name: "What should the agent do?", text: $computer.newTask.text, lines: 5
+                prompt: new.issue == nil ? say("Describe the task") : say("Say more, if the issue is not enough"),
+                name: say("What should the agent do?"), text: $computer.newTask.text, lines: 5
             )
         }
     }
 
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("Priority", selection: $computer.newTask.urgency) {
-                Text("Low").tag(Urgency.low)
-                Text("Normal").tag(Urgency.normal)
-                Text("Urgent").tag(Urgency.urgent)
+            Picker(say("Priority"), selection: $computer.newTask.urgency) {
+                Text(say("Low")).tag(Urgency.low)
+                Text(say("Normal")).tag(Urgency.normal)
+                Text(say("Urgent")).tag(Urgency.urgent)
             }
             .pickerStyle(.segmented)
-            field("Files that the agent may change") {
+            field(say("Files that the agent may change")) {
                 WritingField(
-                    prompt: "src/** docs/**", name: "Files that the agent may change",
+                    prompt: "src/** docs/**", name: say("Files that the agent may change"),
                     text: $computer.newTask.scope, isMono: true, isOneLine: true
                 )
                 .textInputAutocapitalization(.never)
@@ -229,8 +229,8 @@ private struct IssuesView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            SheetHead(title: "Open issues") { dismiss() }
-            WritingField(prompt: "Find an issue", text: $search, isOneLine: true)
+            SheetHead(title: say("Open issues")) { dismiss() }
+            WritingField(prompt: say("Find an issue"), text: $search, isOneLine: true)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if let problem { Notice(text: problem, tone: .stopped) }

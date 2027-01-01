@@ -4,6 +4,7 @@
 use gpui::{Context, Div, IntoElement, div, prelude::*, px};
 use nook_app_model::action::{Do, Step};
 use nook_app_model::review::{Lead, Reason};
+use nook_words::say;
 
 use super::{TaskWindow, decide, evidence::Shown, next_task_switch};
 use crate::nook::Nook;
@@ -12,7 +13,9 @@ use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, mono, strong, words};
 
 /// Above a text that the person began when they saw another run.
-const OF_EARLIER_RUN: &str = "Written about an earlier run.";
+fn of_earlier_run() -> &'static str {
+    say!("Written about an earlier run.")
+}
 
 impl TaskWindow {
     fn button_of(&self, step: &Step, is_lead: bool, cx: &mut Context<Self>) -> Option<Button> {
@@ -58,7 +61,7 @@ impl TaskWindow {
             Some(Lead::Next { reason }) => {
                 let reason = *reason;
                 let next = button("next", Lead::Next { reason }.name())
-                    .after(Some(format!("{left} left")))
+                    .after(Some(say!("{number} left", number = left)))
                     .main(true)
                     .on_click(cx.listener(move |view, _, window, cx| {
                         view.show_reason(reason, window, cx);
@@ -115,7 +118,7 @@ impl TaskWindow {
             let of = self.attempt();
             of.is_some_and(|now| Nook::read(cx).is_draft_old(&self.key, &now))
         };
-        let old = is_old.then(|| words(OF_EARLIER_RUN, 12.5, theme.yellow).pb(px(6.)));
+        let old = is_old.then(|| words(of_earlier_run(), 12.5, theme.yellow).pb(px(6.)));
         empty
             .pt(px(8.))
             .pb(px(12.))
@@ -152,7 +155,7 @@ impl TaskWindow {
         div()
             .id("send")
             .role(gpui::Role::Button)
-            .aria_label("Reject with this")
+            .aria_label(say!("Reject with this"))
             .flex_none()
             .text_size(px(14.))
             .text_color(if has_text { theme.ink } else { theme.muted })
@@ -188,7 +191,7 @@ impl TaskWindow {
         let main = main.into_iter().filter_map(|step| {
             let button = self.button_of(step, lead == step.by, cx)?;
             let caption = if step.by == Some(Do::Approve) && left > 0 {
-                strong(format!("{left} not looked at yet"), 12.5, theme.yellow)
+                strong(say!("{left} not looked at yet", left), 12.5, theme.yellow)
             } else {
                 words(step.does.clone(), 12.5, theme.muted)
                     .max_w(px(280.))
@@ -235,7 +238,7 @@ impl TaskWindow {
                     .gap_x(px(24.))
                     .min_h(px(30.))
                     .child(
-                        button("leave", "Close")
+                        button("leave", say!("Close"))
                             .quiet()
                             .on_click(|_, window, cx| crate::shell::close(window, cx)),
                     )
@@ -291,7 +294,11 @@ impl TaskWindow {
             .pb(px(6.))
             .children(rows)
             .when(more > 0, |it| {
-                it.child(words(format!("{more} more"), 12., theme.muted))
+                it.child(words(
+                    say!("and {count} more", count = more),
+                    12.,
+                    theme.muted,
+                ))
             })
     }
 }

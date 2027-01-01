@@ -8,13 +8,13 @@ struct ComputersView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SheetHead(title: "Computers") { dismiss() }
+                SheetHead(title: say("Computers")) { dismiss() }
                 VStack(spacing: 8) {
                     ForEach(home.computers) { computer in
                         row(computer)
                     }
                 }
-                Text("Add a computer")
+                Text(say("Add a computer"))
                     .face(.semibold, 16)
                     .foregroundStyle(Palette.ink)
                 AddComputer()
@@ -23,14 +23,14 @@ struct ComputersView: View {
         }
         .background(Palette.background)
         .confirmationDialog(
-            "Forget \(toForget?.name ?? "")?",
+            say("Forget {name}?", ["name": toForget?.name ?? ""]),
             isPresented: Binding(get: { toForget != nil }, set: { if !$0 { toForget = nil } }),
             titleVisibility: .visible,
             presenting: toForget
         ) { computer in
-            Button("Forget", role: .destructive) { home.forget(computer.id) }
+            Button(say("Forget"), role: .destructive) { home.forget(computer.id) }
         } message: { _ in
-            Text("To come back, you need a new code. Remove this device on the computer too, so that it cannot connect anymore.")
+            Text(say("To come back, you need a new code. Remove this device on the computer too, so that it cannot connect anymore."))
         }
     }
 
@@ -49,7 +49,7 @@ struct ComputersView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
-            SquareButton(symbol: "trash", label: "Forget \(computer.name)") { toForget = computer }
+            SquareButton(symbol: "trash", label: say("Forget {name}", ["name": computer.name])) { toForget = computer }
         }
         .padding(.leading, 14)
         .padding(.trailing, 6)
@@ -69,7 +69,7 @@ struct SheetHead: View {
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            SquareButton(symbol: "xmark", label: "Close", action: close)
+            SquareButton(symbol: "xmark", label: say("Close"), action: close)
         }
     }
 }

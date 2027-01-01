@@ -1,5 +1,6 @@
 use std::fmt;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::next_start::StartReason;
@@ -15,7 +16,11 @@ pub struct StartFailed {
 impl fmt::Display for StartFailed {
     /// For a person: `no retry yet: the worktree is gone`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "no {} yet: {}", self.why.describe(), self.detail)
+        let why = &self.detail;
+        f.write_str(&match self.why {
+            StartReason::AutoRetry => say!("no retry yet: {why}", why),
+            StartReason::LimitOver => say!("no resume yet: {why}", why),
+        })
     }
 }
 

@@ -5,6 +5,7 @@ use nook_app_model::card::{Tone, stages, standing};
 use nook_app_model::details::{Item, Look, Section};
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::status::Status;
+use nook_words::say;
 
 use super::TaskWindow;
 use super::evidence::{About, Next};
@@ -209,10 +210,10 @@ impl TaskWindow {
             .gap(px(10.))
             .px(px(10.))
             .h(px(30.))
-            .child(strong("Look at", 13., theme.yellow).flex_none())
+            .child(strong(say!("Look at"), 13., theme.yellow).flex_none())
             .child(meter)
             .child(words(
-                format!("{count} of {}", seen.len()),
+                say!("{seen} of {total}", seen = count, total = seen.len()),
                 12.5,
                 theme.muted,
             ));
@@ -265,9 +266,9 @@ impl TaskWindow {
             }
         } else if !seldom.is_empty() {
             let names = seldom.iter().map(|section| section.title.to_lowercase());
-            let names = nook_app_model::clean::sentence(&names.collect::<Vec<_>>().join(", "));
+            let names = nook_app_model::clean::sentence(&nook_words::list(names));
             let more = row("seldom", false, cx)
-                .child(medium("More", 13., theme.ink).flex_none())
+                .child(medium(say!("More"), 13., theme.ink).flex_none())
                 .child(line(names, 12.5, theme.muted))
                 .on_click(cx.listener(|view, _, _, cx| {
                     view.shows_seldom = true;

@@ -235,7 +235,7 @@ fn a_link_that_is_no_code_is_refused() {
         let parsed = link.parse::<Invitation>();
         assert!(matches!(parsed, Err(Error::NotACode)), "{link}");
     }
-    assert!(matches!(parse(&[2, 0]), Err(Error::NewerCode)));
+    assert!(matches!(parse(&[3, 0]), Err(Error::NewerCode)));
     let fake = Fake::new();
     let code = fake.host().make_code().unwrap();
     let (_, code) = code.link().split_once("c=").unwrap();

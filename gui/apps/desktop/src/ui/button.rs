@@ -3,11 +3,13 @@
 
 use gpui::{
     App, BoxShadow, ClickEvent, ElementId, FocusHandle, FontWeight, Pixels, Point, RenderOnce,
-    SharedString, Window, div, prelude::*, px,
+    SharedString, TextRun, Window, div, prelude::*, px,
 };
 
 use super::fonts;
 use super::theme::{ActiveTheme as _, Theme};
+
+const SIZE: Pixels = px(13.);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Weight {
@@ -118,6 +120,21 @@ fn rings(theme: &Theme) -> Vec<BoxShadow> {
     vec![ring(theme.blue, 4.), ring(theme.panel, 2.)]
 }
 
+/// Of a quiet button with this label.
+#[must_use]
+pub fn width_of(label: &'static str, window: &Window) -> Pixels {
+    let run = TextRun {
+        len: label.len(),
+        font: fonts::sans(FontWeight::NORMAL),
+        color: gpui::transparent_black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let text = window.text_system();
+    text.shape_line(label.into(), SIZE, &[run], None).width()
+}
+
 impl RenderOnce for Button {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
@@ -146,7 +163,7 @@ impl RenderOnce for Button {
             } else {
                 FontWeight::MEDIUM
             }))
-            .text_size(px(13.))
+            .text_size(SIZE)
             .text_color(ink)
             .whitespace_nowrap()
             .when_some(self.focus, |it, focus| {

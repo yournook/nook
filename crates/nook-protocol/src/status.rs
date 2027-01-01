@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use nook_words::{list, say};
 use serde::{Deserialize, Serialize};
 
 use crate::account::DEFAULT;
@@ -285,10 +286,16 @@ impl StartedAt {
         let tasks: Vec<_> = self
             .contains
             .iter()
-            .map(|id| format!("task {id}"))
+            .map(|id| say!("task {id}", id))
             .collect();
         let commit = self.commit.get(..7).unwrap_or(&self.commit);
-        (!tasks.is_empty()).then(|| format!("{commit} with the changes of {}", tasks.join(", ")))
+        (!tasks.is_empty()).then(|| {
+            say!(
+                "{commit} with the changes of {tasks}",
+                commit,
+                tasks = list(tasks)
+            )
+        })
     }
 }
 

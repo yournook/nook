@@ -1,3 +1,4 @@
+use nook_words::{and, say};
 use serde::{Deserialize, Serialize};
 
 #[cfg(doc)]
@@ -31,8 +32,7 @@ pub struct Taken {
 impl BuiltOn {
     #[must_use]
     pub fn tasks(&self) -> String {
-        let tasks = { self.of.iter() }.map(|of| format!("task {}", of.task));
-        tasks.collect::<Vec<_>>().join(" and ")
+        and({ self.of.iter() }.map(|of| say!("task {id}", id = of.task)))
     }
 }
 
@@ -83,9 +83,17 @@ impl UpdateConflict {
         let whose = self.whose();
         let files = self.files.join(", ");
         if self.is_merged() {
-            format!("the last changes of {whose} are merged, but not solved in {files}")
+            say!(
+                "the last changes of {whose} are merged, but not solved in {files}",
+                whose,
+                files
+            )
         } else {
-            format!("the last changes of {whose} conflict in {files}")
+            say!(
+                "the last changes of {whose} conflict in {files}",
+                whose,
+                files
+            )
         }
     }
 }

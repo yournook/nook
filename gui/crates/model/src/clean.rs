@@ -3,6 +3,7 @@
 
 pub use nook_client::text::{everything, lines, one_line};
 use nook_protocol::text::is_invisible;
+use nook_words::chosen;
 
 const TAB: usize = 4;
 
@@ -74,18 +75,19 @@ pub fn sentence(said: &str) -> String {
     let mut words = said.split_whitespace();
     let first = words.find(|word| word.contains(char::is_alphanumeric));
     let is_word = |word: &&str| {
-        let has_only_letters = |it: char| it.is_alphabetic() || matches!(it, '\'' | ',');
+        let has_only_letters = |it: char| it.is_alphabetic() || matches!(it, '\'' | '’' | ',');
         word.starts_with(char::is_alphabetic)
             && word.chars().all(has_only_letters)
             && !word.starts_with("nook")
     };
+    let first = first.filter(|_| chosen().has_capitals());
     let Some(at) = first.filter(is_word).and_then(|word| said.find(word)) else {
         return said.to_owned();
     };
     let (before, word) = said.split_at(at);
     let mut rest = word.chars();
-    let capital = rest.next().map(|first| first.to_ascii_uppercase());
-    let capital = capital.map_or_else(String::new, String::from);
+    let capital = rest.next().into_iter().flat_map(char::to_uppercase);
+    let capital: String = capital.collect();
     format!("{before}{capital}{}", rest.as_str())
 }
 
@@ -115,5 +117,7 @@ mod tests {
         assert_eq!(sentence("a gate did not pass"), "A gate did not pass");
         assert_eq!(sentence("nook could not push it"), "nook could not push it");
         assert_eq!(sentence("test: failed"), "test: failed");
+        assert_eq!(sentence("échouée"), "Échouée");
+        assert_eq!(sentence("l’agent travaille"), "L’agent travaille");
     }
 }

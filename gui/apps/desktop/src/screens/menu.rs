@@ -7,9 +7,11 @@ use gpui::{
 use nook_app_model::TaskKey;
 use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
+use nook_words::{Language, say};
 
 use crate::appearance::Appearance;
 use crate::keys;
+use crate::language;
 use crate::nook::Nook;
 use crate::shell::{self, close, warn};
 use crate::ui::sheet::lift;
@@ -72,30 +74,58 @@ impl Menu {
         };
         let mut items = vec![
             Item::action(
-                "Devices",
-                "Pair a phone or another computer",
+                say!("Devices"),
+                say!("Pair a phone or another computer"),
                 keys::ShowDevices,
             ),
-            Item::action("Issues", "The open ones on GitHub", keys::ShowIssues),
-            Item::action("Usage", "How much of your plans is used", keys::ShowUsage),
+            Item::action(
+                say!("Issues"),
+                say!("The open ones on GitHub"),
+                keys::ShowIssues,
+            ),
+            Item::action(
+                say!("Usage"),
+                say!("How much of your plans is used"),
+                keys::ShowUsage,
+            ),
             Item::new(
-                "Appearance",
+                say!("Appearance"),
                 Appearance::chosen(cx).name(),
                 move |window, cx| {
-                    let all = cx.new(|cx| Self::appearances(button, cx));
+                    let chosen = Appearance::chosen(cx);
+                    let (title, all) = (say!("Appearance"), Appearance::ALL);
+                    let (name, choose) = (Appearance::name, Appearance::choose);
+                    let all =
+                        cx.new(|cx| Self::choices(title, all, chosen, name, choose, button, cx));
                     shell::open_menu(all, window, cx);
                 },
             ),
             Item::new(
-                "Everything you can do",
-                "Every action of this screen",
+                say!("Language"),
+                language_name(language::chosen(cx)),
+                move |window, cx| {
+                    let chosen = language::chosen(cx);
+                    let all = std::iter::once(None).chain(Language::ALL.map(Some));
+                    let (name, choose) = (language_name, language::choose);
+                    let title = say!("Language");
+                    let all =
+                        cx.new(|cx| Self::choices(title, all, chosen, name, choose, button, cx));
+                    shell::open_menu(all, window, cx);
+                },
+            ),
+            Item::new(
+                say!("Everything you can do"),
+                say!("Every action of this screen"),
                 everything,
             ),
-            Item::action("Help", "Words, marks, and keys", keys::ShowHelp),
+            Item::action(say!("Help"), say!("Words, marks, and keys"), keys::ShowHelp),
         ];
         if has_closed {
-            let about = "Merged, cleaned, or dropped";
-            items.insert(0, Item::action("Closed tasks", about, keys::ShowClosed));
+            let about = say!("Merged, cleaned, or dropped");
+            items.insert(
+                0,
+                Item::action(say!("Closed tasks"), about, keys::ShowClosed),
+            );
         }
         Self {
             title: None,
@@ -126,22 +156,29 @@ impl Menu {
         }
     }
 
-    /// The one that is chosen stands out.
-    fn appearances(place: Point<Pixels>, cx: &mut Context<Self>) -> Self {
-        let item = |appearance: Appearance| {
-            Item::new(appearance.name(), "", move |window, cx| {
-                if let Err(error) = appearance.choose(cx) {
-                    let says = format!("The next time the app looks as before: {error}.");
+    /// One of `all`, of which the chosen one stands out.
+    fn choices<T: Copy + PartialEq + 'static>(
+        title: &'static str,
+        all: impl IntoIterator<Item = T>,
+        chosen: T,
+        name: fn(T) -> &'static str,
+        choose: fn(T, &mut App) -> std::io::Result<()>,
+        place: Point<Pixels>,
+        cx: &Context<Self>,
+    ) -> Self {
+        let all: Vec<T> = all.into_iter().collect();
+        let item = |one: T| {
+            Item::new(name(one), "", move |window, cx| {
+                if let Err(error) = choose(one, cx) {
+                    let says = say!("This is forgotten when the app closes: {error}.", error);
                     warn(says, window, cx);
                 }
             })
         };
-        let chosen = Appearance::chosen(cx);
-        let mut all = Appearance::ALL.iter();
         Self {
-            title: Some("Appearance".into()),
-            items: Appearance::ALL.map(item).into(),
-            at: all.position(|it| *it == chosen),
+            title: Some(title.into()),
+            items: all.iter().copied().map(item).collect(),
+            at: all.iter().position(|one| *one == chosen),
             place,
             corner: Anchor::BottomLeft,
             focus: cx.focus_handle(),
@@ -161,12 +198,12 @@ impl Menu {
             }));
         }
         if task.is_some() {
-            items.push(Item::action("Open the task", "", keys::OpenTask));
+            items.push(Item::action(say!("Open the task"), "", keys::OpenTask));
         }
         items.extend([
-            Item::action("New task", "", keys::NewTask),
-            Item::action("Next that needs you", "", keys::NextWaiting),
-            Item::action("Closed tasks", "", keys::ShowClosed),
+            Item::action(say!("New task"), "", keys::NewTask),
+            Item::action(say!("Next that needs you"), "", keys::NextWaiting),
+            Item::action(say!("Closed tasks"), "", keys::ShowClosed),
         ]);
         let title = task.map(|task| one_line(&task.title()).into());
         let corner = Anchor::BottomLeft;
@@ -201,6 +238,11 @@ impl Menu {
             window.defer(cx, move |window, cx| (item.does)(window, cx));
         });
     }
+}
+
+/// Each by its own name, so that a person finds theirs in any.
+fn language_name(language: Option<Language>) -> &'static str {
+    language.map_or_else(|| say!("As the system"), Language::name)
 }
 
 impl Focusable for Menu {

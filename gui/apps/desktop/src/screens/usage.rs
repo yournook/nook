@@ -5,6 +5,7 @@ use gpui::{
     Window, div, prelude::*, px, relative,
 };
 use nook_app_model::usage::{Share, short, whole};
+use nook_words::say;
 
 use crate::nook::{Nook, ask, said};
 use crate::shell::{self, warn};
@@ -81,7 +82,7 @@ impl UsageDialog {
         let left = share
             .left
             .as_ref()
-            .map(|left| format!("starts again in {left}"));
+            .map(|left| say!("starts again in {left}", left));
         div()
             .flex()
             .items_center()
@@ -142,26 +143,27 @@ impl Render for UsageDialog {
                 .children(shares.collect::<Vec<_>>())
                 .children(agent.says.map(|says| words(says, 13., theme.muted)))
         });
-        let mut dialog = Dialog::new("Usage").children(agents.collect::<Vec<_>>());
+        let mut dialog = Dialog::new(say!("Usage")).children(agents.collect::<Vec<_>>());
         if is_empty {
             dialog = dialog.child(words(
-                "No agent with a plan is set up in your projects.",
+                say!("No agent with a plan is set up in your projects."),
                 14.,
                 theme.muted,
             ));
         } else {
-            let again = button("again", "Ask again").on_click(cx.listener(|_, _, window, cx| {
-                ask(
-                    nook_app_model::Machine::refresh_usage,
-                    |_: &mut Self, answer, window, cx| {
-                        if let Err(failure) = answer {
-                            warn(said(&failure), window, cx);
-                        }
-                    },
-                    window,
-                    cx,
-                );
-            }));
+            let again =
+                button("again", say!("Ask again")).on_click(cx.listener(|_, _, window, cx| {
+                    ask(
+                        nook_app_model::Machine::refresh_usage,
+                        |_: &mut Self, answer, window, cx| {
+                            if let Err(failure) = answer {
+                                warn(said(&failure), window, cx);
+                            }
+                        },
+                        window,
+                        cx,
+                    );
+                }));
             dialog.left = Some(again.into_any_element());
         }
         dialog.has_cross = true;

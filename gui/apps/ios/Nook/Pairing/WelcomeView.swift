@@ -10,7 +10,7 @@ struct WelcomeView: View {
                 Text("nook")
                     .face(.semibold, 34)
                     .foregroundStyle(Palette.ink)
-                Text("Connect to your computer to see what your agents do and what needs you.")
+                Text(say("Connect to your computer to see what your agents do and what needs you."))
                     .face(.regular, 16)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
@@ -19,7 +19,7 @@ struct WelcomeView: View {
             if let why = home.cannotOpen {
                 VStack(spacing: 12) {
                     Notice(text: why, tone: .stopped)
-                    Button("Try again") { home.openChosen() }
+                    Button(say("Try again")) { home.openChosen() }
                         .buttonStyle(WideButton(weight: .strong))
                 }
             }
@@ -39,12 +39,12 @@ struct AddComputer: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("In nook on the computer, open Devices and make a code. It works for 5 minutes.")
+            Text(say("In nook on the computer, open Devices and make a code. It works for 5 minutes."))
                 .face(.regular, 14)
                 .foregroundStyle(Palette.dim)
                 .multilineTextAlignment(.center)
             if CodeScanner.isPossible {
-                Button("Scan the code") { isScanning = true }
+                Button(say("Scan the code")) { isScanning = true }
                     .buttonStyle(WideButton(weight: .strong))
             }
             PasteButton(payloadType: String.self) { texts in
@@ -53,7 +53,7 @@ struct AddComputer: View {
             }
             .buttonBorderShape(.roundedRectangle(radius: 9))
             .tint(Palette.dim)
-            .accessibilityLabel("Paste the link")
+            .accessibilityLabel(say("Paste the link"))
         }
         .fullScreenCover(isPresented: $isScanning) {
             ScanView { code in
@@ -76,25 +76,25 @@ struct InviteView: View {
     var body: some View {
         FittedSheet(problem: problem) {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Connect to \(pending.invite.computer)?")
+                Text(say("Connect to {computer}?", ["computer": pending.invite.computer]))
                     .face(.semibold, 22)
                     .foregroundStyle(Palette.ink)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Name of this device")
+                    Text(say("Name of this device"))
                         .face(.regular, 14)
                         .foregroundStyle(Palette.muted)
                     WritingField(
-                        prompt: "iPhone", name: "Name of this device", text: $name, isOneLine: true
+                        prompt: "iPhone", name: say("Name of this device"), text: $name, isOneLine: true
                     )
                 }
-                Text("Go on only if you made this code yourself.")
+                Text(say("Go on only if you made this code yourself."))
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
             }
         } buttons: {
-            Button(isConnecting ? "Close" : "Cancel") { dismiss() }
+            Button(isConnecting ? say("Close") : say("Cancel")) { dismiss() }
                 .buttonStyle(WideButton())
-            Button(isConnecting ? "Connecting" : "Connect", action: connect)
+            Button(isConnecting ? say("Connecting") : say("Connect"), action: connect)
                 .buttonStyle(WideButton(weight: .strong))
                 .disabled(isConnecting)
         }

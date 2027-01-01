@@ -124,7 +124,7 @@ fn draw_task(task: &Task, is_chosen: bool, is_marked: bool, ui: &mut Ui<'_>, mut
     ui.put_next(&mut row, &number, theme.marked(Hue::Yellow, is_marked));
     row.take_left(1);
     if !row.is_empty() {
-        ui.put(state, &sentence(&task.state.words()), theme.fg(Hue::Dim));
+        ui.put(state, &sentence(task.state.words()), theme.fg(Hue::Dim));
     }
     row.take_right(1);
     ui.put(row, &task.title(), theme.marked(Hue::Text, is_marked));

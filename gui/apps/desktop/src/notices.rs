@@ -12,6 +12,7 @@ use nook_app_link::Device;
 use nook_app_model::card::{Card, Now};
 use nook_app_model::clean::one_line;
 use nook_app_model::{Scope, Snapshot, TaskKey};
+use nook_words::say;
 
 use crate::devices::{Devices, Paired};
 use crate::nook::{Nook, NookEvent};
@@ -147,11 +148,8 @@ fn of_tasks(
         [(key, task)] => {
             let project = snapshot.project(&key.project);
             let label = project.map_or_else(String::new, |project| one_line(&project.label));
-            let body = format!(
-                "{label} · Task {} · {}",
-                key.task,
-                Card::of(task, now).reason
-            );
+            let reason = Card::of(task, now).reason;
+            let body = format!("{label} · {} · {reason}", say!("Task {id}", id = key.task));
             let tag = format!("{}/{}", key.project, key.task);
             Some((
                 notice(tag, one_line(&task.title()), body),
@@ -159,7 +157,7 @@ fn of_tasks(
             ))
         }
         several => {
-            let title = format!("{} tasks need you", several.len());
+            let title = say!("{number} tasks need you", number = several.len());
             Some((notice(SEVERAL.to_owned(), title, String::new()), None))
         }
     }
@@ -168,8 +166,8 @@ fn of_tasks(
 fn of_device(device: &Device) -> SystemNotification {
     SystemNotification {
         tag: DEVICES.into(),
-        title: format!("{} is paired with this Mac", device.name).into(),
-        body: "If that was not you, remove it in Devices.".into(),
+        title: say!("{name} is paired with this Mac", name = device.name).into(),
+        body: say!("If that was not you, remove it in Devices.").into(),
         actions: Vec::new(),
     }
 }

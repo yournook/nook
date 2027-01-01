@@ -13,6 +13,7 @@ use nook_app_model::nook_protocol::pattern::PathPattern;
 use nook_app_model::nook_protocol::queue::Priority;
 use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
 use nook_app_model::{ProjectKey, Scope};
+use nook_words::say;
 
 use super::decide::cancel;
 use super::sending::{Sending, Sends};
@@ -29,11 +30,7 @@ use crate::ui::theme::ActiveTheme as _;
 use crate::ui::toggle::toggle;
 use crate::ui::words::{line, mono, words};
 
-const URGENCY: [(Priority, &str); 3] = [
-    (Priority::Low, "Low"),
-    (Priority::Normal, "Normal"),
-    (Priority::Urgent, "Urgent"),
-];
+const URGENCY: [Priority; 3] = [Priority::Low, Priority::Normal, Priority::Urgent];
 
 pub fn open(project: ProjectKey, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| NewTaskDialog::new(project, None, window, cx));
@@ -87,7 +84,7 @@ impl NewTaskDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let text = cx.new(|cx| {
-            let mut field = Field::new("Describe the task", cx)
+            let mut field = Field::new(|| say!("Describe the task"), cx)
                 .rows(6, 14)
                 .enter_is_new_line();
             if let Some(issue) = &issue {
@@ -95,8 +92,8 @@ impl NewTaskDialog {
             }
             field
         });
-        let scope = cx.new(|cx| Field::new("src/** tests/**", cx).mono());
-        let branch = cx.new(|cx| Field::new("Named after the task", cx).mono());
+        let scope = cx.new(|cx| Field::new(|| "src/** tests/**", cx).mono());
+        let branch = cx.new(|cx| Field::new(|| say!("Named after the task"), cx).mono());
         for field in [&text, &scope, &branch] {
             cx.subscribe_in(field, window, |view, _, event, window, cx| match event {
                 FieldEvent::Submitted => view.start(window, cx),
@@ -158,7 +155,7 @@ impl NewTaskDialog {
         let text = self.text.read(cx).text().to_owned();
         let is_empty = text.trim().is_empty();
         if is_empty && !self.talks {
-            return Err("Say what the agent should do.".to_owned());
+            return Err(say!("Say what the agent should do.").to_owned());
         }
         let scope = self
             .scope
@@ -168,9 +165,9 @@ impl NewTaskDialog {
             .map(str::parse);
         let scope: Result<Vec<PathPattern>, _> = scope.collect();
         let scope = scope.map_err(|error| {
-            format!(
-                "{}. Change it under Files.",
-                sentence(&one_line(&error.to_string()))
+            say!(
+                "{error}. Change it under Files.",
+                error = sentence(&one_line(&error.to_string()))
             )
         })?;
         let branch = self.branch.read(cx).text().trim().to_owned();
@@ -184,7 +181,7 @@ impl NewTaskDialog {
             issue: self.issue.clone(),
             scope,
             branch: (!branch.is_empty()).then_some(branch),
-            priority: URGENCY[self.urgency].0,
+            priority: URGENCY[self.urgency],
             ..NewTask::new(self.project.project.clone(), work)
         })
     }
@@ -204,7 +201,7 @@ impl NewTaskDialog {
         let sent = self.sent.clone();
         let (talks, text) = (self.talks, self.text.read(cx).text().to_owned());
         self.send(
-            "The new task is not started.",
+            say!("The new task is not started."),
             move |machine| {
                 let before = { lock(&sent).clone() };
                 machine.make_task(new, before, |now| *lock(&sent) = now)
@@ -278,7 +275,7 @@ impl NewTaskDialog {
         let view = cx.entity().downgrade();
         let urgency = switch(
             "urgency",
-            URGENCY.map(|(_, name)| name),
+            [say!("Low"), say!("Normal"), say!("Urgent")],
             self.urgency,
             move |to, _, cx| {
                 let _ = view.update(cx, |view, cx| {
@@ -305,15 +302,15 @@ impl NewTaskDialog {
                 div()
                     .flex()
                     .gap(px(12.))
-                    .child(part("Files that it may change", &self.scope, cx))
-                    .child(part("Branch", &self.branch, cx)),
+                    .child(part(say!("Files that it may change"), &self.scope, cx))
+                    .child(part(say!("Branch"), &self.branch, cx)),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(14.))
-                    .child(label("Priority", cx).flex_none())
+                    .child(label(say!("Priority"), cx).flex_none())
                     .child(urgency),
             )
     }
@@ -347,7 +344,7 @@ impl Render for NewTaskDialog {
         let agents = self.agents.iter().enumerate().map(|(at, agent)| Choice {
             name: one_line(agent).into(),
             about: if at == 0 {
-                "The default of the project"
+                say!("The default of the project")
             } else {
                 ""
             }
@@ -387,7 +384,7 @@ impl Render for NewTaskDialog {
             .id("from-issue")
             .flex_none()
             .cursor_pointer()
-            .child(label("From a GitHub issue", cx).text_color(theme.ink))
+            .child(label(say!("From a GitHub issue"), cx).text_color(theme.ink))
             .on_click(move |_, window, cx| {
                 // What is written here is still here after the task for the issue.
                 if !has_text {
@@ -400,10 +397,17 @@ impl Render for NewTaskDialog {
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .child(mono(format!("Issue #{}", issue.number), 11.5, theme.muted).flex_none())
+                .child(
+                    mono(
+                        say!("Issue #{number}", number = issue.number),
+                        11.5,
+                        theme.muted,
+                    )
+                    .flex_none(),
+                )
                 .child(line(one_line(&issue.title), 13., theme.ink).flex_1())
                 .child(
-                    button("no-issue", "Leave it out")
+                    button("no-issue", say!("Leave it out"))
                         .quiet()
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.issue = None;
@@ -426,14 +430,14 @@ impl Render for NewTaskDialog {
             .gap(px(8.))
             .cursor_pointer()
             .child(words(mark, 13., theme.muted).w(px(8.)))
-            .child(words("Advanced", 13., theme.body))
+            .child(words(say!("Advanced"), 13., theme.body))
             .on_click(cx.listener(|view, _, _, cx| {
                 view.is_advanced = !view.is_advanced;
                 cx.notify();
             }));
         let talks = toggle(
             "talks",
-            "Talk with the agent instead of letting it work alone",
+            say!("Talk with the agent instead of letting it work alone"),
             self.talks,
             move |is_on, _, cx| {
                 let _ = of_talks.update(cx, |view, cx| {
@@ -444,7 +448,7 @@ impl Render for NewTaskDialog {
         );
         let more = toggle(
             "more",
-            "Create more",
+            say!("Create more"),
             self.creates_more,
             move |is_on, _, cx| {
                 let _ = of_more.update(cx, |view, cx| {
@@ -453,8 +457,8 @@ impl Render for NewTaskDialog {
                 });
             },
         );
-        let mut dialog = Dialog::new("New task")
-            .child(part("Project").child(project))
+        let mut dialog = Dialog::new(say!("New task"))
+            .child(part(say!("Project")).child(project))
             .children(issue)
             .child(
                 div()
@@ -464,12 +468,12 @@ impl Render for NewTaskDialog {
                     .child(
                         div()
                             .flex()
-                            .child(label("What should the agent do?", cx).flex_1())
+                            .child(label(say!("What should the agent do?"), cx).flex_1())
                             .child(from_issue),
                     )
                     .child(well(self.text.clone(), cx)),
             )
-            .child(part("Agent").child(agent))
+            .child(part(say!("Agent")).child(agent))
             .child(talks)
             .child(advanced);
         if self.is_advanced {
@@ -479,7 +483,7 @@ impl Render for NewTaskDialog {
         dialog.width = 540.;
         dialog.has_cross = true;
         dialog.left = Some(more.into_any_element());
-        let start = button("start", "Start")
+        let start = button("start", say!("Start"))
             .main(true)
             .disabled(self.sending.is_sent());
         let start = start.on_click(cx.listener(|view, _, window, cx| view.start(window, cx)));

@@ -57,7 +57,13 @@ final class OpenComputer {
         task?.refresh()
     }
 
-    func failed(_ task: TaskModel, _ says: String) { failed("Task \(task.number): \(says)") }
+    /// Some texts come from the core together with what they are about.
+    func sayAnew() {
+        refresh()
+        task?.sayAnew()
+    }
+
+    func failed(_ task: TaskModel, _ says: String) { failed(say("Task {id}: {says}", ["id": "\(task.number)", "says": says])) }
 
     func failed(_ says: String) { onFailure(self, says) }
 

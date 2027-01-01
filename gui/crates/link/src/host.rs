@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 
+use nook_words::say;
 use rustix::event::{PollFd, PollFlags, poll};
 use rustix::io::Errno;
 use zeroize::Zeroizing;
@@ -232,7 +233,7 @@ impl Host {
     }
 
     fn begin_to_listen(&self, inner: &mut Inner) -> Result<Listening> {
-        let failed = || Error::io("could not listen for devices");
+        let failed = || Error::io(say!("could not listen for devices"));
         let listener = self.bind(&inner.kept)?;
         let port = listener.local_addr().map_err(failed())?.port();
         listener.set_nonblocking(true).map_err(failed())?;
@@ -260,7 +261,7 @@ impl Host {
             match listen_on(port, self.shared.settings.only_this_computer) {
                 Ok(listener) => return Ok(listener),
                 Err(error) if error.kind() != io::ErrorKind::AddrInUse => {
-                    return Err(Error::io("could not listen for devices")(error));
+                    return Err(Error::io(say!("could not listen for devices"))(error));
                 }
                 // The devices would look for it in vain on another one.
                 Err(_) if !kept.devices.is_empty() => break,

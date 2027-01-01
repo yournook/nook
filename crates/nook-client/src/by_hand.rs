@@ -1,6 +1,7 @@
 //! What a person reads about the commits that a recheck would take over, before it does.
 
 use nook_protocol::by_hand::{ByHand, CommitBy, WorktreeNow};
+use nook_words::{chosen, say};
 
 pub const DECIDED_BEFORE: &str = "An approval or a rejection from before does not count for them.";
 
@@ -19,10 +20,10 @@ pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     }
     let older = found.count.saturating_sub(most);
     if older > 0 {
-        lines.push(format!("  and {older} older"));
+        lines.push(format!("  {}", say!("and {older} older", older)));
     }
     if found.from_base {
-        lines.push("Newer commits of the base branch".to_owned());
+        lines.push(say!("Newer commits of the base branch").to_owned());
     }
     lines
 }
@@ -34,11 +35,11 @@ pub fn lost_commits(found: &ByHand, most: usize) -> Vec<String> {
         return Vec::new();
     }
     let older = found.lost.len().saturating_sub(most);
-    let mut lines = vec!["Not in the branch anymore, so the task loses them:".to_owned()];
+    let mut lines = vec![say!("Not in the branch anymore, so the task loses them:").to_owned()];
     let lost = found.lost[older..].iter();
     lines.extend(lost.map(|line| format!("  {}", line.describe())));
     if older > 0 {
-        lines.push("  and older ones".to_owned());
+        lines.push(format!("  {}", say!("and older ones")));
     }
     lines
 }
@@ -47,17 +48,17 @@ pub fn lost_commits(found: &ByHand, most: usize) -> Vec<String> {
 #[must_use]
 pub fn in_the_way(now: &WorktreeNow) -> Vec<String> {
     let files = now.describe_uncommitted();
-    let files = files.map(|files| format!("Not committed, so the gates cannot start: {files}"));
+    let files = files.map(|files| say!("Not committed, so the gates cannot start: {files}", files));
     let way = now.in_the_way.as_ref();
-    let way = way.map(|what| format!("The gates cannot start: {what}"));
+    let way = way.map(|what| say!("The gates cannot start: {what}", what));
     let not_known = now.not_known.as_ref();
-    let not_known = not_known.map(|why| format!("nook could not look at the worktree: {why}"));
+    let not_known = not_known.map(|why| say!("nook could not look at the worktree: {why}", why));
     [files, way, not_known].into_iter().flatten().collect()
 }
 
 /// The name of the product is always written small.
 fn capitalized(text: &str) -> String {
-    if text.starts_with("nook") {
+    if text.starts_with("nook") || !chosen().has_capitals() {
         return text.to_owned();
     }
     let mut letters = text.chars();

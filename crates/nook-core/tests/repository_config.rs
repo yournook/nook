@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-const ONLY_IN_CI: [&str; 18] = [
+const ONLY_IN_CI: [&str; 19] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     "scripts/changed-parts.sh \"$BASE\" >> \"$GITHUB_OUTPUT\"",
@@ -13,6 +13,7 @@ const ONLY_IN_CI: [&str; 18] = [
     // The graphical interface is a workspace of its own. Its app for the Mac needs a Mac.
     "cargo clippy --workspace --exclude nook-app --all-targets --locked -- -D warnings",
     "cargo test --workspace --exclude nook-app --locked",
+    "cargo test --manifest-path ../Cargo.toml -p nook-words --locked --target-dir target",
     "cargo clippy -p nook-app --all-targets --locked -- -D warnings",
     "cargo test -p nook-app --locked",
     // The mutation tests are too slow for the machine of a developer.

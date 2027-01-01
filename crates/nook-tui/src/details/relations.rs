@@ -88,7 +88,7 @@ impl Details {
 
 /// The color of its mark never says that this task needs the user.
 fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
-    let state = sentence(&other.state.words());
+    let state = sentence(other.state.words());
     let mark = match standing(other).0 {
         // It says where the other task is, and nothing here goes on.
         Mark::Runs => Mark::Still("▸"),

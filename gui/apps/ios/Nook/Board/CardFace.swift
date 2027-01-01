@@ -42,7 +42,7 @@ struct CardFace: View {
                     }
                 }
                 if let issue = card.issue {
-                    Text(verbatim: "Issue #\(issue)")
+                    Text(verbatim: say("Issue #{number}", ["number": "\(issue)"]))
                         .face(.monoMedium, 11)
                         .foregroundStyle(Palette.body)
                 }
@@ -106,8 +106,8 @@ struct RowFace: View {
 
 extension CardView {
     var spoken: String {
-        let others = others > 0 ? ", and \(others) more" : ""
-        let parts = [title, "task \(number)", projectName, reason + others, age]
+        let others = others > 0 ? ", " + say("and {count} more", ["count": "\(others)"]) : ""
+        let parts = [title, say("task {id}", ["id": "\(number)"]), projectName, reason + others, age]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 }

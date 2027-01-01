@@ -1,4 +1,4 @@
-use nook_client::text::{MADE_ADVICE, NOT_FOUND, left_command, made_rule, one_line};
+use nook_client::text::{left_command, made_advice, made_rule, not_found, one_line};
 use nook_protocol::event::{MadeEntry, RefChange};
 use nook_protocol::status::{LeftRunning, TaskDetails};
 
@@ -28,7 +28,7 @@ fn left_running(details: &TaskDetails, left: &LeftRunning) -> Item {
     let name = step_name(&left.name, left.run);
     let log = details.logs.iter().find(|log| log.step == left.step);
     let (right, processes) = match left.processes.len() {
-        0 => (String::new(), sentence(NOT_FOUND) + "\n"),
+        0 => (String::new(), sentence(not_found()) + "\n"),
         count => {
             let lines = left.processes.iter().map(|process| {
                 // A command can have several lines.
@@ -88,7 +88,7 @@ pub(super) fn made_by_setup(made: &[MadeEntry]) -> Option<Section> {
         ..Item::new(
             ItemId::Made,
             "Left out of the change".to_owned(),
-            Show::Text(format!("{lines}\n{MADE_ADVICE}\n")),
+            Show::Text(format!("{lines}\n{}\n", made_advice())),
         )
     };
     Some(section("Made by the setup", Tone::Busy, vec![item]))

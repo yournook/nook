@@ -13,6 +13,7 @@ use nook_app_model::clean::one_line;
 use nook_app_model::dialog::{Choice, Given, Picked, Question};
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::review::{Reason, Review};
+use nook_words::say;
 
 use super::sending::{Sending, Sends};
 use super::talk;
@@ -28,7 +29,9 @@ use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, strong, words};
 
-const GONE: &str = "The task is not there anymore.";
+fn gone() -> &'static str {
+    say!("The task is not there anymore.")
+}
 
 /// Opens the dialog for `by`, or the conversation if there is one. `from` is the window of the task,
 /// if that asks.
@@ -62,7 +65,7 @@ pub fn reject(
     let nook = Nook::of(cx);
     let (key, reason) = (sent.task.clone(), sent.reason());
     let Some(task) = nook.read(cx).snapshot().task(&key).cloned() else {
-        return warn(GONE, window, cx);
+        return warn(gone(), window, cx);
     };
     if !nook.update(cx, |nook, cx| nook.begin_rejection(&key, cx)) {
         return;
@@ -83,7 +86,7 @@ pub fn reject(
             let told = match answer {
                 Ok(done) => Told::done(done),
                 Err(failure) => Told::failed(
-                    format!("Task {} is not rejected.", sent.task.task),
+                    say!("Task {id} is not rejected.", id = sent.task.task),
                     &failure,
                 ),
             };
@@ -110,7 +113,7 @@ pub fn open_on_github(key: &TaskKey, window: &mut Window, cx: &mut App) {
     match page.filter(|url| url.starts_with("https://github.com/")) {
         Some(url) => cx.open_url(&url),
         None => warn(
-            "The task has no pull request and no issue on GitHub.",
+            say!("The task has no pull request and no issue on GitHub."),
             window,
             cx,
         ),
@@ -177,7 +180,7 @@ impl Sends for Asking {
         self.written = written.and_then(|(now, first)| (now != first).then_some(now));
         let why_not = {
             let task = Nook::read(cx).snapshot().task(&self.key);
-            task.map_or_else(|| Some(GONE.to_owned()), |task| self.by.why_not(task))
+            task.map_or_else(|| Some(gone().to_owned()), |task| self.by.why_not(task))
         };
         self.sending = Sending::default();
         self.sending.problem = Some(why_not.clone().unwrap_or_else(|| said(failure)).into());
@@ -227,7 +230,7 @@ impl Asking {
     ) {
         let (key, by) = (self.key.clone(), self.by);
         let Some(task) = Nook::read(cx).snapshot().task(&key).cloned() else {
-            return self.fail(GONE.to_owned(), cx);
+            return self.fail(gone().to_owned(), cx);
         };
         let of = key.clone();
         ask(
@@ -284,7 +287,7 @@ impl Asking {
             let is_one_line = asked.is_one_line;
             let rows = if asked.is_needed { 3 } else { 1 };
             let field = cx.new(|cx| {
-                let field = Field::new("", cx);
+                let field = Field::new(|| "", cx);
                 let mut field = if is_one_line {
                     field
                 } else {
@@ -418,7 +421,10 @@ impl Asking {
         let to = key.clone();
         let turn = { self.from.clone() }.map(|from| Turn::of(from, &key, cx));
         self.send(
-            format!("Not done: {}.", question.title.trim_end_matches('?')),
+            say!(
+                "Not done: {what}.",
+                what = question.title.trim_end_matches(['?', '？'])
+            ),
             move |machine| machine.perform(&key, &question, &given),
             |done| Told::done(done),
             move |asking, _, window, cx| {
@@ -482,7 +488,11 @@ impl Render for Asking {
         let Some(asked) = &self.asked else {
             let mut dialog = Dialog::new(self.title.clone());
             if self.sending.problem.is_none() {
-                dialog = dialog.child(words("Asking nook what this would do…", 14., theme.muted));
+                dialog = dialog.child(words(
+                    say!("Asking nook what this would do…"),
+                    14.,
+                    theme.muted,
+                ));
             }
             dialog.problem.clone_from(&self.sending.problem);
             dialog.buttons = vec![cancel()];
@@ -570,7 +580,7 @@ impl Render for Asking {
                 .focus(&made.options)
                 .into_any_element()
             } else {
-                let change = button("change", "Change").quiet().focus(&made.change);
+                let change = button("change", say!("Change")).quiet().focus(&made.change);
                 let change = change.on_click(cx.listener(move |asking, _, window, cx| {
                     asking.change(at, window, cx);
                 }));
@@ -623,5 +633,5 @@ impl Render for Asking {
 /// Closes what is in front without doing anything.
 #[must_use]
 pub fn cancel() -> crate::ui::button::Button {
-    button("cancel", "Cancel").on_click(|_, window, cx| close(window, cx))
+    button("cancel", say!("Cancel")).on_click(|_, window, cx| close(window, cx))
 }

@@ -15,6 +15,7 @@ mod pairing;
 mod sending;
 mod shown;
 mod task;
+mod words;
 
 uniffi::setup_scaffolding!();
 

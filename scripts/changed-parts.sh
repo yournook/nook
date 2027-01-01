@@ -21,7 +21,7 @@ while IFS= read -r file; do
     gui/*) gui=true ;;
     # What the graphical interface is built from, and what decides how both are checked.
     crates/nook-protocol/* | crates/nook-client/* | crates/nook-agent/* | crates/nook-shell/* | \
-        crates/nook-presets/* | Cargo.toml | rustfmt.toml | .github/* | scripts/*)
+        crates/nook-presets/* | crates/nook-words/* | Cargo.toml | rustfmt.toml | .github/* | scripts/*)
         core=true
         gui=true
         ;;

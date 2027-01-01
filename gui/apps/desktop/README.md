@@ -35,7 +35,7 @@ NOOK_APP_HOME=/tmp/nook-dev cargo run --manifest-path gui/Cargo.toml -p nook-app
 | Path | What it is |
 | --- | --- |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
-| `~/Library/Application Support/nook` | What you have looked at, and the appearance that you chose |
+| `~/Library/Application Support/nook` | What you have looked at, and the appearance and the language that you chose |
 
 ## Where the code is
 

@@ -13,6 +13,7 @@ pub mod devices;
 mod fake;
 pub mod home;
 pub mod keys;
+pub mod language;
 pub mod nook;
 pub mod notices;
 pub mod screens;

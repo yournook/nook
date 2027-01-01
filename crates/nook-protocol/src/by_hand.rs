@@ -1,6 +1,7 @@
 //! The commits that the branch of a task has besides those that Nook recorded, as clients see
 //! them.
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::task::{Task, TaskState};
@@ -76,9 +77,9 @@ impl CommitBy {
     #[must_use]
     pub fn describe(self) -> &'static str {
         match self {
-            Self::Person => "by you",
-            Self::Agent => "by the agent",
-            Self::Unknown => "nook cannot tell by whom",
+            Self::Person => say!("by you"),
+            Self::Agent => say!("by the agent"),
+            Self::Unknown => say!("nook cannot tell by whom"),
         }
     }
 }
@@ -86,23 +87,23 @@ impl CommitBy {
 impl ByHand {
     #[must_use]
     pub fn describe(&self) -> String {
-        let plural = if self.count == 1 { "" } else { "s" };
         let count = self.count;
-        if self.is_rewritten() {
-            let how = if self.count == 0 && !self.from_base {
-                "moved back"
-            } else {
-                "rewritten"
-            };
-            format!("the branch was {how}")
+        if self.is_rewritten() && count == 0 && !self.from_base {
+            say!("the branch was moved back").to_owned()
+        } else if self.is_rewritten() {
+            say!("the branch was rewritten").to_owned()
         } else if self.count == 0 {
-            "newer commits of the base branch".to_owned()
+            say!("newer commits of the base branch").to_owned()
         } else if self.is_all_by(CommitBy::Person) {
-            format!("{count} commit{plural} by you")
+            say!(one "{count} commit by you", many "{count} commits by you", count = count)
         } else if self.is_all_by(CommitBy::Agent) {
-            format!("{count} commit{plural} by the agent")
+            say!(
+                one "{count} commit by the agent",
+                many "{count} commits by the agent",
+                count = count
+            )
         } else {
-            format!("{count} newer commit{plural}")
+            say!(one "{count} newer commit", many "{count} newer commits", count = count)
         }
     }
 

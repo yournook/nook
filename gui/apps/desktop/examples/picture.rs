@@ -12,7 +12,8 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, point, px, size,
 };
 use nook_app::devices::Devices;
-use nook_app::home::home;
+use nook_app::home::{home, own_files};
+use nook_app::language;
 use nook_app::nook::Nook;
 use nook_app::set_up;
 use nook_app::shell::Shell;
@@ -44,6 +45,7 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
+        language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
     });

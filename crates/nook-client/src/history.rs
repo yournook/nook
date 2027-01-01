@@ -2,6 +2,7 @@
 
 use nook_protocol::task::TaskId;
 use nook_protocol::timeline::Timeline;
+use nook_words::{said_by_daemon, say};
 use unicode_width::UnicodeWidthStr as _;
 
 use crate::clock::Now;
@@ -56,18 +57,18 @@ pub fn of_task(id: TaskId, history: &Timeline, now: Now<'_>, room: Room) -> Vec<
     let mut last_day = now.day_and_time(now.at).map(|(day, _)| day);
     let entries = (left_out..).zip(&history.entries);
     if history.entries.is_empty() {
-        let nothing = format!("task {id} has never stopped");
+        let nothing = say!("task {id} has never stopped", id);
         add(0, Part::Heading, 0, vec![nothing]);
     }
     if left_out > 0 {
-        let text = format!("older entries that are not shown: {left_out}");
+        let text = say!("older entries that are not shown: {left_out}", left_out);
         add(left_out, Part::Heading, 0, vec![text]);
     }
     for (number, entry) in entries {
         let (day, time) = now.day_and_time(entry.at).unzip();
         if day != last_day {
             let text = day.clone();
-            let text = text.unwrap_or_else(|| "on an unknown day".to_owned());
+            let text = text.unwrap_or_else(|| say!("on an unknown day").to_owned());
             add(number, Part::Heading, 0, vec![text]);
             last_day = day;
         }
@@ -79,15 +80,25 @@ pub fn of_task(id: TaskId, history: &Timeline, now: Now<'_>, room: Room) -> Vec<
             Some(reason) if room.is_narrow => {
                 add(number, part, 0, vec![begin]);
                 let begin = " ".repeat(TIME);
-                add(number, part, TIME, broken(&begin, reason, room.columns));
+                add(
+                    number,
+                    part,
+                    TIME,
+                    broken(&begin, &said_by_daemon(reason), room.columns),
+                );
             }
             Some(reason) => {
                 let begin = format!("{begin:<REASON$}");
-                add(number, part, REASON, broken(&begin, reason, room.columns));
+                add(
+                    number,
+                    part,
+                    REASON,
+                    broken(&begin, &said_by_daemon(reason), room.columns),
+                );
             }
         }
         if let Some(told) = &entry.told {
-            let begin = format!("{}told: ", " ".repeat(TIME));
+            let begin = format!("{}{} ", " ".repeat(TIME), say!("told:"));
             let texts = broken(&begin, told, room.columns);
             add(number, Part::Told, begin.width(), texts);
         }

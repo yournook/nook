@@ -18,6 +18,7 @@ use nook_app_model::nook_client::history::{Part, Room, of_task};
 use nook_app_model::nook_protocol::timeline::Timeline;
 use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::{Attempt, Evidence};
+use nook_words::say;
 
 use super::review::is_path;
 use super::sources::{Diff, Kind, Text};
@@ -71,7 +72,7 @@ impl From<&Evidence> for Shown {
             Evidence::Changes => Self::Changes,
             Evidence::Log { step, name } => Self::Log {
                 step: step.clone(),
-                title: format!("Log of {name}"),
+                title: say!("Log of {name}", name),
                 // It is there because it says what is wrong.
                 has_failed: true,
                 grows: false,
@@ -92,9 +93,9 @@ impl Shown {
                 title.clone()
             }
             Self::File { path, .. } => one_line(path),
-            Self::Changes => "All changes".to_owned(),
-            Self::History => "History".to_owned(),
-            Self::Page { .. } => "On GitHub".to_owned(),
+            Self::Changes => say!("All changes").to_owned(),
+            Self::History => say!("History").to_owned(),
+            Self::Page { .. } => say!("On GitHub").to_owned(),
         }
     }
 }
@@ -536,7 +537,7 @@ impl Viewer {
             .unwrap_or_default()
             .to_owned();
         let field = cx.new(|cx| {
-            let mut field = Field::new("What should change here?", cx).rows(2, 10);
+            let mut field = Field::new(|| say!("What should change here?"), cx).rows(2, 10);
             field.set_text(text, cx);
             field
         });
@@ -695,7 +696,7 @@ impl Render for Viewer {
             let chosen = usize::from(self.is_split);
             let sides = switch(
                 "sides",
-                ["Lines", "Side by side"],
+                [say!("Lines"), say!("Side by side")],
                 chosen,
                 move |to, _, cx| {
                     let _ = view.update(cx, |viewer, cx| viewer.set_split(to == 1, cx));
@@ -749,7 +750,7 @@ impl Render for Viewer {
                 .px(px(16.))
                 .cursor_pointer()
                 .hover(move |style| style.bg(hovered))
-                .child(words("Next to look at", 12.5, theme.muted).flex_none())
+                .child(words(say!("Next to look at"), 12.5, theme.muted).flex_none())
                 .child(dot(theme.yellow_line, false))
                 .child(strong(next.title, 13., theme.ink).flex_none())
                 .children(next.about.map(|about| {
@@ -763,7 +764,7 @@ impl Render for Viewer {
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(ViewerEvent::Next(reason))))
         });
         let failure = self.marked.filter(|_| is_log).map(|at| {
-            button("failure", "First failure")
+            button("failure", say!("First failure"))
                 .height(px(21.))
                 .quiet()
                 .on_click(cx.listener(move |viewer, _, _, cx| {
@@ -781,8 +782,7 @@ impl Render for Viewer {
             {
                 None
             }
-            1 => Some("1 line".to_owned()),
-            count => Some(format!("{count} lines")),
+            count => Some(say!(one "{count} line", many "{count} lines", count = count)),
         };
         let says = |text: SharedString, color| {
             div()
@@ -792,7 +792,7 @@ impl Render for Viewer {
         };
         let content = match &self.content {
             Content::Reading | Content::Log(Log { marks: None, .. }) => {
-                says("Reading…".into(), theme.dim)
+                says(say!("Reading…").into(), theme.dim)
             }
             Content::Failed(why) => says(why.clone(), theme.red),
             Content::Page(url) => {
@@ -805,13 +805,16 @@ impl Render for Viewer {
                     .p(px(18.))
                     .child(mono(one_line(url), 12.5, theme.body).whitespace_normal())
                     .child(
-                        button("page", "Open on GitHub").on_click(move |_, _, cx| cx.open_url(&to)),
+                        button("page", say!("Open on GitHub"))
+                            .on_click(move |_, _, cx| cx.open_url(&to)),
                     )
                     .into_any_element()
             }
-            Content::Patch(_) if self.count == 0 => says("Nothing changed.".into(), theme.dim),
+            Content::Patch(_) if self.count == 0 => {
+                says(say!("Nothing changed.").into(), theme.dim)
+            }
             Content::Log(_) | Content::Lines if self.count == 0 => {
-                says("There is nothing in it.".into(), theme.dim)
+                says(say!("There is nothing in it.").into(), theme.dim)
             }
             _ => self.lines.clone().into_any_element(),
         };
@@ -895,12 +898,12 @@ impl RenderOnce for NoteBox {
                 .justify_end()
                 .gap(px(8.))
                 .child(
-                    button("leave", "Cancel")
+                    button("leave", say!("Cancel"))
                         .height(px(26.))
                         .on_click(move |_, window, cx| leave(false, window, cx)),
                 )
                 .child(
-                    button("keep", "Keep the note")
+                    button("keep", say!("Keep the note"))
                         .height(px(26.))
                         .main(true)
                         .on_click(move |_, window, cx| keep(true, window, cx)),

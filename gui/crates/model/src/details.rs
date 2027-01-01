@@ -3,11 +3,12 @@
 
 use nook_client::by_hand::in_the_way;
 use nook_client::history::{Room, of_task};
-use nook_client::text::{KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, left_command, made_rule};
+use nook_client::text::{kept_advice, left_command, made_advice, made_rule, not_found};
 use nook_protocol::by_hand::{CommitBy, CommitLine, NewCommit};
 use nook_protocol::cause::CauseKind;
 use nook_protocol::commits::TaskCommit;
-use nook_protocol::event::{CheckOutcome, Risk, Verdict, WaitsFor};
+use nook_protocol::config::RiskLevel;
+use nook_protocol::event::{CheckOutcome, Risk, SignalKind, Verdict, WaitsFor};
 use nook_protocol::limit;
 use nook_protocol::requests::AskedBy;
 use nook_protocol::status::{
@@ -16,6 +17,7 @@ use nook_protocol::status::{
 };
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::timeline::Timeline;
+use nook_words::{list, said_by_daemon, say};
 
 use crate::card::{Mark, Now, Tone};
 use crate::clean::{everything, one_line, sentence};
@@ -111,23 +113,23 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
     let last = details.checked_run();
     let often = [
         section(
-            "Asked",
+            say!("Asked"),
             details.agent.as_deref().map(one_line),
             asked(details),
         ),
-        section("The issue", None, about_issue(details)),
+        section(say!("The issue"), None, about_issue(details)),
         by_hand(details),
-        section("In the worktree", None, worktree(details)),
+        section(say!("In the worktree"), None, worktree(details)),
         why_it_needed_you(details),
-        section("Why it stopped", None, why_it_stopped(task, details)),
-        section("The agent left a note", None, notes(details)),
+        section(say!("Why it stopped"), None, why_it_stopped(task, details)),
+        section(say!("The agent left a note"), None, notes(details)),
         not_pushed(details).filter(|_| !is_about_github),
         kept_output(details),
         pull_request(details, commits.len()),
         details.risk.as_ref().and_then(risk),
         gates(details, last),
         section(
-            "Commits",
+            say!("Commits"),
             Some(commits.len().to_string()),
             commit_items(details, commits),
         ),
@@ -136,15 +138,16 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
     let (written, read): (Vec<_>, Vec<_>) = { details.logs.iter() }
         .filter(|log| !log.is_gate())
         .partition(|log| !log.ended);
-    let logs = |logs: Vec<&StepLog>| section("Logs", None, logs.into_iter().map(step).collect());
+    let logs =
+        |logs: Vec<&StepLog>| section(say!("Logs"), None, logs.into_iter().map(step).collect());
     let mut seldom = vec![
-        section("What the agent said", None, messages(details)),
+        section(say!("What the agent said"), None, messages(details)),
         operations(details),
         decision(details),
         history_of(details),
         start(details),
-        section("Still ran afterwards", None, left_running(details)),
-        section("Pulled while it ran", None, pulled(details)),
+        section(say!("Still ran afterwards"), None, left_running(details)),
+        section(say!("Pulled while it ran"), None, pulled(details)),
         made_by_setup(details),
         logs(read),
     ];
@@ -159,9 +162,9 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
     often.chain(seldom).collect()
 }
 
-fn of_run(name: &str, run: u32) -> String {
+pub(crate) fn of_run(name: &str, run: u32) -> String {
     if run > 1 {
-        format!("{name}, run {run}")
+        say!("{name}, run {run}", name, run)
     } else {
         name.to_owned()
     }
@@ -183,13 +186,13 @@ pub fn beyond_title<'a>(asked: &'a str, title: &str) -> Option<&'a str> {
 fn asked(details: &TaskDetails) -> Vec<Item> {
     let parts = details.asked.iter().map(|part| {
         let by = match (part.by, &details.issue) {
-            (AskedBy::Issue, Some(issue)) => format!("From issue #{}", issue.number),
-            (AskedBy::Issue, None) => "From the issue".to_owned(),
-            (AskedBy::User, _) => "By you".to_owned(),
+            (AskedBy::Issue, Some(issue)) => say!("From issue #{number}", number = issue.number),
+            (AskedBy::Issue, None) => say!("From the issue").to_owned(),
+            (AskedBy::User, _) => say!("By you").to_owned(),
         };
         let name = match part.run {
             Some(run) => of_run(&by, run),
-            None => format!("{by}, for the next run"),
+            None => say!("{by}, for the next run", by),
         };
         let first = part.text.lines().find(|line| !line.trim().is_empty());
         Item {
@@ -203,7 +206,7 @@ fn asked(details: &TaskDetails) -> Vec<Item> {
     if let Some((whole, prompt)) = whole
         && whole.trim() != prompt.trim()
     {
-        items.push(Item::text("The whole text for the agent", whole));
+        items.push(Item::text(say!("The whole text for the agent"), whole));
     }
     items
 }
@@ -211,11 +214,15 @@ fn asked(details: &TaskDetails) -> Vec<Item> {
 fn about_issue(details: &TaskDetails) -> Vec<Item> {
     let changed = details.about_issue().map(|now| {
         let now = sentence(&one_line(&now));
-        Item::text("The issue changed", &now)
+        Item::text(say!("The issue changed"), &now)
     });
     let failed = details.issue_write_failed.as_deref().map(|why| {
-        let text = format!("{}\n\nnook tries again.", sentence(why));
-        Item::text("The issue does not have this state", &text)
+        let text = format!(
+            "{}\n\n{}",
+            sentence(&said_by_daemon(why)),
+            say!("nook tries again.")
+        );
+        Item::text(say!("The issue does not have this state"), &text)
     });
     changed.into_iter().chain(failed).collect()
 }
@@ -228,7 +235,13 @@ fn by_hand(details: &TaskDetails) -> Option<Section> {
             author,
             subject,
         } = line;
-        let text = format!("commit {hash}\nAuthor: {author}\n\n{subject}\n\n{right}\n");
+        let text = {
+            let (commit, by) = (
+                say!("Commit {hash}", hash),
+                say!("Author: {author}", author),
+            );
+            format!("{commit}\n{by}\n\n{subject}\n\n{right}\n")
+        };
         Item {
             right: Some(right),
             ..Item::text(one_line(&line.describe()), &text)
@@ -240,7 +253,7 @@ fn by_hand(details: &TaskDetails) -> Option<Section> {
         .collect();
     if found.is_rewritten() {
         let lost = found.lost.iter();
-        items.extend(lost.map(|line| item(line, "Lost if you go on".to_owned())));
+        items.extend(lost.map(|line| item(line, say!("Lost if you go on").to_owned())));
     }
     section(&sentence(&one_line(&found.describe())), None, items)
 }
@@ -260,13 +273,13 @@ fn why_it_needed_you(details: &TaskDetails) -> Option<Section> {
         return None;
     }
     let items = details.signals.iter().map(|signal| {
-        let detail = sentence(&one_line(&signal.detail));
+        let detail = sentence(&one_line(&said_by_daemon(&signal.detail)));
         Item {
             more: Some(detail.clone()),
-            ..Item::text(sentence(&signal.kind.as_str().replace('_', " ")), &detail)
+            ..Item::text(name_of(signal.kind), &detail)
         }
     });
-    section("Why it needed you", None, items.collect())
+    section(say!("Why it needed you"), None, items.collect())
 }
 
 fn why_it_stopped(task: &Task, details: &TaskDetails) -> Vec<Item> {
@@ -276,8 +289,8 @@ fn why_it_stopped(task: &Task, details: &TaskDetails) -> Vec<Item> {
         TaskState::Dropped => true,
         _ => false,
     };
-    let reason = sentence(&one_line(&details.task.reason));
-    let item = has_reason.then(|| Item::text(reason, &details.task.reason));
+    let reason = said_by_daemon(&details.task.reason);
+    let item = has_reason.then(|| Item::text(sentence(&one_line(&reason)), &reason));
     item.into_iter().collect()
 }
 
@@ -295,8 +308,9 @@ fn notes(details: &TaskDetails) -> Vec<Item> {
         };
         Some(Item {
             more: Some(one_line(&note.first_line())),
-            right: { report.issue.as_ref() }.map(|issue| format!("Issue #{}", issue.number)),
-            ..Item::text(of_run("Note of the agent", report.run), &text)
+            right: { report.issue.as_ref() }
+                .map(|issue| say!("Issue #{number}", number = issue.number)),
+            ..Item::text(of_run(say!("Note of the agent"), report.run), &text)
         })
     });
     notes.collect()
@@ -306,9 +320,12 @@ fn messages(details: &TaskDetails) -> Vec<Item> {
     let runs = details.agent_runs.iter().rev();
     let messages = runs.filter_map(|report| {
         let message = report.last_message.as_ref()?;
-        let cut = "\n\nThe agent printed more before this, which is in its log.";
-        let text = message.text.trim_end().to_owned() + if message.is_cut { cut } else { "" };
-        Some(Item::text(of_run("Last message", report.run), &text))
+        let mut text = message.text.trim_end().to_owned();
+        if message.is_cut {
+            text += "\n\n";
+            text += say!("The agent printed more before this, which is in its log.");
+        }
+        Some(Item::text(of_run(say!("Last message"), report.run), &text))
     });
     messages.collect()
 }
@@ -316,9 +333,9 @@ fn messages(details: &TaskDetails) -> Vec<Item> {
 fn not_pushed(details: &TaskDetails) -> Option<Section> {
     let failed = details.push_failed.as_ref()?;
     let title = if details.pull_request.is_some() {
-        "Not pushed"
+        say!("Not pushed")
     } else {
-        "No pull request"
+        say!("No pull request")
     };
     let told = failed.told();
     let item = Item::text(sentence(&one_line(&told)), &told);
@@ -328,12 +345,12 @@ fn not_pushed(details: &TaskDetails) -> Option<Section> {
 fn kept_output(details: &TaskDetails) -> Option<Section> {
     let places = details.kept_output.iter();
     let places: Vec<String> = places.map(|it| it.to_string_lossy().into_owned()).collect();
-    let text = format!("{}\n\n{KEPT_ADVICE}", places.join("\n"));
+    let text = format!("{}\n\n{}", places.join("\n"), kept_advice());
     let item = Item {
         right: Some(places.len().to_string()),
         ..Item::text(one_line(places.first()?), &text)
     };
-    section("Taken out of the worktree and kept", None, vec![item])
+    section(say!("Taken out of the worktree and kept"), None, vec![item])
 }
 
 fn pull_request(details: &TaskDetails, commits: usize) -> Option<Section> {
@@ -342,22 +359,28 @@ fn pull_request(details: &TaskDetails, commits: usize) -> Option<Section> {
     let sub = problems.first().map(pull_request::short).map(sentence);
     let name = format!("#{} {}", open.number, one_line(&open.title));
     let text = pull_request::text(details, open, commits);
-    section("Pull request", sub, vec![Item::text(name, &text)])
+    section(say!("Pull request"), sub, vec![Item::text(name, &text)])
 }
 
 fn risk(risk: &Risk) -> Option<Section> {
     let rules = risk.rules.iter().map(|rule| {
-        let level = sentence(&rule.level.to_string());
-        let (reason, files) = (&rule.reason, rule.files.join("\n"));
-        let text = format!("{level} risk: {reason}\n\nThese files changed:\n\n{files}\n");
+        let level = level_of(rule.level);
+        let (reason, files) = (said_by_daemon(&rule.reason), rule.files.join("\n"));
+        let text = {
+            let changed = say!("These files changed:");
+            format!(
+                "{}\n\n{changed}\n\n{files}\n",
+                say!("{level} risk: {reason}", level, reason)
+            )
+        };
         Item {
-            right: Some(level),
-            ..Item::text(one_line(reason), &text)
+            right: Some(level.to_owned()),
+            ..Item::text(one_line(&reason), &text)
         }
     });
     section(
-        "Risk",
-        Some(sentence(&risk.level.to_string())),
+        say!("Risk"),
+        Some(level_of(risk.level).to_owned()),
         rules.collect(),
     )
 }
@@ -373,26 +396,28 @@ fn gates(details: &TaskDetails, run: u32) -> Option<Section> {
         .filter_map(|check| gate_to_come(details, check));
     let checked = checks().map(|check| gate(details, check));
     let items = checked.chain(begun.map(step)).chain(to_come);
-    let sub = (details.runs > 1).then(|| format!("Run {run} of {}", details.runs));
-    section("Gates", sub, items.collect())
+    let sub = (details.runs > 1).then(|| say!("Run {run} of {total}", run, total = details.runs));
+    section(say!("Gates"), sub, items.collect())
 }
 
 fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
     let result = &check.result;
     let (mark, tone, how) = match (result.outcome, result.exit_code) {
         (CheckOutcome::Passed, _) => (Mark::Good, Tone::Done, None),
-        (CheckOutcome::Failed, Some(code)) => {
-            (Mark::Bad, Tone::Stopped, Some(format!("exit code {code}")))
-        }
-        (CheckOutcome::Failed, None) => (Mark::Bad, Tone::Stopped, Some("killed".to_owned())),
+        (CheckOutcome::Failed, Some(code)) => (
+            Mark::Bad,
+            Tone::Stopped,
+            Some(say!("exit code {code}", code)),
+        ),
+        (CheckOutcome::Failed, None) => (Mark::Bad, Tone::Stopped, Some(say!("killed").to_owned())),
         (CheckOutcome::TimedOut, _) => (Mark::Bad, Tone::Stopped, result.did_not_finish()),
     };
     let limit = match details.given_limit(result) {
-        Some(_) if result.outcome == CheckOutcome::TimedOut => Some("your limit".to_owned()),
-        Some(given) => Some(format!("with your limit {}", limit::show(given))),
+        Some(_) if result.outcome == CheckOutcome::TimedOut => Some(say!("your limit").to_owned()),
+        Some(given) => Some(say!("with your limit {time}", time = limit::show(given))),
         None => None,
     };
-    let from = result.taken_from.map(|run| format!("from run {run}"));
+    let from = result.taken_from.map(|run| say!("from run {run}", run));
     let more: Vec<String> = how.into_iter().chain(limit).chain(from).collect();
     let has_log = details.logs.iter().any(|log| log.step == check.step);
     let look = if has_log {
@@ -401,14 +426,17 @@ fn gate(details: &TaskDetails, check: &CheckReport) -> Item {
             grows: false,
         }
     } else {
-        Look::Text("The log was deleted.".to_owned())
+        Look::Text(say!("The log was deleted.").to_owned())
     };
     // One that did not finish took as long as its limit, which is said already.
     let took = result.did_not_finish().is_none();
     Item {
         mark: Some((mark, tone)),
-        more: (!more.is_empty()).then(|| sentence(&one_line(&more.join(", ")))),
-        right: took.then(|| format!("{:.1}s", result.duration.as_secs_f64())),
+        more: (!more.is_empty()).then(|| sentence(&one_line(&list(more.clone())))),
+        right: took.then(|| {
+            let seconds = format!("{:.1}", result.duration.as_secs_f64());
+            say!("{seconds}s", seconds)
+        }),
         ..Item::new(one_line(&result.name), look)
     }
 }
@@ -423,21 +451,26 @@ fn gate_to_come(details: &TaskDetails, check: &UnfinishedCheck) -> Option<Item> 
             let waiting = details.task.waiting_check.as_ref()?;
             let why = match waiting.waits_for {
                 WaitsFor::Task(_) => {
-                    "Only one gate with exclusive = true runs at a time, over all projects."
+                    say!("Only one gate with exclusive = true runs at a time, over all projects.")
                 }
                 WaitsFor::Memory { .. } => {
-                    "Memory is short. The gate starts when there is enough again, or when nothing \
-                     else of nook works."
+                    say!(
+                        "Memory is short. The gate starts when there is enough again, or when \
+                         nothing else of nook works."
+                    )
                 }
             };
             let waiting = one_line(&waiting.to_string());
-            let text = format!("{waiting}\n\n{why}\nIts time limit counts from its start.");
-            (Mark::Open, Some("Waits"), text)
+            let text = {
+                let limit = say!("Its time limit counts from its start.");
+                format!("{waiting}\n\n{why}\n{limit}")
+            };
+            (Mark::Open, Some(say!("Waits")), text)
         }
-        UnfinishedState::ToCome => (Mark::Open, None, "It has not run yet.".to_owned()),
+        UnfinishedState::ToCome => (Mark::Open, None, say!("It has not run yet.").to_owned()),
         UnfinishedState::DidNotRun => {
-            let text = "It did not run.".to_owned();
-            (Mark::Without, Some("Did not run"), text)
+            let text = say!("It did not run.").to_owned();
+            (Mark::Without, Some(say!("Did not run")), text)
         }
     };
     Some(Item {
@@ -447,8 +480,19 @@ fn gate_to_come(details: &TaskDetails, check: &UnfinishedCheck) -> Option<Item> 
     })
 }
 
+/// A gate has its name from nook.toml, and the other steps have theirs from nook.
+pub(crate) fn name_of_step(step: &str, name: &str) -> String {
+    let own = match step.rsplit('/').next() {
+        Some("agent") => say!("agent", as "the name of a log"),
+        Some("setup") => say!("setup", as "the name of a log"),
+        Some("teardown") => say!("teardown", as "the name of a log"),
+        _ => return one_line(name),
+    };
+    own.to_owned()
+}
+
 fn step(log: &StepLog) -> Item {
-    let name = one_line(&log.name);
+    let name = name_of_step(&log.step, &log.name);
     let (name, works) = if log.is_gate() {
         (name, Tone::Checks)
     } else {
@@ -460,7 +504,7 @@ fn step(log: &StepLog) -> Item {
     };
     Item {
         mark: (!log.ended).then_some((Mark::Turns, works)),
-        more: (!log.ended).then(|| "Runs now".to_owned()),
+        more: (!log.ended).then(|| say!("Runs now").to_owned()),
         ..Item::new(name, look)
     }
 }
@@ -485,11 +529,11 @@ fn made_by(details: &TaskDetails, hash: &str) -> Option<&'static str> {
     let is_it = |commit: &&NewCommit| commit.line.hash == hash;
     match by_hand.iter().find(is_it).map(|commit| commit.by) {
         // Those of the base branch are among them, and nothing says which ones.
-        None if details.has_base_commits => Some("Not by hand"),
+        None if details.has_base_commits => Some(say!("Not by hand")),
         _ if by_hand.is_empty() => None,
-        Some(CommitBy::Person) => Some("By you"),
-        Some(CommitBy::Unknown) => Some("By whom?"),
-        Some(CommitBy::Agent) | None => Some("By the agent"),
+        Some(CommitBy::Person) => Some(say!("By you")),
+        Some(CommitBy::Unknown) => Some(say!("By whom?")),
+        Some(CommitBy::Agent) | None => Some(say!("By the agent")),
     }
 }
 
@@ -504,12 +548,13 @@ fn changes(details: &TaskDetails) -> Option<Section> {
         };
         Item::new(one_line(&file.path), look)
     });
-    let all = (files.len() > 1).then(|| Item::new("All changes", Look::Changes));
-    let sub = match files.len() {
-        1 => "1 file".to_owned(),
-        count => format!("{count} files"),
-    };
-    section("Changes", Some(sub), all.into_iter().chain(items).collect())
+    let all = (files.len() > 1).then(|| Item::new(say!("All changes"), Look::Changes));
+    let sub = say!(one "{count} file", many "{count} files", count = files.len());
+    section(
+        say!("Changes"),
+        Some(sub),
+        all.into_iter().chain(items).collect(),
+    )
 }
 
 /// What nook refused, and how much else the agent did. The list of all of it is only in the
@@ -525,21 +570,24 @@ fn operations(details: &TaskDetails) -> Option<Section> {
         refused.map(|refused| {
             let (kind, about) = refused.operation.describe();
             let what = sentence(&format!("{kind}  {}", one_line(&about)));
-            let reason = sentence(&one_line(&refused.refusal.reason));
+            let reason = sentence(&one_line(&said_by_daemon(&refused.refusal.reason)));
             let told = one_line(&refused.refusal.instead);
             Item {
                 mark: Some((Mark::Bad, Tone::Stopped)),
                 more: Some(reason.clone()),
-                right: (run.run > 1).then(|| format!("Run {}", run.run)),
+                right: (run.run > 1).then(|| say!("Run {run}", run = run.run)),
                 ..Item::text(
                     what.clone(),
-                    &format!("{what}\n\n{reason}\n\nThe agent was told: {told}"),
+                    &format!(
+                        "{what}\n\n{reason}\n\n{}",
+                        say!("The agent was told: {told}", told)
+                    ),
                 )
             }
         })
     });
-    let sub = format!("{refused} refused");
-    section("What the agent did", Some(sub), items.collect())
+    let sub = say!("{count} refused", count = refused);
+    section(say!("What the agent did"), Some(sub), items.collect())
 }
 
 fn decision(details: &TaskDetails) -> Option<Section> {
@@ -547,31 +595,33 @@ fn decision(details: &TaskDetails) -> Option<Section> {
     let (mark, word, reason) = match &decision.verdict {
         Verdict::Approved { reason } => {
             let mark = (Mark::Good, Tone::Done);
-            (mark, "Approved by you", reason.as_deref())
+            (mark, say!("Approved by you"), reason.as_deref())
         }
         Verdict::Rejected { reason } => {
             let mark = (Mark::Bad, Tone::Stopped);
-            (mark, "Rejected by you", Some(&**reason))
+            (mark, say!("Rejected by you"), Some(&**reason))
         }
     };
-    let reason = reason.unwrap_or("No reason was given.");
-    let text = format!("{word}\n\n{reason}\n\nCommit {}", decision.commit);
+    let reason = reason.unwrap_or(say!("No reason was given."));
+    let text = {
+        let commit = say!("Commit {hash}", hash = decision.commit);
+        format!("{word}\n\n{reason}\n\n{commit}")
+    };
     let item = Item {
         mark: Some(mark),
         more: Some(one_line(reason)),
         ..Item::text(word, &text)
     };
-    section("Decision", None, vec![item])
+    section(say!("Decision"), None, vec![item])
 }
 
 fn history_of(details: &TaskDetails) -> Option<Section> {
     let times = match details.stops {
         0 => return None,
-        1 => "Stopped 1 time".to_owned(),
-        stops => format!("Stopped {stops} times"),
+        count => say!(one "Stopped {count} time", many "Stopped {count} times", count = count),
     };
-    let item = Item::new("Every stop and start", Look::History);
-    section("History", Some(times), vec![item])
+    let item = Item::new(say!("Every stop and start"), Look::History);
+    section(say!("History"), Some(times), vec![item])
 }
 
 /// Every stop and start of a task, in lines that an app breaks itself.
@@ -591,11 +641,14 @@ fn start(details: &TaskDetails) -> Option<Section> {
     let commit = &start.commit;
     let said = start.describe().unwrap_or_else(|| {
         let short = commit.get(..7).unwrap_or(commit);
-        format!("{short} without changes of other tasks")
+        say!("{commit} without changes of other tasks", commit = short)
     });
-    let text = format!("Its branch started at {said}.\n\n{commit}");
+    let text = format!(
+        "{}\n\n{commit}",
+        say!("Its branch started at {said}.", said)
+    );
     let item = Item::text(sentence(&one_line(&said)), &text);
-    section("Where it started", None, vec![item])
+    section(say!("Where it started"), None, vec![item])
 }
 
 fn left_running(details: &TaskDetails) -> Vec<Item> {
@@ -607,19 +660,25 @@ fn left_running(details: &TaskDetails) -> Vec<Item> {
         let processes: Vec<String> = processes.collect();
         let is_known = left.processes.iter().all(|it| it.started.is_some());
         let why = if is_known {
-            "nook did not stop this, because build tools leave some processes on purpose. It can \
-             have ended since. If you do not need it, stop it yourself."
+            say!(
+                "nook did not stop this, because build tools leave some processes on purpose. It \
+                 can have ended since. If you do not need it, stop it yourself."
+            )
         } else {
-            "nook cannot tell whether what may be another program is still of this step, so it \
-             does not stop it. It can have ended since. Look what it is before you stop it \
-             yourself."
+            say!(
+                "nook cannot tell whether what may be another program is still of this step, so \
+                 it does not stop it. It can have ended since. Look what it is before you stop it \
+                 yourself."
+            )
         };
         let (right, said) = match processes.len() {
-            0 => (None, sentence(NOT_FOUND)),
-            1 => (Some("1 process".to_owned()), processes.join("\n")),
-            count => (Some(format!("{count} processes")), processes.join("\n")),
+            0 => (None, sentence(not_found())),
+            count => {
+                let count = say!(one "{count} process", many "{count} processes", count = count);
+                (Some(count), processes.join("\n"))
+            }
         };
-        let name = of_run(&sentence(&one_line(&left.name)), left.run);
+        let name = of_run(&sentence(&name_of_step(&left.step, &left.name)), left.run);
         Item {
             right,
             ..Item::text(name, &format!("{said}\n\n{why}"))
@@ -631,8 +690,9 @@ fn left_running(details: &TaskDetails) -> Vec<Item> {
 fn pulled(details: &TaskDetails) -> Vec<Item> {
     let items = details.pulled.iter().map(|change| {
         let name = change.name.strip_prefix("refs/heads/");
-        let why = "The remote has this commit on the same branch, so it is no reason to look at \
-                   the task.";
+        let why = say!(
+            "The remote has this commit on the same branch, so it is no reason to look at the task."
+        );
         let name = one_line(name.unwrap_or(&change.name));
         Item::text(name, &format!("{change}\n\n{why}"))
     });
@@ -645,12 +705,40 @@ fn made_by_setup(details: &TaskDetails) -> Option<Section> {
         let ignore = one_line(&made.ignore);
         format!("{ignore}\n  {}\n", sentence(made_rule(made)))
     });
-    let text = format!("{}\n{MADE_ADVICE}", lines.collect::<String>());
+    let text = format!("{}\n{}", lines.collect::<String>(), made_advice());
     let item = Item {
         right: Some(made.len().to_string()),
-        ..Item::text("Left out of the change", &text)
+        ..Item::text(say!("Left out of the change"), &text)
     };
-    section("Made by the setup", None, vec![item]).filter(|_| !made.is_empty())
+    section(say!("Made by the setup"), None, vec![item]).filter(|_| !made.is_empty())
+}
+
+fn level_of(level: RiskLevel) -> &'static str {
+    match level {
+        RiskLevel::High => say!("High", as "a risk"),
+        RiskLevel::Medium => say!("Medium", as "a risk"),
+        RiskLevel::Low => say!("Low", as "a risk"),
+    }
+}
+
+pub(crate) fn name_of(signal: SignalKind) -> &'static str {
+    match signal {
+        SignalKind::NothingChanged => say!("Nothing changed"),
+        SignalKind::NoGate => say!("No gate"),
+        SignalKind::GateNotPassed => say!("Gate not passed"),
+        SignalKind::NoTestRan => say!("No test ran"),
+        SignalKind::ProtectedFileChanged => say!("Protected file changed"),
+        SignalKind::HighRisk => say!("High risk"),
+        SignalKind::ResultChanged => say!("Result changed"),
+        SignalKind::TestWeakened => say!("Test weakened"),
+        SignalKind::TestFocused => say!("Test focused"),
+        SignalKind::TestsNotCompared => say!("Tests not compared"),
+        SignalKind::RefChanged => say!("Branch or tag changed"),
+        SignalKind::NoteLeft => say!("Note left"),
+        SignalKind::AgentUnheard => say!("Agent unheard"),
+        SignalKind::EarlierTaskChanged => say!("Earlier task changed"),
+        SignalKind::BaseConflict => say!("Conflict with the base branch"),
+    }
 }
 
 #[cfg(test)]

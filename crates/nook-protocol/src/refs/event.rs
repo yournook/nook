@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 /// Refs other than the task branch, or shared Git settings, changed while the agent or the checks
@@ -56,11 +57,13 @@ impl fmt::Display for RefChange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = &self.name;
         match (&self.old, &self.new) {
-            _ if !name.starts_with("refs/") => write!(f, "{name} changed"),
-            (Some(old), Some(new)) => write!(f, "{name} moved from {old} to {new}"),
-            (None, Some(new)) => write!(f, "{name} was created at {new}"),
-            (Some(old), None) => write!(f, "{name} was deleted at {old}"),
-            (None, None) => write!(f, "{name} did not change"),
+            _ if !name.starts_with("refs/") => f.write_str(&say!("{name} changed", name)),
+            (Some(old), Some(new)) => {
+                f.write_str(&say!("{name} moved from {old} to {new}", name, old, new))
+            }
+            (None, Some(new)) => f.write_str(&say!("{name} was created at {new}", name, new)),
+            (Some(old), None) => f.write_str(&say!("{name} was deleted at {old}", name, old)),
+            (None, None) => f.write_str(&say!("{name} did not change", name)),
         }
     }
 }

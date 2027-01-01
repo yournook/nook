@@ -466,6 +466,39 @@ pub fn attempt_within(daemon: impl Into<Address>, limit: Duration) -> anyhow::Re
     handshake(stream, limit)
 }
 
+/// For a client that has a way of its own to the daemon, such as an app that is updated apart from
+/// it. Unlike [`attempt_within`], this never makes a daemon stop: the first hello has a version that
+/// no daemon stops for, and the real one follows only if the versions are the same.
+///
+/// The `limit` is for each of the two answers and must not be zero.
+pub fn attempt_over(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
+    stream
+        .set_read_timeout(Some(limit))
+        .context("the handshake with the daemon failed")?;
+    let mut reader = BufReader::new(stream);
+    match exchange(&mut reader, &Request::Hello { protocol: 0 }) {
+        Ok(Response::Error {
+            code:
+                ErrorCode::VersionMismatch {
+                    daemon_protocol,
+                    active_tasks,
+                    ..
+                },
+            ..
+        }) if daemon_protocol != PROTOCOL_VERSION => Ok(Attempt::OtherVersion {
+            daemon_protocol,
+            active_tasks,
+        }),
+        Ok(Response::Error {
+            code: ErrorCode::VersionMismatch { .. },
+            ..
+        }) => handshake(reader.into_inner(), limit),
+        Ok(other) => Err(anyhow!("the daemon answered the handshake with {other:?}")),
+        Err(error) if has_hung_up(&error) => Ok(Attempt::Stopping),
+        Err(error) => Err(error).context("the handshake with the daemon failed"),
+    }
+}
+
 /// A connection that is welcome has no timeout afterwards.
 fn say_hello(reader: &mut BufReader<UnixStream>, limit: Duration) -> io::Result<Response> {
     reader.get_ref().set_read_timeout(Some(limit))?;

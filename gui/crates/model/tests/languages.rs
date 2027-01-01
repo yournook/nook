@@ -21,7 +21,7 @@ use nook_app_model::nook_protocol::{
 };
 use nook_app_model::review::{Review, is_current};
 use nook_app_model::status::Status;
-use nook_app_model::{Follow, Machine, MachineId, NoWay, Open, TaskKey};
+use nook_app_model::{Failure, Follow, Machine, MachineId, NoWay, Open, TaskKey};
 use nook_words::{Language, with_language};
 
 /// Each makes another task of one.
@@ -271,4 +271,15 @@ fn the_same_is_asked_in_each_language() {
         }
     }
     assert!(asked > 1000, "{asked}");
+}
+
+#[test]
+fn a_refusal_of_the_daemon_is_said_in_the_language() {
+    let refusal = || Failure::from(anyhow::anyhow!("task 7 has no open pull request"));
+    assert_eq!(refusal().says(), "Task 7 has no open pull request");
+    let task = nook_app_model::nook_protocol::task::samples::task(TaskState::Queued);
+    let (said, here) = with_language(Language::German, || (refusal(), Do::Merge.why_not(&task)));
+    assert_eq!(said.says(), "Aufgabe 7 hat keinen offenen Pull Request");
+    let has_none = "hat keinen offenen Pull Request";
+    assert!(here.is_some_and(|why| why.ends_with(has_none)));
 }

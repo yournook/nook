@@ -1,4 +1,4 @@
-use super::{said_by_daemon, say_text, say_texts};
+use super::{Sentence, said_by_daemon, say_text, say_texts, the_one};
 use crate::{Language, say, with_language};
 
 fn in_japanese<T>(says: impl FnOnce() -> T) -> T {
@@ -38,6 +38,39 @@ fn english_has_another_form_for_one() {
         [files(0), files(1), files(2)],
         ["0 files", "1 file", "2 files"]
     );
+}
+
+#[test]
+fn french_says_nothing_like_one() {
+    let files = |count: u64| say!(one "{count} file", many "{count} files", count = count);
+    let in_language = |language| with_language(language, || [0, 1, 2].map(files));
+    let [none, one, many] = in_language(Language::French);
+    assert_eq!(none, one.replace('1', "0"));
+    assert_ne!(none, many.replace('2', "0"));
+    let [none, one, many] = in_language(Language::German);
+    assert_eq!(none, many.replace('2', "0"));
+    assert_ne!(none, one.replace('1', "0"));
+    let asked = || say_texts("{count} file", "{count} files", 0, &[]);
+    assert_eq!(with_language(Language::French, asked), "0 fichier");
+}
+
+#[test]
+fn two_sentences_that_say_as_much_about_a_text_are_not_told_apart() {
+    let fits = |english: &[&'static str]| {
+        let all: Vec<_> = english.iter().map(|it| Sentence::new(it, it)).collect();
+        the_one(&all, "the gate is red").map(|(sentence, _)| sentence.said)
+    };
+    assert_eq!(fits(&["the gate is {how}"]), Some("the gate is {how}"));
+    assert_eq!(
+        fits(&["the gate is {how}", "the {what}"]),
+        Some("the gate is {how}")
+    );
+    assert_eq!(
+        fits(&["the gate {how}", "the {what} gate"]),
+        Some("the gate {how}")
+    );
+    assert_eq!(fits(&["the gate is {how}", "the gate is {state}"]), None);
+    assert_eq!(fits(&["a gate is {how}"]), None);
 }
 
 #[test]

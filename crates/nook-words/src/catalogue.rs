@@ -32,6 +32,9 @@ fn source(language: Language) -> &'static str {
     match language {
         Language::English => "",
         Language::Japanese => include_str!("../languages/ja.toml"),
+        Language::Spanish => include_str!("../languages/es.toml"),
+        Language::French => include_str!("../languages/fr.toml"),
+        Language::German => include_str!("../languages/de.toml"),
     }
 }
 
@@ -54,9 +57,16 @@ pub fn counted(text: &str, count: Count) -> Option<&'static str> {
     if language == Language::English {
         return None;
     }
-    Some(match (catalogue(language).get(text)?, count) {
-        (Entry::Same(said), _) | (Entry::Counted { one: said, .. }, Count::One) => said,
-        (Entry::Counted { many, .. }, _) => many,
+    let is_one = match count {
+        // French counts nothing like one: `0 fichier`.
+        Count::None => language == Language::French,
+        Count::One => true,
+        Count::Many => false,
+    };
+    Some(match catalogue(language).get(text)? {
+        Entry::Same(said) => said,
+        Entry::Counted { one, .. } if is_one => one,
+        Entry::Counted { many, .. } => many,
     })
 }
 
@@ -86,6 +96,9 @@ pub fn say_texts(one: &str, many: &str, count: u64, values: &[(&str, &dyn Displa
 /// What the daemon says in whole sentences, as its code has them. It records them in English.
 const BY_DAEMON: &str = include_str!("../languages/daemon.txt");
 
+/// What only earlier releases said. Their daemon can still run, and what they recorded stays.
+const BY_EARLIER: &str = include_str!("../languages/daemon-earlier.txt");
+
 /// One that the daemon can have said, and what it is in another language.
 struct Sentence {
     english: Vec<Piece<'static>>,
@@ -93,6 +106,19 @@ struct Sentence {
     /// then how many letters it has. A value at the beginning can hold another sentence.
     weight: (bool, usize),
     said: &'static str,
+}
+
+impl Sentence {
+    fn new(english: &'static str, said: &'static str) -> Self {
+        let letters = letters_in(english);
+        let english = template::pieces(english);
+        let begins_with_words = matches!(english.first(), Some(Piece::Words(_)));
+        Self {
+            english,
+            weight: (begins_with_words, letters),
+            said,
+        }
+    }
 }
 
 /// The one with the most weight is first.
@@ -104,20 +130,15 @@ fn sentences(language: Language) -> &'static [Sentence] {
         // The protocol says some for the daemon too, such as why a task waits.
         let others = catalogue.keys().map(String::as_str);
         let others = others.filter(|key| letters_in(without_note(key)) >= FEWEST_LETTERS);
-        let keys: BTreeSet<&str> = BY_DAEMON.lines().chain(others).collect();
+        let keys: BTreeSet<&str> = { BY_DAEMON.lines() }
+            .chain(BY_EARLIER.lines())
+            .chain(others)
+            .collect();
         let all = keys.into_iter().filter_map(|key| {
             let Entry::Same(said) = catalogue.get(key)? else {
                 return None;
             };
-            let english = without_note(key);
-            let letters = letters_in(english);
-            let english = template::pieces(english);
-            let begins_with_words = matches!(english.first(), Some(Piece::Words(_)));
-            Some(Sentence {
-                english,
-                weight: (begins_with_words, letters),
-                said,
-            })
+            Some(Sentence::new(without_note(key), said))
         });
         let mut all: Vec<_> = all.collect();
         all.sort_by_key(|it| Reverse(it.weight));
@@ -146,7 +167,7 @@ fn with_short_commits(text: &str) -> Cow<'_, str> {
                 .bytes()
                 .all(|it| matches!(it, b'0'..=b'9' | b'a'..=b'f'))
     };
-    let end = |it: char| it.is_whitespace() || ",.;:)".contains(it);
+    let end = |it: char| ",.;:)".contains(it);
     let mut shown = Cow::Borrowed(text);
     for word in text.split_whitespace() {
         let word = word.trim_start_matches('(').trim_end_matches(end);
@@ -159,30 +180,36 @@ fn with_short_commits(text: &str) -> Cow<'_, str> {
 
 fn said(text: &str) -> Cow<'_, str> {
     let language = chosen();
-    if language == Language::English || text.is_empty() {
+    if language == Language::English {
         return Cow::Borrowed(text);
     }
-    let mut fits = { sentences(language).iter() }
+    let Some((sentence, values)) = the_one(sentences(language), text) else {
+        return each_part(text);
+    };
+    let values = values
+        .into_iter()
+        .map(|(name, value)| (name, again(name, value)));
+    let values: Vec<_> = values.collect();
+    let shown = values
+        .iter()
+        .map(|(name, value)| (*name, value as &dyn Display));
+    Cow::Owned(template::fill(sentence.said, &shown.collect::<Vec<_>>()))
+}
+
+/// The sentence that `text` was made from, with its values. `None` also if another one of the same
+/// weight fits, because nobody can say then which of them it was.
+fn the_one<'a, 'b>(
+    all: &'a [Sentence],
+    text: &'b str,
+) -> Option<(&'a Sentence, Vec<(&'static str, &'b str)>)> {
+    let mut fits = { all.iter() }
         .filter_map(|it| Some((it, template::read(&it.english, text)?)))
         .filter(|(_, values)| values.iter().all(|(name, value)| can_be(name, value)));
-    match (fits.next(), fits.next()) {
-        // If another one fits as well, nobody can say which of them it was.
-        (Some((first, values)), other)
-            if other
-                .as_ref()
-                .is_none_or(|(other, _)| other.weight < first.weight) =>
-        {
-            let values = values
-                .into_iter()
-                .map(|(name, value)| (name, again(name, value)));
-            let values: Vec<_> = values.collect();
-            let shown = values
-                .iter()
-                .map(|(name, value)| (*name, value as &dyn Display));
-            Cow::Owned(template::fill(first.said, &shown.collect::<Vec<_>>()))
-        }
-        _ => each_part(text),
-    }
+    let first = fits.next()?;
+    let is_alone = fits
+        .next()
+        .is_none_or(|(other, _)| other.weight < first.0.weight);
+    is_alone.then_some(first)
 }
 
 /// What the daemon has between two sentences.

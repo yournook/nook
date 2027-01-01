@@ -112,6 +112,7 @@ fn weekday(day: Weekday) -> &'static str {
 pub(crate) mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
+    use jiff::Timestamp;
     use jiff::tz::{TimeZone, offset};
 
     use super::Now;
@@ -160,6 +161,20 @@ pub(crate) mod tests {
         assert_eq!(shown(DAY * 14), both("Jan 1", "08:00"));
         assert_eq!(shown(DAY * 15), both("Dec 31, 2026", "08:00"));
         assert_eq!(friday.day_and_time(friday.at + DAY * 4_000_000), None);
+    }
+
+    #[test]
+    fn a_day_has_the_month_of_the_calendar() {
+        let of = |day: &str| {
+            let time: Timestamp = format!("{day}T12:00:00Z").parse().unwrap();
+            friday().day_and_time(time.into()).unwrap().0
+        };
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        for (month, name) in (1..).zip(months) {
+            assert_eq!(of(&format!("2027-{month:02}-03")), format!("{name} 3"));
+        }
     }
 
     #[test]

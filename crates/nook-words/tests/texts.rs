@@ -7,10 +7,17 @@ use std::path::{Path, PathBuf};
 use nook_words::Language;
 use proc_macro2::{TokenStream, TokenTree};
 
-const LANGUAGES: [(Language, &str); 1] =
-    [(Language::Japanese, include_str!("../languages/ja.toml"))];
+const LANGUAGES: [(Language, &str); 4] = [
+    (Language::Japanese, include_str!("../languages/ja.toml")),
+    (Language::Spanish, include_str!("../languages/es.toml")),
+    (Language::French, include_str!("../languages/fr.toml")),
+    (Language::German, include_str!("../languages/de.toml")),
+];
 
 const BY_DAEMON: &str = include_str!("../languages/daemon.txt");
+
+/// Nobody finds these in the code anymore.
+const BY_EARLIER: &str = include_str!("../languages/daemon-earlier.txt");
 
 /// What is asked of a translation follows from the text in the code.
 struct Text {
@@ -193,12 +200,14 @@ fn texts() -> BTreeMap<String, Text> {
             add(&mut texts, text, new);
         }
     }
-    for (line, text) in (1..).zip(BY_DAEMON.lines()) {
-        texts.entry(text.to_owned()).or_insert_with(|| Text {
-            place: format!("languages/daemon.txt:{line}"),
-            values: values_in(text),
-            is_counted: false,
-        });
+    for (file, all) in [("daemon", BY_DAEMON), ("daemon-earlier", BY_EARLIER)] {
+        for (line, text) in (1..).zip(all.lines()) {
+            texts.entry(text.to_owned()).or_insert_with(|| Text {
+                place: format!("languages/{file}.txt:{line}"),
+                values: values_in(text),
+                is_counted: false,
+            });
+        }
     }
     texts
 }

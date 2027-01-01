@@ -17,7 +17,7 @@ use super::{issues, new_task, project, talk};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{Shell, name_of};
-use crate::ui::button::button;
+use crate::ui::button::{button, width_of};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::scrollbar::scrollbar;
@@ -37,15 +37,19 @@ const FIND_NARROWEST: f32 = 150.;
 
 /// Between the parts of the head.
 const GAP: f32 = 12.;
-/// How much room `Closed tasks` takes, with its gap. If it took more than is counted here, it would
-/// come and go without an end.
-const CLOSED_WIDTH: f32 = 112.;
+
+/// How wide `Closed tasks` is in the chosen language. If it took more than is counted here, it
+/// would come and go without an end.
+fn closed_width(window: &Window) -> Pixels {
+    width_of(say!("Closed tasks"), window).ceil() + px(4.)
+}
 
 /// Whether the head has room for `Closed tasks` too, without taking any from the search. The `room`
 /// is what the search has, next to it if `is_there`.
-fn has_room_for_closed(room: Pixels, is_there: bool) -> bool {
-    let taken = if is_there { CLOSED_WIDTH } else { 0. };
-    room + px(taken) >= px(FIND_WIDTH + CLOSED_WIDTH)
+fn has_room_for_closed(room: Pixels, closed: Pixels, is_there: bool) -> bool {
+    let closed = closed + px(GAP);
+    let taken = if is_there { closed } else { px(0.) };
+    room + taken >= px(FIND_WIDTH) + closed
 }
 
 /// `None` if there is only room for an icon. While it `is_used`, other things make room.
@@ -143,15 +147,17 @@ impl Shell {
                 .on_click(cx.listener(|shell, _, window, cx| shell.open_find(window, cx)))
         };
         let shell = cx.entity().downgrade();
-        let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
+        let note = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             let shell = shell.clone();
+            let closed = closed_width(window);
             // Not while it is drawn.
             cx.defer(move |cx| {
                 let _ = shell.update(cx, |shell, cx| {
-                    if shell.find_room != bounds.size.width {
-                        shell.find_room = bounds.size.width;
-                        shell.shows_closed =
-                            has_room_for_closed(shell.find_room, shell.shows_closed);
+                    let room = bounds.size.width;
+                    let shows = has_room_for_closed(room, closed, shell.shows_closed);
+                    // Another language changes only the second one.
+                    if (shell.find_room, shell.shows_closed) != (room, shows) {
+                        (shell.find_room, shell.shows_closed) = (room, shows);
                         cx.notify();
                     }
                 });
@@ -198,9 +204,8 @@ impl Shell {
                 .on_click(|_, window, cx| {
                     window.dispatch_action(Box::new(keys::ShowClosed), cx);
                 });
-            let width = px(CLOSED_WIDTH - GAP);
             { div().flex().flex_none().justify_center() }
-                .w(width)
+                .w(closed_width(window))
                 .child(closed)
         });
         let new = self.project(&snapshot).map(|project| {
@@ -601,7 +606,8 @@ mod tests {
 
     #[test]
     fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
-        let all = FIND_WIDTH + CLOSED_WIDTH;
+        let closed = 100.;
+        let all = FIND_WIDTH + closed + GAP;
         // It stays where it is although it changes the room itself.
         for (room, is_there, has_room) in [
             (all, false, true),
@@ -609,7 +615,11 @@ mod tests {
             (all - 1., false, false),
             (FIND_WIDTH - 1., true, false),
         ] {
-            assert_eq!(has_room_for_closed(px(room), is_there), has_room, "{room}");
+            assert_eq!(
+                has_room_for_closed(px(room), px(closed), is_there),
+                has_room,
+                "{room}"
+            );
         }
     }
 

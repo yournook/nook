@@ -69,3 +69,23 @@ pub(crate) fn read<'a, 'b>(
     let is_whole = rest.is_empty() && values.iter().all(|(_, value)| !value.is_empty());
     is_whole.then_some(values)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{pieces, read};
+
+    #[test]
+    fn a_text_is_from_a_template_only_if_nothing_is_left_and_no_value_is_empty() {
+        let values = |template, text| read(&pieces(template), text);
+        assert_eq!(
+            values("the gate {why}", "the gate x"),
+            Some(vec![("why", "x")])
+        );
+        assert_eq!(values("the gate {why}", "the gate "), None);
+        assert_eq!(
+            values("run {id} ended", "run 3 ended"),
+            Some(vec![("id", "3")])
+        );
+        assert_eq!(values("run {id} ended", "run 3 ended early"), None);
+    }
+}

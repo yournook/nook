@@ -23,7 +23,7 @@ use nook_protocol::stop::Stop;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
-use nook_words::say;
+use nook_words::{said_by_daemon, say};
 
 use crate::Machine;
 use crate::clean::{one_line, sentence};
@@ -41,7 +41,7 @@ pub struct Failure {
 impl Failure {
     pub(crate) fn new(says: impl AsRef<str>) -> Self {
         Self {
-            says: sentence(&one_line(says.as_ref())),
+            says: sentence(&one_line(&said_by_daemon(says.as_ref()))),
             is_refusal: false,
             asks_anew: false,
         }

@@ -299,6 +299,7 @@ struct TaskButtons: View {
                         Spacer(minLength: 0)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
@@ -318,7 +319,7 @@ struct TaskButtons: View {
                 Text(say("{count} left", ["count": "\(left)"])).face(.mono, 13).opacity(0.75)
             }
         }
-        .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal))
+        .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal, isInRow: true))
         .accessibilityHint(view.reasons[Int(next)].title)
     }
 
@@ -326,7 +327,9 @@ struct TaskButtons: View {
         Button { begin(choice.action) } label: {
             if acting.busy == choice.action { ProgressView() } else { Text(choice.step.name) }
         }
-        .buttonStyle(WideButton(weight: choice.step.weight == .standsOut ? .strong : .normal))
+        .buttonStyle(
+            WideButton(weight: choice.step.weight == .standsOut ? .strong : .normal, isInRow: true)
+        )
         .disabled(acting.busy != nil || view.isSending || !view.isRead)
         .accessibilityLabel(choice.step.name)
         .accessibilityHint(choice.step.does)

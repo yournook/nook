@@ -130,7 +130,7 @@ impl Do {
             _ => None,
         };
         if let Some(missing) = missing {
-            return Some(sentence(&one_line(&missing)));
+            return Some(sentence(&one_line(&said_by_daemon(&missing))));
         }
         let is_rejected = task.rejection().is_some();
         Some(match self {
@@ -423,7 +423,7 @@ fn said(action: &cause::Action, by: Option<Do>) -> String {
 pub fn why_no_merge(task: &Task) -> Option<String> {
     task.pull_request_to_close().ok()?;
     let refused = task.pull_request_to_merge().err()?;
-    Some(sentence(&one_line(&refused.to_string())))
+    Some(sentence(&one_line(&said_by_daemon(&refused.to_string()))))
 }
 
 #[cfg(test)]

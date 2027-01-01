@@ -50,6 +50,8 @@ struct WideButton: ButtonStyle {
     var weight = Weight.normal
     /// Takes all the room that there is.
     var fills = true
+    /// As tall as the tallest one beside it, in a row with a fixed height.
+    var isInRow = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -60,7 +62,10 @@ struct WideButton: ButtonStyle {
             .foregroundStyle(weight == .normal ? Palette.ink : Palette.onInk)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .frame(maxWidth: fills ? .infinity : nil, minHeight: 46)
+            .frame(
+                maxWidth: fills ? .infinity : nil,
+                minHeight: 46, maxHeight: isInRow ? .infinity : nil
+            )
             .background(ground, in: .rect(cornerRadius: 9))
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
             .contentShape(.rect)
@@ -128,6 +133,10 @@ struct Flow: Layout {
     var gap: CGFloat = 8
     var rowGap: CGFloat = 4
 
+    /// The system rounds the width that it gives to whole pixels, so it can be a little less than
+    /// what was asked for.
+    private static let rounding: CGFloat = 0.5
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let places = places(subviews, proposal.width ?? .infinity)
         return places.size
@@ -144,7 +153,7 @@ struct Flow: Layout {
 
     /// What is wider than a whole row breaks into lines.
     private func room(_ view: LayoutSubview, _ width: CGFloat) -> ProposedViewSize {
-        view.sizeThatFits(.unspecified).width > width
+        view.sizeThatFits(.unspecified).width > width + Self.rounding
             ? ProposedViewSize(width: width, height: nil) : .unspecified
     }
 
@@ -155,7 +164,7 @@ struct Flow: Layout {
         var widest: CGFloat = 0
         for view in views {
             let size = view.sizeThatFits(room(view, width))
-            if at.x > 0 && at.x + size.width > width {
+            if at.x > 0 && at.x + size.width > width + Self.rounding {
                 at = CGPoint(x: 0, y: at.y + height + rowGap)
                 height = 0
             }

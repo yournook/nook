@@ -214,3 +214,28 @@ the project was not removed, because {reason}
 move it away
 could not read {path}, which says what nook has to know of the lead
 repair or delete it
+the pull request of task {id} is not as you confirmed it, so nothing was merged; look at it again
+task {id} is {state}, and only a passed task gets a pull request
+task {id} changed nothing, so there is nothing for a pull request
+pull request #{number} already has every commit of task {id}
+pull request #{number} has commits that no gate checked, so merge it at {url}
+task {id} has no open pull request
+task {id} is {state}; only a waiting or queued task can be changed
+what task {id} is asked was changed meanwhile, so nothing was changed now; look at it again
+task {id} has another commit by now, so it was not updated; try again
+task {id} is {state}; only a task that needs review can be approved or rejected
+the worktree of task {id} was never ready, so there is nothing to talk about yet; retry the task instead
+task {id} is {state}; its session has ended
+task {id} is {state}; no session runs
+task {id} is not interactive, so there is no session to attach to
+something else happened to the task meanwhile
+another process was started for it meanwhile
+issue #{number} got another task meanwhile
+reading the worktree takes too long
+this lead does not run; `nook lead` starts it
+pull request #{number} cannot be merged now: {why}
+its checks still run
+GitHub has not decided about its last commit yet
+it is in the merge queue already
+it lacks the last commit of the task
+the task is {state}

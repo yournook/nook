@@ -252,8 +252,9 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
                 task.start_failed.as_ref().map(ToString::to_string),
                 task.no_resume().map(|why| why.to_string()),
                 Some(match task.rejection() {
-                    Some(written) => written.to_owned(),
-                    None => of_daemon(&task.reason),
+                    // Otherwise, it was rejected before its conversation was lost.
+                    Some(written) if written == task.reason => written.to_owned(),
+                    _ => of_daemon(&task.reason),
                 }),
                 task.next_start().map(|next| next_start(next, now)),
             ];

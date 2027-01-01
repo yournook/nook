@@ -5,11 +5,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 pub enum Language {
     English,
     Japanese,
+    Spanish,
+    French,
+    German,
 }
 
 impl Language {
     /// In the order in which a person chooses.
-    pub const ALL: [Self; 2] = [Self::English, Self::Japanese];
+    pub const ALL: [Self; 5] = [
+        Self::English,
+        Self::Japanese,
+        Self::Spanish,
+        Self::French,
+        Self::German,
+    ];
 
     /// How its own speakers write it, which no language translates.
     #[must_use]
@@ -17,6 +26,9 @@ impl Language {
         match self {
             Self::English => "English",
             Self::Japanese => "日本語",
+            Self::Spanish => "Español",
+            Self::French => "Français",
+            Self::German => "Deutsch",
         }
     }
 
@@ -26,6 +38,9 @@ impl Language {
         match self {
             Self::English => "en",
             Self::Japanese => "ja",
+            Self::Spanish => "es",
+            Self::French => "fr",
+            Self::German => "de",
         }
     }
 
@@ -48,14 +63,15 @@ impl Language {
 
     fn comma(self) -> &'static str {
         match self {
-            Self::English => ", ",
+            Self::English | Self::Spanish | Self::French | Self::German => ", ",
             Self::Japanese => "、",
         }
     }
 
     pub(crate) fn between_sentences(self) -> &'static str {
         match self {
-            Self::English => "; ",
+            Self::English | Self::Spanish | Self::German => "; ",
+            Self::French => "\u{202f}; ",
             Self::Japanese => "。",
         }
     }
@@ -64,6 +80,9 @@ impl Language {
         match self {
             Self::English => " and ",
             Self::Japanese => "と",
+            Self::Spanish => " y ",
+            Self::French => " et ",
+            Self::German => " und ",
         }
     }
 
@@ -71,6 +90,9 @@ impl Language {
         match self {
             Self::English => " or ",
             Self::Japanese => "か",
+            Self::Spanish => " o ",
+            Self::French => " ou ",
+            Self::German => " oder ",
         }
     }
 
@@ -133,4 +155,18 @@ pub fn and<T: Into<String>>(items: impl IntoIterator<Item = T>) -> String {
 fn joined<T: Into<String>>(items: impl IntoIterator<Item = T>, between: &str) -> String {
     let items: Vec<String> = items.into_iter().map(Into::into).collect();
     items.join(between)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Language;
+
+    #[test]
+    fn only_japanese_has_no_capitals_and_no_plural() {
+        for language in Language::ALL {
+            let expected = language != Language::Japanese;
+            assert_eq!(language.has_capitals(), expected, "{language:?}");
+            assert_eq!(language.has_plural(), expected, "{language:?}");
+        }
+    }
 }

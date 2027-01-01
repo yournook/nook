@@ -25,8 +25,28 @@ env:
   CARGO_NEXTEST_VERSION: 0.9.154
 
 jobs:
+  # Which part of the repository a pull request can affect. Everything runs for anything else.
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.find.outputs.core }}
+      gui: ${{ steps.find.outputs.gui }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The base branch is the first parent of the merge that GitHub makes of a pull request.
+          fetch-depth: 2
+      - name: Find what changed
+        id: find
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: scripts/changed-parts.sh "$BASE" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +67,8 @@ jobs:
 
   e2e:
     name: Try end to end
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,20 +110,74 @@ jobs:
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --partition "slice:$PART/3"
 
+  # The graphical interface, without the app for the Mac, which needs a Mac.
+  gui:
+    name: GUI
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gui
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --exclude nook-app --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --workspace --exclude nook-app --locked
+
+  # Not required, because few jobs with macOS run at the same time.
+  gui-macos:
+    name: GUI (macOS)
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: gui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gui
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clippy
+        run: cargo clippy -p nook-app --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test -p nook-app --locked
+
   # Branch protection requires this job by its name. It has to run whatever happened to the
   # others, because a required job that is skipped counts as passed.
   linux:
     name: Check (ubuntu-latest)
-    needs: [lint, e2e, test, test-change]
+    needs: [changes, lint, e2e, test, test-change, gui]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Judge the result
         env:
+          CHANGES: ${{ needs.changes.result }}
+          CORE: ${{ needs.changes.outputs.core == 'true' && 'success' || 'skipped' }}
+          GUI: ${{ needs.changes.outputs.gui == 'true' && 'success' || 'skipped' }}
           LINT: ${{ needs.lint.result }}
           E2E: ${{ needs.e2e.result }}
           TEST: ${{ github.event_name == 'pull_request' && needs.test-change.result || needs.test.result }}
-        run: test "$LINT $E2E $TEST" = "success success success"
+          GUI_TEST: ${{ needs.gui.result }}
+        run: test "$CHANGES $LINT $E2E $TEST $GUI_TEST" = "success $CORE $CORE $CORE $GUI"
 
   # Only every night, on main: GitHub runs at most five jobs with macOS at the same time, and no
   # pull request waits for them.
@@ -158,7 +234,8 @@ jobs:
   # of them run the code of the pull request, so they get no secrets.
   build-change:
     name: Build the change
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -246,8 +323,10 @@ jobs:
   # skipped for that: it has passed for each pull request before that one gets in.
   mutants:
     name: Mutants
-    needs: [build-change, test-change, try-mutants]
-    if: always() && github.event_name == 'pull_request'
+    needs: [changes, build-change, test-change, try-mutants]
+    # A change that cannot affect the daemon has no mutants. If nobody knows what changed, it runs
+    # and fails.
+    if: always() && github.event_name == 'pull_request' && needs.changes.outputs.core != 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -264,6 +343,8 @@ jobs:
 
   msrv:
     name: MSRV
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -315,7 +396,7 @@ jobs:
   # only after a person agreed, because the author is no member of the repository.
   nightly-failure:
     name: Report a nightly failure
-    needs: [lint, e2e, test, macos-lint, macos-test, msrv, oldest-git]
+    needs: [changes, lint, e2e, test, gui, gui-macos, macos-lint, macos-test, msrv, oldest-git]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:

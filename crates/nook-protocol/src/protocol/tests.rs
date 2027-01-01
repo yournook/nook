@@ -2,10 +2,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use nook_test_support::assert_golden;
+use serde_json::{Value, json};
 
 use super::Allowed;
 use super::samples::features;
-use super::{ErrorCode, Request, Response, names_of_variants};
+use super::{ErrorCode, PROTOCOL_VERSION, Request, Response, names_of_variants};
 use crate::event::Event;
 
 fn sample_requests() -> Vec<Request> {
@@ -54,6 +55,49 @@ fn the_wire_format_of_every_message_is_fixed() {
     let features = features().into_iter();
     let expected = features.map(|(feature, _)| format!("{feature}.jsonl"));
     assert_eq!(files, expected.collect());
+}
+
+/// Every event in the samples, as the database has it.
+fn stored_events(value: &Value, events: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(fields) => {
+            if let (Some(kind), Some(data), true) = (
+                fields.get("kind"),
+                fields.get("data"),
+                fields.contains_key("seq"),
+            ) {
+                events.insert(json!({ "kind": kind, "data": data }).to_string() + "\n");
+            }
+            fields
+                .values()
+                .for_each(|field| stored_events(field, events));
+        }
+        Value::Array(items) => items.iter().for_each(|item| stored_events(item, events)),
+        _ => {}
+    }
+}
+
+/// An update does not change the events of the tasks that are there. So a field that came later
+/// needs a default, and a new name the one from before as an alias.
+#[test]
+fn the_events_of_every_release_can_be_read() {
+    let releases = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/events");
+    let own = releases.join(format!("{PROTOCOL_VERSION}.jsonl"));
+    if !own.exists() {
+        // Only a release raises the version, and its events stay as they are in the file.
+        let mut events = BTreeSet::new();
+        for response in sample_responses() {
+            stored_events(&serde_json::to_value(response).unwrap(), &mut events);
+        }
+        assert_golden(&own, &events.into_iter().collect::<String>());
+    }
+    for file in std::fs::read_dir(releases).unwrap() {
+        let file = file.unwrap().path();
+        for event in std::fs::read_to_string(&file).unwrap().lines() {
+            let read = serde_json::from_str::<Event>(event);
+            assert!(read.is_ok(), "{}: {read:?}: {event}", file.display());
+        }
+    }
 }
 
 #[test]

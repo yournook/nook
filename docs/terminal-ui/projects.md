@@ -43,11 +43,16 @@ nook reads `nook.toml` only from the default branch and doesn't commit it, becau
 
 **Removing.** nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. nook doesn't remove a project with a task that waits, is queued, runs, or is being pushed, and the dialog says which task it is. It doesn't remove one whose lead is working or asking you something either.
 
-**A database that can't be read.** nook refuses a `nook.db` that is damaged, from another program, or from an older version of nook, and never changes or deletes it. It can't convert one from an older version. Other projects are not affected.
+**A database that can't be read.** nook refuses a `nook.db` that is damaged, from another program, from a newer version of nook, or from before nook 0.1.0, and never changes or deletes it. Other projects are not affected.
 
 - The error names the directory of the project in `~/.nook/projects`. Run `nook daemon stop`, and then move the directory away or delete it. It also holds the logs of the tasks.
 - nook then starts again with task 1. It knows none of the old tasks and doesn't follow their pull requests, but their branches, worktrees, and pull requests stay.
 - A new task ends in an error while an old branch such as `nook/1` has its name. Rename or delete the old branches, or name another one with `nook run --branch`.
+
+**A database of an older version.** After an update, the daemon converts the database of a project when it opens it for the first time. Every task stays, with its history.
+
+- **A copy stays beside it.** `nook-before-update.db` is the whole database from before the conversion. nook keeps it until an update converts the database again. You need it only [to go back](../install.md#go-back), and you can delete it.
+- **If the conversion fails,** for example because the disk is full or the daemon was killed, the database stays as it was. nook refuses what you ask for in the project, says why, and tries again each time. With a full disk, it also says how much space it needs. If the daemon started meanwhile, a task that was active before stays active, until you run `nook daemon stop` and the next command starts the daemon again.
 
 **A database on a disk that isn't connected.** You can move the directory of a project in `~/.nook/projects` to another disk and leave a link in its place. Run `nook daemon stop` first, and no other command of nook until the link is there. Otherwise nook can make a new database at the old place, and the link ends up inside it.
 

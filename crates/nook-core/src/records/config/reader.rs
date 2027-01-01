@@ -8,6 +8,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use nook_protocol::limit;
+use nook_protocol::paths::DATA_DIR;
 use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
@@ -574,6 +575,11 @@ impl Reader {
                 self.issue(
                     path,
                     "variable names must not be empty or contain '=' or NUL",
+                );
+            } else if key == DATA_DIR {
+                self.issue(
+                    path,
+                    "says where nook has its data, so it cannot be set in a nook.toml",
                 );
             } else if let Some(text) = value.as_str() {
                 if text.contains('\0') {

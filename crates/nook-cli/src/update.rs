@@ -11,13 +11,16 @@ use std::fs::{self, File, Permissions};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::SystemTime;
 
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
-use nook_client::{self as client, Attempt, unexpected};
-use nook_core::records::store::ensure_readable;
+use nook_client::clock::{Now, TimeZone};
+use nook_client::text::at;
+use nook_client::{self as client, Attempt, data_dir, unexpected};
+use nook_core::records::store::{ensure_readable, is_too_new, newer};
 use nook_core::service::protocol::{Request, Response};
-use nook_core::system::paths::{self, NookDir};
+use nook_core::system::paths::{self, DATA_DIR, NookDir};
 use nook_core::system::update::Version;
 use tempfile::TempPath;
 
@@ -44,7 +47,7 @@ pub enum SelfCommand {
 }
 
 pub fn run(command: SelfCommand) -> anyhow::Result<()> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     match command {
         SelfCommand::Update => update(&nook),
         SelfCommand::Rollback => rollback(&nook),
@@ -99,18 +102,75 @@ fn rollback(nook: &NookDir) -> anyhow::Result<()> {
         None
     };
     let earlier = earlier.context("there is no earlier version of nook to go back to")?;
-    let check = output_of(&kept, &["self", "check-databases"])?;
     ensure!(
-        check.status.success(),
-        "nook stays at {own}, because nook {earlier} cannot read what is there now: {}",
-        String::from_utf8_lossy(&check.stderr)
-            .trim()
-            .trim_start_matches("Error: ")
+        earlier.knows_data_dir() || !data_dir::is_elsewhere(nook),
+        "nook stays at {own}, because nook {earlier} does not know {DATA_DIR}. It would use the \
+         `.nook` in your home directory, and not {}.",
+        nook.root().display()
     );
+    let check = output_of(&kept, &["self", "check-databases"])?;
+    if !check.status.success() {
+        let error = String::from_utf8_lossy(&check.stderr);
+        let error = error.trim().trim_start_matches("Error: ");
+        bail!(
+            "nook stays at {own}, because nook {earlier} cannot read what is there now: {error}{}",
+            way_back(nook, earlier, error)?
+        );
+    }
     let staged = stage(&kept, &program)?;
     replace(nook, &program, staged)?;
     println!("Went back from nook {own} to {earlier}.");
     restart_daemon(nook, earlier)
+}
+
+/// How a person can still go back to the version `earlier`, which refused a database with `error`.
+/// Empty if that is not because of the update.
+fn way_back(nook: &NookDir, earlier: Version, error: &str) -> anyhow::Result<String> {
+    if !is_too_new(error) {
+        return Ok(String::new());
+    }
+    let zone = &TimeZone::system();
+    let now = Now {
+        at: SystemTime::now(),
+        zone,
+    };
+    let (mut with_copy, mut without) = (Vec::new(), Vec::new());
+    for newer in newer(nook)? {
+        let dir = newer.dir.display();
+        match newer.copied {
+            Some(time) => with_copy.push(format!("\n     {dir} (copied{})", at(time, now))),
+            None => without.push(format!("\n     {dir}")),
+        }
+    }
+    let mut steps = vec!["Run `nook daemon stop`. It ends every task that is active.".to_owned()];
+    let files = "`nook.db`, and `nook.db-wal` and `nook.db-shm` if they are there";
+    if !with_copy.is_empty() {
+        steps.push(format!(
+            "In each of these directories, move away {files}. Then rename \
+             `nook-before-update.db`, the copy from before the update, to `nook.db`.{}",
+            with_copy.concat()
+        ));
+    }
+    if !without.is_empty() {
+        steps.push(format!(
+            "In each of these directories, move away {files}. There is no copy, because the \
+             database was made after the update, or the copy was deleted. nook {earlier} then knows \
+             no task of the project.{}",
+            without.concat()
+        ));
+    }
+    steps.push(
+        "Run `nook self rollback` again. Run no other nook command before that, because it would \
+         start the newer daemon, which changes the databases again."
+            .to_owned(),
+    );
+    let steps = (1..).zip(steps).fold(String::new(), |all, (number, step)| {
+        format!("{all}\n  {number}. {step}")
+    });
+    Ok(format!(
+        "\n\nYou can still go back, but you lose every task and every change since the \
+         update:\n{steps}"
+    ))
 }
 
 /// The path of this program, unless something else than nook has to replace it.
@@ -187,7 +247,9 @@ fn output_of(program: &Path, args: &[&str]) -> anyhow::Result<Output> {
 fn version_of(program: &Path) -> anyhow::Result<Version> {
     let output = output_of(program, &["--version"])?;
     let said = String::from_utf8_lossy(&output.stdout);
-    let version = said.trim().strip_prefix("nook ").unwrap_or_default();
+    // A build for developers adds its commit.
+    let version = said.strip_prefix("nook ").unwrap_or_default();
+    let version = version.split_whitespace().next().unwrap_or_default();
     version.parse().with_context(|| {
         format!(
             "{} does not run as nook ({}): {}",

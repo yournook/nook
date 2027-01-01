@@ -90,7 +90,7 @@ When the pull request of a task is closed without a merge, the task moves to Nee
 
 - **Until you have decided, nothing starts by itself:** no [automatic retry](../resume.md#automatic-retries), and no resume at [the end of a usage limit](usage.md#a-task-that-waits-for-its-limit).
 - **This also applies to a task that nook had already put in line** for a slot or behind another task. It has no place in the order anymore, and the tasks that need it have none either. Drop it with `D`, and retry it from [the list of closed tasks](closed-tasks.md) if you still want it. A task that you put in line yourself after the close starts as always.
-- **A conversation or a recheck doesn't count as a decision.**
+- **A conversation or a recheck doesn't count as a decision,** also if the task gets the newest commits of the base branch meanwhile.
 - **If the pull request is opened again on GitHub,** nook follows it as before, and what was planned continues. If you let the agent do the task again in between, nook follows the pull request again only after `p`.
 
 ### A merged task that stays open

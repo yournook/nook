@@ -271,7 +271,8 @@ fn unknown_keys_are_rejected_at_every_level() {
 
 #[test]
 fn a_variable_that_the_environment_cannot_hold_is_refused() {
-    let text = "[env]\nVALUE = \"a\\u0000b\"\n\"NA\\u0000ME\" = \"x\"\n\"\" = \"x\"\nOK = \"x\"\n";
+    let text = "[env]\nVALUE = \"a\\u0000b\"\n\"NA\\u0000ME\" = \"x\"\n\"\" = \"x\"\nOK = \"x\"\n\
+                NOOK_DATA_DIR = \"/n\"\n";
     let mut found: Vec<_> = issues(text)
         .into_iter()
         .map(|issue| (issue.path, issue.message))
@@ -281,6 +282,10 @@ fn a_variable_that_the_environment_cannot_hold_is_refused() {
     let expected = [
         ("env.\"\"", name),
         ("env.NA\0ME", name),
+        (
+            "env.NOOK_DATA_DIR",
+            "says where nook has its data, so it cannot be set in a nook.toml",
+        ),
         ("env.VALUE", "must not contain NUL"),
     ];
     assert_eq!(

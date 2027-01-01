@@ -120,6 +120,15 @@ fn open(terminal: &Terminal, key: &str, title: &str) {
     }
 }
 
+/// Until then, `enter` does nothing in the dialog that checks a task again. The screen can have a
+/// part of a frame, and the last row of the dialog comes after the one that says it still reads.
+fn wait_for_results(terminal: &Terminal) {
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("Cancel") && !text.contains("Reading which gates")).then_some(())
+    });
+}
+
 fn confirm(terminal: &Terminal, says: &str) {
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, says);
@@ -143,9 +152,7 @@ fn what_is_done_by_keys_records_the_same_events_as_the_commands() {
     open_first(&terminal);
 
     open(&terminal, "c", "Check task 1 again?");
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Reading which gates")).then_some(())
-    });
+    wait_for_results(&terminal);
     confirm(&terminal, "The gates of task 1 run again.");
     fixture.wait_for_times(1, review, 2);
     open(&terminal, "r", "Reject task 1");

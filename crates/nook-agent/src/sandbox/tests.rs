@@ -3,7 +3,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
-use super::{Sandbox, check_programs};
+use super::{DATA_DIR, Sandbox, check_programs};
 
 #[test]
 fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
@@ -125,6 +125,31 @@ fn a_directory_that_would_undo_the_sandbox_is_refused() {
     symlink(&settings, home.path(".claude")).unwrap();
     let error = home.writable("~/dotfiles").unwrap_err();
     assert!(error.contains(&settings), "{error}");
+}
+
+#[test]
+fn the_data_of_nook_is_closed_wherever_it_is() {
+    let home = Home::new("elsewhere");
+    let elsewhere = home.path("data/nook");
+    let environment = BTreeMap::from([
+        ("HOME".into(), home.path("").into()),
+        (DATA_DIR.into(), elsewhere.clone().into()),
+    ]);
+    let writable = |write: &str| {
+        let sandbox = Sandbox {
+            write: vec![write.to_owned()],
+            ..Sandbox::default()
+        };
+        sandbox.writable(&environment)
+    };
+    for write in ["~/data", "~/data/nook", "~/data/nook/projects"] {
+        let error = writable(write).unwrap_err();
+        assert!(
+            error.contains(&format!("change {elsewhere} and")),
+            "{error}"
+        );
+    }
+    assert_eq!(writable("~/data/tool"), Ok(vec![home.path("data/tool")]));
 }
 
 #[test]

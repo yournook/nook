@@ -32,6 +32,8 @@ use sha2::{Digest as _, Sha256};
 
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What `nook --version` of this build says.
+const SAYS: &str = concat!("nook ", env!("NOOK_SAYS_VERSION"), "\n");
 const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
 const TARGETS: [&str; 4] = [
@@ -321,7 +323,7 @@ impl Machine {
         let error = stderr_of(&output);
         assert!(!output.status.success(), "{says}: {}", stdout_of(&output));
         assert!(error.contains(says), "{says}: {error}");
-        assert_eq!(self.version(), format!("nook {VERSION}\n"), "{says}");
+        assert_eq!(self.version(), SAYS, "{says}");
         assert_eq!(names_in(&self.path(".local/bin")), ["nook"], "{says}");
         assert_eq!(names_in(&self.path("tmp")), [""; 0], "{says}");
         assert!(fs::read(self.kept()).ok() == kept, "{says}");
@@ -397,7 +399,7 @@ fn without_a_newer_release_an_update_changes_nothing() {
 
         let up_to_date = format!("nook {VERSION} is up to date. The newest release is {newest}.\n");
         assert_eq!(said, up_to_date);
-        assert_eq!(machine.version(), format!("nook {VERSION}\n"));
+        assert_eq!(machine.version(), SAYS);
         assert!(!machine.kept().exists());
     }
 }
@@ -481,7 +483,7 @@ fn neither_a_task_nor_an_address_without_encryption_updates_nook() {
         let output = output.expect("nook should run");
         assert!(!output.status.success(), "{says}");
         assert!(stderr_of(&output).contains(says), "{}", stderr_of(&output));
-        assert_eq!(machine.version(), format!("nook {VERSION}\n"));
+        assert_eq!(machine.version(), SAYS);
     }
 }
 
@@ -703,7 +705,7 @@ fn going_back_works_once() {
     // The one that was replaced is kept, but it is not an earlier one.
     let kept = machine.command(machine.kept()).arg("--version").output();
     let kept = succeeded(&kept.expect("nook should run"));
-    assert_eq!(kept, format!("nook {VERSION}\n"));
+    assert_eq!(kept, SAYS);
     machine.place_nook(&machine.installed());
     machine.assert_refused("rollback", "there is no earlier version");
 }
@@ -738,6 +740,91 @@ fn going_back_is_refused_if_the_older_version_cannot_read_the_database() {
 
     version(-1);
     succeeded(&machine.nook(&["self", "rollback"]));
+    assert_eq!(machine.version(), format!("nook {OLD}\n"));
+}
+
+/// An older nook that refuses a database that has the version of this one.
+#[test]
+fn a_person_can_go_back_to_what_was_there_before_the_update() {
+    let machine = Machine::new();
+    let nook = NookDir::new(machine.home.nook_dir());
+    let [app, web] = ["app", "web"].map(|name| {
+        let repo = TestRepo::init(machine.path(name));
+        machine.home.register_project(name, repo.path());
+        let project: ProjectName = name.parse().expect("the name is valid");
+        drop(EventStore::create(&nook, &project).expect("the store should open"));
+        nook.project_dir(&project)
+    });
+    fs::write(app.join("nook-before-update.db"), "as it was").expect("it should be written");
+    let database = Connection::open(web.join("nook.db")).expect("the database should open");
+    let version: i64 = database
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .expect("the version should be read");
+    let said_after = |error: &str| {
+        let refuse = format!("echo \"Error: nook.db {error}\" >&2; exit 1");
+        let kept =
+            format!("#!/bin/sh\n[ \"$1\" != --version ] || exec echo nook {OLD}\n{refuse}\n");
+        machine.place_text(&kept, &machine.kept());
+        let said = stderr_of(&machine.nook(&["self", "rollback"]));
+        let (_, more) = said.split_once(error).expect("it says why");
+        more.to_owned()
+    };
+
+    assert_eq!(said_after("is damaged"), "\n");
+
+    let more = said_after(&format!(
+        "has schema version {version}, but this nook supports up to 1; upgrade nook"
+    ));
+    let (_, copied) = more.split_once("(copied at ").expect("it says when");
+    let (time, _) = copied.split_once(')').expect("the time ends");
+    let files = "move away `nook.db`, and `nook.db-wal` and `nook.db-shm` if they are there";
+    let says = format!(
+        "
+
+You can still go back, but you lose every task and every change since the update:
+
+  1. Run `nook daemon stop`. It ends every task that is active.
+  2. In each of these directories, {files}. Then rename `nook-before-update.db`, the copy from \
+         before the update, to `nook.db`.
+     {} (copied at {time})
+  3. In each of these directories, {files}. There is no copy, because the database was made after \
+         the update, or the copy was deleted. nook {OLD} then knows no task of the project.
+     {}
+  4. Run `nook self rollback` again. Run no other nook command before that, because it would start \
+         the newer daemon, which changes the databases again.
+",
+        app.display(),
+        web.display()
+    );
+    assert_eq!(more, says);
+}
+
+/// 0.1.0 would use `~/.nook`, and show another board.
+#[test]
+fn going_back_to_a_version_that_looks_for_the_data_elsewhere_is_refused() {
+    let machine = Machine::new();
+    machine.keep_an_old_one();
+    let other = machine.path("other");
+    fs::create_dir(&other).expect("the directory should be created");
+    let kept = NookDir::new(other.clone()).replaced_program();
+    fs::copy(machine.kept(), kept).expect("the program should be copied");
+    let rollback = |data_dir: &Path| {
+        let mut nook = machine.command(machine.installed());
+        nook.args(["self", "rollback"])
+            .env("NOOK_DATA_DIR", data_dir);
+        nook.output().expect("nook should run")
+    };
+
+    let refused = rollback(&other);
+
+    let says = format!(
+        "because nook {OLD} does not know NOOK_DATA_DIR. It would use the `.nook` in your home \
+         directory, and not {}.",
+        other.display()
+    );
+    assert!(stderr_of(&refused).contains(&says), "{refused:?}");
+    assert_eq!(machine.version(), SAYS);
+    succeeded(&rollback(&machine.home.nook_dir()));
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
 }
 

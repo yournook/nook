@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::Kind;
 
+/// The environment variable with the absolute path of the directory where nook has its data, if that
+/// is not `~/.nook`.
+pub const DATA_DIR: &str = "NOOK_DATA_DIR";
+
 /// What a command could change below the home folder to get out of the sandbox or to take over a
 /// login.
 fn protected() -> impl Iterator<Item = &'static str> {
@@ -86,7 +90,9 @@ impl Sandbox {
             "there is no HOME, so nobody can tell which directories `sandbox_write` of its \
              [[agent]] opens",
         )?;
-        let protected: Vec<_> = protected().map(|name| real(&home.join(name))).collect();
+        let data_dir = { environment.get(OsStr::new(DATA_DIR)) }.map(PathBuf::from);
+        let protected = protected().map(|name| home.join(name)).chain(data_dir);
+        let protected: Vec<_> = protected.map(|path| real(&path)).collect();
         let writable = self.write.iter().map(|text| {
             let refused =
                 |why: &str| format!("`sandbox_write` of its [[agent]] has {text:?}, which {why}");

@@ -1,0 +1,2730 @@
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "tasks": [
+    {
+      "id": 1,
+      "branch": "nook/1",
+      "state": "merged",
+      "reason": "PR #1",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 2,
+      "branch": "nook/2",
+      "state": "passed",
+      "reason": "every check passed",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 3,
+      "branch": "nook/3",
+      "state": "passed",
+      "reason": "every check passed",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 4,
+      "branch": "nook/4",
+      "state": "failed",
+      "reason": "checks failed: \"test\" exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "gate_failed",
+            "text": "a gate did not pass",
+            "detail": "checks failed: \"test\" exited with code 1",
+            "over_at_ms": null,
+            "look_at": []
+          }
+        ],
+        "actions": [
+          {
+            "kind": "correct_settings",
+            "command": null,
+            "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+            "goes_on": true
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 4`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 4",
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "branch": "nook/5",
+      "state": "error",
+      "reason": "the agent exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "agent_failed",
+            "text": "the run failed before its gates",
+            "detail": "the agent exited with code 1",
+            "over_at_ms": null,
+            "look_at": []
+          }
+        ],
+        "actions": [
+          {
+            "kind": "correct_settings",
+            "command": null,
+            "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+            "goes_on": true
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 5",
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "branch": "nook/6",
+      "state": "needs_review",
+      "reason": "the gate \"look\" exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "review",
+            "text": "the changes need your decision",
+            "detail": "the gate \"look\" exited with code 1",
+            "over_at_ms": null,
+            "look_at": []
+          }
+        ],
+        "actions": [
+          {
+            "kind": "approve",
+            "command": "nook task approve 6",
+            "does": "accepts the changes as they are",
+            "goes_on": true
+          },
+          {
+            "kind": "reject",
+            "command": "nook task reject 6 --reason TEXT",
+            "does": "says that the result is not good, and why",
+            "goes_on": true
+          },
+          {
+            "kind": "wait",
+            "command": null,
+            "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 6",
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "branch": "nook/7",
+      "state": "passed",
+      "reason": "it is easier to read",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 8,
+      "branch": "nook/8",
+      "state": "failed",
+      "reason": "the old one stays",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": {
+        "causes": [
+          {
+            "kind": "rejected",
+            "text": "a person rejected the changes",
+            "detail": "the old one stays",
+            "over_at_ms": null,
+            "look_at": [
+              {
+                "type": "diff"
+              }
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "kind": "correct_settings",
+            "command": null,
+            "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+            "goes_on": true
+          },
+          {
+            "kind": "drop",
+            "command": "nook task drop 8",
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "branch": "nook/9",
+      "state": "cleaned",
+      "reason": "removed the worktree and kept the branch because it has commits not merged into main",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 10,
+      "branch": "nook/10",
+      "state": "dropped",
+      "reason": "dropped by the user",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 11,
+      "branch": "write-the-guide",
+      "state": "passed",
+      "reason": "every check passed",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 12,
+      "branch": "nook/12",
+      "state": "waiting",
+      "reason": "a task that it needs is not done",
+      "waiting_check": null,
+      "held_back_by": [
+        {
+          "task": 4,
+          "state": "failed"
+        }
+      ],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "low",
+      "turn": {
+        "since_ms": 1700000000000,
+        "place": null,
+        "taken_over": null,
+        "stuck_behind": [],
+        "conflict": null,
+        "same_files": []
+      },
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 13,
+      "branch": "nook/13",
+      "state": "preparing",
+      "reason": "a slot was free",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 14,
+      "branch": "nook/14",
+      "state": "running",
+      "reason": "the worktree is ready",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 15,
+      "branch": "nook/15",
+      "state": "verifying",
+      "reason": "the agent exited with code 0",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    },
+    {
+      "id": 16,
+      "branch": "nook/16",
+      "state": "queued",
+      "reason": "waiting because task 14 runs and may change the same files",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "urgent",
+      "turn": {
+        "since_ms": 1700000000000,
+        "place": 1,
+        "taken_over": null,
+        "stuck_behind": [],
+        "conflict": null,
+        "same_files": [
+          14
+        ]
+      },
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "by_hand": null,
+      "needs_you": null
+    }
+  ],
+  "next": {
+    "task": 16,
+    "reason": "all 3 slots are in use"
+  },
+  "issues": null,
+  "stop": null
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 1,
+    "branch": "nook/1",
+    "state": "merged",
+    "reason": "PR #1",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-1",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Fix the login",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Fix the login\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Fix the login",
+        "agent_prompt": "Fix the login\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+      "contains": []
+    },
+    "commit": "f3ad387b38d383ba4ca10c302d01e5afc35e5aef",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "it is closed",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 6,
+        "commit": "f3ad387b38d383ba4ca10c302d01e5afc35e5aef",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "f3ad387b38d383ba4ca10c302d01e5afc35e5aef",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+      "files": [
+        {
+          "path": "work-nook-1",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": {
+      "number": 1,
+      "url": "https://github.com/yournook/app/pull/1",
+      "title": "Fix the login",
+      "commit": "f3ad387b38d383ba4ca10c302d01e5afc35e5aef"
+    },
+    "pull_request_status": {
+      "state": "merged",
+      "commit": "f3ad387b38d383ba4ca10c302d01e5afc35e5aef",
+      "base": "main",
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "mergeability": {
+        "state": "clean"
+      },
+      "checks": [
+        {
+          "name": "test",
+          "outcome": "passed",
+          "url": "https://github.com/yournook/app/actions/runs/1/job/1",
+          "job": 1,
+          "log": null
+        }
+      ],
+      "reviews": [],
+      "comments": [],
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "no_queue"
+      }
+    },
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 2,
+    "branch": "nook/2",
+    "state": "passed",
+    "reason": "every check passed",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-2",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Keep \"remember me\"\non two lines",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Keep \"remember me\"\non two lines\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Keep \"remember me\"\non two lines",
+        "agent_prompt": "Keep \"remember me\"\non two lines\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Keep \"remember me\"\non two lines",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "03bcbcf82e15c688bb96e39e2d3ab80861742114",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-2 of task 2 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "03bcbcf82e15c688bb96e39e2d3ab80861742114",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "03bcbcf82e15c688bb96e39e2d3ab80861742114",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-2",
+          "is_new": true,
+          "added": 4,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": {
+      "number": 2,
+      "url": "https://github.com/yournook/app/pull/2",
+      "title": "Keep \"remember me\"",
+      "commit": "03bcbcf82e15c688bb96e39e2d3ab80861742114"
+    },
+    "pull_request_status": {
+      "state": "open",
+      "commit": "03bcbcf82e15c688bb96e39e2d3ab80861742114",
+      "base": "main",
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "mergeability": {
+        "state": "clean"
+      },
+      "checks": [],
+      "reviews": [],
+      "comments": [],
+      "has_more": false,
+      "is_draft": false,
+      "rules": "met",
+      "checks_registered": false,
+      "merge_queue": {
+        "state": "no_queue"
+      }
+    },
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 3,
+    "branch": "nook/3",
+    "state": "passed",
+    "reason": "every check passed",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-3",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Also say who may log in",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "The user runs this task again and adds to what they asked for. The oldest part is first, and what they ask for now is at the end. If two parts disagree, the later one counts.\n\n## What the user asked for\n\nExplain it\n\n## What the user asks for now\n\nAlso say who may log in\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Explain it",
+        "agent_prompt": "Explain it\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      },
+      {
+        "run": 2,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Also say who may log in",
+        "agent_prompt": "The user runs this task again and adds to what they asked for. The oldest part is first, and what they ask for now is at the end. If two parts disagree, the later one counts.\n\n## What the user asked for\n\nExplain it\n\n## What the user asks for now\n\nAlso say who may log in\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Explain it",
+        "by": "user",
+        "run": 1
+      },
+      {
+        "text": "Also say who may log in",
+        "by": "user",
+        "run": 2
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "84f942db39305ead9327d2d94bd0d2d438e42d89",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-3 of task 3 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 2,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 1,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "run-2/check-1",
+        "run": 2,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "84f942db39305ead9327d2d94bd0d2d438e42d89",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "run-2/check-2",
+        "run": 2,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 7,
+        "commit": "84f942db39305ead9327d2d94bd0d2d438e42d89",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-3",
+          "is_new": true,
+          "added": 11,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 4,
+    "branch": "nook/4",
+    "state": "failed",
+    "reason": "checks failed: \"test\" exited with code 1",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "gate_failed",
+          "text": "a gate did not pass",
+          "detail": "checks failed: \"test\" exited with code 1",
+          "over_at_ms": null,
+          "look_at": []
+        }
+      ],
+      "actions": [
+        {
+          "kind": "correct_settings",
+          "command": null,
+          "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+          "goes_on": true
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 4`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 4",
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
+        }
+      ]
+    },
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-4",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Show the name",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Show the name\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Show the name",
+        "agent_prompt": "Show the name\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Show the name",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "74f42d71b8f93db59676e9f5256c01585163dc29",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-4 of task 4 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 1,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "failed",
+        "exit_code": 1,
+        "duration_ms": 6,
+        "commit": "74f42d71b8f93db59676e9f5256c01585163dc29",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "state": "did_not_run"
+      }
+    ],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-4",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 5,
+    "branch": "nook/5",
+    "state": "error",
+    "reason": "the agent exited with code 1",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "agent_failed",
+          "text": "the run failed before its gates",
+          "detail": "the agent exited with code 1",
+          "over_at_ms": null,
+          "look_at": []
+        }
+      ],
+      "actions": [
+        {
+          "kind": "correct_settings",
+          "command": null,
+          "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+          "goes_on": true
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 5",
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
+        }
+      ]
+    },
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-5",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Show the picture",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Show the picture\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Show the picture",
+        "agent_prompt": "Show the picture\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Show the picture",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+      "contains": []
+    },
+    "commit": null,
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-5 of task 5 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 1,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 6,
+    "branch": "nook/6",
+    "state": "needs_review",
+    "reason": "the gate \"look\" exited with code 1",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "review",
+          "text": "the changes need your decision",
+          "detail": "the gate \"look\" exited with code 1",
+          "over_at_ms": null,
+          "look_at": []
+        }
+      ],
+      "actions": [
+        {
+          "kind": "approve",
+          "command": "nook task approve 6",
+          "does": "accepts the changes as they are",
+          "goes_on": true
+        },
+        {
+          "kind": "reject",
+          "command": "nook task reject 6 --reason TEXT",
+          "does": "says that the result is not good, and why",
+          "goes_on": true
+        },
+        {
+          "kind": "wait",
+          "command": null,
+          "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 6",
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
+        }
+      ]
+    },
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-6",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Change the color",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Change the color\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Change the color",
+        "agent_prompt": "Change the color\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Change the color",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "657e589690031a1d00528779779a484de5513a72",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-6 of task 6 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "657e589690031a1d00528779779a484de5513a72",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "failed",
+        "exit_code": 1,
+        "duration_ms": 5,
+        "commit": "657e589690031a1d00528779779a484de5513a72",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [
+      {
+        "kind": "gate_not_passed",
+        "subject": {
+          "type": "check",
+          "name": "look"
+        },
+        "detail": "the gate \"look\" exited with code 1"
+      }
+    ],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-6",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 7,
+    "branch": "nook/7",
+    "state": "passed",
+    "reason": "it is easier to read",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-7",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Change the font",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Change the font\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Change the font",
+        "agent_prompt": "Change the font\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Change the font",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "58fbde83935395dfb3e07066ae6835fe5fdb52f4",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-7 of task 7 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "58fbde83935395dfb3e07066ae6835fe5fdb52f4",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "failed",
+        "exit_code": 1,
+        "duration_ms": 6,
+        "commit": "58fbde83935395dfb3e07066ae6835fe5fdb52f4",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [
+      {
+        "kind": "gate_not_passed",
+        "subject": {
+          "type": "check",
+          "name": "look"
+        },
+        "detail": "the gate \"look\" exited with code 1"
+      }
+    ],
+    "decision": {
+      "by": "user",
+      "commit": "58fbde83935395dfb3e07066ae6835fe5fdb52f4",
+      "verdict": "approved",
+      "reason": "it is easier to read"
+    },
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-7",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 8,
+    "branch": "nook/8",
+    "state": "failed",
+    "reason": "the old one stays",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": {
+      "causes": [
+        {
+          "kind": "rejected",
+          "text": "a person rejected the changes",
+          "detail": "the old one stays",
+          "over_at_ms": null,
+          "look_at": [
+            {
+              "type": "diff"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "kind": "correct_settings",
+          "command": null,
+          "does": "correct the settings of nook: no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+          "goes_on": true
+        },
+        {
+          "kind": "drop",
+          "command": "nook task drop 8",
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
+        }
+      ]
+    },
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-8",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Change the logo",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Change the logo\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Change the logo",
+        "agent_prompt": "Change the logo\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Change the logo",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "754eca98ec3b41067405d865418292e518329ce6",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/nook-8 of task 8 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "754eca98ec3b41067405d865418292e518329ce6",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "failed",
+        "exit_code": 1,
+        "duration_ms": 5,
+        "commit": "754eca98ec3b41067405d865418292e518329ce6",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [
+      {
+        "kind": "gate_not_passed",
+        "subject": {
+          "type": "check",
+          "name": "look"
+        },
+        "detail": "the gate \"look\" exited with code 1"
+      }
+    ],
+    "decision": {
+      "by": "user",
+      "commit": "754eca98ec3b41067405d865418292e518329ce6",
+      "verdict": "rejected",
+      "reason": "the old one stays"
+    },
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-8",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 9,
+    "branch": "nook/9",
+    "state": "cleaned",
+    "reason": "removed the worktree and kept the branch because it has commits not merged into main",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-9",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Try a faster search",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Try a faster search\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Try a faster search",
+        "agent_prompt": "Try a faster search\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Try a faster search",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "a9c8dc2296b03152c51cecb573b6695eab7b55be",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "it is closed",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "a9c8dc2296b03152c51cecb573b6695eab7b55be",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 6,
+        "commit": "a9c8dc2296b03152c51cecb573b6695eab7b55be",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-9",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 10,
+    "branch": "nook/10",
+    "state": "dropped",
+    "reason": "dropped by the user",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-10",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Try a faster list",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Try a faster list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Try a faster list",
+        "agent_prompt": "Try a faster list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Try a faster list",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "c2c69d7720a4a4bbe067645d29b2c3930360a0cb",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "c2c69d7720a4a4bbe067645d29b2c3930360a0cb",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "c2c69d7720a4a4bbe067645d29b2c3930360a0cb",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-nook-10",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 11,
+    "branch": "write-the-guide",
+    "state": "passed",
+    "reason": "every check passed",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/write-the-guide",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Write the guide\n\nIt has no text.",
+    "issue": {
+      "number": 7,
+      "url": "https://github.com/yournook/app/issues/7",
+      "title": "Write the guide",
+      "body": "It has no text."
+    },
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Write the guide\n\nIt has no text.\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Write the guide\n\nIt has no text.",
+        "agent_prompt": "Write the guide\n\nIt has no text.\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Write the guide\n\nIt has no text.",
+        "by": "issue",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "contains": []
+    },
+    "commit": "50a9af4dfc4069b8520f4a175ba899c253dc68a7",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the worktree /home/dev/.nook/worktrees/app-3bj1/write-the-guide of task 11 is gone, or is no longer a worktree of this repository, so the task cannot run again"
+    },
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "no agent named \"simple\", only \"plain\", \"pstack\", in nook.toml and ~/.nook/nook.toml",
+    "checks": [
+      {
+        "step": "check-1",
+        "run": 1,
+        "name": "test",
+        "on_fail": "fail",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "50a9af4dfc4069b8520f4a175ba899c253dc68a7",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      },
+      {
+        "step": "check-2",
+        "run": 1,
+        "name": "look",
+        "on_fail": "review",
+        "outcome": "passed",
+        "exit_code": 0,
+        "duration_ms": 5,
+        "commit": "50a9af4dfc4069b8520f4a175ba899c253dc68a7",
+        "config_commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+        "env_hash": "8e14d2056b85eb54c441dfa7b4bda95f20a7bdbc8e7f76adf9562aafcd6d5a68",
+        "timeout_ms": 600000
+      }
+    ],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": {
+      "level": "low",
+      "rules": []
+    },
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "7af4130faa7edbad1820e6f14c64d0cb8d2f11ac",
+      "files": [
+        {
+          "path": "work-write-the-guide",
+          "is_new": true,
+          "added": 5,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 12,
+    "branch": "nook/12",
+    "state": "waiting",
+    "reason": "a task that it needs is not done",
+    "waiting_check": null,
+    "held_back_by": [
+      {
+        "task": 4,
+        "state": "failed"
+      }
+    ],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "low",
+    "turn": {
+      "since_ms": 1700000000000,
+      "place": null,
+      "taken_over": null,
+      "stuck_behind": [],
+      "conflict": null,
+      "same_files": []
+    },
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-12",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Write the tests",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Write the tests",
+        "agent_prompt": null,
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "not_started",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Write the tests",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": null,
+    "commit": null,
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "its agent has not started yet",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 13,
+    "branch": "nook/13",
+    "state": "preparing",
+    "reason": "a slot was free",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-13",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Sort the list",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Sort the list",
+        "agent_prompt": null,
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "not_started",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Sort the list",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+      "contains": []
+    },
+    "commit": null,
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "it has not stopped",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 14,
+    "branch": "nook/14",
+    "state": "running",
+    "reason": "the worktree is ready",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-14",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Search in the list",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [
+      "src/**"
+    ],
+    "agent_prompt": "Search in the list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Search in the list",
+        "agent_prompt": "Search in the list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Search in the list",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "c5c482474d5713c98482c6b97c628ae162f3b0c2",
+      "contains": []
+    },
+    "commit": null,
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "it has not stopped",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 15,
+    "branch": "nook/15",
+    "state": "verifying",
+    "reason": "the agent exited with code 0",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-15",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Count the list",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "agent_prompt": "Count the list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Count the list",
+        "agent_prompt": "Count the list\n\nnook, which started you, adds this: nobody can answer you while you work. If you found something outside this task that a person has to deal with, or could not make a decision that is theirs, end your last message with a note: a line with <nook-note>, then what they have to know, then a line with </nook-note>. A report of what you did is no note. Most tasks need none, so leave it out then.",
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "no_kind",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Count the list",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": {
+      "commit": "84f942db39305ead9327d2d94bd0d2d438e42d89",
+      "contains": [
+        3
+      ]
+    },
+    "commit": "11381d432b8fec404b786d682493750aba85c8ef",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "it has not stopped",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": {
+      "base_commit": "84f942db39305ead9327d2d94bd0d2d438e42d89",
+      "files": [
+        {
+          "path": "work-nook-15",
+          "is_new": true,
+          "added": 3,
+          "deleted": 0
+        }
+      ]
+    },
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 16,
+    "branch": "nook/16",
+    "state": "queued",
+    "reason": "waiting because task 14 runs and may change the same files",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "urgent",
+    "turn": {
+      "since_ms": 1700000000000,
+      "place": 1,
+      "taken_over": null,
+      "stuck_behind": [],
+      "conflict": null,
+      "same_files": [
+        14
+      ]
+    },
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "by_hand": null,
+    "needs_you": null,
+    "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-16",
+    "agent": "simple",
+    "interactive": false,
+    "prompt": "Print the list",
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [
+      "src/list.txt"
+    ],
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "simple",
+        "account": null,
+        "has_account": false,
+        "resumed": false,
+        "prompt": "Print the list",
+        "agent_prompt": null,
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "not_started",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        }
+      }
+    ],
+    "asked": [
+      {
+        "text": "Print the list",
+        "by": "user",
+        "run": 1
+      }
+    ],
+    "start": null,
+    "commit": null,
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "stops": 0,
+    "cannot_resume": "its agent has not started yet",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "kept_output": [],
+    "logs": []
+  }
+}

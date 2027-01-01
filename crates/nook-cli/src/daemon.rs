@@ -3,11 +3,11 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
-use nook_client as client;
+use nook_client::{self as client, data_dir};
 use nook_core::service::daemon::{Daemon, Ended};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::logging::{self, LogSink};
-use nook_core::system::paths::{self, NookDir};
+use nook_core::system::paths;
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::host;
@@ -52,7 +52,7 @@ pub fn run(command: DaemonCommand) -> anyhow::Result<ExitCode> {
             return host::bridge(Duration::from_millis(linger_ms));
         }
         DaemonCommand::Start => {
-            let mut connection = client::connect(&NookDir::from_home()?)?;
+            let mut connection = client::connect(&data_dir::own()?)?;
             let response = connection.request(&Request::Ping)?;
             anyhow::ensure!(
                 response == Response::Pong,
@@ -64,7 +64,7 @@ pub fn run(command: DaemonCommand) -> anyhow::Result<ExitCode> {
             );
         }
         DaemonCommand::Stop => {
-            if client::stop_daemon(&NookDir::from_home()?)? {
+            if client::stop_daemon(&data_dir::own()?)? {
                 println!("stopped the nook daemon");
             } else {
                 println!("no nook daemon was running");
@@ -136,7 +136,7 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     // Linux does not know the path any more once an update has replaced the file.
     let program = std::env::current_exe().context("could not find the nook executable")?;
     let follow_interval = follow_interval()?;
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     paths::create(&nook).with_context(|| format!("could not create {}", nook.root().display()))?;
     logging::init(LogSink::File(nook.daemon_log()))?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -146,6 +146,9 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     let result = runtime.block_on(async {
         let room = std::env::var_os(ROOM_FILE).map(Into::into);
         let mut daemon = Daemon::start(&nook).await?.wait_for_room(room);
+        // Not before, because each command that waits for the daemon to start may run this, and only
+        // one of them gets the lock.
+        tracing::info!(version = crate::SAYS_VERSION, "this is the daemon");
         if let Some(interval) = follow_interval {
             daemon = daemon.follow_every(interval);
         }

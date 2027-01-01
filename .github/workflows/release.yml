@@ -109,7 +109,12 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build
+        env:
+          # Without it, nook is a build for developers, which does not open ~/.nook by itself.
+          NOOK_RELEASE: "1"
         run: cargo build --release --locked --package nook-cli --target "$TARGET"
+      - name: Check that it is a release
+        run: bash scripts/release.sh check "target/$TARGET/release/nook"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: licenses

@@ -11,12 +11,13 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Context, bail};
+use nook_client::data_dir;
 use nook_client::ssh::{EXIT_NO_DAEMON, Failure, Host};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address, Attempt, Connection, Refusal};
 use nook_core::records::status::TaskReport;
 use nook_core::service::protocol::{Request, Response};
-use nook_core::system::paths::{self, NookDir};
+use nook_core::system::paths;
 
 use crate::project::ProjectCommand;
 use crate::{Command, current_dir};
@@ -26,7 +27,7 @@ const RETRY: Duration = Duration::from_secs(5);
 
 /// With the name of a `host`, this logs in there, which may ask the user something.
 pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<Address> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     // `nook ui` is about this machine also with a host, so nobody has to log in there.
     let is_about_here = matches!(command, Some(Command::Ui(_)));
     let Some(name) = host.filter(|_| !is_about_here) else {
@@ -172,7 +173,7 @@ pub fn commands_in(daemon: &Address, text: &str) -> String {
 /// After the end of the input, the daemon can still answer for as long as `linger`. Without a
 /// limit, a request that is answered hours later would keep the login open.
 pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
-    let socket = NookDir::from_home()?.socket();
+    let socket = data_dir::own()?.socket();
     let daemon = match UnixStream::connect(&socket) {
         Ok(daemon) => daemon,
         Err(error)

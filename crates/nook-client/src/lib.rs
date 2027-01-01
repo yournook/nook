@@ -3,6 +3,7 @@
 
 pub mod by_hand;
 pub mod clock;
+pub mod data_dir;
 mod hint;
 pub mod history;
 pub mod lead;

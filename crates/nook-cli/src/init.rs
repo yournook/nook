@@ -2,13 +2,13 @@ use std::io::{self, IsTerminal, Write as _};
 
 use anyhow::Context;
 use clap::Args;
+use nook_client::data_dir;
 use nook_client::text::one_line;
 use nook_core::records::config::Kind;
 use nook_core::repository::project::{DisplayName, Registration};
 use nook_core::service::init::{
     self, Draft, HOW_TO_COMMIT, Initialized, NO_GATE, NookToml, Preset, Proposal,
 };
-use nook_core::system::paths::NookDir;
 
 const ONLY_THE_TOP: &str = "nook looked only at the files in the top directory, not below it.";
 
@@ -60,7 +60,7 @@ pub fn init(args: InitArgs) -> anyhow::Result<()> {
     } = args;
     let agent = agent.unwrap_or_else(Kind::of_template);
     let dir = std::env::current_dir().context("could not find the current directory")?;
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     let mut about_the_file = String::new();
     let initialized = init::init(&nook, &dir, name, |proposal| {
         let draft = if !presets.is_empty() {

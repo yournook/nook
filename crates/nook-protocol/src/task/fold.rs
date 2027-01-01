@@ -176,6 +176,7 @@ impl Task {
             }
             Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
+            Event::UpdatePrepared(update) => self.note_update(update),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.has_no_changes(),
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
@@ -233,7 +234,6 @@ impl Task {
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
             | Event::ConversationLeft(_)
-            | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }
     }
@@ -241,7 +241,6 @@ impl Task {
     fn take_changes(&mut self, built_on: &BuiltOn) {
         self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
         self.update_conflict = None;
-        self.closed_undecided = false;
     }
 
     fn find_commits(&mut self, found: &CommitsFound) {

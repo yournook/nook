@@ -78,7 +78,7 @@ async fn a_daemon_whose_socket_path_is_too_long_names_the_path() {
         error.to_string(),
         format!(
             "the socket path {} is {} bytes long, but the limit is {SOCKET_PATH_LIMIT}; use a \
-             shorter home directory (set HOME to a shorter path)",
+             directory with a shorter path (set NOOK_DATA_DIR to one)",
             socket.display(),
             socket.as_os_str().len()
         )

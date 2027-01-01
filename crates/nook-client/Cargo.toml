@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 nook-protocol.workspace = true
 anyhow.workspace = true
+nix = { workspace = true, features = ["user"] }
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 rustix.workspace = true
 serde_json.workspace = true

@@ -255,6 +255,44 @@ fn the_release_workflow_names_actions_by_commit_and_lets_one_job_write() {
     assert_eq!(writes, ["contents: write"]);
 }
 
+/// See `paths/data_dir.rs` in `nook-protocol`. What the workflow builds without the mark, or what
+/// the tests build with it, would not be what it says it is.
+#[test]
+fn only_the_build_of_the_release_workflow_is_marked_as_a_release() {
+    let mark = "NOOK_RELEASE";
+    let workflow = fs::read_to_string(root().join(".github/workflows/release.yml"));
+    let workflow = workflow.expect("the workflow exists");
+    let steps: Vec<_> = workflow.split("\n      - ").collect();
+    let builds = |step: &&&str| step.contains("run: cargo build ");
+    let built: Vec<_> = steps.iter().filter(builds).collect();
+    assert_ne!(built.len(), 0);
+    for step in steps.iter().filter(|step| step.contains(mark)) {
+        assert!(builds(&step), "{step}");
+    }
+    for step in built {
+        assert!(
+            step.contains(&format!("\n          {mark}: \"1\"\n")),
+            "{step}"
+        );
+    }
+
+    let places = [".github/workflows", ".cargo", "scripts"];
+    let files = places
+        .iter()
+        .filter_map(|dir| fs::read_dir(root().join(dir)).ok());
+    for file in files.flatten() {
+        let path = file.expect("the entry is readable").path();
+        let text = fs::read(&path).expect("the file is readable");
+        let is_marked = String::from_utf8_lossy(&text).contains(mark);
+        assert_eq!(
+            is_marked,
+            path.ends_with("release.yml"),
+            "{}",
+            path.display()
+        );
+    }
+}
+
 #[test]
 fn the_licenses_are_collected_for_the_targets_of_the_release() {
     let read = |path: &str| fs::read_to_string(root().join(path)).expect("the file exists");

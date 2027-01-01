@@ -2,8 +2,8 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use anyhow::Context;
+use nook_client::data_dir;
 use nook_client::text::lines;
-use nook_core::system::paths::NookDir;
 use nook_tui::ui_settings::{InUse, Look, UI_FILE, check, look};
 
 use crate::status::table;
@@ -21,7 +21,7 @@ pub struct UiArgs {
 }
 
 pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
-    let nook = NookDir::from_home()?;
+    let nook = data_dir::own()?;
     let look = look(&nook);
     if args.check {
         return checked(&look);

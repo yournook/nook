@@ -31,13 +31,16 @@ use nook_core::repository::project::{Project, ProjectName};
 use nook_core::service::protocol::{ListedProject, ProjectKey};
 use nook_core::system::launch::wait;
 
+/// With the commit if this is no release, see `build.rs`.
+const SAYS_VERSION: &str = env!("NOOK_SAYS_VERSION");
+
 const WITHOUT_COMMAND: &str = "\
 Without a command, nook opens the board, in any directory. It begins with the
 project of the current directory, or else with the one whose board was open last.
 That needs a terminal for both input and output. Without one, it prints this help.";
 
 #[derive(Debug, Parser)]
-#[command(name = "nook", version = nook_core::VERSION, about, after_help = WITHOUT_COMMAND)]
+#[command(name = "nook", version = SAYS_VERSION, about, after_help = WITHOUT_COMMAND)]
 struct Cli {
     /// Work with the daemon of another machine over SSH, such as `nook --host build-server`.
     /// NAME is what you give to `ssh`. The agents, the worktrees, and the checks are there.

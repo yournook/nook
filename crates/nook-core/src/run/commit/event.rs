@@ -12,19 +12,27 @@ impl EventStore {
     pub(crate) fn record_result(
         &mut self,
         id: TaskId,
-        taken: Option<(BuiltOn, Option<UpdateConflict>)>,
+        built_on: Option<(BuiltOn, Option<UpdateConflict>)>,
         (commit, found): (&CommitRecorded, Option<CommitsFound>),
         summary: &DiffSummary,
     ) -> Result<(), Error> {
-        let mut events = Vec::new();
-        if let Some((taken, unsolved)) = taken {
-            events.push(Event::ChangesTaken(taken));
-            // After that, because it ends every conflict.
-            events.extend(unsolved.map(|conflict| Event::UpdateConflicted(Box::new(conflict))));
-        }
+        let mut events =
+            built_on.map_or_else(Vec::new, |(built_on, unsolved)| taken(built_on, unsolved));
         events.push(Event::CommitRecorded(commit.clone()));
         events.extend(found.map(Event::CommitsFound));
         events.push(Event::DiffSummaryRecorded(summary.clone()));
+        self.record_if(id, events, |_| true)
+    }
+
+    /// What the branch is built on was not known yet when its commit was recorded.
+    pub(crate) fn record_start_found_later(
+        &mut self,
+        id: TaskId,
+        (built_on, unsolved): (BuiltOn, Option<UpdateConflict>),
+        summary: DiffSummary,
+    ) -> Result<(), Error> {
+        let mut events = taken(built_on, unsolved);
+        events.push(Event::DiffSummaryRecorded(summary));
         self.record_if(id, events, |_| true)
     }
 
@@ -35,6 +43,13 @@ impl EventStore {
     pub fn record_diff_summary(&mut self, id: TaskId, summary: DiffSummary) -> Result<(), Error> {
         self.record(id, Event::DiffSummaryRecorded(summary))
     }
+}
+
+fn taken(built_on: BuiltOn, unsolved: Option<UpdateConflict>) -> Vec<Event> {
+    let mut events = vec![Event::ChangesTaken(built_on)];
+    // After that, because it ends every conflict.
+    events.extend(unsolved.map(|conflict| Event::UpdateConflicted(Box::new(conflict))));
+    events
 }
 
 #[cfg(test)]

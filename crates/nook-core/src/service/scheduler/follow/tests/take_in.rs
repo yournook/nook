@@ -204,6 +204,164 @@ async fn each_run_with_an_agent_takes_in_what_is_new_and_a_recheck_does_not() {
     assert!(parents.ends_with(&format!(" {three}")), "{parents}");
 }
 
+impl Fixture {
+    /// The agent commits its change and merges a commit that GitHub has.
+    fn merging(&self, theirs: &str) -> String {
+        let remote = self.github.repository();
+        let fetch = format!("git fetch -q '{}' main", remote.display());
+        format!("{MINE}; git commit -qam mine; {fetch}; git merge -q --no-edit {theirs}")
+    }
+
+    fn guarded_on_github(&self) -> String {
+        self.commit_on_github(|main| {
+            main.write("new", "theirs\n");
+            main.write("guarded", "theirs\n");
+        })
+    }
+}
+
+#[tokio::test]
+async fn what_the_agent_merged_from_github_is_not_a_change_of_the_task() {
+    for has_newer in [false, true] {
+        let fixture = Fixture::taking_in("true");
+        let merged = fixture.guarded_on_github();
+        let newest = if has_newer {
+            fixture.new_on_github("newer")
+        } else {
+            merged.clone()
+        };
+
+        let task = fixture.run(&fixture.merging(&merged)).await;
+
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        let details = fixture.details().await;
+        assert_eq!(changed(&details), ["code"]);
+        assert_eq!(details.signals, []);
+        assert!(!fixture.diff().contains("theirs"), "{}", fixture.diff());
+        assert_eq!(start(&details), (&*newest, vec![]));
+        assert_eq!(task.commit, Some(fixture.head_of(1)));
+
+        fixture.change_the_first("echo more > added").await;
+        assert_eq!(changed(&fixture.details().await), ["added", "code"]);
+    }
+}
+
+#[tokio::test]
+async fn what_the_agent_merged_counts_if_github_did_not_name_it() {
+    let fixture = Fixture::taking_in("true");
+    let local = "git checkout -q -b theirs; echo theirs > guarded; git commit -qam theirs; \
+                 git update-ref refs/heads/main HEAD";
+
+    let merge = "git checkout -q nook/1; git merge -q main";
+    let task = fixture.run(&format!("{MINE}; {local}; {merge}")).await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert_eq!(changed(&fixture.details().await), ["code", "guarded"]);
+}
+
+#[tokio::test]
+async fn what_the_agent_merged_is_not_a_change_also_if_github_does_not_answer_now() {
+    let mut fixture = Fixture::with_two().await;
+    fixture.push(id(1)).await;
+    fixture.round().await;
+    fixture.take_in();
+    let merged = fixture.new_on_github("new");
+    fixture.fetch();
+    fixture.cut_github_off();
+    // GitHub named it for the pull request of another task.
+    let status = PullRequestStatus {
+        base: "main".into(),
+        base_commit: Some(merged.clone()),
+        ..fixture.status()
+    };
+    let observed = Event::PullRequestObserved(Box::new(status));
+    fixture.store().record(id(2), observed).unwrap();
+
+    let merge = format!("git merge -q --no-edit {merged}");
+    fixture.change_the_first(&merge).await;
+
+    let details = fixture.details().await;
+    assert_eq!(start(&details).0, merged);
+    assert_eq!(changed(&details), ["code"]);
+}
+
+/// No commit has both the start and what others did, and nothing of the task.
+#[tokio::test]
+async fn a_start_that_github_does_not_have_stays_if_the_agent_merges_the_base_branch() {
+    let fixture = Fixture::taking_in("true");
+    let merged = fixture.new_on_github("new");
+    fixture.repo.write("local", "not pushed\n");
+    fixture.repo.git(&["add", "local"]);
+    fixture.repo.git(&["commit", "-qm", "not pushed"]);
+    let started = fixture.repo.head();
+
+    fixture.run(&fixture.merging(&merged)).await;
+
+    let details = fixture.details().await;
+    assert_eq!(start(&details).0, started);
+    assert_eq!(changed(&details), ["code", "new"]);
+}
+
+#[tokio::test]
+async fn a_conflict_with_something_newer_does_not_make_what_the_agent_merged_a_change() {
+    let fixture = Fixture::taking_in("true");
+    let merged = fixture.guarded_on_github();
+    fixture.new_on_github("code");
+
+    let task = fixture.run(&fixture.merging(&merged)).await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let expected = [(SignalKind::BaseConflict, format!("{CONFLICT}{NOT_ASKED}"))];
+    assert_eq!(fixture.signals().await, expected);
+    let details = fixture.details().await;
+    assert_eq!(changed(&details), ["code"]);
+    assert_eq!(start(&details).0, merged);
+}
+
+#[tokio::test]
+async fn a_known_conflict_stays_if_the_agent_merges_what_was_there_before_it() {
+    let fixture = Fixture::taking_in("true");
+    let merged = fixture.guarded_on_github();
+    let conflicts = fixture.new_on_github("code");
+    let task = fixture.run(MINE).await;
+    assert_eq!(task.base_conflict().unwrap().built_on.start, conflicts);
+
+    // The merge of something newer fails before anybody knows whether it conflicts.
+    fixture.commit_on_github(|main| {
+        main.write(".gitattributes", "added filter=lfs\n");
+        main.write("code", "base\n");
+    });
+    fixture.talk().await;
+    let task = fixture
+        .say(&format!("git merge -q --no-edit {merged}"))
+        .await;
+
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let kept = task.base_conflict().unwrap();
+    assert_eq!(kept.built_on.start, conflicts);
+    let details = fixture.details().await;
+    assert_eq!(changed(&details), ["code"]);
+    assert_eq!(start(&details).0, merged);
+}
+
+#[tokio::test]
+async fn what_a_person_merges_after_the_agent_is_not_taken_for_what_is_checked() {
+    let fixture = Fixture::taking_in("true");
+    let started = fixture.repo.head();
+    fixture.new_on_github("new");
+    let remote = fixture.github.repository();
+    let merge = format!(
+        "git pull -q --no-rebase --no-edit '{}' main",
+        remote.display()
+    );
+
+    let task = fixture.run_while(&merge).await;
+
+    let details = fixture.details().await;
+    assert_eq!(start(&details).0, started, "{}", task.reason);
+    assert_eq!(changed(&details), ["code"]);
+}
+
 #[tokio::test]
 async fn a_run_that_changed_nothing_stays_where_it_was() {
     let fixture = Fixture::taking_in("true");

@@ -34,15 +34,27 @@ impl Bases {
         if self.0.is_empty() {
             return Ok(start.to_owned());
         }
-        let heads = heads(git)?;
+        self.merged_in(git, start, &heads(git)?)
+    }
+
+    /// The same for what `heads` have.
+    pub(crate) fn merged_in(
+        &self,
+        git: &TaskGit,
+        start: &str,
+        heads: &[&str],
+    ) -> Result<String, Error> {
         let mut newest = start.to_owned();
         for named in &self.0 {
             if !git.git(["cat-file", "-e", named]).succeeds()? {
                 continue;
             }
-            let Some(common) = git.git(["merge-base", named]).args(&heads).line()? else {
+            let Some(common) = git.git(["merge-base", named]).args(heads).line()? else {
                 continue;
             };
+            if common == newest {
+                continue;
+            }
             let is_newer = ["merge-base", "--is-ancestor", &newest, &common];
             if git.git(is_newer).succeeds()?
                 || has_changes_of(|| git.git([""; 0]), &common, &newest)?

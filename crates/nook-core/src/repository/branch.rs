@@ -1,6 +1,7 @@
 //! Only local refs are used and nothing is fetched.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::repository::git::git;
@@ -77,8 +78,17 @@ fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
     look(name).or_else(|error| {
         // Git fails also for `main/x` if there is `main`, and then there can be none.
         let mut above = Path::new(name).ancestors().skip(1).filter_map(Path::to_str);
-        let is_impossible = above.any(|name| look(name).is_ok_and(|exists| exists));
-        if is_impossible { Ok(false) } else { Err(error) }
+        if above.any(|name| look(name).is_ok_and(|exists| exists)) {
+            return Ok(false);
+        }
+        // Git 2.43 fails for `a` if there is `a/b`, and for an empty name.
+        let place = ["rev-parse", "--path-format=absolute", "--git-path", name];
+        let is_dir = |place: PathBuf| fs::symlink_metadata(place).is_ok_and(|it| it.is_dir());
+        if git(repo, place).path().is_ok_and(is_dir) {
+            Ok(false)
+        } else {
+            Err(error)
+        }
     })
 }
 

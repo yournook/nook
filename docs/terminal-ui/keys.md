@@ -125,8 +125,8 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `right` | `l`, `right` | to the right | board, details, projects |
 | `first` | `g`, `home` | to the first, or to the start | all |
 | `last` | `G`, `end` | to the last, or to the end | all |
-| `half_down` | `ctrl+d` | 3 cards or half of the height down | board, details, closed, talk, lead |
-| `half_up` | `ctrl+u` | 3 cards or half of the height up | board, details, closed, talk, lead |
+| `half_down` | `ctrl+d` | 3 tasks or half of the height down | board, details, closed, talk, lead |
+| `half_up` | `ctrl+u` | 3 tasks or half of the height up | board, details, closed, talk, lead |
 | `next_needing` | `tab` | the next task that needs you | board, details |
 | `previous_needing` | `shift+tab` | the one before | board, details |
 | `projects` | `ctrl+p` | go to the list of projects, or back | board, projects |

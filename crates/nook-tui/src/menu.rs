@@ -359,9 +359,9 @@ impl App {
                     Layout::Columns => moves_with(keys, sides, "Column"),
                     Layout::List => Vec::new(),
                 };
-                entries.extend(moves_with(keys, STEPS, "Card"));
-                entries.extend(moves_with(keys, ENDS, "First, last card"));
-                entries.extend(moves_with(keys, HALVES, "3 cards down, up"));
+                entries.extend(moves_with(keys, STEPS, "Task"));
+                entries.extend(moves_with(keys, ENDS, "First, last task"));
+                entries.extend(moves_with(keys, HALVES, "3 tasks down, up"));
                 entries.push(moves("0-9", "A task by its number"));
                 entries
             }

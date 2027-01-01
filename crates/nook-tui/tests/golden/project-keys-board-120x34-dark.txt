@@ -15,9 +15,9 @@
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ Task 18                             Move                                Go                                     │
 │  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
-│  o         What was asked            j k       Card                      tab       Next that needs you         │
-│  O         Issue #52 on GitHub       gg G      First, last card          shift+tab The one before              │
-│                                      ctrl+d/u  3 cards down, up          n         New task                    │
+│  o         What was asked            j k       Task                      tab       Next that needs you         │
+│  O         Issue #52 on GitHub       gg G      First, last task          shift+tab The one before              │
+│                                      ctrl+d/u  3 tasks down, up          n         New task                    │
 │                                      0-9       A task by its number      / ctrl+f  Find a task                 │
 │                                                                          :         Type a command              │
 │                                                                          ?         What it all means           │

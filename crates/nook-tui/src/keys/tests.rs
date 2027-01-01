@@ -4,9 +4,11 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use nook_protocol::protocol::Response;
+use nook_protocol::status::TaskReport;
 use nook_protocol::task::{Task, TaskState};
 
 use super::{command, label, name, named, pair, *};
+use crate::asker::Answer;
 use crate::fixtures::*;
 use crate::help::Topic;
 use crate::menu::tests::screens;
@@ -1053,9 +1055,12 @@ fn a_message_names_the_keys_in_use() {
     let lines = "talk = \"f1\"\nclosed = \"f2\"\nfind = \"f3\"\n";
     let said = |lines: &str| {
         let keys = keys(lines);
+        let mut app = app(Scheme::Plain, vec![task(5, TaskState::Running, "why", 1)]);
+        set(&mut app, lines);
+        let waits = app.waits_for_you(&app.spaces.shown().project, id(5));
         [
-            crate::app::choice::waits_for_you(id(5), &keys),
-            crate::no_resume::said(id(5), &keys),
+            waits,
+            crate::no_resume::said(id(5), Some(&keys)),
             crate::prompt_form::why_not(&task(5, TaskState::Failed, "why", 1), &keys),
         ]
     };
@@ -1076,6 +1081,84 @@ fn a_message_names_the_keys_in_use() {
         "{waits}"
     );
     assert!(declined.ends_with(" :resume resumes it."), "{declined}");
+}
+
+/// As a key for a task acts on the chosen one, a message about another one cannot name it.
+#[test]
+fn a_message_after_an_action_names_a_key_only_if_it_acts_on_that_task() {
+    let of_tasks = Action::ALL.map(Action::key).into_iter();
+    let of_tasks: BTreeSet<_> = { of_tasks.chain([KeyAction::TalkToTask]) }
+        .map(KeyAction::verb)
+        .collect();
+    let lines: Vec<_> = { of_tasks.iter().zip('a'..='z') }
+        .map(|(verb, letter)| format!("{verb} = \"alt+{letter}\""))
+        .collect();
+    let answers = |purpose| {
+        let states = [
+            TaskState::Passed,
+            TaskState::Failed,
+            TaskState::Queued,
+            TaskState::Running,
+            TaskState::Merged,
+        ];
+        let of_a_state = states.into_iter().flat_map(|state| {
+            let now = TaskReport::from(task(1, state, "why", 1));
+            let decided = [true, false].map(|is_pushed| Response::TaskDecided {
+                task: Box::new(now.clone()),
+                is_pushed,
+            });
+            decided.into_iter().chain([Response::Task(now)])
+        });
+        let is_pull_request = purpose == Purpose::Act(Action::PullRequest, id(1));
+        let pushed = is_pull_request.then(|| Response::PullRequest {
+            task: Box::new(task(1, TaskState::Passed, "why", 1).into()),
+            pull_request: Box::new(pull_request(1)),
+        });
+        of_a_state.chain(pushed).collect::<Vec<_>>()
+    };
+    let says = |chosen: u64, front: &str, answer: &dyn Fn(&App) -> Answer| {
+        let both = [1, 2].map(|number| task(number, TaskState::NeedsReview, "why", 1));
+        let mut app = app(Scheme::Plain, both.to_vec());
+        set(&mut app, &lines.join("\n"));
+        render(&mut app, SIZE.0, SIZE.1);
+        app.spaces.shown_mut().select(id(chosen));
+        type_keys(&mut app, front);
+        let answer = answer(&app);
+        app.answered(answer);
+        let (Bottom::Message(text) | Bottom::Done { text, .. }) =
+            app.later.take().unwrap_or(app.bottom)
+        else {
+            panic!("nothing is said");
+        };
+        text
+    };
+    let project = |app: &App| app.spaces.shown().project.clone();
+    let mut named = BTreeSet::new();
+    for action in Action::ALL {
+        let purpose = Purpose::Act(action, id(1));
+        for response in answers(purpose) {
+            let answer = |app: &App| {
+                let response = Ok(Box::new(response.clone()));
+                answers::done(99, project(app), purpose, response)
+            };
+            if says(1, "", &answer).contains("alt+") {
+                named.insert(action.name());
+            }
+            for (chosen, front) in [(2, ""), (1, "n"), (1, "/")] {
+                let text = says(chosen, front, &answer);
+                assert!(!text.contains("alt+"), "{chosen} {front}: {text}");
+                assert!(text.contains("ask 1"), "{text}");
+            }
+        }
+    }
+    let expected = ["approve", "close-pr", "no-resume", "pr", "reject"];
+    assert_eq!(Vec::from_iter(named), expected);
+
+    let started = |app: &App| answers::started(project(app), id(1), Ok(()));
+    assert_eq!(
+        says(2, "", &started),
+        "The agent of task 1 waits for you. Choose it to open the conversation."
+    );
 }
 
 /// The list of projects can have a key of its own for the lead.

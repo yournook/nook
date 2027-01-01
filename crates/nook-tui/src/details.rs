@@ -92,6 +92,7 @@ pub(crate) struct Details {
     /// These were opened from there, to go back to.
     before: Option<Box<Details>>,
     told: Told,
+    /// Only until the user does something after they have closed that dialog.
     pub(crate) sent: Option<Sent>,
 }
 
@@ -99,8 +100,6 @@ pub(crate) struct Details {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Sent {
     pub(crate) form: u64,
-    /// The conversation that was over the details then.
-    pub(crate) talk: Option<u64>,
     /// Of the task among those that need the user.
     pub(crate) place: usize,
 }

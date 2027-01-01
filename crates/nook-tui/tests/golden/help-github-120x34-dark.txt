@@ -9,7 +9,7 @@
           │ The columns            │ PR          nook pushes a task that passed, and opens one.              │
           │ The projects           │ p           Does so by hand, once you confirm.                          │─── 1d ─╮
           │ Groups of projects     │ O           Opens the PR or issue on GitHub.                            │eature… │
-          │ The line on a card     │ Review      If it asks for changes, or a check fails, the task needs    │        │
+          │ The line of a task     │ Review      If it asks for changes, or a check fails, the task needs    │        │
           │ Gates                  │             you. f lets the agent fix it, i talks to it.                │·PR ────╯
           │ Approve, reject, drop  │ c           Runs its failed checks there again.                         │
           │ Talking to the agent   │ m           Merges it, once you confirm.                                │

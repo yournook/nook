@@ -174,7 +174,7 @@ fn a_person_talks_with_the_lead_of_a_group_from_anywhere_and_it_works_in_each_pr
     let terminal = talk("is new");
     asks(&terminal, "run cat CLAUDE.md");
     let lists = format!(
-        "- api: `{}`",
+        "- `api`: `{}`",
         fs::canonicalize(api.path()).unwrap().display()
     );
     assert!(
@@ -194,11 +194,19 @@ fn a_person_talks_with_the_lead_of_a_group_from_anywhere_and_it_works_in_each_pr
         "{screen}"
     );
 
+    // The group changes during the first talk, and stays so during the second one.
+    let terminal = talk("answer to");
     fixture.nook(&["group", "add", "site", "api"], 0);
-    let screen = leaves(talk("answer to"));
-    let says =
-        "it was started with api, app; that the group has changed counts from its next start";
-    assert!(screen.contains(says), "{screen}");
+    for terminal in [terminal, talk("answer to")] {
+        let screen = leaves(terminal);
+        let says =
+            "it was started with api, app; that the group has changed counts from its next start";
+        assert!(screen.contains(says), "{screen}");
+        assert!(
+            screen.contains("`nook lead --group='My shop'` comes back to it"),
+            "{screen}"
+        );
+    }
     let clear = ["lead", "clear", "--group", "My shop"];
     let cleared = fixture.nook_in(anywhere, &clear, 0);
     let says = "ended the conversation with the lead of My shop; the next one is new\n";

@@ -1,4 +1,4 @@
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use nook_client::text::one_line;
 use nook_protocol::project::ProjectName;
@@ -21,14 +21,9 @@ use crate::talk::{
 };
 use crate::ui_settings::{KeyAction, Window};
 
-use ratatui::crossterm::event::{
-    Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
 use vt100::{MouseProtocolMode, Parser};
-
-/// Who types makes no longer pause than this, so what comes after it is meant for the UI.
-const TYPES_ON: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Phase {
@@ -216,10 +211,6 @@ impl App {
     }
 
     pub(crate) fn lead_answered(&mut self, about: AboutLead, got: Result<Got, String>) {
-        self.with_the_keys_kept(|this| this.take_answer(about, got));
-    }
-
-    fn take_answer(&mut self, about: AboutLead, got: Result<Got, String>) {
         let got = match got {
             Ok(Got::Response(response)) => Ok(response),
             Ok(other) => Err(other.unexpected()),
@@ -267,10 +258,6 @@ impl App {
     }
 
     pub(crate) fn lead_session(&mut self, update: Update) {
-        self.with_the_keys_kept(|this| this.hear_lead(update));
-    }
-
-    fn hear_lead(&mut self, update: Update) {
         let now = self.clock;
         let Some(lead) = &mut self.lead else {
             return;
@@ -403,7 +390,7 @@ impl App {
             Entry::Project(_) => "project",
             Entry::Group(_) => "group",
         };
-        self.with_the_keys_kept(Self::close_lead);
+        self.close_lead();
         self.tell(Bottom::Message(format!(
             "The {what} {label} is gone, and so the conversation with its lead is closed."
         )));
@@ -455,55 +442,6 @@ impl App {
         }
         lead.parser.screen_mut().set_scrollback(0);
         self.to_session.push(Command::Type(bytes));
-    }
-
-    /// For a `change` that nobody asked for right now: the key that the user presses next must not
-    /// mean something else because of it.
-    fn with_the_keys_kept(&mut self, change: impl FnOnce(&mut Self)) {
-        let phase = |app: &Self| app.lead.as_ref().map(|lead| lead.phase.clone());
-        let (typed, before) = (self.types_to_the_lead(), phase(self));
-        change(self);
-        if phase(self) != before {
-            // It has other entries now.
-            self.menu = None;
-        }
-        if typed && !self.types_to_the_lead() {
-            self.unheard = Some(self.clock);
-        }
-    }
-
-    /// The lead is not there yet, or not anymore. A letter that is typed to it would clear the
-    /// conversation, or do something to a task on the board.
-    pub(crate) fn is_typed_to_nobody(&mut self, event: &Event) -> bool {
-        let is_text = match event {
-            Event::Paste(_) => true,
-            Event::Key(key) => {
-                key.code != KeyCode::Esc
-                    && (!key.modifiers.contains(KeyModifiers::CONTROL)
-                        || self.action_of(*key).is_some()
-                        || self.begins(*key, false).is_some())
-            }
-            _ => false,
-        };
-        if !is_text || self.types_to_the_lead() {
-            return false;
-        }
-        let is_free = !self.is_covered() && !self.bottom.asks();
-        let starts = is_free && self.lead.as_ref().is_some_and(|lead| lead.is_starting());
-        if !starts && !is_within(self.unheard, TYPES_ON, self.clock) {
-            return false;
-        }
-        self.unheard = Some(self.clock);
-        let why = if starts {
-            "The lead is not there yet, so it did not get this. esc goes back."
-        } else {
-            "The lead is gone, so it did not get this."
-        };
-        // Without a window, the last row says why there is none.
-        if self.lead.is_some() {
-            self.bottom = Bottom::Wrong(why.to_owned());
-        }
-        true
     }
 
     pub(crate) fn lead_event(&mut self, event: &Event) -> bool {

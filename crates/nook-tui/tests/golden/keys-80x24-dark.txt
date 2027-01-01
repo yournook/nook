@@ -13,9 +13,9 @@
 │  o         What was asked            ?         What it all means         │ 1m
 │  O         Issue #52 on GitHub       v         Closed tasks              │
 │ Move                                 ctrl+p    Projects                  │ 1m
-│  j k       Card                      h         Projects too              │
-│  gg G      First, last card          b         Hide or show the list     │ 5h
-│  ctrl+d/u  3 cards down, up          ctrl+j/k  Next, previous project    │ 1d
+│  j k       Task                      h         Projects too              │
+│  gg G      First, last task          b         Hide or show the list     │ 5h
+│  ctrl+d/u  3 tasks down, up          ctrl+j/k  Next, previous project    │ 1d
 │  0-9       A task by its number      u         Usage of your plan        │
 │                                      q q       Leave nook                │
 │                                                                          │

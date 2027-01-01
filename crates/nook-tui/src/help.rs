@@ -183,7 +183,7 @@ const GROUPS: Page = Page {
 };
 
 const CARD: Page = Page {
-    title: "The line on a card",
+    title: "The line of a task",
     address: "terminal-ui/board.md#the-marks-on-a-card",
     groups: &[
         &[
@@ -335,7 +335,7 @@ const LEAD: Page = Page {
         &[
             says(
                 "Its rights",
-                "It may do what you may, in the project itself.",
+                "It may do what you may, in the project itself, or in all those of the group.",
             ),
             says("A task", "Ask for one: it runs nook, as you do."),
         ],

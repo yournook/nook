@@ -5,12 +5,12 @@
 ▌ 1  shop ▾          │ the crash when th… The task changed nothing           1h
 ▌    ?8  ▸5  ·1  ✓3  │ete accounts never… High risk: deletes data            2h
 ▌                    │ber 1               The task changed nothing          10m
-▌   11 app           │ort the customer l… test: exit code 101               25m
 ▌ ╭─ Remove the group shop ────────────────────────────────────────────── ✕ ─╮m
-▌ │ app, api                                                                 │h
-▌ │                                                                          │
-▌ │ Nothing is deleted: these projects, their tasks, and their worktrees     │s
-  │ stay as they are. They are in no group then.                             │m
+▌ │ app, api                                                                 │m
+▌ │                                                                          │h
+▌ │ Nothing is deleted: these projects, their tasks, and their worktrees     │
+▌ │ stay as they are. They are in no group then.                             │s
+  │ A conversation with its lead ends.                                       │m
   │                                                                          │m
   │  enter Remove   esc Cancel                                               │m
   ╰──────────────────────────────────────────────────────────────────────────╯s
@@ -23,50 +23,49 @@
   + Add a project    │
   enter Board   i Lead   n Add   e Edit   z Fold   D Remove   esc Back
 --- looks
-mnnnnmgggggmggmgmpvppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmrkrkkkkrkkkrmgmggmgmgggggggm
-mmmmmmmmmmmmmmmmmmmmmu..........................................................
-mmllllllllmmmmmmmmmmmu.cccc.cccccccc.cc.c.eeeee.eee.eeeeeeee.ee.eeeeee.ee...aaa.
-mmmmmmmmmmmmmmmmmmmmmucc.ccc.ccc.cccccc.c.eeeee.eeeeee.eeeeeee.eeee.eeee.ee.aaa.
-vphppqqqqphppppppppppu.ccc.ccccc.cccc.ccc.eee.eeee.eeeeeee.eeeeeee...........aa.
-vppprkkrpffpphhppiippuccc.cccccccc.cccccc.eeee.eeeee.eeeeeee.eeee............aa.
-vppppppppppppppppppppuccc.c...............eee.eeee.eeeeeee.eeeeeee..........aaa.
-vppphhpqqqpppppppppppuccc.ccc.cccccccc.cc.ddddd.dddd.dddd.ddd...............aaa.
-vpssmttttttmtttmtttttmttttmsssssssssssssssssssssssssssssssssssssssssssssspqpssa.
-vpsmnnnnmnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
-vpsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmms..
-vpsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
-mmsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
-mmsmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
-mmsmojjjjjojjjjjjompvvvppppppppmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmsa.
-mmssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssa.
-mmgmmmmmmmmmmmmmmmmmmu..........................................................
-mmmmmggmggggmgggggmmmubb.bbbbbbbbb.bbb.bb.aaaaa.aaa.a.aaaa...................aa.
-mmmmmmmmmmmmmmmmmmmmmu..........................................................
-mmmmmmmmmmmmmmmmmmmmmubbb.bbbbbb.bb.bbb.b.aaaaa.aaaaa.aaaaaa.................aa.
-mmmmmmmmmmmmmmmmmmmmmubb.bbbbbb.bbbbbbb.b.aaaaa.aaaaa.aaaaaa.................aa.
-mmmmmmmmmmmmmmmmmmmmmubbb.b...............aaa.aaaaaa.aaaaaa..................aa.
-mmgmgggmgmgggggggmmmmu..........................................................
-mpvvvvvpppppppmpvppppppmpvpppppmpvppppppmpvppppppmpvppppppppmpvvvppppppmmmmmmmmm
+lmmmmlffffflfflflouoooooolllllllllllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
+lllllllllllllllllllllt..........................................................
+llkkkkkkkklllllllllllt.cccc.cccccccc.cc.c.ddddd.ddd.dddddddd.dd.dddddd.dd...aaa.
+llllllllllllllllllllltcc.ccc.ccc.cccccc.c.ddddd.dddddd.ddddddd.dddd.dddd.dd.aaa.
+uogooppppogoooooooooot.ccc.ccccc.cccc.ccc.ddd.dddd.ddddddd.ddddddd...........aa.
+uoooqjjqoeeooggoohhootccc.cccccccc.cccccc.dddd.ddddd.ddddddd.dddd............aa.
+uooooooooooooooooooootccc.c...............ddd.dddd.ddddddd.ddddddd..........aaa.
+uorrlsssssslssslssssslsssslrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroporra.
+uorlmmmmlmmmlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllra.
+uorllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllra.
+uorllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllr..
+uorllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllra.
+llrllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllra.
+llrllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllra.
+llrlniiiiiniiiiiinlouuuoooooooollllllllllllllllllllllllllllllllllllllllllllllra.
+llrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrra.
+llfllllllllllllllllllt..........................................................
+lllllfflfffflfffffllltbb.bbbbbbbbb.bbb.bb.aaaaa.aaa.a.aaaa...................aa.
+lllllllllllllllllllllt..........................................................
+llllllllllllllllllllltbbb.bbbbbb.bb.bbb.b.aaaaa.aaaaa.aaaaaa.................aa.
+llllllllllllllllllllltbb.bbbbbb.bbbbbbb.b.aaaaa.aaaaa.aaaaaa.................aa.
+llllllllllllllllllllltbbb.b...............aaa.aaaaaa.aaaaaa..................aa.
+llflffflflfffffffllllt..........................................................
+louuuuuooooooolouoooooolouooooolouoooooolouoooooolouoooooooolouuuoooooolllllllll
 
 a #56586d
 b #767a91
 c #767a91 bold
-d #89556b
-e #8c806f
-f blue on surface
-g dim on panel
-h dim on surface
-i green on surface
-j ink on red bold
-k ink on yellow bold
-l mauve on panel bold
-m on panel
-n on panel bold
-o on red
-p on surface
-q on surface bold
-r on yellow
-s red on panel
-t red on panel bold
-u yellow on panel bold
-v yellow on surface bold
+d #8c806f
+e blue on surface
+f dim on panel
+g dim on surface
+h green on surface
+i ink on red bold
+j ink on yellow bold
+k mauve on panel bold
+l on panel
+m on panel bold
+n on red
+o on surface
+p on surface bold
+q on yellow
+r red on panel
+s red on panel bold
+t yellow on panel bold
+u yellow on surface bold

@@ -8,7 +8,7 @@ Only this workflow marks what it builds as a release, with the environment varia
 
 Do this in one pull request, and merge it.
 
-1. Choose the version. Before 1.0, raise the second number if something was added or works differently than before, and the third if the release only fixes something.
+1. Choose the version. Raise the third number, also if something was added or works differently than before. The second number is for a milestone, such as the first release of the apps.
 2. Set `version` in [Cargo.toml](../Cargo.toml), and run `cargo check`, which updates `Cargo.lock`. The first release is `0.1.0`, which is already set.
 3. [Raise the versions of the formats](#raise-the-versions-of-the-formats) if they changed.
 

@@ -1,3 +1,6 @@
+use std::fs::Permissions;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+
 use nook_test_support::TestRepo;
 
 use super::*;
@@ -59,7 +62,7 @@ async fn the_lead_of_a_group_runs_in_its_own_directory_and_knows_every_clone() {
     let clones = [talks.clone_of("api"), talks.clone_of("repo")];
     assert_eq!(talks.also(1), clones);
     let told = talks.told();
-    assert!(told.contains("the group \"shop\""), "{told}");
+    assert!(told.contains("the group `shop`"), "{told}");
     for clone in clones {
         assert!(told.contains(&format!(": `{clone}`\n")), "{told}");
     }
@@ -106,7 +109,7 @@ async fn the_conversation_goes_on_after_the_group_has_changed() {
     assert_eq!(talks.lines(2, "dir"), talks.lines(1, "dir"));
     assert_eq!(talks.also(2), [talks.clone_of("repo")]);
     let told = talks.told();
-    assert!(told.contains("the group \"Market\""), "{told}");
+    assert!(told.contains("the group `Market`"), "{told}");
     assert!(!told.contains(&talks.clone_of("api")), "{told}");
 
     kill(&talks.app).await;
@@ -132,7 +135,7 @@ async fn a_lead_does_not_work_where_it_cannot_and_says_why() {
     assert_eq!(talks.also(1), [talks.clone_of("api")]);
     let told = talks.told();
     assert!(
-        told.contains("because the project is stopped: too expensive\n"),
+        told.contains("now: `the project is stopped: too expensive`\n"),
         "{told}"
     );
     assert!(talks.clear().await);
@@ -172,7 +175,7 @@ async fn a_group_goes_with_its_lead_unless_that_works() {
     };
     let refused = remove().await.unwrap().unwrap_err().to_string();
     assert!(
-        refused.contains("`nook lead clear --group \"shop\"`"),
+        refused.contains("`nook lead clear --group='shop'`"),
         "{refused}"
     );
     assert_eq!(talks.takes_out("api").await, Ok(None));
@@ -196,4 +199,74 @@ async fn a_group_goes_with_its_lead_unless_that_works() {
     assert!(notes.exists());
     let refused = talks.try_start().await.unwrap_err();
     assert!(refused.contains("was removed"), "{refused}");
+}
+
+#[tokio::test]
+async fn nothing_is_touched_where_a_link_leads_to() {
+    let talks = Talks::of_group().await;
+    let dir = talks.app.nook.group_dir(&talks.id());
+    let clone = talks.app.home.path().join("api");
+    for name in ["CLAUDE.md", "AGENTS.md"] {
+        fs::write(clone.join(name), "of the project").unwrap();
+    }
+    let is_untouched = || {
+        ["CLAUDE.md", "AGENTS.md"]
+            .iter()
+            .all(|name| fs::read_to_string(clone.join(name)).unwrap() == "of the project")
+    };
+    talks.start(1).await;
+    talks.types("exit").await;
+    talks.until_over().await;
+    fs::remove_dir_all(&dir).unwrap();
+    symlink(&clone, &dir).unwrap();
+
+    let refused = talks.try_start().await.unwrap_err();
+    let says = format!(
+        "{} is not a directory, so nook does not touch it",
+        dir.display()
+    );
+    assert!(refused.contains(&says), "{refused}");
+    assert!(is_untouched());
+
+    assert!(talks.clear().await);
+    assert!(fs::symlink_metadata(&dir).is_err(), "only the link is gone");
+    assert!(is_untouched());
+}
+
+#[tokio::test]
+async fn a_conversation_ends_also_if_its_directory_cannot_be_cleared() {
+    let talks = Talks::of_group().await;
+    talks.start(1).await;
+    let dir = talks.app.nook.group_dir(&talks.id());
+    let set_mode = |mode| fs::set_permissions(&dir, Permissions::from_mode(mode)).unwrap();
+    set_mode(0o500);
+
+    assert!(talks.clear().await);
+    assert!(dir.join("CLAUDE.md").exists());
+    assert!(!talks.app.nook.lead(&talks.of).exists());
+    set_mode(0o700);
+    talks.start(2).await;
+    assert_eq!(talks.option(2, "--resume"), None);
+}
+
+#[tokio::test]
+async fn who_has_to_give_up_a_conversation_is_told_a_command_that_is_safe_to_paste() {
+    let talks = Talks::of_group().await;
+    let nook = &talks.app.nook;
+    let key = GroupKey::Id(talks.id());
+    let renamed = { &talks.app.scheduler }.rename_group(key, "Mika's; `id`".parse().unwrap());
+    renamed.await.unwrap();
+    fs::create_dir_all(nook.account_home("0000000a".to_owned().try_into().unwrap())).unwrap();
+    let account = "[chosen]\nclaude-code = \"0000000a\"\n[[account]]\nid = \"0000000a\"\n\
+                   kind = \"claude-code\"\nname = \"work\"\n";
+    fs::write(nook.accounts_file(), account).unwrap();
+    talks.start(1).await;
+    talks.types("true").await;
+    talks.types("exit").await;
+    talks.until_over().await;
+    fs::write(nook.accounts_file(), "").unwrap();
+
+    let refused = talks.try_start().await.unwrap_err();
+    let says = r"`nook lead clear --group='Mika'\''s; `id`'` gives up its conversation";
+    assert!(refused.contains(says), "{refused}");
 }

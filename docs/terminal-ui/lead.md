@@ -7,7 +7,7 @@
 | Where | Keys | Who you talk to |
 |---|---|---|
 | [The list of projects](projects.md) | `i` | The lead of the project or the group that is chosen there |
-| [The board](board.md) | `i` `p` | The lead of the project. On the board of a group, that is the project of the chosen card |
+| [The board](board.md) | `i` `p` | The lead of the project. On the board of a group, that is the project of the chosen task |
 | The board | `i` `g` | The lead of the group, on its board or on that of one of its projects |
 | The board | `i` `t` | [The agent of the chosen task](talking.md) |
 

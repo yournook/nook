@@ -4,7 +4,7 @@ use nook_protocol::protocol::Response;
 use nook_protocol::pull_request::YOU_DECIDE;
 use nook_protocol::queue::Turn;
 use nook_protocol::status::TaskReport;
-use nook_protocol::task::TaskState;
+use nook_protocol::task::{TaskId, TaskState};
 
 use super::Purpose;
 use super::answers::unexpected;
@@ -60,16 +60,50 @@ fn said_of_stop(task: &TaskReport) -> Bottom {
     }
 }
 
-/// `goes_on` is whether an approved task can get a pull request.
-pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bottom {
+fn said_of_push(id: TaskId, number: u64, keys: Option<&Keys>) -> String {
+    let merges = keys.map_or_else(
+        || "Merging stays with you.".to_owned(),
+        |keys| fill(keys, "<merge> merges it once GitHub allows it."),
+    );
+    format!("Task {id} is in pull request #{number}. {merges}")
+}
+
+fn said_of_approval(id: TaskId, goes_on: bool, keys: Option<&Keys>) -> String {
+    match keys {
+        _ if !goes_on => {
+            format!("Approved task {id}. Nothing is merged. Merging stays with you.")
+        }
+        Some(keys) => {
+            let opens = fill(keys, "<pull_request> opens a pull request.");
+            format!("Approved task {id}. {opens} Nothing is merged.")
+        }
+        None => format!("Task {id} is approved. Choose it to open a pull request."),
+    }
+}
+
+fn said_of_rejection(id: TaskId, keys: Option<&Keys>) -> String {
+    let next = keys.map_or_else(
+        || "Choose it to resume or retry it.".to_owned(),
+        |keys| fill(keys, "<resume> resumes it, <retry> retries it."),
+    );
+    format!("Rejected task {id}. {next}")
+}
+
+/// `goes_on` is whether an approved task can get a pull request, and `is_chosen` whether the keys
+/// for a task act on this one now. If not, none of them is named.
+pub(crate) fn said(
+    purpose: Purpose,
+    response: &Response,
+    goes_on: bool,
+    is_chosen: bool,
+    keys: &Keys,
+) -> Bottom {
+    let for_it = is_chosen.then_some(keys);
     let (task, dropped) = match response {
         Response::Task(task) => (task, None),
         Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
-            let merges = fill(keys, "<merge> merges it once GitHub allows it.");
-            let (id, number) = (task.id, pull_request.number);
-            let text = format!("Task {id} is in pull request #{number}. {merges}");
-            return Bottom::Message(text);
+            return Bottom::Message(said_of_push(task.id, pull_request.number, for_it));
         }
         Response::TaskDropped(ended) => (ended.task.as_ref(), Some(drop::said(ended, keys))),
         Response::IssueOpened(opened) => {
@@ -99,17 +133,8 @@ pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &
         Purpose::Act(Action::Approve, _) if is_pushed => {
             format!("Approved task {id}. nook pushes it to a pull request. Nothing is merged.")
         }
-        Purpose::Act(Action::Approve, _) if goes_on => {
-            let opens = fill(keys, "<pull_request> opens a pull request.");
-            format!("Approved task {id}. {opens} Nothing is merged.")
-        }
-        Purpose::Act(Action::Approve, _) => {
-            format!("Approved task {id}. Nothing is merged. Merging stays with you.")
-        }
-        Purpose::Act(Action::Reject, _) => {
-            let next = fill(keys, "<resume> resumes it, <retry> retries it.");
-            format!("Rejected task {id}. {next}")
-        }
+        Purpose::Act(Action::Approve, _) => said_of_approval(id, goes_on, for_it),
+        Purpose::Act(Action::Reject, _) => said_of_rejection(id, for_it),
         Purpose::Act(Action::Stop, _) => return said_of_stop(task),
         Purpose::Act(Action::Change, _) if waits => {
             format!("Changed task {id}. It waits {why}.")
@@ -128,7 +153,7 @@ pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
-        Purpose::Act(Action::NoResume, _) => no_resume::said(id, keys),
+        Purpose::Act(Action::NoResume, _) => no_resume::said(id, for_it),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
             let shows = fill(keys, SHOWS_CLOSED);
@@ -138,7 +163,7 @@ pub(crate) fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &
         Purpose::Act(Action::Merge, _) => {
             format!("Merged the pull request of task {id}. The task is still open.")
         }
-        Purpose::Act(Action::Close, _) if task.state == TaskState::Passed => {
+        Purpose::Act(Action::Close, _) if task.state == TaskState::Passed && is_chosen => {
             let next = fill(keys, "<fix> does it again, <drop> drops it.");
             format!("Closed the pull request of task {id}. {next}")
         }

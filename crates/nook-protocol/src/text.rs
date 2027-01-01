@@ -14,6 +14,12 @@ pub fn lines(text: &str) -> String {
     escape(text, "\n")
 }
 
+/// `text` as one word of a command that a person can paste into a shell.
+#[must_use]
+pub fn shell_word(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
 /// Escapes what could change what a terminal shows of the text around it.
 fn escape(text: &str, newline: &str) -> String {
     let mut escaped = String::new();

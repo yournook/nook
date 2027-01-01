@@ -467,7 +467,12 @@ fn a_blank_name_of_a_group_is_refused_in_the_dialog() {
 fn d_on_a_group_removes_only_the_group_and_says_what_stays() {
     let mut app = about_shop("D");
     let shown = screen(&mut app, SIZE);
-    for part in ["Remove the group shop", "app, api", "Nothing is deleted"] {
+    for part in [
+        "Remove the group shop",
+        "app, api",
+        "Nothing is deleted",
+        "A conversation with its lead ends.",
+    ] {
         assert!(shown.contains(part), "no {part:?} in\n{shown}");
     }
     press(&mut app, KeyCode::Enter);
@@ -533,5 +538,38 @@ fn a_group_that_nobody_asked_to_remove_here_is_named_as_the_list_has_it() {
         answer(&mut app, Change::RemoveGroup(id()), Ok(done));
         let expected = format!("Removed the group “{called}”. Its projects stay in nook.");
         assert_eq!(said(&app), expected);
+    }
+}
+
+#[test]
+fn who_takes_the_last_project_out_of_a_group_is_told_that_the_conversation_with_its_lead_ends() {
+    // The second one is about the lead of the project itself.
+    let of_the_group = |app: &mut App, others: usize| {
+        let shown = screen(app, (80, 24));
+        let ends = shown.contains("The group “shop” has no other project and is gone then.");
+        assert_eq!(
+            shown.matches("its lead ends.").count(),
+            others + usize::from(ends),
+            "{shown}"
+        );
+        ends
+    };
+    let alone: &[(&str, &str, &[&str])] = &[("shop", "shop", &["app"])];
+    let both: &[(&str, &str, &[&str])] = &[("shop", "shop", &["app", "api"])];
+    for (key, others) in [("D", 1), ("e", 0)] {
+        let mut app = managing(Scheme::Plain);
+        tell_groups(&mut app, alone);
+        app.show(&name("app"));
+        type_keys(&mut app, "\u{10}");
+        type_keys(&mut app, key);
+        if key == "e" {
+            assert!(!of_the_group(&mut app, others), "it stays in its group");
+            press(&mut app, KeyCode::Tab);
+            press(&mut app, KeyCode::Down);
+        }
+        assert!(of_the_group(&mut app, others), "{key}");
+        // Another client can change the group meanwhile.
+        tell_groups(&mut app, both);
+        assert!(!of_the_group(&mut app, others), "{key}");
     }
 }

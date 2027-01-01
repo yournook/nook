@@ -31,8 +31,12 @@ pub(crate) fn says(overview: &Task, now: Now<'_>, keys: &Keys) -> Vec<String> {
     vec![plan, fill(keys, then)]
 }
 
-pub(crate) fn said(task: TaskId, keys: &Keys) -> String {
-    let resumes = fill(keys, "<resume> resumes it.");
+/// Without `keys`, another task is the chosen one.
+pub(crate) fn said(task: TaskId, keys: Option<&Keys>) -> String {
+    let resumes = keys.map_or_else(
+        || "Choose it to resume it.".to_owned(),
+        |keys| fill(keys, "<resume> resumes it."),
+    );
     format!("nook does not resume task {task} by itself. {resumes}")
 }
 

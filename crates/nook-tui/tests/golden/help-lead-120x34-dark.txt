@@ -9,15 +9,15 @@
           │ The columns            │ ◆ Lead      An agent that belongs to no task.                           │
           │ The projects           │ i           In the list: talks to it.                                   │─── 1d ─╮
           │ Groups of projects     │ i p         On the board: the same.                                     │eature… │
-          │ The line on a card     │ i g         On the board: that of the group.                            │        │
+          │ The line of a task     │ i g         On the board: that of the group.                            │        │
           │ Gates                  │                                                                         │·PR ────╯
           │ Approve, reject, drop  │ ctrl+g      Stops typing to the lead.                                   │
           │ Talking to the agent   │ c           Clears the conversation.                                    │
           │ Talking to the lead    │ q           Only leaves. The lead goes on.                              │
           │ GitHub                 │                                                                         │
-          │ Issues                 │ Its rights  It may do what you may, in the project itself.              │
-          │ Agents                 │ A task      Ask for one: it runs nook, as you do.                       │
-          │ Keys                   │                                                                         │
+          │ Issues                 │ Its rights  It may do what you may, in the project itself, or in all    │
+          │ Agents                 │             those of the group.                                         │
+          │ Keys                   │ A task      Ask for one: it runs nook, as you do.                       │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -51,8 +51,8 @@ kxxzppzxffxxkkxxnnxxxqq................q.q.................q.Dxyyyxyyyyxyyyyyyyy
 ..........cxgggggggxggxgggxggggxxxvrvCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCCCvCCCCCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
-..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvCCCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvrvCvCCCCvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvrvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........

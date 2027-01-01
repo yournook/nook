@@ -81,17 +81,17 @@ In this example, somebody typed `sh` for the project `docs`, which is in no grou
 - `No group` takes the project out.
 - `enter` saves the name of the project and its group together.
 
-When the last project leaves a group, nook removes the group, and a message says so. Two groups can't have names that look the same, such as `shop`, `Shop`, and `ＳＨＯＰ`.
+When the last project leaves a group, nook removes the group, and a conversation with [its lead](lead.md) ends. The dialog says so before, and a message afterwards. Two groups can't have names that look the same, such as `shop`, `Shop`, and `ＳＨＯＰ`.
 
-If you change a group on the command line, or in another terminal UI, you see the change at once. If the group whose board you are looking at is removed, you see the board of the project of the chosen card.
+If you change a group on the command line, or in another terminal UI, you see the change at once. If the group whose board you are looking at is removed, you see the board of the project of the chosen task.
 
 ## The board of a group
 
 The board has the tasks of all projects of the group, and each card names its project: `18 · app`. A narrow card leaves the name out. The first row says how many projects there are: `shop group of 2`.
 
-- **A task is identified by its project and its number.** Two projects can both have a task 3. If you type `3`, you choose task 3 of the project of the chosen card. For a task of another project, go to that project first, for example with `ctrl` and its number, and then type the number of the task. You can also choose one of its cards with the arrows. `/3` finds the tasks 3 of all projects of the group.
-- **What you do to a card applies to its project.** The title of each dialog names the project.
-- **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen card. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If the project doesn't have the agent that you marked, the dialog tells you which one it uses instead before anything starts. After that, you see the task that you started, or your conversation with it.
+- **A task is identified by its project and its number.** Two projects can both have a task 3. If you type `3`, you choose task 3 of the project of the chosen task. For a task of another project, go to that project first, for example with `ctrl` and its number, and then type the number of the task. You can also choose one of its cards with the arrows. `/3` finds the tasks 3 of all projects of the group.
+- **What you do to a task applies to its project.** The title of each dialog names the project.
+- **A new task needs a project.** The dialog has a row for it, which begins with the project of the chosen task. `tab` goes to the row, and `←` and `→` choose another project. The agents, the issues, and the tasks to wait for are those of the project. If the project doesn't have the agent that you marked, the dialog tells you which one it uses instead before anything starts. After that, you see the task that you started, or your conversation with it.
 - `tab`, the search, the closed tasks, and the numbers in the first row cover all projects of the group.
 - If a project of the group is stopped, or not followed, the second row names it.
 

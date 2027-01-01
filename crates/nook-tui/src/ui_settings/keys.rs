@@ -116,8 +116,8 @@ actions! {
     Right "right" ["l", "right"], SIDES, "to the right";
     First "first" ["g", "home"], EVERYWHERE, "to the first, or to the start";
     Last "last" ["G", "end"], EVERYWHERE, "to the last, or to the end";
-    HalfDown "half_down" ["ctrl+d"], LONG, "3 cards or half of the height down";
-    HalfUp "half_up" ["ctrl+u"], LONG, "3 cards or half of the height up";
+    HalfDown "half_down" ["ctrl+d"], LONG, "3 tasks or half of the height down";
+    HalfUp "half_up" ["ctrl+u"], LONG, "3 tasks or half of the height up";
     NextNeeding "next_needing" ["tab"], &[Board, Details], "the next task that needs you";
     PreviousNeeding "previous_needing" ["shift+tab"], &[Board, Details], "the one before";
     Projects "projects" ["ctrl+p"], LISTS, "go to the list of projects, or back";

@@ -12,6 +12,7 @@ use std::time::SystemTime;
 use nook_agent::Kind;
 use nook_protocol::event::{AccountUsed, ProcessGroupStarted};
 use nook_protocol::lead::LeadOf;
+use nook_protocol::text::shell_word;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
@@ -22,6 +23,7 @@ use crate::records::task_log;
 use crate::repository::project::ProjectName;
 use crate::repository::project::group::{GroupId, GroupName};
 use crate::run::terminal::{Attachment, Terminal, TerminalSize};
+use crate::system::error::describe;
 use crate::system::files::is_gone;
 use crate::system::paths::NookDir;
 use crate::system::private;
@@ -61,10 +63,15 @@ checks what they made. You can use it with these commands, and `--help` says mor
     )
 }
 
-/// Deletes what nook keeps of a lead that no longer runs. Returns whether there was something.
+/// Deletes what nook keeps of a lead that no longer runs. Returns whether there was something. Its
+/// conversation ends also if something in the directory of a group cannot be deleted.
 pub(crate) fn forget(nook: &NookDir, of: &LeadOf) -> Result<bool, Error> {
     if let LeadOf::Group(id) = of {
-        group::clear(&nook.group_dir(id))?;
+        let cleared = group::clear(&nook.group_dir(id));
+        if let Err(error) = cleared {
+            let error = describe(&error);
+            tracing::warn!(%of, error, "something in the directory of a lead is left");
+        }
     }
     task_log::delete(&nook.lead(of))
 }
@@ -253,9 +260,10 @@ impl Leads {
             Ok(alone) if !seat.works() => Ok(Held { of, seat, alone }),
             _ => Err(Error::other(format!(
                 "nothing was changed, because the group {name:?} would be gone and, as far as nook \
-                 can tell, its lead does something; go to it with `nook lead --group {name:?}`, or \
-                 end its conversation with `nook lead clear --group {name:?}`",
-                name = name.as_str()
+                 can tell, its lead does something; go to it with `nook lead --group={word}`, or \
+                 end its conversation with `nook lead clear --group={word}`",
+                name = name.as_str(),
+                word = shell_word(name.as_str())
             ))),
         }
     }

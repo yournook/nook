@@ -19,7 +19,11 @@ impl App {
         self.form.as_mut().filter(|form| form.number == number)
     }
 
-    pub(crate) fn answered(&mut self, Answer { then, got }: Answer) {
+    pub(crate) fn answered(&mut self, answer: Answer) {
+        self.with_the_keys_kept(|app| app.take_answer(answer));
+    }
+
+    fn take_answer(&mut self, Answer { then, got }: Answer) {
         match (then, got) {
             (Then::Agents { form }, Ok(Got::Agents(agents))) => {
                 self.take_agents(form, Ok(agents));
@@ -30,7 +34,7 @@ impl App {
                 if let Some(other) = open.and_then(|open| open.take_plan(plan)) {
                     let got = Err(Got::Response(other).unexpected());
                     let then = Then::Plan { form };
-                    return self.answered(Answer { then, got });
+                    return self.take_answer(Answer { then, got });
                 }
                 self.retry_instead();
             }
@@ -110,7 +114,7 @@ impl App {
             // An answer of another kind than was asked for is said as an error.
             (then, Ok(other)) => {
                 let got = Err(other.unexpected());
-                return self.answered(Answer { then, got });
+                return self.take_answer(Answer { then, got });
             }
         }
         self.settle_details();
@@ -128,9 +132,10 @@ impl App {
                 }
             }
         }
+        let is_chosen = { purpose.task() }.is_some_and(|task| self.keys_are_for(project, task));
         let said = self
             .said_of_queue(project, purpose, response)
-            .unwrap_or_else(|| said(purpose, response, goes_on, &self.keys()));
+            .unwrap_or_else(|| said(purpose, response, goes_on, is_chosen, &self.keys()));
         self.tell_about(project, said);
     }
 
@@ -165,8 +170,8 @@ impl App {
     }
 
     /// The place of the task among those that need the user, if the details of it are to be closed.
-    /// If the user closed the dialog `open` before this answer, that is only so if they have done
-    /// nothing else since then.
+    /// If the user closed the dialog before this answer, that is only so if they have done nothing
+    /// else since then, and never with a conversation open, which the next key can be typed to.
     fn leaves_the_details(
         &self,
         form: u64,
@@ -189,10 +194,8 @@ impl App {
             return open.place.in_details.then_some(open.place.among);
         }
         let sent = self.details.as_ref()?.sent?;
-        let is_as_before = sent.form == form
-            && sent.talk == self.talk.as_ref().map(|talk| talk.number)
-            && !self.is_covered()
-            && !self.bottom.asks();
+        let is_as_before =
+            sent.form == form && self.talk.is_none() && !self.is_covered() && !self.bottom.asks();
         is_as_before.then_some(sent.place)
     }
 

@@ -18,9 +18,9 @@
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ Task 1                              Move                                Go                                     │
 │  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
-│  f         Let the agent fix it      j k       Card                      n         New task                    │
-│  t         Resume the conversation   gg G      First, last card          / ctrl+f  Find a task                 │
-│  T         Retry in a new one        ctrl+d/u  3 cards down, up          :         Type a command              │
+│  f         Let the agent fix it      j k       Task                      n         New task                    │
+│  t         Resume the conversation   gg G      First, last task          / ctrl+f  Find a task                 │
+│  T         Retry in a new one        ctrl+d/u  3 tasks down, up          :         Type a command              │
 │  E         Tell the next retry more  0-9       A task by its number      ?         What it all means           │
 │  c         Run the gates again                                           v         Closed tasks                │
 │  D         Drop                                                          ctrl+p    Projects                    │

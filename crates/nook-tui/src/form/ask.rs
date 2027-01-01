@@ -107,7 +107,6 @@ impl App {
                 if let Some(details) = &mut self.details {
                     details.sent = Some(Sent {
                         form: form.number,
-                        talk: self.talk.as_ref().map(|talk| talk.number),
                         place: form.place.among,
                     });
                 }

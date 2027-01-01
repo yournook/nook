@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use nook_agent::{LeadContext, LeadStart};
 use nook_protocol::lead::LeadOf;
+use nook_protocol::text::shell_word;
 
 use crate::Error;
 use crate::records::config::{self, Settings, home_settings, load_project, merge};
@@ -127,7 +128,7 @@ impl Scheduler {
             conversation: self.conversation_of(of, &agent)?,
             agent,
             environment: self.0.environment.with_overrides(&config.env),
-            clears: format!("lead clear --group {:?}", group.name.as_str()),
+            clears: format!("lead clear --group={}", shell_word(group.name.as_str())),
         })
     }
 

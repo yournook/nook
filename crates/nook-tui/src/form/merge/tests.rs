@@ -70,7 +70,7 @@ fn a_merge_is_sent_as_it_was_shown_and_closes_the_details() {
             "Commit  c0de",
             "Checks  ✓ 3 checks passed",
             "Review  Approved by mika",
-            "How      squash ",
+            "How     Squash",
             "A merge cannot be undone.",
             "nook then closes task 1.",
         ] {
@@ -133,20 +133,30 @@ fn the_arrows_and_a_click_choose_how_it_is_merged() {
     ] {
         let mut app = ready_to_merge("m");
         let shown = give_merge_plan(&mut app, Ok(merge_plan()));
-        assert!(shown.contains("How     "), "{shown}");
+        assert!(shown.contains("How     Squash"), "{shown}");
+        assert!(!shown.contains("Merge commit"), "{shown}");
+        assert!(!shown.contains("Rebase"), "{shown}");
         assert!(shown.contains("← → Another way"), "{shown}");
         for &key in keys {
             press(&mut app, key);
         }
+        let shown = screen(&mut app, (120, 34));
+        assert!(
+            shown.contains(" Squash   Merge commit   Rebase "),
+            "{shown}"
+        );
         press(&mut app, KeyCode::Enter);
         assert_eq!(method_sent(&mut app), Some(method), "{keys:?}");
     }
 
     let mut app = ready_to_merge("m");
     give_merge_plan(&mut app, Ok(merge_plan()));
-    let area = app.hits.place(&Does::Method(Rebase)).unwrap();
-    let (x, y) = (area.x + 1, area.y);
-    click(&mut app, (x, y));
+    for method in [Squash, Rebase] {
+        // The first click only shows the others.
+        let area = app.hits.place(&Does::Method(method)).unwrap();
+        click(&mut app, (area.x + 1, area.y));
+        render(&mut app, 120, 34);
+    }
     press(&mut app, KeyCode::Enter);
     assert_eq!(method_sent(&mut app), Some(Rebase));
 }
@@ -159,8 +169,8 @@ fn the_only_way_to_merge_is_named_and_there_is_nothing_to_choose() {
         ..*merge_plan()
     };
     let shown = give_merge_plan(&mut app, Ok(Box::new(only)));
-    assert!(shown.contains("How     rebase"), "{shown}");
-    assert!(!shown.contains("squash"), "{shown}");
+    assert!(shown.contains("How     Rebase"), "{shown}");
+    assert!(!shown.contains("Squash"), "{shown}");
     assert!(!shown.contains("Another way"), "{shown}");
     press(&mut app, KeyCode::Right);
     press(&mut app, KeyCode::Enter);

@@ -8,6 +8,7 @@ use nook_protocol::queue::Priority;
 use nook_protocol::scheduler::{NewTask, Work};
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::terminal::TerminalSize;
 use nook_protocol::usage::LimitKind;
 use nook_protocol::worktree::{DropOutcome, Ended};
 
@@ -18,15 +19,18 @@ use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
 use crate::keys::action_with;
 use crate::parts::control;
+use crate::session::What;
 use crate::theme::Scheme;
 use crate::ui::Does;
 use crate::ui_settings::Keys;
 
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind,
+};
 use ratatui::layout::Rect;
 
 pub(super) fn said_of(purpose: super::Purpose, response: &Response, goes_on: bool) -> Bottom {
-    super::said::said(purpose, response, goes_on, &Keys::default())
+    super::said::said(purpose, response, goes_on, true, &Keys::default())
 }
 
 pub(super) const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
@@ -736,6 +740,12 @@ fn an_action_in_the_details_goes_back_to_the_board_and_to_the_next_task() {
             decide(&mut app, "", &task(2, now, "why", 0), event_first);
             assert_eq!(opened(&app), None, "{what}");
             assert_eq!(app.spaces.shown().selected, Some(id(next)), "{what}");
+            let says = match keys {
+                "a" => "Task 2 is approved. Choose it to open a pull request.",
+                "rno" => "Rejected task 2. Choose it to resume or retry it.",
+                _ => "",
+            };
+            assert!(screen(&mut app, (120, 34)).contains(says), "{what}");
             assert!(
                 matches!(app.bottom, Bottom::Message(_) | Bottom::Done { .. }),
                 "{what}: {:?}",
@@ -859,6 +869,53 @@ fn a_late_answer_closes_only_the_details_that_it_is_about() {
     };
     assert!(late(&again), "opened again");
     assert!(late(&|app| press(app, KeyCode::Esc)), "the board");
+    let scroll = |app: &mut App| mouse(app, MouseEventKind::ScrollDown, (60, 20));
+    for reads in [
+        &|app: &mut App| press(app, KeyCode::Down),
+        &scroll as &dyn Fn(&mut App),
+    ] {
+        assert!(late(reads), "the same details, which the user reads");
+    }
+    let moves = |app: &mut App| mouse(app, MouseEventKind::Moved, (60, 20));
+    assert!(!late(&moves), "the mouse only moved");
+}
+
+/// What the user typed to the agent once approved another task.
+#[test]
+fn a_late_answer_does_not_take_the_keys_from_the_agent() {
+    let mut app = details_of_2(TaskState::Running);
+    app.open_talk(id(2));
+    render(&mut app, 120, 34);
+    tell(
+        &mut app,
+        What::Message(Response::SessionResized(TerminalSize::DEFAULT)),
+    );
+    press(&mut app, control('g'));
+    type_keys(&mut app, "s\n");
+    let sent = only_request(&mut app);
+    press(&mut app, KeyCode::Esc);
+    for types in [false, true] {
+        let mut app = app.clone();
+        if types {
+            type_keys(&mut app, "i");
+        }
+        done(
+            &mut app,
+            sent.clone(),
+            task(2, TaskState::Error, "why", 0).into(),
+        );
+        assert_eq!(opened(&app), Some(id(2)));
+        assert_eq!(app.spaces.shown().selected, Some(id(2)));
+        assert!(app.talk.is_some());
+        assert!(screen(&mut app, (120, 34)).contains("Stopped task 2"));
+        if !types {
+            type_keys(&mut app, "i");
+        }
+        app.to_session.clear();
+        type_keys(&mut app, "a fix\n");
+        assert_eq!(app.to_session.len(), 6, "all of it goes to the agent");
+        nothing_sent(&mut app);
+    }
 }
 
 #[test]
@@ -1249,7 +1306,7 @@ fn nothing_that_the_user_does_changes_a_dialog_while_the_daemon_has_not_answered
     let rows = [
         ("new-task-text", "Talk with the agent"),
         ("pull-request", "Open it as a draft"),
-        ("merge", "rebase"),
+        ("merge", "Squash"),
         ("add-project-path", "~/work/x"),
         ("add-project", "~/blog/api"),
     ];

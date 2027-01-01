@@ -31,7 +31,7 @@ Either the board or the list has the keys. The other one is toned down: the boar
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](../terminal-ui.md#help) |
 
-Click a project to open its board. Click the name of the project in the first row, or the number of tasks elsewhere, to open the list. Each project keeps its chosen card.
+Click a project to open its board. Click the name of the project in the first row, or the number of tasks elsewhere, to open the list. Each project keeps its chosen task.
 
 **Adding.** The dialog lists the Git repositories that nook finds, and you can type to narrow the list. If you started `nook` in a repository that isn't registered, it is the first one. Nothing is registered until you confirm.
 

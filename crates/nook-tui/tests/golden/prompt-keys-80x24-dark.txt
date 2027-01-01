@@ -14,9 +14,9 @@
 │  D         Drop                      ctrl+p    Projects                  │
 │  o         What was asked            h         Projects too              │
 │ Move                                 b         Hide or show the list     │
-│  j k       Card                      ctrl+j/k  Next, previous project    │
-│  gg G      First, last card          u         Usage of your plan        │
-│  ctrl+d/u  3 cards down, up          q q       Leave nook                │
+│  j k       Task                      ctrl+j/k  Next, previous project    │
+│  gg G      First, last task          u         Usage of your plan        │
+│  ctrl+d/u  3 tasks down, up          q q       Leave nook                │
 │  0-9       A task by its number                                          │
 │                                                                          │
 │  Press a key, or ↑ ↓ and enter    esc  Close                             │

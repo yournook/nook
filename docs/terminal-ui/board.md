@@ -140,9 +140,9 @@ The mark is then `▸`. This is a personal setting, so the `nook.toml` of a repo
 
 | Key | What it does |
 |---|---|
-| `h`, `j`, `k`, `l`, the arrows | Moves between the cards. In the list, only up and down. `h` from the first column, or from the list, goes to [the projects](projects.md) |
-| `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
-| `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
+| `h`, `j`, `k`, `l`, the arrows | Moves between the tasks. In the list, only up and down. `h` from the first column, or from the list, goes to [the projects](projects.md) |
+| `gg`, `G`, `home`, `end` | Goes to the first or the last task of the column, or of the list |
+| `ctrl+d`, `ctrl+u` | Moves down or up by three tasks |
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If there is none on this board, it goes to the next project that has one |
 | `0` to `9` | Chooses the task of the project with that number at once. A second digit within 2 seconds is added to the first: `1` `8` is task 18 |
 | `ctrl+p` | Goes to [the list of projects](projects.md). There, a digit chooses a project |
@@ -167,7 +167,7 @@ The mark is then `▸`. This is a personal setting, so the `nook.toml` of a repo
 | `?` | Opens [the help](../terminal-ui.md#help) |
 | `:` | Takes [a command](../terminal-ui.md#commands) |
 
-Click a card to choose it, and click the chosen card to open its details. The wheel moves through the column under the pointer. The buttons in the last row, including those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
+Click a task to choose it, and click the chosen task to open its details. The wheel moves through the column under the pointer. The buttons in the last row, including those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
 
 ## Messages
 

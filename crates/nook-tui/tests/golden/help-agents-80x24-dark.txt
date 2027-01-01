@@ -3,7 +3,7 @@
  ▌│ The columns            │ Agent       A command with a name in nook.toml, │m
   │ The projects           │             such as claude.                     │m
   │ Groups of projects     │ First one   Is used unless you choose another.  │h
-  │ The line on a card     │ Run 2       The task went back to an agent or   │h
+  │ The line of a task     │ Run 2       The task went back to an agent or   │h
   │ Gates                  │             to the gates.                       │m
   │ Approve, reject, drop  │ Note        The agent has to tell you           │h
  W│ Talking to the agent   │             something. The task goes on once    │

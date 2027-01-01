@@ -2,9 +2,10 @@ use clap::{Args, Subcommand};
 use nook_client::text::one_line;
 use nook_client::{Address, Connection, unexpected};
 use nook_core::repository::project::ProjectName;
-use nook_core::repository::project::group::ProjectGroup;
-use nook_core::service::protocol::{ListedProject, Request, Response};
+use nook_core::repository::project::group::{GroupId, ProjectGroup};
+use nook_core::service::protocol::{Request, Response};
 use nook_protocol::lead::LeadOf;
+use nook_protocol::text::shell_word;
 
 use crate::session::{self, Left};
 use crate::{Here, group, host};
@@ -54,10 +55,6 @@ struct Lead {
     label: String,
     /// The arguments of `nook` that talk with it.
     command: String,
-    /// The projects of the group.
-    projects: Vec<ProjectName>,
-    /// All projects, if it is the lead of a group.
-    listed: Vec<ListedProject>,
 }
 
 impl Lead {
@@ -66,23 +63,18 @@ impl Lead {
             of: LeadOf::Project(here.name()),
             label: one_line(&here.label),
             command: "lead".to_owned(),
-            projects: Vec::new(),
-            listed: Vec::new(),
             connection: here.connection,
         }
     }
 
     fn of_group(daemon: &Address, name: &str) -> anyhow::Result<Self> {
         let mut connection = host::connect(daemon)?;
-        let list = connection.projects(None)?;
-        let group = ProjectGroup::find(list.groups, name)?;
+        let group = ProjectGroup::find(connection.projects(None)?.groups, name)?;
         let label = one_line(group.name.as_str());
         Ok(Self {
             connection,
-            command: format!("lead --group {label:?}"),
+            command: format!("lead --group={}", shell_word(&label)),
             label,
-            projects: group.projects,
-            listed: list.projects,
             of: LeadOf::Group(group.id),
         })
     }
@@ -102,14 +94,15 @@ impl Lead {
              ctrl+g ctrl+g sends ctrl+g\n\
              `{again}` comes back to it"
         );
-        let session = { self.connection }.attach_lead(self.of, session::window_size())?;
+        let session = { self.connection }.attach_lead(self.of.clone(), session::window_size())?;
         // Only its last screen says why it ended.
         match session::show(session, true)? {
             Left::Detached => {
                 println!("left the lead of {label}, which goes on");
                 // Before the conversation, its screen would hide this at once.
-                if at_its_start != self.projects {
-                    let projects = group::labels(&self.listed, &at_its_start);
+                if let LeadOf::Group(id) = self.of
+                    && let Some(projects) = changed_since(daemon, &id, &at_its_start)
+                {
                     println!(
                         "it was started with {projects}; that the group has changed counts from \
                          its next start"
@@ -137,6 +130,14 @@ impl Lead {
         }
         Ok(())
     }
+}
+
+/// The labels of the projects in `at_its_start`, if others are in the group now. The talk itself is
+/// over, so it is no error if the daemon or the group is gone.
+fn changed_since(daemon: &Address, id: &GroupId, at_its_start: &[ProjectName]) -> Option<String> {
+    let list = host::connect(daemon).ok()?.projects(None).ok()?;
+    let group = list.groups.into_iter().find(|group| group.id == *id)?;
+    (group.projects != at_its_start).then(|| group::labels(&list.projects, at_its_start))
 }
 
 #[cfg(test)]

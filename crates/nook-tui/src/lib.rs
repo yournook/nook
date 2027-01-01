@@ -83,6 +83,7 @@ mod then;
 mod ui;
 mod ui_file;
 pub mod ui_settings;
+mod unheard;
 mod usage;
 mod view;
 mod waits;

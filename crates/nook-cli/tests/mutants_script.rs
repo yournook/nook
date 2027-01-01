@@ -421,6 +421,22 @@ fn leaves(home: &str, ends: &str) -> String {
 }
 
 #[test]
+fn what_is_gone_from_the_code_is_gone_from_the_copy_too() {
+    let fixture = Fixture::new(EACH_IS_NOTICED);
+    let old = "crates/old/src/lib.rs";
+    fixture.repo.write(old, "");
+    assert!(fixture.run(&["main"]).status.success());
+    let copy = fixture.repo.path().join("target/mutants/code");
+    assert!(copy.join(old).is_file());
+
+    fs::remove_dir_all(fixture.repo.path().join("crates/old")).unwrap();
+    assert!(fixture.run(&["main"]).status.success());
+
+    assert!(copy.join(FILE).is_file());
+    assert!(!copy.join("crates/old").exists());
+}
+
+#[test]
 fn nothing_is_left_of_a_test_also_when_the_script_is_stopped() {
     for is_stopped in [false, true] {
         let other = TempHome::new();

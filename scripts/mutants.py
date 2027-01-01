@@ -1006,11 +1006,16 @@ def copied():
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=root, stdout=subprocess.PIPE, text=True, check=True)
     # A repository inside of this one is listed as a directory, and a deleted file is listed too.
     files = {name for name in listed.stdout.split("\0") if (root / name).is_symlink() or (root / name).is_file()}
-    for directory, _, names in os.walk(copy):
+    for directory, _, names in os.walk(copy, topdown=False):
+        inside = Path(directory).relative_to(copy)
+        if inside.parts[:1] in (("target",), ("mutants.out",)):
+            continue
         for name in names:
-            old = Path(directory, name).relative_to(copy)
-            if old.parts[0] not in ("target", "mutants.out") and str(old) not in files:
-                (copy / old).unlink()
+            if str(inside / name) not in files:
+                (copy / inside / name).unlink()
+        # Cargo refuses an empty directory where it looks for crates.
+        if not os.listdir(directory):
+            os.rmdir(directory)
     for name in files:
         source, place = root / name, copy / name
         # A file that stays as it is keeps its time, so that Cargo does not build it again.

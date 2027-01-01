@@ -64,7 +64,7 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 - [The first task in your own project](docs/first-task.md)
 - [The terminal UI](docs/terminal-ui.md), with a page for each of its features
 - [Resume or retry a task](docs/resume.md)
-- [The lead of a project](docs/lead.md): talk with an agent outside of any task
+- [The lead of a project or a group](docs/lead.md): talk with an agent outside of any task
 - [Groups of projects](docs/terminal-ui/groups.md)
 - [Several accounts](docs/terminal-ui/accounts.md)
 - [Another machine](docs/terminal-ui/another-machine.md): the agents work there, and the screen is on yours

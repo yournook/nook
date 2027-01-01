@@ -8,15 +8,17 @@ Only this workflow marks what it builds as a release, with the environment varia
 
 Do this in one pull request, and merge it.
 
-1. Choose the version. Before 1.0, raise the second number if something was added or works differently than before, and the third if the release only fixes something.
-2. Set `version` in [Cargo.toml](../Cargo.toml), and run `cargo check`, which updates `Cargo.lock`. The first release is `0.1.0`, which is already set.
+1. Choose the version. Raise the third number, also if something was added or works differently than before. The second number is for a milestone, such as the first release of the apps.
+2. Set it in the three places that have it, because the terminal and the apps are released as one. A test fails if they differ.
+   - `version` in [Cargo.toml](../Cargo.toml) and in [gui/Cargo.toml](../gui/Cargo.toml). Then run `cargo check` in both directories, which updates both `Cargo.lock`.
+   - `MARKETING_VERSION` in [project.pbxproj](../gui/apps/ios/Nook.xcodeproj/project.pbxproj), twice.
 3. [Raise the versions of the formats](#raise-the-versions-of-the-formats) if they changed.
 
 ### Raise the versions of the formats
 
 `VERSION` in [store.rs](../crates/nook-core/src/records/store.rs) is the version of the database, and `PROTOCOL_VERSION` in [protocol.rs](../crates/nook-protocol/src/protocol.rs) is the version of the messages between `nook` and its daemon. An older `nook` refuses anything with a higher version, instead of failing on something it doesn't know. After an update, the daemon [converts](../crates/nook-core/src/records/store/convert.rs) a database with a lower `VERSION`, so nobody loses a task. It refuses one from before `0.1.0`.
 
-Only a release raises them. If each pull request did, all the open ones would conflict. So check what has changed since the last release, here `v0.1.0`:
+Only a release raises them. If each pull request did, all the open ones would conflict. So check what has changed since the last release, such as `v0.1.0`:
 
 ```sh
 git diff v0.1.0 -- crates/nook-core/src/records/store/ crates/nook-protocol/tests/golden/protocol/
@@ -41,7 +43,10 @@ If you raised `PROTOCOL_VERSION`, write the golden files again, because two mess
 UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 ```
 
-For `0.1.0`, both were raised, `VERSION` to 60 and `PROTOCOL_VERSION` to 80.
+| Release | `VERSION` | `PROTOCOL_VERSION` |
+| --- | --- | --- |
+| `0.1.0` | 60 | 80 |
+| `0.1.1` | 60 | 81 |
 
 ### Change an event
 

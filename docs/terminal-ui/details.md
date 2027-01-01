@@ -10,7 +10,7 @@ The details open over the board. The list has everything you can look at, and th
 | `h`, `left` | Gives the keys back to the list |
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, even from the list |
-| `/` | Finds something in the text, even from the list |
+| `/`, `ctrl+f` | Finds something in the text, even from the list |
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md): continues the conversation, or starts one about a task that has stopped |

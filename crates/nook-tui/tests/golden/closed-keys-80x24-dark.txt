@@ -12,7 +12,7 @@
 │ Task 9                              Go                                   │  ┃
 │  enter     Open                      q         Back to the board         │  ┃
 │  t         Resume the conversation   n         New task                  │  ┃
-│  T         Retry in a new one        /         Find a task               │  ┃
+│  T         Retry in a new one        / ctrl+f  Find a task               │  ┃
 │  o         What was asked            :         Type a command            │  ┃
 │ Move                                 ?         What it all means         │  ┃
 │  j k       Task                      ctrl+c x2 Leave nook                │  ┃
@@ -37,7 +37,7 @@ rrossssosssosssossossssorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr..e.
 roggggogooooooooooooooooooooooooooooooggooooooooooooooooooooooooooooooooooor..e.
 roptttttpppppqqqqppppppppppppppppppppoosooooooooooooooooooooooooooooooooooor..e.
 roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
-roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
+roosooooooooooooooooooooooooooooooooooosossssssoooooooooooooooooooooooooooor..e.
 roosooooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
 roggggooooooooooooooooooooooooooooooooosooooooooooooooooooooooooooooooooooor..e.
 roososoooooooiiiioooooooooooooooooooooossssssossooooooooooooooooooooooooooor..e.

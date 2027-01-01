@@ -680,14 +680,14 @@ fn an_unregistered_project_is_gone_until_its_repository_is_registered_again() {
     let project = added(&nook, &repo, Some("Shop"));
     let other = added(&nook, &other, None);
 
-    let (removed, _) = unregister(&nook, &project.name).unwrap();
+    let (removed, _) = unregister(&nook, &project.name, &mut |_| Ok(())).unwrap();
     assert_eq!(removed, project);
 
     let registry = Registry::load(&nook).unwrap();
     for result in [
         registry.find_by_name(&project.name),
         registry.find("Shop"),
-        unregister(&nook, &project.name).map(|(project, _)| project),
+        unregister(&nook, &project.name, &mut |_| Ok(())).map(|(project, _)| project),
     ] {
         assert!(
             matches!(result, Err(Error::ProjectNotFound { .. })),
@@ -709,7 +709,7 @@ fn an_unregistered_project_is_gone_until_its_repository_is_registered_again() {
         Registration::AlreadyRegistered(project.clone())
     );
 
-    unregister(&nook, &project.name).unwrap();
+    unregister(&nook, &project.name, &mut |_| Ok(())).unwrap();
     let renamed = Project {
         display_name: display("New"),
         ..project
@@ -760,7 +760,7 @@ fn a_restored_project_returns_to_its_place() {
         projects.push(added(&nook, &repo, None));
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    unregister(&nook, &projects[0].name).unwrap();
+    unregister(&nook, &projects[0].name, &mut |_| Ok(())).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(2));
 
     let registry = Registry::load(&nook).unwrap();
@@ -780,7 +780,7 @@ fn the_internal_name_of_a_removed_project_is_not_given_to_another_one() {
     init_repo(&removed);
     init_repo(&repo);
     temp.register_project("repo-aaaa", &removed);
-    unregister(&nook, &name("repo-aaaa")).unwrap();
+    unregister(&nook, &name("repo-aaaa"), &mut |_| Ok(())).unwrap();
 
     let mut draws = ["aaaa", "bbbb"].into_iter();
     let registration =
@@ -803,10 +803,10 @@ fn of_two_removed_projects_with_one_repository_the_last_one_is_restored() {
         temp.register_project(old, &repo);
         std::fs::rename(&repo, &moved).unwrap();
         temp.register_project(new, &moved);
-        unregister(&nook, &name(new)).unwrap();
+        unregister(&nook, &name(new), &mut |_| Ok(())).unwrap();
         relocate(&nook, &name(old), &moved).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
-        unregister(&nook, &name(old)).unwrap();
+        unregister(&nook, &name(old), &mut |_| Ok(())).unwrap();
 
         let registration = register(&nook, &moved, None).unwrap();
 
@@ -814,7 +814,7 @@ fn of_two_removed_projects_with_one_repository_the_last_one_is_restored() {
             matches!(&registration, Registration::Restored(project) if project.name == name(old)),
             "{registration:?}"
         );
-        unregister(&nook, &name(old)).unwrap();
+        unregister(&nook, &name(old), &mut |_| Ok(())).unwrap();
         std::fs::rename(&moved, &repo).unwrap();
     }
 }
@@ -839,7 +839,7 @@ fn unknown_keys_survive_unregister_register_and_relocate() {
     };
     let before = entry();
 
-    unregister(&nook, &name("app")).unwrap();
+    unregister(&nook, &name("app"), &mut |_| Ok(())).unwrap();
     assert_eq!(entry().len(), before.len() + 1);
     register(&nook, &repo, None).unwrap();
     assert_eq!(entry(), before);
@@ -895,7 +895,7 @@ fn a_path_written_by_hand_matches_through_a_symbolic_link() {
         register(&nook, &repo, None).unwrap(),
         Registration::AlreadyRegistered(_)
     ));
-    unregister(&nook, &name("app")).unwrap();
+    unregister(&nook, &name("app"), &mut |_| Ok(())).unwrap();
     assert!(matches!(
         register(&nook, &repo, None).unwrap(),
         Registration::Restored(project) if project.name == name("app")

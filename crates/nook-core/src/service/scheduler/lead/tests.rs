@@ -17,34 +17,48 @@ use crate::system::spawn;
 /// command.
 struct Talks {
     app: App,
+    of: LeadOf,
+}
+
+/// An agent that a task cannot talk with, and then one that can, of this `kind`.
+fn agents(kind: &str) -> String {
+    format!(
+        "[[agent]]\nname = \"alone\"\ncommand = \"/bin/sh\"\n\
+         args = [\"-c\", \"{HOLD}\", \"{{prompt}}\"]\n\
+         [[agent]]\nname = \"talks\"\n{kind}command = \"SCRIPT\"\nargs = [\"{{prompt}}\"]\n\
+         interactive_args = [\"--verbose\", \"{{prompt}}\"]\n"
+    )
+}
+
+/// Returns a home with the script, which is in `toml` then.
+fn with_script(toml: &str) -> (TempHome, String) {
+    let home = TempHome::new();
+    let script = home.path().join("agent.sh");
+    let test_is_there = test_is_there();
+    let text = format!(
+        "#!/bin/sh\nhome='{}'\nnumber=1\nwhile ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
+         number=$((number + 1)); done\nat=\"$home/run-$number\"\n\
+         printf '%s\\n' \"$@\" > \"$at/args\"\npwd -P > \"$at/dir\"\nenv > \"$at/env\"\n\
+         mkdir \"$at/started\"\nwhile {test_is_there} && read -r line; do eval \"$line\"; done\n",
+        home.path().display(),
+    );
+    write_executable(&script, &text);
+    let toml = toml.replace("SCRIPT", script.to_str().unwrap());
+    (home, toml)
 }
 
 impl Talks {
     fn new(kind: &str) -> Self {
-        Self::with(&format!(
-            "[env]\nOF_THE_PROJECT = \"yes\"\n\
-             [[agent]]\nname = \"alone\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-c\", \"{HOLD}\", \"{{prompt}}\"]\n\
-             [[agent]]\nname = \"talks\"\n{kind}command = \"SCRIPT\"\nargs = [\"{{prompt}}\"]\n\
-             interactive_args = [\"--verbose\", \"{{prompt}}\"]\n"
-        ))
+        let agents = agents(kind);
+        Self::with(&format!("[env]\nOF_THE_PROJECT = \"yes\"\n{agents}"))
     }
 
     fn with(toml: &str) -> Self {
-        let home = TempHome::new();
-        let script = home.path().join("agent.sh");
-        let test_is_there = test_is_there();
-        let text = format!(
-            "#!/bin/sh\nhome='{}'\nnumber=1\nwhile ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
-             number=$((number + 1)); done\nat=\"$home/run-$number\"\n\
-             printf '%s\\n' \"$@\" > \"$at/args\"\npwd -P > \"$at/dir\"\nenv > \"$at/env\"\n\
-             mkdir \"$at/started\"\nwhile {test_is_there} && read -r line; do eval \"$line\"; done\n",
-            home.path().display(),
-        );
-        write_executable(&script, &text);
-        let toml = toml.replace("SCRIPT", script.to_str().unwrap());
+        let (home, toml) = with_script(toml);
+        let app = App::in_home(home, &toml);
         Self {
-            app: App::in_home(home, &toml),
+            of: LeadOf::Project(app.project.clone()),
+            app,
         }
     }
 
@@ -53,9 +67,9 @@ impl Talks {
     }
 
     async fn try_start(&self) -> Result<(), String> {
-        let starts = self.app.scheduler.start_lead(self.app.project.clone());
+        let starts = self.app.scheduler.start_lead(self.of.clone());
         let started = timeout(DEADLINE, starts).await.expect("it answers");
-        started.map_err(|error| describe(&error))
+        started.map(drop).map_err(|error| describe(&error))
     }
 
     async fn start(&self, run: usize) {
@@ -80,23 +94,41 @@ impl Talks {
 
     async fn types(&self, line: &str) {
         let (scheduler, size) = (&self.app.scheduler, TerminalSize::DEFAULT);
-        let attached = scheduler.attach_lead(self.app.project.clone(), size).await;
+        let attached = scheduler.attach_lead(self.of.clone(), size).await;
         let keyboard = attached.unwrap().keyboard;
         keyboard.send(format!("{line}\r").into_bytes()).await;
     }
 
     async fn until_over(&self) {
-        let seat = self.app.scheduler.0.leads.seat(&self.app.project);
+        let seat = self.seat();
         until("the program is over", || seat.program().is_none()).await;
     }
 
+    fn seat(&self) -> Arc<Seat> {
+        self.app.scheduler.0.leads.seat(&self.of)
+    }
+
+    async fn works(&self) {
+        self.types(&keep_printing("x", 1000)).await;
+        let seat = self.seat();
+        until("it works", || seat.works()).await;
+    }
+
+    /// For long enough to take it for one that waits for the person.
+    fn is_quiet(&self) {
+        let program = self.seat().program().unwrap();
+        program.terminal.watch.in_session(|session, now| {
+            *session = Session::new(now - Duration::from_mins(2), false);
+        });
+    }
+
     async fn clear(&self) -> bool {
-        let clears = self.app.scheduler.clear_lead(self.app.project.clone());
+        let clears = self.app.scheduler.clear_lead(self.of.clone());
         timeout(DEADLINE, clears).await.expect("it ends").unwrap()
     }
 
     fn record(&self, record: &Record) {
-        let file = self.app.nook.lead_record(&self.app.project);
+        let file = self.app.nook.lead_record(&self.of);
         record.write(&file).unwrap();
     }
 
@@ -205,8 +237,8 @@ async fn a_conversation_goes_on_only_with_the_agent_that_began_it() {
             session: Some("6f1c2a5e-0b7d-4c3e-9a48-1d2e3f405162".to_owned()),
             ..Record::default()
         });
-        let name = talks.app.project.clone();
-        let plan = talks.app.scheduler.blocking(move |it| it.plan_lead(&name));
+        let of = talks.of.clone();
+        let plan = talks.app.scheduler.blocking(move |it| it.plan_lead(&of));
         let conversation = plan.await.unwrap().conversation;
         assert_eq!(conversation.is_some(), goes_on, "{agent} {kind}");
     }
@@ -261,7 +293,7 @@ async fn a_lead_does_not_start_beside_an_earlier_program_that_may_still_run() {
     assert!(earlier.wait().unwrap().signal().is_some());
 }
 
-/// Protects `docs/security-model.md#the-lead-of-a-project`.
+/// Protects `docs/security-model.md#the-lead-of-a-project-or-a-group`.
 #[tokio::test]
 async fn an_agent_that_nook_cannot_let_ask_is_known_as_such() {
     for kind in ["", "kind = \"codex\"\n", "kind = \"opencode\"\n"] {
@@ -272,7 +304,7 @@ async fn an_agent_that_nook_cannot_let_ask_is_known_as_such() {
     }
 }
 
-/// Protects `docs/security-model.md#the-lead-of-a-project`.
+/// Protects `docs/security-model.md#the-lead-of-a-project-or-a-group`.
 #[tokio::test]
 async fn a_task_that_runs_beside_a_lead_has_the_agent_of_a_task() {
     let talks = Talks::claude();
@@ -315,30 +347,16 @@ async fn a_project_is_removed_with_its_lead_unless_that_works() {
         let project = talks.app.project.clone();
         talks.app.scheduler.remove_project(project)
     };
-    talks.types(&keep_printing("x", 1000)).await;
-    until("it works", || {
-        let seat = talks.app.scheduler.0.leads.seat(&talks.app.project);
-        seat.works()
-    })
-    .await;
+    talks.works().await;
     let refused = remove().await.unwrap_err().to_string();
     assert!(refused.contains("`nook lead`"), "{refused}");
 
     assert!(talks.clear().await);
     talks.start(2).await;
-    let program = talks
-        .app
-        .scheduler
-        .0
-        .leads
-        .seat(&talks.app.project)
-        .program();
-    program.unwrap().terminal.watch.in_session(|session, now| {
-        *session = Session::new(now - Duration::from_mins(2), false);
-    });
+    talks.is_quiet();
     remove().await.unwrap();
     assert_eq!(talks.roles(), []);
-    assert!(!talks.app.nook.lead(&talks.app.project).exists());
+    assert!(!talks.app.nook.lead(&talks.of).exists());
 }
 
 #[tokio::test]
@@ -346,9 +364,8 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     let talks = Talks::claude();
     let leads = &talks.app.scheduler.0.leads;
     talks.start(1).await;
-    talks.types(&keep_printing("x", 1000)).await;
-    let seat = leads.seat(&talks.app.project);
-    until("it works", || seat.works()).await;
+    talks.works().await;
+    let seat = talks.seat();
     assert_eq!(talks.app.scheduler.active_tasks(), 1);
     assert!(!leads.close_unless_busy());
     assert!(!seat.program().unwrap().is_ending());
@@ -356,9 +373,7 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     assert!(talks.clear().await);
     talks.start(2).await;
     let program = seat.program().unwrap();
-    program.terminal.watch.in_session(|session, now| {
-        *session = Session::new(now - Duration::from_mins(2), false);
-    });
+    talks.is_quiet();
     assert!(leads.close_unless_busy());
     assert!(program.attach(TerminalSize::DEFAULT).is_none());
     talks.until_over().await;
@@ -368,12 +383,14 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
 async fn a_lead_ends_with_the_daemon() {
     let talks = Talks::claude();
     talks.start(1).await;
-    let (scheduler, project) = (&talks.app.scheduler, &talks.app.project);
+    let scheduler = &talks.app.scheduler;
     let mut running = scheduler.close();
-    let refused = scheduler.clear_lead(project.clone()).await.unwrap_err();
+    let refused = scheduler.clear_lead(talks.of.clone()).await.unwrap_err();
     assert!(refused.to_string().contains("stop"), "{refused}");
     scheduler.supervisor().shutdown().await.unwrap();
     let ended = async { while running.join_next().await.is_some() {} };
     timeout(DEADLINE, ended).await.expect("it ends");
-    assert!(scheduler.0.leads.seat(project).program().is_none());
+    assert!(talks.seat().program().is_none());
 }
+
+mod of_group;

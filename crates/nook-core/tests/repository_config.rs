@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-const ONLY_IN_CI: [&str; 18] = [
+const ONLY_IN_CI: [&str; 19] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     "scripts/changed-parts.sh \"$BASE\" >> \"$GITHUB_OUTPUT\"",
@@ -13,6 +13,7 @@ const ONLY_IN_CI: [&str; 18] = [
     // The graphical interface is a workspace of its own. Its app for the Mac needs a Mac.
     "cargo clippy --workspace --exclude nook-app --all-targets --locked -- -D warnings",
     "cargo test --workspace --exclude nook-app --locked",
+    "cargo test --manifest-path ../Cargo.toml -p nook-words --locked --target-dir target",
     "cargo clippy -p nook-app --all-targets --locked -- -D warnings",
     "cargo test -p nook-app --locked",
     // The mutation tests are too slow for the machine of a developer.
@@ -521,4 +522,22 @@ fn a_way_to_a_file_or_a_process_is_found_however_it_is_written() {
     ] {
         assert_eq!(reached_in(code), reached, "{code}");
     }
+}
+
+#[test]
+fn the_terminal_and_the_apps_have_the_same_version() {
+    let versions = |file: &str, before: &str, after: &str| -> Vec<String> {
+        let text = fs::read_to_string(root().join(file)).expect("the file is there");
+        let values = text.lines().filter_map(|line| {
+            let value = line.trim().strip_prefix(before)?;
+            Some(value.strip_suffix(after)?.to_owned())
+        });
+        values.collect()
+    };
+    let version = versions("Cargo.toml", "version = \"", "\"");
+    assert_eq!(version.len(), 1);
+    assert_eq!(versions("gui/Cargo.toml", "version = \"", "\""), version);
+    let project = "gui/apps/ios/Nook.xcodeproj/project.pbxproj";
+    let of_the_phone = versions(project, "MARKETING_VERSION = ", ";");
+    assert_eq!(of_the_phone, [version.clone(), version].concat());
 }

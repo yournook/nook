@@ -33,7 +33,8 @@ const PAUSE: Duration = Duration::from_secs(5);
 #[derive(Debug, Default)]
 pub(crate) struct Unsaid {
     pub(super) tasks: Vec<OpenTask>,
-    /// Those of no active task. It is recorded already that they may run.
+    /// Those of no active task, and the programs of leads. It is recorded already that they may
+    /// run. A lead starts again only once its earlier program is over.
     pub(super) others: Vec<Group>,
 }
 

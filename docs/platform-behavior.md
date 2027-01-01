@@ -1274,6 +1274,8 @@ again.
   looked at again: the environment of the task would also match its next step. If this daemon ends
   before that, the next one does not look for the group again, because its record says that it was
   left running.
+- **The program of [a lead](lead.md)** is looked at again in the same way. If somebody opens that lead
+  in the meantime, its earlier program is stopped first, or the lead does not start.
 - **If you stop a waiting task,** it ends after the current look or the next one. If it could not be
   determined which of its processes are running, that is recorded, and nook keeps looking at the
   group until the 5 minutes are over, as it does for a teardown.

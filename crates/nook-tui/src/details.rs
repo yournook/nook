@@ -92,6 +92,16 @@ pub(crate) struct Details {
     /// These were opened from there, to go back to.
     before: Option<Box<Details>>,
     told: Told,
+    /// Only until the user does something after they have closed that dialog.
+    pub(crate) sent: Option<Sent>,
+}
+
+/// What a dialog over the details has asked the daemon for last.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Sent {
+    pub(crate) form: u64,
+    /// Of the task among those that need the user.
+    pub(crate) place: usize,
 }
 
 impl Details {
@@ -112,6 +122,7 @@ impl Details {
             scroll: 0,
             search: None,
             before: None,
+            sent: None,
         };
         new.fold();
         new

@@ -10,16 +10,16 @@ use gpui::{
     px,
 };
 use nook_app_model::nook_protocol::board::{Board, Group};
+use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::project::group::GroupId;
-use nook_app_model::{ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+use nook_app_model::{LeadKey, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
 use nook_words::say;
 
 use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
 use crate::screens::menu::Menu;
-use crate::screens::talk::LeadOf;
 use crate::screens::{self, decide, side};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
@@ -521,13 +521,17 @@ impl Shell {
 
     /// Whose lead can be talked to here.
     #[must_use]
-    pub fn leads(&self, snapshot: &Snapshot) -> Option<LeadOf> {
-        match &self.scope {
-            Scope::Project(name) => snapshot
-                .project(name)
-                .map(|project| LeadOf::Project(project.key.clone())),
-            Scope::Group(_) | Scope::All => None,
-        }
+    pub fn leads(&self, snapshot: &Snapshot) -> Option<LeadKey> {
+        let of = match &self.scope {
+            Scope::Project(name) => LeadOf::Project(snapshot.project(name)?.key.project.clone()),
+            Scope::Group(id) => {
+                let group = snapshot.groups.iter().find(|group| group.id == *id)?;
+                LeadOf::Group(group.id.clone())
+            }
+            Scope::All => return None,
+        };
+        let machine = snapshot.machine.clone();
+        Some(LeadKey { machine, of })
     }
 
     /// What is in front, if it is of this kind.

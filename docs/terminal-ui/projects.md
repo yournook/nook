@@ -20,7 +20,7 @@ Either the board or the list has the keys. The other one is toned down: the boar
 | `ctrl+1` to `ctrl+9` | The same, and it works from the board too, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal) |
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, and they work from the board too |
 | `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
-| `i` | Talks with [the lead](lead.md) of the project on the screen |
+| `i` | Talks with [the lead](lead.md) of the project or the group on the screen |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen |
 | `z` | Hides the projects of a group, or lists them again |
@@ -31,7 +31,7 @@ Either the board or the list has the keys. The other one is toned down: the boar
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](../terminal-ui.md#help) |
 
-Click a project to open its board. Click the name of the project in the first row, or the number of tasks elsewhere, to open the list. Each project keeps its chosen card.
+Click a project to open its board. Click the name of the project in the first row, or the number of tasks elsewhere, to open the list. Each project keeps its chosen task.
 
 **Adding.** The dialog lists the Git repositories that nook finds, and you can type to narrow the list. If you started `nook` in a repository that isn't registered, it is the first one. Nothing is registered until you confirm.
 
@@ -41,7 +41,7 @@ nook looks beside the repositories of your projects, and in your home directory 
 
 nook reads `nook.toml` only from the default branch and doesn't commit it, because you have to review it first. The dialog ends with the command that commits it.
 
-**Removing.** nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. nook doesn't remove a project with a task that waits, is queued, runs, or is being pushed, and the dialog says which task it is. It doesn't remove one whose lead is working or asking you something either.
+**Removing.** nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. nook doesn't remove a project with a task that waits, is queued, runs, or is being pushed, and the dialog says which task it is. It doesn't remove one whose lead is working or asking you something either. The same holds for the lead of its group, if the project is the last one there.
 
 **A database that can't be read.** nook refuses a `nook.db` that is damaged, from another program, from a newer version of nook, or from before nook 0.1.0, and never changes or deletes it. Other projects are not affected.
 

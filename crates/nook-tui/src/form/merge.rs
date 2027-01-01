@@ -22,6 +22,7 @@ use ratatui::style::Style;
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForMerge {
     pub(crate) plan: Preview<MergePlan>,
+    /// The user wants to see all of them from the first choice on.
     pub(crate) chosen: Option<MergeMethod>,
 }
 
@@ -146,14 +147,22 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
 
 fn method_name(method: MergeMethod) -> &'static str {
     match method {
-        MergeMethod::Merge => "merge commit",
-        MergeMethod::Squash => "squash",
-        MergeMethod::Rebase => "rebase",
+        MergeMethod::Merge => "Merge commit",
+        MergeMethod::Squash => "Squash",
+        MergeMethod::Rebase => "Rebase",
     }
 }
 
+/// Most people never need another way than the first one, so the others come with the first key.
 pub(crate) fn methods(form: &Form, ui: &mut Ui<'_>, area: Rect) {
     let methods = form.merge.methods();
+    if form.merge.chosen.is_none() {
+        if let Some(&first) = methods.first() {
+            ui.hits.push((area, Does::Method(first)));
+            ui.put(area, method_name(first), ui.theme().fg(Hue::Text));
+        }
+        return;
+    }
     let names: Vec<&str> = methods.iter().map(|&method| method_name(method)).collect();
     let does = |at: usize| Does::Method(methods[at]);
     chips(ui, area, &names, Some(form.merge.at()), does);

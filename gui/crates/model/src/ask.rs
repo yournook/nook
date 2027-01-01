@@ -28,7 +28,7 @@ use nook_words::say;
 use crate::Machine;
 use crate::clean::{one_line, sentence};
 use crate::diff::Patch;
-use crate::snapshot::{MachineId, ProjectKey, TaskKey};
+use crate::snapshot::{LeadKey, MachineId, ProjectKey, TaskKey};
 
 /// Why there is no answer, in a sentence for a person.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -560,18 +560,14 @@ impl Machine {
     }
 
     /// Starts the program of the lead unless it runs. [`Machine::attach_lead`] then shows it.
-    pub fn start_lead(&self, key: &ProjectKey) -> Answer<()> {
-        let request = Request::StartLead {
-            project: key.project.clone(),
-        };
-        expect!(self.ask(&key.machine, &request), Response::LeadStarted => ())
+    pub fn start_lead(&self, key: &LeadKey) -> Answer<()> {
+        let request = Request::StartLead { of: key.of.clone() };
+        expect!(self.ask(&key.machine, &request), Response::LeadStarted { .. } => ())
     }
 
     /// Ends the conversation with the lead. The next one begins anew.
-    pub fn clear_lead(&self, key: &ProjectKey) -> Answer<()> {
-        let request = Request::ClearLead {
-            project: key.project.clone(),
-        };
+    pub fn clear_lead(&self, key: &LeadKey) -> Answer<()> {
+        let request = Request::ClearLead { of: key.of.clone() };
         expect!(self.ask(&key.machine, &request), Response::LeadCleared { .. } => ())
     }
 

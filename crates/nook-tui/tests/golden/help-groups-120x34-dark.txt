@@ -9,7 +9,7 @@
           │ The columns            │ Group       Has a board with all their tasks.                           │
           │ The projects           │ 11          The first project of group 1.                               │─── 1d ─╮
           │ Groups of projects     │ z ▾ ▸       In the list: hides or shows them.                           │eature… │
-          │ The line on a card     │ e           In the list: puts a project into a group, or renames a      │        │
+          │ The line of a task     │ e           In the list: puts a project into a group, or renames a      │        │
           │ Gates                  │             group.                                                      │·PR ────╯
           │ Approve, reject, drop  │ D           In the list: removes only the group.                        │
           │ Talking to the agent   │                                                                         │

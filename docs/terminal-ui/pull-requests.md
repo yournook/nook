@@ -129,7 +129,7 @@ If you press the button or `m` while a merge isn't possible, nook says why.
 
 `m` asks GitHub again and then shows what would be merged: the pull request, the branch that it goes into, the commit, its checks, its reviews, and the way of merging. Nothing happens on GitHub until you press `enter`, and `esc` leaves everything as it is. You can't undo a merge.
 
-- **The way of merging.** The dialog has only those that the repository allows: a merge commit, a squash, or a rebase. It begins with the default that GitHub names, or else with a merge commit. If there are several, `left` and `right` choose another one.
+- **The way of merging.** The dialog has only those that the repository allows: a merge commit, a squash, or a rebase. It names one: the default that GitHub names, or else a merge commit. If there are others, `left` and `right` choose another one and show all of them. A click on the name shows them too.
 - **Exactly that commit.** GitHub gets the commit that the dialog showed, and refuses if the branch has another one by then. So a push in between isn't merged unseen.
 - **What prevents a merge.** nook says which of these it is, and gives you no way around them:
   - A check is running or has failed. Because [every check counts](#after-the-pull-request-is-open), nook also refuses after a failed check that GitHub doesn't require. You can still merge such a pull request on GitHub.

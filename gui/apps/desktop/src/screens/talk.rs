@@ -1,5 +1,5 @@
 //! A conversation in the terminal of an agent: with that of a task, beside what it changed so far,
-//! or with the lead of a project.
+//! or with the lead of a project or a group.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -12,10 +12,11 @@ use nook_app_model::ask::Answer;
 use nook_app_model::card::{Card, Mark, Tone};
 use nook_app_model::clean::one_line;
 use nook_app_model::nook_protocol::changes::ChangesSoFar;
+use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::session::{Session, Shown};
 use nook_app_model::status::Status;
-use nook_app_model::{ProjectKey, TaskKey};
+use nook_app_model::{LeadKey, Scope, TaskKey};
 use nook_words::say;
 
 use super::decide::cancel;
@@ -35,6 +36,8 @@ use crate::ui::toggle::toggle;
 use crate::ui::words::{medium, mono, words};
 
 mod changes;
+#[cfg(test)]
+mod tests;
 
 /// Before a lost way is tried again.
 const AGAIN_AFTER: Duration = Duration::from_secs(2);
@@ -43,37 +46,17 @@ const PAUSE: Duration = Duration::from_millis(500);
 /// Output that is waiting. More holds up the program, and not the app.
 const WAITING: usize = 32;
 
-/// Whose lead it is.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LeadOf {
-    Project(ProjectKey),
-}
-
-impl LeadOf {
-    fn label(&self, cx: &App) -> String {
-        match self {
-            Self::Project(key) => {
-                let project = Nook::read(cx).snapshot().project(&key.project);
-                project.map_or_else(
-                    || key.project.to_string(),
-                    |project| one_line(&project.label),
-                )
-            }
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 enum Whom {
     Task(TaskKey),
-    Lead(LeadOf),
+    Lead(LeadKey),
 }
 
 pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
     begin(Whom::Task(key), window, cx);
 }
 
-pub fn open_lead(of: LeadOf, window: &mut Window, cx: &mut App) {
+pub fn open_lead(of: LeadKey, window: &mut Window, cx: &mut App) {
     begin(Whom::Lead(of), window, cx);
 }
 
@@ -188,7 +171,7 @@ impl Talk {
         ask(
             move |machine| match &whom {
                 Whom::Task(key) => machine.attach(key, size, show),
-                Whom::Lead(LeadOf::Project(key)) => {
+                Whom::Lead(key) => {
                     if starts {
                         machine.start_lead(key)?;
                     }
@@ -637,7 +620,7 @@ impl Talk {
         ]
     }
 
-    fn can_clear(&self) -> Option<LeadOf> {
+    fn can_clear(&self) -> Option<LeadKey> {
         match &self.whom {
             Whom::Lead(of) if !self.is_connecting && self.phase != Phase::Starting => {
                 Some(of.clone())
@@ -680,6 +663,15 @@ impl Talk {
                 .into_any_element(),
         ]
     }
+}
+
+/// As the sidebar has it.
+fn name_of_lead(key: &LeadKey, cx: &App) -> String {
+    let scope = match &key.of {
+        LeadOf::Project(name) => Scope::Project(name.clone()),
+        LeadOf::Group(id) => Scope::Group(id.clone()),
+    };
+    one_line(&shell::name_of(&scope, Nook::read(cx).snapshot()))
 }
 
 fn pane(title: impl Into<SharedString>, right: Option<AnyElement>, cx: &App) -> Div {
@@ -732,7 +724,7 @@ impl Render for Talk {
                     about,
                 )
             }
-            Whom::Lead(of) => (say!("Lead of {name}", name = of.label(cx)), None),
+            Whom::Lead(of) => (say!("Lead of {name}", name = name_of_lead(of, cx)), None),
         };
         let content = match self.whom.clone() {
             Whom::Task(key) => self.with_task(&key, window, cx),
@@ -792,7 +784,7 @@ impl Render for Talk {
 
 /// Asks before the conversation with a lead is gone.
 struct Clear {
-    of: LeadOf,
+    of: LeadKey,
     /// The conversation itself, which is behind.
     talk: WeakEntity<Talk>,
     focus: FocusHandle,
@@ -806,7 +798,7 @@ impl Sends for Clear {
 }
 
 impl Clear {
-    fn ask(of: LeadOf, talk: WeakEntity<Talk>, window: &mut Window, cx: &mut App) {
+    fn ask(of: LeadKey, talk: WeakEntity<Talk>, window: &mut Window, cx: &mut App) {
         let view = cx.new(|cx| Self {
             of,
             talk,
@@ -817,8 +809,8 @@ impl Clear {
     }
 
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let LeadOf::Project(key) = self.of.clone();
-        let (label, talk) = (self.of.label(cx), self.talk.clone());
+        let key = self.of.clone();
+        let (label, talk) = (name_of_lead(&self.of, cx), self.talk.clone());
         let cleared = say!(
             "The conversation with the lead of {name} is cleared.",
             name = label
@@ -856,7 +848,7 @@ impl Render for Clear {
         let theme = cx.theme().clone();
         let title = say!(
             "Clear the conversation with the lead of {name}?",
-            name = self.of.label(cx)
+            name = name_of_lead(&self.of, cx)
         );
         let mut dialog = Dialog::new(title)
             .child(medium(say!("The next one begins anew."), 14., theme.ink))

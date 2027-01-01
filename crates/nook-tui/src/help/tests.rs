@@ -298,7 +298,9 @@ fn every_key_of_the_list_of_keys_is_explained() {
                     terms(&Topic::ALL, keyboard)
                 };
                 for entry in app.sections().iter().flat_map(|it| &it.entries) {
-                    for key in entry.label.split(' ') {
+                    // Its second key is for what the first one is explained with.
+                    let label = entry.label.strip_suffix(" ctrl+f");
+                    for key in label.unwrap_or(&entry.label).split(' ') {
                         assert!(explained.contains(key), "{name}: {} ({key})", entry.label);
                     }
                 }

@@ -3,10 +3,11 @@ use nook_protocol::event::Verdict;
 use nook_protocol::protocol::Request;
 
 use super::recheck::more_time;
-use super::{Form, Known, Purpose, Row, fix, issue, merge, new_task, pull_request};
+use super::{Form, Known, Place, Purpose, Row, fix, issue, merge, new_task, pull_request};
 use crate::action::Action;
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
+use crate::details::Sent;
 use crate::machine::ProjectKey;
 use crate::project_group::Card;
 use crate::prompt_form;
@@ -99,7 +100,16 @@ impl App {
                 });
                 let mut waiting = board.column(Group::NeedsYou).iter();
                 let at = waiting.position(|&waits| Some(waits) == card);
-                form.place = at.unwrap_or(0);
+                form.place = Place {
+                    in_details: self.details.is_some(),
+                    among: at.unwrap_or(0),
+                };
+                if let Some(details) = &mut self.details {
+                    details.sent = Some(Sent {
+                        form: form.number,
+                        place: form.place.among,
+                    });
+                }
                 form.error = None;
                 form.sending = true;
                 let then = Then::Done {

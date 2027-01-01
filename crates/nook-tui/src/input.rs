@@ -54,6 +54,7 @@ impl App {
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
         }
+        self.forget_what_was_sent(&event);
         if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
             return;
         }
@@ -72,6 +73,24 @@ impl App {
         }
         self.say_what_waited();
         self.settle_details();
+    }
+
+    /// An answer that comes after the user went on closes nothing behind what they do now.
+    fn forget_what_was_sent(&mut self, event: &Event) {
+        let does_something = match event {
+            Event::Key(key) => key.kind != KeyEventKind::Release,
+            Event::Mouse(mouse) => !matches!(
+                mouse.kind,
+                MouseEventKind::Moved | MouseEventKind::Drag(_) | MouseEventKind::Up(_)
+            ),
+            Event::Paste(_) => true,
+            Event::FocusGained | Event::FocusLost | Event::Resize(..) => false,
+        };
+        let open = self.form.as_ref().map(|form| form.number);
+        if let Some(details) = self.details.as_mut().filter(|_| does_something) {
+            // The key that closes the dialog is not yet something else.
+            details.sent.take_if(|sent| Some(sent.form) != open);
+        }
     }
 
     pub(crate) fn top(&self) -> Top {

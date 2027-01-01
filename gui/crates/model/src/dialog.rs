@@ -3,6 +3,8 @@
 //! For a fix, a pull request, and a merge, the daemon is asked first what would happen. The person
 //! sees exactly that, and [`Machine::perform`] does nothing else.
 
+use nook_client::by_hand::{DECIDED_BEFORE, in_the_way, lost_commits, new_commits};
+use nook_protocol::by_hand::{ByHand, WorktreeNow};
 use nook_protocol::dependency::describe_stuck;
 use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::hold;
@@ -33,6 +35,8 @@ pub struct Question {
     pub choices: Vec<Choice>,
     /// The name of the button that does it.
     pub button: String,
+    /// What the agent did goes with it.
+    loses_work: bool,
     plan: Plan,
 }
 
@@ -91,6 +95,10 @@ pub struct Given {
     pub chosen: Vec<usize>,
 }
 
+/// How many commits a dialog names, as the one of the terminal interface does.
+const MOST_NEW: usize = 4;
+const MOST_LOST: usize = 3;
+
 const AS_BEFORE: &str = "The same as before";
 
 impl Question {
@@ -104,8 +112,16 @@ impl Question {
             field: None,
             choices: Vec::new(),
             button: button.to_owned(),
+            loses_work: false,
             plan: Plan::Nothing,
         }
+    }
+
+    /// Whether it throws work away or stops it, so that the button which does it has neither the
+    /// keys at first nor the color of one that takes the task on.
+    #[must_use]
+    pub fn is_harsh(&self) -> bool {
+        self.loses_work || self.by.is_harsh()
     }
 
     fn says(mut self, lines: &[&str]) -> Self {
@@ -580,15 +596,8 @@ fn recheck(task: &Task, details: &TaskDetails) -> Question {
     let title = format!("Check task {id} again?");
     let mut question = Question::new(Do::Recheck, title, "Check again");
     if let Some(found) = &details.task.by_hand {
-        let commits = match found.count {
-            1 => "1 commit that nook did not make".to_owned(),
-            count => format!("{count} commits that nook did not make"),
-        };
         question.title = format!("Check task {id} as its branch is now?");
-        question.says.push(format!(
-            "The branch has {commits}. The gates run on commit {}. The agent does not run.",
-            short(&found.commit)
-        ));
+        question = take_over(question, found, details.worktree_now.as_ref());
         question.plan = Plan::Recheck {
             more_time: Vec::new(),
             seen: Some(found.commit.clone()),
@@ -618,6 +627,33 @@ fn recheck(task: &Task, details: &TaskDetails) -> Question {
         more_time,
         seen: None,
     };
+    question
+}
+
+/// What the person added to the branch, and what it does not have anymore.
+fn take_over(mut question: Question, found: &ByHand, now: Option<&WorktreeNow>) -> Question {
+    let text = |lines: &[String]| everything(&lines.join("\n"));
+    let what = format!("{}.", sentence(&found.describe()));
+    question = question.says(&[
+        &what,
+        "The gates run on the branch as it is. The agent does not run.",
+        DECIDED_BEFORE,
+    ]);
+    let new = new_commits(found, MOST_NEW);
+    if !new.is_empty() {
+        question.facts.push(Fact {
+            name: "New in the branch".to_owned(),
+            value: text(&new),
+        });
+    }
+    question.loses_work = found.is_rewritten();
+    if question.loses_work {
+        question.warns.push(text(&lost_commits(found, MOST_LOST)));
+    }
+    let in_the_way = now.map_or_default(in_the_way);
+    question
+        .warns
+        .extend(in_the_way.iter().map(|what| one_line(what)));
     question
 }
 

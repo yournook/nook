@@ -13,6 +13,7 @@ pub mod clean;
 pub mod details;
 pub mod dialog;
 pub mod diff;
+pub mod log;
 pub mod machine;
 pub mod notes;
 pub mod open;

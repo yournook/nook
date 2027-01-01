@@ -9,6 +9,7 @@ use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
 
 use crate::Problem;
 use crate::kept::Kept;
+use crate::sending::Sending;
 use crate::task::TaskScreen;
 
 /// Called from threads of its own.
@@ -27,6 +28,7 @@ pub struct Computer {
     pub(crate) machine: Machine,
     remote: Arc<RemoteComputer>,
     kept: Mutex<Kept>,
+    pub(crate) sending: Sending,
     zone: Mutex<TimeZone>,
 }
 
@@ -69,6 +71,7 @@ impl Computer {
             machine,
             remote,
             kept: Mutex::new(Kept::read(PathBuf::from(dir))),
+            sending: Sending::default(),
             zone: Mutex::new(TimeZone::UTC),
         }))
     }

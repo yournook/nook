@@ -1,0 +1,297 @@
+use gpui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext};
+use nook_app_model::action::Do;
+use nook_app_model::notes::Notes;
+use nook_app_model::review::Attempt;
+
+use super::super::TaskWindow;
+use super::{Content, GROWS, Shown};
+use crate::fake::{Fake, key, until, window};
+use crate::nook::Nook;
+
+fn open(cx: &mut VisualTestContext) -> Entity<TaskWindow> {
+    let view = cx.update(|window, cx| cx.new(|cx| TaskWindow::new(key(1), false, window, cx)));
+    until(cx, |cx| is_read(&view, cx));
+    view
+}
+
+fn is_read(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> bool {
+    cx.update(|_, cx| view.read(cx).read.is_some())
+}
+
+fn change<T>(
+    view: &Entity<TaskWindow>,
+    cx: &mut VisualTestContext,
+    change: impl FnOnce(&mut TaskWindow, &mut gpui::Window, &mut gpui::Context<TaskWindow>) -> T,
+) -> T {
+    cx.update(|window, cx| view.update(cx, |view, cx| change(view, window, cx)))
+}
+
+/// The line that is added in the changes on the screen.
+fn added(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|_, cx| match &view.read(cx).viewer.read(cx).content {
+        Content::Patch(patch) => Some(patch.files[0].hunks[0].lines[1].text.clone()),
+        _ => None,
+    })
+}
+
+/// The first reason whose evidence comes from the daemon.
+fn with_changes(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> usize {
+    let is_read = |shown| matches!(shown, Some(Shown::File { .. } | Shown::Changes));
+    cx.update(|_, cx| {
+        let mut reasons = view.read(cx).reasons().iter();
+        let at = reasons.position(|it| is_read(it.evidence.first().map(Shown::from)));
+        at.unwrap()
+    })
+}
+
+fn has_seen(view: &Entity<TaskWindow>, at: usize, cx: &mut VisualTestContext) -> bool {
+    cx.update(|_, cx| {
+        let review = &view.read(cx).read.as_ref().unwrap().review;
+        Nook::read(cx).has_seen(&key(1), review, &review.reasons[at])
+    })
+}
+
+fn run(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> u32 {
+    cx.update(|_, cx| view.read(cx).read.as_ref().unwrap().review.run)
+}
+
+#[gpui::test]
+fn a_window_that_stays_open_shows_and_marks_only_what_is_of_the_new_run(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let at = with_changes(&view, cx);
+    change(&view, cx, |view, window, cx| {
+        view.show_reason(at, window, cx);
+    });
+    until(cx, |cx| added(&view, cx).as_deref() == Some("old"));
+    assert!(has_seen(&view, at, cx));
+
+    // The daemon answers about the new run, and then not yet with its changes.
+    fake.change(|state| (state.run, state.added, state.holds) = (3, "new", Some("text")));
+    until(cx, |cx| run(&view, cx) == 3);
+    assert!(!has_seen(&view, at, cx));
+    assert_ne!(added(&view, cx).as_deref(), Some("old"));
+    fake.state().holds = None;
+    until(cx, |cx| added(&view, cx).as_deref() == Some("new"));
+    assert!(has_seen(&view, at, cx));
+}
+
+#[gpui::test]
+fn what_was_read_for_another_run_is_not_marked(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let at = with_changes(&view, cx);
+    fake.state().holds = Some("");
+    change(&view, cx, |view, window, cx| {
+        view.show_reason(at, window, cx);
+        let shown = view.reasons()[at]
+            .evidence
+            .first()
+            .map(Shown::from)
+            .unwrap();
+        let mut attempt = Attempt::of(&view.read.as_ref().unwrap().details);
+        attempt.run -= 1;
+        view.note_seen(&shown, &attempt, window, cx);
+    });
+    assert!(!has_seen(&view, at, cx));
+    fake.state().holds = None;
+    until(cx, |cx| has_seen(&view, at, cx));
+}
+
+#[gpui::test]
+fn what_is_shown_behind_another_app_is_marked_once_the_person_is_back(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let at = with_changes(&view, cx);
+    cx.deactivate_window();
+    change(&view, cx, |view, window, cx| {
+        view.show_reason(at, window, cx);
+    });
+    until(cx, |cx| added(&view, cx).is_some());
+    assert!(!has_seen(&view, at, cx));
+    cx.update(|window, _| window.activate_window());
+    until(cx, |cx| has_seen(&view, at, cx));
+}
+
+#[gpui::test]
+fn a_late_answer_to_a_rejection_leaves_what_is_written_for_another_task(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    fake.state().holds = Some("");
+    let write = |text: &'static str, cx: &mut VisualTestContext| {
+        change(&view, cx, |view, _, cx| {
+            view.field.update(cx, |field, cx| field.set_text(text, cx));
+        });
+    };
+    let text = |cx: &mut VisualTestContext| {
+        change(&view, cx, |view, _, cx| {
+            view.field.read(cx).text().to_owned()
+        })
+    };
+    write("wrong in 1", cx);
+    change(&view, cx, |view, window, cx| {
+        view.reject(window, cx);
+        view.go_to(key(2), window, cx);
+    });
+    assert_eq!(text(cx), "");
+    write("wrong in 2", cx);
+    change(&view, cx, |view, _, cx| {
+        assert!(!view.is_rejected(cx));
+        assert!(Nook::read(cx).is_rejected(&key(1)));
+    });
+    fake.state().holds = None;
+    until(cx, |cx| {
+        cx.update(|_, cx| !Nook::read(cx).is_rejected(&key(1)))
+    });
+    assert_eq!(text(cx), "wrong in 2");
+    change(&view, cx, |view, window, cx| {
+        view.go_to(key(1), window, cx);
+    });
+    assert_eq!(text(cx), "");
+}
+
+#[gpui::test]
+fn a_rejection_that_fails_keeps_its_text_for_its_task(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    fake.state().fails = true;
+    change(&view, cx, |view, window, cx| {
+        view.field
+            .update(cx, |field, cx| field.set_text("wrong in 1", cx));
+        view.act(Do::Reject, window, cx);
+        assert!(view.is_rejected(cx));
+        view.go_to(key(2), window, cx);
+    });
+    until(cx, |cx| {
+        cx.update(|_, cx| !Nook::read(cx).is_rejected(&key(1)))
+    });
+    change(&view, cx, |view, window, cx| {
+        assert_eq!(view.field.read(cx).text(), "");
+        view.go_to(key(1), window, cx);
+        assert_eq!(view.field.read(cx).text(), "wrong in 1");
+    });
+}
+
+#[gpui::test]
+fn details_that_failed_are_read_again_with_the_next_news(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    fake.state().fails = true;
+    let view = cx.update(|window, cx| cx.new(|cx| TaskWindow::new(key(1), false, window, cx)));
+    let has_failed =
+        |cx: &mut VisualTestContext| cx.update(|_, cx| view.read(cx).failure.is_some());
+    until(cx, has_failed);
+    fake.change(|state| state.fails = false);
+    until(cx, |cx| is_read(&view, cx));
+    assert!(!has_failed(cx));
+
+    // What is there stays, with the failure above it.
+    fake.change(|state| (state.run, state.fails) = (3, true));
+    until(cx, has_failed);
+    assert!(is_read(&view, cx));
+    // It is not said about another task.
+    fake.state().holds = Some("");
+    change(&view, cx, |view, window, cx| {
+        view.go_to(key(2), window, cx);
+    });
+    assert!(!has_failed(cx));
+    fake.state().holds = None;
+}
+
+#[gpui::test]
+fn an_open_note_is_kept_when_another_one_is_opened_and_none_is_on_a_commit(
+    cx: &mut TestAppContext,
+) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let notes = |cx: &mut VisualTestContext| {
+        change(&view, cx, |view, _, cx| {
+            view.notes(cx).map_or_else(String::new, Notes::reason)
+        })
+    };
+    let viewer = change(&view, cx, |view, _, _| view.viewer.clone());
+    let show = |shown: Shown, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| viewer.update(cx, |viewer, cx| viewer.show(shown, window, cx)));
+        until(cx, |cx| added(&view, cx).is_some());
+    };
+    let rows = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let viewer = viewer.read(cx);
+            let Content::Patch(patch) = &viewer.content else {
+                panic!("nothing is read");
+            };
+            let diff = super::Diff::new(patch.clone(), false, None);
+            let rows = 0..viewer.count;
+            rows.filter(|row| diff.place(*row).is_some())
+                .collect::<Vec<_>>()
+        })
+    };
+    let write = |row: usize, text: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            viewer.update(cx, |viewer, cx| {
+                viewer.write_on(row, window, cx);
+                let field = viewer.writing.as_ref().map(|writing| writing.field.clone());
+                let Some(field) = field else { return false };
+                assert!(field.focus_handle(cx).is_focused(window));
+                field.update(cx, |field, cx| field.set_text(text, cx));
+                true
+            })
+        })
+    };
+    show(Shown::Changes, cx);
+    let rows = rows(cx);
+    assert!(write(rows[0], "first", cx));
+    assert!(write(rows[1], "second", cx));
+    assert!(notes(cx).contains("first"));
+    // So does another thing that is shown.
+    let (hash, title) = ("c0ffee".to_owned(), "A commit".to_owned());
+    show(Shown::Commit { hash, title }, cx);
+    assert!(notes(cx).contains("second"));
+    assert!(!write(rows[0], "third", cx));
+}
+
+#[gpui::test]
+fn a_log_is_read_again_only_until_its_step_has_ended(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (_shell, _files, cx) = window(&fake, cx);
+    let view = open(cx);
+    let viewer = change(&view, cx, |view, _, _| view.viewer.clone());
+    let show = |grows: bool, cx: &mut VisualTestContext| {
+        let shown = Shown::Log {
+            step: "agent".to_owned(),
+            title: "Log of the agent".to_owned(),
+            has_failed: false,
+            grows,
+        };
+        cx.update(|window, cx| viewer.update(cx, |viewer, cx| viewer.show(shown, window, cx)));
+    };
+    let is_waiting = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let Content::Log(log) = &viewer.read(cx).content else {
+                return false;
+            };
+            log.read.is_some()
+        })
+    };
+    let count = || fake.count("log");
+    let goes_on = |cx: &mut VisualTestContext| {
+        let before = count();
+        cx.executor().advance_clock(GROWS);
+        cx.run_until_parked();
+        let has_asked = !is_waiting(cx);
+        until(cx, is_waiting);
+        has_asked && count() > before
+    };
+    show(true, cx);
+    until(cx, is_waiting);
+    assert!(goes_on(cx));
+    show(false, cx);
+    until(cx, is_waiting);
+    assert!(!goes_on(cx));
+}

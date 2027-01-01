@@ -6,17 +6,46 @@ use std::io::{self, Write as _};
 use std::path::PathBuf;
 
 use nook_app_model::TaskKey;
-use nook_app_model::notes::Notes;
+use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::Seen;
 use serde::{Deserialize, Serialize};
 
-/// The oldest ones are forgotten.
+/// Of notes, and of texts. The oldest ones are forgotten.
 const MOST_DRAFTS: usize = 100;
 
 pub(crate) struct Kept {
     dir: PathBuf,
     pub(crate) seen: Seen,
     drafts: Vec<Draft>,
+    texts: Vec<Written>,
+}
+
+/// What a text is for that a person writes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum About {
+    NewTask,
+    Action {
+        task: TaskKey,
+        by: String,
+    },
+    Note {
+        task: TaskKey,
+        run: u32,
+        path: String,
+        side: Side,
+        line: u32,
+    },
+}
+
+/// It is kept with each letter, because a sheet can close at any time: by a tap, with another
+/// size of the window, or with the app.
+#[derive(Serialize, Deserialize)]
+struct Written {
+    about: About,
+    /// What was there before the person wrote.
+    began: String,
+    text: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -31,10 +60,12 @@ impl Kept {
     pub(crate) fn read(dir: PathBuf) -> Self {
         let seen = Seen::read(&dir.join("seen.json"));
         let drafts = fs::read(dir.join("notes.json")).unwrap_or_default();
+        let texts = fs::read(dir.join("texts.json")).unwrap_or_default();
         Self {
             dir,
             seen,
             drafts: serde_json::from_slice(&drafts).unwrap_or_default(),
+            texts: serde_json::from_slice(&texts).unwrap_or_default(),
         }
     }
 
@@ -52,10 +83,53 @@ impl Kept {
         }
         let too_many = self.drafts.len().saturating_sub(MOST_DRAFTS);
         self.drafts.drain(..too_many);
+        self.write("notes", &self.drafts)
+    }
+
+    /// The rejection had these notes in it. Those of a later run, and any written since, stay.
+    pub(crate) fn sent(&mut self, task: &TaskKey, run: u32, notes: &Notes) {
+        if self.notes(task, run) == *notes {
+            // To keep them longer does no harm.
+            let _ = self.set_notes(task, run, Notes::default());
+        }
+    }
+
+    /// What is in the field, which would begin with `begins` if nothing had been written.
+    pub(crate) fn text(&self, about: &About, begins: &str) -> String {
+        let Some(kept) = self.texts.iter().find(|it| it.about == *about) else {
+            return begins.to_owned();
+        };
+        if kept.began == begins {
+            return kept.text.clone();
+        }
+        // The notes before the reason are others now.
+        match kept.text.strip_prefix(&kept.began) {
+            Some(written) => format!("{begins}{written}"),
+            None => kept.text.clone(),
+        }
+    }
+
+    /// Nothing is kept if the person has written nothing. That it cannot be written is not said
+    /// with each letter: the text is still on the screen.
+    pub(crate) fn set_text(&mut self, about: About, begins: &str, text: &str) {
+        self.texts.retain(|it| it.about != about);
+        if text != begins {
+            self.texts.push(Written {
+                about,
+                began: begins.to_owned(),
+                text: text.to_owned(),
+            });
+        }
+        let too_many = self.texts.len().saturating_sub(MOST_DRAFTS);
+        self.texts.drain(..too_many);
+        let _ = self.write("texts", &self.texts);
+    }
+
+    fn write(&self, name: &str, what: &impl Serialize) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
-        let new = self.dir.join("notes.new");
-        fs::File::create(&new)?.write_all(&serde_json::to_vec(&self.drafts)?)?;
-        fs::rename(new, self.dir.join("notes.json"))
+        let new = self.dir.join(format!("{name}.new"));
+        fs::File::create(&new)?.write_all(&serde_json::to_vec(what)?)?;
+        fs::rename(new, self.dir.join(format!("{name}.json")))
     }
 
     /// It does no harm if it cannot be written: the person looks once more.
@@ -66,8 +140,6 @@ impl Kept {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use nook_app_model::notes::Side;
-
     use super::*;
 
     pub(crate) fn key(task: u64) -> TaskKey {
@@ -113,5 +185,53 @@ pub(crate) mod tests {
         }
         assert!(kept.notes(&key(1), 1).is_empty());
         assert_eq!(kept.notes(&key(2), 1), note("five"));
+    }
+
+    fn reject(task: u64) -> About {
+        About::Action {
+            task: key(task),
+            by: "Reject".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_text_that_was_not_sent_is_there_again_only_where_it_was_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        kept.set_text(reject(1), "", "五回に");
+
+        let mut kept = Kept::read(dir.path().to_owned());
+        assert_eq!(kept.text(&reject(1), ""), "五回に");
+        assert_eq!(kept.text(&reject(2), ""), "");
+        assert_eq!(kept.text(&About::NewTask, ""), "");
+
+        kept.set_text(reject(1), "", "");
+        assert_eq!(kept.text(&reject(1), ""), "");
+    }
+
+    #[test]
+    fn a_reason_goes_on_behind_the_notes_that_were_written_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        kept.set_text(reject(1), "a.rs:1  one\n\n", "a.rs:1  one\n\nAnd faster.");
+        let now = "a.rs:1  one\na.rs:2  two\n\n";
+        assert_eq!(kept.text(&reject(1), now), format!("{now}And faster."));
+        // Without any change of the person, it is only the notes.
+        kept.set_text(reject(1), now, now);
+        assert_eq!(kept.text(&reject(1), ""), "");
+    }
+
+    #[test]
+    fn a_late_answer_takes_no_notes_that_it_did_not_send() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kept = Kept::read(dir.path().to_owned());
+        kept.set_notes(&key(1), 2, note("of the next run")).unwrap();
+        kept.sent(&key(1), 1, &note("five"));
+        assert_eq!(kept.notes(&key(1), 2), note("of the next run"));
+
+        kept.sent(&key(1), 2, &note("before it was changed"));
+        assert_eq!(kept.notes(&key(1), 2), note("of the next run"));
+        kept.sent(&key(1), 2, &note("of the next run"));
+        assert!(kept.notes(&key(1), 2).is_empty());
     }
 }

@@ -1,3 +1,6 @@
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::Path;
+
 use nook_protocol::activity::Activity;
 use nook_protocol::cause::{Action, ActionKind, CauseKind, NeedsYou, Place};
 use nook_protocol::protocol::Response;
@@ -6,7 +9,7 @@ use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState};
 
-use super::{Evidence, Lead, Review, Seen, has_news, is_current};
+use super::{Evidence, Lead, Reading, Review, Seen, has_news, is_current};
 use crate::action::Do;
 use crate::diff::Patch;
 use crate::notes::{Notes, Side};
@@ -128,6 +131,9 @@ fn what_was_seen_counts_for_its_run_and_commit_only() {
     assert_eq!(Seen::read(&file), Seen::default());
     seen.write(&file).unwrap();
     assert_eq!(Seen::read(&file), seen);
+    let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
+    let modes = (mode(file.parent().unwrap()), mode(&file));
+    assert_eq!(modes, (0o700, 0o600));
     std::fs::write(&file, "broken").unwrap();
     assert_eq!(Seen::read(&file), Seen::default());
 
@@ -193,4 +199,53 @@ fn a_line_of_a_diff_has_a_place_for_a_note() {
     let lines = &patch.files[0].hunks[0].lines;
     assert_eq!(lines[0].place(), Some((Side::Old, 4)));
     assert_eq!(lines[1].place(), Some((Side::New, 4)));
+}
+
+#[test]
+fn what_was_asked_for_before_the_task_went_on_is_neither_shown_nor_seen() {
+    let (task, details) = needs_review();
+    let first = Reading::after(None, task.clone(), details.clone());
+    assert!(first.still_is(first.edition(), &task));
+
+    // It runs again while an answer is on its way.
+    let mut again = task.clone();
+    (again.state, again.runs) = (TaskState::Running, 3);
+    assert!(!first.still_is(first.edition(), &again));
+
+    // It needs a review again, with reasons at the same places.
+    again.state = TaskState::NeedsReview;
+    let mut new = details;
+    new.runs = 3;
+    let second = Reading::after(Some(&first), again.clone(), new);
+    assert!(!second.still_is(first.edition(), &again));
+    assert!(second.still_is(second.edition(), &again));
+    assert_ne!(second.attempt(), first.attempt());
+}
+
+#[test]
+fn the_same_reason_stays_open_only_within_an_attempt() {
+    let (task, details) = needs_review();
+    let first = Reading::after(None, task.clone(), details.clone());
+    assert_eq!(first.open_reason(None, None, &task), Some(0));
+
+    // One reason fewer, so the others have other places.
+    let mut fewer = details.clone();
+    fewer.signals.remove(0);
+    let second = Reading::after(Some(&first), task.clone(), fewer);
+    assert_eq!(second.open_reason(Some(&first), Some(2), &task), Some(1));
+    assert_eq!(second.open_reason(Some(&first), Some(0), &task), None);
+    // The person closed it.
+    assert_eq!(second.open_reason(Some(&first), None, &task), None);
+
+    // It had none while it ran.
+    let mut none = details.clone();
+    none.task.needs_you = None;
+    let runs = Reading::after(None, task.clone(), none);
+    assert_eq!(runs.open_reason(None, None, &task), None);
+    assert_eq!(first.open_reason(Some(&runs), None, &task), Some(0));
+
+    let mut another = details;
+    another.commit = Some("another".to_owned());
+    let third = Reading::after(Some(&first), task.clone(), another);
+    assert_eq!(third.open_reason(Some(&first), Some(2), &task), Some(0));
 }

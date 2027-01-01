@@ -1,18 +1,23 @@
 //! What is read from the computer to be shown: changes, logs, and texts.
 
 use std::ops::Range;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use nook_app_model::clean::{self, one_line};
+use nook_app_model::clean::one_line;
 use nook_app_model::diff::{Change, FileDiff, Hunk, Line, LineKind, Patch};
+use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_protocol::task_text::Stream;
 use nook_app_model::notes::Side as NoteSide;
 use nook_app_model::{Machine, TaskKey};
 
 use crate::Problem;
 use crate::board::count;
+use crate::computer::Computer;
 
-/// A phone needs no more of a log, and its end says why it failed.
-const MOST_LOG_LINES: usize = 4_000;
+/// Of all files together. A phone could not hold the largest changes.
+const MOST_ROWS: usize = 20_000;
+/// Before the row that a reason is about, if the first ones are left out.
+const ROWS_BEFORE: usize = 100;
 
 #[derive(Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Shown {
@@ -49,7 +54,7 @@ pub struct FileView {
     pub change: Option<String>,
     pub added: u32,
     pub removed: u32,
-    /// Instead of the rows.
+    /// Why there are no rows, or not all of them.
     pub says: Option<String>,
     pub rows: Vec<RowView>,
     /// The row that the reason is about.
@@ -117,34 +122,91 @@ pub(crate) fn changes(patch: &Patch, line: Option<u32>) -> Shown {
     if patch.files.is_empty() {
         return says("Nothing is changed here.");
     }
-    let files = patch.files.iter().map(|file| file_view(file, line));
+    let mut left = MOST_ROWS;
+    let files = patch.files.iter().map(|file| {
+        let mut view = file_view(file, line);
+        keep_rows(&mut view, left);
+        left -= view.rows.len();
+        view
+    });
     Shown::Changes {
         files: files.collect(),
     }
 }
 
-pub(crate) fn log(machine: &Machine, key: &TaskKey, step: &str) -> Result<Shown, Problem> {
-    let mut parts = Vec::new();
-    for (stream, name) in [(Stream::Stdout, "stdout"), (Stream::Stderr, "stderr")] {
-        let mut lines = clean::log(&machine.log(key, step, stream, 0)?.bytes);
-        if lines.is_empty() {
-            continue;
-        }
-        let left_out = lines.len().saturating_sub(MOST_LOG_LINES);
-        lines.drain(..left_out);
-        parts.push(LogPart {
-            name: Some(name.to_owned()),
-            left_out: count(left_out),
-            lines,
-        });
+/// Leaves out what is more than `most`, and says so.
+fn keep_rows(file: &mut FileView, most: usize) {
+    let all = file.rows.len();
+    if all <= most {
+        return;
     }
+    let about = file.about.map_or(0, |about| about as usize);
+    let first = if about < most {
+        0
+    } else {
+        about.saturating_sub(ROWS_BEFORE.min(most / 2))
+    };
+    file.rows.drain(..first);
+    file.rows.truncate(most);
+    let about = { file.about }.and_then(|about| about.checked_sub(count(first)));
+    file.about = about.filter(|&about| (about as usize) < file.rows.len());
+    file.says = Some(match file.rows.len() {
+        0 => "This is too much to show here. Look at it on the computer.".to_owned(),
+        shown => format!("These are {shown} of {all} lines. The others are on the computer."),
+    });
+}
+
+pub(crate) fn log(machine: &Machine, key: &TaskKey, step: &str) -> Result<Shown, Problem> {
+    let mut log = GrowingLog::new(step);
+    log.read(machine, key)?;
+    Ok(log_view(&log))
+}
+
+fn log_view(log: &GrowingLog) -> Shown {
+    let parts = log.streams().map(|(stream, tail)| LogPart {
+        name: Some(match stream {
+            Stream::Stdout => "stdout".to_owned(),
+            Stream::Stderr => "stderr".to_owned(),
+        }),
+        left_out: count(tail.left_out()),
+        lines: tail.lines(),
+    });
+    let mut parts: Vec<LogPart> = parts.collect();
     if let [only] = &mut parts[..] {
         only.name = None;
     }
     if parts.is_empty() {
-        return Ok(says("It printed nothing."));
+        return says("It printed nothing.");
     }
-    Ok(Shown::Log { parts })
+    Shown::Log { parts }
+}
+
+/// Reads a log that is still written, each time only what is new.
+#[derive(uniffi::Object)]
+pub struct LogReader {
+    computer: Arc<Computer>,
+    task: TaskKey,
+    log: Mutex<GrowingLog>,
+}
+
+impl LogReader {
+    pub(crate) fn new(computer: Arc<Computer>, task: TaskKey, step: &str) -> Self {
+        Self {
+            computer,
+            task,
+            log: Mutex::new(GrowingLog::new(step)),
+        }
+    }
+}
+
+#[uniffi::export]
+impl LogReader {
+    /// `None` if nothing came since the last time. It blocks.
+    pub fn read(&self) -> Result<Option<Shown>, Problem> {
+        let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        let is_new = log.read(&self.computer.machine, &self.task)?;
+        Ok(is_new.then(|| log_view(&log)))
+    }
 }
 
 fn file_view(file: &FileDiff, line: Option<u32>) -> FileView {
@@ -237,7 +299,7 @@ fn row(line: &Line) -> RowView {
 mod tests {
     use nook_app_model::diff::Patch;
 
-    use super::{RowKind, Shown, changes};
+    use super::{MOST_ROWS, RowKind, Shown, changes};
 
     #[test]
     fn the_row_of_a_reason_is_found_behind_the_rows_of_the_places() {
@@ -258,5 +320,31 @@ mod tests {
                 .iter()
                 .any(|it| it.is_changed && it.text.contains('2'))
         );
+    }
+
+    #[test]
+    fn of_very_large_changes_the_row_of_the_reason_is_there() {
+        let lines = MOST_ROWS + 500;
+        let added = "+x\n".repeat(lines);
+        let patch = Patch::parse(
+            format!(
+                "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -0,0 +1,{lines} @@\n{added}\
+                 diff --git a/b b/b\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n-one\n+two\n"
+            )
+            .as_bytes(),
+        );
+        let about = u32::try_from(MOST_ROWS + 200).unwrap();
+        let Shown::Changes { files } = changes(&patch, Some(about)) else {
+            panic!("it is a change");
+        };
+        let row = &files[0].rows[files[0].about.unwrap() as usize];
+        assert_eq!(row.new, Some(about));
+        assert!(files[0].says.is_some());
+
+        let Shown::Changes { files } = changes(&patch, None) else {
+            panic!("it is a change");
+        };
+        assert_eq!(files[0].rows.len(), MOST_ROWS);
+        assert!(files[1].rows.is_empty() && files[1].says.is_some());
     }
 }

@@ -28,14 +28,23 @@ const COMES_AGAIN: Duration = Duration::from_secs(2);
 /// Long enough to read a sentence.
 const SAYS_FOR: Duration = Duration::from_secs(8);
 
+/// How often what depends on the time is looked at.
+const TICK: Duration = Duration::from_secs(1);
+
+const STAYS: &str = "This stays open, because you wrote something here. Press esc to close it.";
+
 struct Layer {
     view: AnyView,
     focus: FocusHandle,
+    /// Whether the person wrote something in it that would be lost.
+    has_text: Option<HasText>,
     /// Where the keys went before.
     before: Option<FocusHandle>,
     /// Lists that open beside a button have no veil.
     is_light: bool,
 }
+
+type HasText = Box<dyn Fn(&App) -> bool>;
 
 struct Said {
     text: SharedString,
@@ -63,6 +72,8 @@ pub struct Shell {
     said: Option<Said>,
     /// When it came last, as long as it is held.
     enter: Option<Instant>,
+    /// Only while somebody can see the window.
+    ticks: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -73,15 +84,34 @@ impl Global for TheShell {}
 /// Shows `view` over everything else, with the keys in it. This and the functions below can be
 /// called from every view, because they wait until it is not being changed any more.
 pub fn open<V: Render + Focusable>(view: Entity<V>, window: &mut Window, cx: &mut App) {
-    put(view, false, window, cx);
+    put(view, false, None, window, cx);
+}
+
+/// As [`open`], for what the person writes in: a click beside it does not close it while it
+/// `has_text`.
+pub fn open_to_write<V: Render + Focusable>(
+    view: Entity<V>,
+    has_text: fn(&V, &App) -> bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let of = view.downgrade();
+    let has_text = move |cx: &App| of.upgrade().is_some_and(|view| has_text(view.read(cx), cx));
+    put(view, false, Some(Box::new(has_text)), window, cx);
 }
 
 /// Without a veil, for a menu.
 pub fn open_menu<V: Render + Focusable>(view: Entity<V>, window: &mut Window, cx: &mut App) {
-    put(view, true, window, cx);
+    put(view, true, None, window, cx);
 }
 
-fn put<V: Render + Focusable>(view: Entity<V>, is_light: bool, window: &mut Window, cx: &mut App) {
+fn put<V: Render + Focusable>(
+    view: Entity<V>,
+    is_light: bool,
+    has_text: Option<HasText>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     with(window, cx, move |shell, window, cx| {
         let focus = view.focus_handle(cx);
         let before = window.focused(cx);
@@ -89,6 +119,7 @@ fn put<V: Render + Focusable>(view: Entity<V>, is_light: bool, window: &mut Wind
         shell.layers.push(Layer {
             view: view.into(),
             focus,
+            has_text,
             before,
             is_light,
         });
@@ -99,6 +130,17 @@ fn put<V: Render + Focusable>(view: Entity<V>, is_light: bool, window: &mut Wind
 /// Closes what is in front.
 pub fn close(window: &mut Window, cx: &mut App) {
     with(window, cx, Shell::close_top);
+}
+
+/// Closes this one, also if another one is in front of it by now.
+pub fn close_view<V: 'static>(view: &WeakEntity<V>, window: &mut Window, cx: &mut App) {
+    let view = view.entity_id();
+    with(window, cx, move |shell, window, cx| {
+        let mut layers = shell.layers.iter();
+        if let Some(at) = layers.position(|layer| layer.view.entity_id() == view) {
+            shell.close_at(at, window, cx);
+        }
+    });
 }
 
 /// One line at the bottom, for a while.
@@ -138,6 +180,11 @@ impl Shell {
                 cx.set_global(Theme::of(window.appearance()));
                 cx.refresh_windows();
             }),
+            cx.observe_window_visibility(window, |shell, visibility, window, cx| {
+                if visibility.is_visible() {
+                    shell.follow_time(window, cx);
+                }
+            }),
             Self::let_enter_go(cx),
         ];
         let mut shell = Self {
@@ -155,10 +202,34 @@ impl Shell {
             layers: Vec::new(),
             said: None,
             enter: None,
+            ticks: None,
             _subscriptions: subscriptions,
         };
         shell.settle(&nook, cx);
+        shell.follow_time(window, cx);
         shell
+    }
+
+    /// Draws again each time that a text about the time is another one, until the window is hidden.
+    fn follow_time(&mut self, window: &Window, cx: &mut Context<Self>) {
+        cx.notify();
+        self.ticks = Some(cx.spawn_in(window, async move |shell, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+                let goes_on = shell.update_in(cx, |_, window, cx| {
+                    if !window.is_visible() {
+                        return false;
+                    }
+                    if Nook::of(cx).update(cx, Nook::tick) {
+                        cx.notify();
+                    }
+                    true
+                });
+                if !goes_on.unwrap_or(false) {
+                    return;
+                }
+            }
+        }));
     }
 
     /// Enter goes on to the next thing, and at last it decides. Held, it would do all of that with
@@ -314,10 +385,29 @@ impl Shell {
     }
 
     fn close_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(layer) = self.layers.pop() {
+        if let Some(at) = self.layers.len().checked_sub(1) {
+            self.close_at(at, window, cx);
+        }
+    }
+
+    fn close_at(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let layer = self.layers.remove(at);
+        if let Some(above) = self.layers.get_mut(at) {
+            above.before = layer.before;
+        } else {
             let under = self.layers.last().map_or(&self.focus, |layer| &layer.focus);
             window.focus(layer.before.as_ref().unwrap_or(under), cx);
-            cx.notify();
+        }
+        cx.notify();
+    }
+
+    /// For a click beside what is in front.
+    fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let top = self.layers.last().and_then(|layer| layer.has_text.as_ref());
+        if top.is_some_and(|has_text| has_text(cx)) {
+            self.say(STAYS.into(), false, cx);
+        } else {
+            self.close_top(window, cx);
         }
     }
 
@@ -618,7 +708,9 @@ impl Render for Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .when(is_top, |it| it.on_click(|_, window, cx| close(window, cx)))
+                    .when(is_top, |it| {
+                        it.on_click(|_, window, cx| with(window, cx, Self::leave))
+                    })
                     .child(layer.view.clone())
             }))
             .children(self.said.as_ref().map(|said| {
@@ -649,3 +741,6 @@ impl Render for Shell {
             }))
     }
 }
+
+#[cfg(test)]
+mod tests;

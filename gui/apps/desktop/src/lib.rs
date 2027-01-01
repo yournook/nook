@@ -8,6 +8,8 @@
 use gpui::App;
 
 pub mod devices;
+#[cfg(test)]
+mod fake;
 pub mod home;
 pub mod keys;
 pub mod nook;

@@ -18,7 +18,7 @@ impl TaskWindow {
         Some(
             button(id, step.name.clone())
                 .main(is_lead)
-                .disabled(self.is_sent)
+                .disabled(self.is_rejected(cx))
                 .on_click(cx.listener(move |view, _, window, cx| view.act(by, window, cx))),
         )
     }
@@ -67,7 +67,7 @@ impl TaskWindow {
                 buttons.push(
                     button("reject-notes", name)
                         .main(true)
-                        .disabled(self.is_sent)
+                        .disabled(self.is_rejected(cx))
                         .on_click(cx.listener(|view, _, window, cx| view.reject(window, cx))),
                 );
             }

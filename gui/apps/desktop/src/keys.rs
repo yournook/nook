@@ -188,6 +188,7 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("shift-g", Last, LIST),
         KeyBinding::new("enter", Confirm, LIST),
         KeyBinding::new("escape", Close, Some("Layer && !Terminal")),
+        KeyBinding::new("escape", Close, Some("Board > Field")),
         KeyBinding::new("q", Close, Some("Layer && !Terminal && !Field")),
         KeyBinding::new("cmd-enter", Confirm, Some("Layer && !Terminal")),
         KeyBinding::new("enter", Confirm, Some("Dialog && !Field")),

@@ -1,3 +1,4 @@
+use nook_protocol::by_hand::samples::sample_by_hand;
 use nook_protocol::protocol::samples::status::all;
 use nook_protocol::protocol::{ErrorCode, Request, Response};
 use nook_protocol::pull_request::{MergePlan, MergeTarget};
@@ -115,4 +116,35 @@ fn a_merge_is_the_one_that_was_shown_with_the_chosen_method() {
         panic!("{requests:?}");
     };
     assert_eq!((target, *method), (&plan.target, Some(MergeMethod::Squash)));
+}
+
+#[test]
+fn a_recheck_of_a_rewritten_branch_names_what_is_lost_and_is_harsh() {
+    let task = task(TaskState::NeedsReview);
+    let mut details = details();
+    let mut found = sample_by_hand();
+    details.task.by_hand = Some(Box::new(found.clone()));
+    let now = WorktreeNow {
+        uncommitted: vec!["a.rs".to_owned()],
+        ..WorktreeNow::default()
+    };
+    details.worktree_now = Some(now);
+    let question = recheck(&task, &details);
+    assert!(question.is_harsh());
+    assert_eq!(question.says[0], "The branch was rewritten.");
+    assert!(
+        question.facts[0]
+            .value
+            .contains("ba5eba1 Correct the name (Ada)")
+    );
+    let lost = "Not in the branch anymore, so the task loses them:\n  c0ffee Add the name (Ada)";
+    let way = "Not committed, so the gates cannot start: a.rs";
+    assert_eq!(question.warns, [lost, way]);
+
+    (found.lost, found.from_base) = (Vec::new(), false);
+    details.task.by_hand = Some(Box::new(found));
+    details.worktree_now = None;
+    let question = recheck(&task, &details);
+    assert!(!question.is_harsh() && question.warns.is_empty());
+    assert_eq!(question.says[0], "1 commit by you.");
 }

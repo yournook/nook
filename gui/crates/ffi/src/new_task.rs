@@ -6,6 +6,7 @@ use nook_app_model::nook_protocol::scheduler::{NewTask, Work};
 
 use crate::Problem;
 use crate::computer::Computer;
+use crate::kept::About;
 
 #[derive(Debug, uniffi::Record)]
 pub struct IssueView {
@@ -56,11 +57,21 @@ impl Computer {
         Ok(issues.collect())
     }
 
+    /// What was written for a new task and not sent.
+    pub fn new_task_text(&self) -> String {
+        self.kept().text(&About::NewTask, "")
+    }
+
+    pub fn keep_new_task_text(&self, text: &str) {
+        self.kept().set_text(About::NewTask, "", text);
+    }
+
     /// It blocks.
     pub fn start_task(&self, new: TaskToStart) -> Result<Started, Problem> {
         if new.text.trim().is_empty() {
             return Err(Problem::new("Say what the agent should do."));
         }
+        let _on_its_way = self.sending.begin(None)?;
         let project = self.project(&new.project)?;
         let scope = new.scope.split_whitespace().map(str::parse);
         let scope: Result<Vec<PathPattern>, _> = scope.collect();
@@ -79,9 +90,14 @@ impl Computer {
                 Urgency::Normal => Priority::Normal,
                 Urgency::Urgent => Priority::Urgent,
             },
-            ..NewTask::new(project.project, Work::Prompt(new.text))
+            ..NewTask::new(project.project, Work::Prompt(new.text.clone()))
         };
         let task = self.machine.new_task(task)?;
+        let mut kept = self.kept();
+        // The person can have written the next one meanwhile.
+        if kept.text(&About::NewTask, "") == new.text {
+            kept.set_text(About::NewTask, "", "");
+        }
         Ok(Started {
             project: new.project,
             number: task.id.get(),

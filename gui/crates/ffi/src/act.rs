@@ -1,12 +1,15 @@
 //! The buttons of a task, what is asked before, and what is done then.
 
+use std::sync::Arc;
+
 use nook_app_model::action::{Do, Step};
 use nook_app_model::dialog::{Given, Question};
 use nook_app_model::notes::Notes;
-use nook_app_model::review::Lead;
+use nook_app_model::review::{Lead, Review};
 
 use crate::Problem;
 use crate::board::count;
+use crate::kept::About;
 use crate::task::TaskScreen;
 
 macro_rules! actions {
@@ -127,50 +130,87 @@ pub struct ChoiceView {
     pub chosen: u32,
 }
 
+/// What was asked about a task, until it is answered. A later question is another one.
+#[derive(uniffi::Object)]
+pub struct Asked {
+    screen: Arc<TaskScreen>,
+    question: Question,
+    /// What was in the field at first.
+    begins: String,
+    run: u32,
+    /// Those that the reason of a rejection began with.
+    notes: Notes,
+}
+
 #[uniffi::export]
 impl TaskScreen {
     /// What to ask before the action is done. It blocks.
-    pub fn ask(&self, action: Action) -> Result<QuestionView, Problem> {
+    pub fn ask(self: Arc<Self>, action: Action) -> Result<Arc<Asked>, Problem> {
         let reading = || Problem::new("The task is still being read. Try again in a moment.");
         let (task, details) = self.known().ok_or_else(reading)?;
-        let review = self.review().ok_or_else(reading)?;
+        let review = Review::of(&task, &details);
         let left = self.computer.kept().seen.left(&self.key, &review);
         let machine = &self.computer.machine;
-        let mut question = machine.question(&self.key, &task, &details, left, action.into())?;
-        if action == Action::Reject
-            && let Some(field) = &mut question.field
-        {
-            field.text = self.notes(details.runs).reason();
-            if !field.text.is_empty() {
-                // What the person writes is no part of the last note.
-                field.text += "\n\n";
-            }
+        let question = machine.question(&self.key, &task, &details, left, action.into())?;
+        let notes = self.notes(details.runs);
+        let begins = match &question.field {
+            // What the person writes is no part of the last note.
+            Some(_) if action == Action::Reject && !notes.is_empty() => notes.reason() + "\n\n",
+            Some(field) => field.text.clone(),
+            None => String::new(),
+        };
+        Ok(Arc::new(Asked {
+            screen: self,
+            question,
+            begins,
+            run: details.runs,
+            notes,
+        }))
+    }
+}
+
+#[uniffi::export]
+impl Asked {
+    /// With what the person wrote before, if it was not sent.
+    pub fn view(&self) -> QuestionView {
+        let mut view = view(&self.question);
+        if let Some(field) = &mut view.field {
+            let kept = self.screen.computer.kept();
+            field.text = kept.text(&self.about(), &self.begins);
         }
-        let view = view(&question);
-        self.state().question = Some(question);
-        Ok(view)
+        view
     }
 
-    /// Does what was asked last, with what the person wrote and chose. Returns what to say. It
-    /// blocks.
+    /// What the person has written so far. It is there again after the question was closed.
+    pub fn keep(&self, text: &str) {
+        let mut kept = self.screen.computer.kept();
+        kept.set_text(self.about(), &self.begins, text);
+    }
+
+    /// Does it, with what the person wrote and chose. Returns what to say. It blocks.
     pub fn answer(&self, text: &str, chosen: &[u32]) -> Result<String, Problem> {
-        let question = self.state().question.clone();
-        let question = question.ok_or_else(|| Problem::new("Nothing was asked."))?;
+        let (computer, task) = (&self.screen.computer, &self.screen.key);
+        let _on_its_way = computer.sending.begin(Some(task))?;
         let given = Given {
             text: text.trim_end().to_owned(),
             chosen: chosen.iter().map(|&at| at as usize).collect(),
         };
-        let run = self.known().map(|(_, details)| details.runs);
-        let said = self
-            .computer
-            .machine
-            .perform(&self.key, &question, &given)?;
-        self.state().question = None;
-        if let (Do::Reject, Some(run)) = (question.by, run) {
-            // They were in the reason. To keep them longer does no harm.
-            let _ = (self.computer.kept()).set_notes(&self.key, run, Notes::default());
+        let said = computer.machine.perform(task, &self.question, &given)?;
+        let mut kept = computer.kept();
+        kept.set_text(self.about(), "", "");
+        if self.question.by == Do::Reject {
+            kept.sent(task, self.run, &self.notes);
         }
         Ok(said)
+    }
+}
+
+impl Asked {
+    fn about(&self) -> About {
+        About::Action {
+            task: self.screen.key.clone(),
+            by: format!("{:?}", self.question.by),
+        }
     }
 }
 
@@ -197,6 +237,6 @@ fn view(question: &Question) -> QuestionView {
         }),
         choices: choices.collect(),
         button: question.button.clone(),
-        is_harsh: question.by.is_harsh(),
+        is_harsh: question.is_harsh(),
     }
 }

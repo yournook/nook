@@ -10,7 +10,7 @@ gui/apps/desktop/bundle.sh ~/Applications
 
 This makes `nook.app` in that directory, in place of one that is there. Quit the app first. The signature holds only for this build, so macOS can ask again after an update whether nook may use the local network and show notifications.
 
-The app starts a daemon only when you click `Start it`, and it never stops one. It looks for `nook` in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+The app starts the daemon when it opens, as `nook ui` does, and it never stops one. If the daemon stops while the app is open, `Start it` starts it again. It looks for `nook` in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
 
 ## Try a change
 

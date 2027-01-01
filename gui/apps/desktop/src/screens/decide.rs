@@ -1,7 +1,6 @@
 //! Every decision about a task is asked first, in a dialog that says what it does.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, Render, SharedString, Window,
@@ -15,11 +14,12 @@ use nook_app_model::dialog::{Given, Question};
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::review::{Reason, Review};
 
+use super::sending::{Sending, Sends};
 use super::talk;
 use super::task::is_path;
 use crate::keys;
-use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, say, warn};
+use crate::nook::{Nook, Rejection, ask, order, said};
+use crate::shell::{self, close, close_view, say, warn};
 use crate::ui::button::{button, switch};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::mark::dot;
@@ -27,9 +27,7 @@ use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, strong, words};
 
-/// For as long as this, a dialog takes no enter: it was meant for what was there before, as when
-/// somebody goes through the reasons in a hurry.
-const NOT_READ_YET: Duration = Duration::from_millis(400);
+const GONE: &str = "The task is not there anymore.";
 
 /// Opens the dialog for `by`, or the conversation if there is one. The `details` are those that the
 /// person sees, if they see any.
@@ -52,25 +50,28 @@ pub fn start(
     }
     let key = key.clone();
     let view = cx.new(|cx| Asking::new(key, by, details, window, cx));
-    shell::open(view, window, cx);
+    shell::open_to_write(view, Asking::has_text, window, cx);
 }
 
-/// Rejects with what the person wrote beside the evidence, where they saw what it is about.
+/// Rejects with what the person wrote beside the evidence, where they saw what it is about. `then`
+/// gets whether that is done, if the view is still there.
 pub fn reject<V: 'static>(
-    key: &TaskKey,
+    sent: Rejection,
     details: Arc<TaskDetails>,
-    reason: String,
-    then: impl FnOnce(&mut V, bool, &mut Window, &mut Context<V>) + 'static,
-    window: &Window,
-    cx: &Context<V>,
+    then: impl FnOnce(&mut V, &Rejection, bool, &mut Context<V>) + 'static,
+    window: &mut Window,
+    cx: &mut Context<V>,
 ) {
-    let key = key.clone();
-    let task = Nook::read(cx).snapshot().task(&key).cloned();
-    ask(
+    let nook = Nook::of(cx);
+    let (key, reason) = (sent.task.clone(), sent.reason());
+    let Some(task) = nook.read(cx).snapshot().task(&key).cloned() else {
+        return warn(GONE, window, cx);
+    };
+    if !nook.update(cx, |nook, cx| nook.begin_rejection(&key, cx)) {
+        return;
+    }
+    order(
         move |machine| {
-            let Some(task) = task else {
-                return Ok("The task is gone.".to_owned());
-            };
             let question = machine.question(&key, &task, &details, 0, Do::Reject)?;
             let given = Given {
                 text: reason,
@@ -78,21 +79,21 @@ pub fn reject<V: 'static>(
             };
             machine.perform(&key, &question, &given)
         },
-        |view, answer, window, cx| {
+        move |view, answer, window, cx| {
             let is_done = answer.is_ok();
-            tell(answer, window, cx);
-            then(view, is_done, window, cx);
+            nook.update(cx, |nook, cx| nook.end_rejection(&sent, is_done, cx));
+            match answer {
+                Ok(done) => say(done, window, cx),
+                Err(failure) => {
+                    let (task, why) = (sent.task.task, said(&failure));
+                    warn(format!("Task {task} is not rejected. {why}"), window, cx);
+                }
+            }
+            let _ = view.update(cx, |view, cx| then(view, &sent, is_done, cx));
         },
         window,
         cx,
     );
-}
-
-fn tell(answer: Answer<String>, window: &mut Window, cx: &mut App) {
-    match answer {
-        Ok(done) => say(done, window, cx),
-        Err(failure) => warn(said(&failure), window, cx),
-    }
 }
 
 /// The pull request, or else the issue.
@@ -129,13 +130,16 @@ struct Asking {
     focus: FocusHandle,
     cancel: FocusHandle,
     does: FocusHandle,
-    /// When the question was drawn first.
-    drawn: Option<Instant>,
     asked: Option<Asked>,
     /// What an approval is about, and whether it was looked at.
     reasons: Vec<(Reason, bool)>,
-    problem: Option<SharedString>,
-    is_sent: bool,
+    sending: Sending,
+}
+
+impl Sends for Asking {
+    fn sending(&mut self) -> &mut Sending {
+        &mut self.sending
+    }
 }
 
 impl Asking {
@@ -150,20 +154,19 @@ impl Asking {
         let title = task
             .as_ref()
             .map_or_else(String::new, |task| one_line(&task.title()));
-        let asking = Self {
+        let mut asking = Self {
             key: key.clone(),
             by,
             title: title.into(),
             focus: cx.focus_handle(),
             cancel: cx.focus_handle(),
             does: cx.focus_handle(),
-            drawn: None,
             asked: None,
             reasons: Vec::new(),
-            problem: None,
-            is_sent: false,
+            sending: Sending::default(),
         };
         let Some(task) = task else {
+            asking.sending.problem = Some(GONE.into());
             return asking;
         };
         let seen = {
@@ -213,9 +216,16 @@ impl Asking {
     }
 
     fn fail(&mut self, why: String, cx: &mut Context<Self>) {
-        self.problem = Some(why.into());
-        self.is_sent = false;
+        self.sending.problem = Some(why.into());
         cx.notify();
+    }
+
+    fn has_text(&self, cx: &App) -> bool {
+        self.asked.as_ref().is_some_and(|asked| {
+            let (now, first) = (asked.field.as_ref(), asked.question.field.as_ref());
+            let pair = now.zip(first);
+            pair.is_some_and(|(now, first)| now.read(cx).text() != first.text)
+        })
     }
 
     fn take(&mut self, answer: Answer<Question>, window: &mut Window, cx: &mut Context<Self>) {
@@ -238,13 +248,13 @@ impl Asking {
             });
             cx.subscribe_in(&field, window, |asking, _, event, window, cx| match event {
                 FieldEvent::Submitted => asking.enter(window, cx),
-                FieldEvent::Changed => asking.problem = None,
+                FieldEvent::Changed => asking.sending.problem = None,
             })
             .detach();
             field
         });
         // What cannot be taken back is not what enter does at first.
-        if self.by == Do::Merge || self.by.is_harsh() {
+        if self.by == Do::Merge || question.is_harsh() {
             window.focus(&self.cancel, cx);
         } else if let Some(field) = &field {
             window.focus(&field.focus_handle(cx), cx);
@@ -263,7 +273,7 @@ impl Asking {
     }
 
     fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !is_read(self.drawn, cx.background_executor().now()) {
+        if !self.sending.takes_enter(cx) {
             return;
         }
         if self.cancel.is_focused(window) {
@@ -292,7 +302,7 @@ impl Asking {
     }
 
     fn perform(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(asked) = self.asked.as_ref().filter(|_| !self.is_sent) else {
+        let Some(asked) = &self.asked else {
             return;
         };
         let question = asked.question.clone();
@@ -304,26 +314,23 @@ impl Asking {
             text: text.unwrap_or_default(),
             chosen: asked.chosen.clone(),
         };
-        self.is_sent = true;
-        self.problem = None;
         let (key, by) = (self.key.clone(), self.by);
-        ask(
+        let to = key.clone();
+        self.send(
+            format!("Not done: {}.", question.title.trim_end_matches('?')),
             move |machine| machine.perform(&key, &question, &given),
-            move |asking: &mut Self, answer, window, cx| match answer {
-                Ok(done) => {
-                    close(window, cx);
-                    if by == Do::Talk {
-                        talk::open(asking.key.clone(), window, cx);
-                    } else {
-                        say(done, window, cx);
-                    }
+            move |asking, done, window, cx| {
+                let is_there = asking.upgrade().is_some();
+                close_view(asking, window, cx);
+                if by == Do::Talk && is_there {
+                    talk::open(to, window, cx);
+                } else {
+                    say(done, window, cx);
                 }
-                Err(failure) => asking.fail(said(&failure), cx),
             },
             window,
             cx,
         );
-        cx.notify();
     }
 
     fn reasons(&self, cx: &App) -> impl IntoElement + use<> {
@@ -371,18 +378,17 @@ impl Render for Asking {
         let theme = cx.theme().clone();
         let Some(asked) = &self.asked else {
             let mut dialog = Dialog::new(self.title.clone());
-            if self.problem.is_none() {
+            if self.sending.problem.is_none() {
                 dialog = dialog.child(words("Asking nook what this would do…", 14., theme.muted));
             }
-            dialog.problem.clone_from(&self.problem);
+            dialog.problem.clone_from(&self.sending.problem);
             dialog.buttons = vec![cancel()];
             return div()
                 .track_focus(&self.focus)
                 .key_context("Dialog")
                 .child(dialog.build(cx));
         };
-        let now = cx.background_executor().now();
-        self.drawn.get_or_insert(now);
+        self.sending.draw(cx);
         let question = &asked.question;
         let mut dialog = Dialog::new(question.title.clone())
             .child(strong(self.title.clone(), 14., theme.ink).line_clamp(2));
@@ -472,14 +478,14 @@ impl Render for Asking {
                     .child(choose),
             );
         }
-        dialog.problem.clone_from(&self.problem);
-        let is_harsh = self.by.is_harsh();
+        dialog.problem.clone_from(&self.sending.problem);
+        let is_harsh = question.is_harsh();
         let does = button("do", question.button.clone())
             .main(!is_harsh)
             .harsh(is_harsh);
         let does = does
             .focus(&self.does)
-            .disabled(self.is_sent)
+            .disabled(self.sending.is_sent())
             .on_click(cx.listener(|asking, _, window, cx| {
                 asking.perform(window, cx);
             }));
@@ -498,26 +504,8 @@ impl Render for Asking {
     }
 }
 
-fn is_read(drawn: Option<Instant>, now: Instant) -> bool {
-    drawn.is_some_and(|drawn| now.saturating_duration_since(drawn) >= NOT_READ_YET)
-}
-
 /// Closes what is in front without doing anything.
 #[must_use]
 pub fn cancel() -> crate::ui::button::Button {
     button("cancel", "Cancel").on_click(|_, window, cx| close(window, cx))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_question_takes_no_enter_before_it_can_be_read() {
-        let now = Instant::now();
-        assert!(!is_read(None, now));
-        assert!(!is_read(Some(now), now));
-        assert!(!is_read(Some(now), now + Duration::from_millis(150)));
-        assert!(is_read(Some(now), now + NOT_READ_YET));
-    }
 }

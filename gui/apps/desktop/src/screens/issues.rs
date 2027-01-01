@@ -15,9 +15,10 @@ use nook_app_model::{ProjectKey, ProjectView, TaskKey};
 
 use super::decide::cancel;
 use super::new_task;
+use super::sending::{Sending, Sends};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, say, warn};
+use crate::shell::{self, close, close_view, say, warn};
 use crate::ui::button::button;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{Dialog, label, well};
@@ -224,8 +225,14 @@ impl Render for Issues {
 struct Agree {
     key: ProjectKey,
     plan: Option<AgreementPlan>,
-    problem: Option<SharedString>,
+    sending: Sending,
     focus: FocusHandle,
+}
+
+impl Sends for Agree {
+    fn sending(&mut self) -> &mut Sending {
+        &mut self.sending
+    }
 }
 
 impl Agree {
@@ -239,7 +246,7 @@ impl Agree {
             |view: &mut Self, answer, _, cx| {
                 match answer {
                     Ok(plan) => view.plan = Some(plan),
-                    Err(failure) => view.problem = Some(said(&failure).into()),
+                    Err(failure) => view.sending.problem = Some(said(&failure).into()),
                 }
                 cx.notify();
             },
@@ -249,7 +256,7 @@ impl Agree {
         Self {
             key,
             plan: None,
-            problem: None,
+            sending: Sending::default(),
             focus: cx.focus_handle(),
         }
     }
@@ -260,23 +267,17 @@ impl Agree {
         };
         let (project, issue) = (self.key.project.clone(), plan.issue.clone());
         let number = issue.number;
-        ask(
+        self.send(
+            format!("You did not agree to issue #{number}."),
             move |machine| match machine.request(&Request::AgreeToIssue { project, issue })? {
                 Response::AgreementRecorded => Ok(()),
                 other => Err(unexpected(other).into()),
             },
-            move |view: &mut Self, answer, window, cx| match answer {
-                Ok(()) => {
-                    close(window, cx);
-                    let done = format!(
-                        "Agreed to issue #{number}. It gets a task while its text stays so."
-                    );
-                    say(done, window, cx);
-                }
-                Err(failure) => {
-                    view.problem = Some(said(&failure).into());
-                    cx.notify();
-                }
+            move |agree, (), window, cx| {
+                close_view(agree, window, cx);
+                let done =
+                    format!("Agreed to issue #{number}. It gets a task while its text stays so.");
+                say(done, window, cx);
             },
             window,
             cx,
@@ -295,6 +296,7 @@ impl Render for Agree {
         let theme = cx.theme().clone();
         let mut dialog = Dialog::new("Agree to an issue");
         if let Some(plan) = &self.plan {
+            self.sending.draw(cx);
             let is_enough = plan.agreement.is_enough();
             let about = if is_enough {
                 "Nobody has to agree to it.".to_owned()
@@ -308,20 +310,26 @@ impl Render for Agree {
             dialog = dialog
                 .child(words(about, 14., theme.body))
                 .child(text_of(&plan.issue, cx));
-            let agree = button("agree", "Agree").main(true).disabled(is_enough);
+            let agree = button("agree", "Agree")
+                .main(true)
+                .disabled(is_enough || self.sending.is_sent());
             let agree = agree.on_click(cx.listener(|view, _, window, cx| view.agree(window, cx)));
             dialog.buttons = vec![cancel(), agree];
         } else {
-            let says = self.problem.is_none().then_some("Asking GitHub…");
+            let says = { self.sending.problem.is_none() }.then_some("Asking GitHub…");
             dialog = dialog.children(says.map(|says| words(says, 14., theme.muted)));
             dialog.buttons = vec![cancel()];
         }
-        dialog.problem.clone_from(&self.problem);
+        dialog.problem.clone_from(&self.sending.problem);
         dialog.width = 680.;
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
-            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.agree(window, cx)))
+            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| {
+                if view.sending.takes_enter(cx) {
+                    view.agree(window, cx);
+                }
+            }))
             .child(dialog.build(cx))
     }
 }

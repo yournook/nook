@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Render,
-    SharedString, Subscription, Task as Running, Window, div, prelude::*, px,
+    SharedString, Subscription, Task as Running, WeakEntity, Window, div, prelude::*, px,
 };
 use nook_app_model::ask::Answer;
 use nook_app_model::card::{Card, Mark, Tone};
@@ -18,11 +18,12 @@ use nook_app_model::status::Status;
 use nook_app_model::{ProjectKey, TaskKey};
 
 use super::decide::cancel;
+use super::sending::{Sending, Sends};
 use super::task::sources::Text;
 use super::task::{self, TaskWindow, window_size};
 use crate::keys;
-use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, say, warn};
+use crate::nook::{Nook, ask, order, said};
+use crate::shell::{self, close, close_view, say, warn};
 use crate::ui::button::button;
 use crate::ui::lines::{Lines, Source as _};
 use crate::ui::sheet::{Dialog, cross, sheet};
@@ -372,17 +373,23 @@ impl Talk {
             return;
         }
         self.phase = Phase::Finishing;
-        ask(
+        order(
             move |machine| machine.finish_conversation(&key),
-            |talk: &mut Self, answer, window, cx| {
-                if let (Err(failure), Phase::Finishing) = (answer, talk.phase) {
-                    talk.phase = Phase::Open;
-                    warn(
-                        format!("The session goes on: {}", said(&failure)),
-                        window,
-                        cx,
-                    );
-                    cx.notify();
+            |talk: &WeakEntity<Self>, answer, window, cx| {
+                let Err(failure) = answer else {
+                    return;
+                };
+                let has_ended = talk.update(cx, |talk, cx| {
+                    let has_ended = talk.phase != Phase::Finishing;
+                    if !has_ended {
+                        talk.phase = Phase::Open;
+                        cx.notify();
+                    }
+                    has_ended
+                });
+                if !has_ended.unwrap_or(false) {
+                    let why = said(&failure);
+                    warn(format!("The session goes on: {why}"), window, cx);
                 }
             },
             window,
@@ -614,7 +621,9 @@ impl Talk {
         let clear = self.can_clear().map(|of| {
             button("clear", "Clear the conversation")
                 .quiet()
-                .on_click(move |_, window, cx| Clear::ask(of.clone(), window, cx))
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    Clear::ask(of.clone(), cx.weak_entity(), window, cx);
+                }))
         });
         let again = (self.phase == Phase::Ended).then(|| {
             button("again", "Start it again")
@@ -725,7 +734,7 @@ impl Render for Talk {
             .on_action(cx.listener(|talk, _: &keys::Finish, window, cx| talk.finish(window, cx)))
             .on_action(cx.listener(|talk, _: &keys::Clear, window, cx| {
                 if let Some(of) = talk.can_clear() {
-                    Clear::ask(of, window, cx);
+                    Clear::ask(of, cx.weak_entity(), window, cx);
                 }
             }))
             .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| {
@@ -757,37 +766,40 @@ impl Render for Talk {
 /// Asks before the conversation with a lead is gone.
 struct Clear {
     of: LeadOf,
+    /// The conversation itself, which is behind.
+    talk: WeakEntity<Talk>,
     focus: FocusHandle,
-    problem: Option<SharedString>,
+    sending: Sending,
+}
+
+impl Sends for Clear {
+    fn sending(&mut self) -> &mut Sending {
+        &mut self.sending
+    }
 }
 
 impl Clear {
-    fn ask(of: LeadOf, window: &mut Window, cx: &mut App) {
+    fn ask(of: LeadOf, talk: WeakEntity<Talk>, window: &mut Window, cx: &mut App) {
         let view = cx.new(|cx| Self {
             of,
+            talk,
             focus: cx.focus_handle(),
-            problem: None,
+            sending: Sending::default(),
         });
         shell::open(view, window, cx);
     }
 
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let LeadOf::Project(key) = self.of.clone();
-        ask(
+        let (label, talk) = (self.of.label(cx), self.talk.clone());
+        self.send(
+            format!("The conversation with the lead of {label} is not cleared."),
             move |machine| machine.clear_lead(&key),
-            |view: &mut Self, answer, window, cx| match answer {
-                Ok(()) => {
-                    close(window, cx);
-                    // The conversation itself, which is behind.
-                    close(window, cx);
-                    let label = view.of.label(cx);
-                    let says = format!("The conversation with the lead of {label} is cleared.");
-                    say(says, window, cx);
-                }
-                Err(failure) => {
-                    view.problem = Some(format!("It is not cleared: {}", said(&failure)).into());
-                    cx.notify();
-                }
+            move |dialog, (), window, cx| {
+                close_view(dialog, window, cx);
+                close_view(&talk, window, cx);
+                let says = format!("The conversation with the lead of {label} is cleared.");
+                say(says, window, cx);
             },
             window,
             cx,
@@ -803,6 +815,7 @@ impl Focusable for Clear {
 
 impl Render for Clear {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sending.draw(cx);
         let theme = cx.theme().clone();
         let title = format!(
             "Clear the conversation with the lead of {}?",
@@ -815,14 +828,20 @@ impl Render for Clear {
                 14.,
                 theme.muted,
             ));
-        dialog.problem.clone_from(&self.problem);
-        let clear = button("clear", "Clear").harsh(true);
+        dialog.problem.clone_from(&self.sending.problem);
+        let clear = button("clear", "Clear")
+            .harsh(true)
+            .disabled(self.sending.is_sent());
         let clear = clear.on_click(cx.listener(|view, _, window, cx| view.clear(window, cx)));
         dialog.buttons = vec![cancel(), clear];
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
-            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.clear(window, cx)))
+            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| {
+                if view.sending.takes_enter(cx) {
+                    view.clear(window, cx);
+                }
+            }))
             .child(dialog.build(cx))
     }
 }

@@ -1,9 +1,11 @@
 //! Which reasons the person has seen. Only this device knows it.
 
 use std::collections::BTreeSet;
+use std::fs::{self, DirBuilder, File};
 use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::Path;
-use std::{fs, process};
+use std::process;
 
 use serde::{Deserialize, Serialize};
 
@@ -83,11 +85,13 @@ impl Seen {
     /// Replaces the file in one step.
     pub fn write(&self, file: &Path) -> io::Result<()> {
         if let Some(dir) = file.parent() {
-            fs::create_dir_all(dir)?;
+            DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
         }
         let new = file.with_extension(format!("new-{}", process::id()));
         let text = serde_json::to_vec(self)?;
-        fs::File::create(&new)?.write_all(&text)?;
+        let mut options = File::options();
+        options.write(true).create(true).truncate(true).mode(0o600);
+        options.open(&new)?.write_all(&text)?;
         fs::rename(&new, file)
     }
 }

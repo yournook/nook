@@ -3,20 +3,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use nook_app_model::TaskKey;
 use nook_app_model::action::{Do, Step, possible};
 use nook_app_model::details::{self, Item, Look, Section};
-use nook_app_model::dialog::Question;
 use nook_app_model::nook_protocol::commits::TaskCommit;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
-use nook_app_model::review::{Evidence, Lead, Review, has_news};
+use nook_app_model::review::{self, Evidence, Lead, Reading, Review};
 use nook_app_model::status::Status;
 
 use crate::Problem;
 use crate::act::{Action, StepView};
 use crate::board::{CardView, Tone, count};
 use crate::computer::Computer;
+use crate::kept::About;
 use crate::rights::allows;
-use crate::shown::{self, Shown, Side};
+use crate::shown::{self, LogReader, Shown, Side};
 
 /// Everything that a screen shows of one task, and what was done on it.
 #[derive(uniffi::Object)]
@@ -27,19 +27,30 @@ pub struct TaskScreen {
 }
 
 #[derive(Default)]
-pub(crate) struct State {
+struct State {
     read: Option<Read>,
     problem: Option<String>,
     /// The reason that is open.
     current: Option<usize>,
-    pub(crate) question: Option<Question>,
 }
 
 struct Read {
-    /// As it was right before the details were read.
-    before: Task,
-    details: TaskDetails,
+    reading: Reading,
     commits: Vec<TaskCommit>,
+}
+
+/// What the numbers of lines are about, for [`TaskScreen::write_note`].
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Attempt {
+    pub run: u32,
+    pub commit: Option<String>,
+}
+
+impl From<review::Attempt> for Attempt {
+    fn from(attempt: review::Attempt) -> Self {
+        let review::Attempt { run, commit } = attempt;
+        Self { run, commit }
+    }
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -53,8 +64,12 @@ pub struct TaskView {
     pub is_old: bool,
     /// Why the details could not be read.
     pub problem: Option<String>,
-    /// Before that, only the card, the status, and some steps are known.
-    pub is_read: bool,
+    /// Another one each time that the details are read, and the evidence belongs to it. Before the
+    /// first one, only the card, the status, and some steps are known.
+    pub edition: Option<u64>,
+    pub attempt: Option<Attempt>,
+    /// The computer has not answered yet to what was sent about this task.
+    pub is_sending: bool,
     pub reasons: Vec<ReasonView>,
     pub current: Option<u32>,
     pub seen: u32,
@@ -175,16 +190,17 @@ impl TaskScreen {
 
         let state = self.state();
         let read = state.read.as_ref();
-        let review = read.map(|read| Review::of(task, &read.details));
-        let notes = read.map(|read| self.notes(read.details.runs));
+        let reading = read.map(|read| &read.reading);
+        let review = reading.map(|reading| reading.review(task));
+        let notes = reading.map(|reading| self.notes(reading.details().runs));
         let notes = notes.unwrap_or_default();
         let left = { review.as_ref() }.map_or(0, |review| {
             self.computer.kept().seen.left(&self.key, review)
         });
-        let both = read.map(|read| &read.details).zip(review.as_ref());
+        let both = reading.map(Reading::details).zip(review.as_ref());
         let status = self.computer.now(|now| Status::of(task, both, left, now));
         let sections = read.map_or_else(Vec::new, |read| {
-            details::sections(task, &read.details, &read.commits)
+            details::sections(task, read.reading.details(), &read.commits)
         });
         let card = self.computer.card(project, task, false);
         let asked = sections.first().and_then(|section| section.items.first());
@@ -209,9 +225,11 @@ impl TaskScreen {
                 more: status.more,
                 next: status.next,
             },
-            is_old: read.is_some_and(|read| has_news(&read.before, task)),
+            is_old: reading.is_some_and(|reading| reading.is_old(task)),
             problem: state.problem.clone(),
-            is_read: read.is_some(),
+            edition: reading.map(Reading::edition),
+            attempt: reading.map(|reading| reading.attempt().into()),
+            is_sending: self.computer.sending.has(Some(&self.key)),
             reasons: Vec::new(),
             current: None,
             seen: 0,
@@ -244,8 +262,8 @@ impl TaskScreen {
         };
         {
             let state = self.state();
-            let has_news = |read: &Read| has_news(&read.before, task);
-            if state.problem.is_none() && !state.read.as_ref().is_none_or(has_news) {
+            let is_old = |read: &Read| read.reading.is_old(task);
+            if state.problem.is_none() && !state.read.as_ref().is_none_or(is_old) {
                 return false;
             }
         }
@@ -256,21 +274,15 @@ impl TaskScreen {
                 Some(_) => machine.commits(&self.key)?,
                 None => Vec::new(),
             };
-            Ok(Read {
-                before: task.clone(),
-                details,
-                commits,
-            })
+            Ok((details, commits))
         });
         let mut state = self.state();
         match read {
-            Ok(read) => {
-                let of = |read: &Read| (read.details.runs, read.details.commit.clone());
-                let is_same = state.read.as_ref().is_some_and(|it| of(it) == of(&read));
-                let reasons = Review::of(task, &read.details).reasons.len();
-                let current = state.current.filter(|&at| is_same && at < reasons);
-                state.current = current.or((reasons > 0).then_some(0));
-                state.read = Some(read);
+            Ok((details, commits)) => {
+                let before = state.read.as_ref().map(|read| &read.reading);
+                let reading = Reading::after(before, task.clone(), details);
+                state.current = reading.open_reason(before, state.current, task);
+                state.read = Some(Read { reading, commits });
                 state.problem = None;
             }
             Err(failure) => state.problem = Some(failure.says().to_owned()),
@@ -283,26 +295,20 @@ impl TaskScreen {
         self.state().current = at.map(|at| at as usize);
     }
 
-    /// What shows the reason. It blocks.
-    pub fn evidence(&self, reason: u32, at: u32) -> Result<Shown, Problem> {
-        let gone = || Problem::new("This is not there anymore.");
-        let review = self.review().ok_or_else(gone)?;
-        let reason = review.reasons.get(reason as usize).ok_or_else(gone)?;
-        let machine = &self.computer.machine;
-        match reason.evidence.get(at as usize).ok_or_else(gone)? {
-            Evidence::File { path, line } => {
-                Ok(shown::changes(&machine.file(&self.key, path)?, *line))
-            }
-            Evidence::Changes => Ok(shown::changes(&machine.diff(&self.key)?, None)),
-            Evidence::Log { step, .. } => shown::log(machine, &self.key, step),
-            Evidence::Text { text, .. } => Ok(Shown::Text { text: text.clone() }),
-            Evidence::Page { url } => Ok(Shown::Page { url: url.clone() }),
-        }
+    /// What shows the reason in the `edition`. It fails if the task goes on meanwhile, because the
+    /// answer can be from after that. It blocks.
+    pub fn evidence(&self, edition: u64, reason: u32, at: u32) -> Result<Shown, Problem> {
+        let gone = || Problem::new("The task has gone on since. It is read again.");
+        let review = self.review_of(edition).ok_or_else(gone)?;
+        let shown = self.evidence_of(&review, reason, at)?;
+        self.review_of(edition).map(|_| shown).ok_or_else(gone)
     }
 
-    /// As soon as the evidence of the reason is on the screen.
-    pub fn saw(&self, reason: u32) {
-        let Some(review) = self.review() else { return };
+    /// As soon as the evidence of the reason in the `edition` is on the screen.
+    pub fn saw(&self, edition: u64, reason: u32) {
+        let Some(review) = self.review_of(edition) else {
+            return;
+        };
         let Some(reason) = review.reasons.get(reason as usize) else {
             return;
         };
@@ -329,15 +335,64 @@ impl TaskScreen {
         })
     }
 
-    /// Replaces the note on a line. An empty text removes it.
-    pub fn write_note(&self, path: &str, side: Side, line: u32, text: &str) -> Result<(), Problem> {
-        let run = (self.state().read.as_ref()).map(|read| read.details.runs);
-        let run = run.ok_or_else(|| Problem::new("The task is still being read."))?;
+    /// For a log that is still written.
+    pub fn follow(&self, step: &str) -> Arc<LogReader> {
+        let computer = Arc::clone(&self.computer);
+        Arc::new(LogReader::new(computer, self.key.clone(), step))
+    }
+
+    /// Whether the step still writes its log.
+    pub fn grows(&self, step: &str) -> bool {
+        let state = self.state();
+        let Some(read) = &state.read else {
+            return false;
+        };
+        let mut logs = read.reading.details().logs.iter();
+        logs.any(|log| log.step == step && !log.ended)
+    }
+
+    /// Replaces the note on a line of that attempt. An empty text removes it.
+    pub fn write_note(
+        &self,
+        attempt: &Attempt,
+        path: &str,
+        side: Side,
+        line: u32,
+        text: &str,
+    ) -> Result<(), Problem> {
+        if self.attempt().as_ref() != Some(attempt) {
+            return Err(Problem::new(
+                "The task has gone on since, so this line can be another one now. Copy your note, \
+                 and open the file again.",
+            ));
+        }
         let mut kept = self.computer.kept();
-        let mut notes = kept.notes(&self.key, run);
+        let mut notes = kept.notes(&self.key, attempt.run);
         notes.write(path, (side.into(), line), text);
-        let kept = kept.set_notes(&self.key, run, notes);
-        kept.map_err(|error| Problem::new(format!("The note could not be kept: {error}.")))
+        let set = kept.set_notes(&self.key, attempt.run, notes);
+        set.map_err(|error| Problem::new(format!("The note could not be kept: {error}.")))?;
+        kept.set_text(self.about_note(attempt.run, path, side, line), "", "");
+        Ok(())
+    }
+
+    /// What to write on: the note that is there as `before`, or what was written since and not
+    /// kept as a note.
+    pub fn note_text(&self, run: u32, path: &str, side: Side, line: u32, before: &str) -> String {
+        let about = self.about_note(run, path, side, line);
+        self.computer.kept().text(&about, before)
+    }
+
+    pub fn keep_note_text(
+        &self,
+        run: u32,
+        path: &str,
+        side: Side,
+        line: u32,
+        before: &str,
+        text: &str,
+    ) {
+        let about = self.about_note(run, path, side, line);
+        self.computer.kept().set_text(about, before, text);
     }
 }
 
@@ -350,7 +405,7 @@ impl TaskScreen {
         }
     }
 
-    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
+    fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -359,12 +414,45 @@ impl TaskScreen {
         let snapshot = self.computer.snapshot();
         let task = snapshot.task(&self.key)?.clone();
         let state = self.state();
-        Some((task, state.read.as_ref()?.details.clone()))
+        Some((task, state.read.as_ref()?.reading.details().clone()))
     }
 
-    pub(crate) fn review(&self) -> Option<Review> {
-        let (task, details) = self.known()?;
-        Some(Review::of(&task, &details))
+    /// `None` if the task has gone on since the `edition` was read.
+    fn review_of(&self, edition: u64) -> Option<Review> {
+        let snapshot = self.computer.snapshot();
+        let task = snapshot.task(&self.key)?;
+        let state = self.state();
+        let reading = &state.read.as_ref()?.reading;
+        { reading.still_is(edition, task) }.then(|| reading.review(task))
+    }
+
+    fn evidence_of(&self, review: &Review, reason: u32, at: u32) -> Result<Shown, Problem> {
+        let reason = review.reasons.get(reason as usize);
+        let evidence = reason.and_then(|reason| reason.evidence.get(at as usize));
+        let evidence = evidence.ok_or_else(|| Problem::new("This is not there anymore."))?;
+        let machine = &self.computer.machine;
+        Ok(match evidence {
+            Evidence::File { path, line } => shown::changes(&machine.file(&self.key, path)?, *line),
+            Evidence::Changes => shown::changes(&machine.diff(&self.key)?, None),
+            Evidence::Log { step, .. } => shown::log(machine, &self.key, step)?,
+            Evidence::Text { text, .. } => Shown::Text { text: text.clone() },
+            Evidence::Page { url } => Shown::Page { url: url.clone() },
+        })
+    }
+
+    fn attempt(&self) -> Option<Attempt> {
+        let state = self.state();
+        Some(state.read.as_ref()?.reading.attempt().into())
+    }
+
+    fn about_note(&self, run: u32, path: &str, side: Side, line: u32) -> About {
+        About::Note {
+            task: self.key.clone(),
+            run,
+            path: path.to_owned(),
+            side: side.into(),
+            line,
+        }
     }
 
     pub(crate) fn notes(&self, run: u32) -> Notes {
@@ -480,4 +568,90 @@ fn note_views(notes: &Notes) -> Vec<NoteView> {
         text: note.text.clone(),
     });
     views.collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use nook_app_link::{ComputerRecord, PrivateKey, Rights};
+    use nook_protocol::protocol::Response;
+    use nook_protocol::protocol::samples::status::all;
+    use nook_protocol::task::TaskState;
+    use nook_protocol::task::samples::task;
+
+    use super::*;
+    use crate::computer::Listener;
+    use crate::kept::tests::key;
+
+    struct Nobody;
+
+    impl Listener for Nobody {
+        fn changed(&self) {}
+        fn record_changed(&self, _: String, _: String) {}
+    }
+
+    /// Of a computer that has no address, so nothing is ever sent.
+    fn screen(dir: &std::path::Path) -> TaskScreen {
+        let device = PrivateKey::generate().unwrap();
+        let record = ComputerRecord {
+            key: PrivateKey::generate().unwrap().public(),
+            name: "Studio".to_owned(),
+            rights: Rights::Everything,
+            hosts: Vec::new(),
+            port: 1,
+        };
+        let record = serde_json::to_string(&record).unwrap();
+        let dir = dir.to_str().unwrap();
+        let computer = Computer::open(device.as_bytes(), &record, dir, Arc::new(Nobody));
+        TaskScreen::new(computer.unwrap(), key(1))
+    }
+
+    fn details() -> TaskDetails {
+        let mut samples = all().responses.into_iter();
+        let details = samples.find_map(|response| match response {
+            Response::TaskDetails(details) => Some(*details),
+            _ => None,
+        });
+        details.unwrap()
+    }
+
+    /// As if the details had been read.
+    fn read(screen: &TaskScreen, details: TaskDetails) -> Attempt {
+        let mut state = screen.state();
+        let before = state.read.as_ref().map(|read| &read.reading);
+        let task = task(TaskState::NeedsReview);
+        let reading = Reading::after(before, task, details);
+        let attempt = reading.attempt().into();
+        state.read = Some(Read {
+            reading,
+            commits: Vec::new(),
+        });
+        attempt
+    }
+
+    #[test]
+    fn a_note_on_lines_that_were_read_before_the_task_went_on_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let screen = screen(dir.path());
+        let write = |attempt: &Attempt, text: &str| {
+            screen.write_note(attempt, "src/login.ts", Side::New, 12, text)
+        };
+        let first = read(&screen, details());
+        write(&first, "Five").unwrap();
+        assert_eq!(screen.notes(first.run).len(), 1);
+
+        // With another commit in the same run, the line can be another one.
+        let mut later = details();
+        later.commit = Some("another".to_owned());
+        let second = read(&screen, later.clone());
+        assert!(write(&first, "Six").is_err());
+        let notes = screen.notes(first.run);
+        assert_eq!(notes.iter().next().unwrap().text, "Five");
+        write(&second, "Six").unwrap();
+
+        later.runs += 1;
+        let third = read(&screen, later);
+        assert!(write(&second, "Seven").is_err());
+        assert!(screen.notes(third.run).is_empty());
+        write(&third, "Seven").unwrap();
+    }
 }

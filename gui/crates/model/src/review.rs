@@ -13,8 +13,10 @@ use crate::action::{Do, Step, possible, that_help};
 use crate::clean::{everything, one_line, sentence};
 use crate::notes::Notes;
 
+mod reading;
 mod seen;
 
+pub use reading::{Attempt, Reading};
 pub use seen::Seen;
 
 const GITHUB: &str = "https://github.com/";

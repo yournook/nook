@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, PathPromptOptions, Pixels,
-    Point, Render, SharedString, Window, div, prelude::*, px,
+    Point, Render, Window, div, prelude::*, px,
 };
 use nook_app_model::card::Now;
 use nook_app_model::clean::{everything, one_line, sentence};
@@ -19,9 +19,10 @@ use nook_app_model::{Failure, Machine, ProjectKey, Scope};
 use super::decide::cancel;
 use super::issues;
 use super::menu::{Item, Menu};
+use super::sending::{Sending, Sends};
 use crate::keys;
 use crate::nook::{Nook, ask, said};
-use crate::shell::{self, close, say, warn};
+use crate::shell::{self, close_view, say, warn};
 use crate::ui::button::button;
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{Dialog, label, well};
@@ -55,7 +56,8 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
         Item::new("Stop", "No agent and no gate starts", move |window, cx| {
             let key = to_change.clone();
             let view = cx.new(|cx| StopProject::new(key, window, cx));
-            shell::open(view, window, cx);
+            let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
+            shell::open_to_write(view, has_text, window, cx);
         })
     };
     let items = vec![
@@ -90,14 +92,20 @@ pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
 struct StopProject {
     key: ProjectKey,
     why: Entity<Field>,
-    problem: Option<SharedString>,
+    sending: Sending,
+}
+
+impl Sends for StopProject {
+    fn sending(&mut self) -> &mut Sending {
+        &mut self.sending
+    }
 }
 
 impl StopProject {
     fn new(key: ProjectKey, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let why = cx.new(|cx| Field::new("", cx));
         cx.subscribe_in(&why, window, |view, _, event, window, cx| {
-            if matches!(event, FieldEvent::Submitted) {
+            if matches!(event, FieldEvent::Submitted) && view.sending.takes_enter(cx) {
                 view.stop(window, cx);
             }
         })
@@ -105,23 +113,18 @@ impl StopProject {
         Self {
             key,
             why,
-            problem: None,
+            sending: Sending::default(),
         }
     }
 
     fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (key, why) = (self.key.clone(), self.why.read(cx).text().to_owned());
-        ask(
+        self.send(
+            "The project is not stopped.",
             move |machine| machine.stop_project(&key, &why),
-            |view: &mut Self, answer, window, cx| match answer {
-                Ok(_) => {
-                    close(window, cx);
-                    say("The project is stopped. What runs now goes on.", window, cx);
-                }
-                Err(failure) => {
-                    view.problem = Some(said(&failure).into());
-                    cx.notify();
-                }
+            |dialog, _, window, cx| {
+                close_view(dialog, window, cx);
+                say("The project is stopped. What runs now goes on.", window, cx);
             },
             window,
             cx,
@@ -137,6 +140,7 @@ impl Focusable for StopProject {
 
 impl Render for StopProject {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sending.draw(cx);
         let theme = cx.theme().clone();
         let name = { Nook::read(cx).snapshot().project(&self.key.project) }
             .map_or_else(String::new, |project| project.label.clone());
@@ -146,8 +150,10 @@ impl Render for StopProject {
             .child(words(about, 14., theme.body))
             .child(label("Why, if you want to keep it", cx))
             .child(well(self.why.clone(), cx));
-        dialog.problem.clone_from(&self.problem);
-        let stop = button("stop", "Stop").main(true);
+        dialog.problem.clone_from(&self.sending.problem);
+        let stop = button("stop", "Stop")
+            .main(true)
+            .disabled(self.sending.is_sent());
         let stop = stop.on_click(cx.listener(|view, _, window, cx| view.stop(window, cx)));
         dialog.buttons = vec![cancel(), stop];
         div().key_context("Dialog").child(dialog.build(cx))
@@ -249,7 +255,13 @@ struct NewProject {
     dir: PathBuf,
     file: ProposedFile,
     focus: FocusHandle,
-    problem: Option<SharedString>,
+    sending: Sending,
+}
+
+impl Sends for NewProject {
+    fn sending(&mut self) -> &mut Sending {
+        &mut self.sending
+    }
 }
 
 impl NewProject {
@@ -258,24 +270,19 @@ impl NewProject {
             dir,
             file,
             focus: cx.focus_handle(),
-            problem: None,
+            sending: Sending::default(),
         }
     }
 
     fn add(&mut self, with_file: bool, window: &mut Window, cx: &mut Context<Self>) {
         let dir = self.dir.clone();
         let draft = with_file.then(|| self.file.draft.clone());
-        ask(
+        self.send(
+            "The project is not added.",
             move |machine| add_project(machine, dir, draft),
-            |view: &mut Self, answer, window, cx| match answer {
-                Ok(added) => {
-                    close(window, cx);
-                    arrived(added, window, cx);
-                }
-                Err(failure) => {
-                    view.problem = Some(said(&failure).into());
-                    cx.notify();
-                }
+            |dialog, added, window, cx| {
+                close_view(dialog, window, cx);
+                arrived(added, window, cx);
             },
             window,
             cx,
@@ -291,6 +298,7 @@ impl Focusable for NewProject {
 
 impl Render for NewProject {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sending.draw(cx);
         let theme = cx.theme().clone();
         let path = one_line(&self.file.path.display().to_string());
         let text = everything(&self.file.draft.text);
@@ -329,20 +337,26 @@ impl Render for NewProject {
             )
             .children((!self.file.draft.has_gate).then(|| words(NO_GATE, 13., theme.body)));
         dialog.width = 680.;
-        dialog.problem.clone_from(&self.problem);
-        let without = button("without", "Add without it").quiet();
+        dialog.problem.clone_from(&self.sending.problem);
+        let without = button("without", "Add without it")
+            .quiet()
+            .disabled(self.sending.is_sent());
         let without =
             without.on_click(cx.listener(|view, _, window, cx| view.add(false, window, cx)));
         dialog.left = Some(without.into_any_element());
-        let add = button("add", "Write it and add").main(true);
+        let add = button("add", "Write it and add")
+            .main(true)
+            .disabled(self.sending.is_sent());
         let add = add.on_click(cx.listener(|view, _, window, cx| view.add(true, window, cx)));
         dialog.buttons = vec![cancel(), add];
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
-            .on_action(
-                cx.listener(|view, _: &keys::Confirm, window, cx| view.add(true, window, cx)),
-            )
+            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| {
+                if view.sending.takes_enter(cx) {
+                    view.add(true, window, cx);
+                }
+            }))
             .child(dialog.build(cx))
     }
 }

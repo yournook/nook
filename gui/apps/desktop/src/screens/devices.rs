@@ -10,10 +10,11 @@ use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_client::text::age;
 
 use super::decide::cancel;
+use super::sending::Sending;
 use crate::devices::Devices;
 use crate::keys;
-use crate::nook::Nook;
-use crate::shell::{self, close, say};
+use crate::nook::{Nook, NookEvent};
+use crate::shell::{self, close, close_view, say};
 use crate::ui::button::button;
 use crate::ui::sheet::{Dialog, label};
 use crate::ui::theme::ActiveTheme as _;
@@ -51,7 +52,11 @@ impl DevicesDialog {
             _subscriptions: [
                 cx.observe(&Devices::of(cx), |_, _, cx| cx.notify()),
                 // The time of the code is over at some point.
-                cx.observe(&Nook::of(cx), |_, _, cx| cx.notify()),
+                cx.subscribe(&Nook::of(cx), |_, _, event, cx| {
+                    if matches!(event, NookEvent::Ticked) {
+                        cx.notify();
+                    }
+                }),
                 // Nobody can see it anymore.
                 cx.on_release(|_, cx| {
                     if let Ok(host) = Devices::of(cx).read(cx).host() {
@@ -231,6 +236,7 @@ impl DevicesDialog {
                         name,
                         view,
                         focus: cx.focus_handle(),
+                        sending: Sending::default(),
                     });
                     shell::open(asks, window, cx);
                 });
@@ -379,13 +385,16 @@ struct Remove {
     name: String,
     view: gpui::Entity<DevicesDialog>,
     focus: FocusHandle,
+    sending: Sending,
 }
 
 impl Remove {
     fn remove(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let key = self.key;
-        self.view.update(cx, |dialog, cx| dialog.remove(key, cx));
-        close(window, cx);
+        if self.sending.begin() {
+            let key = self.key;
+            self.view.update(cx, |dialog, cx| dialog.remove(key, cx));
+            close_view(&cx.weak_entity(), window, cx);
+        }
     }
 }
 
@@ -397,6 +406,7 @@ impl Focusable for Remove {
 
 impl Render for Remove {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sending.draw(cx);
         let theme = cx.theme().clone();
         let says = "It is disconnected at once, and can come back only with a new code.";
         let mut dialog =
@@ -407,7 +417,11 @@ impl Render for Remove {
         div()
             .track_focus(&self.focus)
             .key_context("Dialog")
-            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.remove(window, cx)))
+            .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| {
+                if view.sending.takes_enter(cx) {
+                    view.remove(window, cx);
+                }
+            }))
             .child(dialog.build(cx))
     }
 }

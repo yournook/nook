@@ -40,8 +40,10 @@ impl Global for TheNotices {}
 pub fn follow(open: fn(&mut App) -> Task<Option<AnyWindowHandle>>, cx: &mut App) {
     let notices = cx.new(|cx: &mut Context<Notices>| {
         let nook = Nook::of(cx);
-        cx.subscribe(&nook, |notices, _, NookEvent::Waiting(tasks), cx| {
-            notices.gather(tasks, cx);
+        cx.subscribe(&nook, |notices, _, event, cx| {
+            if let NookEvent::Waiting(tasks) = event {
+                notices.gather(tasks, cx);
+            }
         })
         .detach();
         cx.observe(&nook, |notices, nook, cx| {

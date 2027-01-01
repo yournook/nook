@@ -4,8 +4,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use gpui::{AnyElement, SharedString};
-use nook_app_model::clean;
 use nook_app_model::diff::{FileDiff, LineKind, Patch};
+use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_protocol::task_log::reports_failure;
 use nook_app_model::notes;
 
@@ -351,8 +351,24 @@ impl Text {
 
     /// `marks_failure` if it is of a step that failed: another one can speak of errors too.
     #[must_use]
-    pub fn log(bytes: &[u8], marks_failure: bool) -> Self {
-        let lines = clean::log(bytes).into_iter().map(|line| {
+    pub fn log(log: &GrowingLog, marks_failure: bool) -> Self {
+        let mut all = Self::of(Vec::new());
+        for (_, tail) in log.streams() {
+            all.lines.extend(match tail.left_out() {
+                0 => None,
+                1 => Some(("1 line before this is left out".into(), Kind::Heading)),
+                many => {
+                    let says = format!("{many} lines before this are left out");
+                    Some((says.into(), Kind::Heading))
+                }
+            });
+            all.add_output(tail.lines(), marks_failure);
+        }
+        all
+    }
+
+    fn add_output(&mut self, lines: Vec<String>, marks_failure: bool) {
+        let lines = lines.into_iter().map(|line| {
             let is_failure = marks_failure && reports_failure(line.as_bytes());
             (
                 line.into(),
@@ -363,9 +379,9 @@ impl Text {
                 },
             )
         });
-        let lines: Vec<_> = lines.collect();
-        let marked = lines.iter().position(|(_, kind)| *kind == Kind::Failure);
-        Self { lines, marked }
+        self.lines.extend(lines);
+        let mut lines = self.lines.iter();
+        self.marked = lines.position(|(_, kind)| *kind == Kind::Failure);
     }
 
     /// The first line that says what failed.
@@ -501,8 +517,12 @@ index 1..2 100644
 
     #[test]
     fn only_a_log_of_a_step_that_failed_has_a_first_failure() {
-        let log = b"ok 1\nerror: one\nerror: two\n";
-        assert_eq!(Text::log(log, true).marked(), Some(1));
-        assert_eq!(Text::log(log, false).marked(), None);
+        let marked = |marks_failure| {
+            let mut text = Text::of(Vec::new());
+            let lines = ["ok 1", "error: one", "error: two"];
+            text.add_output(lines.map(str::to_owned).into(), marks_failure);
+            text.marked()
+        };
+        assert_eq!((marked(true), marked(false)), (Some(1), None));
     }
 }

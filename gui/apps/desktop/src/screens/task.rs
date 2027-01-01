@@ -13,12 +13,12 @@ use nook_app_model::nook_protocol::commits::TaskCommit;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
-use nook_app_model::review::{Lead, Reason, Review, has_news};
-use nook_app_model::{Scope, TaskKey};
+use nook_app_model::review::{Attempt, Lead, Reason, Review, has_news};
+use nook_app_model::{Scope, Snapshot, TaskKey};
 
 use super::{decide, issues};
 use crate::keys;
-use crate::nook::{Nook, ask, said};
+use crate::nook::{Nook, Rejection, ask, said};
 use crate::shell::{self, next_waiting};
 use crate::ui::button::switch;
 use crate::ui::field::{Field, FieldEvent};
@@ -69,6 +69,13 @@ struct Read {
     sections: Vec<Section>,
 }
 
+/// Why the details could not be read.
+struct Failed {
+    why: String,
+    /// With anything newer than this, they are read again.
+    snapshot: Arc<Snapshot>,
+}
+
 impl Read {
     fn new(task: Task, details: Arc<TaskDetails>, commits: Vec<TaskCommit>) -> Self {
         let review = Review::of(&task, &details);
@@ -83,22 +90,21 @@ impl Read {
     }
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is about something of its own"
-)]
 pub struct TaskWindow {
     key: TaskKey,
     focus: FocusHandle,
     read: Option<Read>,
     /// Something happened while it was being read.
     is_stale: bool,
-    is_reading: bool,
-    failure: Option<String>,
+    /// The task whose details are on their way.
+    reading: Option<TaskKey>,
+    failure: Option<Failed>,
     /// The reason that is shown, if one is.
     reason: Option<usize>,
     /// Another thing that is shown.
     look: Option<Look>,
+    /// Its name. A text that is read again is another one with the same name.
+    look_name: String,
     shows_seldom: bool,
     /// What is behind it shows several projects.
     names_project: bool,
@@ -106,26 +112,39 @@ pub struct TaskWindow {
     /// What should change.
     field: Entity<Field>,
     list: ScrollHandle,
-    is_sent: bool,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl TaskWindow {
     fn new(key: TaskKey, names_project: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let viewer = cx.new(|cx| Viewer::new(key.clone(), window, cx));
-        let field = cx.new(|cx| Field::new("Say what should change", cx).rows(1, 6));
+        let draft = Nook::read(cx).draft(&key).to_owned();
+        let field = cx.new(|cx| {
+            let mut field = Field::new("Say what should change", cx).rows(1, 6);
+            field.set_text(draft, cx);
+            field
+        });
         let subscriptions = [
             cx.observe_in(&Nook::of(cx), window, |view, _, window, cx| {
                 view.follow(window, cx);
             }),
             cx.subscribe_in(&viewer, window, |view, _, event, window, cx| match event {
-                ViewerEvent::Shown(shown) => view.note_seen(shown, cx),
+                ViewerEvent::Shown(shown, attempt) => view.note_seen(shown, attempt, window, cx),
                 ViewerEvent::Next(reason) => view.show_reason(*reason, window, cx),
             }),
-            cx.subscribe_in(&field, window, |view, _, event, window, cx| {
-                if matches!(event, FieldEvent::Submitted) {
-                    view.reject(window, cx);
-                }
+            cx.subscribe_in(
+                &field,
+                window,
+                |view, field, event, window, cx| match event {
+                    FieldEvent::Submitted => view.reject(window, cx),
+                    FieldEvent::Changed => {
+                        let text = field.read(cx).text().to_owned();
+                        Nook::of(cx).update(cx, |nook, _| nook.keep_draft(&view.key, &text));
+                    }
+                },
+            ),
+            cx.observe_window_activation(window, |view, _, cx| {
+                view.viewer.update(cx, |viewer, cx| viewer.tell_again(cx));
             }),
         ];
         let mut view = Self {
@@ -133,16 +152,16 @@ impl TaskWindow {
             focus: cx.focus_handle(),
             read: None,
             is_stale: false,
-            is_reading: false,
+            reading: None,
             failure: None,
             reason: None,
             look: None,
+            look_name: String::new(),
             shows_seldom: false,
             names_project,
             viewer,
             field,
             list: ScrollHandle::new(),
-            is_sent: false,
             _subscriptions: subscriptions,
         };
         view.load(window, cx);
@@ -153,46 +172,58 @@ impl TaskWindow {
         Nook::read(cx).snapshot().task(&self.key)
     }
 
-    /// Reads the details again once something happened to the task.
+    /// Reads the details again once something happened to the task, or after a failure.
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.notify();
         let Some(task) = self.task(cx).cloned() else {
             return;
         };
-        let Some(read) = &mut self.read else {
-            return cx.notify();
-        };
-        if has_news(&read.task, &task) {
+        if let Some(read) = &mut self.read
+            && has_news(&read.task, &task)
+        {
             read.review = Review::of(&task, &read.details);
             read.task = task;
             self.is_stale = true;
+        }
+        let snapshot = Nook::read(cx).snapshot();
+        let can_be_read =
+            |failed: &Failed| snapshot.link.is_online() && !Arc::ptr_eq(snapshot, &failed.snapshot);
+        if self.is_stale || self.failure.as_ref().is_some_and(can_be_read) {
             self.load(window, cx);
         }
-        cx.notify();
     }
 
     fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_reading {
+        if self.reading.as_ref() == Some(&self.key) {
             return;
         }
         let Some(task) = self.task(cx).cloned() else {
             return;
         };
-        self.is_reading = true;
-        self.is_stale = false;
         let key = self.key.clone();
+        self.reading = Some(key.clone());
+        self.is_stale = false;
+        let snapshot = Arc::clone(Nook::read(cx).snapshot());
+        let of = key.clone();
         ask(
             move |machine| {
-                let details = machine.details(&key)?;
+                let details = machine.details(&of)?;
                 // A task without a branch has none to read.
-                let commits = machine.commits(&key).unwrap_or_default();
-                Ok((key, Read::new(task, Arc::new(details), commits)))
+                let commits = machine.commits(&of).unwrap_or_default();
+                Ok(Read::new(task, Arc::new(details), commits))
             },
-            |view: &mut Self, answer, window, cx| {
-                view.is_reading = false;
+            move |view: &mut Self, answer, window, cx| {
+                // That of another task is not waited for.
+                if view.key != key {
+                    return;
+                }
+                view.reading = None;
                 match answer {
-                    Ok((key, read)) if key == view.key => view.take(read, window, cx),
-                    Ok(_) => view.load(window, cx),
-                    Err(failure) => view.failure = Some(said(&failure)),
+                    Ok(read) => view.take(read, window, cx),
+                    Err(failure) => {
+                        let why = said(&failure);
+                        view.failure = Some(Failed { why, snapshot });
+                    }
                 }
                 if view.is_stale {
                     view.load(window, cx);
@@ -214,27 +245,40 @@ impl TaskWindow {
         let before = self.read.take();
         let id = before.as_ref().zip(self.reason);
         let id = id.and_then(|(read, at)| Some(read.review.reasons.get(at)?.id.clone()));
-        let run = read.review.run;
-        let notes_of = read.review.has(Do::Reject).then_some(run);
+        let (attempt, takes_notes) = (Attempt::of(&read.details), read.review.has(Do::Reject));
         let same = id.and_then(|id| read.review.reasons.iter().position(|it| it.id == id));
         let has_reasons = !read.review.reasons.is_empty();
         self.read = Some(read);
         self.viewer
-            .update(cx, |viewer, cx| viewer.take_notes_of(notes_of, cx));
-        match (same, self.look.is_some()) {
+            .update(cx, |viewer, cx| viewer.follow(attempt, takes_notes, cx));
+        match (same, self.same_look()) {
             (Some(at), _) => self.show_reason(at, window, cx),
-            (None, true) => {}
-            (None, false) if has_reasons => {
+            (None, Some(look)) => self.show_look(look, window, cx),
+            (None, None) if has_reasons => {
                 let first = self.next_unseen(cx).unwrap_or(0);
                 self.show_reason(first, window, cx);
             }
-            (None, false) => {
-                self.reason = None;
+            (None, None) => {
+                (self.reason, self.look) = (None, None);
                 if let Some(look) = self.first_look() {
                     self.show_look(look, window, cx);
                 }
             }
         }
+    }
+
+    /// What was shown, as it is among what was read now.
+    fn same_look(&self) -> Option<Look> {
+        let before = self.look.as_ref()?;
+        let sections = self.read.as_ref()?.sections.iter();
+        let mut items = sections.flat_map(|section| &section.items);
+        let same = items.find(|item| match (&item.look, before) {
+            (Look::Log { step: now, .. }, Look::Log { step, .. }) => now == step,
+            (Look::File { path: now, .. }, Look::File { path, .. }) => now == path,
+            (Look::Text(_), Look::Text(_)) => item.name == self.look_name,
+            (now, before) => now == before,
+        });
+        same.map(|item| item.look.clone())
     }
 
     /// For a task without a reason: what its agent or its gate writes now, or else what it changed.
@@ -278,11 +322,11 @@ impl TaskWindow {
     }
 
     fn show_look(&mut self, look: Look, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(shown) = self.shown_of(&look) else {
+        let Some((name, shown)) = self.shown_of(&look) else {
             return;
         };
         self.reason = None;
-        self.look = Some(look);
+        (self.look, self.look_name) = (Some(look), name);
         self.viewer
             .update(cx, |viewer, cx| viewer.show(shown, window, cx));
         cx.notify();
@@ -294,11 +338,11 @@ impl TaskWindow {
         items.find(|item| item.look == *look)
     }
 
-    fn shown_of(&self, look: &Look) -> Option<Shown> {
+    fn shown_of(&self, look: &Look) -> Option<(String, Shown)> {
         let item = self.item_of(look)?;
         let has_failed =
             { item.mark }.is_some_and(|(_, tone)| tone == nook_app_model::card::Tone::Stopped);
-        Some(match look {
+        let shown = match look {
             Look::Text(text) => Shown::Text {
                 title: item.name.clone(),
                 text: text.clone(),
@@ -319,18 +363,27 @@ impl TaskWindow {
                 title: item.name.clone(),
             },
             Look::History => Shown::History,
-        })
+        };
+        Some((item.name.clone(), shown))
     }
 
-    /// The evidence of the reason is on the screen now.
-    fn note_seen(&mut self, shown: &Shown, cx: &mut Context<Self>) {
+    /// The evidence of the reason is on the screen now. It counts once the person looks at the app,
+    /// and only if the reason is of the same attempt.
+    fn note_seen(
+        &mut self,
+        shown: &Shown,
+        attempt: &Attempt,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some((read, at)) = self.read.as_ref().zip(self.reason) else {
             return;
         };
         let Some(reason) = read.review.reasons.get(at) else {
             return;
         };
-        if reason.evidence.first().map(Shown::from).as_ref() == Some(shown) {
+        let is_it = reason.evidence.first().map(Shown::from).as_ref() == Some(shown);
+        if is_it && Attempt::of(&read.details) == *attempt && window.is_window_active() {
             Nook::of(cx).update(cx, |nook, cx| {
                 nook.note_seen(&self.key, &read.review, reason, cx);
             });
@@ -344,10 +397,16 @@ impl TaskWindow {
         });
         self.viewer
             .update(cx, |viewer, cx| viewer.go_to(key.clone(), cx));
-        self.field.update(cx, |field, cx| field.set_text("", cx));
+        let written = self.field.read(cx).text().to_owned();
+        let draft = Nook::of(cx).update(cx, |nook, _| {
+            nook.keep_draft(&self.key, &written);
+            nook.draft(&key).to_owned()
+        });
         self.key = key;
+        self.field.update(cx, |field, cx| field.set_text(draft, cx));
         (self.read, self.reason, self.look) = (None, None, None);
         (self.failure, self.shows_seldom) = (None, false);
+        (self.reading, self.is_stale) = (None, false);
         window.focus(&self.focus, cx);
         self.load(window, cx);
         cx.notify();
@@ -361,7 +420,13 @@ impl TaskWindow {
     }
 
     fn act(&mut self, by: Do, window: &mut Window, cx: &mut Context<Self>) {
-        if by == Do::Reject && !self.what_is_wrong(cx).is_empty() {
+        if by == Do::Reject {
+            // A note that is still open belongs to it.
+            self.viewer
+                .update(cx, |viewer, cx| viewer.finish_note(true, window, cx));
+        }
+        let written = self.rejection(cx);
+        if by == Do::Reject && written.is_some_and(|it| !it.reason().is_empty()) {
             return self.reject(window, cx);
         }
         let details = self.read.as_ref().map(|read| Arc::clone(&read.details));
@@ -369,49 +434,45 @@ impl TaskWindow {
     }
 
     fn notes<'a>(&self, cx: &'a App) -> Option<&'a Notes> {
-        Nook::read(cx).notes(&self.key, self.read.as_ref()?.review.run)
+        let attempt = Attempt::of(&self.read.as_ref()?.details);
+        Nook::read(cx).notes(&self.key, &attempt)
     }
 
-    /// The notes on lines, and what was written below them.
-    fn what_is_wrong(&self, cx: &App) -> String {
-        let notes = self.notes(cx).map_or_else(String::new, Notes::reason);
-        let text = self.field.read(cx).text().trim();
-        let parts = [notes.as_str(), text]
-            .into_iter()
-            .filter(|part| !part.is_empty());
-        parts.collect::<Vec<_>>().join("\n")
+    /// Everything that the person wrote about what is shown.
+    fn rejection(&self, cx: &App) -> Option<Rejection> {
+        Some(Rejection {
+            task: self.key.clone(),
+            attempt: Attempt::of(&self.read.as_ref()?.details),
+            notes: self.notes(cx).cloned().unwrap_or_default(),
+            text: self.field.read(cx).text().to_owned(),
+        })
+    }
+
+    fn is_rejected(&self, cx: &App) -> bool {
+        Nook::read(cx).is_rejected(&self.key)
     }
 
     fn reject(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let reason = self.what_is_wrong(cx);
-        let Some(read) = self.read.as_ref().filter(|_| !self.is_sent) else {
+        // A note that is still open belongs to it.
+        self.viewer
+            .update(cx, |viewer, cx| viewer.finish_note(true, window, cx));
+        let Some((sent, read)) = self.rejection(cx).zip(self.read.as_ref()) else {
             return;
         };
-        if reason.is_empty() {
+        if sent.reason().is_empty() {
             return self.act(Do::Reject, window, cx);
         }
-        let run = read.review.run;
         let details = Arc::clone(&read.details);
-        self.is_sent = true;
-        decide::reject(
-            &self.key,
-            details,
-            reason,
-            move |view: &mut Self, is_done, _, cx| {
-                view.is_sent = false;
-                // Otherwise, nothing of what was written is lost.
-                if is_done {
-                    view.field.update(cx, |field, cx| field.set_text("", cx));
-                    let key = view.key.clone();
-                    Nook::of(cx).update(cx, |nook, cx| {
-                        nook.change_notes(&key, run, Notes::clear, cx);
-                    });
-                }
-                cx.notify();
-            },
-            window,
-            cx,
-        );
+        decide::reject(sent, details, Self::empty_field, window, cx);
+    }
+
+    /// Only what was sent leaves the field: the person can be at another task by now, or have
+    /// written more.
+    fn empty_field(&mut self, sent: &Rejection, is_done: bool, cx: &mut Context<Self>) {
+        let is_sent = self.key == sent.task && self.field.read(cx).text() == sent.text;
+        if is_done && is_sent {
+            self.field.update(cx, |field, cx| field.set_text("", cx));
+        }
         cx.notify();
     }
 
@@ -551,7 +612,7 @@ impl Render for TaskWindow {
         let theme = cx.theme().clone();
         let (width, height) = window_size(window);
         let body = match (&self.failure, &self.read) {
-            (Some(why), None) => says(why, theme.red).into_any_element(),
+            (Some(failed), None) => says(&failed.why, theme.red).into_any_element(),
             (None, None) if self.task(cx).is_none() => {
                 says("The task is not there anymore.", theme.muted).into_any_element()
             }
@@ -559,6 +620,8 @@ impl Render for TaskWindow {
             _ if self.is_review(cx) => self.review(cx).into_any_element(),
             _ => self.everything(cx).into_any_element(),
         };
+        let old = self.failure.as_ref().filter(|_| self.read.is_some());
+        let old = old.map(|failed| format!("What is below is from before. {}", failed.why));
         let key = self.key.clone();
         let on_github = self.key.clone();
         sheet(cx)
@@ -611,6 +674,7 @@ impl Render for TaskWindow {
                 decide::open_on_github(&on_github, window, cx);
             })
             .child(self.head(cx))
+            .children(old.map(|says| words(says, 13., theme.red).px(px(20.)).pb(px(10.))))
             .child(body)
     }
 }

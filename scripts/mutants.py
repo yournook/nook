@@ -10,7 +10,8 @@ switches one on at a time, in four steps:
     build BASE     writes each changed function once more for each of its mutants, and builds the tests
     reach I/N      runs every test without a mutant and with a HOME that cannot be written, and notes
                    which places with mutants it reaches
-    try I/N        runs, for each mutant, only the tests that reach it, until one fails
+    try I/N        runs, for each mutant, only the tests that reach it, until one fails twice
+                   or takes too long
     report         prints the result as Markdown, and fails unless a test noticed every mutant
 
 Without a step, all of them run, in a copy of the code. In CI each is a job, `reach` and `try` are shared
@@ -906,16 +907,21 @@ def try_mutants(runner, part):
                 continue
             mutant, test = chosen
             limit, start = MORE + TIMES * test["seconds"], time.monotonic()
-            passed, _, _ = runner.run(mutant["number"], test, limit)
-            if not passed and not mutant["by"] and time.monotonic() - start < limit:
-                # Once more, because a test that fails by chance has noticed nothing.
+            is_first = False
+            try:
                 passed, _, _ = runner.run(mutant["number"], test, limit)
-            with lock:
-                mutant["running"] -= 1
-                is_first = not passed and not mutant["by"]
-                if is_first:
-                    mutant["by"] = test["name"]
-                    noticed[mutant["file"]][test["name"]] += 1
+                if not passed and not mutant["by"] and time.monotonic() - start < limit:
+                    # Once more, because a test that fails by chance has noticed nothing.
+                    passed, _, _ = runner.run(mutant["number"], test, limit)
+                is_first = not passed
+            finally:
+                # Also if the runner was closed, or the other threads would wait for this test forever.
+                with lock:
+                    mutant["running"] -= 1
+                    is_first = is_first and not mutant["by"]
+                    if is_first:
+                        mutant["by"] = test["name"]
+                        noticed[mutant["file"]][test["name"]] += 1
             if is_first:
                 runner.stop(mutant["number"])
 
@@ -942,7 +948,8 @@ def report():
     on = [mutant for mutant in mutants if not mutant["left"]]
     if not mutants:
         print("The change has no mutants.")
-        print("".join(f"\n- `{name}` did not pass" for name in sorted(not_run | set(failed))))
+        for name in sorted(not_run | set(failed)):
+            print(f"- `{name}` did not pass")
         return not (failed or not_run)
     results = [tried[it["name"]] for it in on if it["name"] in tried]
     lists = {

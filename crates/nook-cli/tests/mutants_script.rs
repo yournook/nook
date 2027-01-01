@@ -184,8 +184,10 @@ fn a_mutant_is_tried_with_the_tests_that_reach_it_and_first_with_those_of_its_mo
         let some = with.iter().filter(|run| run.ends_with(mutant));
         some.map(String::as_str).collect::<Vec<_>>()
     };
-    assert_eq!(of(" 1"), ["run::check::tests::near 1"]);
-    assert_eq!(of(" 2"), ["run::check::tests::near 2", "far::slow 2"]);
+    // What fails has to fail once more.
+    assert_eq!(of(" 1"), ["run::check::tests::near 1"; 2]);
+    let slow = "far::slow 2";
+    assert_eq!(of(" 2"), ["run::check::tests::near 2", slow, slow]);
     assert!(shown.contains("| 2 | 2 | 0 | 0 | 0 | 0 |"), "{shown}");
     fixture.assert_no_files_are_left();
 
@@ -315,7 +317,7 @@ fn the_steps_can_be_shared_and_what_no_job_tried_fails() {
         assert_eq!(some_did_not_run, step == ["reach", "1/2"], "{shown}");
     }
     assert!(fixture.repo.path().join("target/debug").is_dir());
-    assert_eq!(fixture.runs().len(), 6);
+    assert_eq!(fixture.runs().len(), 8);
 }
 
 #[test]
@@ -323,6 +325,15 @@ fn a_change_without_mutants_passes_and_one_that_could_not_be_built_does_not() {
     let fixture = Fixture::new("");
     fs::write(fixture.home.path().join("list"), "[]").unwrap();
     assert!(fixture.run(&["build", "main"]).status.success());
+    let report = fixture.run(&["report"]);
+    assert_eq!(report.status.code(), Some(1), "no test ran");
+    let shown = stdout_of(&report);
+    assert!(
+        shown.contains("- `nook-core far::unrelated` did not pass\n"),
+        "{shown}"
+    );
+
+    assert!(fixture.run(&["reach", "1/1"]).status.success());
     let report = fixture.run(&["report"]);
     assert!(report.status.success(), "{}", stderr_of(&report));
     assert!(stdout_of(&report).ends_with("The change has no mutants.\n"));

@@ -17,7 +17,7 @@ times="${2:-3}"
 cd "$(git rev-parse --show-toplevel)"
 start="$(git merge-base "$1" HEAD)"
 
-# A function is a test if `#[test]` is before it, also if only one of the two lines changed.
+# A function is a test if `#[test]` or `#[tokio::test]` is before it, also if only one of the two lines changed.
 names="$(git diff --no-ext-diff --no-color --no-renames -U3 "$start" -- 'crates/*.rs' | awk '
     /^(---|\+\+\+) / { if ($2 != "/dev/null") { split($2, path, "/"); crate = path[3] } ; next }
     /^@@/ { before = after = 0; next }

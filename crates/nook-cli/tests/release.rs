@@ -1,4 +1,4 @@
-//! Tests of `scripts/release.sh` and `scripts/install.sh`. No test uses the network: the files come
+//! Tests of `scripts/release.sh`, `scripts/install.sh`, and `scripts/try-release.sh`. No test uses the network: the files come
 //! from a directory, a server of the test, or a fake `curl`.
 
 use std::env::consts::{ARCH, OS};
@@ -14,6 +14,8 @@ use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_executab
 
 const INSTALL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/install.sh");
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
+const TRY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/try-release.sh");
+const INSTALL_PAGE: &str = include_str!("../../../docs/install.md");
 const CARGO_TOML: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LICENSES: &str = "The licenses of the libraries\n";
@@ -62,6 +64,39 @@ impl Machine {
         }
         machine.assemble();
         machine
+    }
+
+    fn with_this_build() -> Self {
+        let machine = Self::without_files();
+        let system = if OS == "macos" {
+            "apple-darwin"
+        } else {
+            "unknown-linux-musl"
+        };
+        let this = format!("{ARCH}-{system}");
+        for target in TARGETS.into_iter().filter(|target| *target != this) {
+            machine.package(target, "#!/bin/sh\nexit 1\n");
+        }
+        machine.package_file(env!("CARGO_BIN_EXE_nook"), &this);
+        machine.assemble();
+        machine
+    }
+
+    /// Every target has the same program, which says that it is the version of this build.
+    fn with_program(script: &str) -> Self {
+        let machine = Self::without_files();
+        let version = format!("[ \"$1\" != --version ] || {{ echo nook {VERSION}; exit; }}");
+        for target in TARGETS {
+            machine.package(target, &format!("#!/bin/sh\n{version}\n{script}\n"));
+        }
+        machine.assemble();
+        machine
+    }
+
+    fn try_release(&self) -> Output {
+        let mut script = self.command("bash");
+        script.args([TRY, "files"]);
+        script.output().expect("the script should run")
     }
 
     fn without_files() -> Self {
@@ -160,19 +195,7 @@ impl Machine {
 
 #[test]
 fn the_nook_of_this_build_is_installed_and_prints_its_version() {
-    let machine = Machine::without_files();
-    let system = if OS == "macos" {
-        "apple-darwin"
-    } else {
-        "unknown-linux-musl"
-    };
-    let this = format!("{ARCH}-{system}");
-    for target in TARGETS.into_iter().filter(|target| *target != this) {
-        machine.package(target, "#!/bin/sh\nexit 1\n");
-    }
-    let nook = env!("CARGO_BIN_EXE_nook");
-    machine.package_file(nook, &this);
-    machine.assemble();
+    let machine = Machine::with_this_build();
     machine.install_an_old_one();
 
     let script = machine.install_script("/bin/sh").output();
@@ -658,4 +681,72 @@ fn a_wrong_call_prints_the_usage() {
         assert_eq!(output.status.code(), Some(64));
         assert!(stderr_of(&output).starts_with("usage: scripts/release.sh"));
     }
+}
+
+#[test]
+fn a_trial_goes_the_way_of_a_new_user_with_the_nook_of_this_build() {
+    let text = succeeded(&Machine::with_this_build().try_release());
+    let end = format!("The release {VERSION} works.\n");
+    assert!(text.ends_with(&end), "{text}");
+}
+
+#[test]
+fn a_trial_that_fails_or_is_stopped_prints_what_nook_and_the_check_said() {
+    for (ends, code) in [("exit 4", 4), ("kill -TERM $PPID", 143)] {
+        let machine = Machine::with_program(&format!(
+            "case \"$1\" in\n\
+             run) mkdir -p \"$HOME/.nook\"; echo from the check > \"$HOME/.nook/check.stdout\"; {ends} ;;\n\
+             status) echo from nook ;;\n\
+             esac"
+        ));
+
+        let output = machine.try_release();
+
+        let error = stderr_of(&output);
+        assert_eq!(output.status.code(), Some(code), "{error}");
+        assert!(error.contains("from the check\n"), "{error}");
+        assert!(error.contains("from nook\n"), "{error}");
+    }
+}
+
+#[test]
+fn a_trial_never_runs_another_nook_of_the_user() {
+    let machine = Machine::without_files();
+    let ran = machine.path("ran");
+    let other = format!("#!/bin/sh\necho \"$@\" >> '{}'\n", ran.display());
+    write_executable(&machine.path("bin/nook"), &other);
+    for name in ["install.sh", "nook.rb"] {
+        fs::write(machine.path("files").join(name), "exit 1\n").expect("it should be written");
+    }
+
+    assert_eq!(machine.try_release().status.code(), Some(1));
+
+    assert!(!ran.exists(), "{:?}", fs::read_to_string(&ran));
+}
+
+#[test]
+fn every_command_of_the_install_page_is_there() {
+    let in_text = INSTALL_PAGE
+        .lines()
+        .flat_map(|line| line.split('`').skip(1).step_by(2));
+    let in_blocks = { INSTALL_PAGE.split("```").skip(1).step_by(2) }.flat_map(str::lines);
+    let commands: Vec<Vec<&str>> = { in_blocks.chain(in_text) }
+        .filter_map(|code| code.strip_prefix("nook "))
+        .map(|rest| {
+            let is_name = |word: &&str| word.bytes().all(|byte| byte.is_ascii_lowercase());
+            rest.split_whitespace().take_while(is_name).collect()
+        })
+        .collect();
+    let help = |command: &[&str]| {
+        let mut nook = Command::new(env!("CARGO_BIN_EXE_nook"));
+        succeeded(&nook.args(command).arg("--help").output().unwrap())
+    };
+
+    for command in &commands {
+        help(command);
+    }
+    // The page says that it signs out.
+    let remove = ["account", "remove"];
+    assert!(commands.iter().any(|it| it == &remove), "{commands:?}");
+    assert!(help(&remove).starts_with("Sign out of an account"));
 }
